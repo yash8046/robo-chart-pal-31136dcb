@@ -425,6 +425,38 @@ export default function ChartsPage() {
     };
   }, []);
 
+  // Measure the floating MobileBottomNav so the in-chart dock isn't hidden
+  // behind it. Without this padding, the dock lives at the very bottom of
+  // the 100dvh container and gets covered by the fixed nav pill.
+  const [bottomNavReserve, setBottomNavReserve] = useState(0);
+  useEffect(() => {
+    if (fullscreen) { setBottomNavReserve(0); return; }
+    const measure = () => {
+      const nav = document.querySelector('[data-mobile-bottom-nav]') as HTMLElement | null;
+      if (!nav) { setBottomNavReserve(0); return; }
+      const r = nav.getBoundingClientRect();
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      // distance from nav top to viewport bottom = space the nav (incl. its
+      // own safe-area padding) occupies.
+      setBottomNavReserve(Math.max(0, Math.round(vh - r.top)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    const nav = document.querySelector('[data-mobile-bottom-nav]') as HTMLElement | null;
+    if (nav) ro.observe(nav);
+    const mo = new MutationObserver(measure);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    window.visualViewport?.addEventListener('resize', measure);
+    window.addEventListener('resize', measure);
+    const id = window.setInterval(measure, 500);
+    return () => {
+      ro.disconnect(); mo.disconnect();
+      window.visualViewport?.removeEventListener('resize', measure);
+      window.removeEventListener('resize', measure);
+      window.clearInterval(id);
+    };
+  }, [fullscreen]);
+
   const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
   const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
   const safeLeftInset = 'var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px))';
@@ -437,9 +469,10 @@ export default function ChartsPage() {
         boxSizing: 'border-box',
         overscrollBehavior: 'contain',
         paddingTop: fullscreen && isLandscapeSmall ? safeTopInset : (!fullscreen ? safeTopInset : 0),
-        // The in-chart dock owns the bottom space; adding page padding creates
-        // a visible gap above the dock on Android WebViews with gesture insets.
-        paddingBottom: 0,
+        // Reserve room for the floating MobileBottomNav so the in-chart
+        // bottom tool dock stays visible above it. In fullscreen the nav
+        // is hidden, so no reservation needed.
+        paddingBottom: bottomNavReserve,
         background: 'hsl(var(--background))',
       }}
     >
