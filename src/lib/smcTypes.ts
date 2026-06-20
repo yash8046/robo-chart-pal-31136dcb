@@ -2,6 +2,14 @@
 // Detector outputs are observational only — no buy/sell semantics.
 
 export type SmcStrength = 'low' | 'med' | 'high';
+export type SmcSize = 'S' | 'M' | 'L';
+export type SmcConfirmation = 'wick' | 'close' | 'both';
+export type SmcDirectionFilter = 'bull' | 'bear' | 'both';
+export type SmcMtfMode = 'disabled' | 'optional' | 'required';
+export type SmcPerfMode = 'auto' | 'quality' | 'battery';
+export type SmcOverlayTransparency = 'low' | 'medium' | 'high';
+export type SmcZoneWidth = 'narrow' | 'medium' | 'wide';
+export type SmcAlertMethod = 'push' | 'inapp' | 'both';
 
 export interface SwingPoint {
   index: number;
@@ -13,14 +21,14 @@ export interface SwingPoint {
 export interface BOSEvent {
   id: string;
   kind: 'bull' | 'bear';
-  time: number;            // break candle time
-  price: number;           // broken swing level
+  time: number;
+  price: number;
   strength: SmcStrength;
 }
 
 export interface CHoCHEvent {
   id: string;
-  kind: 'bull' | 'bear';   // new direction after the shift
+  kind: 'bull' | 'bear';
   time: number;
   price: number;
   strength: SmcStrength;
@@ -29,8 +37,8 @@ export interface CHoCHEvent {
 export interface FVGZone {
   id: string;
   kind: 'bull' | 'bear';
-  startTime: number;       // earliest candle (i-2)
-  endTime: number;         // extends right until mitigated or last candle
+  startTime: number;
+  endTime: number;
   priceTop: number;
   priceBottom: number;
   mitigated: boolean;
@@ -38,9 +46,9 @@ export interface FVGZone {
 
 export interface SweepEvent {
   id: string;
-  kind: 'high' | 'low';    // swept a prior swing high (bear sweep) or low (bull sweep)
+  kind: 'high' | 'low';
   time: number;
-  price: number;           // wick extreme
+  price: number;
 }
 
 export interface EqualLevel {
@@ -73,14 +81,117 @@ export interface SmcToggles {
   obBear: boolean;
 }
 
+// All advanced fields. New optional fields are additive — detector ignores them today
+// and adopts them progressively. Defaults are merged in smcStorage.
 export interface SmcAdvanced {
-  bosSensitivity: 'low' | 'med' | 'high'; // → swing lookback 5/3/2
-  fvgMinSizePct: number;                  // default 0.05
-  maxZones: number;                       // default 12
+  // ── Core (already in use by detector) ──
+  bosSensitivity: 'low' | 'med' | 'high';
+  fvgMinSizePct: number;
+  maxZones: number;
   autoCleanOldSignals: boolean;
   mtfConfirm: boolean;
   showLabels: boolean;
   compactMode: boolean;
+
+  // ── Structure (BOS) ──
+  bosConfirmation?: SmcConfirmation;
+  bosShowLabels?: boolean;
+  bosLabelSize?: SmcSize;
+  bosMax?: number;
+
+  // ── Structure (CHoCH) ──
+  chochSensitivity?: 'low' | 'med' | 'high';
+  chochConfirmation?: SmcConfirmation;
+  chochShowLabels?: boolean;
+  chochLabelSize?: SmcSize;
+  chochMax?: number;
+
+  // ── Liquidity (Sweeps) ──
+  sweepSensitivity?: 'low' | 'med' | 'high';
+  sweepMinSizePct?: number;
+  sweepRejection?: boolean;
+  sweepVolume?: boolean;
+  sweepMultiCandle?: boolean;
+  sweepShowBull?: boolean;
+  sweepShowBear?: boolean;
+  sweepMax?: number;
+
+  // ── Equal Highs / Lows ──
+  eqhEnabled?: boolean;
+  eqhMinDistPct?: number;
+  eqhStrength?: 'low' | 'med' | 'high';
+  eqlEnabled?: boolean;
+  eqlMinDistPct?: number;
+  eqlStrength?: 'low' | 'med' | 'high';
+
+  // ── FVG ──
+  fvgSensitivity?: 'low' | 'med' | 'high';
+  fvgFillTracking?: boolean;
+  fvgAutoHideFilled?: boolean;
+  fvgShowBull?: boolean;
+  fvgShowBear?: boolean;
+  fvgMax?: number;
+
+  // ── Order Blocks ──
+  obEnabled?: boolean;
+  obShowBull?: boolean;
+  obShowBear?: boolean;
+  obMinStrength?: 'low' | 'med' | 'high';
+  obVolume?: boolean;
+  obRetest?: boolean;
+  obAutoRemoveBroken?: boolean;
+  obMax?: number;
+
+  // ── Visuals ──
+  visualShowLabels?: boolean;
+  visualLabelSize?: SmcSize;
+  visualLabelOpacity?: number;     // 30..100
+  visualCompactLabels?: boolean;
+  visualShowTooltips?: boolean;
+  overlayTransparency?: SmcOverlayTransparency;
+  zoneWidth?: SmcZoneWidth;
+  colors?: Partial<Record<
+    | 'bosBull' | 'bosBear' | 'chochBull' | 'chochBear'
+    | 'sweepBull' | 'sweepBear' | 'fvgBull' | 'fvgBear'
+    | 'obBull' | 'obBear', string
+  >>;
+
+  // ── Filters ──
+  minConfidence?: number;          // 0..100
+  ignoreWeak?: boolean;
+  onlyHighProb?: boolean;
+  mtf?: SmcMtfMode;
+  htfBiasFilter?: boolean;
+
+  // ── Mobile Performance ──
+  perfMode?: SmcPerfMode;
+  maxSignals?: number;             // 10..80
+  autoCleanOld?: boolean;
+  reduceDensity?: boolean;
+  simplifiedRendering?: boolean;
+  batterySaver?: boolean;
+
+  // ── Learning ──
+  learnBeginnerExplanations?: boolean;
+  learnTooltips?: boolean;
+  learnWhySignal?: boolean;
+  learnAutoCards?: boolean;
+
+  // ── Alerts ──
+  alerts?: {
+    bos: { enabled: boolean; direction: SmcDirectionFilter };
+    choch: { enabled: boolean; direction: SmcDirectionFilter };
+    sweep: { enabled: boolean; direction: SmcDirectionFilter };
+    fvg: { enabled: boolean; direction: SmcDirectionFilter };
+    ob: { enabled: boolean; direction: SmcDirectionFilter };
+    method: SmcAlertMethod;
+    cooldownSec: number;
+    quietHours: { enabled: boolean; from: string; to: string };
+  };
+
+  // ── UI tier disclosure ──
+  showAdvanced?: boolean;
+  expertUnlocked?: boolean;
 }
 
 export interface SmcSettings {
@@ -90,6 +201,18 @@ export interface SmcSettings {
   toggles: SmcToggles;
   advanced: SmcAdvanced;
   onboardingSeenAt: number | null;
+  activeProfileId?: string | null;
+}
+
+export interface SmcProfile {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  scope: 'global' | string;       // 'global' or `${symbol}:${tf}`
+  basePreset: SmcPresetId | null;
+  toggles: SmcToggles;
+  advanced: SmcAdvanced;
 }
 
 export interface SmcResult {
