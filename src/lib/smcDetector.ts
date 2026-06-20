@@ -1,0 +1,269 @@
+// Smart Money Concepts — pure client-side detection.
+// All functions accept the OHLCV shape used elsewhere in the app and run
+// synchronously on the last MAX_CANDLES bars. No DOM, no React, no I/O.
+
+import type {
+  BOSEvent, CHoCHEvent, EqualLevel, FVGZone, OrderBlockZone,
+  SmcAdvanced, SmcCandle, SmcResult, SmcToggles, SwingPoint,
+} from './smcTypes';
+
+const MAX_CANDLES = 1000;
+
+const sensitivityToLookback = (s: SmcAdvanced['bosSensitivity']) =>
+  s === 'low' ? 5 : s === 'high' ? 2 : 3;
+
+// ─── Swings (fractal pivots) ────────────────────────────────────────────────
+export function detectSwings(candles: SmcCandle[], lookback = 3): SwingPoint[] {
+  const out: SwingPoint[] = [];
+  for (let i = lookback; i < candles.length - lookback; i++) {
+    const c = candles[i];
+    let isHigh = true, isLow = true;
+    for (let k = 1; k <= lookback; k++) {
+      if (candles[i - k].high >= c.high || candles[i + k].high >= c.high) isHigh = false;
+      if (candles[i - k].low  <= c.low  || candles[i + k].low  <= c.low ) isLow = false;
+      if (!isHigh && !isLow) break;
+    }
+    if (isHigh) out.push({ index: i, time: c.time, price: c.high, kind: 'high' });
+    if (isLow)  out.push({ index: i, time: c.time, price: c.low,  kind: 'low'  });
+  }
+  return out;
+}
+
+// ─── BOS + CHoCH (paired pass over swings) ──────────────────────────────────
+function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
+  const bos: BOSEvent[] = [];
+  const choch: CHoCHEvent[] = [];
+  if (!candles.length || swings.length < 2) return { bos, choch };
+
+  // Walk candles; maintain trend direction + last unbroken swing high/low.
+  let trend: 'bull' | 'bear' | null = null;
+  let lastSwingHigh: SwingPoint | null = null;
+  let lastSwingLow: SwingPoint | null = null;
+  let si = 0;
+
+  for (let i = 0; i < candles.length; i++) {
+    // Promote swings whose index <= i (confirmed by lookback).
+    while (si < swings.length && swings[si].index <= i) {
+      const s = swings[si];
+      if (s.kind === 'high') lastSwingHigh = s;
+      else lastSwingLow = s;
+      si++;
+    }
+    const c = candles[i];
+
+    if (lastSwingHigh && c.close > lastSwingHigh.price) {
+      const ev = {
+        id: `bos-${i}-bull`, time: c.time, price: lastSwingHigh.price, strength: 'med' as const,
+      };
+      if (trend === 'bear') choch.push({ ...ev, id: `choch-${i}-bull`, kind: 'bull' });
+      else                  bos.push({ ...ev, kind: 'bull' });
+      trend = 'bull';
+      lastSwingHigh = null; // consumed
+    }
+    if (lastSwingLow && c.close < lastSwingLow.price) {
+      const ev = {
+        id: `bos-${i}-bear`, time: c.time, price: lastSwingLow.price, strength: 'med' as const,
+      };
+      if (trend === 'bull') choch.push({ ...ev, id: `choch-${i}-bear`, kind: 'bear' });
+      else                  bos.push({ ...ev, kind: 'bear' });
+      trend = 'bear';
+      lastSwingLow = null;
+    }
+  }
+  return { bos, choch };
+}
+
+export function detectBOS(candles: SmcCandle[], adv: SmcAdvanced): BOSEvent[] {
+  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
+  return detectStructure(candles, swings).bos;
+}
+export function detectCHoCH(candles: SmcCandle[], adv: SmcAdvanced): CHoCHEvent[] {
+  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
+  return detectStructure(candles, swings).choch;
+}
+
+// ─── FVG (3-candle imbalance) ───────────────────────────────────────────────
+export function detectFVG(candles: SmcCandle[], adv: SmcAdvanced): FVGZone[] {
+  const out: FVGZone[] = [];
+  const minPct = adv.fvgMinSizePct / 100;
+  const lastTime = candles[candles.length - 1]?.time ?? 0;
+  for (let i = 2; i < candles.length; i++) {
+    const a = candles[i - 2], c = candles[i];
+    const mid = (a.high + a.low) / 2;
+    if (c.low > a.high) {
+      const size = (c.low - a.high) / mid;
+      if (size >= minPct) out.push(makeFVG('bull', i - 2, candles, a.high, c.low, lastTime));
+    } else if (c.high < a.low) {
+      const size = (a.low - c.high) / mid;
+      if (size >= minPct) out.push(makeFVG('bear', i - 2, candles, c.high, a.low, lastTime));
+    }
+  }
+  // Mitigation pass: zone closes once a later candle's body trades through it.
+  for (const z of out) {
+    for (let j = 0; j < candles.length; j++) {
+      if (candles[j].time <= z.startTime) continue;
+      const lo = Math.min(candles[j].open, candles[j].close);
+      const hi = Math.max(candles[j].open, candles[j].close);
+      if (z.kind === 'bull' && lo <= z.priceBottom) { z.endTime = candles[j].time; z.mitigated = true; break; }
+      if (z.kind === 'bear' && hi >= z.priceTop)    { z.endTime = candles[j].time; z.mitigated = true; break; }
+    }
+  }
+  return out;
+}
+function makeFVG(kind: 'bull' | 'bear', startIdx: number, candles: SmcCandle[], bottom: number, top: number, lastTime: number): FVGZone {
+  return {
+    id: `fvg-${kind}-${startIdx}`,
+    kind,
+    startTime: candles[startIdx].time,
+    endTime: lastTime,
+    priceTop: top,
+    priceBottom: bottom,
+    mitigated: false,
+  };
+}
+
+// ─── Liquidity Sweep ────────────────────────────────────────────────────────
+export function detectLiquiditySweeps(candles: SmcCandle[], adv: SmcAdvanced): import('./smcTypes').SweepEvent[] {
+  const out: import('./smcTypes').SweepEvent[] = [];
+  const buffer = 0.0003; // 0.03%
+  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
+  const highs = swings.filter(s => s.kind === 'high');
+  const lows  = swings.filter(s => s.kind === 'low');
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i];
+    for (const sh of highs) {
+      if (sh.index >= i) continue;
+      const thresh = sh.price * (1 + buffer);
+      if (c.high > thresh && c.close < sh.price) {
+        out.push({ id: `sw-h-${i}`, kind: 'high', time: c.time, price: c.high });
+        break;
+      }
+    }
+    for (const sl of lows) {
+      if (sl.index >= i) continue;
+      const thresh = sl.price * (1 - buffer);
+      if (c.low < thresh && c.close > sl.price) {
+        out.push({ id: `sw-l-${i}`, kind: 'low', time: c.time, price: c.low });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+// ─── Equal Highs / Lows ─────────────────────────────────────────────────────
+export function detectEqualHighsLows(candles: SmcCandle[], adv: SmcAdvanced): EqualLevel[] {
+  const out: EqualLevel[] = [];
+  const tol = 0.0005; // 0.05%
+  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity)).slice(-50);
+  const grouped = (kind: 'high' | 'low') => {
+    const arr = swings.filter(s => s.kind === kind);
+    const used = new Set<number>();
+    for (let i = 0; i < arr.length; i++) {
+      if (used.has(i)) continue;
+      const matches = [arr[i]];
+      for (let j = i + 1; j < arr.length; j++) {
+        if (Math.abs(arr[j].price - arr[i].price) / arr[i].price <= tol) {
+          matches.push(arr[j]); used.add(j);
+        }
+      }
+      if (matches.length >= 2) {
+        out.push({
+          id: `eq-${kind}-${arr[i].index}`,
+          kind: kind === 'high' ? 'eqh' : 'eql',
+          price: matches.reduce((s, m) => s + m.price, 0) / matches.length,
+          startTime: matches[0].time,
+          endTime: matches[matches.length - 1].time,
+        });
+      }
+    }
+  };
+  grouped('high'); grouped('low');
+  return out.slice(0, 12); // cap (6 EQH + 6 EQL roughly)
+}
+
+// ─── Order Blocks ───────────────────────────────────────────────────────────
+export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): OrderBlockZone[] {
+  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
+  const structure = detectStructure(candles, swings);
+  const out: OrderBlockZone[] = [];
+  const lastTime = candles[candles.length - 1]?.time ?? 0;
+  const allBreaks = [...structure.bos, ...structure.choch];
+  for (const ev of allBreaks) {
+    // Find candle index of the break
+    const breakIdx = candles.findIndex(c => c.time === ev.time);
+    if (breakIdx < 1) continue;
+    // Walk back to the last opposite-color candle
+    const wantBearCandle = ev.kind === 'bull'; // bullish break preceded by bearish OB
+    for (let k = breakIdx - 1; k >= Math.max(0, breakIdx - 12); k--) {
+      const cc = candles[k];
+      const isBear = cc.close < cc.open;
+      const isBull = cc.close > cc.open;
+      if ((wantBearCandle && isBear) || (!wantBearCandle && isBull)) {
+        const top = Math.max(cc.open, cc.close);
+        const bottom = Math.min(cc.open, cc.close);
+        out.push({
+          id: `ob-${ev.kind}-${k}`,
+          kind: ev.kind, // OB direction follows the break it spawned
+          startTime: cc.time,
+          endTime: lastTime,
+          priceTop: top,
+          priceBottom: bottom,
+          mitigated: false,
+        });
+        break;
+      }
+    }
+  }
+  // Mitigation
+  for (const z of out) {
+    for (let j = 0; j < candles.length; j++) {
+      if (candles[j].time <= z.startTime) continue;
+      const lo = Math.min(candles[j].open, candles[j].close);
+      const hi = Math.max(candles[j].open, candles[j].close);
+      if (lo <= z.priceTop && hi >= z.priceBottom) {
+        // strictly: bullish OB mitigated when later body trades below its top
+        if (z.kind === 'bull' && lo < z.priceTop) { z.endTime = candles[j].time; z.mitigated = true; break; }
+        if (z.kind === 'bear' && hi > z.priceBottom) { z.endTime = candles[j].time; z.mitigated = true; break; }
+      }
+    }
+  }
+  return out;
+}
+
+// ─── Orchestrator ───────────────────────────────────────────────────────────
+export function runSmc(
+  candlesIn: SmcCandle[],
+  toggles: SmcToggles,
+  advanced: SmcAdvanced,
+): SmcResult {
+  const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const candles = candlesIn.length > MAX_CANDLES ? candlesIn.slice(-MAX_CANDLES) : candlesIn;
+  const swings = detectSwings(candles, sensitivityToLookback(advanced.bosSensitivity));
+  const structure = (toggles.bos || toggles.choch) ? detectStructure(candles, swings) : { bos: [], choch: [] };
+  const result: SmcResult = {
+    bos: toggles.bos ? structure.bos : [],
+    choch: toggles.choch ? structure.choch : [],
+    fvg: toggles.fvg ? detectFVG(candles, advanced) : [],
+    sweep: toggles.sweep ? detectLiquiditySweeps(candles, advanced) : [],
+    equal: toggles.equalHL ? detectEqualHighsLows(candles, advanced) : [],
+    ob: (toggles.obBull || toggles.obBear)
+      ? detectOrderBlocks(candles, advanced).filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear))
+      : [],
+    computedAt: Date.now(),
+    ms: 0,
+  };
+
+  if (advanced.autoCleanOldSignals) {
+    result.fvg = result.fvg.filter(z => !z.mitigated || (candlesIn[candlesIn.length - 1]?.time ?? 0) - z.endTime < 0);
+    result.ob = result.ob.filter(z => !z.mitigated);
+  }
+
+  // Cap zones (keep newest)
+  const cap = Math.max(2, advanced.maxZones);
+  if (result.fvg.length > cap) result.fvg = result.fvg.slice(-cap);
+  if (result.ob.length > cap)  result.ob  = result.ob.slice(-cap);
+
+  result.ms = Math.round(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
+  return result;
+}
