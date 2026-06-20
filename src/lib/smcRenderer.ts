@@ -1,11 +1,10 @@
-// Syncs SMC analysis output onto a lightweight-charts candle series:
-// - filled zones (FVG, OB) via RectanglePrimitive
-// - markers (BOS, CHoCH, Sweep) via createSeriesMarkers
-// - equal highs/lows via createPriceLine (auto-managed)
+// Syncs SMC analysis output onto a lightweight-charts candle series.
+// Sweep markers are now tiered (A/B/C/D) and adaptive — labels shorten as
+// confidence drops and stars/cluster badges decorate institutional-grade hits.
 
 import { createSeriesMarkers, type IChartApi, type ISeriesApi, type SeriesMarker, type Time, type IPriceLine } from 'lightweight-charts';
 import { RectanglePrimitive, type SmcBox } from './chartPrimitives/rectanglePrimitive';
-import type { SmcResult, SmcAdvanced } from './smcTypes';
+import type { SmcResult, SmcAdvanced, SweepEvent } from './smcTypes';
 
 export interface SmcRenderStore {
   primitive: RectanglePrimitive | null;
@@ -30,9 +29,34 @@ const COLORS = {
   mutedStroke: 'rgba(160, 160, 160, 0.4)',
   neutral: '#f59e0b',
   bull: '#22c55e',
+  bullStrong: '#15803d',
   bear: '#ef4444',
+  bearStrong: '#b91c1c',
   eq: 'rgba(245, 158, 11, 0.8)',
 };
+
+function sweepLabel(sw: SweepEvent, compact: boolean): string | undefined {
+  const tier = sw.tier ?? 'C';
+  if (tier === 'D') return undefined;
+  const cluster = (sw.clusterCount ?? 1) > 1 ? ` ×${sw.clusterCount}` : '';
+  if (compact) return tier === 'A' ? `LS★${cluster}` : `LS${cluster}`;
+  const base = sw.kind === 'low' ? 'Bull Sweep' : 'Bear Sweep';
+  if (tier === 'A') return `${base} ★${cluster}`;
+  if (tier === 'B') return `${base}${cluster}`;
+  return `LS${cluster}`; // C → minimal
+}
+
+function sweepColor(sw: SweepEvent): string {
+  const strong = sw.tier === 'A';
+  if (sw.kind === 'low') return strong ? COLORS.bullStrong : COLORS.bull;
+  return strong ? COLORS.bearStrong : COLORS.bear;
+}
+
+function sweepShape(sw: SweepEvent): SeriesMarker<Time>['shape'] {
+  // Tier A → arrow (most visible); B → arrow; C → circle (low-key dot)
+  if (sw.tier === 'C') return 'circle';
+  return sw.kind === 'low' ? 'arrowUp' : 'arrowDown';
+}
 
 export function syncSmc(
   chart: IChartApi,
@@ -48,16 +72,13 @@ export function syncSmc(
   }
 
   const boxes: SmcBox[] = [];
-
   for (const z of result.fvg) {
     const bull = z.kind === 'bull';
     const mut = z.mitigated;
     boxes.push({
       id: z.id,
-      startTime: z.startTime,
-      endTime: z.endTime,
-      priceTop: z.priceTop,
-      priceBottom: z.priceBottom,
+      startTime: z.startTime, endTime: z.endTime,
+      priceTop: z.priceTop, priceBottom: z.priceBottom,
       fill: mut ? COLORS.mutedFill : (bull ? COLORS.bullFill : COLORS.bearFill),
       stroke: mut ? COLORS.mutedStroke : (bull ? COLORS.bullStroke : COLORS.bearStroke),
       dashed: mut,
@@ -69,10 +90,8 @@ export function syncSmc(
     const mut = z.mitigated;
     boxes.push({
       id: z.id,
-      startTime: z.startTime,
-      endTime: z.endTime,
-      priceTop: z.priceTop,
-      priceBottom: z.priceBottom,
+      startTime: z.startTime, endTime: z.endTime,
+      priceTop: z.priceTop, priceBottom: z.priceBottom,
       fill: mut ? COLORS.mutedFill : (bull ? COLORS.obBullFill : COLORS.obBearFill),
       stroke: mut ? COLORS.mutedStroke : (bull ? COLORS.obBullStroke : COLORS.obBearStroke),
       dashed: mut,
@@ -81,10 +100,12 @@ export function syncSmc(
   }
   store.primitive.setBoxes(boxes);
 
-  // ─── Markers (BOS, CHoCH, Sweep) ───────────────────────────────────────
+  // ─── Markers ───────────────────────────────────────────────────────────
   const markers: SeriesMarker<Time>[] = [];
   const labels = advanced.showLabels && !advanced.compactMode;
+  const compactLabels = advanced.visualCompactLabels ?? advanced.compactMode;
 
+  // BOS (cap already enforced upstream)
   for (const ev of result.bos) {
     markers.push({
       time: ev.time as Time,
@@ -94,6 +115,7 @@ export function syncSmc(
       text: labels ? 'BOS' : undefined,
     });
   }
+  // CHoCH
   for (const ev of result.choch) {
     markers.push({
       time: ev.time as Time,
@@ -103,15 +125,18 @@ export function syncSmc(
       text: labels ? 'CHoCH' : undefined,
     });
   }
-  for (const ev of result.sweep) {
+  // Sweeps (already scored, clustered, and capped by pipeline)
+  for (const sw of result.sweep) {
+    if (sw.tier === 'D') continue;
     markers.push({
-      time: ev.time as Time,
-      position: ev.kind === 'high' ? 'aboveBar' : 'belowBar',
-      color: ev.kind === 'high' ? COLORS.bear : COLORS.bull,
-      shape: ev.kind === 'high' ? 'arrowDown' : 'arrowUp',
-      text: labels ? 'Sweep' : undefined,
+      time: sw.time as Time,
+      position: sw.kind === 'high' ? 'aboveBar' : 'belowBar',
+      color: sweepColor(sw),
+      shape: sweepShape(sw),
+      text: advanced.showLabels ? sweepLabel(sw, compactLabels) : undefined,
     });
   }
+
   markers.sort((a, b) => (a.time as number) - (b.time as number));
 
   if (store.markers) {
@@ -132,7 +157,7 @@ export function syncSmc(
         price: eq.price,
         color: COLORS.eq,
         lineWidth: 1,
-        lineStyle: 2, // dashed
+        lineStyle: 2,
         axisLabelVisible: false,
         title: eq.kind === 'eqh' ? 'EQH' : 'EQL',
       });
