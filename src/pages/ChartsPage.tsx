@@ -809,9 +809,6 @@ export default function ChartsPage() {
           )}
         </div>
 
-        {!fullscreen && !isLandscapeSmall && mobileNavInset > 0 && (
-          <div className="flex-shrink-0" style={{ height: mobileNavInset }} aria-hidden="true" />
-        )}
 
         {/* Fullscreen exit — only floating in landscape fullscreen (timeframe bar hidden).
             In portrait fullscreen, the toggle stays in the timeframe bar. */}
