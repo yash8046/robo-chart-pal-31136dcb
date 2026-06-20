@@ -566,6 +566,10 @@ function score(ctx: Ctx, r: Raw): number {
   let trendFit = 0;
   if (dir === 'bullish' && t === 'downtrend') trendFit = ctx.trendStrength[a];
   else if (dir === 'bearish' && t === 'uptrend') trendFit = ctx.trendStrength[a];
+  else if (CONTINUATION_OK.has(r.code) && dir === 'bullish' && t === 'uptrend') trendFit = Math.max(0.45, ctx.trendStrength[a] * 0.85);
+  else if (CONTINUATION_OK.has(r.code) && dir === 'bearish' && t === 'downtrend') trendFit = Math.max(0.45, ctx.trendStrength[a] * 0.85);
+  else if (FLEXIBLE_CONTEXT.has(r.code) && t === 'range') trendFit = 0.38;
+  else if (FLEXIBLE_CONTEXT.has(r.code) && ctx.trendStrength[a] < 0.45) trendFit = 0.35;
   else if (dir === 'neutral') trendFit = 0.5;
   else trendFit = 0; // would have been gated otherwise
 
@@ -676,8 +680,9 @@ function resolveConflicts(hits: PatternHit[]): PatternHit[] {
 // ---------- Preset filter ----------------------------------------------------
 
 const BALANCED_ALLOWED: ReadonlySet<string> = new Set([
-  'MStar','EStar','3WS','3BC','BEng','SEng','Hammer','ShootStar',
-  'AbBabyBull','AbBabyBear', // high-priority bonus, still gated by 70 confidence
+  'MStar','EStar','3WS','3BC','KickBull','KickBear','3OU','3OD','3IU','3ID',
+  'BEng','SEng','Pierce','DCC','Hammer','ShootStar','InvHammer','HangMan','TweezBot','TweezTop',
+  'AbBabyBull','AbBabyBear',
 ]);
 const ADVANCED_HIDDEN: ReadonlySet<string> = new Set([
   'Doji','DragDoji','GravDoji','Spin',
@@ -686,13 +691,13 @@ const ADVANCED_HIDDEN: ReadonlySet<string> = new Set([
 function applyPreset(hits: PatternHit[], preset: Preset, maxVisible?: number): PatternHit[] {
   let filtered = hits;
   if (preset === 'balanced') {
-    filtered = hits.filter(h => BALANCED_ALLOWED.has(h.code) && h.confidence >= 55);
+    filtered = hits.filter(h => BALANCED_ALLOWED.has(h.code) && h.confidence >= 45);
   } else if (preset === 'advanced') {
-    filtered = hits.filter(h => !ADVANCED_HIDDEN.has(h.code) && h.confidence >= 40);
+    filtered = hits.filter(h => !ADVANCED_HIDDEN.has(h.code) && h.confidence >= 35);
   } else {
     filtered = hits.filter(h => h.confidence >= 0);
   }
-  const cap = maxVisible ?? (preset === 'balanced' ? 10 : preset === 'advanced' ? 20 : 40);
+  const cap = maxVisible ?? (preset === 'balanced' ? 18 : preset === 'advanced' ? 28 : 40);
   if (filtered.length <= cap) return filtered;
   // drop lowest priority then lowest confidence
   return [...filtered]
