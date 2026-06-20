@@ -17,6 +17,11 @@ import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
 import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
 import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
+import SmcBottomSheet from '@/components/smc/SmcBottomSheet';
+import { loadSmcSettings, saveSmcSettings } from '@/lib/smcStorage';
+import { useSmcAnalysis } from '@/hooks/useSmcAnalysis';
+import { createSmcStore, syncSmc, clearSmc } from '@/lib/smcRenderer';
+import type { SmcSettings } from '@/lib/smcTypes';
 import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -182,6 +187,53 @@ export default function CryptoChart({
     const tpl = templates.find(t => t.id === id);
     if (tpl) replaceAll(tpl.items);
   }, [templates, replaceAll]);
+
+  // Smart Money Concepts (SMC) — crypto uses INR-converted bars to match the visible chart.
+  const smcCandles = useMemo(() => candles.map((c) => ({
+    time: c.time,
+    open: c.open * usdToInr,
+    high: c.high * usdToInr,
+    low: c.low * usdToInr,
+    close: c.close * usdToInr,
+    volume: c.volume,
+  })), [candles, usdToInr]);
+  const [smcOpen, setSmcOpen] = useState(false);
+  const [smcSettings, setSmcSettings] = useState<SmcSettings>(() => loadSmcSettings(selectedPair, selectedInterval));
+  useEffect(() => {
+    setSmcSettings(loadSmcSettings(selectedPair, selectedInterval));
+  }, [selectedPair, selectedInterval]);
+  const updateSmcSettings = useCallback((next: SmcSettings) => {
+    setSmcSettings(next);
+    saveSmcSettings(next, selectedPair, selectedInterval);
+  }, [selectedPair, selectedInterval]);
+  const smcStoreRef = useRef(createSmcStore());
+  const smcResult = useSmcAnalysis({
+    enabled: smcSettings.enabled,
+    candles: smcCandles,
+    symbol: selectedPair,
+    timeframe: selectedInterval,
+    toggles: smcSettings.toggles,
+    advanced: smcSettings.advanced,
+    candleVersion: smcCandles.length,
+  });
+  const smcSignalCount = smcResult
+    ? smcResult.bos.length + smcResult.choch.length + smcResult.fvg.length + smcResult.sweep.length + smcResult.equal.length + smcResult.ob.length
+    : 0;
+
+  useEffect(() => {
+    if (!chartApi || !seriesApi) return;
+    if (!smcSettings.enabled || !smcResult) {
+      clearSmc(seriesApi, smcStoreRef.current);
+      return;
+    }
+    try { syncSmc(chartApi, seriesApi, smcResult, smcSettings.advanced, smcStoreRef.current); } catch (err) {
+      console.warn('[SMC] crypto render error', err);
+    }
+  }, [chartApi, seriesApi, smcSettings.enabled, smcSettings.advanced, smcResult]);
+  useEffect(() => {
+    return () => { try { clearSmc(seriesApi, smcStoreRef.current); } catch {} };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesApi]);
 
   const exitLandscape = async () => {
     try {
@@ -616,6 +668,8 @@ export default function CryptoChart({
         onChartTypeChange={onChartTypeChange}
         onOpenSmart={() => setSmartPanelOpen(true)}
         smartActive={smartActive}
+        onOpenSmc={() => setSmcOpen(true)}
+        smcActive={smcSettings.enabled}
         bottomOffset={0}
         railInline
       />
@@ -629,6 +683,15 @@ export default function CryptoChart({
         onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
         targetSymbol={selectedPair}
         paneLabel={smartPaneLabel}
+      />
+
+      <SmcBottomSheet
+        open={smcOpen}
+        onClose={() => setSmcOpen(false)}
+        settings={smcSettings}
+        onChange={updateSmcSettings}
+        signalCount={smcSignalCount}
+        hasEnoughData={smcCandles.length >= 30}
       />
 
       <IndicatorManagerModal
