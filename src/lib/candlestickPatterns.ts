@@ -699,9 +699,15 @@ function applyPreset(hits: PatternHit[], preset: Preset, maxVisible?: number): P
   }
   const cap = maxVisible ?? (preset === 'balanced' ? 18 : preset === 'advanced' ? 28 : 40);
   if (filtered.length <= cap) return filtered;
-  // drop lowest priority then lowest confidence
-  return [...filtered]
-    .sort((a, b) => b.priority - a.priority || b.confidence - a.confidence)
+  // Prefer patterns near the active/current end of the chart. A pure global
+  // priority cap can spend every marker on older off-screen formations, making
+  // the visible chart look empty even when recent valid patterns exist.
+  const latestAnchor = Math.max(...filtered.map(h => h.anchor));
+  const recentWindow = preset === 'balanced' ? 220 : 320;
+  const recent = filtered.filter(h => latestAnchor - h.anchor <= recentWindow);
+  const pool = recent.length >= Math.ceil(cap * 0.6) ? recent : filtered;
+  return [...pool]
+    .sort((a, b) => b.priority - a.priority || b.confidence - a.confidence || b.anchor - a.anchor)
     .slice(0, cap);
 }
 
