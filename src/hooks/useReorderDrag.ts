@@ -140,7 +140,6 @@ export function useReorderDrag(
     onPointerDown: (e: React.PointerEvent) => {
       if (count <= 1) return;
       if (e.button !== undefined && e.button !== 0) return;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
       startPos.current = { x: e.clientX, y: e.clientY };
       clearTimer();
       pressTimer.current = window.setTimeout(() => {
