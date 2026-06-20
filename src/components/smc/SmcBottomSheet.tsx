@@ -7,6 +7,7 @@ import {
   Eraser, Info, RotateCcw, Settings2, Sparkles, Target, Waves, X, Zap,
 } from 'lucide-react';
 import { SMC_PRESETS, getPreset } from '@/lib/smcPresets';
+import SmcSettingsSheet from './SmcSettingsSheet';
 import type { SmcAdvanced, SmcPresetId, SmcSettings, SmcToggles } from '@/lib/smcTypes';
 
 interface Props {
@@ -266,48 +267,13 @@ export default function SmcBottomSheet({ open, onClose, settings, onChange, sign
         </div>
       </ToolBottomSheet>
 
-      {/* Settings sheet (nested) */}
-      <ToolBottomSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title="SMC Settings" heightPct={62}>
-        <div className="px-3 space-y-4 pb-4">
-          <SettingsBlock title="Detection Sensitivity" help="Low shows only the biggest moves. High shows more, smaller ones.">
-            <Segmented
-              value={settings.advanced.bosSensitivity}
-              options={[{ v: 'low', l: 'Low' }, { v: 'med', l: 'Medium' }, { v: 'high', l: 'High' }]}
-              onChange={(v) => updateAdv('bosSensitivity', v as any)}
-            />
-          </SettingsBlock>
-
-          <SettingsBlock title="Imbalance Minimum Size" help="Hide tiny imbalances (percent of price).">
-            <div className="flex items-center gap-2">
-              <input type="range" min={0.01} max={0.5} step={0.01}
-                value={settings.advanced.fvgMinSizePct}
-                onChange={(e) => updateAdv('fvgMinSizePct', Number(e.target.value))}
-                className="flex-1" />
-              <span className="text-[11px] font-mono text-muted-foreground w-12 text-right">{settings.advanced.fvgMinSizePct.toFixed(2)}%</span>
-            </div>
-          </SettingsBlock>
-
-          <SettingsBlock title="Max zones on chart" help="How many imbalance/order-block zones to show.">
-            <div className="flex items-center gap-2">
-              <input type="range" min={4} max={20} step={1}
-                value={settings.advanced.maxZones}
-                onChange={(e) => updateAdv('maxZones', Number(e.target.value))}
-                className="flex-1" />
-              <span className="text-[11px] font-mono text-muted-foreground w-8 text-right">{settings.advanced.maxZones}</span>
-            </div>
-          </SettingsBlock>
-
-          <SwitchRow label="Auto-clean old signals" help="Remove zones once price has moved past them." checked={settings.advanced.autoCleanOldSignals} onChange={(v) => updateAdv('autoCleanOldSignals', v)} />
-          <SwitchRow label="Show labels on chart" help="Display short text on markers and zones." checked={settings.advanced.showLabels} onChange={(v) => updateAdv('showLabels', v)} />
-          <SwitchRow label="Compact mode" help="Smaller markers, less clutter." checked={settings.advanced.compactMode} onChange={(v) => updateAdv('compactMode', v)} />
-
-          <button
-            onClick={() => { onChange({ ...clone(settings), onboardingSeenAt: null }); setSettingsOpen(false); }}
-            className="text-[11px] text-primary hover:underline">
-            Replay intro
-          </button>
-        </div>
-      </ToolBottomSheet>
+      {/* Comprehensive settings sheet (tiered: Basic → Advanced → Expert) */}
+      <SmcSettingsSheet
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={settings}
+        onChange={onChange}
+      />
 
       {/* Onboarding (first-run) */}
       {showOnboarding && open && (
