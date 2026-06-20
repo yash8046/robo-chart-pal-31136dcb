@@ -84,6 +84,23 @@ export function targetDateToRunAt(targetYmd: string, assetType: SipAssetType, re
   return new Date(cleanMidnight + execOffsetHours * 3_600_000);
 }
 
+// Mon-Fri trading-day check in a given IANA zone (no holiday calendar — those
+// shifts happen later in targetDateToRunAt via getNextTradingDay).
+function isWeekdayInZone(ts: number, zone: string): boolean {
+  const wd = partsInZone(ts, zone).weekday;
+  return wd !== 'Sat' && wd !== 'Sun';
+}
+
+function isMarketOpenNow(region: SipMarketRegion, now: Date): boolean {
+  const zone = MARKET_ZONE[region];
+  const p = partsInZone(now.getTime(), zone);
+  if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
+  const minutes = p.hour * 60 + p.minute;
+  return region === 'IN'
+    ? minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30
+    : minutes >= 9 * 60 + 30 && minutes <= 16 * 60;
+}
+
 export function computeNextSipExecution(input: {
   sipDay: number;
   assetType: SipAssetType;
@@ -100,6 +117,27 @@ export function computeNextSipExecution(input: {
     return `${year}-${String(month1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   };
 
+  // BUG FIX: if the user creates a SIP while the market is OPEN right now and
+  // their chosen sipDay matches today in EITHER the market zone or their local
+  // zone, execute immediately. Without this, a US-stock SIP created at
+  // 12:30 AM IST Saturday (= Friday 14:00 ET, market open) gets pushed to
+  // Monday because the market-zone date is Friday but sipDay matches Saturday.
+  if (input.assetType !== 'crypto' && isMarketOpenNow(input.marketRegion, now)) {
+    const userParts = partsInZone(now.getTime(), input.userTimeZone);
+    if (input.sipDay === nowParts.day || input.sipDay === userParts.day) {
+      const todayYmd = `${nowParts.year}-${String(nowParts.month).padStart(2, '0')}-${String(nowParts.day).padStart(2, '0')}`;
+      return { targetYmd: todayYmd, runAt: now };
+    }
+  }
+  // Same idea for crypto: 24x7, so any "today" sipDay means run now.
+  if (input.assetType === 'crypto') {
+    const userParts = partsInZone(now.getTime(), input.userTimeZone);
+    if (input.sipDay === userParts.day) {
+      const todayYmd = `${userParts.year}-${String(userParts.month).padStart(2, '0')}-${String(userParts.day).padStart(2, '0')}`;
+      return { targetYmd: todayYmd, runAt: now };
+    }
+  }
+
   let year = nowParts.year;
   let month1 = nowParts.month;
   let targetYmd = buildTarget(year, month1);
@@ -114,6 +152,9 @@ export function computeNextSipExecution(input: {
 
   return { targetYmd, runAt };
 }
+// unused isWeekdayInZone kept off — referenced by future holiday logic
+void isWeekdayInZone;
+
 
 export function detectSipStockMarket(symbol: string, explicitMarket?: SipMarketRegion, accountDefault: SipMarketRegion = 'IN'): SipMarketRegion {
   if (explicitMarket) return explicitMarket;
