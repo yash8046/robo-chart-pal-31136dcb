@@ -58,8 +58,8 @@ export default class RootErrorBoundary extends React.Component<
 
   private handleRetry = () => {
     try {
-      // Clear the splash session marker so the user gets a fresh boot.
       sessionStorage.removeItem('algoinsight_splash_shown_v3');
+      sessionStorage.removeItem('algoinsight_chunk_reload_v1');
     } catch {
       /* noop */
     }
