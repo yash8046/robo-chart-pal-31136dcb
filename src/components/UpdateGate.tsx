@@ -4,7 +4,7 @@
 //   - mandatory  → full-screen blocking modal; no skip / no back / no close.
 //                  Captures Android hardware back via Capacitor.
 //   - recommended → persistent dismissible banner (returns next launch).
-//   - optional   → dismissible banner (suppressed per build via dismissedBuilds).
+//   - optional   → dismissible banner (suppressed per release revision).
 //
 // Backend is still the source of truth — even if the user defeats the UI,
 // `fetchInterceptor.ts` upgrades to mandatory on the first 426.
@@ -153,7 +153,7 @@ export default function UpdateGate() {
     const isRec = severity === 'recommended';
     return (
       <div
-        className="fixed inset-x-0 z-[60] mx-auto w-full max-w-md px-3"
+        className="fixed inset-x-0 z-[200] mx-auto w-full max-w-md px-3"
         style={{
           bottom: 'calc(env(safe-area-inset-bottom) + 70px)', // sit above mobile bottom nav
         }}
