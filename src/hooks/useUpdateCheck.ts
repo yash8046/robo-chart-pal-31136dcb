@@ -88,11 +88,25 @@ export function useUpdateCheck() {
       }
     });
 
+    // Realtime: when admin edits app_releases for our platform, refetch
+    // immediately so the mandatory/optional state lands within seconds — not
+    // after the 2-minute poll. Falls back silently if realtime is unavailable.
+    const channel = supabase
+      .channel(`app_releases_${PLATFORM}`)
+      .on(
+        'postgres_changes' as any,
+        { event: '*', schema: 'public', table: 'app_releases', filter: `platform=eq.${PLATFORM}` },
+        () => { void run(); },
+      )
+      .subscribe();
+
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVis);
       unsub();
       try { bc?.close(); } catch { /* ignore */ }
+      try { supabase.removeChannel(channel); } catch { /* ignore */ }
     };
   }, []);
 }
+
