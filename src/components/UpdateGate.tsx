@@ -11,7 +11,7 @@
 import { useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
-import { useUpdateStore } from '@/stores/updateStore';
+import { getReleaseDismissKey, useUpdateStore } from '@/stores/updateStore';
 import { APP_VERSION, BUILD_NUMBER, PLATFORM } from '@/lib/appVersion';
 import { trackUpdateEvent } from '@/lib/updateAnalytics';
 import { useUpdateCheck } from '@/hooks/useUpdateCheck';
@@ -61,7 +61,7 @@ async function openStoreUrl(url: string | undefined) {
 
 export default function UpdateGate() {
   useUpdateCheck();
-  const { severity, release, serverBlocked, dismiss, dismissedBuilds } = useUpdateStore();
+  const { severity, release, serverBlocked, dismiss, dismissedReleaseKeys } = useUpdateStore();
 
   // Block Android back button while mandatory is on screen.
   useEffect(() => {
@@ -149,7 +149,7 @@ export default function UpdateGate() {
     );
   }
 
-  if (severity === 'recommended' || (severity === 'optional' && release && !dismissedBuilds.has(release.build_number))) {
+  if (severity === 'recommended' || (severity === 'optional' && release && !dismissedReleaseKeys.has(getReleaseDismissKey(release)))) {
     const isRec = severity === 'recommended';
     return (
       <div
@@ -184,7 +184,7 @@ export default function UpdateGate() {
               aria-label="Dismiss"
               className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:text-foreground"
               onClick={() => {
-                dismiss(release.build_number);
+                dismiss(release);
                 trackUpdateEvent('update_prompt_dismissed', { latest_build: release.build_number, update_type: 'optional' });
               }}
             >
