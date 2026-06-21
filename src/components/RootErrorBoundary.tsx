@@ -32,12 +32,34 @@ export default class RootErrorBoundary extends React.Component<
     } catch {
       /* noop */
     }
+
+    // Auto-recover from stale chunk loads after a rebuild. The HTML doc the
+    // browser is holding references a JS hash that no longer exists on the
+    // CDN — a single cache-busting reload fixes it. Guard with a session
+    // flag so we don't loop if the error is real (e.g. offline).
+    const msg = String(error?.message || '');
+    const isChunkLoadError =
+      /Failed to fetch dynamically imported module/i.test(msg) ||
+      /Importing a module script failed/i.test(msg) ||
+      /ChunkLoadError/i.test(msg) ||
+      /Loading chunk [\w-]+ failed/i.test(msg);
+    if (isChunkLoadError) {
+      try {
+        const KEY = 'algoinsight_chunk_reload_v1';
+        if (!sessionStorage.getItem(KEY)) {
+          sessionStorage.setItem(KEY, String(Date.now()));
+          setTimeout(() => {
+            try { window.location.reload(); } catch { /* noop */ }
+          }, 50);
+        }
+      } catch { /* noop */ }
+    }
   }
 
   private handleRetry = () => {
     try {
-      // Clear the splash session marker so the user gets a fresh boot.
       sessionStorage.removeItem('algoinsight_splash_shown_v3');
+      sessionStorage.removeItem('algoinsight_chunk_reload_v1');
     } catch {
       /* noop */
     }
