@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
 
   const { data, error } = await admin
     .from("app_releases")
-    .select("platform, version, build_number, update_type, force_update, minimum_supported_build, release_notes, activation_date, store_url")
+    .select("id, platform, version, build_number, update_type, force_update, minimum_supported_build, release_notes, activation_date, store_url, updated_at")
     .eq("platform", platform)
     .eq("active", true)
     .lte("activation_date", new Date().toISOString())

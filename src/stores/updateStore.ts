@@ -4,6 +4,7 @@ import type { AppPlatform } from '@/lib/appVersion';
 export type UpdateSeverity = 'none' | 'optional' | 'recommended' | 'mandatory';
 
 export interface ActiveRelease {
+  id?: string;
   platform: AppPlatform;
   version: string;
   build_number: number;
@@ -13,6 +14,7 @@ export interface ActiveRelease {
   release_notes: string;
   activation_date: string;
   store_url: string;
+  updated_at?: string;
 }
 
 interface UpdateState {
@@ -22,27 +24,36 @@ interface UpdateState {
   serverBlocked: boolean;
   /** Last successful check (epoch ms). */
   lastCheckedAt: number;
-  /** Build numbers the user dismissed in this session/storage. */
-  dismissedBuilds: Set<number>;
+  /** Specific optional release revisions the user dismissed. */
+  dismissedReleaseKeys: Set<string>;
   setFromRelease: (release: ActiveRelease | null, clientBuild: number) => void;
   markServerBlocked: (release: Partial<ActiveRelease> | null) => void;
-  dismiss: (buildNumber: number) => void;
+  dismiss: (release: ActiveRelease) => void;
   reset: () => void;
 }
 
-const DISMISS_KEY = 'algoinsight.update.dismissed_builds';
+const DISMISS_KEY = 'algoinsight.update.dismissed_release_keys.v2';
 
-function loadDismissed(): Set<number> {
+export function getReleaseDismissKey(release: ActiveRelease): string {
+  return [
+    release.platform,
+    release.build_number,
+    release.update_type,
+    release.updated_at || release.activation_date || release.version,
+  ].join(':');
+}
+
+function loadDismissed(): Set<string> {
   try {
     const raw = localStorage.getItem(DISMISS_KEY);
     if (!raw) return new Set();
     const arr = JSON.parse(raw);
-    if (Array.isArray(arr)) return new Set(arr.map((n) => Number(n)).filter(Number.isFinite));
+    if (Array.isArray(arr)) return new Set(arr.map(String).filter(Boolean));
   } catch { /* ignore */ }
   return new Set();
 }
 
-function saveDismissed(s: Set<number>) {
+function saveDismissed(s: Set<string>) {
   try { localStorage.setItem(DISMISS_KEY, JSON.stringify(Array.from(s))); } catch { /* ignore */ }
 }
 
@@ -51,7 +62,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   release: null,
   serverBlocked: false,
   lastCheckedAt: 0,
-  dismissedBuilds: loadDismissed(),
+  dismissedReleaseKeys: loadDismissed(),
 
   setFromRelease: (release, clientBuild) => {
     if (!release) {
@@ -83,11 +94,11 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     });
   },
 
-  dismiss: (buildNumber) => {
-    const next = new Set(get().dismissedBuilds);
-    next.add(buildNumber);
+  dismiss: (release) => {
+    const next = new Set(get().dismissedReleaseKeys);
+    next.add(getReleaseDismissKey(release));
     saveDismissed(next);
-    set({ dismissedBuilds: next });
+    set({ dismissedReleaseKeys: next });
   },
 
   reset: () => set({ severity: 'none', release: null, serverBlocked: false, lastCheckedAt: 0 }),
