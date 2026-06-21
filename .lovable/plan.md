@@ -1,400 +1,291 @@
-# Candlestick Pattern Engine — Production Redesign Specification
+# Candlestick Intelligence Engine v3 — Redesign Specification
 
-**Status:** Design only. No code. Awaiting "build it" approval.
-
-**Goal:** Replace the current over-triggering pattern engine with a production-grade, hierarchy-aware, trend-validated, ATR-normalized detector that produces clean, professional, TradingView-quality output. Quality over quantity.
+> Goal: stop scoring **shapes**, start scoring **behavior**. The engine must answer *"Does this pattern actually matter right now?"* — not *"Does this candle match a textbook?"*
 
 ---
 
-## 1. ARCHITECTURE OVERVIEW
+## 1. Architecture Overview
 
-```
-candles[]
-   │
-   ▼
-[1] Context Pre-Compute  ── ATR(14), EMA(20/50), trend regime, volatility regime, swing pivots, volume MA(20)
-   │
-   ▼
-[2] Raw Pattern Scan     ── all single/2/3-candle detectors run in parallel, anchored at bar N
-   │
-   ▼
-[3] Trend/Volatility Validation  ── reject patterns whose required context is absent
-   │
-   ▼
-[4] Confidence Scoring (0–100)   ── 7-factor weighted model
-   │
-   ▼
-[5] Hierarchy Suppression        ── larger pattern hides smaller children sharing bars
-   │
-   ▼
-[6] Conflict Resolution          ── per-bar winner-take-all by priority × confidence
-   │
-   ▼
-[7] False-Positive Filters       ── min size, min ATR, min confidence, min trend strength
-   │
-   ▼
-[8] Preset Filter + Cap          ── Balanced / Advanced / Expert; max-N visible
-   │
-   ▼
-[9] Adaptive Renderer            ── zoom-aware labels, anti-overlap
+```text
+                ┌──────────────────────────────┐
+   OHLC ─────►  │  Context Engine (pre-compute)│
+   SMC  ─────►  │  trend • structure • S/R •   │
+   MTF  ─────►  │  volume • volatility • MTF   │
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+   Shape  ───►  │   Pattern Detector (raw)     │
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  Dual Scoring                │
+                │   • Confidence (form)        │
+                │   • Trading Relevance (now)  │
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  Filter → Priority → Display │
+                │  Follow-through tracker      │
+                │  Insight Panel + AI Explain  │
+                └──────────────────────────────┘
 ```
 
-Pipeline is pure and memoized per `(symbol, timeframe, lastBarTime)`. Recompute target <15ms on 1k bars.
+The detector becomes a **dumb shape recognizer**. All intelligence lives in the Context Engine and Scoring layer.
 
 ---
 
-## 2. CONTEXT PRE-COMPUTE (per bar)
+## 2. Context Engine
 
-For each bar `i` compute and cache:
+Pre-computed once per bar; cached. Every detected pattern is annotated with a `Context` object.
 
-| Field | Definition |
-|---|---|
-| `atr14` | Wilder ATR over 14 bars |
-| `body` | `abs(close − open)` |
-| `range` | `high − low` |
-| `upperWick` | `high − max(open,close)` |
-| `lowerWick` | `min(open,close) − low` |
-| `bodyPct` | `body / range` |
-| `bodyAtr` | `body / atr14` |
-| `rangeAtr` | `range / atr14` |
-| `ema20`, `ema50` | standard EMA |
-| `trend` | see §3 |
-| `vol` | `low` / `normal` / `high` based on `atr14 / SMA(atr14,50)` |
-| `volRatio` | `volume / SMA(volume,20)` |
-| `swingHigh`, `swingLow` | fractal pivot (2-2) flag |
+### 2.1 Trend Context (`trendCtx`)
+- Inputs: EMA20/50/200 stack, ADX(14), slope of EMA50, swing structure (HH/HL vs LH/LL over last 20 bars).
+- Output:
+  - `direction`: up / down / range
+  - `strength`: 0–1 (ADX normalized 0→15=0, 25=0.6, 40+=1)
+  - `maturity`: bars since trend start (used to detect "exhausted" trends → reversal-friendly)
 
-**Normalization rule:** all "small/medium/large" body checks use `bodyAtr`, never absolute price or arbitrary % of range alone.
+### 2.2 Market Structure Context (`structureCtx`) — from SMC pipeline
+- `nearBOS`: distance (in ATR) to last Break of Structure
+- `nearCHoCH`: distance to last Change of Character
+- `insideOB`: bar sits inside an unmitigated Order Block (bullish/bearish)
+- `afterSweep`: liquidity sweep occurred within last 3 bars in same direction as pattern bias
+- `insideFVG`: bar inside a Fair Value Gap
 
-- Tiny body: `bodyAtr < 0.15`
-- Small body: `bodyAtr < 0.35`
-- Medium body: `0.35 ≤ bodyAtr < 0.8`
-- Large body: `bodyAtr ≥ 0.8`
-- Marubozu-like: `bodyPct ≥ 0.85` AND `bodyAtr ≥ 0.7`
+### 2.3 S/R Context (`srCtx`)
+- Levels from: swing highs/lows (last 200 bars), round numbers, prior day H/L, VWAP if available.
+- Output: `nearestLevelDistanceATR`, `levelStrength` (touch count, age), `levelSide` (support/resistance relative to pattern bias).
 
----
+### 2.4 Volume Context (`volCtx`)
+- Baseline: SMA20 of volume.
+- `volumeRatio = vol / SMA20`.
+- Buckets: low (<0.7), normal (0.7–1.3), high (1.3–2), spike (>2).
+- If volume unavailable → `unknown` → contributes neutral 0.5 (not zero — prevents starvation).
 
-## 3. TREND VALIDATION ENGINE
+### 2.5 Volatility Context (`volaCtx`)
+- ATR(14) Wilder, normalized vs ATR SMA50 → `volaRegime` (compressed / normal / expanded).
+- Pattern body must clear a minimum `bodyATR` ratio per pattern (rejects "dead bars").
 
-Trend regime at bar `i` is the **majority vote** of three signals, evaluated over the **last 10 bars ending at i−1** (we exclude the pattern's own bars):
-
-1. **Slope:** linear regression slope of close over 10 bars, normalized by ATR. `> +0.10 atr/bar` = up, `< −0.10` = down.
-2. **EMA stack:** `close > ema20 > ema50` = up; inverse = down.
-3. **Swing structure:** higher-highs+higher-lows (last 2 pivots) = up; lower-lows+lower-highs = down.
-
-Output: `uptrend | downtrend | range` plus `trendStrength ∈ [0,1]` = fraction of signals agreeing × normalized slope magnitude (cap 1).
-
-### Required context per pattern
-
-| Pattern | Required prior trend | Min `trendStrength` |
-|---|---|---|
-| Hammer, Morning Star, Bullish Engulfing, Piercing, 3 Inside Up, 3 Outside Up, Bullish Kicker, Tweezer Bottom, Bullish Abandoned Baby, Three White Soldiers | downtrend (or pullback inside uptrend ≥ 5 bars red) | 0.35 |
-| Shooting Star, Hanging Man, Evening Star, Bearish Engulfing, Dark Cloud, 3 Inside Down, 3 Outside Down, Bearish Kicker, Tweezer Top, Bearish Abandoned Baby, Three Black Crows | uptrend (or rally inside downtrend ≥ 5 bars green) | 0.35 |
-| Harami / Harami Cross | clear trend either direction | 0.30 |
-| Doji, Spinning Top, Dragonfly, Gravestone | none (informational) | — |
-
-Patterns failing trend validation are **dropped before scoring**.
+### 2.6 Multi-Timeframe Context (`mtfCtx`)
+- Resample current TF → next-higher TF (1m→5m, 5m→15m, 15m→1H, 1H→4H, 4H→1D).
+- Compute HTF trend direction + EMA stack.
+- `mtfAligned`: pattern bias matches HTF trend → boost; opposes → penalty (unless near major HTF S/R = reversal context, then neutral).
 
 ---
 
-## 4. PATTERN LIBRARY — EXACT RULES
+## 3. Pattern Detector (unchanged responsibility)
 
-Notation: `C1` = oldest, `C2` middle, `C3` newest. `body(x)`, `up(x)`=bullish, `dn(x)`=bearish.
-
-### 4.1 High-Priority Reversal
-
-**Morning Star (3 bars)**
-- Prior downtrend validated.
-- `C1`: `dn`, `bodyAtr ≥ 0.6`.
-- `C2`: `bodyAtr ≤ 0.25` (small body / doji-ish); `max(open,close)C2 < closeC1` ideally gap-down or overlap < 25% of C1 body.
-- `C3`: `up`, `bodyAtr ≥ 0.6`, `closeC3 ≥ midpoint(C1.open, C1.close)` (close into upper half of C1).
-- Bonus: `volume(C3) > volMA × 1.2`.
-
-**Evening Star** — mirror of Morning Star (prior uptrend, C1 bullish strong, C2 small, C3 bearish closing into lower half of C1).
-
-**Abandoned Baby (3 bars, rare/high-value)**
-- Morning/Evening Star geometry PLUS true gap on both sides of C2 (`C2.high < min(C1.low, C3.low)` for bullish; mirror for bearish) AND C2 is a doji (`bodyPct ≤ 0.1`).
-
-**Three White Soldiers (3 bars)**
-- Prior downtrend OR pullback ≥ 3 red bars inside uptrend.
-- All three bullish; each `bodyAtr ≥ 0.6` and `bodyPct ≥ 0.6`.
-- `openC2 ∈ [C1.open, C1.close]` and `openC3 ∈ [C2.open, C2.close]` (each opens inside prior body — no large gaps).
-- `closeC1 < closeC2 < closeC3` (rising closes).
-- Each upper wick `≤ 30%` of its range (no exhaustion wicks).
-- Reject if any candle's range > 2× ATR (overextension / single-bar spike, not "soldiers").
-
-**Three Black Crows** — mirror.
-
-**Bullish Kicker (2 bars)**
-- `C1` bearish, `bodyAtr ≥ 0.5`.
-- `C2` bullish, **gaps up above C1.open** (`openC2 > C1.open`) and `bodyAtr ≥ 0.6`.
-- No trend prerequisite, but score higher when after a downtrend.
-
-**Bearish Kicker** — mirror with gap-down below C1.open.
-
-### 4.2 Medium-Priority Reversal
-
-**Bullish Engulfing (2 bars)**
-- Prior downtrend.
-- `C1` bearish, `bodyAtr ≥ 0.25`.
-- `C2` bullish, `bodyC2 ≥ 1.3 × bodyC1`, `openC2 ≤ closeC1`, `closeC2 ≥ openC1`.
-- Reject when `bodyC1` is essentially zero (doji); use 2-bar engulfing of last non-doji bar instead.
-
-**Bearish Engulfing** — mirror.
-
-**Three Inside Up (3 bars)**
-- Prior downtrend.
-- `C1`: bearish, `bodyAtr ≥ 0.6`.
-- `C2`: bullish Harami inside `C1` body (`openC2 > closeC1` AND `closeC2 < openC1`, body fully inside).
-- `C3`: bullish, `closeC3 > openC1` (closes above C1's open, confirming).
-
-**Three Inside Down** — mirror.
-
-**Three Outside Up (3 bars)**
-- Prior downtrend.
-- `C1`: bearish small/medium body.
-- `C2`: bullish that engulfs `C1` (Bullish Engulfing rules).
-- `C3`: bullish, `closeC3 > closeC2`.
-
-**Three Outside Down** — mirror.
-
-**Piercing Line (2 bars)**
-- Prior downtrend.
-- `C1`: bearish, `bodyAtr ≥ 0.6`.
-- `C2`: bullish; `openC2 < C1.low` (or at least < closeC1); `closeC2 > midpoint(C1)` and `closeC2 < openC1`.
-
-**Dark Cloud Cover** — mirror.
-
-### 4.3 Lower-Priority (single-candle)
-
-**Hammer**
-- Prior downtrend, `trendStrength ≥ 0.35`.
-- `lowerWick ≥ 2 × body`, `upperWick ≤ 0.25 × body`, `bodyPct ≤ 0.35`, `rangeAtr ≥ 0.8`.
-- Close in upper third of range.
-
-**Inverted Hammer** — same body geometry inverted, prior downtrend.
-
-**Shooting Star** — mirror of Inverted Hammer, prior uptrend.
-
-**Hanging Man** — mirror of Hammer, prior uptrend.
-
-**Harami / Harami Cross**
-- `C2` body fully inside `C1` body; `bodyC2 ≤ 0.5 × bodyC1`; opposite color (Cross requires `C2` doji).
-- Require clear trend (`trendStrength ≥ 0.30`); suppress in ranges.
-
-**Tweezer Top/Bottom**
-- Two bars with matching highs (top) or lows (bottom) within `0.1 × ATR`; opposite colors; after trend.
-
-### 4.4 Informational (hidden in Balanced)
-
-**Doji** — `bodyPct ≤ 0.05` AND `rangeAtr ≥ 0.6` (filters flat low-volatility bars that aren't meaningful dojis).
-**Dragonfly Doji** — Doji with `upperWick ≤ 0.05 × range`.
-**Gravestone Doji** — Doji with `lowerWick ≤ 0.05 × range`.
-**Spinning Top** — `bodyPct ≤ 0.30`, both wicks ≥ body, `rangeAtr ≥ 0.6`.
-
-> **Doji over-detection fix:** previous engine triggered on micro-bars. New rule requires `rangeAtr ≥ 0.6` so dojis only count when the bar has meaningful range relative to recent volatility.
+Only outputs raw shape hits with: pattern id, bars, bias, body/wick metrics. No filtering, no scoring.
 
 ---
 
-## 5. CONFIDENCE SCORING (0–100)
+## 4. Dual Scoring Model
 
+### 4.1 Confidence (0–100) — *how well the pattern formed*
+
+| Factor                | Weight | Source                                         |
+|-----------------------|-------:|------------------------------------------------|
+| Pattern Quality       | 30%    | body/wick ratios, symmetry, completion         |
+| Trend Context         | 20%    | trendCtx.strength × directional fit            |
+| S/R Context           | 15%    | proximity (ATR) × level strength               |
+| Structure Context     | 15%    | OB/CHoCH/BOS/sweep proximity                   |
+| Volume Context        | 10%    | volumeRatio mapped to 0–1                      |
+| MTF Context           | 10%    | alignment score                                |
+
+Each factor returns 0–1, weighted sum × 100. Volume `unknown` = 0.5.
+
+### 4.2 Trading Relevance (0–100) — *should a trader care right now?*
+
+Different weights — emphasizes **actionability**, not form:
+
+| Factor                | Weight |
+|-----------------------|-------:|
+| Structure Context     | 25%    |
+| S/R Context           | 25%    |
+| Trend Context         | 15%    |
+| MTF Alignment         | 15%    |
+| Volume Context        | 10%    |
+| Pattern Priority Tier | 10%    |
+
+Relevance multipliers (clamped 0–100):
+- Inside unmitigated OB aligned with bias: ×1.25
+- After liquidity sweep aligned with bias: ×1.20
+- At HTF S/R: ×1.15
+- Counter-trend with no structure backing: ×0.5
+- Isolated Doji / Spinning Top in range: ×0.3
+
+### 4.3 Reliability Bucket
+Derived from `min(confidence, relevance)`:
+- ≥85 Very Strong
+- 70–84 Strong
+- 55–69 Moderate
+- <55 Weak (hidden by default)
+
+---
+
+## 5. SMC Integration Rules (critical)
+
+Boosts / penalties applied **before** clamping:
+
+| Condition                                                                 | Δ Confidence | Δ Relevance |
+|---------------------------------------------------------------------------|-------------:|------------:|
+| Bullish pattern inside bullish OB                                         | +12          | +18         |
+| Bullish pattern after bullish liquidity sweep (last 3 bars)               | +10          | +15         |
+| Bullish pattern after bullish CHoCH (last 5 bars)                         | +8           | +12         |
+| Bullish pattern inside bullish FVG                                        | +5           | +8          |
+| Pattern bias opposes HTF trend AND no structure context                   | −15          | −25         |
+| Pattern in mid-range, no OB/sweep/level within 1.5 ATR                    | −10          | −20         |
+| Mirror rules for bearish.                                                 |              |             |
+
+Stacking cap: total SMC boost ≤ +25 confidence / +35 relevance.
+
+---
+
+## 6. Follow-Through Validation
+
+Tracks the next **N bars** after each pattern (N = 3 for ≤15m, 5 for ≥1H).
+
+For each completed pattern, record:
+- `outcome`: success / fail / neutral
+  - success: price moved ≥ 1 ATR in pattern direction without breaching pattern invalidation (low of hammer, high of shooting star, etc.)
+  - fail: invalidation breached
+  - neutral: neither within window
+- `mfe` (max favorable excursion) and `mae` (max adverse) in ATR units.
+
+Stored per `(pattern_id, contextBucket)` in a rolling 500-event ring buffer (localStorage).
+A `historicalEdge` (0–1) feeds back into Trading Relevance as a small multiplier (×0.9–×1.1) once ≥20 samples exist for that bucket. This makes the engine **learn** which patterns work in this user's instruments.
+
+---
+
+## 7. Signal Priority Tiers
+
+| Tier | Patterns                                                                 | Default Visibility |
+|------|--------------------------------------------------------------------------|--------------------|
+| P1   | Morning/Evening Star, 3 White Soldiers, 3 Black Crows, Bull/Bear Engulfing, Hammer, Shooting Star | Always (if passes filter) |
+| P2   | Harami, Tweezer Top/Bottom, Piercing Line, Dark Cloud Cover, Kickers     | Visible when zoomed in (≤200 bars in view) |
+| P3   | Doji, Spinning Top, Marubozu, Inside/Outside bars                        | Only in Pattern Panel or on tap |
+
+Conflict resolution unchanged (larger formation suppresses children).
+
+---
+
+## 8. Chart Display Rules
+
+- **Balanced preset (default):**
+  - Show only if `Relevance ≥ 75` AND `Confidence ≥ 70`
+  - P3 patterns hidden entirely
+  - Max **8** visible markers in current viewport, recency-weighted
+  - Isolated Dojis / Spinning Tops never shown
+- **Standard preset:** Relevance ≥ 60, Confidence ≥ 55, max 14, P3 hidden on chart but in panel.
+- **Advanced preset:** Relevance ≥ 40, Confidence ≥ 40, max 24, all tiers visible.
+- Marker style encodes reliability: ★ Very Strong, ● Strong, ○ Moderate. Color = bias.
+
+---
+
+## 9. Pattern Insights Panel (on tap)
+
+```text
+┌─────────────────────────────────────────────┐
+│  Bullish Engulfing            ★ Very Strong │
+│  Confidence 86 • Relevance 92               │
+│  Bias: Bullish                              │
+├─────────────────────────────────────────────┤
+│  Trend         Downtrend, mature (28 bars)  │
+│  Structure     Inside bullish OB • Sweep ✓  │
+│  S/R           At support 24,180 (4 touches)│
+│  Volume        1.8× avg (high)              │
+│  HTF (1H)      Bullish — aligned            │
+├─────────────────────────────────────────────┤
+│  Why it matters                             │
+│  Price swept sellside liquidity into a      │
+│  bullish order block and reversed with      │
+│  above-avg volume. HTF trend supports.      │
+├─────────────────────────────────────────────┤
+│  Educational                                │
+│  A Bullish Engulfing forms when…            │
+│                                             │
+│  Historical edge (this symbol): 64% (n=31)  │
+└─────────────────────────────────────────────┘
 ```
-score = 100 × Σ(weight_i × factor_i),  factors ∈ [0,1]
-```
 
-| Factor | Weight | Definition |
-|---|---|---|
-| Trend Context | 0.22 | `trendStrength` matched to pattern direction (0 if mismatch — pattern already dropped) |
-| Pattern Quality | 0.20 | geometric fit: how cleanly ratios meet thresholds (e.g. engulfing ratio capped at 2.0 → 1.0) |
-| Pattern Completion | 0.15 | for 3-bar: depth of C3 close into C1 (Morning/Evening Star, 3 Inside, 3 Outside) |
-| Volume Confirmation | 0.13 | `clamp((volRatio − 1) / 1.5, 0, 1)` on the confirming bar |
-| Volatility Context | 0.10 | reward `vol = normal`; penalize `low` (×0.5) and `high` (×0.7) |
-| S/R Context | 0.10 | proximity (≤0.5 ATR) of pattern low/high to swing pivot or round number |
-| MTF Alignment | 0.10 | trend on next-higher TF agrees with pattern direction (1.0 agree, 0.5 neutral, 0.0 oppose) |
-
-Bands: **A ≥ 85**, **B 70–84**, **C 55–69**, **D < 55**.
+No buy/sell language. Bias only. Complies with AI Regulatory rules.
 
 ---
 
-## 6. PATTERN HIERARCHY (suppression)
+## 10. AI Explanation Engine
 
-Each detected pattern carries `bars: Set<barIndex>` and a `priority` from this table:
+Template-driven, deterministic for speed; LLM fallback only when user requests "Explain more".
 
-| Priority | Patterns |
-|---|---|
-| 100 | Abandoned Baby (any) |
-| 95  | Morning Star, Evening Star |
-| 92  | Three White Soldiers, Three Black Crows |
-| 88  | Bullish Kicker, Bearish Kicker |
-| 80  | Three Outside Up/Down |
-| 78  | Three Inside Up/Down |
-| 72  | Bullish/Bearish Engulfing |
-| 68  | Piercing Line, Dark Cloud Cover |
-| 60  | Hammer, Shooting Star, Inverted Hammer, Hanging Man |
-| 55  | Tweezer Top/Bottom |
-| 50  | Harami / Harami Cross |
-| 30  | Spinning Top |
-| 20  | Doji / Dragonfly / Gravestone |
+Template slots: `{pattern}`, `{trendPhrase}`, `{structurePhrase}`, `{srPhrase}`, `{volumePhrase}`, `{mtfPhrase}`.
 
-**Suppression rule:** sort detections by `priority DESC, confidence DESC`. Walk the list; for each kept pattern mark its bars as "claimed". A later (lower-priority) pattern is **dropped** if **any** of its bars is already claimed AND its priority < kept pattern's priority.
+Examples:
+- *Strong:* "Strong Bullish Engulfing after a liquidity sweep inside a bullish order block. Above-average volume and aligned HTF trend support the bullish bias."
+- *Weak:* "Bullish Engulfing in mid-range with no nearby structure or volume confirmation. Bias is weak."
 
-Examples enforced:
-- Morning Star (bars n−2,n−1,n) suppresses any Doji/Hammer/Engulfing/Harami on those bars.
-- Three White Soldiers suppresses internal Bullish Engulfing between C1–C2 or C2–C3, and any Marubozu/Doji labels on the three bars.
-- Three Outside Up suppresses the inner Bullish Engulfing (which is a subset by definition).
+All output ends with the required *AI Insight — observational, not advice* disclosure.
 
 ---
 
-## 7. CONFLICT RESOLUTION (same bar, same priority)
+## 11. Performance Optimization
 
-When two patterns share bars at equal priority:
+- Context Engine computes incrementally — only last bar recomputed on tick.
+- ATR / EMA / volume baselines stored as ring buffers (O(1) update).
+- MTF resampling cached per `(symbol, htfTimeframe)` with 60s TTL.
+- SMC features reused from existing `smcSweepPipeline` — no duplicate work.
+- Detector + scoring run inside a single pass over `recentWindow` (320 bars) for viewport; full history scored lazily when user scrolls.
+- Marker diffing: only re-emit changed markers to lightweight-charts.
 
-1. Higher **confidence** wins.
-2. If within 3 confidence points, prefer **bullish/bearish over neutral**.
-3. If still tied, prefer the one with **more bars** (3 > 2 > 1).
-4. Final tiebreak: more recent C-bar wins.
-
-A bar can belong to **at most one displayed pattern**.
-
----
-
-## 8. FALSE-POSITIVE FILTERS (hard gates, applied before scoring)
-
-A candidate is rejected if **any** holds:
-
-- `rangeAtr < 0.4` on the decisive/confirming bar (dead bar).
-- `atr14 / price < 0.0005` (illiquid / flat instrument).
-- Any required gap is missing where the pattern definition demands one.
-- Trend prerequisite fails (§3).
-- For multi-bar patterns, total span range < `0.8 × ATR` (compressed, not meaningful).
-- For 3-bar reversals, `bodyAtr(C3) < 0.5` (no confirmation).
-- For Three Soldiers/Crows, any wick > 40% of range (exhaustion).
-- Confidence below preset threshold (§10).
+Target: <8ms per update on a 5-year daily series, <2ms on intraday tick.
 
 ---
 
-## 9. LABEL SYSTEM (adaptive renderer)
+## 12. Analytics & Telemetry (privacy-preserving, local)
 
-Anchor: the **confirming bar** (last bar of pattern). Marker placed above bar (bearish) or below bar (bullish); neutral patterns above/below by space.
-
-**Zoom tiers** (pixels per bar):
-
-| Zoom | px/bar | Label form |
-|---|---|---|
-| Far | < 4 | colored dot only (▲ green / ▼ red / ◆ gray) |
-| Mid | 4–10 | short code: `MStar`, `EStar`, `3WS`, `3BC`, `BEng`, `SEng`, `3IU`, `3ID`, `3OU`, `3OD`, `Ham`, `SStar`, `Pierce`, `DCC`, `Kick↑`, `Kick↓`, `AB↑`, `AB↓` |
-| Near | > 10 | full name + confidence: `Morning Star · 87` |
-
-Tier A patterns get a small star glyph (★) prepended.
-
-**Anti-overlap:** group labels per bar; if two markers would visually collide (< 14px), stack vertically with 2px gap; if > 3 stack on same bar, collapse into a single "▲3" badge that expands on tap to a list.
-
-For 3-bar patterns also draw a thin translucent bracket spanning C1→C3 at the marker's edge (1px, color-matched, 30% opacity) so the user sees the formation extent.
+Per user (localStorage, opt-out in settings):
+- pattern_id → {shown, tapped, success, fail, neutral}
+- Used to surface "Your most reliable patterns" in the Pattern Panel.
+- Never sent server-side unless user enables cloud sync.
 
 ---
 
-## 10. PRESETS
+## 13. Compliance Guardrails (hard rules)
 
-| Preset | Confidence Min | Visible Patterns | Max Visible (per viewport) |
-|---|---|---|---|
-| **Balanced (default)** | 70 | Morning Star, Evening Star, 3 White Soldiers, 3 Black Crows, Bullish/Bearish Engulfing, Hammer, Shooting Star | 10 |
-| **Advanced** | 50 | All except pure informational (Doji / Dragonfly / Gravestone / Spinning Top hidden unless toggled) | 20 |
-| **Expert** | 0 | Every detection, including informational | unlimited (still capped at 40 to protect render) |
-
-Balanced also: hide informational, hide Harami, hide Tweezer, hide Inverted Hammer/Hanging Man (kept for Advanced).
-
-**Viewport cap selection:** when over cap, drop lowest-priority then lowest-confidence first, scoped to the visible bar range.
+- No "buy", "sell", "enter", "exit", "target", "stop loss" in any AI/Insight string.
+- Only **BULLISH BIAS / BEARISH BIAS / NEUTRAL** allowed.
+- All cards carry "AI Insight — observational, not advice".
+- Educational tooltips explicitly state past performance ≠ future results.
 
 ---
 
-## 11. PATTERN DETAILS CARD (bottom sheet on tap)
+## 14. Migration Plan
 
-Sections:
-1. **Header** — icon, full name, confidence chip (A/B/C/D), bullish/bearish/neutral tag.
-2. **Why Detected** — bullet list of the rules that passed (auto-generated from the rule trace), e.g. "Closed 62% into C1 body", "Volume 1.8× average", "After 7-bar downtrend".
-3. **Trend Context** — prior trend direction + strength bar.
-4. **Volume Context** — volume vs 20-MA sparkline (3 bars).
-5. **Reliability Estimate** — historical hit-rate band for the pattern on this TF (static table; see §14).
-6. **How Traders Use It** — one paragraph, plain English.
-7. **Educational Note** — beginner explanation with a tiny inline diagram.
-
-Compliance footer: "AI Insight · Observational. Not advice." No buy/sell/target/SL wording (per Core memory).
-
----
-
-## 12. PERFORMANCE
-
-- Single pass over candles with rolling buffers (ATR, EMA, volMA).
-- Detectors short-circuit: cheapest rejects first (size/ATR gates) before geometry.
-- Memoize results keyed by `(symbol, timeframe, lastClosedBarTime, presetVersion)`.
-- Only re-scan the **last 5 bars** on streaming tick updates; full rescan only on bar close or TF/symbol change.
-- Render layer throttled to 250ms during pan/zoom; label layout uses an R-tree for overlap checks.
-- Target: <15ms full scan / <3ms incremental on 1k bars.
+1. Extend `Context` type in `smcTypes.ts` with structure/SR/MTF fields.
+2. Add `contextEngine.ts` (pure functions, no rendering).
+3. Refactor `candlestickPatterns.ts`:
+   - Strip scoring → return raw hits + metrics.
+   - New `scorePattern(hit, ctx) → { confidence, relevance, reliability }`.
+4. Add `followThroughTracker.ts` (ring buffer + localStorage).
+5. Update `Pattern Insights` sheet UI (new fields, reliability stars).
+6. Update presets in chart settings (Balanced / Standard / Advanced).
+7. Add unit tests with fixture bars per pattern × per context bucket.
 
 ---
 
-## 13. ANALYTICS
+## 15. Future Enhancements
 
-Events (no PII):
-- `pattern_detected` { pattern, tf, confidence, tier, symbol }
-- `pattern_viewed`   { pattern, tf, confidence }   — when card opens
-- `pattern_clicked`  { pattern, tf }
-- `pattern_alert_triggered` { pattern, tf }
-- `pattern_used_for_trade`  { pattern, tf }       — fired from Simulate flow when a position is opened within 3 bars of detection
-
-Aggregations (local + cloud, anonymized) feed the **Reliability Estimate** table over time.
+- Per-symbol adaptive thresholds via Bayesian update on follow-through outcomes.
+- Pattern clusters: detect 2+ confluent patterns within 3 bars → "Confluence Zone" label.
+- Volume profile context (POC/VAH/VAL) when intraday volume exists.
+- Order-flow context (delta, CVD) for crypto via Binance trades stream.
+- User-tunable factor weights in Advanced settings.
+- "Replay mode": step through historical patterns with their then-current context to learn.
 
 ---
 
-## 14. RELIABILITY TABLE (seed values, refined by analytics)
+## Success Criteria
 
-| Pattern | Seed reliability (next 5 bars, with trend confirm) |
-|---|---|
-| Abandoned Baby | High (≈70–75%) |
-| Morning/Evening Star | High (≈65–72%) |
-| 3 White Soldiers / 3 Black Crows | High (≈63–70%) |
-| Kicker | High (≈62–68%) |
-| 3 Outside Up/Down | Med-High (≈60–66%) |
-| 3 Inside Up/Down | Med (≈55–62%) |
-| Engulfing | Med (≈55–62%) |
-| Piercing / Dark Cloud | Med (≈52–58%) |
-| Hammer / Shooting Star | Med-Low (≈50–58%) |
-| Harami | Low-Med (≈48–55%) |
-| Tweezer | Low-Med (≈48–54%) |
-| Doji / Spinning Top | Informational |
-
----
-
-## 15. EDGE CASES
-
-- **Gaps on 24/7 markets (crypto):** treat absence of gap as neutral, don't reject; for Abandoned Baby still require true gap (rare).
-- **Sessions with low ATR (pre-open):** ATR floor of `0.0005 × price`; below that, suppress all detections.
-- **Wick-only bars (no body):** treat as doji only if `rangeAtr ≥ 0.6`.
-- **Holiday gaps:** ignore for trend computation (use bar index, not calendar time).
-- **Last bar is forming:** patterns ending on the live bar are tagged `provisional`, rendered at 60% opacity, excluded from alerts until close.
-
----
-
-## 16. FUTURE IMPROVEMENTS
-
-1. ML re-ranker trained on labeled historical outcomes to refine confidence per symbol/TF.
-2. Adaptive thresholds per asset class (crypto vs equity vs FX) learned from realized volatility.
-3. Pattern-chain detection (e.g. "Morning Star → BOS within 3 bars").
-4. Confluence overlay with SMC (sweep + Morning Star = Tier-A confluence badge).
-5. User-tunable per-pattern visibility in Advanced settings.
-6. Backtesting hook: feed `pattern_detected` events into Backtest engine to compute live hit-rate per symbol.
-
----
-
-## DELIVERABLES (when "build it" is given)
-
-Files to touch:
-- `src/lib/candlestickContext.ts` (new) — ATR/EMA/trend/vol pre-compute.
-- `src/lib/candlestickPatterns.ts` (rewrite) — detectors per §4.
-- `src/lib/candlestickPipeline.ts` (new) — validation → scoring → hierarchy → conflict → filters → preset cap.
-- `src/lib/candlestickTypes.ts` — `PatternHit { id, name, code, priority, bars[], direction, confidence, tier, reasons[], provisional }`.
-- `src/lib/candlestickRenderer.ts` — zoom-tier labels, brackets, anti-overlap, stacked badge.
-- `src/components/patterns/PatternDetailsSheet.tsx` — §11 card.
-- `src/hooks/usePatternAnalysis.ts` — memoization + incremental rescan.
-- Preset wiring in existing pattern settings UI (Balanced / Advanced / Expert + thresholds).
-
-No backend changes required. Reliability table is a static JSON seed; analytics events reuse the existing logger.
+- ≥60% of shown patterns have follow-through `success` within N bars on backtest sample.
+- ≤8 markers visible per viewport in Balanced preset.
+- Zero isolated Doji/Spinning Top labels on chart in Balanced.
+- User-reported "signal trust" score (in-app survey) trends up release-over-release.
+- Engine feels like a **decision-support analyst**, not a shape scanner.
