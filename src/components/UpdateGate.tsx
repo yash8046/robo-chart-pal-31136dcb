@@ -63,6 +63,10 @@ export default function UpdateGate() {
   useUpdateCheck();
   const { severity, release, serverBlocked, dismiss, dismissedBuilds } = useUpdateStore();
 
+  // Update prompts are for the native apps only (Android / iOS). The web
+  // version is always served fresh from the CDN — there is nothing to "update".
+  if (PLATFORM === 'web') return null;
+
   // Block Android back button while mandatory is on screen.
   useEffect(() => {
     if (severity !== 'mandatory' && !serverBlocked) return;
