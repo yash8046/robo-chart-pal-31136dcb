@@ -63,10 +63,6 @@ export default function UpdateGate() {
   useUpdateCheck();
   const { severity, release, serverBlocked, dismiss, dismissedBuilds } = useUpdateStore();
 
-  // Update prompts are for the native apps only (Android / iOS). The web
-  // version is always served fresh from the CDN — there is nothing to "update".
-  if (PLATFORM === 'web') return null;
-
   // Block Android back button while mandatory is on screen.
   useEffect(() => {
     if (severity !== 'mandatory' && !serverBlocked) return;
@@ -82,11 +78,17 @@ export default function UpdateGate() {
     return () => { try { listener?.remove(); } catch { /* ignore */ } };
   }, [severity, serverBlocked]);
 
+  // Update prompts are for the native apps only (Android / iOS). The web
+  // version is always served fresh from the CDN — there is nothing to "update".
+  // NOTE: this guard must come AFTER all hook calls to keep hook order stable.
+  if (PLATFORM === 'web') return null;
+
   const isMandatory = serverBlocked || severity === 'mandatory';
   const latestBuild = release?.build_number ?? 0;
   const minBuild = release?.minimum_supported_build ?? 0;
   const notes = release?.release_notes || '';
   const storeUrl = release?.store_url;
+
 
   if (isMandatory) {
     return (
