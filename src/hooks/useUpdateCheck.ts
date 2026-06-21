@@ -4,7 +4,10 @@ import { BUILD_NUMBER, PLATFORM } from '@/lib/appVersion';
 import { useUpdateStore, type ActiveRelease } from '@/stores/updateStore';
 import { trackUpdateEvent } from '@/lib/updateAnalytics';
 
-const POLL_MS = 15 * 60 * 1000; // 15 minutes
+// Poll fallback (realtime is primary). Short enough that a missed event still
+// reaches the user quickly, long enough not to hammer the edge function.
+const POLL_MS = 2 * 60 * 1000; // 2 minutes
+
 const SS_KEY = 'algoinsight.update.last_release';
 
 /** Read last known release from sessionStorage so offline launch still shows banners. */
