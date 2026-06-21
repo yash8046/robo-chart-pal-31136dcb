@@ -4,7 +4,10 @@ import { BUILD_NUMBER, PLATFORM } from '@/lib/appVersion';
 import { useUpdateStore, type ActiveRelease } from '@/stores/updateStore';
 import { trackUpdateEvent } from '@/lib/updateAnalytics';
 
-const POLL_MS = 15 * 60 * 1000; // 15 minutes
+// Poll fallback (realtime is primary). Short enough that a missed event still
+// reaches the user quickly, long enough not to hammer the edge function.
+const POLL_MS = 2 * 60 * 1000; // 2 minutes
+
 const SS_KEY = 'algoinsight.update.last_release';
 
 /** Read last known release from sessionStorage so offline launch still shows banners. */
@@ -85,11 +88,25 @@ export function useUpdateCheck() {
       }
     });
 
+    // Realtime: when admin edits app_releases for our platform, refetch
+    // immediately so the mandatory/optional state lands within seconds — not
+    // after the 2-minute poll. Falls back silently if realtime is unavailable.
+    const channel = supabase
+      .channel(`app_releases_${PLATFORM}`)
+      .on(
+        'postgres_changes' as any,
+        { event: '*', schema: 'public', table: 'app_releases', filter: `platform=eq.${PLATFORM}` },
+        () => { void run(); },
+      )
+      .subscribe();
+
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVis);
       unsub();
       try { bc?.close(); } catch { /* ignore */ }
+      try { supabase.removeChannel(channel); } catch { /* ignore */ }
     };
   }, []);
 }
+

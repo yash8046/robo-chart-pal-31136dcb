@@ -32,18 +32,32 @@ function normalizeStoreUrl(url: string | undefined): string | undefined {
   return url.replace('id=in.algoinsight.app', 'id=com.algo.insight');
 }
 
-function openStoreUrl(url: string | undefined) {
+async function openStoreUrl(url: string | undefined) {
   const target = normalizeStoreUrl(url) || DEFAULT_STORE_URLS[PLATFORM] || DEFAULT_STORE_URLS.web;
+  // On native Android, prefer the Google Play in-app immediate update flow so
+  // the user actually installs the new build instead of just landing on the
+  // store page. Falls back to opening the store URL if the API is unavailable.
+  if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+    try {
+      const mod: any = await import('@capawesome/capacitor-app-update');
+      const AppUpdate = mod.AppUpdate;
+      if (AppUpdate) {
+        const info = await AppUpdate.getAppUpdateInfo();
+        if (info?.updateAvailability === 2 /* UPDATE_AVAILABLE */) {
+          try { await AppUpdate.performImmediateUpdate(); return; }
+          catch { /* fall through to store URL */ }
+        }
+      }
+    } catch { /* plugin missing — fall through */ }
+  }
   try {
-    if (Capacitor.isNativePlatform()) {
-      window.open(target, '_system');
-    } else {
-      window.location.href = target;
-    }
+    if (Capacitor.isNativePlatform()) window.open(target, '_system');
+    else window.location.href = target;
   } catch {
     window.location.href = target;
   }
 }
+
 
 export default function UpdateGate() {
   useUpdateCheck();
