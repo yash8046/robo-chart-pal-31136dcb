@@ -61,14 +61,18 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     const needsMandatory =
       clientBuild < release.minimum_supported_build ||
       (release.force_update && clientBuild < release.build_number) ||
-      release.update_type === 'mandatory';
-    const isCurrent = clientBuild >= release.build_number && !release.force_update;
+      (release.update_type === 'mandatory' && clientBuild < release.build_number);
+    // User is already on (or ahead of) the latest build → never block, even if
+    // force_update was left on by the admin. Prevents an unbreakable loop on
+    // the very build that satisfies the mandatory release.
+    const isCurrent = clientBuild >= release.build_number;
 
     let severity: UpdateSeverity = 'none';
     if (needsMandatory && !isCurrent) severity = 'mandatory';
     else if (!isCurrent) severity = release.update_type === 'recommended' ? 'recommended' : 'optional';
 
     set({ severity, release, lastCheckedAt: Date.now() });
+
   },
 
   markServerBlocked: (partial) => {
