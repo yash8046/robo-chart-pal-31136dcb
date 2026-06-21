@@ -42,6 +42,11 @@ let intervalHandle: number | null = null;
 
 export function useUpdateCheck() {
   useEffect(() => {
+    // Update checks are only meaningful on the native apps. The web build is
+    // always served fresh from the CDN — skip entirely so we don't ping the
+    // edge function, subscribe to realtime, or render banners on web.
+    if (PLATFORM === 'web') return;
+
     let cancelled = false;
 
     const run = async () => {
