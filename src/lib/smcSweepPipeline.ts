@@ -381,14 +381,14 @@ export function runSweepPipeline(
   };
 
   // Regime-aware min confidence
-  let minConfidence = adv.minConfidence ?? 60;
-  if (regime === 'range') minConfidence = Math.max(minConfidence, 75);
-  else if (regime === 'trend') minConfidence = Math.min(minConfidence, 55);
+  let minConfidence = adv.minConfidence ?? 45;
+  if (regime === 'range') minConfidence = Math.max(minConfidence, 60);
+  else if (regime === 'trend') minConfidence = Math.min(minConfidence, 40);
 
   const scored = raw.map(s => scoreSweep(s, ctx));
-  // Provisional sweeps must clear a higher bar
+  // Provisional sweeps must clear a slightly higher bar
   const filteredByConf = scored.filter(s => {
-    if (s.provisional) return (s.confidence ?? 0) >= Math.max(70, minConfidence);
+    if (s.provisional) return (s.confidence ?? 0) >= Math.max(55, minConfidence);
     return (s.confidence ?? 0) >= minConfidence;
   });
 
