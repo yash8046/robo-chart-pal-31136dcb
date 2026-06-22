@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2, Workflow } from 'lucide-react';
+import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2, Workflow, Anchor } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { useReorderDrag } from '@/hooks/useReorderDrag';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
@@ -51,6 +51,10 @@ interface BottomToolDockProps {
   onOpenSmc?: () => void;
   smcActive?: boolean;
 
+  /** Anchored VWAP panel. */
+  onOpenAvwap?: () => void;
+  avwapActive?: boolean;
+
   /** Position relative to viewport bottom (px). Default 0 — sits flush on bottom of chart container. */
   bottomOffset?: number;
   /** Render pinned/recents rail in normal layout flow so it reserves chart space. */
@@ -64,6 +68,7 @@ const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
   candles:    { icon: CandlestickChart, label: 'Candles' },
   smart:      { icon: Sparkles,        label: 'Smart' },
   smc:        { icon: Workflow,        label: 'SMC' },
+  avwap:      { icon: Anchor,           label: 'AVWAP' },
   split:      { icon: Columns2,         label: 'Split' },
   indicators: { icon: BarChart3,        label: 'Indicators' },
   alerts:     { icon: Bell,             label: 'Alerts' },
@@ -81,6 +86,7 @@ export default function BottomToolDock({
   chartType, onChartTypeChange,
   onOpenSmart, smartActive,
   onOpenSmc, smcActive,
+  onOpenAvwap, avwapActive,
   bottomOffset = 0,
   railInline = false,
 }: BottomToolDockProps) {
@@ -284,6 +290,7 @@ export default function BottomToolDock({
       case 'candles':    onChartTypeChange?.('candles'); break;
       case 'smart':      onOpenSmart?.(); break;
       case 'smc':        onOpenSmc?.(); break;
+      case 'avwap':      onOpenAvwap?.(); break;
       case 'split':      window.dispatchEvent(new CustomEvent('chart:toggle-compare')); break;
       case 'indicators': onOpenIndicators();     break;
       case 'alerts':     onOpenAlerts();         break;
@@ -299,6 +306,7 @@ export default function BottomToolDock({
       case 'candles':    return chartType === 'candles';
       case 'smart':      return !!smartActive;
       case 'smc':        return !!smcActive;
+      case 'avwap':      return !!avwapActive;
       case 'split':      return splitActive;
       case 'indicators': return indicatorsCount > 0;
       case 'alerts':     return alertsCount > 0;

@@ -51,7 +51,7 @@ const SENS_MAX_AGE:  Record<'low' | 'med' | 'high', number> = { low: 150, med: 8
 
 interface SwingLite { index: number; price: number; kind: 'high' | 'low'; }
 
-function detectStrictSwings(candles: SmcCandle[], lookback: number): SwingLite[] {
+export function detectStrictSwings(candles: SmcCandle[], lookback: number): SwingLite[] {
   const out: SwingLite[] = [];
   for (let i = lookback; i < candles.length - lookback; i++) {
     const c = candles[i];
