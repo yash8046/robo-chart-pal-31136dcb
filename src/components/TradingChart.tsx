@@ -842,6 +842,11 @@ export default function TradingChart({
         paneLabel={smartPaneLabel}
       />
 
+      <BottomToolDockExtras
+        onOpenAvwap={() => setAvwapOpen(true)}
+        avwapActive={avwap.count > 0}
+      />
+
       <SmcBottomSheet
         open={smcOpen}
         onClose={() => setSmcOpen(false)}
@@ -850,6 +855,20 @@ export default function TradingChart({
         signalCount={smcSignalCount}
         hasEnoughData={rawCandlesRef.current.length >= 30}
       />
+
+      <AnchoredVwapSheet
+        open={avwapOpen}
+        onClose={() => setAvwapOpen(false)}
+        candles={rawCandlesRef.current}
+        anchors={avwap.anchors}
+        settings={avwap.settings}
+        onAdd={avwap.addAnchor}
+        onRemove={avwap.removeAnchor}
+        onClearAll={avwap.clearAll}
+        onSettingsChange={avwap.updateSettings}
+        region={marketRegion as 'IN' | 'US'}
+      />
+
 
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
