@@ -109,7 +109,7 @@ export function detectStrictSweeps(candles: SmcCandle[], adv: SmcAdvanced): Swee
       if (c.close <= sl.price) continue;
       const bodyBot = Math.min(c.open, c.close);
       const lowerWick = bodyBot - c.low;
-      if (lowerWick < 0.55 * range) continue;
+      if (lowerWick < 0.40 * range) continue;
       out.push({ id: `sw-l-${i}-${sl.index}`, kind: 'low', time: c.time, price: c.low });
       usedLow.add(sl.index);
       break;
