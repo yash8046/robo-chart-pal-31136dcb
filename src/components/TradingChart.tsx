@@ -827,6 +827,8 @@ export default function TradingChart({
         smartActive={smartActive}
         onOpenSmc={() => setSmcOpen(true)}
         smcActive={smcSettings.enabled}
+        onOpenAvwap={() => setAvwapOpen(true)}
+        avwapActive={avwap.count > 0}
         bottomOffset={0}
         railInline
       />
@@ -840,11 +842,6 @@ export default function TradingChart({
         onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
         targetSymbol={selectedSymbol}
         paneLabel={smartPaneLabel}
-      />
-
-      <BottomToolDockExtras
-        onOpenAvwap={() => setAvwapOpen(true)}
-        avwapActive={avwap.count > 0}
       />
 
       <SmcBottomSheet
