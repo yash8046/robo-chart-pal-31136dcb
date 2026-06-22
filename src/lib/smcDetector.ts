@@ -9,6 +9,16 @@ import type {
 
 const MAX_CANDLES = 1000;
 
+// Re-export the isolated Liquidity Sweep API so callers can use one entry point.
+export {
+  detectLiquiditySweep,
+  resolveSweepConfig,
+  clearLiquiditySweepCache,
+  type SweepConfig,
+  type SweepMode,
+  type SweepDirectionFilter,
+} from './liquiditySweepDetector';
+
 const sensitivityToLookback = (s: SmcAdvanced['bosSensitivity']) =>
   s === 'low' ? 5 : s === 'high' ? 2 : 3;
 
