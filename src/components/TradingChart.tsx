@@ -24,6 +24,9 @@ import { loadSmcSettings, saveSmcSettings } from '@/lib/smcStorage';
 import { useSmcAnalysis } from '@/hooks/useSmcAnalysis';
 import { createSmcStore, syncSmc, clearSmc } from '@/lib/smcRenderer';
 import type { SmcSettings } from '@/lib/smcTypes';
+import AnchoredVwapSheet from '@/components/AnchoredVwapSheet';
+import { useAnchoredVwap } from '@/hooks/useAnchoredVwap';
+import { createAvwapStore, syncAnchoredVwap, clearAnchoredVwap } from '@/lib/anchoredVwapRenderer';
 import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -279,6 +282,26 @@ export default function TradingChart({
   // Cleanup when series swapped (chart type change recreates seriesApi)
   useEffect(() => {
     return () => { try { clearSmc(seriesApi, smcStoreRef.current); } catch {} };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesApi]);
+
+
+  // ─── Anchored VWAP ───────────────────────────────────────────────────────
+  const [avwapOpen, setAvwapOpen] = useState(false);
+  const avwapStoreRef = useRef(createAvwapStore());
+  const avwap = useAnchoredVwap({
+    symbol: selectedSymbol,
+    region: marketRegion as 'IN' | 'US',
+    candles: rawCandlesRef.current,
+  });
+  useEffect(() => {
+    if (!chartApi || !seriesApi) return;
+    try {
+      syncAnchoredVwap(chartApi, seriesApi, rawCandlesRef.current, avwap.anchors, avwap.settings, avwapStoreRef.current);
+    } catch (err) { console.warn('[AVWAP] render error', err); }
+  }, [chartApi, seriesApi, avwap.anchors, avwap.settings, totalBars]);
+  useEffect(() => {
+    return () => { try { if (chartApi) clearAnchoredVwap(chartApi, avwapStoreRef.current); } catch {} };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seriesApi]);
 
