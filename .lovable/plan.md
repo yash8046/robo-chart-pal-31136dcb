@@ -1,110 +1,48 @@
-# Liquidity Sweep (Stop Hunt Detection) — Implementation Spec
+# Anchored VWAP — Implementation Spec (v1)
 
-Status: v1 build spec. Module inside the existing SMC system on the Charts page.
-Audience: Lovable agent (build directly), reviewers from product/quant.
+Status: build spec. Module inside the Charts page, alongside SMC and Liquidity Sweep.
+Audience: Lovable agent (build directly), quant/product reviewers.
 
 ---
 
 ## 1. Feature Overview
 
-**User-facing name:** Liquidity Sweep (Stop Hunt)
-**Beginner subtitle:** "Spot the moment price grabs stop losses and reverses."
-**Lives at:** Charts → Bottom Toolbar → SMC → Liquidity Sweep (sub-section of the SMC bottom sheet, not a new top-level entry).
-**Purpose:** Show beginner-friendly, non-advisory markers where price likely hunted stops and reversed. Observational only — **never** prescribe buy/sell/long/short/enter/exit. Use BULLISH BIAS / BEARISH BIAS / NEUTRAL language consistent with the app's compliance memory.
+**User-facing name:** Anchored VWAP
+**Beginner subtitle:** "See the average price traders have paid since a key moment."
+**Lives at:** Charts → Bottom Toolbar → **AVWAP** button (new dock item, between **SMC** and **Indicators**).
+**Purpose:** Plot up to 3 VWAP lines, each starting from a user-chosen anchor candle, so beginners can see whether buyers/sellers since that moment are in profit.
 
-**Coexists with** BOS, CHoCH, FVG, Order Blocks in the SMC overlay budget. Shares SMC's z-index layer, bottom-sheet shell, preset framework, and storage (`smcStorage.ts`).
+**Out of scope (v1):** Manual tap-to-place (picker only), earnings/corp-action anchors (no data feed). Both documented in §14.
+
+**Coexists with** all existing indicators (EMA/SMA/BB/RSI/etc.), SMC overlays, and Liquidity Sweep. Renders on top via separate `LineSeries` per anchor + one anchor marker per line.
 
 ---
 
-## 2. Detection Logic
+## 2. Anchor Type Logic
 
-### 2.1 Module structure
+| Anchor | Detection | Beginner blurb | When to use |
+|---|---|---|---|
+| **Today's Open** | First candle whose timestamp falls inside today's session. Stocks (`isIndianYahooSymbol`) → NSE 09:15 IST; US stocks → 09:30 ET; crypto (Binance) → 00:00 UTC. Uses `todayMarketSessionUtcSec(region)` + the candle array — no new data fetch. | "Average price paid since today's open." | Intraday bias. |
+| **Yesterday's Open** | Same logic, prior trading day. | "Average price for the prior session." | Compare today's tape vs yesterday's. |
+| **Last Swing High** | `detectStrictSwings(candles, 3)` from `smcSweepPipeline` (exported for reuse) → most recent `kind:'high'` whose index ≤ `len - 3 - 1` (confirmed). | "Average price since the recent top." | Are top-sellers in profit? |
+| **Last Swing Low** | Same, `kind:'low'`. | "Average price since the recent bottom." | Are bottom-buyers in profit? |
+| **Custom** | Scrollable list of the last 200 visible candles (timestamp + close); user taps one. No chart-tap gesture. | — | Anything the auto anchors miss. |
 
-- **New file:** `src/lib/liquiditySweepDetector.ts` — owns the public contract.
-- **Re-exported from:** `src/lib/smcDetector.ts` so consumers import via the SMC central module.
-- **Heavy lifting reused from:** `src/lib/smcSweepPipeline.ts` (existing scoring/clustering/crowding pipeline).
-- **Single exported entry point:**
-  ```
-  detectLiquiditySweep(candles: OHLCV[], config: SweepConfig): SweepEvent[]
-  ```
-  Pure, synchronous, memoized by `(timeframe, length, first time, last time, config-hash)`.
+**Pure math** (in `src/lib/anchoredVwap.ts`):
 
-### 2.2 Swing-point algorithm (authoritative)
-
-Fractal pivot of width `N = lookbackPeriod` (default 3, range 2–10):
-
-- `high[i]` is a **swing high** if it is strictly the maximum of `high[i-N..i+N]`.
-- `low[i]` is a **swing low** if it is strictly the minimum of `low[i-N..i+N]`.
-- A swing is **confirmed** only after `N` bars have closed past it (no look-ahead — index `i` is usable as a level only once the array contains index `i + N`).
-- Computed **once per candle array** and reused across all three modes.
-
-### 2.3 Sweep definition
-
-A **bearish sweep** of swing high `H` at index `j`:
-1. Some later candle `i` has `high[i] >= H * (1 + minSweepSizeBuffer)`.
-2. Within `confirmationWindow` bars (`i ... i + W - 1`), one candle closes back below `H`.
-3. The sweep candle's upper wick is ≥ 55% of its range (strong rejection).
-4. `H` is then **retired** from the active pool (cannot fire again).
-
-**Bullish sweep** mirrors this on swing lows.
-
-### 2.4 Minimum sweep size
-
-Configurable via `minSweepSize: { value, unit: 'atr' | 'pct' }`.
-- Default: `{ value: 0.1, unit: 'atr' }` — wick must exceed the level by ≥ 0.1 × ATR(14).
-- `'pct'` interprets value as a fraction of price (e.g. `0.001` = 0.1%).
-
-### 2.5 Modes
-
-| Mode | Lookback N | Confirmation window | Volume | Close-back required | Min confidence | Sensitivity → pipeline |
-|---|---|---|---|---|---|---|
-| Conservative | 5 | 1 bar | required | yes | 75 | `low` |
-| Balanced (default) | 3 | 2 bars | optional | yes | 60 | `med` |
-| Aggressive | 3 | 3 bars | optional | no (wick-only OK) | 50 | `high` |
-
-These map to `SmcAdvanced.sweepSensitivity` and feed `runSweepPipeline` unchanged.
-
-### 2.6 Scoring (0–100)
-
-Provided by `smcSweepPipeline.scoreSweep`. Component breakdown surfaced to UI:
-- **Depth** (15) — wick distance beyond level vs ATR.
-- **Rejection** (20) — wick ratio + body-direction alignment.
-- **Volume** (15) — sweep candle vs 20-bar volume SMA (baseline 7 if no volume).
-- **Follow-through** (20) — next 3 bars' move in the expected direction vs 0.5 × ATR.
-- **Structure context** (20) — bonus if a BOS/CHoCH in same direction fires within 5 bars after, or if sweep price aligns with EQH/EQL/FVG/OB edges.
-- **MTF alignment** (10) — neutral (4) in v1; full HTF wiring in v2.
-
-Tiers: **A** ≥ 90 · **B** ≥ 75 · **C** ≥ 60 · **D** below (filtered out).
-
-### 2.7 Cluster + crowding
-
-- Cluster sweeps of the same direction within timeframe-aware price tol + bar window.
-- Promote C → B if a cluster has ≥ 3 members.
-- Cap returned sweeps at `maxSignals` (default 10) split evenly between directions.
-
-### 2.8 Public types
-
-```ts
-type SweepMode = 'conservative' | 'balanced' | 'aggressive';
-type SweepDirectionFilter = 'bull' | 'bear' | 'both';
-
-interface SweepConfig {
-  mode?: SweepMode;
-  lookbackPeriod?: number;            // 2..10, default 3
-  minSweepSize?: { value: number; unit: 'atr' | 'pct' };
-  confirmationWindow?: number;        // 1..3
-  volumeConfirmation?: boolean;
-  candleCloseConfirmation?: boolean;
-  multiTimeframeConfirmation?: boolean; // v2
-  autoHideOldSignals?: boolean;
-  direction?: SweepDirectionFilter;
-  maxSignals?: number;                // default 10
-  minConfidence?: number;             // 0..100
-  timeframe?: string;
-}
-
-// SweepEvent { id, kind: 'high'|'low', time, price, confidence, tier, factors, ... }
 ```
+calculateAnchoredVWAP(candles, anchorIndex):
+  cumPV = 0, cumV = 0, out = []
+  for i in [anchorIndex .. candles.length-1]:
+    tp = (high + low + close) / 3
+    v  = volume ?? 0  (fallback: treat as 1 when entire series has no volume)
+    cumPV += tp * v
+    cumV  += v
+    out.push({ time, value: cumV > 0 ? cumPV / cumV : tp })
+  return out
+```
+
+No daily reset, no look-ahead. Pure, synchronous, O(n) per anchor.
 
 ---
 
@@ -112,214 +50,173 @@ interface SweepConfig {
 
 ```
 Bottom Toolbar
-  └─ SMC
-      ├─ Presets ─── Conservative / Balanced / Aggressive
-      │              (radio cards with one-line plain-language summary)
-      └─ Custom  ─── per-feature panel (BOS · CHoCH · FVG · Sweep · OB)
-                     └─ Liquidity Sweep sub-section:
-                          • Lookback Period (slider 2–10)
-                          • Minimum Sweep Size (ATR mult / %)
-                          • Volume Confirmation (toggle)
-                          • Candle Close Confirmation (toggle)
-                          • Multi-Timeframe Confirmation (toggle, "v2 soon" badge)
-                          • Auto Hide Old Signals (toggle)
-                          • Direction (Bull / Bear / Both segmented)
-                          • Maximum Signals (slider 1–40, default 10)
-                          • Compact Mode (toggle)
+  └─ AVWAP  ← new button (Anchor icon)
+      Opens bottom sheet:
+
+      [ Quick Anchors ]
+        • Today's Open       (one tap → adds line)
+        • Yesterday's Open
+        • Last Swing High
+        • Last Swing Low
+
+      [ Custom Anchor ]
+        Scrollable candle picker (date · time · close), last 200 bars.
+
+      [ Active Anchors ]   (0..3)
+        ● Color swatch · "Swing Low — 18 Jun 10:30" · ₹2,348.50 · [×]
+        ● Color swatch · "Today's Open"             · ₹2,361.20 · [×]
+
+      [ Settings ]
+        Max anchors (1–3), Line style, Show anchor labels,
+        Auto-remove session anchors on new session.
 ```
 
-UI extends existing `SmcBottomSheet.tsx` and `SmcSettingsSheet.tsx`. **Do not** add a new top-level toolbar button.
+Tapping a quick anchor that's already plotted → removes it (toggle). Adding when at cap → toast: "Max 3 anchored VWAPs — remove one first."
 
 ---
 
 ## 4. Chart Overlay Design
 
-All rendering goes through **lightweight-charts** primitives. **No HTML overlays** — they desync on pan/zoom.
+All rendering uses **lightweight-charts** primitives — no HTML overlays.
 
-### 4.1 Sweep markers — via `series.setMarkers([...])`
+### 4.1 VWAP line — `chart.addSeries(LineSeries)` per anchor
+- Colors (assigned in order, distinct from EMA/SMA/BB/SMC):
+  1. `hsl(270 80% 65%)` — violet
+  2. `hsl(38 92% 58%)` — amber
+  3. `hsl(190 85% 55%)` — cyan
+- Line style: solid (default), user-toggleable to dashed. `lineWidth: 2`.
+- `lastValueVisible: true`, `priceLineVisible: false`, `title: "AVWAP · {anchorLabel}"`.
+- Recomputed only when `(candles identity, anchor list)` changes.
 
-| Type | Shape | Position | Color (semantic token) | Text |
-|---|---|---|---|---|
-| Bullish sweep (low wick) | `arrowUp` | `belowBar` at sweep candle | `--smc-sweep-bull` (default `hsl(142 76% 45%)`) | `SW ↑ B` (tier letter) |
-| Bearish sweep (high wick) | `arrowDown` | `aboveBar` at sweep candle | `--smc-sweep-bear` (default `hsl(0 76% 55%)`) | `SW ↓ B` |
+### 4.2 Anchor marker — `createSeriesMarkers(candleSeries)`
+- Shape: `'circle'` `position: 'inBar'`, color matches its line, `text: "⚓ {short label}"` (e.g. `⚓ Swing Lo`).
+- Distinct from SMC markers (which are arrows/triangles), distinct from sweep markers (arrowUp/Down + LS label).
 
-Marker `size: 1` on mobile (default 1 in library = ~14px — adequate for 44px touch target with hit-test padding).
-
-### 4.2 Entry / reversal zone — `RectanglePrimitive`
-
-Reuse `src/lib/chartPrimitives/rectanglePrimitive.ts` (already used for FVG/OB). For each sweep, attach one rectangle anchored to candle time/price:
-
-- **Bullish sweep zone:** `priceBottom = sweep.price` (wick low), `priceTop = sweep candle close`. `startTime = sweep.time`, `endTime = sweep.time + 5 × tfSeconds` (extends 5 bars forward).
-- **Bearish sweep zone:** `priceBottom = sweep candle close`, `priceTop = sweep.price`.
-- Fill opacity by tier: A = 28%, B = 18%, C = 10%. Stroke matches marker color; dashed for tier C.
-- Optional label (when `showLabels`): `"Sweep • B • 78%"`.
-
-### 4.3 Z-order
-
-Sweep rectangles render at SMC `'normal'` zOrder. Markers always render above rectangles (library default). Other SMC features render in order: FVG (bottom) → OB → Sweep zones → Sweep markers → BOS/CHoCH lines (top).
-
-### 4.4 Mobile cleanliness
-
-- Hide tier C if total visible sweeps > 6.
-- Auto Hide Old: only render sweeps within the last 200 bars of the visible array.
-- Compact Mode: hide labels, halve fill opacity, shrink markers to `size: 0`.
+### 4.3 Multi-line readability
+- Hard cap at 3 simultaneous lines (configurable 1–3).
+- When `> 2` active **and** SMC enabled, auto-shorten anchor labels to letter codes (`TO`/`YO`/`SH`/`SL`/`C1`).
+- Tap any active anchor row in the sheet → that line stays full opacity, others drop to 40% (focus mode), 4s timeout.
 
 ---
 
-## 5. Signal Card
+## 5. Signal Card / Info Panel
 
-Triggered by tapping a marker (lightweight-charts `subscribeCrosshairMove` + hit-test against marker time/price within `tolerancePx = 18`). Renders as a bottom sheet (reuse `AppSelect` sheet pattern from design system).
+Trigger: tap the anchor marker (`subscribeCrosshairMove` hit-test within 18px of marker time/price). Renders bottom sheet:
 
-**Layout (top to bottom):**
-
-1. **Header:** `Bullish Sweep` or `Bearish Sweep` chip · tier badge (A/B/C) · `confidence%` ring (color-coded green ≥75 / amber 60-74 / grey <60).
-2. **Why detected** (plain language, generated from `factors`):
-   - Bullish example: *"Price dipped below the recent low (₹2,341) by 0.18 × ATR, then closed back above it with a strong lower wick. Volume was 1.4× the 20-bar average. Likely stop-loss sweep."*
-   - Bearish example: *"Price poked above the recent high and rejected with a long upper wick before closing back inside the range."*
-3. **Bias label:** `BULLISH BIAS` / `BEARISH BIAS` (never "Buy" / "Sell" — compliance).
-4. **Factor breakdown** (horizontal bars, label + 0–max scale):
-   `Depth · Rejection · Volume · Follow-through · Structure · MTF`
-5. **Risk note:** `Low / Medium / High` derived from confidence (≥80 Low, 60–79 Medium, <60 High). Tagged "AI Insight • Observational".
-6. **Learn link:** "What is a stop hunt?" opens Learn drawer (section 6).
-7. **Footer disclaimer:** *"For education only. Not investment advice."*
-
-No buy/sell button. No targets, no stop-loss numbers, no profit claims.
+1. Header: color dot · `Anchored VWAP` · close ×.
+2. **Anchor:** type + exact timestamp (formatted via `formatIstFull`) + anchor price.
+3. **Current VWAP:** ₹X (or $X for US, INR-converted per app convention).
+4. **Distance:** `+2.3%` (price above) or `−1.1%` (price below). Big colored number.
+5. **Interpretation** (plain language, observational only):
+   - Above: "Price is 2.3% above this VWAP — on average, buyers since this anchor are in profit. This level may act as **support** on a pullback."
+   - Below: "Price is 1.1% below this VWAP — on average, buyers since this anchor are underwater. This level may act as **resistance** on a bounce."
+   - Tagged "AI Insight • Observational" footer. No buy/sell/targets.
+6. "What is Anchored VWAP?" → opens Learn drawer.
 
 ---
 
 ## 6. Learn Section
 
-Reuse `tradingEducation.ts` content registry. Add 6 cards under namespace `liquidity-sweep`:
+Add to `tradingEducation.ts` under key `anchored_vwap` (plus subsidiary `vwap_anchor_session`, `vwap_anchor_swing`, `vwap_mistakes`, `vwap_pro_usage`). Each entry uses the existing `{term, definition, whyItMatters, commonMistake, proTip}` schema.
 
-| ID | Title | One-line teaser |
-|---|---|---|
-| `what-is-liquidity` | What is liquidity? | Why some price levels attract a lot of orders. |
-| `what-is-stop-hunt` | What is a stop hunt? | How big players trigger stops to fuel their entries. |
-| `bullish-sweep` | Bullish sweep | When a fake breakdown becomes the real bottom. |
-| `bearish-sweep` | Bearish sweep | When a fake breakout becomes the real top. |
-| `common-mistakes` | Common mistakes | Why every wick isn't a stop hunt. |
-| `pro-usage` | How pros use sweeps | Combining sweeps with structure (BOS / CHoCH). |
+Cards (≤180 words each, beginner tone, consistent with SMC/Sweep voice):
+1. **What is VWAP?** — average price weighted by volume.
+2. **Why "Anchored"?** — diff from session VWAP: you choose the start.
+3. **Anchored VWAP as Support/Resistance** — pullback retests.
+4. **Common Anchor Points Pros Use** — session opens, swing highs/lows, earnings (note "earnings coming soon"), gap days.
+5. **Common Mistakes** — too many lines, anchoring noise, ignoring volume gaps.
 
-Each card ≤ 180 words, no ICT jargon without definition, ends with a 2-line **"Try it"** prompt that doesn't recommend a trade.
-
-Surface: SMC bottom sheet → "Learn" tab → Liquidity Sweep group. Also linked from Signal Card.
+Surfaced inside the AVWAP sheet ("Learn" pill) and linked from each Signal Card.
 
 ---
 
-## 7. Alert System
-
-Reuse `usePriceAlerts` + push pipeline (`pushNotifications.ts`). Add alert kinds:
-
-| Kind | Trigger | Default channel |
-|---|---|---|
-| `sweep_bull` | New bullish sweep, tier ≥ B | push + in-app |
-| `sweep_bear` | New bearish sweep, tier ≥ B | push + in-app |
-| `sweep_high_conf` | Any sweep with confidence ≥ 90 | push + in-app |
-| `sweep_mtf` | v2 only — sweep aligned with HTF bias | push + in-app |
-
-Behaviour:
-- Cooldown 5 min per `(symbol, timeframe, kind)`.
-- Quiet hours respected (existing user setting).
-- Notification copy: `"⚡ Stop Hunt on RELIANCE (15m) — Bullish bias, 82% confidence"` then body `"Tap to view chart"`.
-- Deep link: `algoinsight://charts?symbol=...&tf=...&focusSweepId=...`.
-
----
-
-## 8. Settings Architecture
-
-Persisted in existing `smcStorage.ts` under `SmcSettings.advanced` (no new storage layer). Per-symbol/timeframe profiles use existing `SmcProfile` mechanism.
+## 7. Settings (persisted in `localStorage`, key `algo.avwap.settings.v1`)
 
 | Setting | Type | Default | Plain explanation |
 |---|---|---|---|
-| Sensitivity | low/med/high | med | Higher = more signals, lower quality. |
-| Confirmation Strength | preset | Balanced | Conservative = fewer, stronger; Aggressive = more, faster. |
-| Volume Confirmation | toggle | off (on for Conservative) | Require above-average volume. |
-| Multi-Timeframe Analysis | toggle | off | (Coming v2) Confirm with higher timeframe. |
-| Maximum Signals Displayed | 1–40 | 10 | Caps clutter on the chart. |
-| Compact Mode | toggle | off | Hides labels, shrinks markers. |
-| Auto Hide Old Signals | toggle | on | Drops sweeps older than 200 bars. |
+| Max simultaneous anchors | 1–3 | 3 | "Too many lines clutter the chart." |
+| Line style | solid \| dashed | solid | "Dashed makes the AVWAP look different from indicators." |
+| Show anchor labels | toggle | on | "Hide the ⚓ labels for a cleaner chart." |
+| Auto-remove session anchors on new session | toggle | on | "Yesterday's session anchors clear when a new day starts." |
+
+Active anchors themselves persist per-symbol in `algo.avwap.anchors.v1.{symbol}` (max 3, oldest dropped on add).
 
 ---
 
-## 9. Performance Optimization
+## 8. Performance
 
-- **Synchronous, client-side**, ≤1,000-candle ceiling (matches existing engines). No new fetches.
-- **Memoization** in `liquiditySweepDetector.ts`: LRU of 24 entries keyed by `(timeframe, length, first/last time, config hash)`.
-- **Cleared** on logout (`clearLiquiditySweepCache()`).
-- **Detection budget:** ≤15 ms on 1,000 bars (mid-range Android). If profiling later shows worst-case >50 ms, migrate to `src/workers/backtest.worker.ts`-style worker (v2 only — don't block v1).
-- **Render:** rectangles + markers updated only when `sweeps` array identity changes. Use `useMemo` on the consuming hook (`useSmcAnalysis.ts`).
-- **No DOM overlays.** Anything that depends on price/time uses `RectanglePrimitive` or `setMarkers`.
+- O(n) single pass per anchor, ≤ 1,000 candles. Memoize by `(candleArrayIdentity, anchorIndex)` — recompute only when these change. Up to 3 anchors → ≤ 3,000 ops on candle change. No worker needed.
+- Recompute triggers: candle array reference changes (symbol/timeframe switch, new live bar) OR anchor list mutates. **Never** on pan/zoom.
+- Cleanup: removing an anchor calls `chart.removeSeries(line)` + `markers.setMarkers(rest)`; symbol switch clears the whole renderer store.
 
 ---
 
-## 10. Empty States
+## 9. Empty & Edge States
 
 | State | UI |
 |---|---|
-| No sweeps detected | Card inside SMC sheet: *"No stop hunts spotted in the visible range. Try a longer timeframe or 'Aggressive' mode."* + Learn link. |
-| Not enough data | *"Need at least N×2 + 2 candles (current: X) to detect sweeps."* |
-| Loading | Skeleton chip + spinner on the SMC toggle for 200 ms max (detection should finish before this elapses; skeleton hides on result). |
+| No swing detected (e.g. very flat or very short series) | Anchor row disabled, subtitle: "No confirmed swing in the visible range. Try a session anchor." |
+| Anchor out of loaded range (after panning back to earlier history doesn't apply — anchor lives in candle array; if user changes timeframe and the array no longer contains that timestamp, anchor is auto-dropped with toast "Anchor outside data range"). | toast |
+| At max (3) → tapping a 4th | toast: "Max 3 anchored VWAPs — remove one to add another." |
+| Loading / computing | Sheet shows skeleton chips (200ms max — compute is sync, this is just a perceived-loading shield). |
+| Volume missing entire series | Falls back to equal-weight VWAP (= SMA of typical price); subtitle in card: "No volume data — using equal weighting." |
 
 ---
 
-## 11. Analytics Events
-
-Add to `productAnalytics.ts`:
+## 10. Analytics (`productAnalytics.ts`)
 
 | Event | Properties |
 |---|---|
-| `sweep_detected` | symbol, timeframe, kind, tier, confidence, mode |
-| `sweep_card_opened` | symbol, timeframe, sweepId, tier, confidence |
-| `sweep_alert_clicked` | symbol, timeframe, sweepId, kind |
-| `sweep_paper_trade_opened` | symbol, timeframe, sweepId (when user opens Simulate from the card) |
-| `sweep_learn_viewed` | cardId |
-| `sweep_settings_changed` | field, oldValue, newValue |
+| `avwap_anchor_added` | symbol, tf, anchorType, anchorTime |
+| `avwap_anchor_removed` | symbol, tf, anchorType |
+| `avwap_quick_used` | symbol, tf, anchorType |
+| `avwap_custom_used` | symbol, tf, anchorTime |
+| `avwap_card_opened` | symbol, tf, anchorType, distancePct |
+| `avwap_learn_viewed` | cardId |
+| `avwap_settings_changed` | field, oldValue, newValue |
 
 ---
 
-## 12. Success Metrics
+## 11. Success Metrics
 
-- **Adoption:** % of Charts sessions enabling Liquidity Sweep (target 25% by day 30).
-- **Engagement:** sweep cards opened per active user per week (target ≥ 3).
-- **Retention:** d7 retention delta between users who enable Sweep vs. those who don't (target +5 pp).
-- **Learning:** % of card openers who view a Learn link (target ≥ 30%).
-- **Quality signal:** confidence histogram + tier distribution (manual review weekly).
+- **Adoption:** % of Charts sessions with ≥ 1 anchor added (target 20% d30).
+- **Engagement:** avg anchors / chart session (target ≥ 1.4), most-used anchor type histogram.
+- **Retention:** d7 retention delta for AVWAP users vs not (target +3 pp).
+- **Learning:** Learn card view rate among adopters (target 25%).
 
 ---
 
-## 13. Edge Cases
+## 12. Edge Cases
 
-1. **First N or last N candles** — no swings (no look-ahead). Detector returns empty rather than throwing.
-2. **Doji-only ranges** — `range = 0` candles skipped to avoid div-by-zero (existing pipeline already does this).
-3. **Gap opens** crossing a swing without an intraday wick — counted only if `candleCloseConfirmation` allows the gap candle's close to re-enter.
-4. **Same swing swept twice** — second occurrence ignored (swing retired).
-5. **Pre-market / post-market with sparse volume** — `volumeConfirmation` reverts to baseline `7/15` when `volume` field missing.
-6. **Symbol/timeframe switch** — cache key changes naturally (candle array identity differs).
-7. **Provisional sweeps** at the right edge (not enough follow-through bars) require confidence ≥ max(70, minConfidence) — already enforced in pipeline.
-8. **Theme switch** — colors come from CSS tokens; primitive reads them on each draw.
+1. First N + last N candles have no swings → swing options disabled.
+2. Volume = 0 on first anchor bar → still safe (fallback `cumV → tp`).
+3. Symbol switch → anchors load from `algo.avwap.anchors.v1.{symbol}`, renderer wipes stale series first.
+4. Live bar updates → recompute only the *last* point of every line; cheaper than full pass when only the tip changes (v1 may simply re-run full pass — still trivially cheap).
+5. Replay/bar-replay mode → renderer reads the truncated candle slice the chart already uses; anchorIndex remains valid because it indexes the original array — clamp to slice length.
+6. Theme switch → line colors are HSL CSS tokens; primitive reads on next draw.
+
+---
+
+## 13. Build Checklist (Lovable)
+
+- [x] `src/lib/anchoredVwap.ts` — pure `calculateAnchoredVWAP`, anchor finders (`findSessionOpenIndex`, `findPrevSessionOpenIndex`, `findLastSwingIndex`), settings & instance storage helpers.
+- [x] Export `detectStrictSwings` from `src/lib/smcSweepPipeline.ts` so anchored VWAP reuses (does not re-implement) swing detection.
+- [x] `src/lib/anchoredVwapRenderer.ts` — `syncAnchoredVwap(chart, candleSeries, candles, instances, settings, store)` + `clearAnchoredVwap`.
+- [x] `src/hooks/useAnchoredVwap.ts` — per-symbol instances state, settings state, add/remove/clear.
+- [x] `src/components/AnchoredVwapSheet.tsx` — bottom sheet with Quick / Custom / Active / Settings sections + Learn pill.
+- [x] `src/hooks/useDockOrder.ts` — add `'avwap'` id (placed after `'smc'`, before `'indicators'`).
+- [x] `src/components/BottomToolDock.tsx` — render new item (Anchor icon), pass `onOpenAvwap` + `avwapActive` props.
+- [x] `src/components/TradingChart.tsx` — wire hook, renderer, sheet.
+- [x] `src/components/CryptoChart.tsx` — same wiring.
+- [x] `src/lib/tradingEducation.ts` — add `anchored_vwap` + sub-entries.
+- [ ] QA pass: NIFTY 50 1m/15m/1H/1D, AAPL 1H/1D, BTCUSDT 5m/1H/1D — verify line continuity, anchor marker placement, session boundaries, swing reuse.
 
 ---
 
 ## 14. Future Enhancements (v2+)
 
-- True MTF: pull HTF candles (e.g. user is on 15m → fetch 1H) and compute `mtf` factor properly.
-- Web worker migration if profiling demands.
-- Backtest mode: replay sweeps bar-by-bar with `SimulationEngine` for educational "what would have happened" cards.
-- Sweep → Pattern combo cards (sweep + bullish engulfing, sweep + FVG fill).
-- Push-only "watch this level" alert that fires when price approaches an unswept swing.
-
----
-
-## 15. Build Checklist (for Lovable)
-
-- [x] `src/lib/liquiditySweepDetector.ts` created with `detectLiquiditySweep`, `resolveSweepConfig`, `clearLiquiditySweepCache`.
-- [x] Re-exported from `src/lib/smcDetector.ts`.
-- [ ] Wire sub-section into `SmcBottomSheet.tsx` (Presets + Custom).
-- [ ] Wire sub-section into `SmcSettingsSheet.tsx` (full custom panel).
-- [ ] Extend `useSmcAnalysis.ts` to memoize via the new cache key and surface tier/confidence to the chart layers.
-- [ ] Add Sweep rectangle rendering in `smcRenderer.ts` using `RectanglePrimitive`.
-- [ ] Add Sweep markers via `setMarkers` on the candlestick series in `TradingChart.tsx` / `CryptoChart.tsx`.
-- [ ] Add 6 Learn cards in `tradingEducation.ts` under `liquidity-sweep` namespace.
-- [ ] Add alert kinds + push copy.
-- [ ] Add analytics events.
-- [ ] QA on 1m / 15m / 1H / 1D across NIFTY 50, AAPL, BTCUSDT.
+- **Tap-to-place anchor** on the chart (gesture handler + nearest-candle snap).
+- **Earnings anchor** — requires earnings calendar data source (not in app today).
+- **Standard deviation bands** around each AVWAP (±1σ / ±2σ).
+- **Cross-anchor alerts** (price crossing AVWAP line).
+- **Multi-timeframe anchored VWAP** (e.g. always show "1D today-open AVWAP" while looking at 5m).
