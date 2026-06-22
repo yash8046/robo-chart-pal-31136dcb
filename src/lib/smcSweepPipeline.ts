@@ -94,7 +94,7 @@ export function detectStrictSweeps(candles: SmcCandle[], adv: SmcAdvanced): Swee
       if (c.close >= sh.price) continue;
       const bodyTop = Math.max(c.open, c.close);
       const upperWick = c.high - bodyTop;
-      if (upperWick < 0.55 * range) continue;
+      if (upperWick < 0.40 * range) continue;
       out.push({ id: `sw-h-${i}-${sh.index}`, kind: 'high', time: c.time, price: c.high });
       usedHigh.add(sh.index);
       break;
