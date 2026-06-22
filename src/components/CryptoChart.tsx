@@ -22,6 +22,9 @@ import { loadSmcSettings, saveSmcSettings } from '@/lib/smcStorage';
 import { useSmcAnalysis } from '@/hooks/useSmcAnalysis';
 import { createSmcStore, syncSmc, clearSmc } from '@/lib/smcRenderer';
 import type { SmcSettings } from '@/lib/smcTypes';
+import AnchoredVwapSheet from '@/components/AnchoredVwapSheet';
+import { useAnchoredVwap } from '@/hooks/useAnchoredVwap';
+import { createAvwapStore, syncAnchoredVwap, clearAnchoredVwap } from '@/lib/anchoredVwapRenderer';
 import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -234,6 +237,26 @@ export default function CryptoChart({
     return () => { try { clearSmc(seriesApi, smcStoreRef.current); } catch {} };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seriesApi]);
+
+  // ─── Anchored VWAP ───────────────────────────────────────────────────────
+  const [avwapOpen, setAvwapOpen] = useState(false);
+  const avwapStoreRef = useRef(createAvwapStore());
+  const avwap = useAnchoredVwap({
+    symbol: selectedPair,
+    region: 'CRYPTO',
+    candles: smcCandles as any,
+  });
+  useEffect(() => {
+    if (!chartApi || !seriesApi) return;
+    try {
+      syncAnchoredVwap(chartApi, seriesApi, smcCandles as any, avwap.anchors, avwap.settings, avwapStoreRef.current);
+    } catch (err) { console.warn('[AVWAP] crypto render error', err); }
+  }, [chartApi, seriesApi, avwap.anchors, avwap.settings, smcCandles]);
+  useEffect(() => {
+    return () => { try { if (chartApi) clearAnchoredVwap(chartApi, avwapStoreRef.current); } catch {} };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesApi]);
+
 
   const exitLandscape = async () => {
     try {
@@ -668,6 +691,8 @@ export default function CryptoChart({
         smartActive={smartActive}
         onOpenSmc={() => setSmcOpen(true)}
         smcActive={smcSettings.enabled}
+        onOpenAvwap={() => setAvwapOpen(true)}
+        avwapActive={avwap.count > 0}
         bottomOffset={0}
         railInline
       />
@@ -691,6 +716,20 @@ export default function CryptoChart({
         signalCount={smcSignalCount}
         hasEnoughData={smcCandles.length >= 30}
       />
+
+      <AnchoredVwapSheet
+        open={avwapOpen}
+        onClose={() => setAvwapOpen(false)}
+        candles={smcCandles as any}
+        anchors={avwap.anchors}
+        settings={avwap.settings}
+        onAdd={avwap.addAnchor}
+        onRemove={avwap.removeAnchor}
+        onClearAll={avwap.clearAll}
+        onSettingsChange={avwap.updateSettings}
+        region={'CRYPTO'}
+      />
+
 
       <IndicatorManagerModal
         open={indicatorModalOpen}
