@@ -1,291 +1,325 @@
-# Candlestick Intelligence Engine v3 — Redesign Specification
+# Liquidity Sweep (Stop Hunt Detection) — Implementation Spec
 
-> Goal: stop scoring **shapes**, start scoring **behavior**. The engine must answer *"Does this pattern actually matter right now?"* — not *"Does this candle match a textbook?"*
+Status: v1 build spec. Module inside the existing SMC system on the Charts page.
+Audience: Lovable agent (build directly), reviewers from product/quant.
 
 ---
 
-## 1. Architecture Overview
+## 1. Feature Overview
 
-```text
-                ┌──────────────────────────────┐
-   OHLC ─────►  │  Context Engine (pre-compute)│
-   SMC  ─────►  │  trend • structure • S/R •   │
-   MTF  ─────►  │  volume • volatility • MTF   │
-                └──────────────┬───────────────┘
-                               ▼
-                ┌──────────────────────────────┐
-   Shape  ───►  │   Pattern Detector (raw)     │
-                └──────────────┬───────────────┘
-                               ▼
-                ┌──────────────────────────────┐
-                │  Dual Scoring                │
-                │   • Confidence (form)        │
-                │   • Trading Relevance (now)  │
-                └──────────────┬───────────────┘
-                               ▼
-                ┌──────────────────────────────┐
-                │  Filter → Priority → Display │
-                │  Follow-through tracker      │
-                │  Insight Panel + AI Explain  │
-                └──────────────────────────────┘
+**User-facing name:** Liquidity Sweep (Stop Hunt)
+**Beginner subtitle:** "Spot the moment price grabs stop losses and reverses."
+**Lives at:** Charts → Bottom Toolbar → SMC → Liquidity Sweep (sub-section of the SMC bottom sheet, not a new top-level entry).
+**Purpose:** Show beginner-friendly, non-advisory markers where price likely hunted stops and reversed. Observational only — **never** prescribe buy/sell/long/short/enter/exit. Use BULLISH BIAS / BEARISH BIAS / NEUTRAL language consistent with the app's compliance memory.
+
+**Coexists with** BOS, CHoCH, FVG, Order Blocks in the SMC overlay budget. Shares SMC's z-index layer, bottom-sheet shell, preset framework, and storage (`smcStorage.ts`).
+
+---
+
+## 2. Detection Logic
+
+### 2.1 Module structure
+
+- **New file:** `src/lib/liquiditySweepDetector.ts` — owns the public contract.
+- **Re-exported from:** `src/lib/smcDetector.ts` so consumers import via the SMC central module.
+- **Heavy lifting reused from:** `src/lib/smcSweepPipeline.ts` (existing scoring/clustering/crowding pipeline).
+- **Single exported entry point:**
+  ```
+  detectLiquiditySweep(candles: OHLCV[], config: SweepConfig): SweepEvent[]
+  ```
+  Pure, synchronous, memoized by `(timeframe, length, first time, last time, config-hash)`.
+
+### 2.2 Swing-point algorithm (authoritative)
+
+Fractal pivot of width `N = lookbackPeriod` (default 3, range 2–10):
+
+- `high[i]` is a **swing high** if it is strictly the maximum of `high[i-N..i+N]`.
+- `low[i]` is a **swing low** if it is strictly the minimum of `low[i-N..i+N]`.
+- A swing is **confirmed** only after `N` bars have closed past it (no look-ahead — index `i` is usable as a level only once the array contains index `i + N`).
+- Computed **once per candle array** and reused across all three modes.
+
+### 2.3 Sweep definition
+
+A **bearish sweep** of swing high `H` at index `j`:
+1. Some later candle `i` has `high[i] >= H * (1 + minSweepSizeBuffer)`.
+2. Within `confirmationWindow` bars (`i ... i + W - 1`), one candle closes back below `H`.
+3. The sweep candle's upper wick is ≥ 55% of its range (strong rejection).
+4. `H` is then **retired** from the active pool (cannot fire again).
+
+**Bullish sweep** mirrors this on swing lows.
+
+### 2.4 Minimum sweep size
+
+Configurable via `minSweepSize: { value, unit: 'atr' | 'pct' }`.
+- Default: `{ value: 0.1, unit: 'atr' }` — wick must exceed the level by ≥ 0.1 × ATR(14).
+- `'pct'` interprets value as a fraction of price (e.g. `0.001` = 0.1%).
+
+### 2.5 Modes
+
+| Mode | Lookback N | Confirmation window | Volume | Close-back required | Min confidence | Sensitivity → pipeline |
+|---|---|---|---|---|---|---|
+| Conservative | 5 | 1 bar | required | yes | 75 | `low` |
+| Balanced (default) | 3 | 2 bars | optional | yes | 60 | `med` |
+| Aggressive | 3 | 3 bars | optional | no (wick-only OK) | 50 | `high` |
+
+These map to `SmcAdvanced.sweepSensitivity` and feed `runSweepPipeline` unchanged.
+
+### 2.6 Scoring (0–100)
+
+Provided by `smcSweepPipeline.scoreSweep`. Component breakdown surfaced to UI:
+- **Depth** (15) — wick distance beyond level vs ATR.
+- **Rejection** (20) — wick ratio + body-direction alignment.
+- **Volume** (15) — sweep candle vs 20-bar volume SMA (baseline 7 if no volume).
+- **Follow-through** (20) — next 3 bars' move in the expected direction vs 0.5 × ATR.
+- **Structure context** (20) — bonus if a BOS/CHoCH in same direction fires within 5 bars after, or if sweep price aligns with EQH/EQL/FVG/OB edges.
+- **MTF alignment** (10) — neutral (4) in v1; full HTF wiring in v2.
+
+Tiers: **A** ≥ 90 · **B** ≥ 75 · **C** ≥ 60 · **D** below (filtered out).
+
+### 2.7 Cluster + crowding
+
+- Cluster sweeps of the same direction within timeframe-aware price tol + bar window.
+- Promote C → B if a cluster has ≥ 3 members.
+- Cap returned sweeps at `maxSignals` (default 10) split evenly between directions.
+
+### 2.8 Public types
+
+```ts
+type SweepMode = 'conservative' | 'balanced' | 'aggressive';
+type SweepDirectionFilter = 'bull' | 'bear' | 'both';
+
+interface SweepConfig {
+  mode?: SweepMode;
+  lookbackPeriod?: number;            // 2..10, default 3
+  minSweepSize?: { value: number; unit: 'atr' | 'pct' };
+  confirmationWindow?: number;        // 1..3
+  volumeConfirmation?: boolean;
+  candleCloseConfirmation?: boolean;
+  multiTimeframeConfirmation?: boolean; // v2
+  autoHideOldSignals?: boolean;
+  direction?: SweepDirectionFilter;
+  maxSignals?: number;                // default 10
+  minConfidence?: number;             // 0..100
+  timeframe?: string;
+}
+
+// SweepEvent { id, kind: 'high'|'low', time, price, confidence, tier, factors, ... }
 ```
 
-The detector becomes a **dumb shape recognizer**. All intelligence lives in the Context Engine and Scoring layer.
-
 ---
 
-## 2. Context Engine
+## 3. User Flow
 
-Pre-computed once per bar; cached. Every detected pattern is annotated with a `Context` object.
-
-### 2.1 Trend Context (`trendCtx`)
-- Inputs: EMA20/50/200 stack, ADX(14), slope of EMA50, swing structure (HH/HL vs LH/LL over last 20 bars).
-- Output:
-  - `direction`: up / down / range
-  - `strength`: 0–1 (ADX normalized 0→15=0, 25=0.6, 40+=1)
-  - `maturity`: bars since trend start (used to detect "exhausted" trends → reversal-friendly)
-
-### 2.2 Market Structure Context (`structureCtx`) — from SMC pipeline
-- `nearBOS`: distance (in ATR) to last Break of Structure
-- `nearCHoCH`: distance to last Change of Character
-- `insideOB`: bar sits inside an unmitigated Order Block (bullish/bearish)
-- `afterSweep`: liquidity sweep occurred within last 3 bars in same direction as pattern bias
-- `insideFVG`: bar inside a Fair Value Gap
-
-### 2.3 S/R Context (`srCtx`)
-- Levels from: swing highs/lows (last 200 bars), round numbers, prior day H/L, VWAP if available.
-- Output: `nearestLevelDistanceATR`, `levelStrength` (touch count, age), `levelSide` (support/resistance relative to pattern bias).
-
-### 2.4 Volume Context (`volCtx`)
-- Baseline: SMA20 of volume.
-- `volumeRatio = vol / SMA20`.
-- Buckets: low (<0.7), normal (0.7–1.3), high (1.3–2), spike (>2).
-- If volume unavailable → `unknown` → contributes neutral 0.5 (not zero — prevents starvation).
-
-### 2.5 Volatility Context (`volaCtx`)
-- ATR(14) Wilder, normalized vs ATR SMA50 → `volaRegime` (compressed / normal / expanded).
-- Pattern body must clear a minimum `bodyATR` ratio per pattern (rejects "dead bars").
-
-### 2.6 Multi-Timeframe Context (`mtfCtx`)
-- Resample current TF → next-higher TF (1m→5m, 5m→15m, 15m→1H, 1H→4H, 4H→1D).
-- Compute HTF trend direction + EMA stack.
-- `mtfAligned`: pattern bias matches HTF trend → boost; opposes → penalty (unless near major HTF S/R = reversal context, then neutral).
-
----
-
-## 3. Pattern Detector (unchanged responsibility)
-
-Only outputs raw shape hits with: pattern id, bars, bias, body/wick metrics. No filtering, no scoring.
-
----
-
-## 4. Dual Scoring Model
-
-### 4.1 Confidence (0–100) — *how well the pattern formed*
-
-| Factor                | Weight | Source                                         |
-|-----------------------|-------:|------------------------------------------------|
-| Pattern Quality       | 30%    | body/wick ratios, symmetry, completion         |
-| Trend Context         | 20%    | trendCtx.strength × directional fit            |
-| S/R Context           | 15%    | proximity (ATR) × level strength               |
-| Structure Context     | 15%    | OB/CHoCH/BOS/sweep proximity                   |
-| Volume Context        | 10%    | volumeRatio mapped to 0–1                      |
-| MTF Context           | 10%    | alignment score                                |
-
-Each factor returns 0–1, weighted sum × 100. Volume `unknown` = 0.5.
-
-### 4.2 Trading Relevance (0–100) — *should a trader care right now?*
-
-Different weights — emphasizes **actionability**, not form:
-
-| Factor                | Weight |
-|-----------------------|-------:|
-| Structure Context     | 25%    |
-| S/R Context           | 25%    |
-| Trend Context         | 15%    |
-| MTF Alignment         | 15%    |
-| Volume Context        | 10%    |
-| Pattern Priority Tier | 10%    |
-
-Relevance multipliers (clamped 0–100):
-- Inside unmitigated OB aligned with bias: ×1.25
-- After liquidity sweep aligned with bias: ×1.20
-- At HTF S/R: ×1.15
-- Counter-trend with no structure backing: ×0.5
-- Isolated Doji / Spinning Top in range: ×0.3
-
-### 4.3 Reliability Bucket
-Derived from `min(confidence, relevance)`:
-- ≥85 Very Strong
-- 70–84 Strong
-- 55–69 Moderate
-- <55 Weak (hidden by default)
-
----
-
-## 5. SMC Integration Rules (critical)
-
-Boosts / penalties applied **before** clamping:
-
-| Condition                                                                 | Δ Confidence | Δ Relevance |
-|---------------------------------------------------------------------------|-------------:|------------:|
-| Bullish pattern inside bullish OB                                         | +12          | +18         |
-| Bullish pattern after bullish liquidity sweep (last 3 bars)               | +10          | +15         |
-| Bullish pattern after bullish CHoCH (last 5 bars)                         | +8           | +12         |
-| Bullish pattern inside bullish FVG                                        | +5           | +8          |
-| Pattern bias opposes HTF trend AND no structure context                   | −15          | −25         |
-| Pattern in mid-range, no OB/sweep/level within 1.5 ATR                    | −10          | −20         |
-| Mirror rules for bearish.                                                 |              |             |
-
-Stacking cap: total SMC boost ≤ +25 confidence / +35 relevance.
-
----
-
-## 6. Follow-Through Validation
-
-Tracks the next **N bars** after each pattern (N = 3 for ≤15m, 5 for ≥1H).
-
-For each completed pattern, record:
-- `outcome`: success / fail / neutral
-  - success: price moved ≥ 1 ATR in pattern direction without breaching pattern invalidation (low of hammer, high of shooting star, etc.)
-  - fail: invalidation breached
-  - neutral: neither within window
-- `mfe` (max favorable excursion) and `mae` (max adverse) in ATR units.
-
-Stored per `(pattern_id, contextBucket)` in a rolling 500-event ring buffer (localStorage).
-A `historicalEdge` (0–1) feeds back into Trading Relevance as a small multiplier (×0.9–×1.1) once ≥20 samples exist for that bucket. This makes the engine **learn** which patterns work in this user's instruments.
-
----
-
-## 7. Signal Priority Tiers
-
-| Tier | Patterns                                                                 | Default Visibility |
-|------|--------------------------------------------------------------------------|--------------------|
-| P1   | Morning/Evening Star, 3 White Soldiers, 3 Black Crows, Bull/Bear Engulfing, Hammer, Shooting Star | Always (if passes filter) |
-| P2   | Harami, Tweezer Top/Bottom, Piercing Line, Dark Cloud Cover, Kickers     | Visible when zoomed in (≤200 bars in view) |
-| P3   | Doji, Spinning Top, Marubozu, Inside/Outside bars                        | Only in Pattern Panel or on tap |
-
-Conflict resolution unchanged (larger formation suppresses children).
-
----
-
-## 8. Chart Display Rules
-
-- **Balanced preset (default):**
-  - Show only if `Relevance ≥ 75` AND `Confidence ≥ 70`
-  - P3 patterns hidden entirely
-  - Max **8** visible markers in current viewport, recency-weighted
-  - Isolated Dojis / Spinning Tops never shown
-- **Standard preset:** Relevance ≥ 60, Confidence ≥ 55, max 14, P3 hidden on chart but in panel.
-- **Advanced preset:** Relevance ≥ 40, Confidence ≥ 40, max 24, all tiers visible.
-- Marker style encodes reliability: ★ Very Strong, ● Strong, ○ Moderate. Color = bias.
-
----
-
-## 9. Pattern Insights Panel (on tap)
-
-```text
-┌─────────────────────────────────────────────┐
-│  Bullish Engulfing            ★ Very Strong │
-│  Confidence 86 • Relevance 92               │
-│  Bias: Bullish                              │
-├─────────────────────────────────────────────┤
-│  Trend         Downtrend, mature (28 bars)  │
-│  Structure     Inside bullish OB • Sweep ✓  │
-│  S/R           At support 24,180 (4 touches)│
-│  Volume        1.8× avg (high)              │
-│  HTF (1H)      Bullish — aligned            │
-├─────────────────────────────────────────────┤
-│  Why it matters                             │
-│  Price swept sellside liquidity into a      │
-│  bullish order block and reversed with      │
-│  above-avg volume. HTF trend supports.      │
-├─────────────────────────────────────────────┤
-│  Educational                                │
-│  A Bullish Engulfing forms when…            │
-│                                             │
-│  Historical edge (this symbol): 64% (n=31)  │
-└─────────────────────────────────────────────┘
+```
+Bottom Toolbar
+  └─ SMC
+      ├─ Presets ─── Conservative / Balanced / Aggressive
+      │              (radio cards with one-line plain-language summary)
+      └─ Custom  ─── per-feature panel (BOS · CHoCH · FVG · Sweep · OB)
+                     └─ Liquidity Sweep sub-section:
+                          • Lookback Period (slider 2–10)
+                          • Minimum Sweep Size (ATR mult / %)
+                          • Volume Confirmation (toggle)
+                          • Candle Close Confirmation (toggle)
+                          • Multi-Timeframe Confirmation (toggle, "v2 soon" badge)
+                          • Auto Hide Old Signals (toggle)
+                          • Direction (Bull / Bear / Both segmented)
+                          • Maximum Signals (slider 1–40, default 10)
+                          • Compact Mode (toggle)
 ```
 
-No buy/sell language. Bias only. Complies with AI Regulatory rules.
+UI extends existing `SmcBottomSheet.tsx` and `SmcSettingsSheet.tsx`. **Do not** add a new top-level toolbar button.
 
 ---
 
-## 10. AI Explanation Engine
+## 4. Chart Overlay Design
 
-Template-driven, deterministic for speed; LLM fallback only when user requests "Explain more".
+All rendering goes through **lightweight-charts** primitives. **No HTML overlays** — they desync on pan/zoom.
 
-Template slots: `{pattern}`, `{trendPhrase}`, `{structurePhrase}`, `{srPhrase}`, `{volumePhrase}`, `{mtfPhrase}`.
+### 4.1 Sweep markers — via `series.setMarkers([...])`
 
-Examples:
-- *Strong:* "Strong Bullish Engulfing after a liquidity sweep inside a bullish order block. Above-average volume and aligned HTF trend support the bullish bias."
-- *Weak:* "Bullish Engulfing in mid-range with no nearby structure or volume confirmation. Bias is weak."
+| Type | Shape | Position | Color (semantic token) | Text |
+|---|---|---|---|---|
+| Bullish sweep (low wick) | `arrowUp` | `belowBar` at sweep candle | `--smc-sweep-bull` (default `hsl(142 76% 45%)`) | `SW ↑ B` (tier letter) |
+| Bearish sweep (high wick) | `arrowDown` | `aboveBar` at sweep candle | `--smc-sweep-bear` (default `hsl(0 76% 55%)`) | `SW ↓ B` |
 
-All output ends with the required *AI Insight — observational, not advice* disclosure.
+Marker `size: 1` on mobile (default 1 in library = ~14px — adequate for 44px touch target with hit-test padding).
 
----
+### 4.2 Entry / reversal zone — `RectanglePrimitive`
 
-## 11. Performance Optimization
+Reuse `src/lib/chartPrimitives/rectanglePrimitive.ts` (already used for FVG/OB). For each sweep, attach one rectangle anchored to candle time/price:
 
-- Context Engine computes incrementally — only last bar recomputed on tick.
-- ATR / EMA / volume baselines stored as ring buffers (O(1) update).
-- MTF resampling cached per `(symbol, htfTimeframe)` with 60s TTL.
-- SMC features reused from existing `smcSweepPipeline` — no duplicate work.
-- Detector + scoring run inside a single pass over `recentWindow` (320 bars) for viewport; full history scored lazily when user scrolls.
-- Marker diffing: only re-emit changed markers to lightweight-charts.
+- **Bullish sweep zone:** `priceBottom = sweep.price` (wick low), `priceTop = sweep candle close`. `startTime = sweep.time`, `endTime = sweep.time + 5 × tfSeconds` (extends 5 bars forward).
+- **Bearish sweep zone:** `priceBottom = sweep candle close`, `priceTop = sweep.price`.
+- Fill opacity by tier: A = 28%, B = 18%, C = 10%. Stroke matches marker color; dashed for tier C.
+- Optional label (when `showLabels`): `"Sweep • B • 78%"`.
 
-Target: <8ms per update on a 5-year daily series, <2ms on intraday tick.
+### 4.3 Z-order
 
----
+Sweep rectangles render at SMC `'normal'` zOrder. Markers always render above rectangles (library default). Other SMC features render in order: FVG (bottom) → OB → Sweep zones → Sweep markers → BOS/CHoCH lines (top).
 
-## 12. Analytics & Telemetry (privacy-preserving, local)
+### 4.4 Mobile cleanliness
 
-Per user (localStorage, opt-out in settings):
-- pattern_id → {shown, tapped, success, fail, neutral}
-- Used to surface "Your most reliable patterns" in the Pattern Panel.
-- Never sent server-side unless user enables cloud sync.
+- Hide tier C if total visible sweeps > 6.
+- Auto Hide Old: only render sweeps within the last 200 bars of the visible array.
+- Compact Mode: hide labels, halve fill opacity, shrink markers to `size: 0`.
 
 ---
 
-## 13. Compliance Guardrails (hard rules)
+## 5. Signal Card
 
-- No "buy", "sell", "enter", "exit", "target", "stop loss" in any AI/Insight string.
-- Only **BULLISH BIAS / BEARISH BIAS / NEUTRAL** allowed.
-- All cards carry "AI Insight — observational, not advice".
-- Educational tooltips explicitly state past performance ≠ future results.
+Triggered by tapping a marker (lightweight-charts `subscribeCrosshairMove` + hit-test against marker time/price within `tolerancePx = 18`). Renders as a bottom sheet (reuse `AppSelect` sheet pattern from design system).
 
----
+**Layout (top to bottom):**
 
-## 14. Migration Plan
+1. **Header:** `Bullish Sweep` or `Bearish Sweep` chip · tier badge (A/B/C) · `confidence%` ring (color-coded green ≥75 / amber 60-74 / grey <60).
+2. **Why detected** (plain language, generated from `factors`):
+   - Bullish example: *"Price dipped below the recent low (₹2,341) by 0.18 × ATR, then closed back above it with a strong lower wick. Volume was 1.4× the 20-bar average. Likely stop-loss sweep."*
+   - Bearish example: *"Price poked above the recent high and rejected with a long upper wick before closing back inside the range."*
+3. **Bias label:** `BULLISH BIAS` / `BEARISH BIAS` (never "Buy" / "Sell" — compliance).
+4. **Factor breakdown** (horizontal bars, label + 0–max scale):
+   `Depth · Rejection · Volume · Follow-through · Structure · MTF`
+5. **Risk note:** `Low / Medium / High` derived from confidence (≥80 Low, 60–79 Medium, <60 High). Tagged "AI Insight • Observational".
+6. **Learn link:** "What is a stop hunt?" opens Learn drawer (section 6).
+7. **Footer disclaimer:** *"For education only. Not investment advice."*
 
-1. Extend `Context` type in `smcTypes.ts` with structure/SR/MTF fields.
-2. Add `contextEngine.ts` (pure functions, no rendering).
-3. Refactor `candlestickPatterns.ts`:
-   - Strip scoring → return raw hits + metrics.
-   - New `scorePattern(hit, ctx) → { confidence, relevance, reliability }`.
-4. Add `followThroughTracker.ts` (ring buffer + localStorage).
-5. Update `Pattern Insights` sheet UI (new fields, reliability stars).
-6. Update presets in chart settings (Balanced / Standard / Advanced).
-7. Add unit tests with fixture bars per pattern × per context bucket.
+No buy/sell button. No targets, no stop-loss numbers, no profit claims.
 
 ---
 
-## 15. Future Enhancements
+## 6. Learn Section
 
-- Per-symbol adaptive thresholds via Bayesian update on follow-through outcomes.
-- Pattern clusters: detect 2+ confluent patterns within 3 bars → "Confluence Zone" label.
-- Volume profile context (POC/VAH/VAL) when intraday volume exists.
-- Order-flow context (delta, CVD) for crypto via Binance trades stream.
-- User-tunable factor weights in Advanced settings.
-- "Replay mode": step through historical patterns with their then-current context to learn.
+Reuse `tradingEducation.ts` content registry. Add 6 cards under namespace `liquidity-sweep`:
+
+| ID | Title | One-line teaser |
+|---|---|---|
+| `what-is-liquidity` | What is liquidity? | Why some price levels attract a lot of orders. |
+| `what-is-stop-hunt` | What is a stop hunt? | How big players trigger stops to fuel their entries. |
+| `bullish-sweep` | Bullish sweep | When a fake breakdown becomes the real bottom. |
+| `bearish-sweep` | Bearish sweep | When a fake breakout becomes the real top. |
+| `common-mistakes` | Common mistakes | Why every wick isn't a stop hunt. |
+| `pro-usage` | How pros use sweeps | Combining sweeps with structure (BOS / CHoCH). |
+
+Each card ≤ 180 words, no ICT jargon without definition, ends with a 2-line **"Try it"** prompt that doesn't recommend a trade.
+
+Surface: SMC bottom sheet → "Learn" tab → Liquidity Sweep group. Also linked from Signal Card.
 
 ---
 
-## Success Criteria
+## 7. Alert System
 
-- ≥60% of shown patterns have follow-through `success` within N bars on backtest sample.
-- ≤8 markers visible per viewport in Balanced preset.
-- Zero isolated Doji/Spinning Top labels on chart in Balanced.
-- User-reported "signal trust" score (in-app survey) trends up release-over-release.
-- Engine feels like a **decision-support analyst**, not a shape scanner.
+Reuse `usePriceAlerts` + push pipeline (`pushNotifications.ts`). Add alert kinds:
+
+| Kind | Trigger | Default channel |
+|---|---|---|
+| `sweep_bull` | New bullish sweep, tier ≥ B | push + in-app |
+| `sweep_bear` | New bearish sweep, tier ≥ B | push + in-app |
+| `sweep_high_conf` | Any sweep with confidence ≥ 90 | push + in-app |
+| `sweep_mtf` | v2 only — sweep aligned with HTF bias | push + in-app |
+
+Behaviour:
+- Cooldown 5 min per `(symbol, timeframe, kind)`.
+- Quiet hours respected (existing user setting).
+- Notification copy: `"⚡ Stop Hunt on RELIANCE (15m) — Bullish bias, 82% confidence"` then body `"Tap to view chart"`.
+- Deep link: `algoinsight://charts?symbol=...&tf=...&focusSweepId=...`.
+
+---
+
+## 8. Settings Architecture
+
+Persisted in existing `smcStorage.ts` under `SmcSettings.advanced` (no new storage layer). Per-symbol/timeframe profiles use existing `SmcProfile` mechanism.
+
+| Setting | Type | Default | Plain explanation |
+|---|---|---|---|
+| Sensitivity | low/med/high | med | Higher = more signals, lower quality. |
+| Confirmation Strength | preset | Balanced | Conservative = fewer, stronger; Aggressive = more, faster. |
+| Volume Confirmation | toggle | off (on for Conservative) | Require above-average volume. |
+| Multi-Timeframe Analysis | toggle | off | (Coming v2) Confirm with higher timeframe. |
+| Maximum Signals Displayed | 1–40 | 10 | Caps clutter on the chart. |
+| Compact Mode | toggle | off | Hides labels, shrinks markers. |
+| Auto Hide Old Signals | toggle | on | Drops sweeps older than 200 bars. |
+
+---
+
+## 9. Performance Optimization
+
+- **Synchronous, client-side**, ≤1,000-candle ceiling (matches existing engines). No new fetches.
+- **Memoization** in `liquiditySweepDetector.ts`: LRU of 24 entries keyed by `(timeframe, length, first/last time, config hash)`.
+- **Cleared** on logout (`clearLiquiditySweepCache()`).
+- **Detection budget:** ≤15 ms on 1,000 bars (mid-range Android). If profiling later shows worst-case >50 ms, migrate to `src/workers/backtest.worker.ts`-style worker (v2 only — don't block v1).
+- **Render:** rectangles + markers updated only when `sweeps` array identity changes. Use `useMemo` on the consuming hook (`useSmcAnalysis.ts`).
+- **No DOM overlays.** Anything that depends on price/time uses `RectanglePrimitive` or `setMarkers`.
+
+---
+
+## 10. Empty States
+
+| State | UI |
+|---|---|
+| No sweeps detected | Card inside SMC sheet: *"No stop hunts spotted in the visible range. Try a longer timeframe or 'Aggressive' mode."* + Learn link. |
+| Not enough data | *"Need at least N×2 + 2 candles (current: X) to detect sweeps."* |
+| Loading | Skeleton chip + spinner on the SMC toggle for 200 ms max (detection should finish before this elapses; skeleton hides on result). |
+
+---
+
+## 11. Analytics Events
+
+Add to `productAnalytics.ts`:
+
+| Event | Properties |
+|---|---|
+| `sweep_detected` | symbol, timeframe, kind, tier, confidence, mode |
+| `sweep_card_opened` | symbol, timeframe, sweepId, tier, confidence |
+| `sweep_alert_clicked` | symbol, timeframe, sweepId, kind |
+| `sweep_paper_trade_opened` | symbol, timeframe, sweepId (when user opens Simulate from the card) |
+| `sweep_learn_viewed` | cardId |
+| `sweep_settings_changed` | field, oldValue, newValue |
+
+---
+
+## 12. Success Metrics
+
+- **Adoption:** % of Charts sessions enabling Liquidity Sweep (target 25% by day 30).
+- **Engagement:** sweep cards opened per active user per week (target ≥ 3).
+- **Retention:** d7 retention delta between users who enable Sweep vs. those who don't (target +5 pp).
+- **Learning:** % of card openers who view a Learn link (target ≥ 30%).
+- **Quality signal:** confidence histogram + tier distribution (manual review weekly).
+
+---
+
+## 13. Edge Cases
+
+1. **First N or last N candles** — no swings (no look-ahead). Detector returns empty rather than throwing.
+2. **Doji-only ranges** — `range = 0` candles skipped to avoid div-by-zero (existing pipeline already does this).
+3. **Gap opens** crossing a swing without an intraday wick — counted only if `candleCloseConfirmation` allows the gap candle's close to re-enter.
+4. **Same swing swept twice** — second occurrence ignored (swing retired).
+5. **Pre-market / post-market with sparse volume** — `volumeConfirmation` reverts to baseline `7/15` when `volume` field missing.
+6. **Symbol/timeframe switch** — cache key changes naturally (candle array identity differs).
+7. **Provisional sweeps** at the right edge (not enough follow-through bars) require confidence ≥ max(70, minConfidence) — already enforced in pipeline.
+8. **Theme switch** — colors come from CSS tokens; primitive reads them on each draw.
+
+---
+
+## 14. Future Enhancements (v2+)
+
+- True MTF: pull HTF candles (e.g. user is on 15m → fetch 1H) and compute `mtf` factor properly.
+- Web worker migration if profiling demands.
+- Backtest mode: replay sweeps bar-by-bar with `SimulationEngine` for educational "what would have happened" cards.
+- Sweep → Pattern combo cards (sweep + bullish engulfing, sweep + FVG fill).
+- Push-only "watch this level" alert that fires when price approaches an unswept swing.
+
+---
+
+## 15. Build Checklist (for Lovable)
+
+- [x] `src/lib/liquiditySweepDetector.ts` created with `detectLiquiditySweep`, `resolveSweepConfig`, `clearLiquiditySweepCache`.
+- [x] Re-exported from `src/lib/smcDetector.ts`.
+- [ ] Wire sub-section into `SmcBottomSheet.tsx` (Presets + Custom).
+- [ ] Wire sub-section into `SmcSettingsSheet.tsx` (full custom panel).
+- [ ] Extend `useSmcAnalysis.ts` to memoize via the new cache key and surface tier/confidence to the chart layers.
+- [ ] Add Sweep rectangle rendering in `smcRenderer.ts` using `RectanglePrimitive`.
+- [ ] Add Sweep markers via `setMarkers` on the candlestick series in `TradingChart.tsx` / `CryptoChart.tsx`.
+- [ ] Add 6 Learn cards in `tradingEducation.ts` under `liquidity-sweep` namespace.
+- [ ] Add alert kinds + push copy.
+- [ ] Add analytics events.
+- [ ] QA on 1m / 15m / 1H / 1D across NIFTY 50, AAPL, BTCUSDT.
