@@ -94,7 +94,7 @@ export function detectStrictSweeps(candles: SmcCandle[], adv: SmcAdvanced): Swee
       if (c.close >= sh.price) continue;
       const bodyTop = Math.max(c.open, c.close);
       const upperWick = c.high - bodyTop;
-      if (upperWick < 0.55 * range) continue;
+      if (upperWick < 0.40 * range) continue;
       out.push({ id: `sw-h-${i}-${sh.index}`, kind: 'high', time: c.time, price: c.high });
       usedHigh.add(sh.index);
       break;
@@ -109,7 +109,7 @@ export function detectStrictSweeps(candles: SmcCandle[], adv: SmcAdvanced): Swee
       if (c.close <= sl.price) continue;
       const bodyBot = Math.min(c.open, c.close);
       const lowerWick = bodyBot - c.low;
-      if (lowerWick < 0.55 * range) continue;
+      if (lowerWick < 0.40 * range) continue;
       out.push({ id: `sw-l-${i}-${sl.index}`, kind: 'low', time: c.time, price: c.low });
       usedLow.add(sl.index);
       break;
@@ -381,14 +381,14 @@ export function runSweepPipeline(
   };
 
   // Regime-aware min confidence
-  let minConfidence = adv.minConfidence ?? 60;
-  if (regime === 'range') minConfidence = Math.max(minConfidence, 75);
-  else if (regime === 'trend') minConfidence = Math.min(minConfidence, 55);
+  let minConfidence = adv.minConfidence ?? 45;
+  if (regime === 'range') minConfidence = Math.max(minConfidence, 60);
+  else if (regime === 'trend') minConfidence = Math.min(minConfidence, 40);
 
   const scored = raw.map(s => scoreSweep(s, ctx));
-  // Provisional sweeps must clear a higher bar
+  // Provisional sweeps must clear a slightly higher bar
   const filteredByConf = scored.filter(s => {
-    if (s.provisional) return (s.confidence ?? 0) >= Math.max(70, minConfidence);
+    if (s.provisional) return (s.confidence ?? 0) >= Math.max(55, minConfidence);
     return (s.confidence ?? 0) >= minConfidence;
   });
 
