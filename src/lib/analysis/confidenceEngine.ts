@@ -707,10 +707,12 @@ function classifyFactors(args: {
   rsi: number;
   rvol: number;
   lastCandle: OHLCV | undefined;
+  factorContributing?: Record<keyof FactorScores, boolean>;
 }): ClassifiedFactors {
-  const { factorScores: fs, diagnostics: d, rsi, rvol } = args;
+  const { factorScores: fs, diagnostics: d, rsi, rvol, factorContributing } = args;
   const out: ClassifiedFactors = { bullish: [], bearish: [], neutral: [] };
   const push = (f: ClassifiedFactor) => out[f.bucket].push(f);
+  const contrib = (k: keyof FactorScores) => !factorContributing || factorContributing[k];
 
   const place = (name: string, score: number, posText: string, negText: string, neutText: string) => {
     if (score > NEUTRAL_BAND)       push({ name, score, bucket: 'bullish', detail: posText });
@@ -718,54 +720,52 @@ function classifyFactors(args: {
     else                            push({ name, score, bucket: 'neutral', detail: neutText });
   };
 
-  place('Trend', fs.trend,
-    `Underlying uptrend (score ${fs.trend >= 0 ? '+' : ''}${fs.trend})`,
+  if (contrib('trend')) place('Trend', fs.trend,
+    `Underlying uptrend (score +${fs.trend})`,
     `Underlying downtrend (score ${fs.trend})`,
-    `Trend ambiguous — price drifts around its moving averages (score ${fs.trend})`,
-  );
-  place('Momentum', fs.momentum,
+    `Trend ambiguous — price drifts around its moving averages (score ${fs.trend})`);
+  if (contrib('momentum')) place('Momentum', fs.momentum,
     `Positive momentum composite (score +${fs.momentum})`,
     `Negative momentum composite (score ${fs.momentum})`,
-    `Momentum near zero (score ${fs.momentum})`,
-  );
-  place('Market Structure', fs.structure,
+    `Momentum near zero (score ${fs.momentum})`);
+  if (contrib('structure')) place('Market Structure', fs.structure,
     `Higher-highs / higher-lows structure (score +${fs.structure})`,
     `Lower-highs / lower-lows structure (score ${fs.structure})`,
-    `${d.swingStructure === 'range' ? 'Range-bound' : 'Transitional'} structure (score ${fs.structure})`,
-  );
-  place('Volume', fs.volume,
+    `${d.swingStructure === 'range' ? 'Range-bound' : 'Transitional'} structure (score ${fs.structure})`);
+  if (contrib('volume')) place('Volume', fs.volume,
     `Buying volume / OBV uptrend (score +${fs.volume})`,
     `Selling volume / OBV downtrend (score ${fs.volume})`,
-    `Volume flow neutral (score ${fs.volume})`,
-  );
-  place('Multi-Timeframe', fs.multiTimeframe,
+    `Volume flow neutral (score ${fs.volume})`);
+  if (contrib('multiTimeframe')) place('Multi-Timeframe', fs.multiTimeframe,
     `Higher timeframes aligned bullish (${d.alignedTimeframes} aligned)`,
     `Higher timeframes aligned bearish (${d.alignedTimeframes} aligned)`,
-    `Timeframes mixed — no clean alignment (${d.alignedTimeframes} aligned)`,
-  );
-  if (fs.sentiment !== 0) {
+    `Timeframes mixed — no clean alignment (${d.alignedTimeframes} aligned)`);
+  if (contrib('sentiment') && fs.sentiment !== 0) {
     place('Sentiment', fs.sentiment,
       `Positive news / social sentiment (score +${fs.sentiment})`,
       `Negative news / social sentiment (score ${fs.sentiment})`,
-      `Sentiment neutral (score ${fs.sentiment})`,
-    );
+      `Sentiment neutral (score ${fs.sentiment})`);
   }
-  if (fs.context !== 0) {
+  if (contrib('context') && fs.context !== 0) {
     place('Market Context', fs.context,
       `Market context supportive (score +${fs.context})`,
       `Market context unfavourable (score ${fs.context})`,
-      `Market context neutral (score ${fs.context})`,
-    );
+      `Market context neutral (score ${fs.context})`);
   }
 
-  // ADX is ALWAYS neutral — it measures strength, not direction.
+  // Directional Trend-Strength (DMI) — directional bucket with ADX context.
   if (d.adx > 0) {
-    push({
-      name: 'ADX',
-      score: null,
-      bucket: 'neutral',
-      detail: `ADX ${d.adx} — ${adxStrengthLabel(d.adx)} (strength only, no direction)`,
-    });
+    const strengthCtx = `+DI ${d.plusDI} vs −DI ${d.minusDI} · ADX ${d.adx} (${adxStrengthLabel(d.adx)})`;
+    if (d.directionalTrend > NEUTRAL_BAND) {
+      push({ name: 'Directional Trend (DMI)', score: d.directionalTrend, bucket: 'bullish',
+        detail: `+DI dominant with ADX ${d.adx} → directional bullish pressure. ${strengthCtx}` });
+    } else if (d.directionalTrend < -NEUTRAL_BAND) {
+      push({ name: 'Directional Trend (DMI)', score: d.directionalTrend, bucket: 'bearish',
+        detail: `−DI dominant with ADX ${d.adx} → directional bearish pressure. ${strengthCtx}` });
+    } else {
+      push({ name: 'Directional Trend (DMI)', score: d.directionalTrend, bucket: 'neutral',
+        detail: `No clear DMI direction (${strengthCtx}).` });
+    }
   }
 
   // Standalone RSI band — independent of the composite momentum score.
