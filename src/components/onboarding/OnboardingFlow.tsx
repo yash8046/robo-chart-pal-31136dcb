@@ -129,13 +129,20 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
 
   useEffect(() => { haptics.prepare(); }, []);
 
-  const persistProfile = async (patch: Partial<Profile>) => {
-    if (!user) return;
+  /**
+   * Persists the current profile state. Returns true on success, false on
+   * failure. Previously this swallowed Supabase errors silently, which let
+   * users with a failed write at step 2 continue all the way through to
+   * `finish()` — landing with a blank profile but onboarding_completed=true.
+   * Now we surface the error and let the caller block navigation.
+   */
+  const persistProfile = async (patch: Partial<Profile>): Promise<boolean> => {
+    if (!user) return false;
     const next = { ...profile, ...patch };
     setProfile(next);
     const parsedAge = parseInt(String(next.age ?? '').replace(/[^\d]/g, ''), 10);
     const safeAge = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 120 ? parsedAge : 18;
-    await supabase.from('profiles').update({
+    const { error } = await supabase.from('profiles').update({
       full_name: next.full_name?.trim() || null,
       gender: next.gender || null,
       contact_number: next.contact_number?.trim() || null,
@@ -143,6 +150,12 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       notification_timezone: next.timezone,
       age: safeAge,
     } as any).eq('id', user.id);
+    if (error) {
+      console.error('[onboarding] persistProfile failed', error);
+      toast.error('Could not save your profile. Please check your connection and try again.');
+      return false;
+    }
+    return true;
   };
 
 
@@ -188,6 +201,45 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     haptics.success();
     setSaving(true);
     try {
+      // Defense in depth: re-validate the profile here. The step-2 Continue
+      // button is the primary gate, but if anything bypassed it (failed
+      // write, race condition, third-party WebView ignoring `disabled`),
+      // we must NOT mark onboarding complete with a blank profile.
+      const parsedAge = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
+      const ageOk = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 120;
+      const phoneOk = profile.contact_number.replace(/\D/g, '').length >= 10;
+      const profileComplete =
+        profile.full_name.trim().length >= 2 &&
+        !!profile.gender &&
+        phoneOk &&
+        ageOk;
+      if (!profileComplete) {
+        toast.error('Please complete your profile before finishing.');
+        // Jump back to the profile step so the user can fix it.
+        setStep(2);
+        return;
+      }
+
+      // Re-persist the profile alongside the completion flags so a single
+      // round-trip writes everything atomically. If THIS update fails we
+      // refuse to mark onboarding complete.
+      const { error: profileErr } = await supabase.from('profiles').update({
+        full_name: profile.full_name.trim(),
+        gender: profile.gender,
+        contact_number: profile.contact_number.trim(),
+        country: profile.country || null,
+        notification_timezone: profile.timezone,
+        age: parsedAge,
+        theme_preference: theme,
+        onboarding_completed: true,
+        onboarding_completed_at: new Date().toISOString(),
+      } as any).eq('id', user.id);
+      if (profileErr) {
+        console.error('[onboarding] finish profile update failed', profileErr);
+        toast.error('Could not save your details. Please try again.');
+        return;
+      }
+
       // Ensure region is persisted even if user back-tracked.
       if (region && !userRegion.region_chosen_at) {
         await userRegion.completeRegionSelection(
@@ -195,11 +247,6 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
           toRegionMarkets(prefs.selected_notification_markets),
         );
       }
-      await supabase.from('profiles').update({
-        theme_preference: theme,
-        onboarding_completed: true,
-        onboarding_completed_at: new Date().toISOString(),
-      } as any).eq('id', user.id);
       setTheme(theme);
       onComplete();
     } catch (e) {
