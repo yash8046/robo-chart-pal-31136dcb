@@ -67,22 +67,33 @@ interface NiftyConstituent {
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
-const TIMEFRAMES = ['1D', '1W', '1M', '1Y'] as const;
+const TIMEFRAMES = ['5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '1Y'] as const;
 // Map UI timeframes → distinct interval/range presets in yahooFinance.ts.
-// Without distinct keys, 1D/1M/1Y all collapse to "1d/6mo" and the chart
-// looks identical across timeframes.
+// SD_* presets are tuned specifically for the stock-detail mini chart
+// (intraday density on 1D/1W). Native keys ('5m','15m','1H','4H','3M')
+// fall through to the standard yahoo preset map.
 const TF_MAP: Record<string, string> = {
-  '1D': 'SD_1D',
-  '1W': 'SD_1W',
-  '1M': 'SD_1M',
-  '1Y': 'SD_1Y',
+  '5m':  '5m',
+  '15m': '15m',
+  '1H':  '1H',
+  '4H':  '4H',
+  '1D':  'SD_1D',
+  '1W':  'SD_1W',
+  '1M':  'SD_1M',
+  '3M':  '3M',
+  '1Y':  'SD_1Y',
 };
 
 const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
-  '1D': '5m',
-  '1W': '1W',
-  '1M': '1D',
-  '1Y': '1W',
+  '5m':  '5m',
+  '15m': '15m',
+  '1H':  '1H',
+  '4H':  '4H',
+  '1D':  '5m',
+  '1W':  '1W',
+  '1M':  '1D',
+  '3M':  '1W',
+  '1Y':  '1W',
 };
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];

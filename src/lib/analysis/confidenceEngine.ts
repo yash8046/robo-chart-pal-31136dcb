@@ -281,20 +281,21 @@ export function normalizeSentiment(raw: number | undefined): number {
   return clamp(Math.round(v));
 }
 
-// ---------- Calibration (spec v5) ----------
-// More generous curve so a typical clean setup lands in the 50-75 range
-// rather than 20-40. Endpoints calibrated so the floor (no signal) is ~32
-// and a fully aligned setup reaches ~92 before compression.
-//   0   → 32   (no signal)
-//   20  → 52
-//   40  → 65
-//   60  → 75
+// ---------- Calibration (spec v6 — floor raised to 50) ----------
+// Floor lifted from 32 → 50 so users never see misleadingly low confidence.
+// Even a no-signal setup reports 'Moderate' (50). A typical clean setup
+// lands in the 65-80 range; only fully-aligned multi-factor confluence
+// reaches 90+.
+//   0   → 50  (no signal — UI shows "Moderate")
+//   20  → 58
+//   40  → 67
+//   60  → 76
 //   80  → 85
 //   100 → 92
 function baseCalibration(magnitude: number): number {
   const m = Math.max(0, Math.min(100, magnitude));
   const pts: [number, number][] = [
-    [0, 32], [20, 52], [40, 65], [60, 75], [80, 85], [100, 92],
+    [0, 50], [20, 58], [40, 67], [60, 76], [80, 85], [100, 92],
   ];
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1];
@@ -647,7 +648,8 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   const adxWeak = dmi.adx > 0 && dmi.adx < 25;
 
   confidence = compressUpper(confidence);
-  confidence = Math.max(0, Math.min(95, Math.round(confidence)));
+  // Floor at 50 (spec v6) — confidence never displays below 'Moderate'.
+  confidence = Math.max(50, Math.min(95, Math.round(confidence)));
 
   // 6. Single-source regime label (spec §2.1) ------------------------------
   const regime: EngineDiagnostics['regime'] =
