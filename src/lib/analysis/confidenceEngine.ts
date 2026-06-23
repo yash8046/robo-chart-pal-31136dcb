@@ -374,11 +374,14 @@ function labelOf(rawBias: number): { bias: Bias; label: string } {
 // Trading-stance heuristic. Direction + confidence band → stance string.
 function tradingStanceOf(label: DirectionLabel, level: ConfidenceLevel): string {
   if (label === 'Neutral') return 'Range / No-Trade';
-  if (level === 'Very Low' || level === 'Low') return 'Wait for confirmation';
+  if (level === 'Weak') return 'Wait for confirmation';
   if (label === 'Slightly Bullish' || label === 'Slightly Bearish') {
-    return level === 'Very High' ? 'Cautious participation' : 'Wait for confirmation';
+    return level === 'Exceptional' || level === 'High Conviction'
+      ? 'Cautious participation'
+      : 'Wait for confirmation';
   }
-  if ((label === 'Strong Bullish' || label === 'Strong Bearish') && (level === 'High' || level === 'Very High')) {
+  if ((label === 'Strong Bullish' || label === 'Strong Bearish') &&
+      (level === 'High Conviction' || level === 'Exceptional')) {
     return 'Trend Following (High Conviction)';
   }
   return 'Trend Following';
