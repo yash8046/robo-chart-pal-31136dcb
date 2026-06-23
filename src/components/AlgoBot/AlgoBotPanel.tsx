@@ -12,6 +12,7 @@ import { detectRedFlags } from '@/lib/redFlagDetector';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useAuth } from '@/contexts/AuthContext';
 import { incrementUserCounter } from '@/lib/userLocalStorage';
+import ForensicSymbolPicker, { buildForensicPrompt, type ForensicPick } from './ForensicSymbolPicker';
 
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
