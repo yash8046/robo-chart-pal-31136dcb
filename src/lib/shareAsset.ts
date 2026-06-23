@@ -79,10 +79,8 @@ export async function shareAsset({ kind, id, name, priceText }: ShareArgs): Prom
 
   try {
     await navigator.clipboard.writeText(url);
-    const { toast } = await import('sonner');
     toast.success('Link copied to clipboard');
   } catch {
-    const { toast } = await import('sonner');
     toast.error('Could not share link');
   }
 }
