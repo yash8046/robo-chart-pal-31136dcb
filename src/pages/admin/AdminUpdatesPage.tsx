@@ -129,23 +129,23 @@ export default function AdminUpdatesPage() {
   };
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">App Updates</h1>
+          <h1 className="text-lg sm:text-xl font-bold">App Updates</h1>
         </div>
-        <Button onClick={() => setEditing({ ...EMPTY, platform })}>
-          <Plus className="mr-2 h-4 w-4" /> New release
+        <Button onClick={() => setEditing({ ...EMPTY, platform })} size="sm" className="h-9">
+          <Plus className="mr-1.5 h-4 w-4" /> New release
         </Button>
       </div>
 
       <Tabs value={platform} onValueChange={(v) => setPlatform(v as Platform)}>
-        <TabsList>
+        <TabsList className="w-full sm:w-auto">
           {(['android', 'ios', 'web'] as Platform[]).map((p) => {
             const meta = PLATFORM_META[p];
             const Icon = meta.icon;
             return (
-              <TabsTrigger key={p} value={p}>
+              <TabsTrigger key={p} value={p} className="flex-1 sm:flex-none">
                 <Icon className="mr-1.5 h-3.5 w-3.5" /> {meta.label}
               </TabsTrigger>
             );
@@ -154,16 +154,16 @@ export default function AdminUpdatesPage() {
       </Tabs>
 
       {active && (
-        <Card className="border-primary/40 bg-primary/5 p-4">
+        <Card className="border-primary/40 bg-primary/5 p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <ShieldCheck className="h-5 w-5 text-primary" />
-              <div>
-                <div className="text-sm font-semibold">
-                  Currently active: v{active.version} · build {active.build_number}
+            <div className="flex items-center gap-3 min-w-0">
+              <ShieldCheck className="h-5 w-5 text-primary flex-shrink-0" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold truncate">
+                  Active: v{active.version} · build {active.build_number}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  Min supported build: {active.minimum_supported_build} · Force: {active.force_update ? 'on' : 'off'} · Type: {active.update_type}
+                  Min: {active.minimum_supported_build} · Force: {active.force_update ? 'on' : 'off'} · {active.update_type}
                 </div>
               </div>
             </div>
@@ -174,7 +174,44 @@ export default function AdminUpdatesPage() {
         </Card>
       )}
 
-      <div className="rounded-xl border border-border">
+      {/* Mobile: stacked cards */}
+      <div className="space-y-2 sm:hidden">
+        {loading ? (
+          <div className="rounded-xl border border-border px-3 py-6 text-center text-sm text-muted-foreground">Loading…</div>
+        ) : visible.length === 0 ? (
+          <div className="rounded-xl border border-border px-3 py-6 text-center text-sm text-muted-foreground">No releases yet for this platform.</div>
+        ) : (
+          visible.map((r) => (
+            <Card key={r.id} className="p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate">v{r.version} · build {r.build_number}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {new Date(r.activation_date).toLocaleDateString()} · min {r.minimum_supported_build}
+                  </div>
+                </div>
+                <Badge variant={r.update_type === 'mandatory' ? 'destructive' : r.update_type === 'recommended' ? 'default' : 'secondary'} className="capitalize text-[10px]">
+                  {r.update_type}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between border-t border-border/40 pt-2">
+                <label className="flex items-center gap-2 text-[12px]">
+                  <Switch checked={r.active} onCheckedChange={(v) => toggleActive(r, v)} />
+                  <span>Active</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  {r.force_update && <ShieldAlert className="h-4 w-4 text-destructive" title="Force update on" />}
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => remove(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                </div>
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* Desktop: grid table */}
+      <div className="hidden sm:block rounded-xl border border-border">
         <div className="grid grid-cols-12 gap-2 border-b border-border bg-muted/40 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           <div className="col-span-2">Version</div>
           <div className="col-span-1">Build</div>
