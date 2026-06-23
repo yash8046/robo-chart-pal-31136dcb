@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useTransform } from 'framer-motion';
 import StockLogo from '@/components/StockLogo';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-export { formatActivePrice };
+
 
 interface MasterStock {
   symbol: string;
