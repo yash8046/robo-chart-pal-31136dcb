@@ -473,8 +473,11 @@ export default function CryptoAISignals() {
               label="Overall Insight Strength"
               size={130}
               bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
-              
+              directionLabel={(result as any)?.deterministic?.directionLabel}
+              confidenceLevel={(result as any)?.deterministic?.confidenceLevel}
+              tradingStance={(result as any)?.deterministic?.tradingStance}
             />
+
 
             <div className="flex items-center gap-1.5 mt-2 text-[9px] text-muted-foreground/70">
               <Info className="w-2.5 h-2.5" />
