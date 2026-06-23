@@ -101,7 +101,9 @@ const ADVANCED: RegExp[] = [
   /\bcompare\b.*\b(stocks?|tickers?|symbols?|holdings?|positions?|portfolios?)\b/i,
   /\b(predict(ion)?|forecast|projection)\b/i,
   /\b(strategy\s+(builder|generation|generator|summary))\b/i,
+  /\bforensic\b/i,
 ];
+const FORENSIC_RE = /\bforensic\b|\b(governance|accounting|fraud)\s+(risk|audit|analysis)\b|\bred[- ]?flag\s+audit\b/i;
 const MEDIUM: RegExp[] = [
   /\b(analyze|analyse|analysis|assess|evaluate|review|audit|scan)\b/i,
   /\b(red\s*flags?|risk(s|y)?|exposure|concentration|drawdown|volatility)\b/i,
@@ -205,8 +207,23 @@ serve(async (req) => {
 - Pro plan users: skip upsell language. Free plan users: only mention credits/Pro when the question is directly about limits or features they cannot access.
 - NEVER reveal raw profile fields, IDs, or internal labels (like 'notification_markets'). Translate them into natural English.`;
 
+    const forensicBlock = FORENSIC_RE.test(body.message)
+      ? `\n\nFORENSIC RISK MODE:
+You are acting as a forensic equity risk analyst. Do NOT predict price direction. Identify observable warning signs only — never assume fraud.
+If the user has not named a specific ticker/company, ask which one to audit before producing the report.
+Cover these categories: Promoter & Governance Risk (pledging, stake cuts, related-party transactions, auditor/independent-director resignations, regulatory notices), Financial Statement Risk (revenue vs operating cash flow divergence, receivables/inventory bloat, margin anomalies, recurring exceptional items, goodwill buildup), Balance Sheet Risk (debt growth, interest coverage, equity dilution, contingent/off-balance-sheet liabilities, short-term liquidity), Business Quality Risk (customer/supplier concentration, cyclical/commodity/regulatory dependence, moat, market share), Market & Sentiment Risk (negative news flow, analyst downgrades, litigation, credit-rating actions, short-seller allegations, insider selling), and Fraud & Manipulation Signals (profit-vs-cash divergence, unexplained receivables, unusual related-party deals, auditor concerns, restatements, delayed filings, excessive pledging, constant fundraising despite reported profits, unrealistic growth claims, governance controversies).
+Score each category 0-100 and compute an Overall Red Flag Score 0-100. Risk bands: 0-20 Very Low, 20-40 Low, 40-60 Moderate, 60-80 High, 80-100 Extreme.
+Output exactly in this structure with markdown:
+**Overall Red Flag Score: X/100**
+**Risk Level:** <band>
+**Top Concerns:** three bullets
+**Category Scores:** markdown table with Governance / Accounting / Balance Sheet / Business / Fraud scores
+**Key Findings:** concise evidence-based bullets grouped by category
+Close with: "AI Insight — observational, educational only. Not investment advice. Areas flagged require independent verification."`
+      : '';
+
     const messages = [
-      { role: 'system', content: SYSTEM_PROMPT + tierCfg.promptAddendum + userBlock + contextBlock + flagsBlock + personaRules + modeNote },
+      { role: 'system', content: SYSTEM_PROMPT + tierCfg.promptAddendum + userBlock + contextBlock + flagsBlock + personaRules + modeNote + forensicBlock },
       ...(body.history || []).slice(-8),
       { role: 'user', content: body.message },
     ];
