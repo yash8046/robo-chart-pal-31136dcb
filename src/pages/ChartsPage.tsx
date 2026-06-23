@@ -209,9 +209,17 @@ export default function ChartsPage() {
       const cur = await ScreenOrientation.orientation();
       if (cur.type.startsWith('landscape')) {
         await ScreenOrientation.unlock();
+        // Exit fullscreen too so header/timeframes return.
+        setFullscreen(false);
+        document.body.classList.remove('charts-fullscreen');
         exitFullscreenStatusBar();
       } else {
         await ScreenOrientation.lock({ orientation: 'landscape' });
+        // Enter fullscreen so the chart fills the screen — without this the
+        // header + timeframe bar + bottom-nav reservations push the chart
+        // off-screen on Android, producing the "black screen" bug.
+        setFullscreen(true);
+        document.body.classList.add('charts-fullscreen');
         enterFullscreenStatusBar();
       }
     } catch (err) {
