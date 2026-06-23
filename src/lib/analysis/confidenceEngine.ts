@@ -643,8 +643,31 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     alignedTimeframes: mtf.alignedCount,
   };
 
-  // 7. Bias / label via single-source threshold function -------------------
-  const { bias } = labelOf(rawBias);
+  // 7. Direction label (spec v4) — derived ONLY from rawBias, never confidence.
+  let { bias, label: directionLabel } = directionLabelOf(rawBias);
+
+  // ADX < 25 → demote "Strong *" unless trend, momentum & structure all strongly agree.
+  if (adxWeak && (directionLabel === 'Strong Bullish' || directionLabel === 'Strong Bearish')) {
+    const dir = directionLabel === 'Strong Bullish' ? 1 : -1;
+    const allStrong =
+      Math.sign(trend) === dir && Math.abs(trend) >= 55 &&
+      Math.sign(momentum) === dir && Math.abs(momentum) >= 55 &&
+      Math.sign(structureRes.score) === dir && Math.abs(structureRes.score) >= 55;
+    if (!allStrong) directionLabel = (dir > 0 ? 'Bullish' : 'Bearish') as DirectionLabel;
+  }
+
+  // NEW (spec v4): MTF majority-neutral → never let trend score alone upgrade direction.
+  // If >60% of TFs are neutral/mixed, demote "Strong *" one step (already penalized confidence).
+  if (tfVals.length >= 3) {
+    const neutralLike = tfVals.filter(v => Math.abs(v) <= 15).length;
+    if (neutralLike / tfVals.length > 0.6) {
+      if (directionLabel === 'Strong Bullish') directionLabel = 'Bullish';
+      else if (directionLabel === 'Strong Bearish') directionLabel = 'Bearish';
+    }
+  }
+
+  const confidenceLevel: ConfidenceLevel = confidenceLevelOf(confidence);
+  const tradingStance = tradingStanceOf(directionLabel, confidenceLevel);
 
   // 8. Classification — ADX never in directional buckets ------------------
   const classified = classifyFactors({
