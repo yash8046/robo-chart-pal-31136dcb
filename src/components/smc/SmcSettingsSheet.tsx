@@ -570,11 +570,72 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
           <button onClick={resetToBalanced} className="flex-1 px-3 py-2 rounded-md text-[12px] text-foreground/80 bg-foreground/5 hover:bg-foreground/10 active:scale-[0.98] inline-flex items-center justify-center gap-1.5">
             <RotateCcw className="w-3.5 h-3.5" /> Reset to preset
           </button>
-          <button onClick={() => { setOpenSection('profiles'); }} className="flex-1 px-3 py-2 rounded-md text-[12px] font-medium text-primary-foreground bg-primary active:scale-[0.98] inline-flex items-center justify-center gap-1.5">
+          <button onClick={openSaveModal} className="flex-1 px-3 py-2 rounded-md text-[12px] font-medium text-primary-foreground bg-primary active:scale-[0.98] inline-flex items-center justify-center gap-1.5">
             <Save className="w-3.5 h-3.5" /> Save as profile
           </button>
         </div>
       </div>
+
+      {/* Custom Save Profile modal */}
+      {saveModalOpen && (
+        <div
+          className="fixed inset-0 z-[9100] flex items-end sm:items-center justify-center px-4 pb-6 sm:pb-0"
+          style={{ background: 'hsl(var(--background) / 0.55)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' }}
+          onClick={() => setSaveModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl p-4"
+            style={{
+              background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.98), hsl(var(--background) / 0.98))',
+              border: '1px solid hsl(var(--border-color))',
+              boxShadow: '0 24px 60px -10px hsl(var(--background) / 0.6)',
+              animation: 'tool-sheet-up 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+          >
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
+                <Save className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold text-foreground leading-tight">Save SMC profile</div>
+                <div className="text-[11px] text-muted-foreground leading-tight">
+                  {profiles.length} / {MAX_PROFILES} saved
+                </div>
+              </div>
+            </div>
+            <div className="text-[11.5px] text-muted-foreground/90 mb-3">
+              Save your current toggles & advanced settings as a reusable profile.
+            </div>
+            <input
+              autoFocus
+              value={saveModalName}
+              onChange={(e) => { setSaveModalName(e.target.value); setSaveModalError(null); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') confirmSaveProfile(); if (e.key === 'Escape') setSaveModalOpen(false); }}
+              placeholder={defaultProfileName()}
+              maxLength={40}
+              className="w-full px-3 py-2.5 rounded-lg bg-foreground/5 border border-border/40 text-[13px] text-foreground placeholder:text-muted-foreground/55 outline-none focus:border-primary/60"
+            />
+            {saveModalError && (
+              <div className="mt-2 text-[11px] text-destructive">{saveModalError}</div>
+            )}
+            <div className="flex gap-2 mt-4">
+              <button
+                onClick={() => setSaveModalOpen(false)}
+                className="flex-1 px-3 py-2.5 rounded-lg text-[12.5px] font-medium text-foreground/80 bg-foreground/5 hover:bg-foreground/10 active:scale-[0.98]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmSaveProfile}
+                className="flex-1 px-3 py-2.5 rounded-lg text-[12.5px] font-semibold text-primary-foreground bg-primary active:scale-[0.98] inline-flex items-center justify-center gap-1.5"
+              >
+                <Save className="w-3.5 h-3.5" /> Save profile
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </ToolBottomSheet>
   );
 }
