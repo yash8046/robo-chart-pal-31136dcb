@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Activity, AlertTriangle, PieChart, TrendingDown, Trophy, Brain, Sparkles, BarChart3, FileText } from 'lucide-react';
+import { Activity, AlertTriangle, PieChart, TrendingDown, Trophy, Brain, Sparkles, BarChart3, FileText, ShieldAlert } from 'lucide-react';
 import type { BotMode } from '@/hooks/useAlgoBot';
 
 export interface QuickAction {
