@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2, CandlestickChart, Share2, Bookmark, BookmarkCheck } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2, CandlestickChart, ChevronDown, Share2, Bookmark, BookmarkCheck } from 'lucide-react';
 import { shareAsset } from '@/lib/shareAsset';
 import { toast } from 'sonner';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries } from 'lightweight-charts';
@@ -118,19 +118,6 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
     };
   }, [candles, displayMul, priceSym, activeCcy, chartMode]);
 
-  const closes = candles.map(c => c.close * displayMul);
-
-  const rsiVals = activeIndicators.has('rsi') ? calcRSI(closes, 14) : [];
-  const macdData = activeIndicators.has('macd') ? calcMACD(closes) : null;
-  const latestRSI = rsiVals.length ? rsiVals[rsiVals.length - 1] : null;
-
-  const INDICATOR_OPTIONS: { key: IndicatorKey; label: string; color: string }[] = [
-    { key: 'sma20', label: 'SMA (20)', color: '#26c6da' },
-    { key: 'ema12', label: 'EMA (12)', color: '#f59e0b' },
-    { key: 'rsi', label: 'RSI (14)', color: '#8b5cf6' },
-    { key: 'macd', label: 'MACD', color: '#22c55e' },
-    { key: 'bollinger', label: 'Bollinger', color: '#3b82f6' },
-  ];
 
   return (
     <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
