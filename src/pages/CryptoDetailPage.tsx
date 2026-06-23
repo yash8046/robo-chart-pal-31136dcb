@@ -41,20 +41,8 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const indicatorRef = useRef<Map<string, any>>(new Map());
-  const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
-  const [showMenu, setShowMenu] = useState(false);
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
-  const { awardXP } = useGamificationContext();
-
-
-  const toggle = (key: IndicatorKey) => {
-    setActiveIndicators(prev => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else { next.add(key); awardXP('USE_INDICATOR').catch(() => {}); }
-      return next;
-    });
-  };
+  const [chartMenuOpen, setChartMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!containerRef.current || !candles.length) return;
@@ -114,33 +102,6 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
     })));
 
-    const closes = candles.map(c => c.close * displayMul);
-
-    const times = candles.map(c => c.time);
-
-    if (activeIndicators.has('sma20')) {
-      const v = calcSMA(closes, 20);
-      const s = chart.addSeries(LineSeries, { color: '#26c6da', lineWidth: 1 });
-      s.setData(v.map((val, i) => ({ time: times[i + (closes.length - v.length)] as any, value: val })).filter(d => d.value !== undefined));
-      indicatorRef.current.set('sma20', s);
-    }
-    if (activeIndicators.has('ema12')) {
-      const v = calcEMA(closes, 12);
-      const s = chart.addSeries(LineSeries, { color: '#f59e0b', lineWidth: 1 });
-      s.setData(v.map((val, i) => ({ time: times[i + (closes.length - v.length)] as any, value: val })).filter(d => d.value !== undefined));
-      indicatorRef.current.set('ema12', s);
-    }
-    if (activeIndicators.has('bollinger')) {
-      const bb = calcBollingerBands(closes, 20, 2);
-      const offset = closes.length - bb.length;
-      const u = chart.addSeries(LineSeries, { color: 'rgba(59,130,246,0.5)', lineWidth: 1 });
-      const l = chart.addSeries(LineSeries, { color: 'rgba(59,130,246,0.5)', lineWidth: 1 });
-      u.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.upper })));
-      l.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.lower })));
-      indicatorRef.current.set('bb_u', u);
-      indicatorRef.current.set('bb_l', l);
-    }
-
     chart.timeScale().fitContent();
 
     const onResize = () => {
@@ -155,7 +116,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       chartRef.current = null;
       indicatorRef.current.clear();
     };
-  }, [candles, activeIndicators, displayMul, priceSym, activeCcy, chartMode]);
+  }, [candles, displayMul, priceSym, activeCcy, chartMode]);
 
   const closes = candles.map(c => c.close * displayMul);
 
@@ -185,80 +146,42 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
           ))}
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
-          <div className="flex bg-muted/20 rounded-lg p-0.5">
+          <div className="relative">
             <button
-              onClick={() => setChartMode('line')}
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
-                chartMode === 'line' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
-              }`}
-              aria-label="Line chart"
+              onClick={() => setChartMenuOpen(o => !o)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-muted/20 text-foreground/80 hover:bg-muted/30 transition-all"
+              aria-label="Chart type"
             >
-              <Activity className="w-3 h-3" />
+              {chartMode === 'line' ? <Activity className="w-3 h-3" /> : <CandlestickChart className="w-3 h-3" />}
+              <span className="capitalize">{chartMode}</span>
+              <ChevronDown className={`w-3 h-3 transition-transform ${chartMenuOpen ? 'rotate-180' : ''}`} />
             </button>
-            <button
-              onClick={() => setChartMode('candle')}
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
-                chartMode === 'candle' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
-              }`}
-              aria-label="Candlestick chart"
-            >
-              <CandlestickChart className="w-3 h-3" />
-            </button>
-          </div>
-          <button onClick={() => setShowMenu(!showMenu)}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
-              activeIndicators.size > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:bg-muted/20'
-            }`}>
-            <BarChart3 className="w-3 h-3" />
-            <span className="hidden sm:inline">Indicators</span>
-            {activeIndicators.size > 0 && (
-              <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">{activeIndicators.size}</span>
+            {chartMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setChartMenuOpen(false)} />
+                <div className="absolute right-0 mt-1 z-50 min-w-[120px] rounded-lg border border-border/40 bg-card shadow-xl overflow-hidden">
+                  {(['line', 'candle'] as const).map(mode => (
+                    <button
+                      key={mode}
+                      onClick={() => { setChartMode(mode); setChartMenuOpen(false); }}
+                      className={`flex items-center gap-2 w-full px-3 py-2 text-[11px] font-semibold transition-colors ${
+                        chartMode === mode ? 'bg-primary/15 text-primary' : 'text-foreground/70 hover:bg-muted/30'
+                      }`}
+                    >
+                      {mode === 'line' ? <Activity className="w-3 h-3" /> : <CandlestickChart className="w-3 h-3" />}
+                      {mode === 'line' ? 'Line' : 'Candles'}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
-          </button>
+          </div>
           <button type="button" onClick={onOpenFullChart} className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground/70 hover:bg-muted/20 hover:text-foreground active:scale-95 transition-all" aria-label="Open full chart">
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
-      {showMenu && (
-        <div className="flex flex-wrap gap-1.5 px-3 pb-2">
-          {INDICATOR_OPTIONS.map(ind => (
-            <button key={ind.key} onClick={() => toggle(ind.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-semibold transition-all border ${
-                activeIndicators.has(ind.key)
-                  ? 'border-primary/30 bg-primary/10 text-foreground'
-                  : 'border-border/20 text-muted-foreground/60 hover:bg-muted/10'
-              }`}>
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ind.color }} />
-              {ind.label}
-            </button>
-          ))}
-        </div>
-      )}
       <div ref={containerRef} className="w-full touch-pan-x" style={{ height: 280, overscrollBehavior: 'contain' }} />
-      {latestRSI !== null && (
-        <div className="px-4 py-2 border-t border-border/10">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] text-muted-foreground/50 font-semibold">RSI (14)</span>
-            <span className={`text-xs font-mono font-bold ${latestRSI > 70 ? 'text-loss' : latestRSI < 30 ? 'text-gain' : 'text-foreground/60'}`}>
-              {latestRSI.toFixed(1)}
-              <span className="text-[9px] ml-1 text-muted-foreground/40">
-                {latestRSI > 70 ? 'Overbought' : latestRSI < 30 ? 'Oversold' : 'Neutral'}
-              </span>
-            </span>
-          </div>
-        </div>
-      )}
-      {macdData && macdData.length > 0 && (
-        <div className="px-4 py-2 border-t border-border/10">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] text-muted-foreground/50 font-semibold">MACD</span>
-            <span className={`text-xs font-mono font-bold ${macdData[macdData.length - 1]?.histogram >= 0 ? 'text-gain' : 'text-loss'}`}>
-              {macdData[macdData.length - 1]?.histogram?.toFixed(2)}
-            </span>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
