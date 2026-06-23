@@ -3,7 +3,9 @@
 // Confidence is always 0..100 (and hard-capped at 95).
 
 export type Bias = 'BULLISH' | 'BEARISH' | 'NEUTRAL';
-export type ConfidenceLevel = 'Very Low' | 'Low' | 'Moderate' | 'High' | 'Very High';
+/** Confidence band (spec v5) — 5 tiers mapped to practical trading conviction:
+ *  0-30 Weak · 30-50 Moderate · 50-70 Strong · 70-85 High Conviction · 85-100 Exceptional. */
+export type ConfidenceLevel = 'Weak' | 'Moderate' | 'Strong' | 'High Conviction' | 'Exceptional';
 /** Direction label — independent of confidence (spec v4). */
 export type DirectionLabel =
   | 'Strong Bullish' | 'Bullish' | 'Slightly Bullish'
@@ -43,23 +45,24 @@ export interface FactorWeights {
   technical: number;
 }
 
-// Asset-class-specific weight tables (spec §3). Each must sum to 1.0.
+// Asset-class-specific weight tables (spec v5). Trend + Structure dominate.
+// Each table sums to 1.0 (context is now 0; directionalTrend is layered in parallel
+// at a small ~5% weight inside the engine).
 export const IN_EQUITY_WEIGHTS: FactorWeights = {
-  trend: 0.28, momentum: 0.18, volume: 0.12, structure: 0.14,
-  multiTimeframe: 0.08, sentiment: 0.04, context: 0.04, technical: 0,
-  // Note: directionalTrend (0.12) is tracked separately in EngineDiagnostics
-  // and applied as a parallel weighted contribution in the engine.
+  trend: 0.35, structure: 0.25, momentum: 0.20, volume: 0.10,
+  multiTimeframe: 0.05, sentiment: 0.05, context: 0, technical: 0,
 };
 export const US_EQUITY_WEIGHTS: FactorWeights = {
-  trend: 0.30, momentum: 0.18, volume: 0.16, structure: 0.10,
-  multiTimeframe: 0.08, sentiment: 0.04, context: 0.02, technical: 0,
+  trend: 0.35, structure: 0.20, momentum: 0.20, volume: 0.12,
+  multiTimeframe: 0.05, sentiment: 0.05, context: 0.03, technical: 0,
 };
 export const CRYPTO_WEIGHTS: FactorWeights = {
-  trend: 0.32, momentum: 0.22, volume: 0.14, structure: 0.12,
-  multiTimeframe: 0.06, sentiment: 0.02, context: 0.02, technical: 0,
+  trend: 0.35, structure: 0.20, momentum: 0.25, volume: 0.10,
+  multiTimeframe: 0.05, sentiment: 0.03, context: 0.02, technical: 0,
 };
-/** Directional Trend-Strength (DMI) weight applied in parallel per asset class. */
-export const DIRECTIONAL_WEIGHTS = { IN: 0.12, US: 0.12, CRYPTO: 0.10 } as const;
+/** Directional Trend-Strength (DMI) weight applied in parallel per asset class.
+ *  v5: lowered so the headline weights stay close to the spec. */
+export const DIRECTIONAL_WEIGHTS = { IN: 0.05, US: 0.05, CRYPTO: 0.05 } as const;
 
 export function selectWeights(assetType: 'stock' | 'crypto', region: 'IN' | 'US'): FactorWeights {
   if (assetType === 'crypto') return CRYPTO_WEIGHTS;
