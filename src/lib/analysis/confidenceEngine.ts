@@ -17,13 +17,14 @@
 import {
   type OHLCV,
   calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands,
-  calcADX,
+  calcADX, calcDMI,
 } from '@/lib/technicalIndicators';
 import {
-  type AnalysisOutput, type FactorScores, type Bias, type MarketStatus,
+  type AnalysisOutput, type FactorScores, type FactorWeights, type Bias, type MarketStatus,
   type EngineDiagnostics, type ConfidenceLevel, type RiskLevel,
-  type ClassifiedFactors, type ClassifiedFactor, type DataQuality,
-  DEFAULT_WEIGHTS, TIMEFRAME_WEIGHTS,
+  type ClassifiedFactors, type ClassifiedFactor, type DataQuality, type DataQualityGate,
+  type InvalidationBlock, type MtfRow,
+  DEFAULT_WEIGHTS, TIMEFRAME_WEIGHTS, DIRECTIONAL_WEIGHTS, selectWeights,
 } from './types';
 
 
