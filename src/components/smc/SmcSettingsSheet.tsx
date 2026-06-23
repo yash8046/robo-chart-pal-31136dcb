@@ -52,6 +52,9 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
   const [openSection, setOpenSection] = useState<string | null>('presets');
   const [profiles, setProfiles] = useState<SmcProfile[]>(() => loadProfiles());
   const [profileNameDraft, setProfileNameDraft] = useState('');
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveModalName, setSaveModalName] = useState('');
+  const [saveModalError, setSaveModalError] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
   const refreshProfiles = () => setProfiles(loadProfiles());
@@ -81,17 +84,30 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
 
   const resetToBalanced = () => applyPreset('balanced');
 
-  const onSaveProfile = () => {
-    const name = profileNameDraft || `My ${getPreset(settings.preset)?.label ?? 'SMC'} ${profiles.length + 1}`;
+  const defaultProfileName = () =>
+    `My ${getPreset(settings.preset)?.label ?? 'SMC'} ${profiles.length + 1}`;
+
+  const openSaveModal = () => {
+    setSaveModalName(profileNameDraft || defaultProfileName());
+    setSaveModalError(null);
+    setSaveModalOpen(true);
+  };
+
+  const confirmSaveProfile = () => {
+    const name = saveModalName.trim() || defaultProfileName();
     const p = createProfile(name, settings);
     if (p) {
       setProfileNameDraft('');
+      setSaveModalOpen(false);
+      setSaveModalName('');
       refreshProfiles();
       onChange({ ...clone(settings), activeProfileId: p.id });
     } else {
-      alert(`You can save up to ${MAX_PROFILES} profiles. Delete one to add another.`);
+      setSaveModalError(`You can save up to ${MAX_PROFILES} profiles. Delete one to add another.`);
     }
   };
+
+  const onSaveProfile = openSaveModal;
 
   const onApplyProfile = (p: SmcProfile) => {
     onChange(applyProfileToSettings(settings, p));
