@@ -22,6 +22,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   const [input, setInput] = useState('');
   const [pickedMode, setPickedMode] = useState<BotMode>('chat');
   const [pendingConfirm, setPendingConfirm] = useState<null | { text: string; mode: BotMode; cards?: BotCard[] }>(null);
+  const [forensicOpen, setForensicOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Mount/unmount with animation lifecycle.
