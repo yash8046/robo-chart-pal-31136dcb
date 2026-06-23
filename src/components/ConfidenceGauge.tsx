@@ -39,6 +39,9 @@ export default function ConfidenceGauge({
   size = 130,
   bias,
   modelConfidence,
+  directionLabel,
+  confidenceLevel,
+  tradingStance,
 }: ConfidenceGaugeProps) {
   // Resolve the single source of truth for the displayed/visual percent.
   // Accept either 0..1 fractions or 0..100 percentages for both inputs.
