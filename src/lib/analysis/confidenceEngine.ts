@@ -281,18 +281,20 @@ export function normalizeSentiment(raw: number | undefined): number {
   return clamp(Math.round(v));
 }
 
-// ---------- Calibration ----------
-// Step 1: magnitude → base confidence.  CONSERVATIVE curve (v2).
-//   0   → 35   (no signal at all)
-//   20  → 48
-//   40  → 58
-//   60  → 68
-//   80  → 78
-//   100 → 88   (raw weighted bias can never alone reach 95)
+// ---------- Calibration (spec v5) ----------
+// More generous curve so a typical clean setup lands in the 50-75 range
+// rather than 20-40. Endpoints calibrated so the floor (no signal) is ~32
+// and a fully aligned setup reaches ~92 before compression.
+//   0   → 32   (no signal)
+//   20  → 52
+//   40  → 65
+//   60  → 75
+//   80  → 85
+//   100 → 92
 function baseCalibration(magnitude: number): number {
   const m = Math.max(0, Math.min(100, magnitude));
   const pts: [number, number][] = [
-    [0, 35], [20, 48], [40, 58], [60, 68], [80, 78], [100, 88],
+    [0, 32], [20, 52], [40, 65], [60, 75], [80, 85], [100, 92],
   ];
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1];
@@ -302,28 +304,23 @@ function baseCalibration(magnitude: number): number {
       return y0 + t * (y1 - y0);
     }
   }
-  return 88;
+  return 92;
 }
 
-// Step 2: upper-range compression.  Squashes anything above 80 so that
-// 100 → 95, 95 → 92, 90 → 88, 85 → 84, 80 → 80, and pass-through below 80.
+// Upper-range compression: 80..100 mapped to 80..95 (slope 0.75).
 function compressUpper(c: number): number {
   if (c <= 80) return c;
-  // Linear mapping in the 80..100 range to 80..95 (slope = 0.75)
   return 80 + (c - 80) * 0.75;
 }
 
 function confidenceLevelOf(c: number): ConfidenceLevel {
-  // Spec v4 bands — 5 tiers (0-20 Very Low, 20-40 Low, 40-60 Moderate, 60-80 High, 80+ Very High)
-  if (c >= 80) return 'Very High';
-  if (c >= 60) return 'High';
-  if (c >= 40) return 'Moderate';
-  if (c >= 20) return 'Low';
-  return 'Very Low';
+  // Spec v5 bands — 0-30 Weak, 30-50 Moderate, 50-70 Strong, 70-85 High Conviction, 85+ Exceptional.
+  if (c >= 85) return 'Exceptional';
+  if (c >= 70) return 'High Conviction';
+  if (c >= 50) return 'Strong';
+  if (c >= 30) return 'Moderate';
+  return 'Weak';
 }
-
-// Confidence band → numeric ceiling (used by caps).
-const CONF_BAND_CEILING = { 'Very Low': 20, 'Low': 40, 'Moderate': 60, 'High': 80, 'Very High': 100 } as const;
 
 function biasOf(rawBias: number): Bias {
   // Direction enum derived ONLY from rawBias (never from confidence). NEUTRAL when |raw| ≤ 5.
