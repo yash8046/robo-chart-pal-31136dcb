@@ -65,7 +65,6 @@ export default function RateUsPopup() {
       const openHttps = async (url: string) => {
         try {
           if (isNative) {
-            const { Browser } = await import('@capacitor/browser');
             await Browser.open({ url });
           } else {
             window.open(url, '_blank');
@@ -79,8 +78,7 @@ export default function RateUsPopup() {
           // market:// must be opened via the App plugin (system intent),
           // because @capacitor/browser only supports http/https schemes.
           try {
-            const { App } = await import('@capacitor/app');
-            const res: any = await (App as any).openUrl({ url: PLAY_MARKET_URL });
+            const res: any = await (CapApp as any).openUrl({ url: PLAY_MARKET_URL });
             if (!res?.completed) {
               await openHttps(PLAY_WEB_URL);
             }
