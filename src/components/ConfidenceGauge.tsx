@@ -244,7 +244,7 @@ export default function ConfidenceGauge({
         })()}
       </svg>
 
-      {/* Big number — primary focus */}
+      {/* Big number — represents CONFIDENCE only (not direction) */}
       <div
         className="font-mono font-extrabold leading-none mt-1"
         style={{ color: accent, fontSize: size * 0.26, letterSpacing: '-0.02em' }}
@@ -253,7 +253,8 @@ export default function ConfidenceGauge({
         <span style={{ fontSize: size * 0.14, marginLeft: 2 }}>%</span>
       </div>
 
-      {/* Bias chip */}
+      {/* Direction chip — uses explicit directionLabel when available so a
+          39% confidence is never re-labelled "BULLISH" by percentage alone. */}
       <span
         className="font-mono font-bold uppercase mt-1.5 px-2 py-0.5 rounded-full"
         style={{
@@ -264,16 +265,41 @@ export default function ConfidenceGauge({
           border: `1px solid ${accent}40`,
         }}
       >
-        {strengthLabel}
+        {directionLabel ? directionLabel : strengthLabel}
       </span>
 
+      {/* Confidence band line — "Confidence: 39% (Low)" */}
       <span
-        className="text-muted-foreground/70 font-mono uppercase mt-1"
-        style={{ fontSize: size * 0.07, letterSpacing: '0.14em' }}
-        title="Measures strength of supporting evidence, not probability of future price movement."
+        className="text-foreground/80 font-mono mt-1.5"
+        style={{ fontSize: size * 0.082, letterSpacing: '0.04em' }}
+        title="Confidence is independent from direction."
       >
-        Signal Strength
+        Confidence:&nbsp;
+        <span className="font-bold tabular-nums" style={{ color: accent }}>
+          {displayPct}%
+        </span>
+        {confidenceLevel && (
+          <span className="text-muted-foreground"> ({confidenceLevel})</span>
+        )}
       </span>
+
+      {/* Trading stance footer */}
+      {tradingStance ? (
+        <span
+          className="text-muted-foreground/80 font-mono mt-1"
+          style={{ fontSize: size * 0.072, letterSpacing: '0.06em' }}
+        >
+          Stance: <span className="text-foreground/80 font-semibold">{tradingStance}</span>
+        </span>
+      ) : (
+        <span
+          className="text-muted-foreground/70 font-mono uppercase mt-1"
+          style={{ fontSize: size * 0.07, letterSpacing: '0.14em' }}
+          title="Measures strength of supporting evidence, not probability of future price movement."
+        >
+          Signal Strength
+        </span>
+      )}
 
     </div>
   );
