@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
+import { toast } from 'sonner';
 
 export const PLAY_STORE_URL =
   'https://play.google.com/store/apps/details?id=com.algo.insight';
