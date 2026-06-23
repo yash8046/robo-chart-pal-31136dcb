@@ -101,7 +101,9 @@ const ADVANCED: RegExp[] = [
   /\bcompare\b.*\b(stocks?|tickers?|symbols?|holdings?|positions?|portfolios?)\b/i,
   /\b(predict(ion)?|forecast|projection)\b/i,
   /\b(strategy\s+(builder|generation|generator|summary))\b/i,
+  /\bforensic\b/i,
 ];
+const FORENSIC_RE = /\bforensic\b|\b(governance|accounting|fraud)\s+(risk|audit|analysis)\b|\bred[- ]?flag\s+audit\b/i;
 const MEDIUM: RegExp[] = [
   /\b(analyze|analyse|analysis|assess|evaluate|review|audit|scan)\b/i,
   /\b(red\s*flags?|risk(s|y)?|exposure|concentration|drawdown|volatility)\b/i,
