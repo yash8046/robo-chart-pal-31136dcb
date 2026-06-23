@@ -128,7 +128,7 @@ function getMarketSession(region: 'IN' | 'US'): SessionState {
   return { isOpen, reason, nextSessionLabel, daysUntilNext, bannerText };
 }
 
-const INTRADAY_KEYS: TFKey[] = ['15m', '1H', '4H'];
+const INTRADAY_KEYS: TFKey[] = ['5m', '15m', '30m', '1H', '2H', '4H'];
 
 export default function MultiTimeframeAnalysis({
   symbol,
