@@ -409,7 +409,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
             onClick={async () => {
               haptics.medium();
               if (step === 1) await persistRegion();
-              if (step === 2) await persistProfile({});
+              // CRITICAL: if profile save fails, do NOT advance. Previously
+              // the silent failure here is how users landed on step 7 with
+              // a blank profile and onboarding_completed=true.
+              if (step === 2) {
+                const ok = await persistProfile({});
+                if (!ok) return;
+              }
               if (step === 3 || step === 4) await persistPrefs({});
               if (step === 7) { await finish(); return; }
               goNext();
