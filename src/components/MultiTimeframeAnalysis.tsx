@@ -4,7 +4,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
 
-type TFKey = '15m' | '1H' | '4H' | '1D' | '1W' | '1M' | '3M' | '6M' | '1Y';
+type TFKey = '5m' | '15m' | '30m' | '1H' | '2H' | '4H' | '1D' | '1W' | '1M' | '3M' | '6M' | '1Y';
 
 interface TFRow {
   key: TFKey;
@@ -14,8 +14,11 @@ interface TFRow {
 }
 
 const TIMEFRAMES: TFRow[] = [
+  { key: '5m',  label: '5 min',  horizon: 'Scalp',     audience: 'Scalpers · minutes-long trades' },
   { key: '15m', label: '15 min', horizon: 'Intraday',  audience: 'Scalpers · same-day trades' },
+  { key: '30m', label: '30 min', horizon: 'Intraday',  audience: 'Intraday traders · same-day setups' },
   { key: '1H',  label: '1 hour', horizon: 'Short-term',audience: 'Day traders · 1–3 day holds' },
+  { key: '2H',  label: '2 hour', horizon: 'Short-term',audience: 'Day/swing traders · 2–5 day holds' },
   { key: '4H',  label: '4 hour', horizon: 'Swing',     audience: 'Swing traders · 1–2 week holds' },
   { key: '1D',  label: 'Daily',  horizon: 'Positional',audience: 'Positional traders · weeks to months' },
   { key: '1W',  label: 'Weekly', horizon: 'Long-term', audience: 'Long-term investors · months to years' },
@@ -125,7 +128,7 @@ function getMarketSession(region: 'IN' | 'US'): SessionState {
   return { isOpen, reason, nextSessionLabel, daysUntilNext, bannerText };
 }
 
-const INTRADAY_KEYS: TFKey[] = ['15m', '1H', '4H'];
+const INTRADAY_KEYS: TFKey[] = ['5m', '15m', '30m', '1H', '2H', '4H'];
 
 export default function MultiTimeframeAnalysis({
   symbol,

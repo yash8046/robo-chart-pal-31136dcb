@@ -4,7 +4,7 @@ import { fetchKlines } from '@/lib/binanceApi';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
 
-type TFKey = '15m' | '1h' | '4h' | '1d' | '1w' | '1M';
+type TFKey = '5m' | '15m' | '30m' | '1h' | '2h' | '4h' | '12h' | '1d' | '3d' | '1w' | '1M';
 
 interface TFRow {
   key: TFKey;
@@ -15,10 +15,15 @@ interface TFRow {
 
 // Crypto markets trade 24/7 — no session banner. Binance-supported intervals only.
 const TIMEFRAMES: TFRow[] = [
+  { key: '5m',  label: '5 min',  horizon: 'Scalp',      audience: 'Scalpers · minutes-long trades' },
   { key: '15m', label: '15 min', horizon: 'Intraday',   audience: 'Scalpers · same-day trades' },
+  { key: '30m', label: '30 min', horizon: 'Intraday',   audience: 'Intraday traders · same-day setups' },
   { key: '1h',  label: '1 hour', horizon: 'Short-term', audience: 'Day traders · 1–3 day holds' },
+  { key: '2h',  label: '2 hour', horizon: 'Short-term', audience: 'Day/swing traders · 2–5 day holds' },
   { key: '4h',  label: '4 hour', horizon: 'Swing',      audience: 'Swing traders · 1–2 week holds' },
+  { key: '12h', label: '12 hour',horizon: 'Swing',      audience: 'Swing traders · multi-day holds' },
   { key: '1d',  label: 'Daily',  horizon: 'Positional', audience: 'Positional traders · weeks to months' },
+  { key: '3d',  label: '3 Day',  horizon: 'Positional', audience: 'Positional holders · multi-week view' },
   { key: '1w',  label: 'Weekly', horizon: 'Long-term',  audience: 'Long-term holders · months to years' },
   { key: '1M',  label: 'Monthly',horizon: 'Macro',      audience: 'Investors · multi-month structural view' },
 ];
