@@ -218,7 +218,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
         borderVisible: false,
         // Only the intraday 1D view needs hh:mm tick labels. Higher
         // timeframes (1W/1M/1Y) get clean date-only labels like TradingView.
-        timeVisible: timeframe === '1D',
+        timeVisible: ['5m', '15m', '1H', '4H', '1D'].includes(timeframe),
         secondsVisible: false,
         tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
       },
