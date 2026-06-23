@@ -316,6 +316,11 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
           </div>
         </div>
       </div>
+      <ForensicSymbolPicker
+        open={forensicOpen}
+        onClose={() => setForensicOpen(false)}
+        onConfirm={handleForensicPick}
+      />
       <CreditConfirmPopup
         open={!!pendingConfirm}
         onClose={() => setPendingConfirm(null)}
