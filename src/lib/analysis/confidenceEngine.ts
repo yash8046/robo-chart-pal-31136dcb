@@ -564,56 +564,86 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   }
   confidence += sentBonus;
 
-  // 5. Penalties (volatility is ONLY confidence — never directional) -------
+  // 5. Penalties & bonuses (spec v5) ---------------------------------------
+  // Volume is now a CONFIRMATION factor, not a primary driver. Total volume-
+  // derived penalty is capped at 12 points so a soft volume read can never
+  // drown out a clean trend setup.
   const penalties: Array<{ name: string; points: number }> = [];
   const pen = (name: string, pts: number) => { if (pts <= 0) return; penalties.push({ name, points: pts }); confidence -= pts; };
 
-  if (dmi.adx > 0 && dmi.adx < 18) pen('Low ADX (weak trend)', 5);
-  else if (dmi.adx >= 18 && dmi.adx < 25) pen('Soft ADX', 2);
+  // ADX softening (slightly relaxed vs v4)
+  if (dmi.adx > 0 && dmi.adx < 15) pen('Very low ADX (no trend)', 4);
+  else if (dmi.adx >= 15 && dmi.adx < 22) pen('Soft ADX', 1);
 
+  // MTF — only opposing timeframes count. Neutral TFs are NOT a penalty.
   const tfVals = Object.values(mtf.perTf);
   if (tfVals.length >= 3) {
-    const opposite = tfVals.filter(v => Math.sign(v) === -Math.sign(rawBias) && Math.abs(v) > 20).length;
-    if (opposite >= 2) pen('Conflicting timeframes', 5);
-    else if (opposite === 1) pen('Mixed timeframes', 2);
-    // NEW (spec v4): if >60% of TFs are neutral/mixed (|score| ≤ 15), big penalty.
-    const neutralLike = tfVals.filter(v => Math.abs(v) <= 15).length;
-    if (neutralLike / tfVals.length > 0.6) pen('Majority of timeframes neutral/mixed', 10);
+    const opposite = tfVals.filter(v => Math.sign(v) === -Math.sign(rawBias) && Math.abs(v) > 25).length;
+    if (opposite >= 2) pen('Conflicting higher timeframes', 5);
+    else if (opposite === 1) pen('One opposing timeframe', 2);
+    // Neutral/mixed TFs no longer carry a penalty (spec v5).
   }
 
-  if (factorContributing.volume && volumeRes.rvol < 0.8) pen('Low relative volume', 3);
+  // Volume penalties — capped block.
+  let volumePenaltyBudget = 12;
+  const volPen = (name: string, pts: number) => {
+    const allowed = Math.min(pts, volumePenaltyBudget);
+    if (allowed <= 0) return;
+    pen(name, allowed);
+    volumePenaltyBudget -= allowed;
+  };
+  if (factorContributing.volume && volumeRes.rvol < 0.7) volPen('Low relative volume', 3);
 
   const closes = candles.map(c => c.close);
   const rsiNow = closes.length >= 30 ? lastValid(calcRSI(closes, 14)) : NaN;
-  if (!isNaN(rsiNow) && rsiNow >= 45 && rsiNow <= 55) pen('Neutral RSI', 3);
+  if (!isNaN(rsiNow) && rsiNow >= 45 && rsiNow <= 55) pen('Neutral RSI', 2);
 
-  if (structureRes.structure === 'range') pen('Range-bound structure', 4);
-  else if (structureRes.structure === 'transition') pen('Transitional structure', 2);
+  if (structureRes.structure === 'range') pen('Range-bound structure', 3);
+  else if (structureRes.structure === 'transition') pen('Transitional structure', 1);
 
   if ((vol.regime === 'high' || vol.regime === 'extreme') && Math.abs(trend) < 30) {
-    pen('High volatility w/o trend', 5);
+    pen('High volatility w/o trend', 4);
   }
-  if (Math.abs(rawBias) < 12) pen('Low signal magnitude', 4);
+  if (Math.abs(rawBias) < 8) pen('Low signal magnitude', 3);
+
+  // BONUSES (spec v5) ------------------------------------------------------
+  // Trend-confluence bonus: ADX > 20, RSI on the bias side, and price clearly
+  // above/below major MAs (proxied by |trend| ≥ 40 aligned with bias).
+  const dir = Math.sign(rawBias);
+  if (dir !== 0 && !isNaN(rsiNow) && dmi.adx > 20) {
+    const rsiAligned = (dir > 0 && rsiNow > 55) || (dir < 0 && rsiNow < 45);
+    const trendAligned = Math.sign(trend) === dir && Math.abs(trend) >= 40;
+    if (rsiAligned && trendAligned) {
+      const bonus = dmi.adx >= 30 ? 8 : 5;
+      confidence += bonus;
+      penalties.push({ name: 'Trend confluence bonus', points: -bonus });
+    }
+  }
+  // Structure confluence bonus: structure ≥ 40 aligned with bias.
+  if (dir !== 0 && Math.sign(structureRes.score) === dir && Math.abs(structureRes.score) >= 40) {
+    confidence += 3;
+    penalties.push({ name: 'Structure confluence bonus', points: -3 });
+  }
 
   // Volatility caps
-  if (vol.regime === 'extreme') confidence = Math.min(confidence, 72);
-  else if (vol.regime === 'high') confidence = Math.min(confidence, 80);
+  if (vol.regime === 'extreme') confidence = Math.min(confidence, 78);
+  else if (vol.regime === 'high') confidence = Math.min(confidence, 85);
 
-  // NEW (spec v4): Volume-trend cap.
-  // If volume score < -30 (selling/OBV downtrend or vice-versa contradicting bias),
-  // cap confidence at Moderate (60) unless trend AND structure are exceptionally strong (|score| ≥ 70 each).
+  // Volume contradicting bias — soft cap (cannot reduce confidence by more
+  // than the 12-pt volume budget already enforced above). Replaces the
+  // hard "cap to 60" rule from v4.
   let volumeWarning: string | null = null;
   if (factorContributing.volume && factorScores.volume < -30) {
-    const exceptional = Math.abs(trend) >= 70 && Math.abs(structureRes.score) >= 70;
+    const exceptional = Math.abs(trend) >= 60 && Math.abs(structureRes.score) >= 60;
     if (!exceptional) {
-      confidence = Math.min(confidence, 60);
+      volPen('Volume contradicts price action', 8);
       volumeWarning = 'Price trend is not currently supported by volume.';
     }
   }
   if (volumeWarning && !dqWarnings.includes(volumeWarning)) dqWarnings.push(volumeWarning);
 
-  // NEW (spec v4): ADX < 25 — prevent "Strong" classification unless every other
-  // core factor strongly agrees (trend, momentum, structure all same sign with |score| ≥ 55).
+  // ADX < 25 — prevent "Strong *" classification unless every other
+  // core factor strongly agrees (handled in section 7 below).
   const adxWeak = dmi.adx > 0 && dmi.adx < 25;
 
   confidence = compressUpper(confidence);
