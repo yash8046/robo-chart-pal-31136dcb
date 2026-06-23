@@ -154,7 +154,11 @@ export interface AnalysisOutput {
   rawBias: number;
   finalConfidence: number;
   bias: Bias;
+  /** NEW (v4): Direction label derived ONLY from rawBias — never from confidence. */
+  directionLabel: DirectionLabel;
   confidenceLevel: ConfidenceLevel;
+  /** NEW (v4): Suggested trading stance string ("Trend Following", "Wait for confirmation", "Range / No-Trade"). */
+  tradingStance: string;
   riskLevel: RiskLevel;
   diagnostics: EngineDiagnostics;
   classified: ClassifiedFactors;
