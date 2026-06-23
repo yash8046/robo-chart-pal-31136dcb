@@ -83,17 +83,21 @@ export default function ToolBottomSheet({
           boxShadow: '0 -12px 50px -10px hsl(var(--foreground) / 0.18), 0 0 0 1px hsl(var(--foreground) / 0.03) inset, 0 -2px 20px -5px hsl(var(--primary) / 0.08)',
           animation: 'tool-sheet-up 220ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
       >
         {/* Top glow */}
         <div className="pointer-events-none absolute top-0 left-0 right-0 h-px rounded-t-[24px]"
           style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--primary) / 0.15), transparent)' }} />
 
-        {/* Drag handle */}
-        <div className="flex justify-center pt-2.5 pb-1.5 flex-shrink-0">
-          <div className="w-9 h-[3px] rounded-full" style={{ background: 'hsl(var(--foreground) / 0.12)' }} />
+        {/* Drag handle — only this area responds to dismiss-drag, so scrolling
+            inside the sheet body never accidentally closes the modal. */}
+        <div
+          className="flex justify-center pt-2.5 pb-1.5 flex-shrink-0 touch-none"
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          onTouchCancel={onTouchEnd}
+        >
+          <div className="w-10 h-[4px] rounded-full" style={{ background: 'hsl(var(--foreground) / 0.18)' }} />
         </div>
 
         {/* Header */}
