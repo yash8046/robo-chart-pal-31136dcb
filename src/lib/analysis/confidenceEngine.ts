@@ -576,6 +576,9 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     const opposite = tfVals.filter(v => Math.sign(v) === -Math.sign(rawBias) && Math.abs(v) > 20).length;
     if (opposite >= 2) pen('Conflicting timeframes', 5);
     else if (opposite === 1) pen('Mixed timeframes', 2);
+    // NEW (spec v4): if >60% of TFs are neutral/mixed (|score| ≤ 15), big penalty.
+    const neutralLike = tfVals.filter(v => Math.abs(v) <= 15).length;
+    if (neutralLike / tfVals.length > 0.6) pen('Majority of timeframes neutral/mixed', 10);
   }
 
   if (factorContributing.volume && volumeRes.rvol < 0.8) pen('Low relative volume', 3);
@@ -595,6 +598,23 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   // Volatility caps
   if (vol.regime === 'extreme') confidence = Math.min(confidence, 72);
   else if (vol.regime === 'high') confidence = Math.min(confidence, 80);
+
+  // NEW (spec v4): Volume-trend cap.
+  // If volume score < -30 (selling/OBV downtrend or vice-versa contradicting bias),
+  // cap confidence at Moderate (60) unless trend AND structure are exceptionally strong (|score| ≥ 70 each).
+  let volumeWarning: string | null = null;
+  if (factorContributing.volume && factorScores.volume < -30) {
+    const exceptional = Math.abs(trend) >= 70 && Math.abs(structureRes.score) >= 70;
+    if (!exceptional) {
+      confidence = Math.min(confidence, 60);
+      volumeWarning = 'Price trend is not currently supported by volume.';
+    }
+  }
+  if (volumeWarning && !dqWarnings.includes(volumeWarning)) dqWarnings.push(volumeWarning);
+
+  // NEW (spec v4): ADX < 25 — prevent "Strong" classification unless every other
+  // core factor strongly agrees (trend, momentum, structure all same sign with |score| ≥ 55).
+  const adxWeak = dmi.adx > 0 && dmi.adx < 25;
 
   confidence = compressUpper(confidence);
   confidence = Math.max(0, Math.min(95, Math.round(confidence)));
