@@ -17,6 +17,7 @@ const ADVANCED_PATTERNS: RegExp[] = [
   /\b(predict(ion)?|forecast|projection)\b/i,
   /\b(strategy\s+(builder|generation|generator|summary))\b/i,
   /\b(multi[- ]?step|multi[- ]?stock|side[- ]by[- ]side)\b/i,
+  /\bforensic\b/i,
 ];
 
 // Medium — portfolio-aware analysis, risk, red flags, allocation, sentiment, single-stock deep-dive.
