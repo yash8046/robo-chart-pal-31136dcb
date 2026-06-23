@@ -66,16 +66,34 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
   // Auto-follow newest messages while streaming, unless the user has scrolled up.
   // Once they scroll back near the bottom, re-engage auto-follow.
+  //
+  // BEHAVIOR (matches user request):
+  //   - Default reaction when a new message starts streaming: auto-scroll down.
+  //   - The MOMENT the user manually scrolls up, auto-follow is overridden and
+  //     the stream stops dragging them back down — even mid-stream.
+  //   - If the user scrolls back to within 80px of the bottom, follow resumes.
   const stickToBottom = useRef(true);
-  const forceFollow = useRef(false);
   const scrollPending = useRef(0);
   const followTimer = useRef(0);
+  // Tracks the last scrollTop we set programmatically so we can distinguish
+  // "user-initiated" scroll events from our own auto-follow writes.
+  const lastAutoScrollTop = useRef(-1);
 
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    stickToBottom.current = distanceFromBottom < 80;
+    const nearBottom = distanceFromBottom < 80;
+    // Ignore the synthetic scroll we just triggered ourselves.
+    if (lastAutoScrollTop.current >= 0 && Math.abs(el.scrollTop - lastAutoScrollTop.current) < 2) {
+      lastAutoScrollTop.current = -1;
+      return;
+    }
+    lastAutoScrollTop.current = -1;
+    // User-initiated scroll: update stickiness from current position.
+    // If they swiped up → stickToBottom becomes false → follow timer stops
+    // forcing them down. If they came back near bottom → resume follow.
+    stickToBottom.current = nearBottom;
   };
 
   const scrollToBottom = (force = false) => {
@@ -84,7 +102,8 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
       scrollPending.current = 0;
       const el = scrollRef.current;
       if (!el) return;
-      if (force || forceFollow.current || stickToBottom.current) {
+      if (force || stickToBottom.current) {
+        lastAutoScrollTop.current = el.scrollHeight;
         el.scrollTop = el.scrollHeight;
         stickToBottom.current = true;
       }
@@ -92,6 +111,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   };
 
   useLayoutEffect(() => {
+    // Respect stickiness — don't yank the user back down if they've scrolled up.
     scrollToBottom();
     return () => {
       if (scrollPending.current) {
@@ -105,7 +125,6 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   useEffect(() => {
     if (!open) return;
     stickToBottom.current = true;
-    forceFollow.current = true;
     const t1 = window.setTimeout(() => scrollToBottom(true), 0);
     const t2 = window.setTimeout(() => scrollToBottom(true), 80);
     const t3 = window.setTimeout(() => scrollToBottom(true), 250);
@@ -114,13 +133,13 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
   useEffect(() => {
     if (!streaming) {
-      forceFollow.current = false;
       if (followTimer.current) window.clearInterval(followTimer.current);
       followTimer.current = 0;
       return;
     }
     if (followTimer.current) window.clearInterval(followTimer.current);
-    followTimer.current = window.setInterval(() => scrollToBottom(true), 80);
+    // Pass force=false: respect stickToBottom so a manual swipe-up wins.
+    followTimer.current = window.setInterval(() => scrollToBottom(false), 80);
     return () => {
       if (followTimer.current) window.clearInterval(followTimer.current);
       followTimer.current = 0;
