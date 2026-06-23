@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Star, Heart } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 
 // Native Android → open the Play Store listing directly via the market:// deep
