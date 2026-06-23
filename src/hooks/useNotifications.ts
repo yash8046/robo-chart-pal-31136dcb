@@ -111,13 +111,22 @@ export function useNotifications() {
       ...personalItems.map(n => personalize({ ...n, _broadcast: false as const })),
       ...broadcastItems.map(personalize),
     ];
+    // Sort order:
+    //   1. Unread above read.
+    //   2. High-signal actionable categories (sip failures, price alerts,
+    //      portfolio risk, limit orders) above noisy informational pings
+    //      (market_session, market_insight, education). The dashboard fires
+    //      ~15+ market_session notifications a day and used to bury a single
+    //      "SIP Failed" notification past the visible 8-row cutoff in the
+    //      NotificationCenter — even though it was in the DB. This priority
+    //      keeps the items that need user action on top.
+    //   3. Newest first within the same tier.
+    const HIGH_SIGNAL = new Set(['sip', 'price_alert', 'portfolio_update', 'limit_order', 'announcement']);
+    const priority = (n: NotificationRow) => (HIGH_SIGNAL.has(n.category) ? 0 : 1);
     return all.sort((a, b) => {
-      // Unread first, then newest first. We intentionally do NOT rank by
-      // `data.importance` here — broadcasts often carry high importance and
-      // would otherwise bury personal notifications (limit-order queued,
-      // target fills, price alerts) below the visible 8-row cutoff until
-      // the user taps "Mark all read".
       if (a.read !== b.read) return a.read ? 1 : -1;
+      const pa = priority(a), pb = priority(b);
+      if (pa !== pb) return pa - pb;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
   }, [personalItems, broadcastItems, displayName]);
