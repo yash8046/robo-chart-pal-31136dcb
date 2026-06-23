@@ -824,7 +824,7 @@ function assessDataQuality(args: {
     warnings.push('Relative volume near zero on a liquid asset — likely a data-feed gap, not actual low liquidity.');
   }
 
-  return { volumeReliable, warnings };
+  return { volumeReliable, warnings, gates: [] };
 }
 
 // =============================================================================
