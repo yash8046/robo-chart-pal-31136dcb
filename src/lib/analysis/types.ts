@@ -3,7 +3,12 @@
 // Confidence is always 0..100 (and hard-capped at 95).
 
 export type Bias = 'BULLISH' | 'BEARISH' | 'NEUTRAL';
-export type ConfidenceLevel = 'Low' | 'Moderate' | 'High' | 'Very High';
+export type ConfidenceLevel = 'Very Low' | 'Low' | 'Moderate' | 'High' | 'Very High';
+/** Direction label — independent of confidence (spec v4). */
+export type DirectionLabel =
+  | 'Strong Bullish' | 'Bullish' | 'Slightly Bullish'
+  | 'Neutral'
+  | 'Slightly Bearish' | 'Bearish' | 'Strong Bearish';
 export type RiskLevel = 'Low' | 'Medium' | 'High';
 export type MarketStatus =
   | 'open'
@@ -149,7 +154,11 @@ export interface AnalysisOutput {
   rawBias: number;
   finalConfidence: number;
   bias: Bias;
+  /** NEW (v4): Direction label derived ONLY from rawBias — never from confidence. */
+  directionLabel: DirectionLabel;
   confidenceLevel: ConfidenceLevel;
+  /** NEW (v4): Suggested trading stance string ("Trend Following", "Wait for confirmation", "Range / No-Trade"). */
+  tradingStance: string;
   riskLevel: RiskLevel;
   diagnostics: EngineDiagnostics;
   classified: ClassifiedFactors;

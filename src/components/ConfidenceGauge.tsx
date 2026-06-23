@@ -15,6 +15,13 @@ interface ConfidenceGaugeProps {
   /** Optional raw model confidence (0-1 or 0-100). When provided, this
    *  is the number shown to the user AND the value the arc fills to. */
   modelConfidence?: number;
+  /** NEW (v4): Direction label — e.g. "Strong Bullish", "Slightly Bearish".
+   *  Replaces the legacy chip when supplied. */
+  directionLabel?: string;
+  /** NEW (v4): Confidence band — "Very Low" | "Low" | "Moderate" | "High" | "Very High". */
+  confidenceLevel?: string;
+  /** NEW (v4): Suggested trading stance shown beneath the gauge. */
+  tradingStance?: string;
 }
 
 /**
@@ -32,6 +39,9 @@ export default function ConfidenceGauge({
   size = 130,
   bias,
   modelConfidence,
+  directionLabel,
+  confidenceLevel,
+  tradingStance,
 }: ConfidenceGaugeProps) {
   // Resolve the single source of truth for the displayed/visual percent.
   // Accept either 0..1 fractions or 0..100 percentages for both inputs.
@@ -65,25 +75,18 @@ export default function ConfidenceGauge({
 
   const displayPct = Math.round(pct);
 
-  // Color hierarchy. Prefer explicit bias from the AI; fall back to
-  // percentage-tier coloring (0-30 red, 31-50 amber, 51-70 light green, 71-100 bright green).
-  const tierColor =
-    displayPct <= 30 ? '#ef4444'
-    : displayPct <= 50 ? '#f59e0b'
-    : displayPct <= 70 ? '#84cc16'
-    : '#22c55e';
-  const tierLabel =
-    displayPct <= 30 ? 'BEARISH'
-    : displayPct <= 50 ? 'NEUTRAL'
-    : displayPct <= 70 ? 'BULLISH'
-    : 'STRONG BULLISH';
-
+  // SPEC v4: Confidence percentage NEVER determines direction. Colour comes
+  // exclusively from the explicit `bias` prop (which is derived from rawBias,
+  // not confidence). When `bias` is missing we fall back to a neutral grey
+  // so we don't accidentally re-label a low-confidence reading as bullish.
   const biasMap = {
     bullish: { color: '#22c55e', label: 'BULLISH' },
     bearish: { color: '#ef4444', label: 'BEARISH' },
     neutral: { color: '#f59e0b', label: 'NEUTRAL' },
   } as const;
-  const resolved = bias ? biasMap[bias] : { color: tierColor, label: tierLabel };
+  const resolved = bias
+    ? biasMap[bias]
+    : { color: 'hsl(var(--muted-foreground))', label: 'NEUTRAL' };
   const accent = resolved.color;
   const strengthLabel = resolved.label;
 
@@ -234,7 +237,7 @@ export default function ConfidenceGauge({
         })()}
       </svg>
 
-      {/* Big number — primary focus */}
+      {/* Big number — represents CONFIDENCE only (not direction) */}
       <div
         className="font-mono font-extrabold leading-none mt-1"
         style={{ color: accent, fontSize: size * 0.26, letterSpacing: '-0.02em' }}
@@ -243,7 +246,8 @@ export default function ConfidenceGauge({
         <span style={{ fontSize: size * 0.14, marginLeft: 2 }}>%</span>
       </div>
 
-      {/* Bias chip */}
+      {/* Direction chip — uses explicit directionLabel when available so a
+          39% confidence is never re-labelled "BULLISH" by percentage alone. */}
       <span
         className="font-mono font-bold uppercase mt-1.5 px-2 py-0.5 rounded-full"
         style={{
@@ -254,16 +258,41 @@ export default function ConfidenceGauge({
           border: `1px solid ${accent}40`,
         }}
       >
-        {strengthLabel}
+        {directionLabel ? directionLabel : strengthLabel}
       </span>
 
+      {/* Confidence band line — "Confidence: 39% (Low)" */}
       <span
-        className="text-muted-foreground/70 font-mono uppercase mt-1"
-        style={{ fontSize: size * 0.07, letterSpacing: '0.14em' }}
-        title="Measures strength of supporting evidence, not probability of future price movement."
+        className="text-foreground/80 font-mono mt-1.5"
+        style={{ fontSize: size * 0.082, letterSpacing: '0.04em' }}
+        title="Confidence is independent from direction."
       >
-        Signal Strength
+        Confidence:&nbsp;
+        <span className="font-bold tabular-nums" style={{ color: accent }}>
+          {displayPct}%
+        </span>
+        {confidenceLevel && (
+          <span className="text-muted-foreground"> ({confidenceLevel})</span>
+        )}
       </span>
+
+      {/* Trading stance footer */}
+      {tradingStance ? (
+        <span
+          className="text-muted-foreground/80 font-mono mt-1"
+          style={{ fontSize: size * 0.072, letterSpacing: '0.06em' }}
+        >
+          Stance: <span className="text-foreground/80 font-semibold">{tradingStance}</span>
+        </span>
+      ) : (
+        <span
+          className="text-muted-foreground/70 font-mono uppercase mt-1"
+          style={{ fontSize: size * 0.07, letterSpacing: '0.14em' }}
+          title="Measures strength of supporting evidence, not probability of future price movement."
+        >
+          Signal Strength
+        </span>
+      )}
 
     </div>
   );
