@@ -38,17 +38,30 @@ export interface FactorWeights {
   technical: number;
 }
 
-// Rebalanced weights — sentiment can no longer dominate.
-export const DEFAULT_WEIGHTS: FactorWeights = {
-  trend:          0.30,
-  momentum:       0.20,
-  volume:         0.15,
-  structure:      0.15,
-  multiTimeframe: 0.10,
-  sentiment:      0.05,
-  context:        0.05,
-  technical:      0,
+// Asset-class-specific weight tables (spec §3). Each must sum to 1.0.
+export const IN_EQUITY_WEIGHTS: FactorWeights = {
+  trend: 0.28, momentum: 0.18, volume: 0.12, structure: 0.14,
+  multiTimeframe: 0.08, sentiment: 0.04, context: 0.04, technical: 0,
+  // Note: directionalTrend (0.12) is tracked separately in EngineDiagnostics
+  // and applied as a parallel weighted contribution in the engine.
 };
+export const US_EQUITY_WEIGHTS: FactorWeights = {
+  trend: 0.30, momentum: 0.18, volume: 0.16, structure: 0.10,
+  multiTimeframe: 0.08, sentiment: 0.04, context: 0.02, technical: 0,
+};
+export const CRYPTO_WEIGHTS: FactorWeights = {
+  trend: 0.32, momentum: 0.22, volume: 0.14, structure: 0.12,
+  multiTimeframe: 0.06, sentiment: 0.02, context: 0.02, technical: 0,
+};
+/** Directional Trend-Strength (DMI) weight applied in parallel per asset class. */
+export const DIRECTIONAL_WEIGHTS = { IN: 0.12, US: 0.12, CRYPTO: 0.10 } as const;
+
+export function selectWeights(assetType: 'stock' | 'crypto', region: 'IN' | 'US'): FactorWeights {
+  if (assetType === 'crypto') return CRYPTO_WEIGHTS;
+  return region === 'US' ? US_EQUITY_WEIGHTS : IN_EQUITY_WEIGHTS;
+}
+
+export const DEFAULT_WEIGHTS: FactorWeights = IN_EQUITY_WEIGHTS;
 
 // Multi-timeframe weights as per spec (1m=1 ... 1M=20)
 export const TIMEFRAME_WEIGHTS: Record<string, number> = {
