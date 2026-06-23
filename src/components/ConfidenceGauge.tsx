@@ -75,25 +75,18 @@ export default function ConfidenceGauge({
 
   const displayPct = Math.round(pct);
 
-  // Color hierarchy. Prefer explicit bias from the AI; fall back to
-  // percentage-tier coloring (0-30 red, 31-50 amber, 51-70 light green, 71-100 bright green).
-  const tierColor =
-    displayPct <= 30 ? '#ef4444'
-    : displayPct <= 50 ? '#f59e0b'
-    : displayPct <= 70 ? '#84cc16'
-    : '#22c55e';
-  const tierLabel =
-    displayPct <= 30 ? 'BEARISH'
-    : displayPct <= 50 ? 'NEUTRAL'
-    : displayPct <= 70 ? 'BULLISH'
-    : 'STRONG BULLISH';
-
+  // SPEC v4: Confidence percentage NEVER determines direction. Colour comes
+  // exclusively from the explicit `bias` prop (which is derived from rawBias,
+  // not confidence). When `bias` is missing we fall back to a neutral grey
+  // so we don't accidentally re-label a low-confidence reading as bullish.
   const biasMap = {
     bullish: { color: '#22c55e', label: 'BULLISH' },
     bearish: { color: '#ef4444', label: 'BEARISH' },
     neutral: { color: '#f59e0b', label: 'NEUTRAL' },
   } as const;
-  const resolved = bias ? biasMap[bias] : { color: tierColor, label: tierLabel };
+  const resolved = bias
+    ? biasMap[bias]
+    : { color: 'hsl(var(--muted-foreground))', label: 'NEUTRAL' };
   const accent = resolved.color;
   const strengthLabel = resolved.label;
 
