@@ -99,11 +99,56 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
     refreshProfiles();
   };
 
-  const onExport = (p: SmcProfile) => {
-    const blob = new Blob([exportProfile(p)], { type: 'application/json' });
+  const onExport = async (p: SmcProfile) => {
+    const json = exportProfile(p);
+    const filename = `algo-insight-smc-profile-${p.name.replace(/\s+/g, '-').toLowerCase()}.json`;
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+        // Best-effort permission ask (Android ≤9, harmless elsewhere)
+        try {
+          const perms = await Filesystem.checkPermissions();
+          if (perms.publicStorage !== 'granted') await Filesystem.requestPermissions();
+        } catch { /* no-op */ }
+        // 1) Try public Documents directory first.
+        try {
+          const res = await Filesystem.writeFile({ path: filename, data: json, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
+          alert(`Saved to Documents/${filename}`);
+          // Best-effort: open the Share sheet so the user can move/forward the file.
+          try {
+            const { Share } = await import('@capacitor/share');
+            await Share.share({ title: 'SMC profile', url: res.uri });
+          } catch { /* share plugin optional */ }
+          return;
+        } catch { /* fall through */ }
+        // 2) Fallback to ExternalStorage/Download (some OEMs)
+        try {
+          const res = await Filesystem.writeFile({ path: `Download/${filename}`, data: json, directory: Directory.ExternalStorage, encoding: Encoding.UTF8, recursive: true });
+          alert(`Saved to Download/${filename}`);
+          try {
+            const { Share } = await import('@capacitor/share');
+            await Share.share({ title: 'SMC profile', url: res.uri });
+          } catch { /* share plugin optional */ }
+          return;
+        } catch { /* fall through */ }
+        // 3) Final fallback: app Data dir + Share sheet.
+        const cached = await Filesystem.writeFile({ path: `exports/${filename}`, data: json, directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
+        try {
+          const { Share } = await import('@capacitor/share');
+          await Share.share({ title: 'SMC profile', url: cached.uri });
+        } catch {
+          alert('Saved inside app storage. Install the Share plugin to export externally.');
+        }
+        return;
+      }
+    } catch { /* not capacitor — fall through to web download */ }
+
+    // Web fallback: classic Blob download.
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `algo-insight-smc-profile-${p.name.replace(/\s+/g, '-').toLowerCase()}.json`;
+    a.href = url; a.download = filename;
     a.click(); URL.revokeObjectURL(url);
   };
 
