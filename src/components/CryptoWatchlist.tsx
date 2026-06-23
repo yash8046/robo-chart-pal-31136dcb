@@ -11,6 +11,7 @@ interface PairTicker {
   label: string;
   baseAsset: string;
   price: number;
+  change: number;
   changePercent: number;
 }
 
@@ -110,6 +111,13 @@ function CryptoCard({ ticker, onSelect, onRemove }: { ticker: PairTicker; onSele
           >
             {positive ? '+' : ''}{ticker.changePercent.toFixed(2)}%
           </div>
+          <p
+            className="font-mono text-[10px] mt-0.5"
+            style={{ color: positive ? 'hsl(var(--gain) / 0.8)' : 'hsl(var(--loss) / 0.8)' }}
+          >
+            {positive ? '+' : '−'}{formatINR(Math.abs(ticker.change))}
+            <span className="text-muted-foreground/40 ml-1">1D</span>
+          </p>
         </div>
       </motion.div>
     </motion.div>
@@ -140,6 +148,7 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
               label: p.label,
               baseAsset: p.baseAsset,
               price: parseFloat(data.lastPrice) * usdToInr,
+              change: parseFloat(data.priceChange) * usdToInr,
               changePercent: parseFloat(data.priceChangePercent),
             });
           }
