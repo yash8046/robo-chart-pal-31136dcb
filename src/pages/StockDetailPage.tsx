@@ -151,9 +151,8 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
 }) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartApiRef = useRef<IChartApi | null>(null);
-  const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
-  const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('line');
+  const [chartMenuOpen, setChartMenuOpen] = useState(false);
   const activeCcy = useActiveCurrency();
   // IMPORTANT: parent fetchData() normalises ALL candle prices to INR (US stocks
   // are multiplied by USD→INR rate). So chart data is canonical INR regardless
@@ -168,21 +167,6 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
   const liveSeriesRef = useRef<ISeriesApi<any> | null>(null);
   const liveBarsRef = useRef<any[]>([]);
   const liveModeRef = useRef<'candle' | 'line'>('line');
-  const { awardXP } = useGamificationContext();
-
-  const toggleIndicator = (key: IndicatorKey) => {
-    setActiveIndicators(prev => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-        // Award XP only on ADD (mirrors useChartIndicators behavior)
-        awardXP('USE_INDICATOR').catch(() => {});
-      }
-      return next;
-    });
-  };
 
   useEffect(() => {
     if (!chartContainerRef.current || !candles.length) return;
@@ -279,45 +263,6 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       })));
     }
 
-    // Indicators
-    const closes = candles.map(c => c.close);
-    const times = candles.map(c => c.time);
-
-    if (activeIndicators.has('sma20')) {
-      const smaVals = calcSMA(closes, 20);
-      const series = chart.addSeries(LineSeries, {
-        color: '#26c6da', lineWidth: 1, priceScaleId: 'right',
-      });
-      const smaData = smaVals.map((v, i) => ({ time: times[i + (closes.length - smaVals.length)] as any, value: v })).filter(d => d.value !== undefined);
-      series.setData(smaData);
-      indicatorSeriesRef.current.set('sma20', series);
-    }
-
-    if (activeIndicators.has('ema12')) {
-      const emaVals = calcEMA(closes, 12);
-      const series = chart.addSeries(LineSeries, {
-        color: '#f59e0b', lineWidth: 1, priceScaleId: 'right',
-      });
-      const emaData = emaVals.map((v, i) => ({ time: times[i + (closes.length - emaVals.length)] as any, value: v })).filter(d => d.value !== undefined);
-      series.setData(emaData);
-      indicatorSeriesRef.current.set('ema12', series);
-    }
-
-    if (activeIndicators.has('bollinger')) {
-      const bb = calcBollingerBands(closes, 20, 2);
-      const offset = closes.length - bb.length;
-      const upperSeries = chart.addSeries(LineSeries, {
-        color: 'rgba(59,130,246,0.5)', lineWidth: 1, priceScaleId: 'right',
-      });
-      const lowerSeries = chart.addSeries(LineSeries, {
-        color: 'rgba(59,130,246,0.5)', lineWidth: 1, priceScaleId: 'right',
-      });
-      upperSeries.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.upper })));
-      lowerSeries.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.lower })));
-      indicatorSeriesRef.current.set('bb_upper', upperSeries);
-      indicatorSeriesRef.current.set('bb_lower', lowerSeries);
-    }
-
     chart.timeScale().fitContent();
     // 1D timeframe is intraday (5m bars) — zoom to the last available trading
     // session in the data. This works for both IN (NSE) and US (NYSE/Nasdaq),
@@ -353,7 +298,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       indicatorSeriesRef.current.clear();
       try { chart.remove(); } catch { /* chart already disposed */ }
     };
-  }, [candles, activeIndicators, chartMode, timeframe, marketRegion, activeCcy]);
+  }, [candles, chartMode, timeframe, marketRegion, activeCcy]);
 
   // Live tick during market hours — only meaningful on the intraday 1D view
   // (which uses 5-minute bars). Mutate the open bar in place; do NOT call
@@ -413,19 +358,6 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [timeframe, yahooSymbol, marketRegion]);
 
-  // RSI + MACD panels
-  const closes = candles.map(c => c.close);
-  const rsiVals = activeIndicators.has('rsi') ? calcRSI(closes, 14) : [];
-  const macdData = activeIndicators.has('macd') ? calcMACD(closes) : null;
-  const latestRSI = rsiVals.length ? rsiVals[rsiVals.length - 1] : null;
-
-  const INDICATOR_OPTIONS: { key: IndicatorKey; label: string; color: string }[] = [
-    { key: 'sma20', label: 'SMA (20)', color: '#26c6da' },
-    { key: 'ema12', label: 'EMA (12)', color: '#f59e0b' },
-    { key: 'rsi', label: 'RSI (14)', color: '#8b5cf6' },
-    { key: 'macd', label: 'MACD', color: '#22c55e' },
-    { key: 'bollinger', label: 'Bollinger', color: '#3b82f6' },
-  ];
 
   return (
     <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
@@ -447,41 +379,37 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
           ))}
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
-          {/* Chart type toggle */}
-          <div className="flex bg-muted/20 rounded-lg p-0.5">
+          {/* Combined chart-type dropdown */}
+          <div className="relative">
             <button
-              onClick={() => setChartMode('line')}
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
-                chartMode === 'line' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
-              }`}
-              aria-label="Line chart"
+              onClick={() => setChartMenuOpen(o => !o)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-muted/20 text-foreground/80 hover:bg-muted/30 transition-all"
+              aria-label="Chart type"
             >
-              <Activity className="w-3 h-3" />
+              {chartMode === 'line' ? <Activity className="w-3 h-3" /> : <CandlestickChart className="w-3 h-3" />}
+              <span className="capitalize">{chartMode}</span>
+              <ChevronDown className={`w-3 h-3 transition-transform ${chartMenuOpen ? 'rotate-180' : ''}`} />
             </button>
-            <button
-              onClick={() => setChartMode('candle')}
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
-                chartMode === 'candle' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
-              }`}
-              aria-label="Candlestick chart"
-            >
-              <CandlestickChart className="w-3 h-3" />
-            </button>
-          </div>
-          <button
-            onClick={() => setShowIndicatorMenu(!showIndicatorMenu)}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
-              activeIndicators.size > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:bg-muted/20'
-            }`}
-          >
-            <BarChart3 className="w-3 h-3" />
-            <span className="hidden sm:inline">Indicators</span>
-            {activeIndicators.size > 0 && (
-              <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">
-                {activeIndicators.size}
-              </span>
+            {chartMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setChartMenuOpen(false)} />
+                <div className="absolute right-0 mt-1 z-50 min-w-[120px] rounded-lg border border-border/40 bg-card shadow-xl overflow-hidden">
+                  {(['line', 'candle'] as const).map(mode => (
+                    <button
+                      key={mode}
+                      onClick={() => { setChartMode(mode); setChartMenuOpen(false); }}
+                      className={`flex items-center gap-2 w-full px-3 py-2 text-[11px] font-semibold transition-colors ${
+                        chartMode === mode ? 'bg-primary/15 text-primary' : 'text-foreground/70 hover:bg-muted/30'
+                      }`}
+                    >
+                      {mode === 'line' ? <Activity className="w-3 h-3" /> : <CandlestickChart className="w-3 h-3" />}
+                      {mode === 'line' ? 'Line' : 'Candles'}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
-          </button>
+          </div>
           <button
             type="button"
             onClick={onOpenFullChart}
@@ -494,77 +422,12 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
         </div>
       </div>
 
-      {/* Indicator toggle pills */}
-      {showIndicatorMenu && (
-        <div className="flex flex-wrap gap-1.5 px-3 pb-2">
-          {INDICATOR_OPTIONS.map(ind => (
-            <button
-              key={ind.key}
-              onClick={() => toggleIndicator(ind.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-semibold transition-all border ${
-                activeIndicators.has(ind.key)
-                  ? 'border-primary/30 bg-primary/10 text-foreground'
-                  : 'border-border/20 text-muted-foreground/60 hover:bg-muted/10'
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ind.color }} />
-              {ind.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* Chart canvas */}
       <div
         ref={chartContainerRef}
         className="w-full touch-pan-x [&_a]:!hidden"
         style={{ height: 280, overscrollBehavior: 'contain' }}
       />
-
-      {/* RSI mini panel */}
-      {latestRSI !== null && (
-        <div className="px-4 py-2 border-t border-border/10">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] text-muted-foreground/50 font-semibold">RSI (14)</span>
-            <span className={`text-xs font-mono font-bold ${
-              latestRSI > 70 ? 'text-loss' : latestRSI < 30 ? 'text-gain' : 'text-foreground/60'
-            }`}>
-              {latestRSI.toFixed(1)}
-              <span className="text-[9px] ml-1 text-muted-foreground/40">
-                {latestRSI > 70 ? 'Overbought' : latestRSI < 30 ? 'Oversold' : 'Neutral'}
-              </span>
-            </span>
-          </div>
-          <div className="mt-1 h-1.5 rounded-full bg-muted/20 overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all ${
-                latestRSI > 70 ? 'bg-loss' : latestRSI < 30 ? 'bg-gain' : 'bg-primary/50'
-              }`}
-              style={{ width: `${Math.min(100, latestRSI)}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* MACD mini panel */}
-      {macdData && macdData.length > 0 && (
-        <div className="px-4 py-2 border-t border-border/10">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] text-muted-foreground/50 font-semibold">MACD</span>
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] font-mono">
-                <span className="text-muted-foreground/40">Signal: </span>
-                <span className="text-foreground/60">{macdData[macdData.length - 1]?.signal?.toFixed(2)}</span>
-              </span>
-              <span className={`text-xs font-mono font-bold ${
-                macdData[macdData.length - 1]?.histogram >= 0 ? 'text-gain' : 'text-loss'
-              }`}>
-                {macdData[macdData.length - 1]?.histogram?.toFixed(2)}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
