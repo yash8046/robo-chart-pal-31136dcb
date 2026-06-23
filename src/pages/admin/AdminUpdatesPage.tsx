@@ -256,7 +256,7 @@ export default function AdminUpdatesPage() {
       </div>
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing?.id ? 'Edit release' : 'New release'}</DialogTitle>
           </DialogHeader>
