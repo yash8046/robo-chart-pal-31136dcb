@@ -147,8 +147,10 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   }, [streaming]);
 
   const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
+    // Re-arm sticky-follow when WE send a new message — user clearly wants
+    // to see the new response. If they then swipe up mid-stream, the scroll
+    // handler will flip stickToBottom off and stop dragging them back down.
     stickToBottom.current = true;
-    forceFollow.current = true;
     send(text, mode, cards);
     if (user) {
       try { incrementUserCounter(user.id, 'algobot_messages'); } catch {}
@@ -167,11 +169,22 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
   const handleQuickAction = (a: QuickAction) => {
     if (streaming) return;
+    if (a.requiresSymbol) {
+      setForensicOpen(true);
+      return;
+    }
     const cards: BotCard[] = [];
     if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext(sipHoldings) });
     if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext(sipHoldings)) });
     const finalMode = reconcileMode(a.mode, classifyRequest(a.prompt).mode);
     dispatchSend(a.prompt, finalMode, cards.length ? cards : undefined);
+  };
+
+  const handleForensicPick = (pick: ForensicPick) => {
+    setForensicOpen(false);
+    const prompt = buildForensicPrompt(pick);
+    const finalMode = reconcileMode('report', classifyRequest(prompt).mode);
+    dispatchSend(prompt, finalMode);
   };
 
   const autoUpgraded = effectiveMode !== pickedMode;
