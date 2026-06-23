@@ -290,7 +290,13 @@ async function processSip(
       sipMarket,
     );
     const price = priceData.price;
-    if (!price || price <= 0 || (market === "stock" && !priceData.marketOpen)) {
+    // NOTE: We already gated by isStockMarketOpenAt() above for stocks, so we
+    // intentionally do NOT re-check priceData.marketOpen here. That flag is
+    // derived from the last DAILY candle's date and is unreliable intraday —
+    // at market open (e.g. 09:30 ET) the daily candle for "today" hasn't
+    // formed yet, which previously made every US-stock SIP fail with
+    // "market data unavailable" even though the market was actually open.
+    if (!price || price <= 0) {
       // Bump retry to next trading day so we don't hammer Yahoo on weekends/holidays.
       const retryMs = market === "stock"
         ? getNextTradingDay(Date.now() + 60_000, sipMarket)
