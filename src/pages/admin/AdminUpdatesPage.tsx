@@ -200,7 +200,7 @@ export default function AdminUpdatesPage() {
                   <span>Active</span>
                 </label>
                 <div className="flex items-center gap-2">
-                  {r.force_update && <ShieldAlert className="h-4 w-4 text-destructive" title="Force update on" />}
+                  {r.force_update && <span title="Force update on"><ShieldAlert className="h-4 w-4 text-destructive" /></span>}
                   <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => remove(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                 </div>
