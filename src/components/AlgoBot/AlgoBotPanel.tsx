@@ -12,6 +12,7 @@ import { detectRedFlags } from '@/lib/redFlagDetector';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useAuth } from '@/contexts/AuthContext';
 import { incrementUserCounter } from '@/lib/userLocalStorage';
+import ForensicSymbolPicker, { buildForensicPrompt, type ForensicPick } from './ForensicSymbolPicker';
 
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
@@ -21,6 +22,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   const [input, setInput] = useState('');
   const [pickedMode, setPickedMode] = useState<BotMode>('chat');
   const [pendingConfirm, setPendingConfirm] = useState<null | { text: string; mode: BotMode; cards?: BotCard[] }>(null);
+  const [forensicOpen, setForensicOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Mount/unmount with animation lifecycle.
@@ -64,16 +66,34 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
   // Auto-follow newest messages while streaming, unless the user has scrolled up.
   // Once they scroll back near the bottom, re-engage auto-follow.
+  //
+  // BEHAVIOR (matches user request):
+  //   - Default reaction when a new message starts streaming: auto-scroll down.
+  //   - The MOMENT the user manually scrolls up, auto-follow is overridden and
+  //     the stream stops dragging them back down — even mid-stream.
+  //   - If the user scrolls back to within 80px of the bottom, follow resumes.
   const stickToBottom = useRef(true);
-  const forceFollow = useRef(false);
   const scrollPending = useRef(0);
   const followTimer = useRef(0);
+  // Tracks the last scrollTop we set programmatically so we can distinguish
+  // "user-initiated" scroll events from our own auto-follow writes.
+  const lastAutoScrollTop = useRef(-1);
 
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    stickToBottom.current = distanceFromBottom < 80;
+    const nearBottom = distanceFromBottom < 80;
+    // Ignore the synthetic scroll we just triggered ourselves.
+    if (lastAutoScrollTop.current >= 0 && Math.abs(el.scrollTop - lastAutoScrollTop.current) < 2) {
+      lastAutoScrollTop.current = -1;
+      return;
+    }
+    lastAutoScrollTop.current = -1;
+    // User-initiated scroll: update stickiness from current position.
+    // If they swiped up → stickToBottom becomes false → follow timer stops
+    // forcing them down. If they came back near bottom → resume follow.
+    stickToBottom.current = nearBottom;
   };
 
   const scrollToBottom = (force = false) => {
@@ -82,7 +102,8 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
       scrollPending.current = 0;
       const el = scrollRef.current;
       if (!el) return;
-      if (force || forceFollow.current || stickToBottom.current) {
+      if (force || stickToBottom.current) {
+        lastAutoScrollTop.current = el.scrollHeight;
         el.scrollTop = el.scrollHeight;
         stickToBottom.current = true;
       }
@@ -90,6 +111,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   };
 
   useLayoutEffect(() => {
+    // Respect stickiness — don't yank the user back down if they've scrolled up.
     scrollToBottom();
     return () => {
       if (scrollPending.current) {
@@ -103,7 +125,6 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   useEffect(() => {
     if (!open) return;
     stickToBottom.current = true;
-    forceFollow.current = true;
     const t1 = window.setTimeout(() => scrollToBottom(true), 0);
     const t2 = window.setTimeout(() => scrollToBottom(true), 80);
     const t3 = window.setTimeout(() => scrollToBottom(true), 250);
@@ -112,13 +133,13 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
   useEffect(() => {
     if (!streaming) {
-      forceFollow.current = false;
       if (followTimer.current) window.clearInterval(followTimer.current);
       followTimer.current = 0;
       return;
     }
     if (followTimer.current) window.clearInterval(followTimer.current);
-    followTimer.current = window.setInterval(() => scrollToBottom(true), 80);
+    // Pass force=false: respect stickToBottom so a manual swipe-up wins.
+    followTimer.current = window.setInterval(() => scrollToBottom(false), 80);
     return () => {
       if (followTimer.current) window.clearInterval(followTimer.current);
       followTimer.current = 0;
@@ -126,8 +147,10 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   }, [streaming]);
 
   const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
+    // Re-arm sticky-follow when WE send a new message — user clearly wants
+    // to see the new response. If they then swipe up mid-stream, the scroll
+    // handler will flip stickToBottom off and stop dragging them back down.
     stickToBottom.current = true;
-    forceFollow.current = true;
     send(text, mode, cards);
     if (user) {
       try { incrementUserCounter(user.id, 'algobot_messages'); } catch {}
@@ -146,11 +169,22 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
   const handleQuickAction = (a: QuickAction) => {
     if (streaming) return;
+    if (a.requiresSymbol) {
+      setForensicOpen(true);
+      return;
+    }
     const cards: BotCard[] = [];
     if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext(sipHoldings) });
     if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext(sipHoldings)) });
     const finalMode = reconcileMode(a.mode, classifyRequest(a.prompt).mode);
     dispatchSend(a.prompt, finalMode, cards.length ? cards : undefined);
+  };
+
+  const handleForensicPick = (pick: ForensicPick) => {
+    setForensicOpen(false);
+    const prompt = buildForensicPrompt(pick);
+    const finalMode = reconcileMode('report', classifyRequest(prompt).mode);
+    dispatchSend(prompt, finalMode);
   };
 
   const autoUpgraded = effectiveMode !== pickedMode;
@@ -282,6 +316,11 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
           </div>
         </div>
       </div>
+      <ForensicSymbolPicker
+        open={forensicOpen}
+        onClose={() => setForensicOpen(false)}
+        onConfirm={handleForensicPick}
+      />
       <CreditConfirmPopup
         open={!!pendingConfirm}
         onClose={() => setPendingConfirm(null)}
