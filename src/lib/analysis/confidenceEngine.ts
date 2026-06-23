@@ -17,13 +17,14 @@
 import {
   type OHLCV,
   calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands,
-  calcADX,
+  calcADX, calcDMI,
 } from '@/lib/technicalIndicators';
 import {
-  type AnalysisOutput, type FactorScores, type Bias, type MarketStatus,
+  type AnalysisOutput, type FactorScores, type FactorWeights, type Bias, type MarketStatus,
   type EngineDiagnostics, type ConfidenceLevel, type RiskLevel,
-  type ClassifiedFactors, type ClassifiedFactor, type DataQuality,
-  DEFAULT_WEIGHTS, TIMEFRAME_WEIGHTS,
+  type ClassifiedFactors, type ClassifiedFactor, type DataQuality, type DataQualityGate,
+  type InvalidationBlock, type MtfRow,
+  DEFAULT_WEIGHTS, TIMEFRAME_WEIGHTS, DIRECTIONAL_WEIGHTS, selectWeights,
 } from './types';
 
 
@@ -331,7 +332,6 @@ function riskFromDiagnostics(d: EngineDiagnostics): RiskLevel {
   return 'Medium';
 }
 
-// ---------- Main entry ----------
 export interface RunDeterministicAnalysisInput {
   symbol: string;
   timeframe: string;
@@ -343,6 +343,70 @@ export interface RunDeterministicAnalysisInput {
   contextRaw?: number;
 }
 
+// ---------- Single-source label thresholds (spec §4) ----------
+function labelOf(rawBias: number): { bias: Bias; label: string } {
+  if (rawBias >  25) return { bias: 'BULLISH', label: 'Strongly Bullish' };
+  if (rawBias >   8) return { bias: 'BULLISH', label: 'Bullish' };
+  if (rawBias <  -25) return { bias: 'BEARISH', label: 'Strongly Bearish' };
+  if (rawBias <  -8) return { bias: 'BEARISH', label: 'Bearish' };
+  return { bias: 'NEUTRAL', label: 'Neutral' };
+}
+
+// ---------- Directional Trend-Strength (DMI) — replaces standalone ADX factor ----------
+function directionalTrendFactor(candles: OHLCV[]): { score: number; plusDI: number; minusDI: number; gap: number; adx: number } {
+  if (candles.length < 30) return { score: 0, plusDI: 0, minusDI: 0, gap: 0, adx: 0 };
+  const { plusDI, minusDI, adx } = calcDMI(candles, 14);
+  const p = lastValid(plusDI);
+  const m = lastValid(minusDI);
+  const a = lastValid(adx);
+  if (isNaN(p) || isNaN(m) || isNaN(a)) return { score: 0, plusDI: 0, minusDI: 0, gap: 0, adx: 0 };
+  const dir = Math.sign(p - m);
+  const gap = (Math.abs(p - m) / (p + m + 1e-9)) * 100;
+  let adxMult = 0;
+  if (a >= 35) adxMult = 1;
+  else if (a >= 18) adxMult = (a - 18) / 17;
+  const score = clamp(dir * gap * adxMult);
+  return {
+    score: Math.round(score),
+    plusDI: Math.round(p * 10) / 10,
+    minusDI: Math.round(m * 10) / 10,
+    gap: Math.round(gap),
+    adx: Math.round(a),
+  };
+}
+
+// ---------- Swing pivots (for invalidation level) ----------
+function lastSwings(candles: OHLCV[], lookback = 50): { swingHigh: number | null; swingLow: number | null } {
+  const w = candles.slice(-lookback);
+  let swingHigh: number | null = null;
+  let swingLow: number | null = null;
+  for (let i = w.length - 3; i >= 2; i--) {
+    const h = w[i].high, l = w[i].low;
+    if (swingHigh === null && h > w[i-1].high && h > w[i-2].high && h > w[i+1].high && h > w[i+2].high) swingHigh = h;
+    if (swingLow === null  && l < w[i-1].low  && l < w[i-2].low  && l < w[i+1].low  && l < w[i+2].low)  swingLow = l;
+    if (swingHigh !== null && swingLow !== null) break;
+  }
+  return { swingHigh, swingLow };
+}
+
+function buildInvalidation(bias: Bias, candles: OHLCV[], dmi: { plusDI: number; minusDI: number }): InvalidationBlock {
+  const { swingHigh, swingLow } = lastSwings(candles);
+  const fmt = (n: number) => n >= 100 ? n.toFixed(2) : n.toFixed(4);
+  let price: InvalidationBlock['price'] = null;
+  let indicator: InvalidationBlock['indicator'] = null;
+  if (bias === 'BEARISH' && swingHigh !== null) {
+    price = { level: swingHigh, side: 'above', text: `A close above ${fmt(swingHigh)} would invalidate this bearish read.` };
+    indicator = { name: 'DMI / RSI', condition: '+DI crosses back above −DI with ADX ≥ 20, or RSI(14) reclaims 50.' };
+  } else if (bias === 'BULLISH' && swingLow !== null) {
+    price = { level: swingLow, side: 'below', text: `A close below ${fmt(swingLow)} would invalidate this bullish read.` };
+    indicator = { name: 'DMI / RSI', condition: '−DI crosses back above +DI with ADX ≥ 20, or RSI(14) loses 50.' };
+  } else if (bias === 'NEUTRAL' && swingHigh !== null && swingLow !== null) {
+    price = { level: swingHigh, side: 'above', text: `Bias would shift bullish on a close above ${fmt(swingHigh)}, bearish below ${fmt(swingLow)}.` };
+    indicator = { name: 'DMI', condition: `Currently +DI ${dmi.plusDI} vs −DI ${dmi.minusDI}; watch for a sustained cross.` };
+  }
+  return { price, indicator, disclaimer: 'Observational · Not a trade recommendation' };
+}
+
 export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): AnalysisOutput {
   const { candles, symbol, timeframe, assetType, marketRegion = 'IN',
           multiTimeframeCandles = {}, sentimentRaw, contextRaw } = input;
@@ -350,7 +414,7 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   // 1. Sub-engines ----------------------------------------------------------
   const trend = Math.round(trendScore(candles));
   const momentum = Math.round(momentumScore(candles));
-  const technical = Math.round(clamp(trend * 0.6 + momentum * 0.4)); // back-compat
+  const technical = Math.round(clamp(trend * 0.6 + momentum * 0.4));
 
   const vol = volatilityRegime(candles);
   const volumeRes = volumeScore(candles);
@@ -360,74 +424,118 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   if (!mtfMap[timeframe]) mtfMap[timeframe] = candles;
   const mtf = multiTimeframeAlignment(mtfMap);
 
-  // Sentiment is added later as a bounded adjustment (±5 to rawBias via weight,
-  // plus a separate ±10 confidence-point cap — see below).
   const sentimentRawNorm = normalizeSentiment(sentimentRaw);
-  // Sentiment factor itself is clamped to ±60 so it cannot dominate.
   const sentiment = clamp(Math.round(sentimentRawNorm), -60, 60);
   const context = clamp(Math.round(contextRaw ?? 0));
 
-  // ADX for trend-strength awareness
-  const adx = candles.length >= 30 ? lastValid(calcADX(candles, 14)) : NaN;
-  const adxVal = isNaN(adx) ? 0 : Math.round(adx);
+  // Directional Trend-Strength (DMI) — replaces standalone ADX factor
+  const dmi = directionalTrendFactor(candles);
 
   const factorScores: FactorScores = {
-    trend,
-    momentum,
+    trend, momentum,
     volume: Math.round(volumeRes.score),
     structure: Math.round(structureRes.score),
     multiTimeframe: Math.round(mtf.score),
-    sentiment,
-    context,
-    technical,
+    sentiment, context, technical,
   };
 
-  // 2. Weighted raw bias ----------------------------------------------------
-  const w = DEFAULT_WEIGHTS;
+  // 2. Data-Quality Gates (spec §8) ----------------------------------------
+  const factorContributing: Record<keyof FactorScores, boolean> = {
+    trend: true, momentum: true, volume: true, structure: true,
+    multiTimeframe: true, sentiment: sentiment !== 0, context: context !== 0,
+    technical: true,
+  };
+  const dqWarnings: string[] = [];
+  const gates: DataQualityGate[] = [];
+
+  // Stale price
+  const lastCandle = last(candles);
+  const tfMs = (timeframe === '1d' || timeframe === 'D') ? 86400000
+             : (timeframe === '1w' || timeframe === 'W') ? 7*86400000
+             : (timeframe.endsWith('h') ? parseInt(timeframe) * 3600000 : parseInt(timeframe) * 60000) || 86400000;
+  const lastT = lastCandle ? (lastCandle.time > 1e12 ? lastCandle.time : lastCandle.time * 1000) : 0;
+  const stalePrice = lastT > 0 && (Date.now() - lastT) > tfMs * 4 && assetType === 'crypto';
+  gates.push({ name: 'stale_price', triggered: !!stalePrice, action: stalePrice ? 'exclude' : 'none', excludes: stalePrice ? ['volume', 'sentiment'] : undefined });
+  if (stalePrice) {
+    factorContributing.volume = false;
+    factorContributing.sentiment = false;
+    dqWarnings.push('Price feed appears stale — recent factors excluded.');
+  }
+
+  // Insufficient history
+  if (candles.length < 50) {
+    factorContributing.multiTimeframe = false;
+    factorContributing.structure = false;
+    gates.push({ name: 'insufficient_history', triggered: true, action: 'exclude', excludes: ['multiTimeframe', 'structure'] });
+    dqWarnings.push('Insufficient history for full analysis (need ≥50 bars).');
+  } else {
+    gates.push({ name: 'insufficient_history', triggered: false, action: 'none' });
+  }
+
+  // Volume reliability (re-use existing assessor, then EXCLUDE if unreliable)
+  const dq = assessDataQuality({ candles, rvol: volumeRes.rvol, assetType, symbol });
+  gates.push({ name: 'volume_reliable', triggered: !dq.volumeReliable, action: dq.volumeReliable ? 'none' : 'exclude', excludes: dq.volumeReliable ? undefined : ['volume'] });
+  if (!dq.volumeReliable) {
+    factorContributing.volume = false;
+    for (const w of dq.warnings) if (!dqWarnings.includes(w)) dqWarnings.push(w);
+  }
+
+  // 3. Asset-class weights + re-normalization across contributing factors --
+  const baseW = selectWeights(assetType, marketRegion);
+  const dirW = assetType === 'crypto' ? DIRECTIONAL_WEIGHTS.CRYPTO : DIRECTIONAL_WEIGHTS[marketRegion];
+  const contribKeys: Array<keyof FactorScores> = ['trend','momentum','volume','structure','multiTimeframe','sentiment','context'];
+  let wSum = dirW;
+  for (const k of contribKeys) if (factorContributing[k]) wSum += baseW[k];
+  const norm = (w: number) => wSum > 0 ? w / wSum : 0;
+  const weightsNormalized: FactorWeights = {
+    trend:          factorContributing.trend          ? norm(baseW.trend)          : 0,
+    momentum:       factorContributing.momentum       ? norm(baseW.momentum)       : 0,
+    volume:         factorContributing.volume         ? norm(baseW.volume)         : 0,
+    structure:      factorContributing.structure      ? norm(baseW.structure)      : 0,
+    multiTimeframe: factorContributing.multiTimeframe ? norm(baseW.multiTimeframe) : 0,
+    sentiment:      factorContributing.sentiment      ? norm(baseW.sentiment)      : 0,
+    context:        factorContributing.context        ? norm(baseW.context)        : 0,
+    technical:      0,
+  };
+  const dirWN = norm(dirW);
+
   const rawBias = clamp(
-    factorScores.trend          * w.trend +
-    factorScores.momentum       * w.momentum +
-    factorScores.volume         * w.volume +
-    factorScores.structure      * w.structure +
-    factorScores.multiTimeframe * w.multiTimeframe +
-    factorScores.sentiment      * w.sentiment +
-    factorScores.context        * w.context
+    factorScores.trend          * weightsNormalized.trend +
+    factorScores.momentum       * weightsNormalized.momentum +
+    factorScores.volume         * weightsNormalized.volume +
+    factorScores.structure      * weightsNormalized.structure +
+    factorScores.multiTimeframe * weightsNormalized.multiTimeframe +
+    factorScores.sentiment      * weightsNormalized.sentiment +
+    factorScores.context        * weightsNormalized.context +
+    dmi.score                   * dirWN
   );
 
-  // 3. Base calibration (conservative) --------------------------------------
+  // 4. Calibration ---------------------------------------------------------
   let confidence = baseCalibration(Math.abs(rawBias));
 
-  // 4. Multi-timeframe bonus (diminishing already applied inside score) -----
-  //    Small extra bonus when 3+ TFs are aligned, capped at +5.
   let mtfBonus = 0;
   if (mtf.alignedCount >= 5)      mtfBonus = 5;
   else if (mtf.alignedCount >= 3) mtfBonus = 3;
   else if (mtf.alignedCount >= 2) mtfBonus = 1;
   confidence += mtfBonus;
 
-  // 5. Sentiment contribution cap: ±10 confidence points (already partially
-  //    captured via factor weight; this is a soft alignment bonus only).
   let sentBonus = 0;
-  if (Math.sign(sentiment) === Math.sign(rawBias) && Math.abs(rawBias) > 15) {
-    sentBonus = Math.min(10, Math.abs(sentiment) / 10);
-  } else if (Math.sign(sentiment) === -Math.sign(rawBias) && Math.abs(sentiment) > 30) {
-    sentBonus = -Math.min(10, Math.abs(sentiment) / 10);
+  if (factorContributing.sentiment) {
+    if (Math.sign(sentiment) === Math.sign(rawBias) && Math.abs(rawBias) > 15) {
+      sentBonus = Math.min(10, Math.abs(sentiment) / 10);
+    } else if (Math.sign(sentiment) === -Math.sign(rawBias) && Math.abs(sentiment) > 30) {
+      sentBonus = -Math.min(10, Math.abs(sentiment) / 10);
+    }
   }
   confidence += sentBonus;
 
-  // 6. Uncertainty penalties (each -1 to -5) -------------------------------
+  // 5. Penalties (volatility is ONLY confidence — never directional) -------
   const penalties: Array<{ name: string; points: number }> = [];
-  const pen = (name: string, pts: number) => {
-    if (pts <= 0) return;
-    penalties.push({ name, points: pts });
-    confidence -= pts;
-  };
+  const pen = (name: string, pts: number) => { if (pts <= 0) return; penalties.push({ name, points: pts }); confidence -= pts; };
 
-  // Low ADX → weak trend conviction
-  if (adxVal > 0 && adxVal < 20) pen('Low ADX (weak trend)', 5);
-  else if (adxVal >= 20 && adxVal < 25) pen('Soft ADX', 2);
+  if (dmi.adx > 0 && dmi.adx < 18) pen('Low ADX (weak trend)', 5);
+  else if (dmi.adx >= 18 && dmi.adx < 25) pen('Soft ADX', 2);
 
-  // Conflicting timeframes
   const tfVals = Object.values(mtf.perTf);
   if (tfVals.length >= 3) {
     const opposite = tfVals.filter(v => Math.sign(v) === -Math.sign(rawBias) && Math.abs(v) > 20).length;
@@ -435,39 +543,34 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     else if (opposite === 1) pen('Mixed timeframes', 2);
   }
 
-  // Low relative volume undermines breakout/trend
-  if (volumeRes.rvol < 0.8) pen('Low relative volume', 3);
+  if (factorContributing.volume && volumeRes.rvol < 0.8) pen('Low relative volume', 3);
 
-  // Neutral RSI (between 45 and 55) — no momentum conviction
   const closes = candles.map(c => c.close);
   const rsiNow = closes.length >= 30 ? lastValid(calcRSI(closes, 14)) : NaN;
   if (!isNaN(rsiNow) && rsiNow >= 45 && rsiNow <= 55) pen('Neutral RSI', 3);
 
-  // Sideways structure or transition
   if (structureRes.structure === 'range') pen('Range-bound structure', 4);
   else if (structureRes.structure === 'transition') pen('Transitional structure', 2);
 
-  // High volatility without trend
   if ((vol.regime === 'high' || vol.regime === 'extreme') && Math.abs(trend) < 30) {
     pen('High volatility w/o trend', 5);
   }
-
-  // Weak signal magnitude → extra dampening near neutral
   if (Math.abs(rawBias) < 12) pen('Low signal magnitude', 4);
 
-  // 7. Volatility caps -----------------------------------------------------
+  // Volatility caps
   if (vol.regime === 'extreme') confidence = Math.min(confidence, 72);
   else if (vol.regime === 'high') confidence = Math.min(confidence, 80);
 
-  // 8. Upper-range compression --------------------------------------------
   confidence = compressUpper(confidence);
-
-  // 9. HARD CAP at 95.  100% confidence is impossible. --------------------
   confidence = Math.max(0, Math.min(95, Math.round(confidence)));
 
+  // 6. Single-source regime label (spec §2.1) ------------------------------
+  const regime: EngineDiagnostics['regime'] =
+    trend >  30 ? 'trending up' :
+    trend < -30 ? 'trending down' : 'ranging';
+
   const diagnostics: EngineDiagnostics = {
-    trend,
-    momentum,
+    trend, momentum,
     volatilityRegime: vol.regime,
     bbWidthPctile: vol.bbWidthPctile,
     rvol: volumeRes.rvol,
@@ -475,54 +578,93 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     swingStructure: structureRes.structure,
     mtfAlignment: Math.round(mtf.score),
     marketContextBias: context,
-    adx: adxVal,
+    adx: dmi.adx,
+    plusDI: dmi.plusDI,
+    minusDI: dmi.minusDI,
+    dmiGap: dmi.gap,
+    directionalTrend: dmi.score,
+    regime,
     penalties,
     alignedTimeframes: mtf.alignedCount,
   };
 
-  // 10. Deterministic factor classification (authoritative for UI lists) --
+  // 7. Bias / label via single-source threshold function -------------------
+  const { bias } = labelOf(rawBias);
+
+  // 8. Classification — ADX never in directional buckets ------------------
   const classified = classifyFactors({
     factorScores, diagnostics, rsi: rsiNow,
     rvol: volumeRes.rvol, lastCandle: last(candles),
+    factorContributing,
   });
 
-  // 11. Volume / data-quality assessment ----------------------------------
-  const dataQuality = assessDataQuality({
-    candles, rvol: volumeRes.rvol, assetType, symbol,
-  });
+  // 9. Invalidation block --------------------------------------------------
+  const invalidation = buildInvalidation(bias, candles, dmi);
 
-  // 12. Deterministic commentary fallback ---------------------------------
+  // 10. MTF table rows (per-TF label uses SAME labelOf threshold) ----------
+  const mtfTable: MtfRow[] = Object.entries(mtf.perTf).map(([tf, score]) => ({
+    timeframe: tf,
+    rawBias: score,
+    label: labelOf(score).label,
+    aligned: Math.sign(score) === Math.sign(rawBias) && Math.abs(score) > 10 ? 1 : 0,
+    total: 1,
+    stale: false,
+  }));
+
+  // 11. Data-Quality consolidation ----------------------------------------
+  const dataQuality: DataQuality = {
+    volumeReliable: dq.volumeReliable,
+    warnings: dqWarnings,
+    gates,
+  };
+
+  // 12. Self-consistency assertions (spec §10) ----------------------------
+  // Excluded factors must NOT appear in bullish/bearish buckets (defensive scrub).
+  const excluded = new Set<string>();
+  if (!factorContributing.volume) excluded.add('Volume');
+  if (!factorContributing.structure) excluded.add('Market Structure');
+  if (!factorContributing.multiTimeframe) excluded.add('Multi-Timeframe');
+  if (!factorContributing.sentiment) excluded.add('Sentiment');
+  if (excluded.size) {
+    classified.bullish = classified.bullish.filter(f => !excluded.has(f.name));
+    classified.bearish = classified.bearish.filter(f => !excluded.has(f.name));
+  }
+  // ADX never in directional buckets (already enforced by classifier; double-check).
+  classified.bullish = classified.bullish.filter(f => f.name !== 'ADX');
+  classified.bearish = classified.bearish.filter(f => f.name !== 'ADX');
+
   const deterministicCommentary = buildDeterministicCommentary({
-    bias: biasOf(rawBias),
-    factorScores,
-    diagnostics,
-    rsi: rsiNow,
+    bias, factorScores, diagnostics, rsi: rsiNow,
   });
 
-  // 13. Deterministic input hash ------------------------------------------
-  const lastCandle = last(candles);
   const inputsHash = sha256Sync(JSON.stringify({
-    symbol, timeframe,
+    symbol, timeframe, assetType, marketRegion,
     lastTime: lastCandle?.time, lastClose: lastCandle?.close?.toFixed(4),
     n: candles.length,
     tfKeys: Object.keys(mtfMap).sort().join(','),
     sentBucket: Math.round(sentiment / 10),
     ctxBucket: Math.round(context / 10),
     f: factorScores,
+    contrib: factorContributing,
+    dmi: dmi.score,
   }));
 
   return {
     marketStatus: getMarketStatus(assetType, marketRegion),
     factorScores,
-    weights: w,
+    weights: baseW,
+    factorContributing,
+    weightsNormalized,
     rawBias: Math.round(rawBias * 10) / 10,
     finalConfidence: confidence,
-    bias: biasOf(rawBias),
+    bias,
     confidenceLevel: confidenceLevelOf(confidence),
     riskLevel: riskFromDiagnostics(diagnostics),
     diagnostics,
     classified,
     dataQuality,
+    invalidation,
+    mtfTable,
     deterministicCommentary,
     inputsHash,
     generatedAt: Date.now(),
@@ -565,10 +707,12 @@ function classifyFactors(args: {
   rsi: number;
   rvol: number;
   lastCandle: OHLCV | undefined;
+  factorContributing?: Record<keyof FactorScores, boolean>;
 }): ClassifiedFactors {
-  const { factorScores: fs, diagnostics: d, rsi, rvol } = args;
+  const { factorScores: fs, diagnostics: d, rsi, rvol, factorContributing } = args;
   const out: ClassifiedFactors = { bullish: [], bearish: [], neutral: [] };
   const push = (f: ClassifiedFactor) => out[f.bucket].push(f);
+  const contrib = (k: keyof FactorScores) => !factorContributing || factorContributing[k];
 
   const place = (name: string, score: number, posText: string, negText: string, neutText: string) => {
     if (score > NEUTRAL_BAND)       push({ name, score, bucket: 'bullish', detail: posText });
@@ -576,54 +720,52 @@ function classifyFactors(args: {
     else                            push({ name, score, bucket: 'neutral', detail: neutText });
   };
 
-  place('Trend', fs.trend,
-    `Underlying uptrend (score ${fs.trend >= 0 ? '+' : ''}${fs.trend})`,
+  if (contrib('trend')) place('Trend', fs.trend,
+    `Underlying uptrend (score +${fs.trend})`,
     `Underlying downtrend (score ${fs.trend})`,
-    `Trend ambiguous — price drifts around its moving averages (score ${fs.trend})`,
-  );
-  place('Momentum', fs.momentum,
+    `Trend ambiguous — price drifts around its moving averages (score ${fs.trend})`);
+  if (contrib('momentum')) place('Momentum', fs.momentum,
     `Positive momentum composite (score +${fs.momentum})`,
     `Negative momentum composite (score ${fs.momentum})`,
-    `Momentum near zero (score ${fs.momentum})`,
-  );
-  place('Market Structure', fs.structure,
+    `Momentum near zero (score ${fs.momentum})`);
+  if (contrib('structure')) place('Market Structure', fs.structure,
     `Higher-highs / higher-lows structure (score +${fs.structure})`,
     `Lower-highs / lower-lows structure (score ${fs.structure})`,
-    `${d.swingStructure === 'range' ? 'Range-bound' : 'Transitional'} structure (score ${fs.structure})`,
-  );
-  place('Volume', fs.volume,
+    `${d.swingStructure === 'range' ? 'Range-bound' : 'Transitional'} structure (score ${fs.structure})`);
+  if (contrib('volume')) place('Volume', fs.volume,
     `Buying volume / OBV uptrend (score +${fs.volume})`,
     `Selling volume / OBV downtrend (score ${fs.volume})`,
-    `Volume flow neutral (score ${fs.volume})`,
-  );
-  place('Multi-Timeframe', fs.multiTimeframe,
+    `Volume flow neutral (score ${fs.volume})`);
+  if (contrib('multiTimeframe')) place('Multi-Timeframe', fs.multiTimeframe,
     `Higher timeframes aligned bullish (${d.alignedTimeframes} aligned)`,
     `Higher timeframes aligned bearish (${d.alignedTimeframes} aligned)`,
-    `Timeframes mixed — no clean alignment (${d.alignedTimeframes} aligned)`,
-  );
-  if (fs.sentiment !== 0) {
+    `Timeframes mixed — no clean alignment (${d.alignedTimeframes} aligned)`);
+  if (contrib('sentiment') && fs.sentiment !== 0) {
     place('Sentiment', fs.sentiment,
       `Positive news / social sentiment (score +${fs.sentiment})`,
       `Negative news / social sentiment (score ${fs.sentiment})`,
-      `Sentiment neutral (score ${fs.sentiment})`,
-    );
+      `Sentiment neutral (score ${fs.sentiment})`);
   }
-  if (fs.context !== 0) {
+  if (contrib('context') && fs.context !== 0) {
     place('Market Context', fs.context,
       `Market context supportive (score +${fs.context})`,
       `Market context unfavourable (score ${fs.context})`,
-      `Market context neutral (score ${fs.context})`,
-    );
+      `Market context neutral (score ${fs.context})`);
   }
 
-  // ADX is ALWAYS neutral — it measures strength, not direction.
+  // Directional Trend-Strength (DMI) — directional bucket with ADX context.
   if (d.adx > 0) {
-    push({
-      name: 'ADX',
-      score: null,
-      bucket: 'neutral',
-      detail: `ADX ${d.adx} — ${adxStrengthLabel(d.adx)} (strength only, no direction)`,
-    });
+    const strengthCtx = `+DI ${d.plusDI} vs −DI ${d.minusDI} · ADX ${d.adx} (${adxStrengthLabel(d.adx)})`;
+    if (d.directionalTrend > NEUTRAL_BAND) {
+      push({ name: 'Directional Trend (DMI)', score: d.directionalTrend, bucket: 'bullish',
+        detail: `+DI dominant with ADX ${d.adx} → directional bullish pressure. ${strengthCtx}` });
+    } else if (d.directionalTrend < -NEUTRAL_BAND) {
+      push({ name: 'Directional Trend (DMI)', score: d.directionalTrend, bucket: 'bearish',
+        detail: `−DI dominant with ADX ${d.adx} → directional bearish pressure. ${strengthCtx}` });
+    } else {
+      push({ name: 'Directional Trend (DMI)', score: d.directionalTrend, bucket: 'neutral',
+        detail: `No clear DMI direction (${strengthCtx}).` });
+    }
   }
 
   // Standalone RSI band — independent of the composite momentum score.
@@ -682,7 +824,7 @@ function assessDataQuality(args: {
     warnings.push('Relative volume near zero on a liquid asset — likely a data-feed gap, not actual low liquidity.');
   }
 
-  return { volumeReliable, warnings };
+  return { volumeReliable, warnings, gates: [] };
 }
 
 // =============================================================================

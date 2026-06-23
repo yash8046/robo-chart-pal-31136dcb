@@ -38,17 +38,30 @@ export interface FactorWeights {
   technical: number;
 }
 
-// Rebalanced weights — sentiment can no longer dominate.
-export const DEFAULT_WEIGHTS: FactorWeights = {
-  trend:          0.30,
-  momentum:       0.20,
-  volume:         0.15,
-  structure:      0.15,
-  multiTimeframe: 0.10,
-  sentiment:      0.05,
-  context:        0.05,
-  technical:      0,
+// Asset-class-specific weight tables (spec §3). Each must sum to 1.0.
+export const IN_EQUITY_WEIGHTS: FactorWeights = {
+  trend: 0.28, momentum: 0.18, volume: 0.12, structure: 0.14,
+  multiTimeframe: 0.08, sentiment: 0.04, context: 0.04, technical: 0,
+  // Note: directionalTrend (0.12) is tracked separately in EngineDiagnostics
+  // and applied as a parallel weighted contribution in the engine.
 };
+export const US_EQUITY_WEIGHTS: FactorWeights = {
+  trend: 0.30, momentum: 0.18, volume: 0.16, structure: 0.10,
+  multiTimeframe: 0.08, sentiment: 0.04, context: 0.02, technical: 0,
+};
+export const CRYPTO_WEIGHTS: FactorWeights = {
+  trend: 0.32, momentum: 0.22, volume: 0.14, structure: 0.12,
+  multiTimeframe: 0.06, sentiment: 0.02, context: 0.02, technical: 0,
+};
+/** Directional Trend-Strength (DMI) weight applied in parallel per asset class. */
+export const DIRECTIONAL_WEIGHTS = { IN: 0.12, US: 0.12, CRYPTO: 0.10 } as const;
+
+export function selectWeights(assetType: 'stock' | 'crypto', region: 'IN' | 'US'): FactorWeights {
+  if (assetType === 'crypto') return CRYPTO_WEIGHTS;
+  return region === 'US' ? US_EQUITY_WEIGHTS : IN_EQUITY_WEIGHTS;
+}
+
+export const DEFAULT_WEIGHTS: FactorWeights = IN_EQUITY_WEIGHTS;
 
 // Multi-timeframe weights as per spec (1m=1 ... 1M=20)
 export const TIMEFRAME_WEIGHTS: Record<string, number> = {
@@ -62,29 +75,31 @@ export const TIMEFRAME_WEIGHTS: Record<string, number> = {
 };
 
 export interface EngineDiagnostics {
-  trend: number;            // -100..+100
+  trend: number;
   momentum: number;
   volatilityRegime: 'low' | 'normal' | 'high' | 'extreme';
-  bbWidthPctile: number;    // 0..100
-  rvol: number;             // relative volume multiplier
-  obvSlope: number;         // normalized slope
+  bbWidthPctile: number;
+  rvol: number;
+  obvSlope: number;
   swingStructure: 'uptrend' | 'downtrend' | 'range' | 'transition';
-  mtfAlignment: number;     // -100..+100 weighted by TIMEFRAME_WEIGHTS
-  marketContextBias: number;// -100..+100
-  adx: number;              // raw ADX (0..100)
-  /** Penalties applied to confidence — itemized for explainability. */
+  mtfAlignment: number;
+  marketContextBias: number;
+  adx: number;
+  /** NEW (v3): DMI directional components — direction comes from sign(+DI − −DI). */
+  plusDI: number;
+  minusDI: number;
+  dmiGap: number;            // 0..100 (gap as % of (+DI + -DI))
+  directionalTrend: number;  // signed -100..+100 = dir × gap × adxMultiplier
+  /** NEW (v3): single-source regime label, derived ONLY from trend score. */
+  regime: 'trending up' | 'trending down' | 'ranging';
   penalties: Array<{ name: string; points: number }>;
   alignedTimeframes: number;
 }
 
 export interface ClassifiedFactor {
-  /** Short label, e.g. "Trend", "RSI", "ADX". */
   name: string;
-  /** Full description: e.g. "RSI 41 — mild bearish momentum, above oversold". */
   detail: string;
-  /** Signed score that drove the classification, or null when not numeric (e.g. ADX strength). */
   score: number | null;
-  /** Where this factor belongs. */
   bucket: 'bullish' | 'bearish' | 'neutral';
 }
 
@@ -94,34 +109,61 @@ export interface ClassifiedFactors {
   neutral: ClassifiedFactor[];
 }
 
+export interface DataQualityGate {
+  name: string;
+  triggered: boolean;
+  action: 'exclude' | 'halve' | 'annotate' | 'none';
+  excludes?: Array<keyof FactorScores>;
+}
+
 export interface DataQuality {
-  /** True when volume data passes sanity checks (non-zero on liquid assets, etc). */
   volumeReliable: boolean;
-  /** Free-form warnings shown to the user. */
   warnings: string[];
+  /** NEW (v3): explicit gate audit log. */
+  gates: DataQualityGate[];
+}
+
+export interface InvalidationBlock {
+  price: { level: number; side: 'above' | 'below'; text: string } | null;
+  indicator: { name: string; condition: string } | null;
+  disclaimer: string;
+}
+
+export interface MtfRow {
+  timeframe: string;
+  rawBias: number;
+  label: string;
+  aligned: number;
+  total: number;
+  stale: boolean;
 }
 
 export interface AnalysisOutput {
   marketStatus: MarketStatus;
   factorScores: FactorScores;
   weights: FactorWeights;
-  rawBias: number;          // weighted sum, -100..+100
-  finalConfidence: number;  // 0..95, calibrated + compressed + capped
+  /** NEW (v3): per-factor inclusion mask after data-quality gates. */
+  factorContributing: Record<keyof FactorScores, boolean>;
+  /** NEW (v3): weights after exclusion re-normalization (sums to 1). */
+  weightsNormalized: FactorWeights;
+  rawBias: number;
+  finalConfidence: number;
   bias: Bias;
   confidenceLevel: ConfidenceLevel;
   riskLevel: RiskLevel;
   diagnostics: EngineDiagnostics;
-  /** Deterministic factor classification — authoritative for UI lists. */
   classified: ClassifiedFactors;
-  /** Data-quality flags (volume sanity, etc). */
   dataQuality: DataQuality;
-  /** Deterministic prose summary derived from scores — used as fallback when LLM contradicts. */
+  /** NEW (v3): observational invalidation block. */
+  invalidation: InvalidationBlock;
+  /** NEW (v3): canonical MTF rows (label uses same threshold fn as headline). */
+  mtfTable: MtfRow[];
   deterministicCommentary: string;
   inputsHash: string;
   generatedAt: number;
-  // Filled by AI explanation layer (text-only). Never numeric.
   keyDrivers: string[];
   riskFactors: string[];
   commentary: string;
 }
+
 

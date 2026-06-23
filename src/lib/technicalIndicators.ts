@@ -207,6 +207,50 @@ export function calcADX(candles: OHLCV[], period = 14): number[] {
   return adx;
 }
 
+/** Full Directional Movement Index — returns +DI, -DI and ADX arrays (Wilder).
+ *  ADX is magnitude-only; direction comes from sign(+DI − -DI). */
+export function calcDMI(candles: OHLCV[], period = 14): { plusDI: number[]; minusDI: number[]; adx: number[] } {
+  const n = candles.length;
+  const empty = candles.map(() => NaN);
+  if (n < period + 1) return { plusDI: empty, minusDI: empty, adx: empty };
+
+  const plusDM: number[] = [0];
+  const minusDM: number[] = [0];
+  const tr: number[] = [candles[0].high - candles[0].low];
+  for (let i = 1; i < n; i++) {
+    const upMove = candles[i].high - candles[i - 1].high;
+    const downMove = candles[i - 1].low - candles[i].low;
+    plusDM.push(upMove > downMove && upMove > 0 ? upMove : 0);
+    minusDM.push(downMove > upMove && downMove > 0 ? downMove : 0);
+    tr.push(Math.max(
+      candles[i].high - candles[i].low,
+      Math.abs(candles[i].high - candles[i - 1].close),
+      Math.abs(candles[i].low - candles[i - 1].close),
+    ));
+  }
+  const smTR = wilderRMA(tr, period);
+  const smPDM = wilderRMA(plusDM, period);
+  const smMDM = wilderRMA(minusDM, period);
+  const plusDI = new Array(n).fill(NaN);
+  const minusDI = new Array(n).fill(NaN);
+  const dx = new Array(n).fill(NaN);
+  for (let i = 0; i < n; i++) {
+    if (isNaN(smTR[i]) || smTR[i] === 0) continue;
+    plusDI[i] = (smPDM[i] / smTR[i]) * 100;
+    minusDI[i] = (smMDM[i] / smTR[i]) * 100;
+    const sum = plusDI[i] + minusDI[i];
+    dx[i] = sum === 0 ? 0 : (Math.abs(plusDI[i] - minusDI[i]) / sum) * 100;
+  }
+  const adx = new Array(n).fill(NaN);
+  const firstValid = dx.findIndex(v => !isNaN(v));
+  if (firstValid !== -1) {
+    const dxValid = dx.slice(firstValid).map(v => isNaN(v) ? 0 : v);
+    const adxValid = wilderRMA(dxValid, period);
+    for (let i = 0; i < adxValid.length; i++) adx[firstValid + i] = adxValid[i];
+  }
+  return { plusDI, minusDI, adx };
+}
+
 // ============ VWAP (resets per trading session) ============
 
 /** Returns true when `tNowMs` and `tPrevMs` fall on different UTC calendar days.
