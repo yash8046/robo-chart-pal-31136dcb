@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useTransform } from 'framer-motion';
 import StockLogo from '@/components/StockLogo';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+export { formatActivePrice };
 
 interface MasterStock {
   symbol: string;
@@ -574,13 +575,19 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
                 <div className="font-mono text-[13px] font-bold text-foreground tracking-tight">
                   {formatPrice(item)}
                 </div>
-                <div
-                  className={`mt-0.5 inline-flex items-center justify-end gap-0.5 font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md ${
-                    positive ? 'text-gain bg-gain/10' : 'text-loss bg-loss/10'
-                  }`}
-                >
-                  {positive ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
-                  {positive ? '+' : ''}{item.changePercent.toFixed(2)}%
+                <div className="mt-0.5 flex items-center justify-end gap-1">
+                  <span
+                    className={`inline-flex items-center justify-end gap-0.5 font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md ${
+                      positive ? 'text-gain bg-gain/10' : 'text-loss bg-loss/10'
+                    }`}
+                  >
+                    {positive ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
+                    {positive ? '+' : ''}{item.changePercent.toFixed(2)}%
+                  </span>
+                </div>
+                <div className={`font-mono text-[10px] mt-0.5 ${positive ? 'text-gain/80' : 'text-loss/80'}`}>
+                  {positive ? '+' : '−'}{formatActivePrice(Math.abs(item.change), isUS ? 'USD' : 'INR')}
+                  <span className="text-muted-foreground/40 ml-1">1D</span>
                 </div>
               </>
             )}
