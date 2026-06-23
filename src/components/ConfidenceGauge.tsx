@@ -15,6 +15,13 @@ interface ConfidenceGaugeProps {
   /** Optional raw model confidence (0-1 or 0-100). When provided, this
    *  is the number shown to the user AND the value the arc fills to. */
   modelConfidence?: number;
+  /** NEW (v4): Direction label — e.g. "Strong Bullish", "Slightly Bearish".
+   *  Replaces the legacy chip when supplied. */
+  directionLabel?: string;
+  /** NEW (v4): Confidence band — "Very Low" | "Low" | "Moderate" | "High" | "Very High". */
+  confidenceLevel?: string;
+  /** NEW (v4): Suggested trading stance shown beneath the gauge. */
+  tradingStance?: string;
 }
 
 /**
