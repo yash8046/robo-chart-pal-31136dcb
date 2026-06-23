@@ -314,15 +314,21 @@ function compressUpper(c: number): number {
 }
 
 function confidenceLevelOf(c: number): ConfidenceLevel {
-  if (c >= 85) return 'Very High';
-  if (c >= 70) return 'High';
-  if (c >= 55) return 'Moderate';
-  return 'Low';
+  // Spec v4 bands — 5 tiers (0-20 Very Low, 20-40 Low, 40-60 Moderate, 60-80 High, 80+ Very High)
+  if (c >= 80) return 'Very High';
+  if (c >= 60) return 'High';
+  if (c >= 40) return 'Moderate';
+  if (c >= 20) return 'Low';
+  return 'Very Low';
 }
 
+// Confidence band → numeric ceiling (used by caps).
+const CONF_BAND_CEILING = { 'Very Low': 20, 'Low': 40, 'Moderate': 60, 'High': 80, 'Very High': 100 } as const;
+
 function biasOf(rawBias: number): Bias {
-  if (rawBias > 8) return 'BULLISH';
-  if (rawBias < -8) return 'BEARISH';
+  // Direction enum derived ONLY from rawBias (never from confidence). NEUTRAL when |raw| ≤ 5.
+  if (rawBias >  5) return 'BULLISH';
+  if (rawBias < -5) return 'BEARISH';
   return 'NEUTRAL';
 }
 
@@ -343,13 +349,42 @@ export interface RunDeterministicAnalysisInput {
   contextRaw?: number;
 }
 
-// ---------- Single-source label thresholds (spec §4) ----------
-function labelOf(rawBias: number): { bias: Bias; label: string } {
-  if (rawBias >  25) return { bias: 'BULLISH', label: 'Strongly Bullish' };
-  if (rawBias >   8) return { bias: 'BULLISH', label: 'Bullish' };
-  if (rawBias <  -25) return { bias: 'BEARISH', label: 'Strongly Bearish' };
-  if (rawBias <  -8) return { bias: 'BEARISH', label: 'Bearish' };
+// ---------- Direction label thresholds (spec v4) ----------
+// Direction is computed ONLY from raw bias; confidence is computed separately.
+//   raw >  +30 → Strong Bullish
+//   raw >  +15 → Bullish
+//   raw >  +5  → Slightly Bullish
+//   raw ∈ [-5,+5] → Neutral
+//   raw <  -5  → Slightly Bearish
+//   raw <  -15 → Bearish
+//   raw <  -30 → Strong Bearish
+function directionLabelOf(rawBias: number): { bias: Bias; label: DirectionLabel } {
+  if (rawBias >  30) return { bias: 'BULLISH', label: 'Strong Bullish' };
+  if (rawBias >  15) return { bias: 'BULLISH', label: 'Bullish' };
+  if (rawBias >   5) return { bias: 'BULLISH', label: 'Slightly Bullish' };
+  if (rawBias < -30) return { bias: 'BEARISH', label: 'Strong Bearish' };
+  if (rawBias < -15) return { bias: 'BEARISH', label: 'Bearish' };
+  if (rawBias <  -5) return { bias: 'BEARISH', label: 'Slightly Bearish' };
   return { bias: 'NEUTRAL', label: 'Neutral' };
+}
+
+// Back-compat: existing call sites use labelOf for per-TF row labels (uses same thresholds).
+function labelOf(rawBias: number): { bias: Bias; label: string } {
+  const d = directionLabelOf(rawBias);
+  return { bias: d.bias, label: d.label };
+}
+
+// Trading-stance heuristic. Direction + confidence band → stance string.
+function tradingStanceOf(label: DirectionLabel, level: ConfidenceLevel): string {
+  if (label === 'Neutral') return 'Range / No-Trade';
+  if (level === 'Very Low' || level === 'Low') return 'Wait for confirmation';
+  if (label === 'Slightly Bullish' || label === 'Slightly Bearish') {
+    return level === 'Very High' ? 'Cautious participation' : 'Wait for confirmation';
+  }
+  if ((label === 'Strong Bullish' || label === 'Strong Bearish') && (level === 'High' || level === 'Very High')) {
+    return 'Trend Following (High Conviction)';
+  }
+  return 'Trend Following';
 }
 
 // ---------- Directional Trend-Strength (DMI) — replaces standalone ADX factor ----------
