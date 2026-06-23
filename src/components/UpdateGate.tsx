@@ -83,6 +83,11 @@ export default function UpdateGate() {
   // NOTE: this guard must come AFTER all hook calls to keep hook order stable.
   if (PLATFORM === 'web') return null;
 
+  // Defensive: if the running build is already at/ahead of the latest release,
+  // never show any update UI — even if a stale `serverBlocked` flag or a
+  // cached `mandatory` severity slipped through from a previous run.
+  if (release && BUILD_NUMBER >= (release.build_number ?? 0)) return null;
+
   const isMandatory = serverBlocked || severity === 'mandatory';
   const latestBuild = release?.build_number ?? 0;
   const minBuild = release?.minimum_supported_build ?? 0;

@@ -66,24 +66,30 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 
   setFromRelease: (release, clientBuild) => {
     if (!release) {
-      set({ severity: 'none', release: null, lastCheckedAt: Date.now() });
+      set({ severity: 'none', release: null, serverBlocked: false, lastCheckedAt: Date.now() });
       return;
     }
+    // User is already on (or ahead of) the latest build → never block, even if
+    // force_update / mandatory was left on by the admin. Prevents an unbreakable
+    // loop on the very build that satisfies the mandatory release, and clears
+    // any stale `serverBlocked` flag from a prior 426 before the app updated.
+    const isCurrent = clientBuild >= release.build_number;
+
+    if (isCurrent) {
+      set({ severity: 'none', release, serverBlocked: false, lastCheckedAt: Date.now() });
+      return;
+    }
+
     const needsMandatory =
       clientBuild < release.minimum_supported_build ||
       (release.force_update && clientBuild < release.build_number) ||
       (release.update_type === 'mandatory' && clientBuild < release.build_number);
-    // User is already on (or ahead of) the latest build → never block, even if
-    // force_update was left on by the admin. Prevents an unbreakable loop on
-    // the very build that satisfies the mandatory release.
-    const isCurrent = clientBuild >= release.build_number;
 
-    let severity: UpdateSeverity = 'none';
-    if (needsMandatory && !isCurrent) severity = 'mandatory';
-    else if (!isCurrent) severity = release.update_type === 'recommended' ? 'recommended' : 'optional';
+    const severity: UpdateSeverity = needsMandatory
+      ? 'mandatory'
+      : release.update_type === 'recommended' ? 'recommended' : 'optional';
 
     set({ severity, release, lastCheckedAt: Date.now() });
-
   },
 
   markServerBlocked: (partial) => {
