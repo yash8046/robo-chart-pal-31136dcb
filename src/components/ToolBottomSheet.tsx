@@ -38,16 +38,17 @@ export default function ToolBottomSheet({
   const onTouchMove = useCallback((e: React.TouchEvent) => {
     if (dragStartY.current === null) return;
     const dy = e.touches[0].clientY - dragStartY.current;
-    if (dy < 0) return;
-    dragDelta.current = dy;
+    // Allow user to "pull back up" toward origin without dismissing
+    const clamped = Math.max(0, dy);
+    dragDelta.current = clamped;
     if (sheetRef.current) {
-      sheetRef.current.style.transform = `translateY(${dy}px)`;
-      sheetRef.current.style.opacity = String(Math.max(0.4, 1 - dy / 250));
+      sheetRef.current.style.transform = clamped > 0 ? `translateY(${clamped}px)` : '';
+      sheetRef.current.style.opacity = clamped > 0 ? String(Math.max(0.4, 1 - clamped / 250)) : '';
     }
   }, []);
 
   const onTouchEnd = useCallback(() => {
-    if (dragDelta.current > 80) {
+    if (dragDelta.current > 120) {
       onClose();
     } else if (sheetRef.current) {
       sheetRef.current.style.transform = '';
