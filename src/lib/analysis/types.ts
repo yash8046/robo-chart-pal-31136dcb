@@ -3,7 +3,9 @@
 // Confidence is always 0..100 (and hard-capped at 95).
 
 export type Bias = 'BULLISH' | 'BEARISH' | 'NEUTRAL';
-export type ConfidenceLevel = 'Very Low' | 'Low' | 'Moderate' | 'High' | 'Very High';
+/** Confidence band (spec v5) — 5 tiers mapped to practical trading conviction:
+ *  0-30 Weak · 30-50 Moderate · 50-70 Strong · 70-85 High Conviction · 85-100 Exceptional. */
+export type ConfidenceLevel = 'Weak' | 'Moderate' | 'Strong' | 'High Conviction' | 'Exceptional';
 /** Direction label — independent of confidence (spec v4). */
 export type DirectionLabel =
   | 'Strong Bullish' | 'Bullish' | 'Slightly Bullish'
