@@ -4,6 +4,8 @@ import metalGoldImg from '@/assets/metal-gold.jpg';
 import metalSilverImg from '@/assets/metal-silver.jpg';
 import metalPalladiumImg from '@/assets/metal-palladium.jpg';
 import metalPlatinumImg from '@/assets/metal-platinum.jpg';
+import nestleAsset from '@/assets/logo-nestle.png.asset.json';
+import asianPaintsAsset from '@/assets/logo-asianpaints.png.asset.json';
 import { US_DOMAIN_MAP } from '@/data/usStockUniverse';
 
 /**
@@ -986,27 +988,35 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
-  // ---- Asian Paints ----
+  // ---- Asian Paints (official brand logo) ----
   if (kind === 'asianpaint') {
     return (
-      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
-        <circle cx="32" cy="28" r="14" fill="#E31937" />
-        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="900" letterSpacing="-0.3">AP</text>
-        <text x="32" y="50" textAnchor="middle" dominantBaseline="middle" fill="#1A1A2E" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="600" letterSpacing="0.5">ASIAN PAINTS</text>
-      </svg>
+      <div className="h-full w-full rounded-[14px] bg-white flex items-center justify-center overflow-hidden">
+        <img
+          src={asianPaintsAsset.url}
+          alt="Asian Paints"
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="h-[88%] w-[88%] object-contain"
+        />
+      </div>
     );
   }
 
-  // ---- Nestle India ----
+  // ---- Nestlé India (official brand logo) ----
   if (kind === 'nestleind') {
     return (
-      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
-        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#0033A0" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="800" letterSpacing="-0.3">Nestlé</text>
-        <path d="M18 40c4-3 8-5 14-5s10 2 14 5" fill="none" stroke="#0033A0" strokeWidth="1.5" />
-        <circle cx="26" cy="44" r="1.5" fill="#0033A0" /><circle cx="32" cy="42" r="1.5" fill="#0033A0" /><circle cx="38" cy="44" r="1.5" fill="#0033A0" />
-      </svg>
+      <div className="h-full w-full rounded-[14px] bg-white flex items-center justify-center overflow-hidden">
+        <img
+          src={nestleAsset.url}
+          alt="Nestlé"
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="h-[88%] w-[88%] object-contain"
+        />
+      </div>
     );
   }
 
