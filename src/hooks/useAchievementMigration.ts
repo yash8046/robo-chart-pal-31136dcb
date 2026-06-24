@@ -39,6 +39,7 @@ export function useAchievementMigration({
   const { user } = useAuth();
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
+  const profitWatermark = useAchievementProfit();
   const syncingRef = useRef(false);
   const lastAttemptRef = useRef('');
 
