@@ -309,6 +309,7 @@ export default function TradingChart({
   }, [seriesApi]);
 
   // ─── Volume Profile ─────────────────────────────────────────────────────
+  const [vpOpen, setVpOpen] = useState(false);
   const vp = useVolumeProfile({
     symbol: selectedSymbol,
     timeframe: selectedTimeframe,
