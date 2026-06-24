@@ -261,6 +261,22 @@ export default function ForensicSymbolPicker({
               </button>
             </div>
 
+            {/* What this detects — info strip */}
+            <div className="mx-4 mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2.5">
+              <div className="flex items-start gap-2">
+                <Info className="w-3.5 h-3.5 text-amber-400 mt-[2px] shrink-0" />
+                <div className="text-[11px] leading-[1.45] text-muted-foreground">
+                  <span className="text-foreground font-semibold">What it scans for:</span>{' '}
+                  {market === 'CRYPTO' ? (
+                    <>tokenomics red flags, unlock cliffs, whale concentration, exchange inflows, audit gaps, bridge & validator risk, liquidity depth, and regulatory exposure.</>
+                  ) : (
+                    <>promoter pledging & governance issues, financial statement anomalies, debt & dilution risk, auditor / regulatory notices, customer concentration, and sentiment red flags.</>
+                  )}{' '}
+                  <span className="text-foreground/80">Observational only — never buy/sell calls.</span>
+                </div>
+              </div>
+            </div>
+
             {/* Tabs */}
             <div className="px-4 pt-3">
               <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/40 p-1">
