@@ -314,6 +314,7 @@ export default function BottomToolDock({
       case 'smart':      return !!smartActive;
       case 'smc':        return !!smcActive;
       case 'avwap':      return !!avwapActive;
+      case 'volprofile': return !!volProfileActive;
       case 'split':      return splitActive;
       case 'indicators': return indicatorsCount > 0;
       case 'alerts':     return alertsCount > 0;
