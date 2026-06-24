@@ -16,7 +16,7 @@ import type {
   ISeriesApi, ISeriesPrimitive, IChartApi, Time,
   IPrimitivePaneView, IPrimitivePaneRenderer, SeriesAttachedParameter,
 } from 'lightweight-charts';
-import type { VolumeProfileResult } from './volumeProfile';
+import type { VolumeProfileResult } from '../volumeProfile';
 
 export type VpSide = 'right' | 'left' | 'symmetric';
 
