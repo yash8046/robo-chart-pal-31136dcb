@@ -120,10 +120,13 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+      // Grant into the `bonus` bucket — free (starter) users have daily_credits
+      // forcibly zeroed by ensure_credit_balance, which would wipe ad rewards
+      // on the very next request. Bonus credits are uncapped and persist.
       const { data, error } = await admin.rpc("grant_credits", {
         _user_id: userId,
-        _type: "daily",
-        _bucket: "daily",
+        _type: "bonus",
+        _bucket: "bonus",
         _amount: addAmount,
         _source: "ad_reward",
         _reference_id: `ad:${today}:${crypto.randomUUID()}`,
