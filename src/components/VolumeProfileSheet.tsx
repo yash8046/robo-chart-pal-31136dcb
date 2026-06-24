@@ -1,7 +1,4 @@
 // Volume Profile bottom sheet — Type picker, Active list, Settings.
-//
-// MVP scope: Visible Range + Session (PR-5). Fixed / Auto-Anchored are
-// surfaced as disabled "Pro" rows here and wired in PR-7 / PR-8.
 
 import ToolBottomSheet from '@/components/ToolBottomSheet';
 import { Eye, Clock, Crosshair, Sparkles, X, Info } from 'lucide-react';
@@ -23,11 +20,11 @@ interface Props {
   onRemove: (id: string) => void;
 }
 
-const TYPE_META: Record<VolumeProfileType, { icon: any; title: string; sub: string; pro?: boolean }> = {
-  visible:       { icon: Eye,       title: 'Visible Range',    sub: 'Updates as you pan and zoom' },
-  session:       { icon: Clock,     title: 'Session',           sub: "Today's session (regular hours only)" },
-  fixed:         { icon: Crosshair, title: 'Fixed Range',       sub: 'Drag two handles to pick a range', pro: true },
-  auto_anchored: { icon: Sparkles,  title: 'Auto-Anchored',     sub: 'Anchored to last swing high / low', pro: true },
+const TYPE_META: Record<VolumeProfileType, { icon: any; title: string; sub: string }> = {
+  visible:       { icon: Eye,       title: 'Visible Range',  sub: 'Updates as you pan and zoom' },
+  session:       { icon: Clock,     title: 'Session',         sub: 'Regular trading hours only' },
+  fixed:         { icon: Crosshair, title: 'Fixed Range',     sub: 'Last ~60 bars by default' },
+  auto_anchored: { icon: Sparkles,  title: 'Auto-Anchored',   sub: 'Anchored to last swing low → now' },
 };
 
 const fmtPrice = (n: number) =>
@@ -59,7 +56,7 @@ export default function VolumeProfileSheet({
             {(Object.keys(TYPE_META) as VolumeProfileType[]).map((t) => {
               const meta = TYPE_META[t];
               const Icon = meta.icon;
-              const disabled = !canAdd || !!meta.pro;
+              const disabled = !canAdd;
               return (
                 <button
                   key={t}
@@ -70,7 +67,6 @@ export default function VolumeProfileSheet({
                   <div className="flex w-full items-center gap-1.5">
                     <Icon className="h-3.5 w-3.5 text-primary" />
                     <span className="text-xs font-semibold">{meta.title}</span>
-                    {meta.pro && <span className="ml-auto rounded bg-primary/15 px-1 py-0.5 text-[9px] font-bold text-primary">PRO</span>}
                   </div>
                   <span className="text-[10px] leading-snug text-muted-foreground">{meta.sub}</span>
                 </button>
@@ -241,9 +237,9 @@ export default function VolumeProfileSheet({
                 <span>Show VAH / VAL</span>
                 <Switch checked={selected.showVa} onCheckedChange={(v) => onUpdate(selected.id, { showVa: !!v })} />
               </label>
-              <label className="flex items-center justify-between text-xs opacity-60">
-                <span>Show HVN / LVN <span className="ml-1 rounded bg-primary/15 px-1 py-0.5 text-[9px] font-bold text-primary">PRO</span></span>
-                <Switch checked={selected.showHvnLvn} disabled onCheckedChange={(v) => onUpdate(selected.id, { showHvnLvn: !!v })} />
+              <label className="flex items-center justify-between text-xs">
+                <span>Show HVN / LVN</span>
+                <Switch checked={selected.showHvnLvn} onCheckedChange={(v) => onUpdate(selected.id, { showHvnLvn: !!v })} />
               </label>
             </div>
           </div>
