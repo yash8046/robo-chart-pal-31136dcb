@@ -1959,6 +1959,7 @@ export type Database = {
         Row: {
           account_country: string | null
           account_country_locked_at: string | null
+          achievement_profit_last_recalc: string | null
           age: number | null
           avatar_preset: string | null
           billing_country: string | null
@@ -1966,10 +1967,12 @@ export type Database = {
           contact_number: string | null
           country: string | null
           created_at: string
+          current_achievement_profit: number
           display_currency: string
           email: string | null
           full_name: string | null
           gender: string | null
+          highest_achievement_profit: number
           id: string
           last_ip_country: string | null
           notification_markets: string[]
@@ -1984,6 +1987,7 @@ export type Database = {
         Insert: {
           account_country?: string | null
           account_country_locked_at?: string | null
+          achievement_profit_last_recalc?: string | null
           age?: number | null
           avatar_preset?: string | null
           billing_country?: string | null
@@ -1991,10 +1995,12 @@ export type Database = {
           contact_number?: string | null
           country?: string | null
           created_at?: string
+          current_achievement_profit?: number
           display_currency?: string
           email?: string | null
           full_name?: string | null
           gender?: string | null
+          highest_achievement_profit?: number
           id: string
           last_ip_country?: string | null
           notification_markets?: string[]
@@ -2009,6 +2015,7 @@ export type Database = {
         Update: {
           account_country?: string | null
           account_country_locked_at?: string | null
+          achievement_profit_last_recalc?: string | null
           age?: number | null
           avatar_preset?: string | null
           billing_country?: string | null
@@ -2016,10 +2023,12 @@ export type Database = {
           contact_number?: string | null
           country?: string | null
           created_at?: string
+          current_achievement_profit?: number
           display_currency?: string
           email?: string | null
           full_name?: string | null
           gender?: string | null
+          highest_achievement_profit?: number
           id?: string
           last_ip_country?: string | null
           notification_markets?: string[]
@@ -2743,6 +2752,36 @@ export type Database = {
         }
         Relationships: []
       }
+      user_daily_missions_state: {
+        Row: {
+          completed_at: string | null
+          mission_date: string
+          mission_id: string
+          progress: number
+          target: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          mission_date: string
+          mission_id: string
+          progress?: number
+          target?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          mission_date?: string
+          mission_id?: string
+          progress?: number
+          target?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_entitlements: {
         Row: {
           created_at: string
@@ -3010,6 +3049,27 @@ export type Database = {
           subscription_cancel_at_cycle_end?: boolean
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      user_tracking_counters: {
+        Row: {
+          key: string
+          updated_at: string
+          user_id: string
+          value: number
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          user_id: string
+          value?: number
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          user_id?: string
+          value?: number
         }
         Relationships: []
       }
@@ -3309,6 +3369,10 @@ export type Database = {
       admin_credits_summary: { Args: never; Returns: Json }
       admin_delete_experiment: { Args: { _id: string }; Returns: undefined }
       admin_experiment_results: { Args: { _id: string }; Returns: Json }
+      admin_force_unlock_achievement: {
+        Args: { _achievement_id: string; _user_id: string }
+        Returns: undefined
+      }
       admin_grant_credits: {
         Args: { _amount: number; _reason?: string; _user_id: string }
         Returns: Json
@@ -3419,6 +3483,10 @@ export type Database = {
             Args: { _filter?: string; _include_test?: boolean; _limit?: number }
             Returns: Json
           }
+      admin_reset_achievement: {
+        Args: { _achievement_id: string; _user_id: string }
+        Returns: undefined
+      }
       admin_reset_portfolio: { Args: { _user_id: string }; Returns: Json }
       admin_resolve_abuse_report:
         | { Args: { _id: string; _notes?: string }; Returns: Json }
@@ -3855,6 +3923,19 @@ export type Database = {
           read_ct: number
         }[]
       }
+      recalc_achievement_profit: {
+        Args: {
+          _extra_realized?: number
+          _extra_unrealized?: number
+          _user_id: string
+        }
+        Returns: {
+          out_current: number
+          out_highest: number
+          out_last_recalc: string
+        }[]
+      }
+      recalc_achievement_profit_all: { Args: never; Returns: number }
       reconcile_credit_balances: { Args: { _limit?: number }; Returns: Json }
       record_abuse_event: {
         Args: {

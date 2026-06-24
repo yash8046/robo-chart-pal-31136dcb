@@ -64,8 +64,21 @@ export function useGamification() {
       setLoading(true);
       setTrackingVersion(0);
       setState({ xp: 0, level: 1, tag: 'Beginner', progress: 0, xpToNext: 50, xpInLevel: 0, unlockedAchievements: [] });
+      // Pull tracking counters down from cloud — survives reinstall / new device.
+      if (user?.id) {
+        import('@/lib/userLocalStorage').then(({ hydrateUserCountersFromCloud }) =>
+          hydrateUserCountersFromCloud(user.id).then(() => setTrackingVersion(v => v + 1))
+        );
+      }
     }
   }, [user?.id]);
+
+  // Bump trackingVersion when cloud hydration completes so memoized stats refresh.
+  useEffect(() => {
+    const onHydrated = () => setTrackingVersion(v => v + 1);
+    window.addEventListener('user-counters-hydrated', onHydrated);
+    return () => window.removeEventListener('user-counters-hydrated', onHydrated);
+  }, []);
 
   const { streak, streakXPEarned } = useStreak();
   const { missions, trackAction: trackMissionAction, refetch: refetchMissions } = useDailyMissions();

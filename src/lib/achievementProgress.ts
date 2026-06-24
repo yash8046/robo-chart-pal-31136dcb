@@ -8,7 +8,19 @@ import { getActiveCurrency, getCachedUsdToInrRate } from './exchangeRate';
 export interface AchievementStats {
   totalTrades: number;
   winningStreak: number;
-  totalProfit: number; // INR realized + unrealized trading P&L, excluding balance/deposits
+  /**
+   * Monotonic "high-water mark" of (realized + unrealized) P&L in INR.
+   * Achievement milestones (₹10k, ₹50k, ₹1L, ...) are evaluated against this
+   * field, NOT live profit, so progress never decreases when unrealized P&L
+   * fluctuates. Sourced from `profiles.highest_achievement_profit`.
+   */
+  totalProfit: number;
+  /**
+   * Latest live snapshot of realized + unrealized P&L. For UI display only —
+   * never compared against milestones. Sourced from
+   * `profiles.current_achievement_profit`.
+   */
+  currentProfit: number;
   usMarketTrades: number;
   cryptoTrades: number;
   marketsTraded: number; // distinct markets traded (IN / US / Crypto), 0–3

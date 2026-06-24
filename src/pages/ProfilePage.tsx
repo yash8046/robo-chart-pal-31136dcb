@@ -15,6 +15,7 @@ import { getUserCounter } from '@/lib/userLocalStorage';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import AchievementIcon from '@/components/AchievementIcon';
+import { useAchievementProfit } from '@/hooks/useAchievementProfit';
 
 import AvatarPicker from '@/components/AvatarPicker';
 import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection';
@@ -41,6 +42,7 @@ export default function ProfilePage() {
   const { data: sipTransactions = [] } = useSipTransactions();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
+  const profitWatermark = useAchievementProfit();
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const avatarPresetId = getCurrentAvatarPresetId(user);
@@ -71,7 +73,11 @@ export default function ProfilePage() {
       currentPrice: p.currentPrice,
       quantity: p.quantity,
     })));
-    const totalProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
+    const liveCurrentProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
+    // Milestone unlocks must be monotonic — use the high-water mark (seeded
+    // from `profiles.highest_achievement_profit`). Falls back to live if the
+    // watermark hasn't loaded yet.
+    const totalProfit = Math.max(profitWatermark.highest, liveCurrentProfit);
     const safeWatchlist = watchlist ?? [];
     const usSymbols = new Set(
       safeWatchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
@@ -97,6 +103,7 @@ export default function ProfilePage() {
       totalTrades: combinedTrades.length,
       winningStreak: computeWinStreak(combinedTrades),
       totalProfit,
+      currentProfit: liveCurrentProfit,
       usMarketTrades,
       cryptoTrades: cryptoTrades.length,
       marketsTraded,
@@ -124,7 +131,13 @@ export default function ProfilePage() {
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak, user, level, trackingVersion]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak, user, level, trackingVersion, profitWatermark.highest]);
+
+  // Sync live profit up to the server watermark whenever it grows.
+  useEffect(() => {
+    if (!user || !profitWatermark.loaded) return;
+    profitWatermark.syncFromLocal(stats.currentProfit ?? 0);
+  }, [user, profitWatermark, stats.currentProfit]);
 
   const categories = useMemo(() => {
     return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => {
