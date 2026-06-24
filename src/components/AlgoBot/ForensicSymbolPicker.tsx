@@ -118,33 +118,13 @@ const IN_LIST: { symbol: string; name: string }[] = [
 
 const US_LIST = US_STOCK_UNIVERSE.map((s) => ({ symbol: s.symbol, name: s.name }));
 
-const POPULAR_CRYPTO: { symbol: string; name: string }[] = [
-  { symbol: 'BTC', name: 'Bitcoin' }, { symbol: 'ETH', name: 'Ethereum' },
-  { symbol: 'SOL', name: 'Solana' }, { symbol: 'BNB', name: 'BNB' },
-  { symbol: 'XRP', name: 'Ripple' }, { symbol: 'ADA', name: 'Cardano' },
-  { symbol: 'DOGE', name: 'Dogecoin' }, { symbol: 'AVAX', name: 'Avalanche' },
-  { symbol: 'LINK', name: 'Chainlink' }, { symbol: 'DOT', name: 'Polkadot' },
-  { symbol: 'MATIC', name: 'Polygon' }, { symbol: 'TRX', name: 'TRON' },
-  { symbol: 'LTC', name: 'Litecoin' }, { symbol: 'TON', name: 'Toncoin' },
-  { symbol: 'ATOM', name: 'Cosmos' }, { symbol: 'NEAR', name: 'NEAR Protocol' },
-  { symbol: 'ARB', name: 'Arbitrum' }, { symbol: 'OP', name: 'Optimism' },
-  { symbol: 'SHIB', name: 'Shiba Inu' }, { symbol: 'APT', name: 'Aptos' },
-  { symbol: 'SUI', name: 'Sui' }, { symbol: 'SEI', name: 'Sei' },
-  { symbol: 'INJ', name: 'Injective' }, { symbol: 'TIA', name: 'Celestia' },
-  { symbol: 'PEPE', name: 'Pepe' }, { symbol: 'WIF', name: 'dogwifhat' },
-  { symbol: 'BONK', name: 'Bonk' }, { symbol: 'FLOKI', name: 'Floki' },
-  { symbol: 'UNI', name: 'Uniswap' }, { symbol: 'AAVE', name: 'Aave' },
-  { symbol: 'MKR', name: 'Maker' }, { symbol: 'LDO', name: 'Lido DAO' },
-  { symbol: 'ETC', name: 'Ethereum Classic' }, { symbol: 'BCH', name: 'Bitcoin Cash' },
-  { symbol: 'XLM', name: 'Stellar' }, { symbol: 'FIL', name: 'Filecoin' },
-  { symbol: 'HBAR', name: 'Hedera' }, { symbol: 'VET', name: 'VeChain' },
-  { symbol: 'ALGO', name: 'Algorand' }, { symbol: 'ICP', name: 'Internet Computer' },
-  { symbol: 'RNDR', name: 'Render' }, { symbol: 'IMX', name: 'Immutable' },
-  { symbol: 'GRT', name: 'The Graph' }, { symbol: 'FTM', name: 'Fantom' },
-  { symbol: 'SAND', name: 'The Sandbox' }, { symbol: 'MANA', name: 'Decentraland' },
-  { symbol: 'AXS', name: 'Axie Infinity' }, { symbol: 'GALA', name: 'Gala' },
-  { symbol: 'CRV', name: 'Curve DAO' }, { symbol: 'COMP', name: 'Compound' },
-];
+// Crypto universe — built from the same CRYPTO_PAIRS list the charts page uses,
+// so every supported pair (~100) is searchable here.
+const POPULAR_CRYPTO: { symbol: string; name: string }[] = CRYPTO_PAIRS.map((p) => ({
+  symbol: p.baseAsset,
+  name: p.label.replace('/USDT', ''),
+}));
+
 
 const COST = 3;
 
