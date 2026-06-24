@@ -15,6 +15,7 @@ import {
 } from '@/lib/volumeProfile';
 import type { OHLCV } from '@/lib/technicalIndicators';
 import { todayMarketSessionUtcSec } from '@/lib/chartTime';
+import { findLastSwingIndex } from '@/lib/anchoredVwap';
 
 const STORAGE_PREFIX = 'algo.vp.configs.v1.';
 const LRU_MAX = 8;
