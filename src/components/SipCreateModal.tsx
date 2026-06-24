@@ -256,15 +256,23 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     const strategy = assetType === 'stock'
       ? `market:${stockMarket}`
       : undefined;
+    // Recompute at submit time so a stale memo (e.g. modal opened before
+    // market open) never pushes a market-hours SIP to a later slot.
+    const freshExec = computeNextSipExecution({
+      sipDay,
+      assetType,
+      marketRegion: stockMarket,
+      userTimeZone: userTz,
+    });
     createSip.mutate({
       asset_type: assetType,
       symbol,
       sip_type: 'fixed',
       monthly_budget: numericAmountInr,
       risk_level: 'medium',
-      start_date: buildStartDate(),
-      next_run_at: nextExecDate.toISOString(),
-      next_target_date: nextExecution.targetYmd,
+      start_date: freshExec.targetYmd,
+      next_run_at: freshExec.runAt.toISOString(),
+      next_target_date: freshExec.targetYmd,
       original_sip_day: sipDay,
       strategy,
     }, {
