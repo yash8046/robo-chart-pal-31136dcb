@@ -13,10 +13,12 @@ import { template as sipConfirmation } from './sip-confirmation.tsx'
 import { template as sipExecution } from './sip-execution.tsx'
 import { template as sipFailure } from './sip-failure.tsx'
 import { template as welcome } from './welcome.tsx'
+import { template as adminAutoBanAlert } from './admin-auto-ban-alert.tsx'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'sip-confirmation': sipConfirmation,
   'sip-execution': sipExecution,
   'sip-failure': sipFailure,
   'welcome': welcome,
+  'admin-auto-ban-alert': adminAutoBanAlert,
 }
