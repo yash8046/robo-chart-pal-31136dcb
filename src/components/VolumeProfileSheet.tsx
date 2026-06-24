@@ -56,7 +56,7 @@ export default function VolumeProfileSheet({
             {(Object.keys(TYPE_META) as VolumeProfileType[]).map((t) => {
               const meta = TYPE_META[t];
               const Icon = meta.icon;
-              const disabled = !canAdd || !!meta.pro;
+              const disabled = !canAdd;
               return (
                 <button
                   key={t}
@@ -67,7 +67,6 @@ export default function VolumeProfileSheet({
                   <div className="flex w-full items-center gap-1.5">
                     <Icon className="h-3.5 w-3.5 text-primary" />
                     <span className="text-xs font-semibold">{meta.title}</span>
-                    {meta.pro && <span className="ml-auto rounded bg-primary/15 px-1 py-0.5 text-[9px] font-bold text-primary">PRO</span>}
                   </div>
                   <span className="text-[10px] leading-snug text-muted-foreground">{meta.sub}</span>
                 </button>
