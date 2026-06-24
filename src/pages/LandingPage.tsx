@@ -418,27 +418,31 @@ export default function LandingPage() {
             <div className="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-accent/30 blur-3xl" />
             <div className="relative">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Ready to think like an algorithm?
+                Get the AlgoInsight app
               </h2>
               <p className="mt-2 text-sm text-muted-foreground max-w-xl mx-auto">
-                Sign up in seconds and place your first simulated trade today.
+                The best experience is on the Android app. Sign up in seconds and place your first simulated trade today.
               </p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_hsl(var(--primary)/0.6)]"
-                >
-                  Create free account <ArrowRight className="w-4 h-4" />
-                </Link>
                 <a
                   href="https://play.google.com/store/apps/details?id=com.algo.insight"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-6 py-3 rounded-lg border border-border bg-card/60 backdrop-blur text-sm font-medium hover:bg-accent transition-colors"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity"
                 >
-                  Download Android app
+                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
+                    <path d="M3.6 1.7a1.5 1.5 0 0 0-.6 1.2v18.2c0 .5.2.9.6 1.2l10.5-10.3L3.6 1.7zm11.7 11.5 2.7 2.7-12.2 6.9 9.5-9.6zm5.1-3.3-3.2-1.8-2.9 2.9 2.9 2.9 3.2-1.8c1.1-.6 1.1-2.6 0-3.2zM5.1 1.1l12.2 6.9-2.7 2.7L5.1 1.1z" />
+                  </svg>
+                  Download on Play Store
                 </a>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg border border-border bg-card/60 backdrop-blur text-sm font-medium hover:bg-accent transition-colors"
+                >
+                  Use web app <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
+              <p className="mt-3 text-[11px] text-muted-foreground">iOS app coming soon</p>
             </div>
           </div>
         </section>
