@@ -131,7 +131,13 @@ export default function ProfilePage() {
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak, user, level, trackingVersion]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak, user, level, trackingVersion, profitWatermark.highest]);
+
+  // Sync live profit up to the server watermark whenever it grows.
+  useEffect(() => {
+    if (!user || !profitWatermark.loaded) return;
+    profitWatermark.syncFromLocal(stats.currentProfit ?? 0);
+  }, [user, profitWatermark, stats.currentProfit]);
 
   const categories = useMemo(() => {
     return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => {
