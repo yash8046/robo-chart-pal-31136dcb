@@ -1040,7 +1040,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     // point makes the drawing look like a chain of resize dots and is
     // useless for editing. Show only first/last anchors instead.
     const FREE_DRAW: DrawingMode[] = ['pen', 'brush', 'highlighter', 'polyline', 'path_tool'];
-    const anchorPoints = FREE_DRAW.includes(d.mode as DrawingMode) && d.points.length > 2
+    const anchorPoints = FREE_DRAW.includes(d.type as DrawingMode) && d.points.length > 2
       ? [d.points[0], d.points[d.points.length - 1]]
       : d.points;
     // Draw individual point anchors — use toPixelUnclamped so they stay on the line
