@@ -628,13 +628,14 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 label="Trades"
                 value={(() => {
                   if (!detail?.stats) return '—';
-                  const closed = Number(detail.stats.trades ?? 0);
+                  // Mirror app dedup: paper_trades with mode='sip' are the same event as sip_transactions,
+                  // so count only regular trades + sip transactions.
+                  const regular = Number(detail.stats.regular_trades ?? detail.stats.trades ?? 0);
                   const sip = Number(detail.stats.sip_transactions ?? 0);
-                  // Match the user-visible Profile menu count: closed trades + SIP transactions.
-                  return String(closed + sip);
+                  return String(regular + sip);
                 })()}
                 hint={detail?.stats
-                  ? `${detail.stats.trades ?? 0} closed · ${detail.stats.sip_transactions ?? 0} SIP · ${detail.stats.positions ?? 0} open · ${detail.stats.open_orders ?? 0} pending`
+                  ? `${detail.stats.regular_trades ?? detail.stats.trades ?? 0} regular · ${detail.stats.sip_transactions ?? 0} SIP · ${detail.stats.positions ?? 0} open · ${detail.stats.open_orders ?? 0} pending`
                   : undefined}
               />
               <Stat
