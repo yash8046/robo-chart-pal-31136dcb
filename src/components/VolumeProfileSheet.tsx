@@ -44,7 +44,7 @@ export default function VolumeProfileSheet({
   const canAdd = configs.length < 3;
 
   return (
-    <ToolBottomSheet open={open} onClose={onClose} title="Volume Profile" icon={BarChart2}>
+    <ToolBottomSheet open={open} onClose={onClose} title="Volume Profile">
       <div className="space-y-5 pb-6">
         {/* Approximation disclaimer */}
         <div className="flex items-start gap-2 rounded-md bg-muted/40 px-3 py-2 text-[11px] leading-snug text-muted-foreground">
