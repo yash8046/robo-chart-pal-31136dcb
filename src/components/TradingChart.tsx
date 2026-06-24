@@ -940,6 +940,16 @@ export default function TradingChart({
         region={marketRegion as 'IN' | 'US'}
       />
 
+      <VolumeProfileSheet
+        open={vpOpen}
+        onClose={() => setVpOpen(false)}
+        configs={vp.configs}
+        results={vp.results}
+        onAdd={vp.addConfig}
+        onUpdate={vp.updateConfig}
+        onRemove={vp.removeConfig}
+      />
+
 
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
