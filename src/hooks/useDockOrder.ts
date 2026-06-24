@@ -6,6 +6,7 @@ export type DockItemId =
   | 'smart'
   | 'smc'
   | 'avwap'
+  | 'volprofile'
   | 'split'
   | 'indicators'
   | 'alerts'
@@ -18,6 +19,7 @@ export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'smart',
   'smc',
   'avwap',
+  'volprofile',
   'candles',
   'split',
   'indicators',
@@ -28,9 +30,9 @@ export const DEFAULT_DOCK_ORDER: DockItemId[] = [
 ];
 export const DEFAULT_DOCK_HIDDEN: DockItemId[] = [];
 
-// v10 — adds AVWAP (Anchored VWAP) item next to SMC.
-const ORDER_KEY = 'chart-dock-order-v10';
-const HIDDEN_KEY = 'chart-dock-hidden-v10';
+// v11 — adds Volume Profile item next to AVWAP.
+const ORDER_KEY = 'chart-dock-order-v11';
+const HIDDEN_KEY = 'chart-dock-hidden-v11';
 
 function readOrder(): DockItemId[] {
   try {
