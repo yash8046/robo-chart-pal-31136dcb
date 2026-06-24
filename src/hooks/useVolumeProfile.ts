@@ -1,0 +1,189 @@
+// useVolumeProfile — state, persistence and synchronous (main-thread)
+// computation for Volume Profile. Web Worker offload arrives in PR-6.
+//
+// PR-3 scope: Visible Range only. Session / Fixed / Auto-Anchored land in
+// PR-5 / PR-7 / PR-8.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { IChartApi } from 'lightweight-charts';
+import {
+  calculateVolumeProfile,
+  DEFAULT_VP_CONFIG,
+  volumeProfileCacheKey,
+  type VolumeProfileConfig,
+  type VolumeProfileResult,
+} from '@/lib/volumeProfile';
+import type { OHLCV } from '@/lib/technicalIndicators';
+
+const STORAGE_PREFIX = 'algo.vp.configs.v1.';
+const LRU_MAX = 8;
+const VISIBLE_DEBOUNCE_MS = 120;
+
+export interface UseVolumeProfileArgs {
+  symbol: string;
+  timeframe: string;
+  candles: OHLCV[];
+  chart: IChartApi | null;
+}
+
+const storageKey = (symbol: string) => `${STORAGE_PREFIX}${symbol}`;
+
+function loadConfigs(symbol: string): VolumeProfileConfig[] {
+  if (!symbol) return [];
+  try {
+    const raw = localStorage.getItem(storageKey(symbol));
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
+function saveConfigs(symbol: string, configs: VolumeProfileConfig[]) {
+  if (!symbol) return;
+  try { localStorage.setItem(storageKey(symbol), JSON.stringify(configs)); } catch {}
+}
+
+export function useVolumeProfile({ symbol, timeframe, candles, chart }: UseVolumeProfileArgs) {
+  const [configs, setConfigs] = useState<VolumeProfileConfig[]>([]);
+  const [results, setResults] = useState<Record<string, VolumeProfileResult | null>>({});
+  const cacheRef = useRef<Map<string, VolumeProfileResult>>(new Map());
+  const visibleRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ─── Load / persist configs per symbol ───────────────────────────────────
+  useEffect(() => {
+    setConfigs(loadConfigs(symbol));
+  }, [symbol]);
+
+  useEffect(() => {
+    saveConfigs(symbol, configs);
+  }, [symbol, configs]);
+
+  // ─── Slice candles for a given config ────────────────────────────────────
+  const sliceForConfig = useCallback((cfg: VolumeProfileConfig): OHLCV[] => {
+    if (!candles || candles.length === 0) return [];
+    if (cfg.type === 'visible') {
+      const vr = visibleRangeRef.current;
+      if (!vr) return candles; // first render — use full set until range arrives
+      const fromSec = vr.from;
+      const toSec = vr.to;
+      // Binary-ish linear scan (typical N ≤ 5000, single pass is fine).
+      const out: OHLCV[] = [];
+      for (const c of candles) {
+        const t = Number((c as any).time);
+        if (t >= fromSec && t <= toSec) out.push(c);
+      }
+      return out;
+    }
+    if (cfg.type === 'fixed' || cfg.type === 'auto_anchored') {
+      const s = cfg.startTime ?? 0;
+      const e = cfg.endTime ?? Number.MAX_SAFE_INTEGER;
+      return candles.filter(c => {
+        const t = Number((c as any).time);
+        return t >= s && t <= e;
+      });
+    }
+    // Session — handled in PR-5; fall back to full range for now.
+    return candles;
+  }, [candles]);
+
+  // ─── Recompute (with LRU memoization) ────────────────────────────────────
+  const recompute = useCallback(() => {
+    if (configs.length === 0) {
+      setResults({});
+      return;
+    }
+    const next: Record<string, VolumeProfileResult | null> = {};
+    for (const cfg of configs) {
+      const subset = sliceForConfig(cfg);
+      if (subset.length === 0) { next[cfg.id] = null; continue; }
+      const key = volumeProfileCacheKey(symbol, timeframe, subset, cfg);
+      let res = cacheRef.current.get(key);
+      if (!res) {
+        res = calculateVolumeProfile(subset, cfg);
+        cacheRef.current.set(key, res);
+        if (cacheRef.current.size > LRU_MAX) {
+          const first = cacheRef.current.keys().next().value;
+          if (first) cacheRef.current.delete(first);
+        }
+      }
+      next[cfg.id] = res;
+    }
+    setResults(next);
+  }, [configs, sliceForConfig, symbol, timeframe]);
+
+  // Recompute when configs / candles change.
+  useEffect(() => {
+    recompute();
+  }, [recompute, candles]);
+
+  // ─── Subscribe to visible logical range (for type='visible') ─────────────
+  useEffect(() => {
+    if (!chart) return;
+    const hasVisible = configs.some(c => c.type === 'visible');
+    if (!hasVisible) return;
+
+    const ts = chart.timeScale();
+    const handler = () => {
+      const lr = ts.getVisibleLogicalRange();
+      if (!lr || !candles.length) return;
+      const lo = Math.max(0, Math.floor(lr.from));
+      const hi = Math.min(candles.length - 1, Math.ceil(lr.to));
+      const fromT = Number((candles[lo] as any).time);
+      const toT = Number((candles[hi] as any).time);
+      visibleRangeRef.current = { from: fromT, to: toT };
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => { recompute(); }, VISIBLE_DEBOUNCE_MS);
+    };
+    handler(); // seed
+    try { ts.subscribeVisibleLogicalRangeChange(handler); } catch {}
+    return () => {
+      try { ts.unsubscribeVisibleLogicalRangeChange(handler); } catch {}
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [chart, configs, candles, recompute]);
+
+  // ─── Mutators ────────────────────────────────────────────────────────────
+  const addConfig = useCallback((patch: Partial<VolumeProfileConfig> & { type: VolumeProfileConfig['type'] }) => {
+    const cfg: VolumeProfileConfig = {
+      ...DEFAULT_VP_CONFIG,
+      id: `vp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ...patch,
+    } as VolumeProfileConfig;
+    setConfigs(prev => [...prev, cfg]);
+    return cfg.id;
+  }, []);
+
+  const updateConfig = useCallback((id: string, patch: Partial<VolumeProfileConfig>) => {
+    setConfigs(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
+  }, []);
+
+  const removeConfig = useCallback((id: string) => {
+    setConfigs(prev => prev.filter(c => c.id !== id));
+    setResults(prev => {
+      const { [id]: _drop, ...rest } = prev;
+      return rest;
+    });
+  }, []);
+
+  const toggleVisibleRange = useCallback(() => {
+    const existing = configs.find(c => c.type === 'visible');
+    if (existing) removeConfig(existing.id);
+    else addConfig({ type: 'visible' });
+  }, [configs, addConfig, removeConfig]);
+
+  const activeProfiles = useMemo(() =>
+    configs.map(c => ({ config: c, result: results[c.id] ?? null })),
+    [configs, results],
+  );
+
+  return {
+    configs,
+    results,
+    activeProfiles,
+    addConfig,
+    updateConfig,
+    removeConfig,
+    toggleVisibleRange,
+  };
+}
