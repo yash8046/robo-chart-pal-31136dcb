@@ -229,11 +229,17 @@ export function useCreateSip() {
       } catch (e) {
         console.warn('SIP confirmation email failed:', e);
       }
-      toast.success('SIP created successfully', {
-        description: emailSent
-          ? 'Confirmation email sent to your inbox.'
-          : 'Your SIP is active and queued for execution.',
-      });
+      const ranSuccessfully = immediateRan && execData?.result === 'success';
+      toast.success(
+        ranSuccessfully ? 'SIP created · first buy executed' : 'SIP created successfully',
+        {
+          description: ranSuccessfully
+            ? `First allocation done for ${plan.symbol}.${emailSent ? ' Confirmation email sent.' : ''}`
+            : emailSent
+              ? 'Confirmation email sent to your inbox.'
+              : 'Your SIP is active and will run at the next market window.',
+        },
+      );
 
       return { plan: data, execution: execData };
     },
