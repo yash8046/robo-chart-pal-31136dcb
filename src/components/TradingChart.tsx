@@ -29,6 +29,7 @@ import { useAnchoredVwap } from '@/hooks/useAnchoredVwap';
 import { createAvwapStore, syncAnchoredVwap, clearAnchoredVwap } from '@/lib/anchoredVwapRenderer';
 import { useVolumeProfile } from '@/hooks/useVolumeProfile';
 import { VolumeProfilePrimitive } from '@/lib/chartPrimitives/volumeProfilePrimitive';
+import VolumeProfileSheet from '@/components/VolumeProfileSheet';
 import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
