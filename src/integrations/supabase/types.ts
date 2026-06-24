@@ -2649,6 +2649,7 @@ export type Database = {
       }
       user_bans: {
         Row: {
+          auth_lockout_at: string | null
           auto_banned: boolean
           ban_source: string
           banned_at: string
@@ -2659,6 +2660,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          auth_lockout_at?: string | null
           auto_banned?: boolean
           ban_source?: string
           banned_at?: string
@@ -2669,6 +2671,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          auth_lockout_at?: string | null
           auto_banned?: boolean
           ban_source?: string
           banned_at?: string
