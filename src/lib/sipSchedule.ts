@@ -91,7 +91,7 @@ function isWeekdayInZone(ts: number, zone: string): boolean {
   return wd !== 'Sat' && wd !== 'Sun';
 }
 
-function isMarketOpenNow(region: SipMarketRegion, now: Date): boolean {
+export function isMarketOpenNow(region: SipMarketRegion, now: Date = new Date()): boolean {
   const zone = MARKET_ZONE[region];
   const p = partsInZone(now.getTime(), zone);
   if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
