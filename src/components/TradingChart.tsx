@@ -315,6 +315,7 @@ export default function TradingChart({
     timeframe: selectedTimeframe,
     candles: rawCandlesRef.current,
     chart: chartApi,
+    region: marketRegion as 'IN' | 'US',
   });
   const vpPrimitiveRef = useRef<VolumeProfilePrimitive | null>(null);
   // Attach a single primitive to the main series; multi-profile rendering
