@@ -89,20 +89,20 @@ function buildSeries(range: RangeKey, currentValue: number, investedAmount: numb
 
 function StatCard({ label, value, change, icon: Icon, positive }: { label: string; value: string; change: string; icon: LucideIcon; positive?: boolean }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card/60 p-3.5 backdrop-blur-sm">
+    <div className="min-w-0 rounded-2xl border border-border/60 bg-card/60 p-3 backdrop-blur-sm">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p>
+        <p className="truncate text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p>
         <span className={cn(
-          'grid h-7 w-7 place-items-center rounded-xl',
+          'grid h-7 w-7 shrink-0 place-items-center rounded-xl',
           positive === false ? 'bg-loss/10' : positive ? 'bg-gain/10' : 'bg-primary/10',
         )}>
           <Icon className={cn('h-3.5 w-3.5', positive === false ? 'text-loss' : positive ? 'text-gain' : 'text-primary')} />
         </span>
       </div>
-      <p className="font-mono text-base font-black text-foreground">{value}</p>
+      <p className="truncate font-mono text-[13px] leading-tight font-black text-foreground" title={value}>{value}</p>
       <p className={cn('mt-1 flex items-center gap-1 text-[10px] font-black', positive === false ? 'text-loss' : positive ? 'text-gain' : 'text-primary')}>
-        {positive === false ? <ArrowDownRight className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}
-        {change}
+        {positive === false ? <ArrowDownRight className="h-3 w-3 shrink-0" /> : <ArrowUpRight className="h-3 w-3 shrink-0" />}
+        <span className="truncate">{change}</span>
       </p>
     </div>
   );
