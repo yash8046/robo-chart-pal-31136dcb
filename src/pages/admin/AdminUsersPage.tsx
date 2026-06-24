@@ -15,6 +15,7 @@ import {
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
+import { AchievementProfitAdminSection, BulkRecalcAchievementsButton } from '@/components/admin/AchievementProfitAdminSection';
 
 const ASSIGNABLE_ROLES: { key: AppRole; label: string; description: string }[] = [
   { key: 'super_admin', label: 'Super Admin', description: 'Full access incl. role management' },
