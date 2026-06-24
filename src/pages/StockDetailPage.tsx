@@ -329,7 +329,13 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       try {
         const resp = await fetchYahooFinanceData(yahooSymbol, 'SD_1D', false, marketRegion, true);
         if (cancelled || !resp.regularMarketPrice) return;
-        const price = resp.regularMarketPrice;
+        // Chart data is canonical INR (US stocks are pre-converted by parent fetchData).
+        // Yahoo's live regularMarketPrice for US tickers is raw USD — convert it to
+        // INR so the live tick lives on the same scale as historical bars and the
+        // INR price axis. Without this, the open bar drops to ~$197 on a ₹16k axis
+        // and the user sees ₹197.03 above ₹4,000.00 grid lines.
+        const liveFx = getCachedUsdToInrRate() || fxRate;
+        const price = marketRegion === 'US' ? resp.regularMarketPrice * liveFx : resp.regularMarketPrice;
         const series = liveSeriesRef.current;
         const bars = liveBarsRef.current;
         if (!series || !bars.length) return;
