@@ -343,6 +343,16 @@ export default function TradingChart({
     }
   }, [vp.activeProfiles]);
 
+  // Dev hook — lets PR-4 UI (or console) toggle Visible Range VP before the
+  // toolbar button ships. Removed once VolumeProfileSheet is wired.
+  useEffect(() => {
+    (window as any).__algoVP = {
+      toggleVisible: vp.toggleVisibleRange,
+      configs: vp.configs,
+      results: vp.results,
+    };
+  }, [vp.toggleVisibleRange, vp.configs, vp.results]);
+
   const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
   const applyTemplate = useCallback((id: string) => {
     const tpl = templates.find(t => t.id === id);
