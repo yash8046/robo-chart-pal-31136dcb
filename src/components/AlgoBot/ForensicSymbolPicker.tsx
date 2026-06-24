@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, ShieldAlert, Search, Coins } from 'lucide-react';
+import { X, ShieldAlert, Search, Coins, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
-import { US_STOCK_SET } from '@/data/usStockUniverse';
+import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 
 export type ForensicMarket = 'IN' | 'US' | 'CRYPTO';
 
@@ -16,36 +15,133 @@ export interface ForensicPick {
 }
 
 const TABS: { id: ForensicMarket; label: string; example: string }[] = [
-  { id: 'IN', label: 'India', example: 'RELIANCE, TCS, INFY' },
-  { id: 'US', label: 'US', example: 'AAPL, MSFT, NVDA' },
-  { id: 'CRYPTO', label: 'Crypto', example: 'BTC, ETH, SOL' },
+  { id: 'IN', label: 'India', example: 'RELIANCE, TCS, INFY…' },
+  { id: 'US', label: 'US', example: 'AAPL, MSFT, NVDA…' },
+  { id: 'CRYPTO', label: 'Crypto', example: 'BTC, ETH, SOL…' },
 ];
+
+// ── Comprehensive NIFTY 200-style Indian universe (NSE) ────────────────
+const IN_LIST: { symbol: string; name: string }[] = [
+  // Banks & Financials
+  { symbol: 'HDFCBANK', name: 'HDFC Bank' }, { symbol: 'ICICIBANK', name: 'ICICI Bank' },
+  { symbol: 'SBIN', name: 'State Bank of India' }, { symbol: 'AXISBANK', name: 'Axis Bank' },
+  { symbol: 'KOTAKBANK', name: 'Kotak Mahindra Bank' }, { symbol: 'INDUSINDBK', name: 'IndusInd Bank' },
+  { symbol: 'BANKBARODA', name: 'Bank of Baroda' }, { symbol: 'PNB', name: 'Punjab National Bank' },
+  { symbol: 'CANBK', name: 'Canara Bank' }, { symbol: 'IDFCFIRSTB', name: 'IDFC First Bank' },
+  { symbol: 'FEDERALBNK', name: 'Federal Bank' }, { symbol: 'AUBANK', name: 'AU Small Finance Bank' },
+  { symbol: 'BAJFINANCE', name: 'Bajaj Finance' }, { symbol: 'BAJAJFINSV', name: 'Bajaj Finserv' },
+  { symbol: 'HDFCLIFE', name: 'HDFC Life Insurance' }, { symbol: 'SBILIFE', name: 'SBI Life Insurance' },
+  { symbol: 'ICICIPRULI', name: 'ICICI Prudential Life' }, { symbol: 'ICICIGI', name: 'ICICI Lombard' },
+  { symbol: 'LICI', name: 'Life Insurance Corp' }, { symbol: 'CHOLAFIN', name: 'Cholamandalam Fin' },
+  { symbol: 'SHRIRAMFIN', name: 'Shriram Finance' }, { symbol: 'MUTHOOTFIN', name: 'Muthoot Finance' },
+  { symbol: 'PFC', name: 'Power Finance Corp' }, { symbol: 'RECLTD', name: 'REC Ltd' },
+  { symbol: 'HDFCAMC', name: 'HDFC AMC' },
+  // IT
+  { symbol: 'TCS', name: 'Tata Consultancy Services' }, { symbol: 'INFY', name: 'Infosys' },
+  { symbol: 'WIPRO', name: 'Wipro' }, { symbol: 'HCLTECH', name: 'HCL Technologies' },
+  { symbol: 'TECHM', name: 'Tech Mahindra' }, { symbol: 'LTIM', name: 'LTIMindtree' },
+  { symbol: 'PERSISTENT', name: 'Persistent Systems' }, { symbol: 'MPHASIS', name: 'Mphasis' },
+  { symbol: 'COFORGE', name: 'Coforge' }, { symbol: 'OFSS', name: 'Oracle Financial Services' },
+  // Energy & Oil
+  { symbol: 'RELIANCE', name: 'Reliance Industries' }, { symbol: 'ONGC', name: 'Oil & Natural Gas Corp' },
+  { symbol: 'IOC', name: 'Indian Oil Corp' }, { symbol: 'BPCL', name: 'Bharat Petroleum' },
+  { symbol: 'HINDPETRO', name: 'Hindustan Petroleum' }, { symbol: 'GAIL', name: 'GAIL India' },
+  { symbol: 'COALINDIA', name: 'Coal India' }, { symbol: 'NTPC', name: 'NTPC' },
+  { symbol: 'POWERGRID', name: 'Power Grid Corp' }, { symbol: 'ADANIPOWER', name: 'Adani Power' },
+  { symbol: 'TATAPOWER', name: 'Tata Power' }, { symbol: 'JSWENERGY', name: 'JSW Energy' },
+  { symbol: 'ADANIGREEN', name: 'Adani Green Energy' }, { symbol: 'NHPC', name: 'NHPC' },
+  { symbol: 'SJVN', name: 'SJVN' }, { symbol: 'IGL', name: 'Indraprastha Gas' },
+  { symbol: 'PETRONET', name: 'Petronet LNG' },
+  // Auto
+  { symbol: 'MARUTI', name: 'Maruti Suzuki' }, { symbol: 'TATAMOTORS', name: 'Tata Motors' },
+  { symbol: 'M&M', name: 'Mahindra & Mahindra' }, { symbol: 'BAJAJ-AUTO', name: 'Bajaj Auto' },
+  { symbol: 'HEROMOTOCO', name: 'Hero MotoCorp' }, { symbol: 'EICHERMOT', name: 'Eicher Motors' },
+  { symbol: 'TVSMOTOR', name: 'TVS Motor' }, { symbol: 'ASHOKLEY', name: 'Ashok Leyland' },
+  { symbol: 'BOSCHLTD', name: 'Bosch' }, { symbol: 'MOTHERSON', name: 'Samvardhana Motherson' },
+  { symbol: 'BALKRISIND', name: 'Balkrishna Industries' }, { symbol: 'MRF', name: 'MRF' },
+  // Pharma & Healthcare
+  { symbol: 'SUNPHARMA', name: 'Sun Pharma' }, { symbol: 'DRREDDY', name: 'Dr Reddy\'s Labs' },
+  { symbol: 'CIPLA', name: 'Cipla' }, { symbol: 'DIVISLAB', name: 'Divi\'s Laboratories' },
+  { symbol: 'LUPIN', name: 'Lupin' }, { symbol: 'AUROPHARMA', name: 'Aurobindo Pharma' },
+  { symbol: 'TORNTPHARM', name: 'Torrent Pharma' }, { symbol: 'ZYDUSLIFE', name: 'Zydus Lifesciences' },
+  { symbol: 'BIOCON', name: 'Biocon' }, { symbol: 'ALKEM', name: 'Alkem Laboratories' },
+  { symbol: 'APOLLOHOSP', name: 'Apollo Hospitals' }, { symbol: 'MAXHEALTH', name: 'Max Healthcare' },
+  { symbol: 'FORTIS', name: 'Fortis Healthcare' },
+  // FMCG & Consumer
+  { symbol: 'HINDUNILVR', name: 'Hindustan Unilever' }, { symbol: 'ITC', name: 'ITC' },
+  { symbol: 'NESTLEIND', name: 'Nestle India' }, { symbol: 'BRITANNIA', name: 'Britannia Industries' },
+  { symbol: 'DABUR', name: 'Dabur' }, { symbol: 'MARICO', name: 'Marico' },
+  { symbol: 'GODREJCP', name: 'Godrej Consumer' }, { symbol: 'COLPAL', name: 'Colgate-Palmolive' },
+  { symbol: 'TATACONSUM', name: 'Tata Consumer Products' }, { symbol: 'UBL', name: 'United Breweries' },
+  { symbol: 'VBL', name: 'Varun Beverages' }, { symbol: 'PGHH', name: 'P&G Hygiene' },
+  { symbol: 'TITAN', name: 'Titan Company' }, { symbol: 'KALYANKJIL', name: 'Kalyan Jewellers' },
+  { symbol: 'TRENT', name: 'Trent' }, { symbol: 'ABFRL', name: 'Aditya Birla Fashion' },
+  { symbol: 'PAGEIND', name: 'Page Industries' }, { symbol: 'DMART', name: 'Avenue Supermarts' },
+  { symbol: 'JUBLFOOD', name: 'Jubilant FoodWorks' }, { symbol: 'ZOMATO', name: 'Zomato' },
+  { symbol: 'NYKAA', name: 'FSN E-Commerce (Nykaa)' }, { symbol: 'PAYTM', name: 'One 97 (Paytm)' },
+  // Metals & Mining
+  { symbol: 'TATASTEEL', name: 'Tata Steel' }, { symbol: 'JSWSTEEL', name: 'JSW Steel' },
+  { symbol: 'HINDALCO', name: 'Hindalco' }, { symbol: 'VEDL', name: 'Vedanta' },
+  { symbol: 'JINDALSTEL', name: 'Jindal Steel' }, { symbol: 'SAIL', name: 'Steel Authority of India' },
+  { symbol: 'NATIONALUM', name: 'National Aluminium' }, { symbol: 'NMDC', name: 'NMDC' },
+  { symbol: 'HINDZINC', name: 'Hindustan Zinc' }, { symbol: 'APLAPOLLO', name: 'APL Apollo Tubes' },
+  // Cement & Construction
+  { symbol: 'ULTRACEMCO', name: 'UltraTech Cement' }, { symbol: 'GRASIM', name: 'Grasim Industries' },
+  { symbol: 'AMBUJACEM', name: 'Ambuja Cements' }, { symbol: 'ACC', name: 'ACC' },
+  { symbol: 'SHREECEM', name: 'Shree Cement' }, { symbol: 'DALBHARAT', name: 'Dalmia Bharat' },
+  { symbol: 'LT', name: 'Larsen & Toubro' }, { symbol: 'LTTS', name: 'L&T Technology Services' },
+  { symbol: 'SIEMENS', name: 'Siemens' }, { symbol: 'ABB', name: 'ABB India' },
+  { symbol: 'BHEL', name: 'BHEL' }, { symbol: 'CUMMINSIND', name: 'Cummins India' },
+  { symbol: 'HAVELLS', name: 'Havells India' }, { symbol: 'POLYCAB', name: 'Polycab India' },
+  // Telecom & Media
+  { symbol: 'BHARTIARTL', name: 'Bharti Airtel' }, { symbol: 'IDEA', name: 'Vodafone Idea' },
+  { symbol: 'INDUSTOWER', name: 'Indus Towers' }, { symbol: 'ZEEL', name: 'Zee Entertainment' },
+  // Realty & Infra
+  { symbol: 'DLF', name: 'DLF' }, { symbol: 'GODREJPROP', name: 'Godrej Properties' },
+  { symbol: 'OBEROIRLTY', name: 'Oberoi Realty' }, { symbol: 'PRESTIGE', name: 'Prestige Estates' },
+  { symbol: 'LODHA', name: 'Macrotech Developers' }, { symbol: 'IRCTC', name: 'IRCTC' },
+  { symbol: 'IRFC', name: 'Indian Railway Finance Corp' }, { symbol: 'RVNL', name: 'Rail Vikas Nigam' },
+  { symbol: 'CONCOR', name: 'Container Corp' }, { symbol: 'ADANIPORTS', name: 'Adani Ports' },
+  { symbol: 'ADANIENT', name: 'Adani Enterprises' }, { symbol: 'GMRINFRA', name: 'GMR Airports' },
+  // Chemicals & Others
+  { symbol: 'PIDILITIND', name: 'Pidilite Industries' }, { symbol: 'SRF', name: 'SRF' },
+  { symbol: 'UPL', name: 'UPL' }, { symbol: 'PIIND', name: 'PI Industries' },
+  { symbol: 'AARTIIND', name: 'Aarti Industries' }, { symbol: 'DEEPAKNTR', name: 'Deepak Nitrite' },
+  { symbol: 'ASIANPAINT', name: 'Asian Paints' }, { symbol: 'BERGEPAINT', name: 'Berger Paints' },
+  { symbol: 'KANSAINER', name: 'Kansai Nerolac' }, { symbol: 'BEL', name: 'Bharat Electronics' },
+  { symbol: 'HAL', name: 'Hindustan Aeronautics' }, { symbol: 'MAZDOCK', name: 'Mazagon Dock' },
+  { symbol: 'COCHINSHIP', name: 'Cochin Shipyard' },
+];
+
+const US_LIST = US_STOCK_UNIVERSE.map((s) => ({ symbol: s.symbol, name: s.name }));
 
 const POPULAR_CRYPTO: { symbol: string; name: string }[] = [
-  { symbol: 'BTC', name: 'Bitcoin' },
-  { symbol: 'ETH', name: 'Ethereum' },
-  { symbol: 'SOL', name: 'Solana' },
-  { symbol: 'BNB', name: 'BNB' },
-  { symbol: 'XRP', name: 'Ripple' },
-  { symbol: 'ADA', name: 'Cardano' },
-  { symbol: 'DOGE', name: 'Dogecoin' },
-  { symbol: 'AVAX', name: 'Avalanche' },
-  { symbol: 'LINK', name: 'Chainlink' },
-  { symbol: 'DOT', name: 'Polkadot' },
-  { symbol: 'MATIC', name: 'Polygon' },
-  { symbol: 'TRX', name: 'TRON' },
-  { symbol: 'LTC', name: 'Litecoin' },
-  { symbol: 'TON', name: 'Toncoin' },
-  { symbol: 'ATOM', name: 'Cosmos' },
-  { symbol: 'NEAR', name: 'NEAR Protocol' },
-  { symbol: 'ARB', name: 'Arbitrum' },
-  { symbol: 'OP', name: 'Optimism' },
-  { symbol: 'SHIB', name: 'Shiba Inu' },
-  { symbol: 'APT', name: 'Aptos' },
+  { symbol: 'BTC', name: 'Bitcoin' }, { symbol: 'ETH', name: 'Ethereum' },
+  { symbol: 'SOL', name: 'Solana' }, { symbol: 'BNB', name: 'BNB' },
+  { symbol: 'XRP', name: 'Ripple' }, { symbol: 'ADA', name: 'Cardano' },
+  { symbol: 'DOGE', name: 'Dogecoin' }, { symbol: 'AVAX', name: 'Avalanche' },
+  { symbol: 'LINK', name: 'Chainlink' }, { symbol: 'DOT', name: 'Polkadot' },
+  { symbol: 'MATIC', name: 'Polygon' }, { symbol: 'TRX', name: 'TRON' },
+  { symbol: 'LTC', name: 'Litecoin' }, { symbol: 'TON', name: 'Toncoin' },
+  { symbol: 'ATOM', name: 'Cosmos' }, { symbol: 'NEAR', name: 'NEAR Protocol' },
+  { symbol: 'ARB', name: 'Arbitrum' }, { symbol: 'OP', name: 'Optimism' },
+  { symbol: 'SHIB', name: 'Shiba Inu' }, { symbol: 'APT', name: 'Aptos' },
+  { symbol: 'SUI', name: 'Sui' }, { symbol: 'SEI', name: 'Sei' },
+  { symbol: 'INJ', name: 'Injective' }, { symbol: 'TIA', name: 'Celestia' },
+  { symbol: 'PEPE', name: 'Pepe' }, { symbol: 'WIF', name: 'dogwifhat' },
+  { symbol: 'BONK', name: 'Bonk' }, { symbol: 'FLOKI', name: 'Floki' },
+  { symbol: 'UNI', name: 'Uniswap' }, { symbol: 'AAVE', name: 'Aave' },
+  { symbol: 'MKR', name: 'Maker' }, { symbol: 'LDO', name: 'Lido DAO' },
+  { symbol: 'ETC', name: 'Ethereum Classic' }, { symbol: 'BCH', name: 'Bitcoin Cash' },
+  { symbol: 'XLM', name: 'Stellar' }, { symbol: 'FIL', name: 'Filecoin' },
+  { symbol: 'HBAR', name: 'Hedera' }, { symbol: 'VET', name: 'VeChain' },
+  { symbol: 'ALGO', name: 'Algorand' }, { symbol: 'ICP', name: 'Internet Computer' },
+  { symbol: 'RNDR', name: 'Render' }, { symbol: 'IMX', name: 'Immutable' },
+  { symbol: 'GRT', name: 'The Graph' }, { symbol: 'FTM', name: 'Fantom' },
+  { symbol: 'SAND', name: 'The Sandbox' }, { symbol: 'MANA', name: 'Decentraland' },
+  { symbol: 'AXS', name: 'Axie Infinity' }, { symbol: 'GALA', name: 'Gala' },
+  { symbol: 'CRV', name: 'Curve DAO' }, { symbol: 'COMP', name: 'Compound' },
 ];
-
-const IN_LIST = STOCK_CANDIDATES.filter((s) => !US_STOCK_SET.has(s.symbol));
-const US_LIST = STOCK_CANDIDATES.filter((s) => US_STOCK_SET.has(s.symbol));
 
 const COST = 3;
 
