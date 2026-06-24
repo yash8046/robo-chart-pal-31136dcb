@@ -90,10 +90,17 @@ export function useAchievementMigration({
       quantity: p.quantity,
     })));
 
+    const liveCurrentProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
+    // totalProfit drives milestone unlocks → use the monotonic watermark so it
+    // never decreases when unrealized P&L dips. Fall back to live if the
+    // server-side value hasn't loaded yet.
+    const watermarkProfit = Math.max(profitWatermark.highest, liveCurrentProfit);
+
     return {
       totalTrades: combinedTrades.length,
       winningStreak: computeMaxWinStreak(combinedTrades),
-      totalProfit: stockProfit.totalProfit + cryptoProfit.totalProfit,
+      totalProfit: watermarkProfit,
+      currentProfit: liveCurrentProfit,
       usMarketTrades: usMarketTradesCount,
       cryptoTrades: cryptoTradesCount,
       marketsTraded,
@@ -121,7 +128,14 @@ export function useAchievementMigration({
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user, level, trackingVersion]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user, level, trackingVersion, profitWatermark.highest]);
+
+  // Push live profit up to the server watermark when it exceeds it.
+  // Throttled inside the hook to once every 30s.
+  useEffect(() => {
+    if (!user || !profitWatermark.loaded) return;
+    profitWatermark.syncFromLocal(stats.currentProfit ?? 0);
+  }, [user, profitWatermark, stats.currentProfit]);
 
   useEffect(() => {
     if (!user || loading || syncingRef.current) return;
