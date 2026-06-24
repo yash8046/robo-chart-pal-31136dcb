@@ -140,6 +140,8 @@ export default function ForensicSymbolPicker({
   const [market, setMarket] = useState<ForensicMarket>('IN');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<{ symbol: string; name: string } | null>(null);
+  const [dbIn, setDbIn] = useState<{ symbol: string; name: string }[]>([]);
+  const [dbUs, setDbUs] = useState<{ symbol: string; name: string }[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -151,6 +153,34 @@ export default function ForensicSymbolPicker({
     }
   }, [open]);
 
+  // Lazy-load the full master stock universe (NSE + US) from the same
+  // watchlist_stocks table the charts page uses, so every supported stock
+  // becomes searchable here too.
+  useEffect(() => {
+    if (!open || (dbIn.length && dbUs.length)) return;
+    let cancelled = false;
+    supabase
+      .from('watchlist_stocks')
+      .select('symbol, name, yahoo_symbol')
+      .eq('is_active', true)
+      .eq('stock_type', 'stock')
+      .order('symbol')
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const ins: { symbol: string; name: string }[] = [];
+        const uss: { symbol: string; name: string }[] = [];
+        for (const row of data) {
+          const ys = (row.yahoo_symbol || '').toUpperCase();
+          const item = { symbol: row.symbol, name: row.name || row.symbol };
+          if (ys.endsWith('.NS') || ys.endsWith('.BO') || ys.startsWith('^')) ins.push(item);
+          else uss.push(item);
+        }
+        setDbIn(ins);
+        setDbUs(uss);
+      });
+    return () => { cancelled = true; };
+  }, [open, dbIn.length, dbUs.length]);
+
   // Reset selection if user switches tabs
   useEffect(() => {
     setSelected(null);
@@ -159,14 +189,29 @@ export default function ForensicSymbolPicker({
 
   const results = useMemo(() => {
     const q = query.trim().toUpperCase();
+    // Merge DB-sourced lists with hard-coded fallbacks; dedupe by symbol.
+    const merge = (a: { symbol: string; name: string }[], b: { symbol: string; name: string }[]) => {
+      const seen = new Set<string>();
+      const out: { symbol: string; name: string }[] = [];
+      for (const it of [...a, ...b]) {
+        const k = it.symbol.toUpperCase();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(it);
+      }
+      return out;
+    };
     const source: { symbol: string; name: string }[] =
-      market === 'IN' ? IN_LIST : market === 'US' ? US_LIST : POPULAR_CRYPTO;
-    if (!q) return source.slice(0, 8);
+      market === 'IN' ? merge(dbIn, IN_LIST)
+      : market === 'US' ? merge(dbUs, US_LIST)
+      : POPULAR_CRYPTO;
+    if (!q) return source.slice(0, 12);
     const filt = source.filter(
       (s) => s.symbol.toUpperCase().includes(q) || s.name.toUpperCase().includes(q),
     );
-    return filt.slice(0, 12);
-  }, [query, market]);
+    return filt.slice(0, 24);
+  }, [query, market, dbIn, dbUs]);
+
 
   const trimmed = query.trim().toUpperCase().replace(/[^A-Z0-9.\-_]/g, '');
   const effectiveSymbol = selected?.symbol || trimmed;
