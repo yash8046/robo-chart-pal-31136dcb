@@ -276,7 +276,7 @@ export default function Portfolio() {
                         tabIndex={0}
                         onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`, { state: { focus: 'fundamentals' } })}
                         onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`, { state: { focus: 'fundamentals' } })}
-                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70"
+                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70 touch-manipulation select-none"
                       >
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -331,7 +331,7 @@ export default function Portfolio() {
                         tabIndex={0}
                         onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
                         onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
-                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70"
+                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70 touch-manipulation select-none"
                       >
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -400,7 +400,7 @@ export default function Portfolio() {
                         tabIndex={0}
                         onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
                         onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
-                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70"
+                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70 touch-manipulation select-none"
                       >
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">

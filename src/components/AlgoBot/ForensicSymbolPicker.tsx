@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, ShieldAlert, Search, Coins, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
+import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
+import { supabase } from '@/integrations/supabase/client';
+
 
 export type ForensicMarket = 'IN' | 'US' | 'CRYPTO';
 
@@ -115,33 +118,13 @@ const IN_LIST: { symbol: string; name: string }[] = [
 
 const US_LIST = US_STOCK_UNIVERSE.map((s) => ({ symbol: s.symbol, name: s.name }));
 
-const POPULAR_CRYPTO: { symbol: string; name: string }[] = [
-  { symbol: 'BTC', name: 'Bitcoin' }, { symbol: 'ETH', name: 'Ethereum' },
-  { symbol: 'SOL', name: 'Solana' }, { symbol: 'BNB', name: 'BNB' },
-  { symbol: 'XRP', name: 'Ripple' }, { symbol: 'ADA', name: 'Cardano' },
-  { symbol: 'DOGE', name: 'Dogecoin' }, { symbol: 'AVAX', name: 'Avalanche' },
-  { symbol: 'LINK', name: 'Chainlink' }, { symbol: 'DOT', name: 'Polkadot' },
-  { symbol: 'MATIC', name: 'Polygon' }, { symbol: 'TRX', name: 'TRON' },
-  { symbol: 'LTC', name: 'Litecoin' }, { symbol: 'TON', name: 'Toncoin' },
-  { symbol: 'ATOM', name: 'Cosmos' }, { symbol: 'NEAR', name: 'NEAR Protocol' },
-  { symbol: 'ARB', name: 'Arbitrum' }, { symbol: 'OP', name: 'Optimism' },
-  { symbol: 'SHIB', name: 'Shiba Inu' }, { symbol: 'APT', name: 'Aptos' },
-  { symbol: 'SUI', name: 'Sui' }, { symbol: 'SEI', name: 'Sei' },
-  { symbol: 'INJ', name: 'Injective' }, { symbol: 'TIA', name: 'Celestia' },
-  { symbol: 'PEPE', name: 'Pepe' }, { symbol: 'WIF', name: 'dogwifhat' },
-  { symbol: 'BONK', name: 'Bonk' }, { symbol: 'FLOKI', name: 'Floki' },
-  { symbol: 'UNI', name: 'Uniswap' }, { symbol: 'AAVE', name: 'Aave' },
-  { symbol: 'MKR', name: 'Maker' }, { symbol: 'LDO', name: 'Lido DAO' },
-  { symbol: 'ETC', name: 'Ethereum Classic' }, { symbol: 'BCH', name: 'Bitcoin Cash' },
-  { symbol: 'XLM', name: 'Stellar' }, { symbol: 'FIL', name: 'Filecoin' },
-  { symbol: 'HBAR', name: 'Hedera' }, { symbol: 'VET', name: 'VeChain' },
-  { symbol: 'ALGO', name: 'Algorand' }, { symbol: 'ICP', name: 'Internet Computer' },
-  { symbol: 'RNDR', name: 'Render' }, { symbol: 'IMX', name: 'Immutable' },
-  { symbol: 'GRT', name: 'The Graph' }, { symbol: 'FTM', name: 'Fantom' },
-  { symbol: 'SAND', name: 'The Sandbox' }, { symbol: 'MANA', name: 'Decentraland' },
-  { symbol: 'AXS', name: 'Axie Infinity' }, { symbol: 'GALA', name: 'Gala' },
-  { symbol: 'CRV', name: 'Curve DAO' }, { symbol: 'COMP', name: 'Compound' },
-];
+// Crypto universe — built from the same CRYPTO_PAIRS list the charts page uses,
+// so every supported pair (~100) is searchable here.
+const POPULAR_CRYPTO: { symbol: string; name: string }[] = CRYPTO_PAIRS.map((p) => ({
+  symbol: p.baseAsset,
+  name: p.label.replace('/USDT', ''),
+}));
+
 
 const COST = 3;
 
@@ -157,6 +140,8 @@ export default function ForensicSymbolPicker({
   const [market, setMarket] = useState<ForensicMarket>('IN');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<{ symbol: string; name: string } | null>(null);
+  const [dbIn, setDbIn] = useState<{ symbol: string; name: string }[]>([]);
+  const [dbUs, setDbUs] = useState<{ symbol: string; name: string }[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -168,6 +153,34 @@ export default function ForensicSymbolPicker({
     }
   }, [open]);
 
+  // Lazy-load the full master stock universe (NSE + US) from the same
+  // watchlist_stocks table the charts page uses, so every supported stock
+  // becomes searchable here too.
+  useEffect(() => {
+    if (!open || (dbIn.length && dbUs.length)) return;
+    let cancelled = false;
+    supabase
+      .from('watchlist_stocks')
+      .select('symbol, name, yahoo_symbol')
+      .eq('is_active', true)
+      .eq('stock_type', 'stock')
+      .order('symbol')
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const ins: { symbol: string; name: string }[] = [];
+        const uss: { symbol: string; name: string }[] = [];
+        for (const row of data) {
+          const ys = (row.yahoo_symbol || '').toUpperCase();
+          const item = { symbol: row.symbol, name: row.name || row.symbol };
+          if (ys.endsWith('.NS') || ys.endsWith('.BO') || ys.startsWith('^')) ins.push(item);
+          else uss.push(item);
+        }
+        setDbIn(ins);
+        setDbUs(uss);
+      });
+    return () => { cancelled = true; };
+  }, [open, dbIn.length, dbUs.length]);
+
   // Reset selection if user switches tabs
   useEffect(() => {
     setSelected(null);
@@ -176,14 +189,29 @@ export default function ForensicSymbolPicker({
 
   const results = useMemo(() => {
     const q = query.trim().toUpperCase();
+    // Merge DB-sourced lists with hard-coded fallbacks; dedupe by symbol.
+    const merge = (a: { symbol: string; name: string }[], b: { symbol: string; name: string }[]) => {
+      const seen = new Set<string>();
+      const out: { symbol: string; name: string }[] = [];
+      for (const it of [...a, ...b]) {
+        const k = it.symbol.toUpperCase();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(it);
+      }
+      return out;
+    };
     const source: { symbol: string; name: string }[] =
-      market === 'IN' ? IN_LIST : market === 'US' ? US_LIST : POPULAR_CRYPTO;
-    if (!q) return source.slice(0, 8);
+      market === 'IN' ? merge(dbIn, IN_LIST)
+      : market === 'US' ? merge(dbUs, US_LIST)
+      : POPULAR_CRYPTO;
+    if (!q) return source.slice(0, 12);
     const filt = source.filter(
       (s) => s.symbol.toUpperCase().includes(q) || s.name.toUpperCase().includes(q),
     );
-    return filt.slice(0, 12);
-  }, [query, market]);
+    return filt.slice(0, 24);
+  }, [query, market, dbIn, dbUs]);
+
 
   const trimmed = query.trim().toUpperCase().replace(/[^A-Z0-9.\-_]/g, '');
   const effectiveSymbol = selected?.symbol || trimmed;
