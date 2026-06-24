@@ -72,7 +72,7 @@ async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "I
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${serviceKey}`,
-          "apikey": anonKey,
+          "apikey": serviceKey,
         },
         body: JSON.stringify({ symbol: ySymbol, interval: "1d", range: "7d", symbolIsYahoo: true }),
       });
