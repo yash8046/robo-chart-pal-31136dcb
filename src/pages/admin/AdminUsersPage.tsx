@@ -627,13 +627,15 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               <Stat
                 label="Trades"
                 value={(() => {
-                  const closed = Number(detail?.stats?.trades ?? 0);
-                  const open = Number(detail?.stats?.positions ?? 0);
-                  const pending = Number(detail?.stats?.open_orders ?? 0);
                   if (!detail?.stats) return '—';
-                  return String(closed + open + pending);
+                  const closed = Number(detail.stats.trades ?? 0);
+                  const sip = Number(detail.stats.sip_transactions ?? 0);
+                  // Match the user-visible Profile menu count: closed trades + SIP transactions.
+                  return String(closed + sip);
                 })()}
-                hint={detail?.stats ? `${detail.stats.trades ?? 0} closed · ${detail.stats.positions ?? 0} open · ${detail.stats.open_orders ?? 0} pending` : undefined}
+                hint={detail?.stats
+                  ? `${detail.stats.trades ?? 0} closed · ${detail.stats.sip_transactions ?? 0} SIP · ${detail.stats.positions ?? 0} open · ${detail.stats.open_orders ?? 0} pending`
+                  : undefined}
               />
               <Stat
                 label="Total P&L"
