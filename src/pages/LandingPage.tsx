@@ -212,13 +212,6 @@ export default function LandingPage() {
             AI‑generated market observations — all without risking real money.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleGetStarted}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_hsl(var(--primary)/0.6)]"
-            >
-              Get Started Free <ArrowRight className="w-4 h-4" />
-            </button>
             <a
               href="https://play.google.com/store/apps/details?id=com.algo.insight"
               target="_blank"
@@ -231,6 +224,13 @@ export default function LandingPage() {
               </svg>
               Get it on Play Store
             </a>
+            <button
+              type="button"
+              onClick={handleGetStarted}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_hsl(var(--primary)/0.6)]"
+            >
+              Get Started Free <ArrowRight className="w-4 h-4" />
+            </button>
             <a
               href="#features"
               className="px-5 py-2.5 rounded-lg border border-border bg-card/50 backdrop-blur text-sm font-medium hover:bg-accent transition-colors"
@@ -238,7 +238,10 @@ export default function LandingPage() {
               Learn more
             </a>
           </div>
-          <p className="mt-5 text-[11px] text-muted-foreground">
+          <p className="mt-3 text-[11px] text-muted-foreground">
+            Android app available now · iOS app coming soon
+          </p>
+          <p className="mt-2 text-[11px] text-muted-foreground">
             Paper trading only · Not financial advice · No real money involved
           </p>
 
