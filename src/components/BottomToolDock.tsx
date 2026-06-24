@@ -55,6 +55,10 @@ interface BottomToolDockProps {
   onOpenAvwap?: () => void;
   avwapActive?: boolean;
 
+  /** Volume Profile panel. */
+  onOpenVolProfile?: () => void;
+  volProfileActive?: boolean;
+
   /** Position relative to viewport bottom (px). Default 0 — sits flush on bottom of chart container. */
   bottomOffset?: number;
   /** Render pinned/recents rail in normal layout flow so it reserves chart space. */
