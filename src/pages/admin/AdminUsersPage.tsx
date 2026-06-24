@@ -620,13 +620,24 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               <TrendingUp className="h-3 w-3" /> Trading
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <Stat label="Trades" value={detail?.stats?.trades ?? '—'} />
-              <Stat label="Open Positions" value={detail?.stats?.positions ?? '—'} />
-              <Stat label="Open Orders" value={detail?.stats?.open_orders ?? '—'} />
+              <Stat
+                label="Trades"
+                value={(() => {
+                  const closed = Number(detail?.stats?.trades ?? 0);
+                  const open = Number(detail?.stats?.positions ?? 0);
+                  const pending = Number(detail?.stats?.open_orders ?? 0);
+                  if (!detail?.stats) return '—';
+                  return String(closed + open + pending);
+                })()}
+                hint={detail?.stats ? `${detail.stats.trades ?? 0} closed · ${detail.stats.positions ?? 0} open · ${detail.stats.open_orders ?? 0} pending` : undefined}
+              />
               <Stat
                 label="Total P&L"
                 value={detail?.stats?.total_pnl != null ? `₹${Number(detail.stats.total_pnl).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
                 tone={detail?.stats?.total_pnl > 0 ? 'gain' : detail?.stats?.total_pnl < 0 ? 'loss' : undefined}
+                hint={detail?.stats?.realized_pnl != null || detail?.stats?.unrealized_pnl != null
+                  ? `Realized ₹${Number(detail.stats.realized_pnl ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} · Unrealized ₹${Number(detail.stats.unrealized_pnl ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+                  : undefined}
               />
               <Stat label="Wins / Losses" value={detail?.stats ? `${detail.stats.winning_trades ?? 0} / ${detail.stats.losing_trades ?? 0}` : '—'} />
               <Stat
