@@ -545,8 +545,12 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
     const activeBan = !!ban && (!ban.expires_at || new Date(ban.expires_at).getTime() > Date.now());
     setAccountStatus({ is_banned: activeBan, ban_reason: activeBan ? ban.reason ?? null : null });
     const s = data?.subscription || {};
+    // Show REMAINING credits (what the user actually has) — not plan allotments.
+    // This matches what the app's TopBar/Credits page displays.
+    const dailyRemaining = Math.max(0, (s.daily_credits ?? 0) - (s.daily_credits_used ?? 0));
+    const monthlyRemaining = Math.max(0, (s.monthly_credits ?? 0) - (s.monthly_credits_used ?? 0));
     setCredits({
-      daily: s.daily_credits ?? 0, monthly: s.monthly_credits ?? 0,
+      daily: dailyRemaining, monthly: monthlyRemaining,
       bonus: s.bonus_credits ?? 0, purchased: s.purchased_credits ?? 0,
     });
     return data;
@@ -623,13 +627,15 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               <Stat
                 label="Trades"
                 value={(() => {
-                  const closed = Number(detail?.stats?.trades ?? 0);
-                  const open = Number(detail?.stats?.positions ?? 0);
-                  const pending = Number(detail?.stats?.open_orders ?? 0);
                   if (!detail?.stats) return '—';
-                  return String(closed + open + pending);
+                  const closed = Number(detail.stats.trades ?? 0);
+                  const sip = Number(detail.stats.sip_transactions ?? 0);
+                  // Match the user-visible Profile menu count: closed trades + SIP transactions.
+                  return String(closed + sip);
                 })()}
-                hint={detail?.stats ? `${detail.stats.trades ?? 0} closed · ${detail.stats.positions ?? 0} open · ${detail.stats.open_orders ?? 0} pending` : undefined}
+                hint={detail?.stats
+                  ? `${detail.stats.trades ?? 0} closed · ${detail.stats.sip_transactions ?? 0} SIP · ${detail.stats.positions ?? 0} open · ${detail.stats.open_orders ?? 0} pending`
+                  : undefined}
               />
               <Stat
                 label="Total P&L"
