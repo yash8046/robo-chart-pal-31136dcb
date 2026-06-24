@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatCashINR } from '@/lib/exchangeRate';
+import { isMarketOpenNow, type SipMarketRegion } from '@/lib/sipSchedule';
 
 /**
  * Keep SIP-related caches fresh after the server-side `sip-cron` allocates
