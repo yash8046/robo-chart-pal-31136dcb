@@ -14,6 +14,7 @@ import {
   type VolumeProfileResult,
 } from '@/lib/volumeProfile';
 import type { OHLCV } from '@/lib/technicalIndicators';
+import { todayMarketSessionUtcSec } from '@/lib/chartTime';
 
 const STORAGE_PREFIX = 'algo.vp.configs.v1.';
 const LRU_MAX = 8;
@@ -24,6 +25,43 @@ export interface UseVolumeProfileArgs {
   timeframe: string;
   candles: OHLCV[];
   chart: IChartApi | null;
+  region: 'IN' | 'US' | 'CRYPTO';
+}
+
+const SECS_PER_DAY = 24 * 3600;
+
+/**
+ * Resolve [openSec, closeSec] for a session N days back. N=0 → today.
+ * Crypto = 00:00 UTC..24:00 UTC. IN/US use the same offset shift as today.
+ */
+function sessionWindow(region: 'IN' | 'US' | 'CRYPTO', daysBack: number): { open: number; close: number } {
+  if (region === 'CRYPTO') {
+    const now = new Date();
+    const todayOpen = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 1000);
+    const open = todayOpen - daysBack * SECS_PER_DAY;
+    return { open, close: open + SECS_PER_DAY };
+  }
+  const today = todayMarketSessionUtcSec(region);
+  return { open: today.open - daysBack * SECS_PER_DAY, close: today.close - daysBack * SECS_PER_DAY };
+}
+
+/**
+ * Walk back up to 14 days to find the nearest prior session that actually
+ * contains candles — skips weekends and holidays implicitly.
+ */
+function findNonEmptySession(
+  candles: OHLCV[],
+  region: 'IN' | 'US' | 'CRYPTO',
+  startDaysBack: number,
+): { open: number; close: number } | null {
+  for (let d = startDaysBack; d <= startDaysBack + 14; d++) {
+    const w = sessionWindow(region, d);
+    for (const c of candles) {
+      const t = Number((c as any).time);
+      if (t >= w.open && t <= w.close) return w;
+    }
+  }
+  return null;
 }
 
 const storageKey = (symbol: string) => `${STORAGE_PREFIX}${symbol}`;
@@ -43,7 +81,7 @@ function saveConfigs(symbol: string, configs: VolumeProfileConfig[]) {
   try { localStorage.setItem(storageKey(symbol), JSON.stringify(configs)); } catch {}
 }
 
-export function useVolumeProfile({ symbol, timeframe, candles, chart }: UseVolumeProfileArgs) {
+export function useVolumeProfile({ symbol, timeframe, candles, chart, region }: UseVolumeProfileArgs) {
   const [configs, setConfigs] = useState<VolumeProfileConfig[]>([]);
   const [results, setResults] = useState<Record<string, VolumeProfileResult | null>>({});
   const cacheRef = useRef<Map<string, VolumeProfileResult>>(new Map());
@@ -67,11 +105,41 @@ export function useVolumeProfile({ symbol, timeframe, candles, chart }: UseVolum
       if (!vr) return candles; // first render — use full set until range arrives
       const fromSec = vr.from;
       const toSec = vr.to;
-      // Binary-ish linear scan (typical N ≤ 5000, single pass is fine).
       const out: OHLCV[] = [];
       for (const c of candles) {
         const t = Number((c as any).time);
         if (t >= fromSec && t <= toSec) out.push(c);
+      }
+      return out;
+    }
+    if (cfg.type === 'session') {
+      const ref = cfg.sessionRef ?? 'today';
+      let win: { open: number; close: number } | null = null;
+      if (ref === 'today') {
+        win = sessionWindow(region, 0);
+      } else if (ref === 'yesterday') {
+        win = findNonEmptySession(candles, region, 1);
+      } else if (typeof ref === 'object' && 'offset' in ref) {
+        // {offset: N} means "last N completed sessions" — union of N prior trading days.
+        const n = Math.max(1, Math.min(10, ref.offset));
+        let acc: OHLCV[] = [];
+        let found = 0, d = 0;
+        while (found < n && d < 30) {
+          const w = sessionWindow(region, d);
+          const hits = candles.filter(c => {
+            const t = Number((c as any).time);
+            return t >= w.open && t <= w.close;
+          });
+          if (hits.length > 0) { acc = acc.concat(hits); found++; }
+          d++;
+        }
+        return acc.sort((a, b) => Number((a as any).time) - Number((b as any).time));
+      }
+      if (!win) return [];
+      const out: OHLCV[] = [];
+      for (const c of candles) {
+        const t = Number((c as any).time);
+        if (t >= win.open && t <= win.close) out.push(c);
       }
       return out;
     }
@@ -83,9 +151,8 @@ export function useVolumeProfile({ symbol, timeframe, candles, chart }: UseVolum
         return t >= s && t <= e;
       });
     }
-    // Session — handled in PR-5; fall back to full range for now.
     return candles;
-  }, [candles]);
+  }, [candles, region]);
 
   // ─── Recompute (with LRU memoization) ────────────────────────────────────
   const recompute = useCallback(() => {
