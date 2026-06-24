@@ -170,20 +170,42 @@ export function useCreateSip() {
       }).select().single();
       if (error) throw error;
 
+      // Decide whether to fire sip-cron immediately.
+      //   • crypto: 24×7, so any new SIP runs now
+      //   • stock: run now if its exchange is currently open OR the chosen
+      //     run time is already due (within 30s).
+      // Previously we only ran when nextRunAt <= now+30s, which caused
+      // every market-hours SIP to wait for the next scheduled cron tick
+      // (could be up to an hour later) and the UI to say "queued".
+      const region: SipMarketRegion = (plan.strategy || '').includes('market:US') ? 'US' : 'IN';
+      const runNow =
+        plan.asset_type === 'crypto' ||
+        isMarketOpenNow(region) ||
+        new Date(nextRunAt).getTime() <= Date.now() + 30_000;
+
       let execData: any = null;
-      if (new Date(nextRunAt).getTime() <= Date.now() + 30_000) {
+      let immediateRan = false;
+      if (runNow) {
+        immediateRan = true;
         const { data: runData, error: execErr } = await supabase.functions.invoke('sip-cron', {
           body: { planId: data.id },
         });
         execData = runData;
         if (execErr) {
           console.error('Immediate SIP execution failed:', execErr);
-          toast.error('SIP created, but first investment failed. Will retry next cycle.');
+          toast.error('SIP created, but first investment failed. Will retry shortly.');
         } else if (execData?.result === 'failed') {
           console.warn('SIP first execution failed:', execData);
           const reason = execData.reason || 'Unknown error';
           if (reason.toLowerCase().includes('market closed')) {
             toast.info('SIP scheduled — first buy will run when the market opens.');
+          } else if (reason.toLowerCase().includes('market data')) {
+            // Yahoo/Binance hiccup — retry once after a short delay so the
+            // user doesn't have to wait for the next scheduled cron tick.
+            setTimeout(() => {
+              supabase.functions.invoke('sip-cron', { body: { planId: data.id } }).catch(() => {});
+            }, 8_000);
+            toast.warning('Market data was briefly unavailable — retrying your first buy now.');
           } else {
             toast.warning(`SIP created, first buy failed: ${reason}`);
           }
