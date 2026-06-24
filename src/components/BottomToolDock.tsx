@@ -69,6 +69,7 @@ const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
   smart:      { icon: Sparkles,        label: 'Smart' },
   smc:        { icon: Workflow,        label: 'SMC' },
   avwap:      { icon: Anchor,           label: 'AVWAP' },
+  volprofile: { icon: BarChart2,        label: 'Vol Profile' },
   split:      { icon: Columns2,         label: 'Split' },
   indicators: { icon: BarChart3,        label: 'Indicators' },
   alerts:     { icon: Bell,             label: 'Alerts' },
