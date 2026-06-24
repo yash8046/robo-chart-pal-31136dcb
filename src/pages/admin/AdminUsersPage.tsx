@@ -168,15 +168,17 @@ export default function AdminUsersPage() {
             {planFilter !== 'all' && ` · showing ${filteredUsers.length.toLocaleString()}`}
           </p>
         </div>
-        <Button
-          size="sm"
-          variant={showRoles ? 'secondary' : 'outline'}
-          onClick={() => setShowRoles((v) => !v)}
-          className="shrink-0"
-        >
-          <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
-          {showRoles ? 'Hide Roles' : 'View Roles'}
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <BulkRecalcAchievementsButton />
+          <Button
+            size="sm"
+            variant={showRoles ? 'secondary' : 'outline'}
+            onClick={() => setShowRoles((v) => !v)}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
+            {showRoles ? 'Hide Roles' : 'View Roles'}
+          </Button>
+        </div>
       </div>
 
       {showRoles && (
