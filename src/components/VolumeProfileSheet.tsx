@@ -127,6 +127,38 @@ export default function VolumeProfileSheet({
               Settings · {TYPE_META[selected.type].title}
             </div>
 
+            {/* Session selector — only relevant for type=session */}
+            {selected.type === 'session' && (() => {
+              const ref = selected.sessionRef ?? 'today';
+              const refKey = ref === 'today' ? 'today'
+                : ref === 'yesterday' ? 'yesterday'
+                : typeof ref === 'object' && 'offset' in ref ? `last${ref.offset}` : 'today';
+              const opts: Array<{ key: string; label: string; value: VolumeProfileConfig['sessionRef'] }> = [
+                { key: 'today',     label: 'Today',     value: 'today' },
+                { key: 'yesterday', label: 'Yesterday', value: 'yesterday' },
+                { key: 'last3',     label: 'Last 3',    value: { offset: 3 } },
+                { key: 'last5',     label: 'Last 5',    value: { offset: 5 } },
+              ];
+              return (
+                <div>
+                  <div className="mb-1.5 text-xs">Session</div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {opts.map((o) => (
+                      <button
+                        key={o.key}
+                        onClick={() => onUpdate(selected.id, { sessionRef: o.value })}
+                        className={`rounded-md px-2 py-1.5 text-[11px] transition ${
+                          refKey === o.key
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted/50 text-foreground hover:bg-muted'
+                        }`}
+                      >{o.label}</button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Sensitivity */}
             <div>
               <div className="mb-1.5 flex items-center justify-between">
