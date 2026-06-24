@@ -73,7 +73,11 @@ export default function ProfilePage() {
       currentPrice: p.currentPrice,
       quantity: p.quantity,
     })));
-    const totalProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
+    const liveCurrentProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
+    // Milestone unlocks must be monotonic — use the high-water mark (seeded
+    // from `profiles.highest_achievement_profit`). Falls back to live if the
+    // watermark hasn't loaded yet.
+    const totalProfit = Math.max(profitWatermark.highest, liveCurrentProfit);
     const safeWatchlist = watchlist ?? [];
     const usSymbols = new Set(
       safeWatchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
@@ -99,6 +103,7 @@ export default function ProfilePage() {
       totalTrades: combinedTrades.length,
       winningStreak: computeWinStreak(combinedTrades),
       totalProfit,
+      currentProfit: liveCurrentProfit,
       usMarketTrades,
       cryptoTrades: cryptoTrades.length,
       marketsTraded,
