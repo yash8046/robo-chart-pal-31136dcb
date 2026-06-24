@@ -15,6 +15,7 @@ import { getUserCounter } from '@/lib/userLocalStorage';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import AchievementIcon from '@/components/AchievementIcon';
+import { useAchievementProfit } from '@/hooks/useAchievementProfit';
 
 import AvatarPicker from '@/components/AvatarPicker';
 import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection';
