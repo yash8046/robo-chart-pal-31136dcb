@@ -307,6 +307,42 @@ export default function TradingChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seriesApi]);
 
+  // ─── Volume Profile ─────────────────────────────────────────────────────
+  const vp = useVolumeProfile({
+    symbol: selectedSymbol,
+    timeframe: selectedTimeframe,
+    candles: rawCandlesRef.current,
+    chart: chartApi,
+  });
+  const vpPrimitiveRef = useRef<VolumeProfilePrimitive | null>(null);
+  // Attach a single primitive to the main series; multi-profile rendering
+  // composes the first config's result for now (multi-overlay arrives in PR-7).
+  useEffect(() => {
+    if (!seriesApi) return;
+    const prim = new VolumeProfilePrimitive();
+    vpPrimitiveRef.current = prim;
+    try { (seriesApi as any).attachPrimitive?.(prim); } catch (err) { console.warn('[VP] attach failed', err); }
+    return () => {
+      try { (seriesApi as any).detachPrimitive?.(prim); } catch {}
+      vpPrimitiveRef.current = null;
+    };
+  }, [seriesApi]);
+  useEffect(() => {
+    const prim = vpPrimitiveRef.current;
+    if (!prim) return;
+    const first = vp.activeProfiles[0];
+    prim.setResult(first?.result ?? null);
+    if (first?.config) {
+      prim.setOptions({
+        side: first.config.side,
+        widthPct: first.config.widthPct,
+        showPoc: first.config.showPoc,
+        showVa: first.config.showVa,
+        showHvnLvn: first.config.showHvnLvn,
+      });
+    }
+  }, [vp.activeProfiles]);
+
   const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
   const applyTemplate = useCallback((id: string) => {
     const tpl = templates.find(t => t.id === id);
