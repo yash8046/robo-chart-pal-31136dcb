@@ -8,6 +8,7 @@ import { getUserCounter } from '@/lib/userLocalStorage';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
+import { useAchievementProfit } from '@/hooks/useAchievementProfit';
 import type { TrackingKey } from '@/lib/userLocalStorage';
 
 interface AchievementMigrationArgs {
