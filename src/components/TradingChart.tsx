@@ -29,6 +29,7 @@ import { useAnchoredVwap } from '@/hooks/useAnchoredVwap';
 import { createAvwapStore, syncAnchoredVwap, clearAnchoredVwap } from '@/lib/anchoredVwapRenderer';
 import { useVolumeProfile } from '@/hooks/useVolumeProfile';
 import { VolumeProfilePrimitive } from '@/lib/chartPrimitives/volumeProfilePrimitive';
+import VolumeProfileSheet from '@/components/VolumeProfileSheet';
 import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -308,6 +309,7 @@ export default function TradingChart({
   }, [seriesApi]);
 
   // ─── Volume Profile ─────────────────────────────────────────────────────
+  const [vpOpen, setVpOpen] = useState(false);
   const vp = useVolumeProfile({
     symbol: selectedSymbol,
     timeframe: selectedTimeframe,
@@ -343,15 +345,6 @@ export default function TradingChart({
     }
   }, [vp.activeProfiles]);
 
-  // Dev hook — lets PR-4 UI (or console) toggle Visible Range VP before the
-  // toolbar button ships. Removed once VolumeProfileSheet is wired.
-  useEffect(() => {
-    (window as any).__algoVP = {
-      toggleVisible: vp.toggleVisibleRange,
-      configs: vp.configs,
-      results: vp.results,
-    };
-  }, [vp.toggleVisibleRange, vp.configs, vp.results]);
 
   const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
   const applyTemplate = useCallback((id: string) => {
@@ -908,6 +901,8 @@ export default function TradingChart({
         smcActive={smcSettings.enabled}
         onOpenAvwap={() => setAvwapOpen(true)}
         avwapActive={avwap.count > 0}
+        onOpenVolProfile={() => setVpOpen(true)}
+        volProfileActive={vp.configs.length > 0}
         bottomOffset={0}
         railInline
       />
@@ -943,6 +938,16 @@ export default function TradingChart({
         onClearAll={avwap.clearAll}
         onSettingsChange={avwap.updateSettings}
         region={marketRegion as 'IN' | 'US'}
+      />
+
+      <VolumeProfileSheet
+        open={vpOpen}
+        onClose={() => setVpOpen(false)}
+        configs={vp.configs}
+        results={vp.results}
+        onAdd={vp.addConfig}
+        onUpdate={vp.updateConfig}
+        onRemove={vp.removeConfig}
       />
 
 

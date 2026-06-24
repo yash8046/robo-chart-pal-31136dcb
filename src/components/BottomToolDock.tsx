@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2, Workflow, Anchor } from 'lucide-react';
+import { Pencil, CandlestickChart, BarChart3, BarChart2, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2, Workflow, Anchor } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { useReorderDrag } from '@/hooks/useReorderDrag';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
@@ -55,6 +55,10 @@ interface BottomToolDockProps {
   onOpenAvwap?: () => void;
   avwapActive?: boolean;
 
+  /** Volume Profile panel. */
+  onOpenVolProfile?: () => void;
+  volProfileActive?: boolean;
+
   /** Position relative to viewport bottom (px). Default 0 — sits flush on bottom of chart container. */
   bottomOffset?: number;
   /** Render pinned/recents rail in normal layout flow so it reserves chart space. */
@@ -69,6 +73,7 @@ const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
   smart:      { icon: Sparkles,        label: 'Smart' },
   smc:        { icon: Workflow,        label: 'SMC' },
   avwap:      { icon: Anchor,           label: 'AVWAP' },
+  volprofile: { icon: BarChart2,        label: 'Vol Profile' },
   split:      { icon: Columns2,         label: 'Split' },
   indicators: { icon: BarChart3,        label: 'Indicators' },
   alerts:     { icon: Bell,             label: 'Alerts' },
@@ -87,6 +92,7 @@ export default function BottomToolDock({
   onOpenSmart, smartActive,
   onOpenSmc, smcActive,
   onOpenAvwap, avwapActive,
+  onOpenVolProfile, volProfileActive,
   bottomOffset = 0,
   railInline = false,
 }: BottomToolDockProps) {
@@ -291,6 +297,7 @@ export default function BottomToolDock({
       case 'smart':      onOpenSmart?.(); break;
       case 'smc':        onOpenSmc?.(); break;
       case 'avwap':      onOpenAvwap?.(); break;
+      case 'volprofile': onOpenVolProfile?.(); break;
       case 'split':      window.dispatchEvent(new CustomEvent('chart:toggle-compare')); break;
       case 'indicators': onOpenIndicators();     break;
       case 'alerts':     onOpenAlerts();         break;
@@ -307,6 +314,7 @@ export default function BottomToolDock({
       case 'smart':      return !!smartActive;
       case 'smc':        return !!smcActive;
       case 'avwap':      return !!avwapActive;
+      case 'volprofile': return !!volProfileActive;
       case 'split':      return splitActive;
       case 'indicators': return indicatorsCount > 0;
       case 'alerts':     return alertsCount > 0;
