@@ -92,6 +92,7 @@ export default function BottomToolDock({
   onOpenSmart, smartActive,
   onOpenSmc, smcActive,
   onOpenAvwap, avwapActive,
+  onOpenVolProfile, volProfileActive,
   bottomOffset = 0,
   railInline = false,
 }: BottomToolDockProps) {
