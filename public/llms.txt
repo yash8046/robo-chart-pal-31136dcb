@@ -1,0 +1,34 @@
+# AlgoInsight — AI Market Analysis & Paper Trading
+
+> AI-powered market research and paper trading for Indian (NSE) and US stocks plus crypto. Educational only. Not financial advice. No real money involved.
+
+## Official app
+
+- Android: https://play.google.com/store/apps/details?id=com.algo.insight
+- iOS: App Store coming soon
+
+## What users can do
+
+- Practice paper trading with ₹1 Cr or $1 L of virtual capital.
+- Study live charts with 500+ indicators and 60+ drawing tools.
+- Track Indian equities (NSE), US equities, and 100+ crypto pairs from Binance — all auto-converted to INR.
+- Read non-advisory AI-generated market observations labelled "AI Insight".
+- Set above/below price alerts and receive push notifications.
+- Build and backtest multi-leg strategies on historical data.
+- Earn XP, unlock 100 levels and 20 achievements through daily missions.
+
+## Safety & compliance
+
+- No real-money trading. No brokerage credentials are requested.
+- AI output is observational, not buy/sell advice.
+- SEBI/SEC-compliant non-advisory disclaimers on all insights.
+
+## Website
+
+https://algoinsight.in
+
+## Legal pages
+
+- Privacy Policy: https://algoinsight.in/privacy
+- Terms of Service: https://algoinsight.in/terms
+- Disclaimer: https://algoinsight.in/disclaimer

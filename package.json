@@ -4,7 +4,9 @@
   "version": "5.1.0",
   "type": "module",
   "scripts": {
+    "predev": "bunx tsx scripts/generate-sitemap.ts",
     "dev": "vite",
+    "prebuild": "bunx tsx scripts/generate-sitemap.ts",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "android:sync": "npx cap sync android && node scripts/ensure-admob-android.mjs",
