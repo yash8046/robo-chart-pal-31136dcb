@@ -1,7 +1,4 @@
 // Volume Profile bottom sheet — Type picker, Active list, Settings.
-//
-// MVP scope: Visible Range + Session (PR-5). Fixed / Auto-Anchored are
-// surfaced as disabled "Pro" rows here and wired in PR-7 / PR-8.
 
 import ToolBottomSheet from '@/components/ToolBottomSheet';
 import { Eye, Clock, Crosshair, Sparkles, X, Info } from 'lucide-react';
@@ -23,11 +20,11 @@ interface Props {
   onRemove: (id: string) => void;
 }
 
-const TYPE_META: Record<VolumeProfileType, { icon: any; title: string; sub: string; pro?: boolean }> = {
-  visible:       { icon: Eye,       title: 'Visible Range',    sub: 'Updates as you pan and zoom' },
-  session:       { icon: Clock,     title: 'Session',           sub: "Today's session (regular hours only)" },
-  fixed:         { icon: Crosshair, title: 'Fixed Range',       sub: 'Drag two handles to pick a range', pro: true },
-  auto_anchored: { icon: Sparkles,  title: 'Auto-Anchored',     sub: 'Anchored to last swing high / low', pro: true },
+const TYPE_META: Record<VolumeProfileType, { icon: any; title: string; sub: string }> = {
+  visible:       { icon: Eye,       title: 'Visible Range',  sub: 'Updates as you pan and zoom' },
+  session:       { icon: Clock,     title: 'Session',         sub: 'Regular trading hours only' },
+  fixed:         { icon: Crosshair, title: 'Fixed Range',     sub: 'Last ~60 bars by default' },
+  auto_anchored: { icon: Sparkles,  title: 'Auto-Anchored',   sub: 'Anchored to last swing low → now' },
 };
 
 const fmtPrice = (n: number) =>
