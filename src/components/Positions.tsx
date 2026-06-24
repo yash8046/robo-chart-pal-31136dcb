@@ -122,7 +122,7 @@ export default function Positions() {
                 tabIndex={0}
                 onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`)}
                 onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`)}
-                className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50 cursor-pointer"
+                className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50 cursor-pointer touch-manipulation select-none"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -183,7 +183,7 @@ export default function Positions() {
                 tabIndex={0}
                 onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
                 onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
-                className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50 cursor-pointer"
+                className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50 cursor-pointer touch-manipulation select-none"
               >
                 {/* Top: Symbol + P&L */}
                 <div className="flex items-start justify-between">

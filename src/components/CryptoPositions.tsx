@@ -112,7 +112,7 @@ export default function CryptoPositions() {
                   tabIndex={0}
                   onClick={() => navigate(`/crypto/${encodeURIComponent(holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT')}`)}
                   onKeyDown={(e) => e.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT')}`)}
-                  className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer"
+                  className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer touch-manipulation select-none"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -195,7 +195,7 @@ export default function CryptoPositions() {
                   tabIndex={0}
                   onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
                   onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
-                  className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer"
+                  className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer touch-manipulation select-none"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex min-w-0 items-center gap-2.5">
