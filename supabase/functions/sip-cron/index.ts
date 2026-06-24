@@ -82,8 +82,10 @@ async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "I
         const price = Number(d?.regularMarketPrice || lastCandle?.close || 0);
         // BUG-11: compare candle date in the asset's market timezone, not always IST.
         const marketOpen = Boolean(lastCandle?.time && isSameLocalDate(new Date(lastCandle.time * 1000), new Date(), stockMarket));
+        if (!price) console.error(`[fetchLivePrice] ${ySymbol} returned 0 price. keys=${Object.keys(d || {}).join(',')}`);
         return { price, marketOpen, source: "yahoo-finance" };
       }
+      console.error(`[fetchLivePrice] ${ySymbol} HTTP ${r.status} from yahoo-finance`);
     }
   } catch (e) {
     console.error(`Price fetch failed for ${symbol}:`, e);
