@@ -4,7 +4,7 @@
 // surfaced as disabled "Pro" rows here and wired in PR-7 / PR-8.
 
 import ToolBottomSheet from '@/components/ToolBottomSheet';
-import { BarChart2, Eye, Clock, Crosshair, Sparkles, X, Info } from 'lucide-react';
+import { Eye, Clock, Crosshair, Sparkles, X, Info } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import type {
   Sensitivity,
