@@ -72,18 +72,26 @@ async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "I
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${serviceKey}`,
-          "apikey": anonKey,
+          "apikey": serviceKey,
         },
         body: JSON.stringify({ symbol: ySymbol, interval: "1d", range: "7d", symbolIsYahoo: true }),
       });
       if (r.ok) {
         const d = await r.json();
         const lastCandle = d?.candles?.length ? d.candles[d.candles.length - 1] : null;
-        const price = Number(d?.regularMarketPrice || lastCandle?.close || 0);
+        const rawPrice = Number(d?.regularMarketPrice || lastCandle?.close || 0);
         // BUG-11: compare candle date in the asset's market timezone, not always IST.
         const marketOpen = Boolean(lastCandle?.time && isSameLocalDate(new Date(lastCandle.time * 1000), new Date(), stockMarket));
-        return { price, marketOpen, source: "yahoo-finance" };
+        if (!rawPrice) console.error(`[fetchLivePrice] ${ySymbol} returned 0 price. keys=${Object.keys(d || {}).join(',')}`);
+        // US-stock prices come back in USD; convert to INR so the per-unit
+        // price matches the INR monthly_budget (same treatment as crypto).
+        if (stockMarket === "US" && rawPrice > 0) {
+          const fx = await fetchUsdToInr();
+          return { price: rawPrice * fx, marketOpen, source: `yahoo-finance@${fx.toFixed(2)}` };
+        }
+        return { price: rawPrice, marketOpen, source: "yahoo-finance" };
       }
+      console.error(`[fetchLivePrice] ${ySymbol} HTTP ${r.status} from yahoo-finance`);
     }
   } catch (e) {
     console.error(`Price fetch failed for ${symbol}:`, e);
