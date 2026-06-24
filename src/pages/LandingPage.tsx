@@ -112,11 +112,13 @@ export default function LandingPage() {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: 'AlgoInsight',
-    operatingSystem: 'Android, Web',
+    operatingSystem: 'Android',
     applicationCategory: 'FinanceApplication',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
     description: 'AI‑powered market research and paper trading for Indian and US stocks plus crypto.',
     url: SITE_URL,
+    downloadUrl: 'https://play.google.com/store/apps/details?id=com.algo.insight',
+    softwareVersion: '1.1',
   };
 
   return (
