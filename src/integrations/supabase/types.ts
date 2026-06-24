@@ -2649,22 +2649,31 @@ export type Database = {
       }
       user_bans: {
         Row: {
+          auto_banned: boolean
+          ban_source: string
           banned_at: string
           banned_by: string | null
+          detection_signals: Json
           expires_at: string | null
           reason: string | null
           user_id: string
         }
         Insert: {
+          auto_banned?: boolean
+          ban_source?: string
           banned_at?: string
           banned_by?: string | null
+          detection_signals?: Json
           expires_at?: string | null
           reason?: string | null
           user_id: string
         }
         Update: {
+          auto_banned?: boolean
+          ban_source?: string
           banned_at?: string
           banned_by?: string | null
+          detection_signals?: Json
           expires_at?: string | null
           reason?: string | null
           user_id?: string
@@ -2772,6 +2781,36 @@ export type Database = {
           source?: string
           status?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_ip_log: {
+        Row: {
+          country: string | null
+          first_seen: string
+          hit_count: number
+          ip_hash: string
+          last_seen: string
+          ua_hash: string | null
+          user_id: string
+        }
+        Insert: {
+          country?: string | null
+          first_seen?: string
+          hit_count?: number
+          ip_hash: string
+          last_seen?: string
+          ua_hash?: string | null
+          user_id: string
+        }
+        Update: {
+          country?: string | null
+          first_seen?: string
+          hit_count?: number
+          ip_hash?: string
+          last_seen?: string
+          ua_hash?: string | null
           user_id?: string
         }
         Relationships: []
@@ -3259,6 +3298,7 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_ban_info: { Args: { _user_id: string }; Returns: Json }
       admin_ban_user: {
         Args: { _expires_at?: string; _reason?: string; _user_id: string }
         Returns: Json
@@ -3444,6 +3484,15 @@ export type Database = {
       assert_not_banned: { Args: { _user_id?: string }; Returns: undefined }
       assert_permission: { Args: { _permission: string }; Returns: undefined }
       assign_experiment_variant: { Args: { _key: string }; Returns: Json }
+      auto_ban_user: {
+        Args: {
+          _reason: string
+          _signals?: Json
+          _source: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
       cancel_limit_order: {
         Args: { _order_id: string; _user_id: string }
@@ -3628,6 +3677,15 @@ export type Database = {
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
+      log_user_ip: {
+        Args: {
+          _country?: string
+          _ip_hash: string
+          _ua_hash?: string
+          _user_id: string
+        }
+        Returns: undefined
+      }
       modify_sl_tp: {
         Args: { _new_price: number; _order_id: string; _user_id: string }
         Returns: Json
