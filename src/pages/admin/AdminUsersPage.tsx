@@ -708,6 +708,9 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             )}
           </div>
 
+          {/* Achievement Profit (watermark + per-achievement overrides) */}
+          <AchievementProfitAdminSection userId={user.id} />
+
           {/* Profile · Region · Market Interests */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
