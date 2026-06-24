@@ -297,6 +297,7 @@ export default function BottomToolDock({
       case 'smart':      onOpenSmart?.(); break;
       case 'smc':        onOpenSmc?.(); break;
       case 'avwap':      onOpenAvwap?.(); break;
+      case 'volprofile': onOpenVolProfile?.(); break;
       case 'split':      window.dispatchEvent(new CustomEvent('chart:toggle-compare')); break;
       case 'indicators': onOpenIndicators();     break;
       case 'alerts':     onOpenAlerts();         break;
