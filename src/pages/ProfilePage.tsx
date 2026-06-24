@@ -42,6 +42,7 @@ export default function ProfilePage() {
   const { data: sipTransactions = [] } = useSipTransactions();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
+  const profitWatermark = useAchievementProfit();
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const avatarPresetId = getCurrentAvatarPresetId(user);
