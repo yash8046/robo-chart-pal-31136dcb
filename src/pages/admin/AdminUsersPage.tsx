@@ -545,8 +545,12 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
     const activeBan = !!ban && (!ban.expires_at || new Date(ban.expires_at).getTime() > Date.now());
     setAccountStatus({ is_banned: activeBan, ban_reason: activeBan ? ban.reason ?? null : null });
     const s = data?.subscription || {};
+    // Show REMAINING credits (what the user actually has) — not plan allotments.
+    // This matches what the app's TopBar/Credits page displays.
+    const dailyRemaining = Math.max(0, (s.daily_credits ?? 0) - (s.daily_credits_used ?? 0));
+    const monthlyRemaining = Math.max(0, (s.monthly_credits ?? 0) - (s.monthly_credits_used ?? 0));
     setCredits({
-      daily: s.daily_credits ?? 0, monthly: s.monthly_credits ?? 0,
+      daily: dailyRemaining, monthly: monthlyRemaining,
       bonus: s.bonus_credits ?? 0, purchased: s.purchased_credits ?? 0,
     });
     return data;
