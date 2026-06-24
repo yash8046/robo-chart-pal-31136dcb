@@ -766,12 +766,42 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             )}
           </Card>
 
-          {accountStatus.is_banned && (
-            <Card className="flex items-start gap-2 border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <div><div className="font-semibold">Banned</div><div>{accountStatus.ban_reason || 'No reason provided'}</div></div>
-            </Card>
-          )}
+          {accountStatus.is_banned && (() => {
+            const ban: any = detail?.ban || {};
+            const auto = !!ban.auto_banned;
+            const source: string = ban.ban_source || 'manual';
+            const signals = (ban.detection_signals && typeof ban.detection_signals === 'object') ? ban.detection_signals : {};
+            const expiresAt = ban.expires_at ? new Date(ban.expires_at) : null;
+            const sourceLabel: Record<string, string> = {
+              manual: 'Manual ban',
+              rapid_trades: 'Rapid-fire trading',
+              credit_abuse: 'Credit / AI quota abuse',
+              rate_limit: 'Repeated rate-limit hits',
+              multi_account: 'Multiple accounts on one network',
+            };
+            return (
+              <Card className="border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold">{auto ? 'Auto-banned' : 'Banned'}</span>
+                      <Badge className="bg-destructive/20 text-destructive text-[10px] px-1.5 py-0">{sourceLabel[source] || source}</Badge>
+                      {expiresAt && <span className="text-[11px] opacity-80">expires {expiresAt.toLocaleString()}</span>}
+                    </div>
+                    <div className="mt-1">{accountStatus.ban_reason || 'No reason provided'}</div>
+                    {Object.keys(signals).length > 0 && (
+                      <div className="mt-1.5 rounded border border-destructive/20 bg-destructive/5 p-1.5 font-mono text-[10px] leading-snug">
+                        {Object.entries(signals).map(([k, v]) => (
+                          <div key={k}><span className="opacity-70">{k}:</span> {String(v)}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            );
+          })()}
 
           {/* Credits */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
