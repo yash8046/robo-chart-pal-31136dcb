@@ -67,32 +67,49 @@ interface NiftyConstituent {
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
-const TIMEFRAMES = ['5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '1Y'] as const;
+const TIMEFRAMES = ['1m','3m','5m','15m','30m','45m','1H','2H','3H','4H','8H','12H','1D','1W','1M','3M','6M','1Y'] as const;
 // Map UI timeframes → distinct interval/range presets in yahooFinance.ts.
 // SD_* presets are tuned specifically for the stock-detail mini chart
-// (intraday density on 1D/1W). Native keys ('5m','15m','1H','4H','3M')
-// fall through to the standard yahoo preset map.
+// (intraday density on 1D/1W). Native keys fall through to the standard map.
 const TF_MAP: Record<string, string> = {
+  '1m':  '1m',
+  '3m':  '3m',
   '5m':  '5m',
   '15m': '15m',
+  '30m': '30m',
+  '45m': '45m',
   '1H':  '1H',
+  '2H':  '2H',
+  '3H':  '3H',
   '4H':  '4H',
+  '8H':  '8H',
+  '12H': '12H',
   '1D':  'SD_1D',
   '1W':  'SD_1W',
   '1M':  'SD_1M',
   '3M':  '3M',
+  '6M':  '6M',
   '1Y':  'SD_1Y',
 };
 
 const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
+  '1m':  '1m',
+  '3m':  '3m',
   '5m':  '5m',
   '15m': '15m',
+  '30m': '30m',
+  '45m': '45m',
   '1H':  '1H',
+  '2H':  '2H',
+  '3H':  '3H',
   '4H':  '4H',
+  '8H':  '8H',
+  '12H': '12H',
   '1D':  '5m',
   '1W':  '1W',
   '1M':  '1D',
   '3M':  '1W',
+  '6M':  '1W',
   '1Y':  '1W',
 };
 
