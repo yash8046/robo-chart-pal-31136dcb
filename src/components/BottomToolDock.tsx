@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2, Workflow, Anchor } from 'lucide-react';
+import { Pencil, CandlestickChart, BarChart3, BarChart2, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2, Workflow, Anchor } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { useReorderDrag } from '@/hooks/useReorderDrag';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
