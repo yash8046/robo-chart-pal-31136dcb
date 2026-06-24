@@ -213,14 +213,43 @@ export function useVolumeProfile({ symbol, timeframe, candles, chart, region }: 
 
   // ─── Mutators ────────────────────────────────────────────────────────────
   const addConfig = useCallback((patch: Partial<VolumeProfileConfig> & { type: VolumeProfileConfig['type'] }) => {
+    // Auto-fill sensible defaults for range-based types so they render
+    // immediately without an explicit drag UI.
+    const filled: Partial<VolumeProfileConfig> = { ...patch };
+    if (patch.type === 'fixed' && (patch.startTime == null || patch.endTime == null)) {
+      if (candles.length >= 2) {
+        const n = candles.length;
+        const startIdx = Math.max(0, n - 60);
+        filled.startTime = Number((candles[startIdx] as any).time);
+        filled.endTime = Number((candles[n - 1] as any).time);
+      }
+    }
+    if (patch.type === 'auto_anchored' && (patch.startTime == null || patch.endTime == null)) {
+      const ref = patch.anchorRef ?? { kind: 'swing_low' as const };
+      filled.anchorRef = ref;
+      if (candles.length >= 8) {
+        let idx = -1;
+        if (ref.kind === 'swing_high') idx = findLastSwingIndex(candles, 'high', 3);
+        else if (ref.kind === 'swing_low') idx = findLastSwingIndex(candles, 'low', 3);
+        else if (ref.kind === 'trend_change') {
+          // Use the most recent swing of either kind.
+          const hi = findLastSwingIndex(candles, 'high', 3);
+          const lo = findLastSwingIndex(candles, 'low', 3);
+          idx = Math.max(hi, lo);
+        }
+        if (idx < 0) idx = Math.max(0, candles.length - 60); // fallback
+        filled.startTime = Number((candles[idx] as any).time);
+        filled.endTime = Number((candles[candles.length - 1] as any).time);
+      }
+    }
     const cfg: VolumeProfileConfig = {
       ...DEFAULT_VP_CONFIG,
       id: `vp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      ...patch,
+      ...filled,
     } as VolumeProfileConfig;
     setConfigs(prev => [...prev, cfg]);
     return cfg.id;
-  }, []);
+  }, [candles]);
 
   const updateConfig = useCallback((id: string, patch: Partial<VolumeProfileConfig>) => {
     setConfigs(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
