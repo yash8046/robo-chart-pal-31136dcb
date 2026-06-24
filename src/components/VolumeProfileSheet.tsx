@@ -237,9 +237,9 @@ export default function VolumeProfileSheet({
                 <span>Show VAH / VAL</span>
                 <Switch checked={selected.showVa} onCheckedChange={(v) => onUpdate(selected.id, { showVa: !!v })} />
               </label>
-              <label className="flex items-center justify-between text-xs opacity-60">
-                <span>Show HVN / LVN <span className="ml-1 rounded bg-primary/15 px-1 py-0.5 text-[9px] font-bold text-primary">PRO</span></span>
-                <Switch checked={selected.showHvnLvn} disabled onCheckedChange={(v) => onUpdate(selected.id, { showHvnLvn: !!v })} />
+              <label className="flex items-center justify-between text-xs">
+                <span>Show HVN / LVN</span>
+                <Switch checked={selected.showHvnLvn} onCheckedChange={(v) => onUpdate(selected.id, { showHvnLvn: !!v })} />
               </label>
             </div>
           </div>
