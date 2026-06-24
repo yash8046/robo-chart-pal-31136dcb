@@ -624,16 +624,47 @@ export default function TradingChart({
   }, [chartApi, smartToggles, replay.enabled, replay.index, totalBars]);
 
   // Bar replay — when enabled/index changes, slice the visible series data.
+  const replayUserScrolledRef = useRef(false);
+  const replayPrevEnabledRef = useRef(false);
+  const replayPrevPlayingRef = useRef(false);
   useEffect(() => {
     if (!seriesApi || candleDataRef.current.length === 0) return;
     const full = candleDataRef.current;
     const data = replay.enabled ? full.slice(0, Math.max(1, replay.index + 1)) : full;
     try { applyPriceData(seriesApi, data, chartType); } catch {}
-    // Auto-follow the latest replay bar while playing so it never falls off-screen.
-    if (replay.enabled && replay.playing && chartApi) {
+
+    // Reset user-override flag whenever replay (re)starts or play resumes —
+    // user gets a fresh auto-follow until they touch the chart again.
+    const justEnabled = replay.enabled && !replayPrevEnabledRef.current;
+    const justResumed = replay.playing && !replayPrevPlayingRef.current;
+    if (justEnabled || justResumed) replayUserScrolledRef.current = false;
+    replayPrevEnabledRef.current = replay.enabled;
+    replayPrevPlayingRef.current = replay.playing;
+
+    // Auto-follow the latest replay bar so the user lands on the replay
+    // starting point, but only until they manually scroll/pan — manual
+    // touch always wins after that.
+    if (replay.enabled && chartApi && !replayUserScrolledRef.current) {
       try { chartApi.timeScale().scrollToRealTime(); } catch {}
     }
   }, [replay.enabled, replay.index, replay.playing, seriesApi, chartApi, chartType, totalBars]);
+
+  // While replay is active, any pointer interaction on the chart cancels
+  // auto-follow so the user can freely pan/zoom without being yanked back.
+  useEffect(() => {
+    if (!replay.enabled) return;
+    const el = chartRef.current;
+    if (!el) return;
+    const mark = () => { replayUserScrolledRef.current = true; };
+    el.addEventListener('pointerdown', mark, { passive: true });
+    el.addEventListener('wheel', mark, { passive: true });
+    el.addEventListener('touchstart', mark, { passive: true });
+    return () => {
+      el.removeEventListener('pointerdown', mark);
+      el.removeEventListener('wheel', mark);
+      el.removeEventListener('touchstart', mark);
+    };
+  }, [replay.enabled]);
 
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
