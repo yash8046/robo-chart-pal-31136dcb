@@ -264,29 +264,36 @@ export default function ForensicSymbolPicker({
     onConfirm({ market, symbol: cleaned, resolvedSymbol: resolved, label });
   };
 
+  if (!mounted) return null;
+
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={onClose}
-            className="fixed inset-0 z-[10020] bg-black/60"
-          />
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 340, damping: 32 }}
-            className="fixed inset-x-0 bottom-0 z-[10021] mx-auto sm:bottom-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md w-full sm:w-[28rem] rounded-t-2xl sm:rounded-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
-            style={{
-              maxHeight: 'min(86dvh, 640px)',
-              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-            }}
-          >
+    <>
+      <div
+        onClick={onClose}
+        className="fixed inset-0 z-[10020] bg-black/60"
+        style={{
+          opacity: visible ? 1 : 0,
+          transition: 'opacity 160ms linear',
+          willChange: 'opacity',
+        }}
+      />
+      <div
+        className="fixed inset-x-0 bottom-0 z-[10021] mx-auto sm:bottom-auto sm:top-1/2 sm:left-1/2 sm:max-w-md w-full sm:w-[28rem] rounded-t-2xl sm:rounded-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
+        style={{
+          maxHeight: 'min(86dvh, 640px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          // Compose desktop centering with the slide transform in one matrix
+          // so we don't fight Tailwind's sm:-translate utilities.
+          transform: visible
+            ? 'translate3d(var(--fsp-cx, 0), var(--fsp-cy, 0), 0)'
+            : 'translate3d(var(--fsp-cx, 0), calc(var(--fsp-cy, 0px) + 100%), 0)',
+          opacity: visible ? 1 : 0,
+          transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms linear',
+          willChange: 'transform, opacity',
+          contain: 'layout paint' as any,
+        }}
+      >
+
             {/* Grab handle (mobile) */}
             <div className="sm:hidden flex justify-center pt-2 pb-1">
               <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
