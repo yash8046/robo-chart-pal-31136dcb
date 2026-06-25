@@ -101,7 +101,7 @@ export function useAlgoBot() {
   }, []);
 
   const send = useCallback(
-    async (input: string, pickedMode: BotMode = 'chat', extraCards?: BotCard[]) => {
+    async (input: string, pickedMode: BotMode = 'chat', extraCards?: BotCard[], opts?: SendOptions) => {
       if (!input.trim() || streaming) return;
       if (!user) {
         toast.error('Please sign in to use Algo Bot');
@@ -134,6 +134,7 @@ export function useAlgoBot() {
         id: `u-${Date.now()}`,
         role: 'user',
         content: input,
+        displayText: opts?.displayText,
         ts: Date.now(),
         cost,
       };
@@ -145,6 +146,7 @@ export function useAlgoBot() {
         cards: extraCards,
         ts: Date.now() + 1,
         streaming: true,
+        mode,
       };
       setMessages((prev) => [...prev, userMsg, assistantStub]);
       setStreaming(true);
