@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { User } from 'lucide-react';
@@ -7,6 +7,8 @@ import type { BotMessage } from '@/hooks/useAlgoBot';
 import PortfolioHealthCard from './cards/PortfolioHealthCard';
 import RedFlagCard from './cards/RedFlagCard';
 import AiTierBadge from '@/components/AiTierBadge';
+import AlgoReportRenderer, { tryParseReport } from './AlgoReportRenderer';
+import ForensicStatus from './ForensicStatus';
 
 /**
  * PERF: This bubble re-renders on every streamed token of the *currently
@@ -21,6 +23,25 @@ import AiTierBadge from '@/components/AiTierBadge';
  */
 function MessageBubbleImpl({ msg }: { msg: BotMessage }) {
   const isUser = msg.role === 'user';
+  const isReport = msg.role === 'assistant' && msg.mode === 'report';
+  const isForensic =
+    isReport && /forensic/i.test(msg.content || '') === false
+      ? // The engineered prompt was hidden; rely on displayText instead.
+        false
+      : isReport;
+
+  // Parse structured JSON reports once per content snapshot. Streaming
+  // tokens are not parsed until the stream completes — partial JSON would
+  // never match. Falls back to markdown if no valid report shape found.
+  const report = useMemo(() => {
+    if (!isReport || msg.streaming || !msg.content) return null;
+    return tryParseReport(msg.content);
+  }, [isReport, msg.streaming, msg.content]);
+
+  // What the USER bubble shows: prefer the friendly display label so the
+  // internal engineered prompt (e.g. forensic audit prompt) is never
+  // exposed to the user.
+  const visibleText = isUser ? msg.displayText || msg.content : msg.content;
 
   return (
     <div
@@ -38,18 +59,27 @@ function MessageBubbleImpl({ msg }: { msg: BotMessage }) {
           if (c.type === 'redFlags') return <RedFlagCard key={i} flags={c.data} />;
           return null;
         })}
-        {(msg.content || msg.streaming) && (
+        {(visibleText || msg.streaming) && (
           <div
             className={
               isUser
                 ? 'rounded-2xl rounded-tr-sm bg-primary text-primary-foreground px-3 py-2 text-sm'
+                : report
+                ? 'w-full'
                 : 'rounded-2xl rounded-tl-sm bg-card/95 border border-border/60 px-3 py-2 text-sm text-foreground'
             }
           >
             {msg.streaming && !msg.content ? (
-              <TypingDots />
+              isReport ? <ForensicStatus /> : <TypingDots />
             ) : isUser ? (
-              <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+              <div className="whitespace-pre-wrap leading-relaxed">{visibleText}</div>
+            ) : report ? (
+              <div className="space-y-2">
+                {msg.aiTier && msg.aiTier !== 'free' && (
+                  <div className="px-1"><AiTierBadge tier={msg.aiTier} /></div>
+                )}
+                <AlgoReportRenderer report={report} />
+              </div>
             ) : (
               <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-1.5 prose-headings:my-2 prose-ul:my-1.5 prose-li:my-0 prose-strong:text-foreground prose-headings:text-foreground prose-p:text-foreground prose-li:text-foreground">
                 {!msg.streaming && msg.aiTier && msg.aiTier !== 'free' && (
@@ -84,7 +114,9 @@ const MessageBubble = memo(MessageBubbleImpl, (prev, next) => {
     a.streaming === b.streaming &&
     a.cards === b.cards &&
     a.cost === b.cost &&
-    a.aiTier === b.aiTier
+    a.aiTier === b.aiTier &&
+    a.mode === b.mode &&
+    a.displayText === b.displayText
   );
 });
 
