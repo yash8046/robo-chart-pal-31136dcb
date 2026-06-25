@@ -656,24 +656,8 @@ export default function CreditsPage() {
         ok: l.detailedReports,
       },
       {
-        label: l.usBacktest ? 'US Stock Backtests' : 'No US Stock Backtests',
-        ok: l.usBacktest,
-      },
-      {
         label: l.priorityProcessing ? 'Priority Processing' : 'No Priority Processing',
         ok: l.priorityProcessing,
-      },
-      {
-        label: l.smartAlerts ? 'Smart Alerts' : 'No Smart Alerts',
-        ok: l.smartAlerts,
-      },
-      {
-        label: l.exportReports ? 'Export Reports' : 'No Export Reports',
-        ok: l.exportReports,
-      },
-      {
-        label: l.strategyComparison ? 'Strategy Comparison' : 'No Strategy Comparison',
-        ok: l.strategyComparison,
       },
     ];
   }, [planLimits]);
