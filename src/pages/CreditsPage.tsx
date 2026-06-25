@@ -621,45 +621,54 @@ export default function CreditsPage() {
   const currentPlanLabel = planLimits.label === 'Free' ? 'Free Plan' : `${planLimits.label} Plan`;
   const isPaidPlan = plan !== 'starter';
 
-  const unavailableFeatures = useMemo(() => {
-    const map: Record<PlanType, string[]> = {
-      starter: [],
-      starter_plus: ['Unlimited SIPs', 'Detailed AI', 'US Backtests', 'Ad-Free'],
-      trader: [],
-      pro: [],
-    };
-    return map[plan] || [];
-  }, [plan]);
+  // Unified plan feature list — every feature shown for every plan,
+  // with ✓ if included and ✗ if not, so users can compare at a glance.
+  const planFeatureList = useMemo(() => {
+    const l = planLimits;
+    const isPro = plan === 'pro';
+    const isElite = plan === 'trader';
+    const isBasic = plan === 'starter_plus';
 
-  // Full feature list shown on the "current plan" card for paid Pro / Elite users.
-  const availableFeatures = useMemo(() => {
-    const map: Record<PlanType, string[]> = {
-      starter: [],
-      starter_plus: [],
-      trader: [
-        'Unlimited SIPs',
-        'Full Trade History',
-        'Detailed AI Reports',
-        'Priority Analysis',
-        'Ad-Free Experience',
-        'US Stock Backtests',
-        '100 Monthly Credits',
-      ],
-      pro: [
-        'Unlimited SIPs',
-        'Full Trade History',
-        'Advanced AI Reports',
-        'Priority Processing',
-        'Ad-Free Experience',
-        'US Stock Backtests',
-        'Export Reports',
-        'Smart Alerts',
-        'Strategy Comparison',
-        '250 Monthly Credits',
-      ],
-    };
-    return map[plan] || [];
-  }, [plan]);
+    const detailedAI = isPro || isElite || isBasic;
+    const advancedAI = isPro;
+    const usBacktests = isPro || isElite;
+    const smartAlerts = isPro;
+    const exportReports = isPro;
+    const strategyCompare = isPro;
+    const priority = isPro || isElite;
+
+    return [
+      {
+        label: l.monthlyCredits > 0 ? `${l.monthlyCredits} Monthly Credits` : 'No Monthly Credits',
+        ok: l.monthlyCredits > 0,
+      },
+      {
+        label: l.dailyCredits > 0 ? `${l.dailyCredits} Daily Credits` : 'No Daily Credits',
+        ok: l.dailyCredits > 0,
+      },
+      {
+        label: l.noAds ? 'Ad-Free Experience' : 'No Ad-Free Experience',
+        ok: l.noAds,
+      },
+      {
+        label: l.maxSips === Infinity ? 'Unlimited SIPs' : `${l.maxSips} SIPs Max`,
+        ok: l.maxSips === Infinity,
+      },
+      {
+        label: l.fullHistory ? 'Full Trade History' : '7-Day Trade History',
+        ok: l.fullHistory,
+      },
+      {
+        label: advancedAI ? 'Advanced AI Reports' : detailedAI ? 'Detailed AI Reports' : 'No Advanced AI Analysis',
+        ok: detailedAI,
+      },
+      { label: usBacktests ? 'US Stock Backtests' : 'No US Stock Backtests', ok: usBacktests },
+      { label: priority ? 'Priority Processing' : 'Standard Processing', ok: priority },
+      { label: smartAlerts ? 'Smart Alerts' : 'No Smart Alerts', ok: smartAlerts },
+      { label: exportReports ? 'Export Reports' : 'No Export Reports', ok: exportReports },
+      { label: strategyCompare ? 'Strategy Comparison' : 'No Strategy Comparison', ok: strategyCompare },
+    ];
+  }, [plan, planLimits]);
   const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
   const planExpiryInfo = isPaidPlan && billingEnd
     ? (() => {
