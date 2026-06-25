@@ -482,9 +482,13 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   };
 
   // 2. Data-Quality Gates (spec §8) ----------------------------------------
+  // MTF only contributes when ≥2 REAL timeframes are supplied — otherwise it's
+  // a duplicate of trendScore on the same candles and double-counts bias.
+  const realMtfCount = Object.keys(multiTimeframeCandles).length;
   const factorContributing: Record<keyof FactorScores, boolean> = {
     trend: true, momentum: true, volume: true, structure: true,
-    multiTimeframe: true, sentiment: sentiment !== 0, context: context !== 0,
+    multiTimeframe: realMtfCount >= 2,
+    sentiment: sentiment !== 0, context: context !== 0,
     technical: true,
   };
   const dqWarnings: string[] = [];
