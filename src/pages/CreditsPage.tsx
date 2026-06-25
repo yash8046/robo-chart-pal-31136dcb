@@ -1115,115 +1115,39 @@ export default function CreditsPage() {
                   </div>
 
                   {/* Plan Features — full list for paid Pro / Elite users */}
-                  {availableFeatures.length > 0 && (
-                    <>
-                      <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
-                      <div className="relative px-5 py-4">
-                        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
-                          Plan Features
-                        </p>
-                        <div className="flex flex-col">
-                          {availableFeatures.map((feature) => (
-                            <div
-                              key={feature}
-                              className="flex h-11 items-center gap-3 border-b last:border-b-0"
-                              style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
-                            >
-                              <Check className="h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />
-                              <span className="text-[14px] font-medium text-foreground/90">{feature}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {/* Unavailable Features — only for Basic plan */}
-                  {availableFeatures.length === 0 && unavailableFeatures.length > 0 && (
-                    <>
-                      <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
-                      <div className="relative px-5 py-4">
-                        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
-                          Unavailable Features
-                        </p>
-                        <div className="flex flex-col">
-                          {unavailableFeatures.map((feature) => (
-                            <div
-                              key={feature}
-                              className="flex h-11 items-center gap-3 border-b last:border-b-0"
-                              style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
-                            >
-                              <X className="h-4 w-4 shrink-0 text-loss/60" strokeWidth={2.5} />
-                              <span className="text-[14px] font-medium text-foreground/80">{feature}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {/* Current Limits */}
+                  {/* Plan Features — unified list with ✓ / ✗ for every plan */}
                   <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
                   <div className="relative px-5 py-4">
-                    <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
-                      Current Limits
+                    <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
+                      Plan Features
                     </p>
-                    <div className="grid grid-cols-2 gap-3">
-                      {/* Active SIPs */}
-                      <div
-                        className="flex flex-col gap-1 rounded-2xl p-3.5"
-                        style={{
-                          background: 'hsl(var(--background) / 0.50)',
-                          border: '1px solid hsl(var(--border) / 0.22)',
-                        }}
-                      >
-                        <TrendingUp className="h-4 w-4 text-primary mb-0.5" />
-                        <span className="text-[12px] font-medium text-muted-foreground">Active SIPs</span>
-                        <span className="text-[17px] font-semibold text-foreground">
-                          {planLimits.maxSips === Infinity ? 'Unlimited' : planLimits.maxSips}
-                        </span>
-                        <span className="text-[11px] font-medium text-muted-foreground/60">
-                          {planLimits.maxSips === Infinity ? 'No maximum' : 'Maximum allowed'}
-                        </span>
-                      </div>
-                      {/* Trade History */}
-                      <div
-                        className="flex flex-col gap-1 rounded-2xl p-3.5"
-                        style={{
-                          background: 'hsl(var(--background) / 0.50)',
-                          border: '1px solid hsl(var(--border) / 0.22)',
-                        }}
-                      >
-                        <History className="h-4 w-4 text-primary mb-0.5" />
-                        <span className="text-[12px] font-medium text-muted-foreground">Trade History</span>
-                        <span className="text-[17px] font-semibold text-foreground">
-                          {planLimits.fullHistory ? 'Full' : '7 Days'}
-                        </span>
-                        <span className="text-[11px] font-medium text-muted-foreground/60">
-                          {planLimits.fullHistory ? 'Unlimited access' : 'Rolling window'}
-                        </span>
-                      </div>
-                      {/* Ad-Free — show on Free plan so user sees the limit clearly */}
-                      {plan === 'starter' && (
+                    <div className="flex flex-col">
+                      {planFeatureList.map((feature) => (
                         <div
-                          className="col-span-2 flex flex-col gap-1 rounded-2xl p-3.5"
-                          style={{
-                            background: 'hsl(var(--background) / 0.50)',
-                            border: '1px solid hsl(var(--border) / 0.22)',
-                          }}
+                          key={feature.label}
+                          className="flex h-11 items-center gap-3 border-b last:border-b-0"
+                          style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
                         >
-                          <Play className="h-4 w-4 text-primary mb-0.5" />
-                          <span className="text-[12px] font-medium text-muted-foreground">Ad-Free Experience</span>
-                          <span className="text-[17px] font-semibold text-foreground">
-                            {planLimits.noAds ? 'Yes' : 'No'}
-                          </span>
-                          <span className="text-[11px] font-medium text-muted-foreground/60">
-                            {planLimits.noAds ? 'No ads shown' : 'Ads supported plan'}
+                          {feature.ok ? (
+                            <Check className="h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />
+                          ) : (
+                            <X className="h-4 w-4 shrink-0 text-loss/70" strokeWidth={2.5} />
+                          )}
+                          <span
+                            className={`text-[14px] font-medium ${
+                              feature.ok ? 'text-foreground/90' : 'text-foreground/55'
+                            }`}
+                          >
+                            {feature.label}
                           </span>
                         </div>
-                      )}
+                      ))}
                     </div>
                   </div>
+                </section>
+              </div>
+
+
                 </section>
               </div>
 
