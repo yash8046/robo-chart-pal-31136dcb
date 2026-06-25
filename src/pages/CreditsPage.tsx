@@ -660,8 +660,8 @@ export default function CreditsPage() {
         ok: l.usBacktest,
       },
       {
-        label: l.priorityProcessing ? 'Priority Processing' : 'Standard Processing',
-        ok: true,
+        label: l.priorityProcessing ? 'Priority Processing' : 'No Priority Processing',
+        ok: l.priorityProcessing,
       },
       {
         label: l.smartAlerts ? 'Smart Alerts' : 'No Smart Alerts',
