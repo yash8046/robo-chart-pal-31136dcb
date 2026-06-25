@@ -24,11 +24,7 @@ import ForensicStatus from './ForensicStatus';
 function MessageBubbleImpl({ msg }: { msg: BotMessage }) {
   const isUser = msg.role === 'user';
   const isReport = msg.role === 'assistant' && msg.mode === 'report';
-  const isForensic =
-    isReport && /forensic/i.test(msg.content || '') === false
-      ? // The engineered prompt was hidden; rely on displayText instead.
-        false
-      : isReport;
+
 
   // Parse structured JSON reports once per content snapshot. Streaming
   // tokens are not parsed until the stream completes — partial JSON would
