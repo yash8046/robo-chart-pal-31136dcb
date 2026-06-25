@@ -298,6 +298,40 @@ export default function ChartsPage() {
     };
   }, []);
 
+  // Escape key exits fullscreen — desktop & Android keyboard parity with the
+  // floating exit button and the Android back-button handler below.
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullscreen]);
+
+  // Android hardware-back exits fullscreen first (before navigating away).
+  // Uses a high-priority Capacitor backButton listener so it runs before
+  // BackButtonExitGuard's root listener.
+  useEffect(() => {
+    if (!fullscreen) return;
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
+    let handle: { remove: () => void } | undefined;
+    (async () => {
+      try {
+        const { App: CapApp } = await import('@capacitor/app');
+        handle = await CapApp.addListener('backButton', () => {
+          toggleFullscreen();
+        });
+      } catch { /* plugin unavailable — ignore */ }
+    })();
+    return () => { try { handle?.remove(); } catch {} };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullscreen]);
+
   // Suffix display: NIFTY 50 stays bare, US stocks bare, Indian get .NS
   const currentSymbolDisplay = (() => {
     if (mode !== 'stocks') return CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair;
@@ -825,24 +859,28 @@ export default function ChartsPage() {
         </div>
 
 
-        {/* Fullscreen exit — only floating in landscape fullscreen (timeframe bar hidden).
-            In portrait fullscreen, the toggle stays in the timeframe bar. */}
-        {fullscreen && isLandscapeSmall && (
+        {/* Floating fullscreen exit — visible in EITHER portrait or landscape
+            fullscreen so users always have an obvious exit affordance.
+            Previously this was only rendered in landscape, leaving portrait
+            fullscreen with no visible escape. */}
+        {fullscreen && (
           <button
             onClick={toggleFullscreen}
-            className="absolute z-50 w-9 h-9 rounded-lg flex items-center justify-center text-foreground transition-all active:scale-90"
+            className="fixed z-[210] w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 shadow-lg"
             style={{
               top: `calc(${safeTopInset} + 0.75rem)`,
               right: `calc(${safeRightInset} + 0.75rem)`,
               background: 'hsl(var(--card-bg) / 0.92)',
               border: '1px solid hsl(var(--border-color))',
+              color: 'hsl(var(--foreground))',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
+              boxShadow: '0 4px 14px -2px rgba(0,0,0,0.4)',
             }}
             title="Exit Fullscreen"
             aria-label="Exit fullscreen"
           >
-            <Minimize2 className="w-4 h-4" />
+            <Minimize2 className="w-5 h-5" />
           </button>
         )}
       </div>
