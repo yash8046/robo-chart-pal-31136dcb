@@ -53,13 +53,19 @@ function isIndianMarketOpen(): boolean {
   return mins >= 555 && mins <= 930;
 }
 
+// US regular session is 9:30am – 4:00pm ET (570 – 960 mins).
+// We intentionally delay limit-order execution for the first 5 minutes after
+// the opening bell so the market can stabilise (auction imbalances, opening
+// spikes, thin liquidity). Orders stay queued and execute from 9:35am ET.
+const US_OPEN_STABILISATION_MINS = 5;
 function isUSMarketOpen(): boolean {
   const now = Date.now();
   if (!isTradingDay(now, "US")) return false;
   const { day, mins } = nowInTz("America/New_York");
   if (day === 0 || day === 6) return false;
-  return mins >= 570 && mins <= 960;
+  return mins >= 570 + US_OPEN_STABILISATION_MINS && mins <= 960;
 }
+
 
 function isIndianSymbol(yahooSymbol: string): boolean {
   return yahooSymbol.endsWith(".NS") || yahooSymbol.endsWith(".BO") || yahooSymbol.startsWith("^");
