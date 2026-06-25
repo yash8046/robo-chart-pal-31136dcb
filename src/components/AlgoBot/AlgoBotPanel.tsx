@@ -146,12 +146,12 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     };
   }, [streaming]);
 
-  const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
+  const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[], displayText?: string) => {
     // Re-arm sticky-follow when WE send a new message — user clearly wants
     // to see the new response. If they then swipe up mid-stream, the scroll
     // handler will flip stickToBottom off and stop dragging them back down.
     stickToBottom.current = true;
-    send(text, mode, cards);
+    send(text, mode, cards, displayText ? { displayText } : undefined);
     if (user) {
       try { incrementUserCounter(user.id, 'algobot_messages'); } catch {}
     }
@@ -184,7 +184,9 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     setForensicOpen(false);
     const prompt = buildForensicPrompt(pick);
     const finalMode = reconcileMode('report', classifyRequest(prompt).mode);
-    dispatchSend(prompt, finalMode);
+    // Hide the long engineered prompt from the chat — show a clean label only.
+    const display = `🛡️ Forensic Risk Audit — ${pick.label}`;
+    dispatchSend(prompt, finalMode, undefined, display);
   };
 
   const autoUpgraded = effectiveMode !== pickedMode;

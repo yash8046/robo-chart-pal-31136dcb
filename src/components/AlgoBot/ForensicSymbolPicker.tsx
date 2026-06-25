@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, ShieldAlert, Search, Coins, Info } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
@@ -144,14 +144,41 @@ export default function ForensicSymbolPicker({
   const [dbUs, setDbUs] = useState<{ symbol: string; name: string }[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Mount/animation lifecycle — mirrors AlgoBotPanel for a buttery
+  // CSS-transform open instead of framer-motion (which forced layout
+  // measurements on every spring tick and was the main source of the
+  // 2-3s "popup opens slowly" complaint on Android).
+  const [mounted, setMounted] = useState(open);
+  const [visible, setVisible] = useState(false);
+  const [contentReady, setContentReady] = useState(false);
+
   useEffect(() => {
     if (open) {
+      setMounted(true);
+      setContentReady(false);
       setQuery('');
       setSelected(null);
-      const t = window.setTimeout(() => inputRef.current?.focus(), 200);
+      const r1 = requestAnimationFrame(() => {
+        const r2 = requestAnimationFrame(() => setVisible(true));
+        (window as any).__fsp_r2 = r2;
+      });
+      // Defer the heavy list paint + autofocus until after the slide-in.
+      const t = window.setTimeout(() => {
+        setContentReady(true);
+        inputRef.current?.focus();
+      }, 180);
+      return () => {
+        cancelAnimationFrame(r1);
+        cancelAnimationFrame((window as any).__fsp_r2 || 0);
+        clearTimeout(t);
+      };
+    } else if (mounted) {
+      setVisible(false);
+      const t = window.setTimeout(() => setMounted(false), 200);
       return () => clearTimeout(t);
     }
   }, [open]);
+
 
   // Lazy-load the full master stock universe (NSE + US) from the same
   // watchlist_stocks table the charts page uses, so every supported stock
@@ -237,29 +264,37 @@ export default function ForensicSymbolPicker({
     onConfirm({ market, symbol: cleaned, resolvedSymbol: resolved, label });
   };
 
+  if (!mounted) return null;
+
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={onClose}
-            className="fixed inset-0 z-[10020] bg-black/60"
-          />
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 340, damping: 32 }}
-            className="fixed inset-x-0 bottom-0 z-[10021] mx-auto sm:bottom-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md w-full sm:w-[28rem] rounded-t-2xl sm:rounded-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
-            style={{
-              maxHeight: 'min(86dvh, 640px)',
-              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-            }}
-          >
+    <>
+      <div
+        onClick={onClose}
+        className="fixed inset-0 z-[10020] bg-black/60"
+        style={{
+          opacity: visible ? 1 : 0,
+          transition: 'opacity 160ms linear',
+          willChange: 'opacity',
+        }}
+      />
+      {/* Positioner: bottom sheet on mobile, centered card on desktop. */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-[10021] mx-auto sm:bottom-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md w-full sm:w-[28rem] pointer-events-none"
+        style={{ contain: 'layout paint' as any }}
+      >
+        <div
+          className="rounded-t-2xl sm:rounded-2xl border border-border/60 bg-background shadow-2xl flex flex-col pointer-events-auto"
+          style={{
+            maxHeight: 'min(86dvh, 640px)',
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            transform: visible ? 'translate3d(0,0,0)' : 'translate3d(0,100%,0)',
+            opacity: visible ? 1 : 0,
+            transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms linear',
+            willChange: 'transform, opacity',
+          }}
+        >
+
+
             {/* Grab handle (mobile) */}
             <div className="sm:hidden flex justify-center pt-2 pb-1">
               <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
@@ -425,12 +460,13 @@ export default function ForensicSymbolPicker({
                 </span>
               </button>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        </div>
+      </div>
+    </>
   );
 }
+
+
 
 /** Builds the prompt body with the picked symbol baked in, no "ask me" wording. */
 export function buildForensicPrompt(pick: ForensicPick): string {

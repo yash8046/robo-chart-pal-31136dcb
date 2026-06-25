@@ -15,11 +15,24 @@ export interface BotMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  /** Optional friendly label displayed instead of `content` (used to hide
+   *  internal engineered prompts such as the Forensic audit prompt). */
+  displayText?: string;
   cards?: BotCard[];
   ts: number;
   streaming?: boolean;
   cost?: number;
   aiTier?: 'free' | 'standard' | 'advanced' | null;
+  /** Mode the assistant message was generated under — used by the UI to
+   *  pick the right renderer (e.g. structured report vs plain markdown). */
+  mode?: BotMode;
+}
+
+export interface SendOptions {
+  /** When provided, the user message bubble shows this label instead of
+   *  the engineered prompt. The engineered prompt itself is still what
+   *  the model receives. */
+  displayText?: string;
 }
 
 export type BotCard =
@@ -88,7 +101,7 @@ export function useAlgoBot() {
   }, []);
 
   const send = useCallback(
-    async (input: string, pickedMode: BotMode = 'chat', extraCards?: BotCard[]) => {
+    async (input: string, pickedMode: BotMode = 'chat', extraCards?: BotCard[], opts?: SendOptions) => {
       if (!input.trim() || streaming) return;
       if (!user) {
         toast.error('Please sign in to use Algo Bot');
@@ -121,6 +134,7 @@ export function useAlgoBot() {
         id: `u-${Date.now()}`,
         role: 'user',
         content: input,
+        displayText: opts?.displayText,
         ts: Date.now(),
         cost,
       };
@@ -132,6 +146,7 @@ export function useAlgoBot() {
         cards: extraCards,
         ts: Date.now() + 1,
         streaming: true,
+        mode,
       };
       setMessages((prev) => [...prev, userMsg, assistantStub]);
       setStreaming(true);
