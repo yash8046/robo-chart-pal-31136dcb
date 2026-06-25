@@ -283,6 +283,12 @@ Close with: "AI Insight — observational, educational only. Not investment advi
     if (isOpenAi || isGemini3) {
       payload.reasoning = { effort: 'minimal' };
     }
+    // Reports stream a structured JSON object that the client renders as a
+    // premium institutional research card (see AlgoReportRenderer.tsx).
+    if (mode === 'report') {
+      payload.response_format = { type: 'json_object' };
+    }
+
 
     let aiRes: Response;
     try {
