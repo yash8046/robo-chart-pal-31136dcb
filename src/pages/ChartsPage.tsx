@@ -200,6 +200,29 @@ export default function ChartsPage() {
       } else {
         document.body.classList.remove('charts-fullscreen');
         exitFullscreenStatusBar();
+        // On Android, if we're still locked to landscape from a prior
+        // landscape-enter, unlock back to portrait. Without this the chart
+        // container is left at landscape dims but the header/timeframe bar
+        // and bottom nav reservations consume the available height, leaving
+        // the chart with ~0 px and rendering blank.
+        if (isAndroid) {
+          (async () => {
+            try {
+              const { ScreenOrientation } = await import('@capacitor/screen-orientation');
+              const cur = await ScreenOrientation.orientation();
+              if (cur.type.startsWith('landscape')) {
+                await ScreenOrientation.unlock();
+                try { await ScreenOrientation.lock({ orientation: 'portrait' }); } catch {}
+                // Release lock again so the user can rotate freely afterwards.
+                setTimeout(() => { ScreenOrientation.unlock().catch(() => {}); }, 250);
+              }
+            } catch { /* plugin unavailable — ignore */ }
+            // Nudge a resize so lightweight-charts re-measures its container.
+            setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+          })();
+        } else {
+          setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+        }
       }
       return next;
     });
