@@ -8,7 +8,7 @@ import pkg from "./package.json";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const appVersion = env.VITE_APP_VERSION || (pkg as any).version || "0.0.0";
-  const buildNumber = Number.parseInt(env.VITE_BUILD_NUMBER || "51", 10) || 51;
+  const buildNumber = Number.parseInt(env.VITE_BUILD_NUMBER || "52", 10) || 52;
 
   return {
     base: './',
