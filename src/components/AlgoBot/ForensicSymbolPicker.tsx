@@ -144,14 +144,41 @@ export default function ForensicSymbolPicker({
   const [dbUs, setDbUs] = useState<{ symbol: string; name: string }[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Mount/animation lifecycle — mirrors AlgoBotPanel for a buttery
+  // CSS-transform open instead of framer-motion (which forced layout
+  // measurements on every spring tick and was the main source of the
+  // 2-3s "popup opens slowly" complaint on Android).
+  const [mounted, setMounted] = useState(open);
+  const [visible, setVisible] = useState(false);
+  const [contentReady, setContentReady] = useState(false);
+
   useEffect(() => {
     if (open) {
+      setMounted(true);
+      setContentReady(false);
       setQuery('');
       setSelected(null);
-      const t = window.setTimeout(() => inputRef.current?.focus(), 200);
+      const r1 = requestAnimationFrame(() => {
+        const r2 = requestAnimationFrame(() => setVisible(true));
+        (window as any).__fsp_r2 = r2;
+      });
+      // Defer the heavy list paint + autofocus until after the slide-in.
+      const t = window.setTimeout(() => {
+        setContentReady(true);
+        inputRef.current?.focus();
+      }, 180);
+      return () => {
+        cancelAnimationFrame(r1);
+        cancelAnimationFrame((window as any).__fsp_r2 || 0);
+        clearTimeout(t);
+      };
+    } else if (mounted) {
+      setVisible(false);
+      const t = window.setTimeout(() => setMounted(false), 200);
       return () => clearTimeout(t);
     }
   }, [open]);
+
 
   // Lazy-load the full master stock universe (NSE + US) from the same
   // watchlist_stocks table the charts page uses, so every supported stock
