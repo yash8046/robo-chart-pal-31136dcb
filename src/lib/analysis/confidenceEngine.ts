@@ -732,7 +732,7 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   return {
     marketStatus: getMarketStatus(assetType, marketRegion),
     factorScores,
-    weights: baseW,
+    weights: selectWeights(assetType, marketRegion),
     factorContributing,
     weightsNormalized,
     rawBias: Math.round(rawBias * 10) / 10,
