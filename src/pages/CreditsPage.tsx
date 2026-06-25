@@ -889,7 +889,7 @@ export default function CreditsPage() {
                   const isPopular = p.id === 'trader';
                   const Icon = p.icon;
                   const productId = billingCycle === 'yearly'
-                    ? PLAY_PRODUCT_IDS.yearly[p.id as keyof typeof PLAY_PRODUCT_IDS.yearly]
+                    ? getYearlyProductId(p.id as keyof typeof PLAY_PRODUCT_IDS.yearly, isNative)
                     : PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
                   const loadingThis = billingLoading === productId;
 
