@@ -58,11 +58,29 @@ const EMPTY: Partial<AppRelease> = {
   store_url: '',
 };
 
+const DRAFT_STORAGE_KEY = 'algoinsight.admin.app_releases.draft.v1';
+
+function loadDraft(): Partial<AppRelease> | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Partial<AppRelease>) : null;
+  } catch { return null; }
+}
+
+function saveDraft(d: Partial<AppRelease> | null) {
+  try {
+    if (d) sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(d));
+    else sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch { /* quota / private mode — ignore */ }
+}
+
 export default function AdminUpdatesPage() {
   const [rows, setRows] = useState<AppRelease[]>([]);
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<Platform>('android');
-  const [editing, setEditing] = useState<Partial<AppRelease> | null>(null);
+  // Restore in-progress edit so tab switches / Android WebView backgrounding
+  // / accidental refreshes don't blow away unsaved work.
+  const [editing, setEditing] = useState<Partial<AppRelease> | null>(() => loadDraft());
 
   const load = async () => {
     setLoading(true);
@@ -77,6 +95,9 @@ export default function AdminUpdatesPage() {
   };
 
   useEffect(() => { void load(); }, []);
+
+  // Persist editing state on every change so any context loss preserves draft.
+  useEffect(() => { saveDraft(editing); }, [editing]);
 
   const visible = useMemo(() => rows.filter((r) => r.platform === platform), [rows, platform]);
   const active = useMemo(() => visible.find((r) => r.active) || null, [visible]);
