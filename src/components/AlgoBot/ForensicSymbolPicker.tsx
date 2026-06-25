@@ -460,10 +460,12 @@ export default function ForensicSymbolPicker({
                 </span>
               </button>
             </div>
+        </div>
       </div>
     </>
   );
 }
+
 
 
 /** Builds the prompt body with the picked symbol baked in, no "ask me" wording. */
