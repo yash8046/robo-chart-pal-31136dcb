@@ -491,6 +491,19 @@ export default function TradingChart({
       setChartApi(chart);
       setSeriesApi(candleSeries);
 
+      // ▶ Instantly repaint with cached data so users don't see a blank
+      //   chart between fullscreen toggles / orientation changes. Without
+      //   this, exiting landscape fullscreen unmounts the chart container,
+      //   recreates the chart, and shows empty axes until the next
+      //   fetchYahooFinanceData() response arrives (~1-2s).
+      if (candleDataRef.current.length > 0) {
+        try { applyPriceData(candleSeries, candleDataRef.current, chartType); } catch {}
+        if (volumeDataRef.current.length > 0) {
+          try { volumeSeries.setData(volumeDataRef.current); } catch {}
+        }
+        try { chart.timeScale().fitContent(); } catch {}
+      }
+
       setLoading(true);
       setError(null);
 
