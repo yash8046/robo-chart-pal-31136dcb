@@ -523,6 +523,7 @@ export default function TradingChart({
           applyPriceData(candleSeries, candleData, chartType);
           volumeSeries.setData(volData);
           candleDataRef.current = candleData;
+          volumeDataRef.current = volData;
           rawCandlesRef.current = resp.candles.map(c => ({
             time: c.time,
             open: convertForDisplay(c.open),
