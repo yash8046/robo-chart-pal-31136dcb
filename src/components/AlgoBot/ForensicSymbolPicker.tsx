@@ -459,12 +459,11 @@ export default function ForensicSymbolPicker({
                 </span>
               </button>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+      </div>
+    </>
   );
 }
+
 
 /** Builds the prompt body with the picked symbol baked in, no "ask me" wording. */
 export function buildForensicPrompt(pick: ForensicPick): string {
