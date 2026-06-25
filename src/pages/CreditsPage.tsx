@@ -621,45 +621,54 @@ export default function CreditsPage() {
   const currentPlanLabel = planLimits.label === 'Free' ? 'Free Plan' : `${planLimits.label} Plan`;
   const isPaidPlan = plan !== 'starter';
 
-  const unavailableFeatures = useMemo(() => {
-    const map: Record<PlanType, string[]> = {
-      starter: [],
-      starter_plus: ['Unlimited SIPs', 'Detailed AI', 'US Backtests', 'Ad-Free'],
-      trader: [],
-      pro: [],
-    };
-    return map[plan] || [];
-  }, [plan]);
+  // Unified plan feature list — every feature shown for every plan,
+  // with ✓ if included and ✗ if not, so users can compare at a glance.
+  const planFeatureList = useMemo(() => {
+    const l = planLimits;
+    const isPro = plan === 'pro';
+    const isElite = plan === 'trader';
+    const isBasic = plan === 'starter_plus';
 
-  // Full feature list shown on the "current plan" card for paid Pro / Elite users.
-  const availableFeatures = useMemo(() => {
-    const map: Record<PlanType, string[]> = {
-      starter: [],
-      starter_plus: [],
-      trader: [
-        'Unlimited SIPs',
-        'Full Trade History',
-        'Detailed AI Reports',
-        'Priority Analysis',
-        'Ad-Free Experience',
-        'US Stock Backtests',
-        '100 Monthly Credits',
-      ],
-      pro: [
-        'Unlimited SIPs',
-        'Full Trade History',
-        'Advanced AI Reports',
-        'Priority Processing',
-        'Ad-Free Experience',
-        'US Stock Backtests',
-        'Export Reports',
-        'Smart Alerts',
-        'Strategy Comparison',
-        '250 Monthly Credits',
-      ],
-    };
-    return map[plan] || [];
-  }, [plan]);
+    const detailedAI = isPro || isElite || isBasic;
+    const advancedAI = isPro;
+    const usBacktests = isPro || isElite;
+    const smartAlerts = isPro;
+    const exportReports = isPro;
+    const strategyCompare = isPro;
+    const priority = isPro || isElite;
+
+    return [
+      {
+        label: l.monthlyCredits > 0 ? `${l.monthlyCredits} Monthly Credits` : 'No Monthly Credits',
+        ok: l.monthlyCredits > 0,
+      },
+      {
+        label: l.dailyCredits > 0 ? `${l.dailyCredits} Daily Credits` : 'No Daily Credits',
+        ok: l.dailyCredits > 0,
+      },
+      {
+        label: l.noAds ? 'Ad-Free Experience' : 'No Ad-Free Experience',
+        ok: l.noAds,
+      },
+      {
+        label: l.maxSips === Infinity ? 'Unlimited SIPs' : `${l.maxSips} SIPs Max`,
+        ok: l.maxSips === Infinity,
+      },
+      {
+        label: l.fullHistory ? 'Full Trade History' : '7-Day Trade History',
+        ok: l.fullHistory,
+      },
+      {
+        label: advancedAI ? 'Advanced AI Reports' : detailedAI ? 'Detailed AI Reports' : 'No Advanced AI Analysis',
+        ok: detailedAI,
+      },
+      { label: usBacktests ? 'US Stock Backtests' : 'No US Stock Backtests', ok: usBacktests },
+      { label: priority ? 'Priority Processing' : 'Standard Processing', ok: priority },
+      { label: smartAlerts ? 'Smart Alerts' : 'No Smart Alerts', ok: smartAlerts },
+      { label: exportReports ? 'Export Reports' : 'No Export Reports', ok: exportReports },
+      { label: strategyCompare ? 'Strategy Comparison' : 'No Strategy Comparison', ok: strategyCompare },
+    ];
+  }, [plan, planLimits]);
   const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
   const planExpiryInfo = isPaidPlan && billingEnd
     ? (() => {
@@ -1105,118 +1114,38 @@ export default function CreditsPage() {
                     </div>
                   </div>
 
-                  {/* Plan Features — full list for paid Pro / Elite users */}
-                  {availableFeatures.length > 0 && (
-                    <>
-                      <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
-                      <div className="relative px-5 py-4">
-                        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
-                          Plan Features
-                        </p>
-                        <div className="flex flex-col">
-                          {availableFeatures.map((feature) => (
-                            <div
-                              key={feature}
-                              className="flex h-11 items-center gap-3 border-b last:border-b-0"
-                              style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
-                            >
-                              <Check className="h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />
-                              <span className="text-[14px] font-medium text-foreground/90">{feature}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {/* Unavailable Features — only for Basic plan */}
-                  {availableFeatures.length === 0 && unavailableFeatures.length > 0 && (
-                    <>
-                      <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
-                      <div className="relative px-5 py-4">
-                        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
-                          Unavailable Features
-                        </p>
-                        <div className="flex flex-col">
-                          {unavailableFeatures.map((feature) => (
-                            <div
-                              key={feature}
-                              className="flex h-11 items-center gap-3 border-b last:border-b-0"
-                              style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
-                            >
-                              <X className="h-4 w-4 shrink-0 text-loss/60" strokeWidth={2.5} />
-                              <span className="text-[14px] font-medium text-foreground/80">{feature}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {/* Current Limits */}
+                  {/* Plan Features — unified list with ✓ / ✗ for every plan */}
                   <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
                   <div className="relative px-5 py-4">
-                    <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
-                      Current Limits
+                    <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
+                      Plan Features
                     </p>
-                    <div className="grid grid-cols-2 gap-3">
-                      {/* Active SIPs */}
-                      <div
-                        className="flex flex-col gap-1 rounded-2xl p-3.5"
-                        style={{
-                          background: 'hsl(var(--background) / 0.50)',
-                          border: '1px solid hsl(var(--border) / 0.22)',
-                        }}
-                      >
-                        <TrendingUp className="h-4 w-4 text-primary mb-0.5" />
-                        <span className="text-[12px] font-medium text-muted-foreground">Active SIPs</span>
-                        <span className="text-[17px] font-semibold text-foreground">
-                          {planLimits.maxSips === Infinity ? 'Unlimited' : planLimits.maxSips}
-                        </span>
-                        <span className="text-[11px] font-medium text-muted-foreground/60">
-                          {planLimits.maxSips === Infinity ? 'No maximum' : 'Maximum allowed'}
-                        </span>
-                      </div>
-                      {/* Trade History */}
-                      <div
-                        className="flex flex-col gap-1 rounded-2xl p-3.5"
-                        style={{
-                          background: 'hsl(var(--background) / 0.50)',
-                          border: '1px solid hsl(var(--border) / 0.22)',
-                        }}
-                      >
-                        <History className="h-4 w-4 text-primary mb-0.5" />
-                        <span className="text-[12px] font-medium text-muted-foreground">Trade History</span>
-                        <span className="text-[17px] font-semibold text-foreground">
-                          {planLimits.fullHistory ? 'Full' : '7 Days'}
-                        </span>
-                        <span className="text-[11px] font-medium text-muted-foreground/60">
-                          {planLimits.fullHistory ? 'Unlimited access' : 'Rolling window'}
-                        </span>
-                      </div>
-                      {/* Ad-Free — show on Free plan so user sees the limit clearly */}
-                      {plan === 'starter' && (
+                    <div className="flex flex-col">
+                      {planFeatureList.map((feature) => (
                         <div
-                          className="col-span-2 flex flex-col gap-1 rounded-2xl p-3.5"
-                          style={{
-                            background: 'hsl(var(--background) / 0.50)',
-                            border: '1px solid hsl(var(--border) / 0.22)',
-                          }}
+                          key={feature.label}
+                          className="flex h-11 items-center gap-3 border-b last:border-b-0"
+                          style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
                         >
-                          <Play className="h-4 w-4 text-primary mb-0.5" />
-                          <span className="text-[12px] font-medium text-muted-foreground">Ad-Free Experience</span>
-                          <span className="text-[17px] font-semibold text-foreground">
-                            {planLimits.noAds ? 'Yes' : 'No'}
-                          </span>
-                          <span className="text-[11px] font-medium text-muted-foreground/60">
-                            {planLimits.noAds ? 'No ads shown' : 'Ads supported plan'}
+                          {feature.ok ? (
+                            <Check className="h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />
+                          ) : (
+                            <X className="h-4 w-4 shrink-0 text-loss/70" strokeWidth={2.5} />
+                          )}
+                          <span
+                            className={`text-[14px] font-medium ${
+                              feature.ok ? 'text-foreground/90' : 'text-foreground/55'
+                            }`}
+                          >
+                            {feature.label}
                           </span>
                         </div>
-                      )}
+                      ))}
                     </div>
                   </div>
                 </section>
               </div>
+
 
             {Capacitor.isNativePlatform() && (
               <GlassSection data-tour="watch-ads" className="p-0">
