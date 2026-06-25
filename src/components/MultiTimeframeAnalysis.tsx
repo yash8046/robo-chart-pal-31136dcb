@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Layers, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Info, RefreshCw, CalendarClock } from 'lucide-react';
+import { Layers, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Info, RefreshCw, CalendarClock, Sparkles } from 'lucide-react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
+import { filterTimeframesByConviction } from '@/lib/analysis/marketRegimeClassifier';
 import type { OHLCV } from '@/lib/technicalIndicators';
 
 type TFKey = '5m' | '15m' | '30m' | '1H' | '2H' | '4H' | '1D' | '1W' | '1M' | '3M' | '6M' | '1Y';
@@ -141,6 +142,7 @@ export default function MultiTimeframeAnalysis({
 }) {
   const [rows, setRows] = useState<TFResult[]>(TIMEFRAMES.map(t => ({ key: t.key, loading: true })));
   const [showGuide, setShowGuide] = useState(false);
+  const [showAllTfs, setShowAllTfs] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -219,6 +221,30 @@ export default function MultiTimeframeAnalysis({
   const consensusColor = consensus ? biasColor[consensus.bias] : biasColor.Neutral;
   const session = useMemo(() => getMarketSession(marketRegion), [marketRegion]);
 
+  // Adaptive timeframe filter — keeps panel to 3..6 strongest-signal TFs.
+  const { displayedTfs, strongestKey, allReadyCount } = useMemo(() => {
+    const ready = TIMEFRAMES
+      .map(tf => ({ tf, row: rows.find(r => r.key === tf.key) }))
+      .filter(x => x.row && x.row.counts);
+    if (!ready.length) return { displayedTfs: TIMEFRAMES, strongestKey: null as TFKey | null, allReadyCount: 0 };
+    const filtered = filterTimeframesByConviction(
+      ready.map(x => ({
+        item: x.tf,
+        bullCount: x.row!.counts!.bullish,
+        bearCount: x.row!.counts!.bearish,
+      })),
+      { min: 3, max: 6, threshold: 0.5 },
+    );
+    return {
+      displayedTfs: filtered.selected,
+      strongestKey: filtered.selected[filtered.strongestIndex]?.key ?? null,
+      allReadyCount: ready.length,
+    };
+  }, [rows]);
+
+  const tfsToRender = showAllTfs ? TIMEFRAMES : displayedTfs;
+
+
   return (
     <GlassCard className="p-4 space-y-3" glow={consensus ? consensusColor.glow : undefined}>
       {/* Header */}
@@ -263,11 +289,28 @@ export default function MultiTimeframeAnalysis({
         </div>
       )}
 
+      {/* Adaptive filter caption */}
+      {allReadyCount > 0 && (
+        <div className="flex items-center justify-between px-1 text-[9px] text-muted-foreground/80">
+          <span>
+            Showing <span className="text-foreground/90 font-semibold">{tfsToRender.length}</span> of {TIMEFRAMES.length} timeframes
+            {!showAllTfs && ' — filtered to strongest signal/agreement'}
+          </span>
+          <button
+            onClick={() => setShowAllTfs(s => !s)}
+            className="text-[9px] font-semibold text-primary hover:underline active:scale-95"
+          >
+            {showAllTfs ? 'Show filtered' : `Show all ${TIMEFRAMES.length}`}
+          </button>
+        </div>
+      )}
+
       {/* Timeframe rows */}
       <div className="space-y-1.5">
-        {TIMEFRAMES.map((tf) => {
+        {tfsToRender.map((tf) => {
           const row = rows.find(r => r.key === tf.key)!;
           const isCurrent = currentTimeframe?.toLowerCase() === tf.key.toLowerCase();
+          const isStrongest = !showAllTfs && tf.key === strongestKey;
           const color = row.bias ? biasColor[row.bias] : biasColor.Neutral;
           const Icon = row.bias === 'Bullish' ? TrendingUp : row.bias === 'Bearish' ? TrendingDown : Minus;
 
@@ -286,8 +329,15 @@ export default function MultiTimeframeAnalysis({
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="text-[9px] text-muted-foreground/70 leading-tight truncate">
-                  {tf.audience}
+                <div className="flex items-center gap-1.5">
+                  <div className="text-[9px] text-muted-foreground/70 leading-tight truncate">
+                    {tf.audience}
+                  </div>
+                  {isStrongest && (
+                    <span className="flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30 text-[7px] font-bold text-primary uppercase tracking-wider">
+                      <Sparkles className="w-2 h-2" /> Strongest
+                    </span>
+                  )}
                 </div>
                 {!session.isOpen && INTRADAY_KEYS.includes(tf.key) && (
                   <div className="text-[8px] text-warning/80 font-semibold mt-0.5">
@@ -323,6 +373,7 @@ export default function MultiTimeframeAnalysis({
           );
         })}
       </div>
+
 
       {/* Guide toggle */}
       <button
