@@ -1114,7 +1114,6 @@ export default function CreditsPage() {
                     </div>
                   </div>
 
-                  {/* Plan Features — full list for paid Pro / Elite users */}
                   {/* Plan Features — unified list with ✓ / ✗ for every plan */}
                   <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
                   <div className="relative px-5 py-4">
@@ -1147,9 +1146,6 @@ export default function CreditsPage() {
                 </section>
               </div>
 
-
-                </section>
-              </div>
 
             {Capacitor.isNativePlatform() && (
               <GlassSection data-tour="watch-ads" className="p-0">
