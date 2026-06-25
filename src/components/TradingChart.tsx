@@ -115,6 +115,7 @@ export default function TradingChart({
   const cleanupRef = useRef<(() => void) | null>(null);
   const markersRef = useRef<any>(null);
   const candleDataRef = useRef<any[]>([]);
+  const volumeDataRef = useRef<any[]>([]);
   const rawCandlesRef = useRef<any[]>([]);
   const indicatorSeriesRef = useRef<Map<string, any[]>>(new Map());
   // Parent wrapper of the chart canvas — we toggle data-interacting on it
