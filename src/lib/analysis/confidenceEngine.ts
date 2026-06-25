@@ -606,24 +606,34 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     anyFactorHasDataQualityFlag: anyDqFlag,
   });
 
-  let confidence = confResult.confidence;
+  // Use calibrated magnitude curve (50→92 ceiling) instead of raw magnitude×3,
+  // then nudge by factor & TF agreement. Prevents 90% confidence from a 20-bias.
+  const magConf = baseCalibration(Math.abs(rawBias));
+  const factorAdj = (confResult.factorAgreementScore - 50) * 0.10;   // ±5
+  const tfAdj     = (confResult.tfAgreementScore - 50)     * 0.10;   // ±5
+  // Dampen when MTF is conflicting/neutral — headline can't claim high conviction
+  // if the per-TF agreement is weak.
+  const tfDampener = confResult.tfAgreementScore < 40 ? -8 : 0;
+  let confidence = magConf + factorAdj + tfAdj + tfDampener;
+  confidence = compressUpper(confidence);
+  if (anyDqFlag) confidence = Math.min(confidence, 80);
+  confidence = Math.max(30, Math.min(92, Math.round(confidence)));
 
   // Audit trail — surfaced via diagnostics.penalties so the existing UI shows it.
   const penalties: Array<{ name: string; points: number }> = [
     { name: `Adaptive: ${adaptive.regimeLabel} market / ${adaptive.volatilityRegime} vol`, points: 0 },
-    { name: `Magnitude component (50%)`, points: -Math.round(confResult.magnitudeScore * 0.5) },
-    { name: `Factor agreement (30%)`, points: -Math.round(confResult.factorAgreementScore * 0.3) },
-    { name: `TF agreement on ${selectedTfLabels.length} of ${tfEntries.length} TFs (20%)`, points: -Math.round(confResult.tfAgreementScore * 0.2) },
+    { name: `Magnitude (|bias|=${Math.round(Math.abs(rawBias))})`, points: Math.round(magConf - 50) },
+    { name: `Factor agreement`, points: Math.round(factorAdj) },
+    { name: `TF agreement (${selectedTfLabels.length}/${tfEntries.length} TFs)`, points: Math.round(tfAdj) },
   ];
-  if (confResult.dampened) penalties.push({ name: 'Data-quality cap (≤80)', points: 0 });
+  if (tfDampener) penalties.push({ name: 'TF conflict dampener', points: tfDampener });
+  if (anyDqFlag) penalties.push({ name: 'Data-quality cap (≤80)', points: 0 });
 
   // Preserve downstream variables used later in the file.
   const tfVals = Object.values(mtf.perTf);
   const closes = candles.map(c => c.close);
   const rsiNow = closes.length >= 30 ? lastValid(calcRSI(closes, 14)) : NaN;
   const adxWeak = dmi.adx > 0 && dmi.adx < 25;
-
-  confidence = Math.max(0, Math.min(100, Math.round(confidence)));
 
   // 6. Single-source regime label (spec §2.1) ------------------------------
   const regime: EngineDiagnostics['regime'] =
