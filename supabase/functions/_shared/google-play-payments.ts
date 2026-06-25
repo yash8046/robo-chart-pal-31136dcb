@@ -77,6 +77,9 @@ const PRODUCT_TO_PLAN: Record<string, { plan: string; monthly: number; daily: nu
   algo_99_yearly: { plan: "starter_plus", monthly: 20, daily: 5 },
   algo_299_yearly: { plan: "trader", monthly: 100, daily: 5 },
   algo_499_yearly: { plan: "pro", monthly: 250, daily: 5 },
+  base_yearly: { plan: "starter_plus", monthly: 20, daily: 5 },
+  pro_yearly: { plan: "trader", monthly: 100, daily: 5 },
+  elite_yearly: { plan: "pro", monthly: 250, daily: 5 },
 };
 
 /** Fallback expiry for subscription products when Google verification is unavailable. */

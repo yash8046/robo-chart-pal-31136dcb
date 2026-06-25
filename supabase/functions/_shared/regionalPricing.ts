@@ -16,6 +16,9 @@ export const PRODUCT_TO_PLAN: Record<string, { plan_code: PlanCode; billing_peri
   algo_99_yearly:  { plan_code: 'basic', billing_period: 'yearly' },
   algo_299_yearly: { plan_code: 'pro',   billing_period: 'yearly' },
   algo_499_yearly: { plan_code: 'elite', billing_period: 'yearly' },
+  base_yearly:     { plan_code: 'basic', billing_period: 'yearly' },
+  pro_yearly:      { plan_code: 'pro',   billing_period: 'yearly' },
+  elite_yearly:    { plan_code: 'elite', billing_period: 'yearly' },
 };
 
 const ALLOWED_PLANS = new Set(['basic', 'pro', 'elite']);

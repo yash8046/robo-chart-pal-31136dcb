@@ -118,9 +118,9 @@ export const PLAY_PRODUCT_IDS = {
     pro: 'algo_499',
   },
   yearly: {
-    starter_plus: 'algo_99_yearly',
-    trader: 'algo_299_yearly',
-    pro: 'algo_499_yearly',
+    starter_plus: 'base_yearly',
+    trader: 'pro_yearly',
+    pro: 'elite_yearly',
   },
   topups: {
     credits_25: 'credits_25',

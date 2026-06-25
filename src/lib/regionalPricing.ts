@@ -8,9 +8,9 @@ export type BillingPeriod = 'monthly' | 'yearly' | 'one_time';
 
 /** Internal Razorpay/Play product IDs (legacy, kept for compatibility). */
 export const PLAN_PRODUCT_IDS: Record<PlanCode, { monthly: string; yearly: string }> = {
-  basic: { monthly: 'algo_99', yearly: 'algo_99_yearly' },
-  pro:   { monthly: 'algo_299', yearly: 'algo_299_yearly' },
-  elite: { monthly: 'algo_499', yearly: 'algo_499_yearly' },
+  basic: { monthly: 'algo_99', yearly: 'base_yearly' },
+  pro:   { monthly: 'algo_299', yearly: 'pro_yearly' },
+  elite: { monthly: 'algo_499', yearly: 'elite_yearly' },
 };
 
 /** Map our internal PlanCode to the existing `useSubscription` PlanType. */
