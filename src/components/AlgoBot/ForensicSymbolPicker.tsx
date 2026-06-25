@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, ShieldAlert, Search, Coins, Info } from 'lucide-react';
+import { X, ShieldAlert, Search, Info } from 'lucide-react';
 
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
@@ -126,7 +126,7 @@ const POPULAR_CRYPTO: { symbol: string; name: string }[] = CRYPTO_PAIRS.map((p) 
 }));
 
 
-const COST = 3;
+// Credits are debited silently after a successful audit — no UI cost chip per product spec.
 
 export default function ForensicSymbolPicker({
   open,
