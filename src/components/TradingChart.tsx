@@ -580,6 +580,12 @@ export default function TradingChart({
         if (disposed || !chartRef.current) return;
         const w = chartRef.current.clientWidth;
         const h = chartRef.current.clientHeight;
+        // Ignore 0-dimension reads — happens transiently while the parent
+        // flexbox is re-measuring during fullscreen exit / orientation
+        // change. Latching 0×0 here is what previously left the chart blank
+        // because subsequent ResizeObserver fires saw the *same* 0×0 and
+        // were skipped by the dedupe guard below.
+        if (w === 0 || h === 0) return;
         // Skip redundant applyOptions — ResizeObserver can fire on subpixel
         // changes that don't actually need a chart redraw. Major savings on
         // Android during keyboard show/hide and orientation changes.
@@ -601,7 +607,14 @@ export default function TradingChart({
       const observer = new ResizeObserver(scheduleResize);
       observer.observe(container);
 
-      const handleOrientationChange = () => window.setTimeout(scheduleResize, 200);
+      // Some Android WebView builds don't fire ResizeObserver on the first
+      // post-orientation-change frame. A short follow-up tick guarantees
+      // the chart picks up the new container size without putting an
+      // arbitrary delay into the normal render path.
+      const handleOrientationChange = () => {
+        scheduleResize();
+        window.setTimeout(scheduleResize, 250);
+      };
       window.addEventListener('orientationchange', handleOrientationChange);
 
       // Store cleanup refs on the outer scope
@@ -623,7 +636,18 @@ export default function TradingChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme, activeCcy, landscapeFullscreen, fullscreen]);
+    // NOTE: `fullscreen` is intentionally NOT a dep — fullscreen is a pure
+    // CSS/layout toggle, it doesn't swap the chart container DOM node.
+    // Recreating the chart on every fullscreen enter/exit races the parent
+    // flexbox re-measure on Android landscape: the rAF after exit reads
+    // clientHeight mid-reflow as 0, the chart latches to 0px, and the
+    // canvas stays blank. Keeping the same chart instance lets the
+    // ResizeObserver above handle the size change, and zoom / visible
+    // range / crosshair / drawings / indicators all survive the toggle.
+    // `landscapeFullscreen` IS kept in deps because that branch renders an
+    // entirely different DOM node for the chart container (see the early
+    // return below), so the chart genuinely has to re-attach.
+  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme, activeCcy, landscapeFullscreen]);
 
   // Swap the price series in place when chartType changes — avoids tearing
   // down the whole chart (which races lightweight-charts' internal RAF and
