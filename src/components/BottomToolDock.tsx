@@ -596,8 +596,9 @@ export default function BottomToolDock({
         {/* Items row */}
         <div className={`flex-1 flex items-center px-2 min-w-0 relative ${isLandscapeSmall ? 'h-11' : 'h-14'} ${isLandscapeSmall && !editMode && !bottomPinnedLayout ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
           <div
-            className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto overflow-y-hidden scrollbar-none"
+            className="flex items-center gap-1 min-w-0 overflow-x-auto overflow-y-hidden scrollbar-none"
             style={{
+              flex: '0 1 auto',
               scrollbarWidth: 'none' as any,
               msOverflowStyle: 'none' as any,
               WebkitOverflowScrolling: 'touch',
