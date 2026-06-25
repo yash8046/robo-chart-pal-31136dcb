@@ -1,34 +1,16 @@
-# AlgoInsight — AI Market Analysis & Paper Trading
+# AlgoInsight
 
-> AI-powered market research and paper trading for Indian (NSE) and US stocks plus crypto. Educational only. Not financial advice. No real money involved.
+> AI-powered market research and paper trading for Indian (NSE) and US stocks plus crypto. Educational only. Not financial advice.
 
-## Official app
+AlgoInsight is a mobile-first web and Android app for practicing paper trading, analyzing live charts, and reading non-advisory AI market observations. Users track Indian equities, US equities, and 100+ crypto pairs from Binance — all auto-converted to INR — with virtual capital. No real-money trading, no brokerage credentials, and no buy/sell recommendations are provided. SEBI/SEC-compliant disclaimers accompany every AI insight.
 
-- Android: https://play.google.com/store/apps/details?id=com.algo.insight
-- iOS: App Store coming soon
+## Legal
 
-## What users can do
+- [Privacy Policy](/privacy): How user data is collected, used, stored, and protected.
+- [Terms of Service](/terms): Rules, conditions, and acceptable use for the app.
+- [Disclaimer](/disclaimer): Educational, non-advisory, and regulatory disclaimers.
 
-- Practice paper trading with ₹1 Cr or $1 L of virtual capital.
-- Study live charts with 500+ indicators and 60+ drawing tools.
-- Track Indian equities (NSE), US equities, and 100+ crypto pairs from Binance — all auto-converted to INR.
-- Read non-advisory AI-generated market observations labelled "AI Insight".
-- Set above/below price alerts and receive push notifications.
-- Build and backtest multi-leg strategies on historical data.
-- Earn XP, unlock 100 levels and 20 achievements through daily missions.
+## Optional
 
-## Safety & compliance
-
-- No real-money trading. No brokerage credentials are requested.
-- AI output is observational, not buy/sell advice.
-- SEBI/SEC-compliant non-advisory disclaimers on all insights.
-
-## Website
-
-https://algoinsight.in
-
-## Legal pages
-
-- Privacy Policy: https://algoinsight.in/privacy
-- Terms of Service: https://algoinsight.in/terms
-- Disclaimer: https://algoinsight.in/disclaimer
+- [Android app on Google Play](https://play.google.com/store/apps/details?id=com.algo.insight): Install the native Android app from Google Play.
+- [Website](https://algoinsight.in): Main landing page and web app entry point.
