@@ -266,15 +266,15 @@ export default function PortfolioPerformanceSection({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border border-gain/20 bg-gain/5 p-3">
+      <div className="mt-4 grid grid-cols-2 gap-2" style={{ overflow: 'visible' }}>
+        <div className="rounded-2xl border border-gain/20 bg-gain/5 p-3" style={{ overflow: 'visible' }}>
           <p className="text-[9px] font-black uppercase tracking-wider text-gain">Highest Value</p>
-          <p className="mt-1 font-mono text-sm font-black text-foreground">{formatMoney(highestValue, currency)}</p>
+          <p className="mt-1 font-mono text-sm font-black text-foreground" style={{ overflow: 'visible', textOverflow: 'clip', whiteSpace: 'nowrap' }}>{formatMoney(highestValue, currency)}</p>
           <p className="text-[10px] font-semibold text-muted-foreground">{highestPct >= 0 ? '+' : ''}{highestPct.toFixed(2)}% vs invested</p>
         </div>
-        <div className="rounded-2xl border border-loss/20 bg-loss/5 p-3">
+        <div className="rounded-2xl border border-loss/20 bg-loss/5 p-3" style={{ overflow: 'visible' }}>
           <p className="text-[9px] font-black uppercase tracking-wider text-loss">Lowest Value</p>
-          <p className="mt-1 font-mono text-sm font-black text-foreground">{formatMoney(lowestValue, currency)}</p>
+          <p className="mt-1 font-mono text-sm font-black text-foreground" style={{ overflow: 'visible', textOverflow: 'clip', whiteSpace: 'nowrap' }}>{formatMoney(lowestValue, currency)}</p>
           <p className="text-[10px] font-semibold text-muted-foreground">{lowestPct >= 0 ? '+' : ''}{lowestPct.toFixed(2)}% vs invested</p>
         </div>
       </div>
