@@ -42,12 +42,14 @@ const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
   '3M':  { interval: '3mo', range: '15y' },
   '6M':  { interval: '1mo', range: '15y' },
   '1Y':  { interval: '1mo', range: '20y' },
+  '5Y':  { interval: '1wk', range: '5y' },
   // Stock-detail dashboard presets (distinct keys so we don't clash with
   // the chart/backtest meaning of "1D" = "1-day candles").
   'SD_1D': { interval: '5m',  range: '2d' },
   'SD_1W': { interval: '30m', range: '5d' },
   'SD_1M': { interval: '1d',  range: '1mo' },
   'SD_1Y': { interval: '1wk', range: '1y' },
+  'SD_5Y': { interval: '1wk', range: '5y' },
 };
 
 const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
@@ -69,6 +71,7 @@ const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }>
   '3M':  { interval: '3mo', range: '25y' },
   '6M':  { interval: '1mo', range: '25y' },
   '1Y':  { interval: '1mo', range: '30y' },
+  '5Y':  { interval: '1wk', range: '5y' },
 };
 
 // In-memory cache for fast reloads
@@ -86,10 +89,12 @@ const CACHE_TTL: Record<string, number> = {
   '3M': 30 * 60_000,
   '6M': 30 * 60_000,
   '1Y': 30 * 60_000,
+  '5Y': 30 * 60_000,
   'SD_1D': 60_000,
   'SD_1W': 5 * 60_000,
   'SD_1M': 15 * 60_000,
   'SD_1Y': 30 * 60_000,
+  'SD_5Y': 30 * 60_000,
 };
 
 const INDIAN_INDEX_SYMBOLS = new Set(['^NSEI', '^BSESN', '^NSEBANK']);

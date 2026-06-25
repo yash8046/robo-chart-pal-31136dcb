@@ -43,7 +43,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { getCachedUsdToInrRate } from '@/lib/exchangeRate';
 
 
-const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y'];
+const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y', '5Y'];
 
 const displayChartSymbol = (symbol: string, marketRegion: string) =>
   displayStockSymbol(symbol) !== symbol ? displayStockSymbol(symbol) : (marketRegion === 'US' ? symbol : `${symbol}.NS`);

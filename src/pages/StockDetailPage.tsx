@@ -67,7 +67,7 @@ interface NiftyConstituent {
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
-const TIMEFRAMES = ['1m','3m','5m','15m','30m','45m','1H','2H','3H','4H','8H','12H','1D','1W','1M','3M','6M','1Y'] as const;
+const TIMEFRAMES = ['1m','3m','5m','15m','30m','45m','1H','2H','3H','4H','8H','12H','1D','1W','1M','3M','6M','1Y','5Y'] as const;
 // Map UI timeframes → distinct interval/range presets in yahooFinance.ts.
 // SD_* presets are tuned specifically for the stock-detail mini chart
 // (intraday density on 1D/1W). Native keys fall through to the standard map.
@@ -90,6 +90,7 @@ const TF_MAP: Record<string, string> = {
   '3M':  '3M',
   '6M':  '6M',
   '1Y':  'SD_1Y',
+  '5Y':  'SD_5Y',
 };
 
 const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
@@ -111,6 +112,7 @@ const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
   '3M':  '1W',
   '6M':  '1W',
   '1Y':  '1W',
+  '5Y':  '1W',
 };
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
