@@ -22,7 +22,17 @@ import { trackCryptoView, updateRecentlyViewedCrypto } from '@/lib/recentlyViewe
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
-const INTERVALS = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1M'] as const;
+// Each entry is { label shown in UI, value sent to Binance /klines }. The 5Y
+// preset reuses Binance's monthly interval (max 500 candles ≈ 40+ yrs) so users
+// can zoom out beyond the previous 1M ceiling and see a multi-year structural view.
+const INTERVALS: { label: string; value: string }[] = [
+  { label: '1m', value: '1m' }, { label: '3m', value: '3m' }, { label: '5m', value: '5m' },
+  { label: '15m', value: '15m' }, { label: '30m', value: '30m' }, { label: '1h', value: '1h' },
+  { label: '2h', value: '2h' }, { label: '4h', value: '4h' }, { label: '6h', value: '6h' },
+  { label: '8h', value: '8h' }, { label: '12h', value: '12h' }, { label: '1d', value: '1d' },
+  { label: '3d', value: '3d' }, { label: '1w', value: '1w' }, { label: '1M', value: '1M' },
+  { label: '5Y', value: '1M' },
+];
 
 function formatCompactINR(val: number) {
   return formatCompactINR_central(val);
@@ -124,12 +134,12 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-thin pr-2">
           {INTERVALS.map(tf => (
-            <button key={tf} onClick={() => onIntervalChange(tf)}
+            <button key={tf.label} onClick={() => onIntervalChange(tf.value)}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
-                interval === tf
+                interval === tf.value
                   ? 'bg-primary/40 backdrop-blur-md border-primary/60 text-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)]'
                   : 'border-transparent text-muted-foreground/60 hover:bg-muted/20'
-              }`}>{tf.toUpperCase()}</button>
+              }`}>{tf.label.toUpperCase()}</button>
           ))}
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
