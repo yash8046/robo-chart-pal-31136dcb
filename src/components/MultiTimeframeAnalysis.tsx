@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Layers, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Info, RefreshCw, CalendarClock } from 'lucide-react';
+import { Layers, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Info, RefreshCw, CalendarClock, Sparkles } from 'lucide-react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
+import { filterTimeframesByConviction } from '@/lib/analysis/marketRegimeClassifier';
 import type { OHLCV } from '@/lib/technicalIndicators';
 
 type TFKey = '5m' | '15m' | '30m' | '1H' | '2H' | '4H' | '1D' | '1W' | '1M' | '3M' | '6M' | '1Y';
