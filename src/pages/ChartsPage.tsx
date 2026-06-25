@@ -825,24 +825,28 @@ export default function ChartsPage() {
         </div>
 
 
-        {/* Fullscreen exit — only floating in landscape fullscreen (timeframe bar hidden).
-            In portrait fullscreen, the toggle stays in the timeframe bar. */}
-        {fullscreen && isLandscapeSmall && (
+        {/* Floating fullscreen exit — visible in EITHER portrait or landscape
+            fullscreen so users always have an obvious exit affordance.
+            Previously this was only rendered in landscape, leaving portrait
+            fullscreen with no visible escape. */}
+        {fullscreen && (
           <button
             onClick={toggleFullscreen}
-            className="absolute z-50 w-9 h-9 rounded-lg flex items-center justify-center text-foreground transition-all active:scale-90"
+            className="fixed z-[210] w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 shadow-lg"
             style={{
               top: `calc(${safeTopInset} + 0.75rem)`,
               right: `calc(${safeRightInset} + 0.75rem)`,
               background: 'hsl(var(--card-bg) / 0.92)',
               border: '1px solid hsl(var(--border-color))',
+              color: 'hsl(var(--foreground))',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
+              boxShadow: '0 4px 14px -2px rgba(0,0,0,0.4)',
             }}
             title="Exit Fullscreen"
             aria-label="Exit fullscreen"
           >
-            <Minimize2 className="w-4 h-4" />
+            <Minimize2 className="w-5 h-5" />
           </button>
         )}
       </div>
