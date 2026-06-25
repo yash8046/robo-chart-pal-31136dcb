@@ -1,5 +1,4 @@
 import { useTradingStore } from '@/stores/tradingStore';
-import { useCryptoStore } from '@/stores/cryptoStore';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
 import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -11,31 +10,37 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 export default function PortfolioSummary() {
   const { positions, balance, lockedBalance, initialBalance, trades } = useTradingStore();
-  const { positions: cryptoPositions, trades: cryptoTrades } = useCryptoStore();
   const isMobile = useIsMobile();
-  const { totals: sipTotals } = useSipHoldingsLive();
-  usePositionPriceRefresh();
+  // STOCKS-ONLY summary (this component is only mounted on the Stocks tab in
+  // Index.tsx — see https://lov.dev for the holdings bug context).
+  //
+  // BUG (was): also subscribed to useCryptoStore.positions and summed them
+  // into investedAmount / totalValue. cryptoStore.positions starts empty
+  // and is only populated when Portfolio.tsx runs loadCryptoDB(). That
+  // turned this into a "depends-on-prior-navigation" view — open Stocks
+  // directly → stock-only totals; visit Portfolio once → crypto baked into
+  // the Stocks-tab summary forever after, because the Zustand module
+  // singleton stays populated until reload.
+  //
+  // Fix: read ONLY useTradingStore and aggregate only stock SIP holdings
+  // from useSipHoldingsLive. Crypto totals live on the Crypto tab and on
+  // /portfolio where they belong.
+  const { holdings: sipHoldings } = useSipHoldingsLive();
+  usePositionPriceRefresh({ stocks: true, crypto: false });
   useActiveCurrency();
 
-
-  // Combined view — include stocks, crypto AND SIP holdings so "Holdings Value"
-  // and "Invested" reflect the user's full simulated portfolio (region-agnostic).
-  // Previously crypto was excluded from the visible totals, which made the
-  // Invested card look smaller than the actual money put in (a large BTC entry
-  // would be missing). All values are summed in INR and the formatter converts
-  // to the user's active display currency (₹ for IN, $ for US).
   const stockInvested = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const stockCurrent = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
-  const cryptoInvested = cryptoPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
-  const cryptoCurrent = cryptoPositions.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
-  const sipInvested = sipTotals.invested;
-  const sipCurrent = sipTotals.currentValue;
-  const investedAmount = stockInvested + cryptoInvested + sipInvested;
-  const totalValue = stockCurrent + cryptoCurrent + sipCurrent;
+  const stockSipHoldings = sipHoldings.filter((h) => h.asset_type === 'stock');
+  const sipInvested = stockSipHoldings.reduce((s, h) => s + (h.total_invested || 0), 0);
+  const sipCurrent = stockSipHoldings.reduce((s, h) => s + (h.currentValue || 0), 0);
+  const investedAmount = stockInvested + sipInvested;
+  const totalValue = stockCurrent + sipCurrent;
   const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
-  const allTrades = [...trades, ...cryptoTrades];
-  const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, investedAmount);
+  const availableCash = calculateAvailableCash(initialBalance, balance, trades, investedAmount);
+
+
   
 
 
