@@ -728,7 +728,18 @@ export default function BottomToolDock({
             );
           })}
           </div>
-          {bottomPinnedLayout && renderBottomPinnedTools()}
+          {bottomPinnedLayout && (
+            <>
+              <div
+                aria-hidden
+                className="pointer-events-none flex-shrink-0 -ml-1 h-full w-4"
+                style={{
+                  background: 'linear-gradient(to right, hsl(var(--background) / 0) 0%, hsl(var(--background) / 0.98) 100%)',
+                }}
+              />
+              {renderBottomPinnedTools()}
+            </>
+          )}
           {/* Smart tools moved to header. Chart-type picker is now integrated as the "Candles" dock item. */}
         </div>
       </div>
