@@ -415,8 +415,13 @@ export default function BottomToolDock({
     const shortcutModes = pinnedTools.length > 0 ? pinnedTools : mostUsedTools;
 
     return (
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 border-l pl-2 ml-1 overflow-x-auto scrollbar-thin"
-        style={{ borderColor: 'hsl(var(--border) / 0.28)' }}
+      <div className="flex flex-shrink-0 items-center gap-1.5 border-l pl-2 ml-1 sticky right-0 z-[1]"
+        style={{
+          borderColor: 'hsl(var(--border) / 0.28)',
+          background: 'hsl(var(--background) / 0.98)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+        }}
         aria-label="Pinned drawing tools"
       >
         <button
@@ -589,8 +594,16 @@ export default function BottomToolDock({
         )}
 
         {/* Items row */}
-        <div className={`flex-1 flex items-center px-2 min-w-0 ${isLandscapeSmall ? 'h-11' : 'h-14'} ${isLandscapeSmall && !editMode && !bottomPinnedLayout ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
-          <div className={`flex items-center gap-1 overflow-x-auto scrollbar-thin ${bottomPinnedLayout ? 'flex-shrink-0' : 'min-w-0 flex-1'}`}>
+        <div className={`flex-1 flex items-center px-2 min-w-0 relative ${isLandscapeSmall ? 'h-11' : 'h-14'} ${isLandscapeSmall && !editMode && !bottomPinnedLayout ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
+          <div
+            className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto overflow-y-hidden scrollbar-none"
+            style={{
+              scrollbarWidth: 'none' as any,
+              msOverflowStyle: 'none' as any,
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehaviorX: 'contain',
+            }}
+          >
           {visibleOrder.map((id, idx) => {
             // Render Candles as an inline ChartTypeMenu trigger so tapping it
             // opens the full chart-type picker (Candles / Hollow / Bars / Line / Area / Heikin Ashi…).
@@ -715,7 +728,18 @@ export default function BottomToolDock({
             );
           })}
           </div>
-          {bottomPinnedLayout && renderBottomPinnedTools()}
+          {bottomPinnedLayout && (
+            <>
+              <div
+                aria-hidden
+                className="pointer-events-none flex-shrink-0 -ml-1 h-full w-4"
+                style={{
+                  background: 'linear-gradient(to right, hsl(var(--background) / 0) 0%, hsl(var(--background) / 0.98) 100%)',
+                }}
+              />
+              {renderBottomPinnedTools()}
+            </>
+          )}
           {/* Smart tools moved to header. Chart-type picker is now integrated as the "Candles" dock item. */}
         </div>
       </div>
