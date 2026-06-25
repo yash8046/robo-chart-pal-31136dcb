@@ -247,7 +247,7 @@ export default function CreditsPage() {
       const currency = pricingPayload?.country.currency_code || 'INR';
       const subKey = PLAN_CODE_TO_SUBSCRIPTION[code];
       const productId = period === 'yearly'
-        ? PLAY_PRODUCT_IDS.yearly[subKey]
+        ? getYearlyProductId(subKey, isNative)
         : PLAY_PRODUCT_IDS.subscriptions[subKey];
       const monthlyProductId = PLAY_PRODUCT_IDS.subscriptions[subKey];
       const play = playPrices.get(productId);
