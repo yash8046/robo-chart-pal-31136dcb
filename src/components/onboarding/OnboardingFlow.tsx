@@ -637,7 +637,7 @@ function StepProfile({
           />
         </Field>
 
-        <Field label="Age" required hint="Must be 1–120">
+        <Field label="Age" required>
           <input
             type="number"
             inputMode="numeric"

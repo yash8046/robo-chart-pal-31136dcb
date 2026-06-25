@@ -261,38 +261,6 @@ export default function ConfidenceGauge({
         {directionLabel ? directionLabel : strengthLabel}
       </span>
 
-      {/* Confidence band line — "Confidence: 39% (Low)" */}
-      <span
-        className="text-foreground/80 font-mono mt-1.5"
-        style={{ fontSize: size * 0.082, letterSpacing: '0.04em' }}
-        title="Confidence is independent from direction."
-      >
-        Confidence:&nbsp;
-        <span className="font-bold tabular-nums" style={{ color: accent }}>
-          {displayPct}%
-        </span>
-        {confidenceLevel && (
-          <span className="text-muted-foreground"> ({confidenceLevel})</span>
-        )}
-      </span>
-
-      {/* Trading stance footer */}
-      {tradingStance ? (
-        <span
-          className="text-muted-foreground/80 font-mono mt-1"
-          style={{ fontSize: size * 0.072, letterSpacing: '0.06em' }}
-        >
-          Stance: <span className="text-foreground/80 font-semibold">{tradingStance}</span>
-        </span>
-      ) : (
-        <span
-          className="text-muted-foreground/70 font-mono uppercase mt-1"
-          style={{ fontSize: size * 0.07, letterSpacing: '0.14em' }}
-          title="Measures strength of supporting evidence, not probability of future price movement."
-        >
-          Signal Strength
-        </span>
-      )}
 
     </div>
   );
