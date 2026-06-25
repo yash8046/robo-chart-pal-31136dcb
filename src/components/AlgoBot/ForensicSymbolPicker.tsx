@@ -311,10 +311,6 @@ export default function ForensicSymbolPicker({
                   Pick the asset you want audited.
                 </div>
               </div>
-              <div className="flex items-center gap-1 rounded-full bg-primary/10 border border-primary/30 px-2 py-1 text-[11px] text-primary shrink-0">
-                <Coins className="w-3 h-3" />
-                <span className="font-semibold">{COST}</span>
-              </div>
               <button
                 onClick={onClose}
                 aria-label="Close"
@@ -454,10 +450,6 @@ export default function ForensicSymbolPicker({
                 className="flex-[1.4] h-11 rounded-xl bg-primary text-primary-foreground text-sm font-bold shadow-[0_0_14px_hsl(var(--primary)/0.45)] active:scale-[0.98] transition-transform disabled:opacity-40 disabled:shadow-none flex items-center justify-center gap-2"
               >
                 <span>Run Audit</span>
-                <span className="flex items-center gap-1 text-[11px] font-semibold opacity-90">
-                  <Coins className="w-3 h-3" />
-                  {COST}
-                </span>
               </button>
             </div>
         </div>

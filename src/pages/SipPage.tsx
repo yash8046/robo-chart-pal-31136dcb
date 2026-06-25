@@ -72,7 +72,8 @@ function SipCard({ plan, onToggle, onDelete, userTimeZone }: { plan: SipPlan; on
                   const region = plan.asset_type === 'crypto'
                     ? 'CRYPTO'
                     : detectSipStockMarket(plan.symbol, undefined, plan.strategy?.includes('market:US') ? 'US' : 'IN');
-                  return formatSipExecutionLabel(new Date(plan.next_run_at), region, userTimeZone, { includeUserTime: true, primaryZone: 'user' });
+                  // Show local time only — no parenthesised market-zone (ET/IST) suffix.
+                  return formatSipExecutionLabel(new Date(plan.next_run_at), region, userTimeZone, { includeUserTime: false, primaryZone: 'user' });
                 })()
               : isActive ? 'Scheduling…' : '—'}
           </p>
