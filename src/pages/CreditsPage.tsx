@@ -79,6 +79,15 @@ const clampPercent = (value: number, max: number) => {
   return Math.min(100, Math.max(0, (value / max) * 100));
 };
 
+function getYearlyProductId(
+  planId: keyof typeof PLAY_PRODUCT_IDS.yearly,
+  isNative: boolean,
+): string {
+  return isNative
+    ? PLAY_PRODUCT_IDS.androidYearly[planId]
+    : PLAY_PRODUCT_IDS.yearly[planId];
+}
+
 function GlassSection({ children, className = '', ...rest }: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
   return (
     <section
@@ -174,6 +183,8 @@ export default function CreditsPage() {
   const cashRewardLabel = isGlobalRegion ? '$2,500' : '₹25,000';
   const CASH_REWARD_INR = isGlobalRegion ? 2500 * VIRTUAL_USD_INR_RATE : 25_000;
 
+  const isNative = Capacitor.isNativePlatform();
+
   // Native Android: fetch localized prices from Google Play Billing so what we
   // show in the UI always matches what Google charges at checkout (which is
   // configured per-country in the Play Console). On web this returns an empty
@@ -181,10 +192,9 @@ export default function CreditsPage() {
   const playProductsToPrice = useMemo(() => [
     ...CREDIT_PACK_DEFS.map((d) => ({ productId: d.productId, type: 'inapp' as const })),
     ...Object.values(PLAY_PRODUCT_IDS.subscriptions).map((id) => ({ productId: id, type: 'subs' as const })),
-    ...Object.values(PLAY_PRODUCT_IDS.yearly).map((id) => ({ productId: id, type: 'subs' as const })),
-  ], []);
+    ...Object.values(isNative ? PLAY_PRODUCT_IDS.androidYearly : PLAY_PRODUCT_IDS.yearly).map((id) => ({ productId: id, type: 'subs' as const })),
+  ], [isNative]);
   const { prices: playPrices, status: playStatus } = usePlayBillingPrices(playProductsToPrice);
-  const isNative = Capacitor.isNativePlatform();
   // On native, Google Play is the source of truth — never show DB/hardcoded
   // numbers. While Play is loading or failed, show a skeleton placeholder.
   const PRICE_SKELETON = '…';
@@ -237,7 +247,7 @@ export default function CreditsPage() {
       const currency = pricingPayload?.country.currency_code || 'INR';
       const subKey = PLAN_CODE_TO_SUBSCRIPTION[code];
       const productId = period === 'yearly'
-        ? PLAY_PRODUCT_IDS.yearly[subKey]
+        ? getYearlyProductId(subKey, isNative)
         : PLAY_PRODUCT_IDS.subscriptions[subKey];
       const monthlyProductId = PLAY_PRODUCT_IDS.subscriptions[subKey];
       const play = playPrices.get(productId);
@@ -443,7 +453,7 @@ export default function CreditsPage() {
   const handleUpgrade = async (planId: PlanType, offerToken?: string) => {
     if (planId === 'starter' || planId === plan || billingLoading) return;
     const productId = billingCycle === 'yearly'
-      ? PLAY_PRODUCT_IDS.yearly[planId as keyof typeof PLAY_PRODUCT_IDS.yearly]
+      ? getYearlyProductId(planId as keyof typeof PLAY_PRODUCT_IDS.yearly, isNative)
       : PLAY_PRODUCT_IDS.subscriptions[planId as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
     if (!productId) return;
     setBillingLoading(productId);
@@ -879,7 +889,7 @@ export default function CreditsPage() {
                   const isPopular = p.id === 'trader';
                   const Icon = p.icon;
                   const productId = billingCycle === 'yearly'
-                    ? PLAY_PRODUCT_IDS.yearly[p.id as keyof typeof PLAY_PRODUCT_IDS.yearly]
+                    ? getYearlyProductId(p.id as keyof typeof PLAY_PRODUCT_IDS.yearly, isNative)
                     : PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
                   const loadingThis = billingLoading === productId;
 

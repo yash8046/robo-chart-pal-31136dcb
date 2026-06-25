@@ -122,6 +122,12 @@ export const PLAY_PRODUCT_IDS = {
     trader: 'algo_299_yearly',
     pro: 'algo_499_yearly',
   },
+  /** Android Capacitor yearly plan IDs (separate from web/Razorpay IDs). */
+  androidYearly: {
+    starter_plus: 'base_yearly',
+    trader: 'pro_yearly',
+    pro: 'elite_yearly',
+  },
   topups: {
     credits_25: 'credits_25',
     credits_60: 'credits_60',
