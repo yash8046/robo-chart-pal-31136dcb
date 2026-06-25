@@ -415,13 +415,8 @@ export default function BottomToolDock({
     const shortcutModes = pinnedTools.length > 0 ? pinnedTools : mostUsedTools;
 
     return (
-      <div className="flex flex-shrink-0 items-center gap-1.5 border-l pl-2 ml-1 sticky right-0 z-[1]"
-        style={{
-          borderColor: 'hsl(var(--border) / 0.28)',
-          background: 'hsl(var(--background) / 0.98)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-        }}
+      <div className="flex flex-shrink-0 items-center gap-1.5 border-l pl-2 ml-1"
+        style={{ borderColor: 'hsl(var(--border) / 0.28)' }}
         aria-label="Pinned drawing tools"
       >
         <button
