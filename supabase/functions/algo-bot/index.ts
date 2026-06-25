@@ -192,7 +192,47 @@ serve(async (req) => {
     const flagsBlock = body.redFlagsSummary ? `\n\nDETECTED RED FLAGS (rule-based pre-pass):\n${body.redFlagsSummary}` : '';
     const userBlock = body.userSummary ? `\n\nUSER IDENTITY & PREFERENCES:\n${body.userSummary}` : '';
     const modeNote = mode === 'report'
-      ? `\n\nThe user requested a DETAILED REPORT. Use markdown headings, sections, and tables. ~${targetWords} words. End with an "AI Insight — educational only" disclaimer line.`
+      ? `\n\nThe user requested a DETAILED REPORT.
+
+OUTPUT FORMAT — STRICT JSON ONLY:
+Respond with a single valid JSON object (no markdown, no prose outside JSON, no \`\`\` fences). It MUST conform to this TypeScript shape:
+
+{
+  "title": string,                       // e.g. "Forensic Risk Audit — RELIANCE (NSE)"
+  "subtitle"?: string,                   // short context line (sector, exchange, snapshot date if known)
+  "summary": string,                     // 2-4 sentence executive summary
+  "verdict": "BULLISH BIAS" | "BEARISH BIAS" | "NEUTRAL" | "ELEVATED RISK" | "CAUTION",
+  "confidence"?: number,                 // 0-100 (analyst confidence in the observations)
+  "riskScore"?: number,                  // 0-100 (forensic / overall risk)
+  "riskLevel"?: "Very Low" | "Low" | "Moderate" | "High" | "Extreme",
+  "topConcerns"?: string[],              // 3-5 concise concern bullets
+  "categoryScores"?: { "name": string, "score": number, "note"?: string }[],
+  "sections": {
+    "title": string,
+    "type": "text" | "bullets" | "table" | "signals" | "warnings",
+    "accent"?: "primary" | "amber" | "rose" | "emerald" | "sky" | "violet",
+    "text"?: string,
+    "bullets"?: string[],
+    "table"?: { "headers": string[], "rows": string[][] },
+    "signals"?: { "label": string, "direction": "bullish"|"bearish"|"neutral", "note"?: string }[],
+    "warnings"?: { "severity": "low"|"medium"|"high"|"extreme", "title": string, "note"?: string }[]
+  }[],
+  "pros"?: string[],
+  "cons"?: string[],
+  "risks"?: string[],
+  "opportunities"?: string[],
+  "keyTakeaways"?: string[],
+  "aiVerdict"?: string,                  // 1-2 sentences — observational closing note
+  "disclaimer": string                   // always end with "AI Insight — observational and educational only. Not investment advice."
+}
+
+Rules:
+- Use ONLY the verdict tokens above (no buy/sell/long/short/enter/exit/target/stop-loss language anywhere).
+- Provide 4-7 sections covering relevant areas (e.g. Market Structure, Technical Analysis, Smart Money Analysis, Volume Analysis, Fundamentals, Governance & Filings, Sentiment).
+- Keep each section concise and scannable; prefer bullets/tables/signals/warnings over long paragraphs.
+- For forensic audits, ALWAYS include "categoryScores" (Governance, Accounting, Balance Sheet, Business Quality, Sentiment/Fraud Signals).
+- Numeric values must be plain numbers (no quotes, no units inside the number).
+- ~${targetWords} words total. Output ONLY the JSON object. Do not wrap it in markdown.`
       : mode === 'analyze'
       ? `\n\nThe user requested ANALYSIS. Be specific to their portfolio data. Use sections + bullets. ~${targetWords} words.`
       : `\n\nKeep replies under ${targetWords} words. Direct, friendly, educational.`;
