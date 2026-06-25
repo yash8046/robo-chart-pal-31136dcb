@@ -221,6 +221,30 @@ export default function MultiTimeframeAnalysis({
   const consensusColor = consensus ? biasColor[consensus.bias] : biasColor.Neutral;
   const session = useMemo(() => getMarketSession(marketRegion), [marketRegion]);
 
+  // Adaptive timeframe filter — keeps panel to 3..6 strongest-signal TFs.
+  const { displayedTfs, strongestKey, allReadyCount } = useMemo(() => {
+    const ready = TIMEFRAMES
+      .map(tf => ({ tf, row: rows.find(r => r.key === tf.key) }))
+      .filter(x => x.row && x.row.counts);
+    if (!ready.length) return { displayedTfs: TIMEFRAMES, strongestKey: null as TFKey | null, allReadyCount: 0 };
+    const filtered = filterTimeframesByConviction(
+      ready.map(x => ({
+        item: x.tf,
+        bullCount: x.row!.counts!.bullish,
+        bearCount: x.row!.counts!.bearish,
+      })),
+      { min: 3, max: 6, threshold: 0.5 },
+    );
+    return {
+      displayedTfs: filtered.selected,
+      strongestKey: filtered.selected[filtered.strongestIndex]?.key ?? null,
+      allReadyCount: ready.length,
+    };
+  }, [rows]);
+
+  const tfsToRender = showAllTfs ? TIMEFRAMES : displayedTfs;
+
+
   return (
     <GlassCard className="p-4 space-y-3" glow={consensus ? consensusColor.glow : undefined}>
       {/* Header */}
