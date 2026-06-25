@@ -622,21 +622,10 @@ export default function CreditsPage() {
   const isPaidPlan = plan !== 'starter';
 
   // Unified plan feature list — every feature shown for every plan,
-  // with ✓ if included and ✗ if not, so users can compare at a glance.
+  // with ✓ if included and ✗ if not, sourced from PLAN_LIMITS so it always
+  // matches the actual subscription capabilities.
   const planFeatureList = useMemo(() => {
     const l = planLimits;
-    const isPro = plan === 'pro';
-    const isElite = plan === 'trader';
-    const isBasic = plan === 'starter_plus';
-
-    const detailedAI = isPro || isElite || isBasic;
-    const advancedAI = isPro;
-    const usBacktests = isPro || isElite;
-    const smartAlerts = isPro;
-    const exportReports = isPro;
-    const strategyCompare = isPro;
-    const priority = isPro || isElite;
-
     return [
       {
         label: l.monthlyCredits > 0 ? `${l.monthlyCredits} Monthly Credits` : 'No Monthly Credits',
@@ -652,23 +641,42 @@ export default function CreditsPage() {
       },
       {
         label: l.maxSips === Infinity ? 'Unlimited SIPs' : `${l.maxSips} SIPs Max`,
-        ok: l.maxSips === Infinity,
+        ok: true,
       },
       {
         label: l.fullHistory ? 'Full Trade History' : '7-Day Trade History',
-        ok: l.fullHistory,
+        ok: true,
       },
       {
-        label: advancedAI ? 'Advanced AI Reports' : detailedAI ? 'Detailed AI Reports' : 'No Advanced AI Analysis',
-        ok: detailedAI,
+        label: l.detailedReports
+          ? l.insightDepth === 'advanced'
+            ? 'Advanced AI Reports'
+            : 'Detailed AI Reports'
+          : 'No Detailed AI Reports',
+        ok: l.detailedReports,
       },
-      { label: usBacktests ? 'US Stock Backtests' : 'No US Stock Backtests', ok: usBacktests },
-      { label: priority ? 'Priority Processing' : 'Standard Processing', ok: priority },
-      { label: smartAlerts ? 'Smart Alerts' : 'No Smart Alerts', ok: smartAlerts },
-      { label: exportReports ? 'Export Reports' : 'No Export Reports', ok: exportReports },
-      { label: strategyCompare ? 'Strategy Comparison' : 'No Strategy Comparison', ok: strategyCompare },
+      {
+        label: l.usBacktest ? 'US Stock Backtests' : 'No US Stock Backtests',
+        ok: l.usBacktest,
+      },
+      {
+        label: l.priorityProcessing ? 'Priority Processing' : 'No Priority Processing',
+        ok: l.priorityProcessing,
+      },
+      {
+        label: l.smartAlerts ? 'Smart Alerts' : 'No Smart Alerts',
+        ok: l.smartAlerts,
+      },
+      {
+        label: l.exportReports ? 'Export Reports' : 'No Export Reports',
+        ok: l.exportReports,
+      },
+      {
+        label: l.strategyComparison ? 'Strategy Comparison' : 'No Strategy Comparison',
+        ok: l.strategyComparison,
+      },
     ];
-  }, [plan, planLimits]);
+  }, [planLimits]);
   const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
   const planExpiryInfo = isPaidPlan && billingEnd
     ? (() => {

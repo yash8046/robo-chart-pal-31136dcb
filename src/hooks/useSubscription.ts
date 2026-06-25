@@ -79,7 +79,7 @@ export const PLAN_LIMITS = {
     maxSips: Infinity,
     usBacktest: true,
     detailedReports: true,
-    priorityProcessing: false,
+    priorityProcessing: true,
     exportReports: false,
     smartAlerts: false,
     strategyComparison: false,
