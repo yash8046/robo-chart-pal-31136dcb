@@ -522,24 +522,34 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     for (const w of dq.warnings) if (!dqWarnings.includes(w)) dqWarnings.push(w);
   }
 
-  // 3. Asset-class weights + re-normalization across contributing factors --
-  const baseW = selectWeights(assetType, marketRegion);
-  const dirW = assetType === 'crypto' ? DIRECTIONAL_WEIGHTS.CRYPTO : DIRECTIONAL_WEIGHTS[marketRegion];
-  const contribKeys: Array<keyof FactorScores> = ['trend','momentum','volume','structure','multiTimeframe','sentiment','context'];
-  let wSum = dirW;
-  for (const k of contribKeys) if (factorContributing[k]) wSum += baseW[k];
-  const norm = (w: number) => wSum > 0 ? w / wSum : 0;
+  // 3. Adaptive factor weights (regime + volatility aware) ----------------
+  // Weights now respond to ADX (trend strength) + BB-width pctile (volatility).
+  // Sums to 100% across the 7 factors AFTER excluding any non-contributing factor.
+  const adaptive = computeAdaptiveWeights({
+    adx: dmi.adx > 0 ? dmi.adx : null,
+    bbWidthPctile: vol.bbWidthPctile,
+    contributing: {
+      trend: factorContributing.trend,
+      momentum: factorContributing.momentum,
+      volume: factorContributing.volume,
+      structure: factorContributing.structure,
+      multiTimeframe: factorContributing.multiTimeframe,
+      sentiment: factorContributing.sentiment,
+      context: factorContributing.context,
+    },
+    volumeDataQualityFlag: !dq.volumeReliable,
+  });
+
   const weightsNormalized: FactorWeights = {
-    trend:          factorContributing.trend          ? norm(baseW.trend)          : 0,
-    momentum:       factorContributing.momentum       ? norm(baseW.momentum)       : 0,
-    volume:         factorContributing.volume         ? norm(baseW.volume)         : 0,
-    structure:      factorContributing.structure      ? norm(baseW.structure)      : 0,
-    multiTimeframe: factorContributing.multiTimeframe ? norm(baseW.multiTimeframe) : 0,
-    sentiment:      factorContributing.sentiment      ? norm(baseW.sentiment)      : 0,
-    context:        factorContributing.context        ? norm(baseW.context)        : 0,
+    trend:          adaptive.weights.trend,
+    momentum:       adaptive.weights.momentum,
+    volume:         adaptive.weights.volume,
+    structure:      adaptive.weights.structure,
+    multiTimeframe: adaptive.weights.multiTimeframe,
+    sentiment:      adaptive.weights.sentiment,
+    context:        adaptive.weights.context,
     technical:      0,
   };
-  const dirWN = norm(dirW);
 
   const rawBias = clamp(
     factorScores.trend          * weightsNormalized.trend +
@@ -548,114 +558,68 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     factorScores.structure      * weightsNormalized.structure +
     factorScores.multiTimeframe * weightsNormalized.multiTimeframe +
     factorScores.sentiment      * weightsNormalized.sentiment +
-    factorScores.context        * weightsNormalized.context +
-    dmi.score                   * dirWN
+    factorScores.context        * weightsNormalized.context
   );
 
-  // 4. Calibration ---------------------------------------------------------
-  let confidence = baseCalibration(Math.abs(rawBias));
+  // 4. Cross-timeframe agreement input — use FILTERED selected TFs ---------
+  // Build per-TF Bullish/Bearish/Neutral labels from current per-TF scores,
+  // then run the same 3..6 filter the UI uses so confidence reflects the
+  // displayed conviction set, not the raw 13.
+  const tfEntries = Object.entries(mtf.perTf).map(([tf, score]) => {
+    const lbl: 'Bullish' | 'Bearish' | 'Neutral' =
+      score > 15 ? 'Bullish' : score < -15 ? 'Bearish' : 'Neutral';
+    // synthetic bull/bear counts derived from magnitude so the conviction
+    // filter (which expects counts) can rank them.
+    const bull = score > 0 ? Math.round(Math.abs(score) / 10) : 0;
+    const bear = score < 0 ? Math.round(Math.abs(score) / 10) : 0;
+    return { tf, score, label: lbl, bullCount: bull, bearCount: bear };
+  });
+  const tfFilter = filterTimeframesByConviction(
+    tfEntries.map(e => ({ item: e, bullCount: e.bullCount, bearCount: e.bearCount })),
+    { min: 3, max: 6, threshold: 0.5 },
+  );
+  const selectedTfLabels = tfFilter.selected.map(e => e.label);
 
-  let mtfBonus = 0;
-  if (mtf.alignedCount >= 5)      mtfBonus = 5;
-  else if (mtf.alignedCount >= 3) mtfBonus = 3;
-  else if (mtf.alignedCount >= 2) mtfBonus = 1;
-  confidence += mtfBonus;
+  // 5. Adaptive confidence formula (magnitude + factor + TF agreement) -----
+  const anyDqFlag =
+    !dq.volumeReliable ||
+    !factorContributing.volume ||
+    !factorContributing.structure ||
+    !factorContributing.multiTimeframe;
 
-  let sentBonus = 0;
-  if (factorContributing.sentiment) {
-    if (Math.sign(sentiment) === Math.sign(rawBias) && Math.abs(rawBias) > 15) {
-      sentBonus = Math.min(10, Math.abs(sentiment) / 10);
-    } else if (Math.sign(sentiment) === -Math.sign(rawBias) && Math.abs(sentiment) > 30) {
-      sentBonus = -Math.min(10, Math.abs(sentiment) / 10);
-    }
-  }
-  confidence += sentBonus;
+  const confResult = computeAdaptiveConfidence({
+    finalRawBias: rawBias,
+    factorScores: {
+      trend: factorContributing.trend ? factorScores.trend : 0,
+      momentum: factorContributing.momentum ? factorScores.momentum : 0,
+      volume: factorContributing.volume ? factorScores.volume : 0,
+      structure: factorContributing.structure ? factorScores.structure : 0,
+      multiTimeframe: factorContributing.multiTimeframe ? factorScores.multiTimeframe : 0,
+      sentiment: factorContributing.sentiment ? factorScores.sentiment : 0,
+      context: factorContributing.context ? factorScores.context : 0,
+    },
+    selectedTimeframeLabels: selectedTfLabels,
+    anyFactorHasDataQualityFlag: anyDqFlag,
+  });
 
-  // 5. Penalties & bonuses (spec v5) ---------------------------------------
-  // Volume is now a CONFIRMATION factor, not a primary driver. Total volume-
-  // derived penalty is capped at 12 points so a soft volume read can never
-  // drown out a clean trend setup.
-  const penalties: Array<{ name: string; points: number }> = [];
-  const pen = (name: string, pts: number) => { if (pts <= 0) return; penalties.push({ name, points: pts }); confidence -= pts; };
+  let confidence = confResult.confidence;
 
-  // ADX softening (slightly relaxed vs v4)
-  if (dmi.adx > 0 && dmi.adx < 15) pen('Very low ADX (no trend)', 4);
-  else if (dmi.adx >= 15 && dmi.adx < 22) pen('Soft ADX', 1);
+  // Audit trail — surfaced via diagnostics.penalties so the existing UI shows it.
+  const penalties: Array<{ name: string; points: number }> = [
+    { name: `Adaptive: ${adaptive.regimeLabel} market / ${adaptive.volatilityRegime} vol`, points: 0 },
+    { name: `Magnitude component (50%)`, points: -Math.round(confResult.magnitudeScore * 0.5) },
+    { name: `Factor agreement (30%)`, points: -Math.round(confResult.factorAgreementScore * 0.3) },
+    { name: `TF agreement on ${selectedTfLabels.length} of ${tfEntries.length} TFs (20%)`, points: -Math.round(confResult.tfAgreementScore * 0.2) },
+  ];
+  if (confResult.dampened) penalties.push({ name: 'Data-quality cap (≤80)', points: 0 });
 
-  // MTF — only opposing timeframes count. Neutral TFs are NOT a penalty.
+  // Preserve downstream variables used later in the file.
   const tfVals = Object.values(mtf.perTf);
-  if (tfVals.length >= 3) {
-    const opposite = tfVals.filter(v => Math.sign(v) === -Math.sign(rawBias) && Math.abs(v) > 25).length;
-    if (opposite >= 2) pen('Conflicting higher timeframes', 5);
-    else if (opposite === 1) pen('One opposing timeframe', 2);
-    // Neutral/mixed TFs no longer carry a penalty (spec v5).
-  }
-
-  // Volume penalties — capped block.
-  let volumePenaltyBudget = 12;
-  const volPen = (name: string, pts: number) => {
-    const allowed = Math.min(pts, volumePenaltyBudget);
-    if (allowed <= 0) return;
-    pen(name, allowed);
-    volumePenaltyBudget -= allowed;
-  };
-  if (factorContributing.volume && volumeRes.rvol < 0.7) volPen('Low relative volume', 3);
-
   const closes = candles.map(c => c.close);
   const rsiNow = closes.length >= 30 ? lastValid(calcRSI(closes, 14)) : NaN;
-  if (!isNaN(rsiNow) && rsiNow >= 45 && rsiNow <= 55) pen('Neutral RSI', 2);
-
-  if (structureRes.structure === 'range') pen('Range-bound structure', 3);
-  else if (structureRes.structure === 'transition') pen('Transitional structure', 1);
-
-  if ((vol.regime === 'high' || vol.regime === 'extreme') && Math.abs(trend) < 30) {
-    pen('High volatility w/o trend', 4);
-  }
-  if (Math.abs(rawBias) < 8) pen('Low signal magnitude', 3);
-
-  // BONUSES (spec v5) ------------------------------------------------------
-  // Trend-confluence bonus: ADX > 20, RSI on the bias side, and price clearly
-  // above/below major MAs (proxied by |trend| ≥ 40 aligned with bias).
-  const dir = Math.sign(rawBias);
-  if (dir !== 0 && !isNaN(rsiNow) && dmi.adx > 20) {
-    const rsiAligned = (dir > 0 && rsiNow > 55) || (dir < 0 && rsiNow < 45);
-    const trendAligned = Math.sign(trend) === dir && Math.abs(trend) >= 40;
-    if (rsiAligned && trendAligned) {
-      const bonus = dmi.adx >= 30 ? 8 : 5;
-      confidence += bonus;
-      penalties.push({ name: 'Trend confluence bonus', points: -bonus });
-    }
-  }
-  // Structure confluence bonus: structure ≥ 40 aligned with bias.
-  if (dir !== 0 && Math.sign(structureRes.score) === dir && Math.abs(structureRes.score) >= 40) {
-    confidence += 3;
-    penalties.push({ name: 'Structure confluence bonus', points: -3 });
-  }
-
-  // Volatility caps
-  if (vol.regime === 'extreme') confidence = Math.min(confidence, 78);
-  else if (vol.regime === 'high') confidence = Math.min(confidence, 85);
-
-  // Volume contradicting bias — soft cap (cannot reduce confidence by more
-  // than the 12-pt volume budget already enforced above). Replaces the
-  // hard "cap to 60" rule from v4.
-  let volumeWarning: string | null = null;
-  if (factorContributing.volume && factorScores.volume < -30) {
-    const exceptional = Math.abs(trend) >= 60 && Math.abs(structureRes.score) >= 60;
-    if (!exceptional) {
-      volPen('Volume contradicts price action', 8);
-      volumeWarning = 'Price trend is not currently supported by volume.';
-    }
-  }
-  if (volumeWarning && !dqWarnings.includes(volumeWarning)) dqWarnings.push(volumeWarning);
-
-  // ADX < 25 — prevent "Strong *" classification unless every other
-  // core factor strongly agrees (handled in section 7 below).
   const adxWeak = dmi.adx > 0 && dmi.adx < 25;
 
-  confidence = compressUpper(confidence);
-  // Floor at 50 (spec v6) — confidence never displays below 'Moderate'.
-  confidence = Math.max(50, Math.min(95, Math.round(confidence)));
+  confidence = Math.max(0, Math.min(100, Math.round(confidence)));
 
   // 6. Single-source regime label (spec §2.1) ------------------------------
   const regime: EngineDiagnostics['regime'] =
