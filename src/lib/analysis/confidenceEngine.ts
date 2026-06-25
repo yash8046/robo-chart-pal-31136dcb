@@ -26,6 +26,12 @@ import {
   type InvalidationBlock, type MtfRow,
   DEFAULT_WEIGHTS, TIMEFRAME_WEIGHTS, DIRECTIONAL_WEIGHTS, selectWeights,
 } from './types';
+import {
+  computeAdaptiveWeights,
+  computeAdaptiveConfidence,
+  filterTimeframesByConviction,
+  type AdaptiveFactorKey,
+} from './marketRegimeClassifier';
 
 
 // ---------- small utils ----------
