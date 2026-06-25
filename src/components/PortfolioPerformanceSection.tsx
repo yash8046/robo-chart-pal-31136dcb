@@ -171,7 +171,7 @@ export default function PortfolioPerformanceSection({
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2" style={{ overflow: 'visible' }}>
         <StatCard label="Current Value" value={formatMoney(currentValue, currency)} change={`${isProfit ? '+' : ''}${percentage.toFixed(2)}%`} icon={Wallet} positive={isProfit} />
         <StatCard label="Invested" value={formatMoney(investedAmount, currency)} change="Base" icon={IndianRupee} />
         <StatCard label="P/L" value={`${profit >= 0 ? '+' : ''}${formatMoney(profit, currency)}`} change={`${profit >= 0 ? '+' : ''}${percentage.toFixed(2)}%`} icon={Target} positive={isProfit} />
