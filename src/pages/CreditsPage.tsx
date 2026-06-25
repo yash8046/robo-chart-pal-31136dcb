@@ -79,6 +79,15 @@ const clampPercent = (value: number, max: number) => {
   return Math.min(100, Math.max(0, (value / max) * 100));
 };
 
+function getYearlyProductId(
+  planId: keyof typeof PLAY_PRODUCT_IDS.yearly,
+  isNative: boolean,
+): string {
+  return isNative
+    ? PLAY_PRODUCT_IDS.androidYearly[planId]
+    : PLAY_PRODUCT_IDS.yearly[planId];
+}
+
 function GlassSection({ children, className = '', ...rest }: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
   return (
     <section
