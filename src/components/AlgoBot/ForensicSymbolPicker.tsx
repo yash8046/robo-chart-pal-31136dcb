@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, ShieldAlert, Search, Coins, Info } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
