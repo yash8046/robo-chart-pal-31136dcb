@@ -49,7 +49,11 @@ interface ShareArgs {
  * Share an asset via the native Share sheet on Capacitor, or the Web Share API,
  * falling back to clipboard copy.
  */
-export async function shareAsset({ kind, id, name, priceText }: ShareArgs): Promise<void> {
+export function shareAsset({ kind, id, name, priceText }: ShareArgs): void {
+  // Precompute share content synchronously so the native bridge call fires
+  // on the SAME microtask as the user tap. Awaiting any work here (network,
+  // dynamic imports, expensive string ops) blocks the native share sheet
+  // from opening for hundreds of ms on low-RAM Android devices.
   const url = buildShareUrl(kind, id);
   const title = `${name} on Algo Insight`;
   const text = priceText
@@ -57,30 +61,29 @@ export async function shareAsset({ kind, id, name, priceText }: ShareArgs): Prom
     : `Check out ${name} on Algo Insight`;
 
   if (Capacitor.isNativePlatform()) {
-    try {
-      await Share.share({ title, text, url, dialogTitle: 'Share' });
-      return;
-    } catch (e: any) {
-      // user cancel returns rejected on iOS — ignore
-      if (String(e?.message || e).toLowerCase().includes('cancel')) return;
+    // Fire-and-forget: do NOT await. The native bridge dispatches the
+    // intent on the next tick; awaiting just blocks our handler for the
+    // duration of the user picking a target app.
+    Share.share({ title, text, url, dialogTitle: 'Share' }).catch((e: any) => {
+      const msg = String(e?.message || e).toLowerCase();
+      if (msg.includes('cancel')) return;
       console.warn('[shareAsset] native share failed', e);
-    }
+    });
+    return;
   }
 
   if (typeof navigator !== 'undefined' && (navigator as any).share) {
-    try {
-      await (navigator as any).share({ title, text, url });
-      return;
-    } catch (e: any) {
+    (navigator as any).share({ title, text, url }).catch((e: any) => {
       if (e?.name === 'AbortError') return;
-      // fall through to clipboard
-    }
+      // Web Share API rejected — fall back to clipboard below.
+      navigator.clipboard.writeText(url)
+        .then(() => toast.success('Link copied to clipboard'))
+        .catch(() => toast.error('Could not share link'));
+    });
+    return;
   }
 
-  try {
-    await navigator.clipboard.writeText(url);
-    toast.success('Link copied to clipboard');
-  } catch {
-    toast.error('Could not share link');
-  }
+  navigator.clipboard.writeText(url)
+    .then(() => toast.success('Link copied to clipboard'))
+    .catch(() => toast.error('Could not share link'));
 }
