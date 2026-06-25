@@ -183,6 +183,8 @@ export default function CreditsPage() {
   const cashRewardLabel = isGlobalRegion ? '$2,500' : '₹25,000';
   const CASH_REWARD_INR = isGlobalRegion ? 2500 * VIRTUAL_USD_INR_RATE : 25_000;
 
+  const isNative = Capacitor.isNativePlatform();
+
   // Native Android: fetch localized prices from Google Play Billing so what we
   // show in the UI always matches what Google charges at checkout (which is
   // configured per-country in the Play Console). On web this returns an empty
@@ -190,10 +192,9 @@ export default function CreditsPage() {
   const playProductsToPrice = useMemo(() => [
     ...CREDIT_PACK_DEFS.map((d) => ({ productId: d.productId, type: 'inapp' as const })),
     ...Object.values(PLAY_PRODUCT_IDS.subscriptions).map((id) => ({ productId: id, type: 'subs' as const })),
-    ...Object.values(PLAY_PRODUCT_IDS.yearly).map((id) => ({ productId: id, type: 'subs' as const })),
-  ], []);
+    ...Object.values(isNative ? PLAY_PRODUCT_IDS.androidYearly : PLAY_PRODUCT_IDS.yearly).map((id) => ({ productId: id, type: 'subs' as const })),
+  ], [isNative]);
   const { prices: playPrices, status: playStatus } = usePlayBillingPrices(playProductsToPrice);
-  const isNative = Capacitor.isNativePlatform();
   // On native, Google Play is the source of truth — never show DB/hardcoded
   // numbers. While Play is loading or failed, show a skeleton placeholder.
   const PRICE_SKELETON = '…';
