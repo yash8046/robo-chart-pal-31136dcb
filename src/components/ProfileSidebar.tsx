@@ -8,6 +8,8 @@ import {
   ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Crown, Share2
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { Share } from '@capacitor/share';
+import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { PLAY_STORE_URL } from '@/lib/shareAsset';
 import { useAdminRole } from '@/hooks/useAdminRole';
@@ -223,25 +225,25 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             )}
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
             <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
-            <MenuItem icon={Share2} label="Share App" color="text-primary" onClick={async () => {
+            <MenuItem icon={Share2} label="Share App" color="text-primary" onClick={() => {
+              // Fire-and-forget: invoke the native bridge SYNCHRONOUSLY on tap.
+              // Awaiting / dynamic-importing the plugin first added ~1-2s of
+              // JS chunk fetch + parse before the share sheet could open. The
+              // plugin is statically imported above so the bridge call hits
+              // native immediately.
               const title = 'Algo Insight';
               const text = 'Check out Algo Insight — AI-powered market analysis & paper trading. Download:';
-              try {
-                if (Capacitor.isNativePlatform()) {
-                  const { Share } = await import('@capacitor/share');
-                  await Share.share({ title, text, url: PLAY_STORE_URL, dialogTitle: 'Share Algo Insight' });
-                  return;
-                }
-                if (typeof navigator !== 'undefined' && (navigator as any).share) {
-                  await (navigator as any).share({ title, text, url: PLAY_STORE_URL });
-                  return;
-                }
-                await navigator.clipboard.writeText(`${text} ${PLAY_STORE_URL}`);
-                const { toast } = await import('sonner');
-                toast.success('Link copied to clipboard');
-              } catch (e: any) {
-                // ignore
+              if (Capacitor.isNativePlatform()) {
+                Share.share({ title, text, url: PLAY_STORE_URL, dialogTitle: 'Share Algo Insight' }).catch(() => {});
+                return;
               }
+              if (typeof navigator !== 'undefined' && (navigator as any).share) {
+                (navigator as any).share({ title, text, url: PLAY_STORE_URL }).catch(() => {});
+                return;
+              }
+              navigator.clipboard.writeText(`${text} ${PLAY_STORE_URL}`)
+                .then(() => toast.success('Link copied to clipboard'))
+                .catch(() => {});
             }} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
             <MenuItem icon={Shield} label="Privacy Policy" color="text-primary" onClick={() => go('/privacy')} />
