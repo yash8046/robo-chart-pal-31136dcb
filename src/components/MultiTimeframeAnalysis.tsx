@@ -142,6 +142,7 @@ export default function MultiTimeframeAnalysis({
 }) {
   const [rows, setRows] = useState<TFResult[]>(TIMEFRAMES.map(t => ({ key: t.key, loading: true })));
   const [showGuide, setShowGuide] = useState(false);
+  const [showAllTfs, setShowAllTfs] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
