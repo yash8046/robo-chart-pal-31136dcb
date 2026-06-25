@@ -31,19 +31,31 @@ function FactorRow({ f, color, sign }: { f: ClassifiedFactor; color: string; sig
 }
 
 export function FactorBreakdown({ data }: { data: AnalysisOutput }) {
-  const { classified, dataQuality } = data;
+  const { classified, dataQuality, diagnostics } = data;
+  const adx = diagnostics?.adx ?? 0;
+  const bbPct = diagnostics?.bbWidthPctile ?? 50;
+  const regimeLabel = adx <= 0 ? 'Transitional'
+    : adx >= 25 ? 'Trending'
+    : adx >= 20 ? 'Transitional'
+    : 'Ranging';
+  const volLabel = bbPct < 33 ? 'Low' : bbPct > 67 ? 'High' : 'Normal';
   return (
     <div className="rounded-xl border border-border/40 bg-card/40 p-3 space-y-3">
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
         <span>Factor Breakdown</span>
         <span>Market: {data.marketStatus.replace('_', ' ')}</span>
       </div>
+      <div className="text-[9px] text-muted-foreground/80 -mt-1">
+        Weights adapted for: <span className="text-foreground/80 font-semibold">{regimeLabel}</span> market,
+        {' '}<span className="text-foreground/80 font-semibold">{volLabel}</span> volatility
+      </div>
 
       {/* Bar viz */}
       <div className="space-y-2">
         {ROWS.map(({ key, label }) => {
           const v = data.factorScores[key];
-          const w = data.weights[key];
+          // Prefer adaptive (normalized) weight when present, else base weight.
+          const w = data.weightsNormalized?.[key] ?? data.weights[key];
           const pct = Math.min(100, Math.abs(v));
           const side = v >= 0 ? 'left-1/2' : 'right-1/2';
           return (
@@ -69,6 +81,7 @@ export function FactorBreakdown({ data }: { data: AnalysisOutput }) {
           <span className="tabular-nums">{data.rawBias > 0 ? '+' : ''}{data.rawBias}</span>
         </div>
       </div>
+
 
       {/* Data-quality warnings */}
       {dataQuality && !dataQuality.volumeReliable && dataQuality.warnings.length > 0 && (
