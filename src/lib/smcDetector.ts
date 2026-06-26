@@ -43,7 +43,7 @@ export function detectSwings(candles: SmcCandle[], lookback = 3): SwingPoint[] {
 function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
   const bos: BOSEvent[] = [];
   const choch: CHoCHEvent[] = [];
-  if (!candles.length || swings.length < 2) return { bos, choch };
+  if (!candles.length || swings.length < 1) return { bos, choch };
 
   // Walk candles; maintain trend direction + last unbroken swing high/low.
   let trend: 'bull' | 'bear' | null = null;
