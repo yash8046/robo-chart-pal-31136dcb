@@ -90,14 +90,16 @@ function detectStructure(
 }
 
 export function detectBOS(candles: SmcCandle[], adv: SmcAdvanced): BOSEvent[] {
-  const arr = closedOnly(candles, adv.bosConfirmation);
+  const mode = adv.bosConfirmation ?? 'close';
+  const arr = closedOnly(candles, mode);
   const swings = detectSwings(arr, sensitivityToLookback(adv.bosSensitivity));
-  return detectStructure(arr, swings).bos;
+  return detectStructure(arr, swings, mode).bos;
 }
 export function detectCHoCH(candles: SmcCandle[], adv: SmcAdvanced): CHoCHEvent[] {
-  const arr = closedOnly(candles, adv.chochConfirmation ?? adv.bosConfirmation);
+  const mode = adv.chochConfirmation ?? adv.bosConfirmation ?? 'close';
+  const arr = closedOnly(candles, mode);
   const swings = detectSwings(arr, sensitivityToLookback(adv.bosSensitivity));
-  return detectStructure(arr, swings).choch;
+  return detectStructure(arr, swings, mode).choch;
 }
 
 /** When confirmation === 'close' (default), drop the last bar so an in-progress
