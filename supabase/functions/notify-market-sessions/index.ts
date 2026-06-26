@@ -222,9 +222,20 @@ Deno.serve(async (req) => {
     const userLocal = getZoneInfo(now, userTz);
     // Quiet hours feature was removed from the app — no longer enforced here.
 
+    // Determine which stock markets are *actually trading today* (weekend +
+    // exchange-holiday aware). Closed markets are skipped entirely and, if the
+    // user also has crypto enabled, their stock slots are replaced with a
+    // crypto push at the same slot time so the user still gets a useful
+    // notification instead of a misleading "Market opening in 15 minutes".
+    const closedStockMarkets: Market[] = [];
+
     for (const m of stockMarkets) {
       const info = getZoneInfo(now, MARKETS[m].zone);
-      if (isWeekend(info.weekday)) continue;
+      const tradingToday = !isWeekend(info.weekday) && isTradingDay(now, m);
+      if (!tradingToday) {
+        closedStockMarkets.push(m);
+        continue;
+      }
       const prefs = (u.market_schedule_preferences || {})[m] || {};
 
       for (const s of slotsForMarket(m)) {
@@ -257,6 +268,30 @@ Deno.serve(async (req) => {
         const key = `CRYPTO__${s.id}`;
         if (!cryptoBuckets.has(key)) cryptoBuckets.set(key, { slot: s, userIds: [] });
         cryptoBuckets.get(key)!.userIds.push(u.user_id);
+      }
+
+      // ── Crypto substitution for closed stock markets ──
+      // If a stock market the user follows is closed today (weekend/holiday),
+      // surface a crypto-flavoured push at each of that market's scheduled
+      // slot times so the time slot isn't silent and we never claim a closed
+      // exchange is "opening" or having a "midday summary".
+      for (const m of closedStockMarkets) {
+        const info = getZoneInfo(now, MARKETS[m].zone);
+        const prefs = (u.market_schedule_preferences || {})[m] || {};
+        for (const s of slotsForMarket(m)) {
+          if (!prefs[s.id]) continue;
+          if (Math.abs(info.minutesOfDay - s.minute) > TOLERANCE) continue;
+          const key = `CRYPTO_SUB__${m}__${s.id}`;
+          // Reuse the cryptoBuckets shape with a synthetic slot id so the
+          // dedupe key is unique per replaced stock slot.
+          if (!cryptoBuckets.has(key)) {
+            cryptoBuckets.set(key, {
+              slot: { id: `sub_${m.toLowerCase()}_${s.id}`, minute: s.minute },
+              userIds: [],
+            });
+          }
+          cryptoBuckets.get(key)!.userIds.push(u.user_id);
+        }
       }
     }
   }
