@@ -33,6 +33,11 @@ function useSipRealtimeSync() {
         })
       .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_plans', filter: `user_id=eq.${user.id}` } as never,
         () => qc.invalidateQueries({ queryKey: ['sip-plans', user.id] }))
+      .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_sell_orders', filter: `user_id=eq.${user.id}` } as never,
+        () => {
+          qc.invalidateQueries({ queryKey: ['sip-sell-orders', user.id] });
+          qc.invalidateQueries({ queryKey: ['sip-holdings', user.id] });
+        })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [user?.id, qc]);
