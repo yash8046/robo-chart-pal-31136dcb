@@ -25,6 +25,11 @@ const COLORS = {
   obBullStroke: 'rgba(34, 197, 94, 0.65)',
   obBearFill: 'rgba(239, 68, 68, 0.18)',
   obBearStroke: 'rgba(239, 68, 68, 0.65)',
+  // Breaker blocks — same hue family as their NEW polarity but cooler/lower opacity
+  breakerBullFill:   'rgba(56, 189, 248, 0.16)',
+  breakerBullStroke: 'rgba(56, 189, 248, 0.7)',
+  breakerBearFill:   'rgba(244, 114, 182, 0.16)',
+  breakerBearStroke: 'rgba(244, 114, 182, 0.7)',
   mutedFill: 'rgba(120, 120, 120, 0.08)',
   mutedStroke: 'rgba(160, 160, 160, 0.4)',
   neutral: '#f59e0b',
