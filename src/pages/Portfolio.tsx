@@ -25,6 +25,10 @@ import CryptoOpenOrders from '@/components/CryptoOpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatINR, formatCompactINR as formatCompact, formatCashINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
+import { getMarketStatus } from '@/lib/tradingCalendar';
+import { isMarketOpenNow } from '@/lib/sipSchedule';
+import { AlertTriangle, Clock } from 'lucide-react';
 
 
 export default function Portfolio() {
