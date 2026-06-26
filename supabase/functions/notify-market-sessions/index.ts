@@ -11,7 +11,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { marketSlotCopy, hourlyMoversCopy, cryptoSlotCopy } from "../_shared/notificationCopy.ts";
-import { isTradingDay } from "../_shared/tradingCalendar.ts";
+import { isTradingDay, getHolidayName } from "../_shared/tradingCalendar.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -186,6 +186,14 @@ Deno.serve(async (req) => {
   // Cron now runs every 5 minutes. Keep tolerance tight so a slot labelled
   // 8:30 fires around 8:30 — never at the neighbouring 9:00/9:15 slot.
   const TOLERANCE = 2; // minutes
+
+  // INDEPENDENT per-market status. Logged so we can verify that a holiday in
+  // one exchange never leaks into another's notification gating.
+  const marketStatus: Record<Market, { trading: boolean; holiday: string | null }> = {
+    IN: { trading: isTradingDay(now, "IN"), holiday: getHolidayName(now, "IN") },
+    US: { trading: isTradingDay(now, "US"), holiday: getHolidayName(now, "US") },
+  };
+  console.log("[nms] market status", JSON.stringify(marketStatus));
 
   const { data: users, error } = await supabase
     .from("notification_preferences")
