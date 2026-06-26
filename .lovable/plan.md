@@ -1,74 +1,80 @@
-# Queued SIP Sell Orders
+# SIP Sell — Unified Pipeline + Dedicated Sell Dialog
 
-When market is closed, the SIP sell popup currently disables itself. Change that so the user can **queue a sell at the current displayed market price**. A cron job fills the queue once the market opens, exactly like normal limit orders.
+## Goals
+1. Drop the parallel `sip_sell_orders` pipeline. Route SIP sells through the existing `limit_orders` table + `execute-limit-orders` edge function.
+2. Build a brand-new `SipSellDialog` showing live unit/percentage selection with FIFO cost-basis preview, P/L, and remaining state — not the stock sell popup.
+3. Keep behaviour identical for market-open (immediate execute) vs market-closed (queue) flows, using the same scheduler that drives limit orders.
 
-## Behaviour
+---
 
-- **Crypto** — market is always open, so existing instant sell stays (no queue).
-- **Indian stocks (.NS/.BO)** — queue allowed when NSE is closed. Fill window starts **15 min after open** (matches existing US-stabilisation pattern; here we apply it to NSE too, 9:30 AM IST onward).
-- **US stocks** — queue allowed when NYSE/Nasdaq is closed. Fill window starts **15 min after open** (9:45 AM ET) — same buffer the existing US limit-order code uses.
-- Fill rule: **execute at live market price if `live >= queued price`** (so user never gets less than the price they confirmed). Otherwise leave it queued and retry on the next cron tick.
-- Queued orders show as a row in the SIP holdings card with a Cancel button. Holding qty is NOT reduced until fill (Groww-style).
-- When filled: deduct from `sip_holdings`, credit cash, log in `sip_transactions`, send the existing fill notification, invalidate React Query caches via realtime.
-- Holidays: queue stays open, just doesn't fill that day.
+## Backend changes
 
-## Schema
+### 1. Migration — extend `limit_orders`
+- Add nullable columns:
+  - `order_kind text` (`'limit' | 'sip_sell'`, default `'limit'`)
+  - `sip_holding_id uuid references public.sip_holdings(id) on delete cascade`
+  - `cost_basis_inr numeric` (FIFO cost of the units at queue time, for accurate realized P/L recording)
+- Index on `(user_id, order_kind, status)`.
+- Backfill: copy `sip_sell_orders` rows into `limit_orders` with `order_kind='sip_sell'`, `side='sell'`, `order_type='limit'`, `status` mapped, `quantity`, `limit_price`, `metadata = jsonb_build_object('migrated_from','sip_sell_orders')`.
+- Mark `sip_sell_orders` as deprecated (keep table for now, stop writes).
 
-New table `public.sip_sell_orders`:
+### 2. RPC — `queue_sip_sell_order(holding_id, quantity, limit_price)`
+- Validates ownership, units available, market-open / closed semantics handled by caller.
+- Computes FIFO cost basis from `sip_transactions` for the sold quantity.
+- Inserts into `limit_orders` with `order_kind='sip_sell'`, `side='sell'`, `symbol`, `yahoo_symbol`, `stock_name`, `quantity`, `limit_price`, `cost_basis_inr`, `status='pending'`, `time_in_force='GTC'`.
 
-```text
-id              uuid pk
-user_id         uuid (RLS: auth.uid())
-holding_id      uuid → sip_holdings.id
-symbol          text
-asset_type      text  ('stock' | 'crypto')
-quantity        numeric
-limit_price     numeric  -- INR, captured at queue time
-status          text     ('queued' | 'filled' | 'cancelled' | 'failed')
-fill_price      numeric  null
-filled_at       timestamptz null
-cancelled_at    timestamptz null
-last_attempt_at timestamptz null
-last_error      text null
-created_at      timestamptz default now()
-```
+### 3. RPC — `fill_sip_sell_order_v2(order_id, fill_price)`
+- Wraps existing `fill_sip_sell_order` logic but reads from `limit_orders`.
+- Updates `limit_orders.status='filled'`, `executed_price`, `executed_at`, `filled_quantity`, decrements `sip_holdings`, credits `portfolio_balance.cash_inr`, writes `sip_transactions` (`type='sell'`, realized_pnl = proceeds - cost_basis_inr).
 
-RLS: owner read/insert/update; `service_role` ALL. GRANTs for `authenticated` + `service_role`.
+### 4. `execute-limit-orders` edge function
+- Extend the query loop to include `order_kind in ('limit','sip_sell')`.
+- For `sip_sell` rows: identical price-check logic (live ≥ limit_price for sell), 15-min stabilisation buffer for stocks already exists, crypto fills anytime. On match call `fill_sip_sell_order_v2`.
+- Reuse retry, holiday, timezone, market-open helpers already there.
 
-New RPC `public.fill_sip_sell_order(_order_id uuid, _fill_price numeric)` (SECURITY DEFINER) — atomically:
-1. Lock the order row, ensure status='queued'.
-2. Validate `_fill_price >= limit_price`.
-3. Call existing `sell_sip_units` logic (deduct holding, credit cash, insert sip_transactions row).
-4. Mark order `filled`.
+### 5. `sip-cron`
+- Remove `sip_sell_orders` processing block. Keep only SIP buy/contribution logic.
 
-## Backend cron
+---
 
-Extend the existing `sip-cron` edge function (already runs every few minutes and knows market hours):
+## Frontend changes
 
-1. Read all `status='queued'` orders.
-2. Group by symbol, fetch live price (Yahoo for stocks, Binance for crypto).
-3. For each order: check market is **open** AND **≥15 min past open** for the order's region. Skip otherwise.
-4. If `livePriceInr >= limit_price` → call `fill_sip_sell_order`. Otherwise update `last_attempt_at`.
-5. Send the existing limit-fill notification via the same trigger.
+### 1. New `src/components/sip/SipSellDialog.tsx`
+- Props: `holding` (id, symbol, assetType, totalQty, avgPrice, totalInvested), `marketPriceInr`, `open`, `onClose`.
+- Tabs / segmented control: **Units** | **Percent (25/50/75/100)**.
+- State: `unitsToSell` (number). Percent buttons set `unitsToSell = totalQty * pct`.
+- FIFO preview hook `useSipFifoPreview(holdingId, unitsToSell)` — calls a lightweight RPC `preview_sip_fifo_sell(holding_id, quantity)` returning `{ cost_basis, realized_pnl, realized_pct }`. Live recompute, debounced 80ms.
+- Cards displayed:
+  - **Holding summary**: symbol, name, market price, total units, avg price, invested, current value, unrealized P/L.
+  - **Order builder**: units input + % chips, optional `limit_price` field (shown only when market closed; defaults to live price).
+  - **Live preview**: units selling, gross sale value, cost basis (FIFO), expected P/L (₹ + %), remaining units, remaining invested, remaining unrealized P/L.
+  - **Highlighted summary card** at bottom.
+- Confirmation step (second screen inside same dialog) with the spec's wording + Cancel / Queue / Execute buttons.
+- Success state inside dialog: queued vs executed messaging.
+- Number animations via `framer-motion` `animate` on count-up; green/red colour tokens (`text-gain`, `text-loss`).
 
-No new schedule needed — sip-cron already runs on a Postgres cron schedule.
+### 2. Hooks (`src/hooks/useSipData.ts`)
+- Replace `useQueueSipSell` to call new RPC `queue_sip_sell_order`.
+- Add `useSipFifoPreview`.
+- Repoint `useSipSellOrders` and `useCancelSipSellOrder` to `limit_orders` filtered by `order_kind='sip_sell'`.
 
-## Frontend
+### 3. Replace `SipSellInlineButton` body
+- Keep export + props (so Portfolio.tsx / StockDetailPage.tsx don't change).
+- Internally just opens new `SipSellDialog`.
 
-`src/components/SipSellInlineButton.tsx`:
+### 4. Order History
+- Existing limit-orders list already renders `limit_orders`. Add a small badge "SIP" when `order_kind='sip_sell'`. No new screen.
 
-- Replace the "Market Closed" disabled state with a **"Queue sell at ₹X"** primary action that inserts into `sip_sell_orders`.
-- Subtitle becomes: "Will fill 15 min after {Indian/US} market opens at this price or higher."
-- Add new hook `useQueueSipSellOrder()` next to `useSellSipUnits` in `useSipData.ts`.
+---
 
-`src/pages/Portfolio.tsx` SIP Holdings rows + `StockDetailPage.tsx` SIP Holdings card:
-
-- New hook `useSipSellOrders()` (live via realtime).
-- Show a small "Queued sell · {qty} @ ₹X · Cancel" pill under any holding that has a queued order.
-- Cancel button → updates status to `cancelled`.
+## Technical notes
+- FIFO source = `sip_transactions` rows with `type in ('buy','contribution')` ordered by `executed_at asc`, consume `quantity` cumulatively until target reached.
+- `preview_sip_fifo_sell` is a read-only SQL function (STABLE, SECURITY DEFINER, scoped by `auth.uid()`).
+- Cost basis recorded at queue time prevents drift if more SIP buys happen before fill.
+- US-stock pricing stays in INR via existing FX rate path used in `SipSellInlineButton`.
+- Realtime: keep current `limit_orders` channel; SIP rows flow through it automatically.
 
 ## Out of scope
-
-- No partial fills (qty is fixed at queue time).
-- No "good-till-date" expiry — orders stay until filled or cancelled. Can be added later if needed.
-- Existing immediate-sell path during market hours is unchanged.
+- No new edge functions.
+- No changes to limit-order placement UI.
+- `sip_sell_orders` table is left in place (deprecated) and dropped in a later cleanup migration once backfill is verified.
