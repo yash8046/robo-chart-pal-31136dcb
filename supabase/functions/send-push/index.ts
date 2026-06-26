@@ -224,7 +224,7 @@ Deno.serve(async (req) => {
         const { data: ures } = await userClient.auth.getUser();
         callerUid = ures?.user?.id || null;
         if (callerUid) {
-          const { data: roleOk } = await admin.rpc('has_role', { _user_id: callerUid, _role: 'admin' });
+          const { data: roleOk } = await admin.rpc('is_admin', { _user_id: callerUid });
           callerIsAdmin = !!roleOk;
         }
       } catch { /* ignore — handled below */ }
