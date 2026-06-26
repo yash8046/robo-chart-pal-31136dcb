@@ -20,6 +20,7 @@ import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
+import SipSellInlineButton from '@/components/SipSellInlineButton';
 import OpenOrders from '@/components/OpenOrders';
 import CryptoOpenOrders from '@/components/CryptoOpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
