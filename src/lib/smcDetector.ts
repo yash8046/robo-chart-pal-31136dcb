@@ -186,9 +186,13 @@ export function detectLiquiditySweeps(candles: SmcCandle[], adv: SmcAdvanced): i
 // ─── Equal Highs / Lows ─────────────────────────────────────────────────────
 export function detectEqualHighsLows(candles: SmcCandle[], adv: SmcAdvanced): EqualLevel[] {
   const out: EqualLevel[] = [];
-  const tol = 0.0005; // 0.05%
+  // Honor per-side tolerance from settings; fall back to a sane 0.05%.
+  const eqhTol = Math.max(0.0001, (adv.eqhMinDistPct ?? 0.05) / 100);
+  const eqlTol = Math.max(0.0001, (adv.eqlMinDistPct ?? 0.05) / 100);
+  const eqhEnabled = adv.eqhEnabled !== false;
+  const eqlEnabled = adv.eqlEnabled !== false;
   const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity)).slice(-50);
-  const grouped = (kind: 'high' | 'low') => {
+  const grouped = (kind: 'high' | 'low', tol: number) => {
     const arr = swings.filter(s => s.kind === kind);
     const used = new Set<number>();
     for (let i = 0; i < arr.length; i++) {
@@ -210,8 +214,9 @@ export function detectEqualHighsLows(candles: SmcCandle[], adv: SmcAdvanced): Eq
       }
     }
   };
-  grouped('high'); grouped('low');
-  return out.slice(0, 12); // cap (6 EQH + 6 EQL roughly)
+  if (eqhEnabled) grouped('high', eqhTol);
+  if (eqlEnabled) grouped('low', eqlTol);
+  return out.slice(0, 12);
 }
 
 // ─── Order Blocks ───────────────────────────────────────────────────────────
