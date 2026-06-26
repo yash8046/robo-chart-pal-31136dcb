@@ -118,14 +118,26 @@ export function detectFVG(candles: SmcCandle[], adv: SmcAdvanced): FVGZone[] {
       if (size >= minPct) out.push(makeFVG('bear', i - 2, candles, c.high, a.low, lastTime));
     }
   }
-  // Mitigation pass: zone closes once a later candle's body trades through it.
+  // Mitigation + optional fill tracking.
+  const trackFill = adv.fvgFillTracking !== false; // default ON
   for (const z of out) {
+    const height = Math.max(1e-9, z.priceTop - z.priceBottom);
+    let maxFill = 0;
     for (let j = 0; j < candles.length; j++) {
       if (candles[j].time <= z.startTime) continue;
       const lo = Math.min(candles[j].open, candles[j].close);
       const hi = Math.max(candles[j].open, candles[j].close);
+      if (trackFill) {
+        // How much of the gap has been eaten so far?
+        const overlap = Math.max(0, Math.min(hi, z.priceTop) - Math.max(lo, z.priceBottom));
+        if (overlap > 0) maxFill = Math.max(maxFill, overlap / height);
+      }
       if (z.kind === 'bull' && lo <= z.priceBottom) { z.endTime = candles[j].time; z.mitigated = true; break; }
       if (z.kind === 'bear' && hi >= z.priceTop)    { z.endTime = candles[j].time; z.mitigated = true; break; }
+    }
+    if (trackFill) {
+      z.fillPct = Math.min(1, maxFill);
+      z.filled = z.mitigated ? 'full' : maxFill >= 0.25 ? 'partial' : 'none';
     }
   }
   return out;
