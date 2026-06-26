@@ -84,12 +84,22 @@ function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
 }
 
 export function detectBOS(candles: SmcCandle[], adv: SmcAdvanced): BOSEvent[] {
-  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
-  return detectStructure(candles, swings).bos;
+  const arr = closedOnly(candles, adv.bosConfirmation);
+  const swings = detectSwings(arr, sensitivityToLookback(adv.bosSensitivity));
+  return detectStructure(arr, swings).bos;
 }
 export function detectCHoCH(candles: SmcCandle[], adv: SmcAdvanced): CHoCHEvent[] {
-  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
-  return detectStructure(candles, swings).choch;
+  const arr = closedOnly(candles, adv.chochConfirmation ?? adv.bosConfirmation);
+  const swings = detectSwings(arr, sensitivityToLookback(adv.bosSensitivity));
+  return detectStructure(arr, swings).choch;
+}
+
+/** When confirmation === 'close' (default), drop the last bar so an in-progress
+ *  candle can't repaint structure breaks on the next tick. */
+function closedOnly(candles: SmcCandle[], conf: SmcAdvanced['bosConfirmation']): SmcCandle[] {
+  const mode = conf ?? 'close';
+  if (mode === 'wick') return candles;
+  return candles.length > 1 ? candles.slice(0, -1) : candles;
 }
 
 // ─── FVG (3-candle imbalance) ───────────────────────────────────────────────
