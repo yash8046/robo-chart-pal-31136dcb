@@ -20,6 +20,7 @@ import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
+import SipSellInlineButton from '@/components/SipSellInlineButton';
 import OpenOrders from '@/components/OpenOrders';
 import CryptoOpenOrders from '@/components/CryptoOpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
@@ -758,135 +759,7 @@ function SipSellButton({ holdingId, quantity, price, hasUnits }: { holdingId: st
   );
 }
 
-function SipSellInlineButton({
-  holdingId,
-  quantity,
-  price,
-  hasUnits,
-  symbol,
-  assetType,
-}: {
-  holdingId: string;
-  quantity: number;
-  price: number;
-  hasUnits: boolean;
-  symbol: string;
-  assetType: 'stock' | 'crypto';
-}) {
-  const sellSipUnits = useSellSipUnits();
-  const [popupOpen, setPopupOpen] = useState(false);
+// SipSellInlineButton moved to src/components/SipSellInlineButton.tsx so the
+// SIP-sell popup can be reused on detail pages (it was previously routed
+// through TradeBottomSheet, which showed raw USD prices and "no shares to sell").
 
-  // Region detection — crypto trades any time; stocks gated to their exchange.
-  const region: 'IN' | 'US' | 'CRYPTO' =
-    assetType === 'crypto'
-      ? 'CRYPTO'
-      : /\.(NS|BO)$/i.test(symbol)
-        ? 'IN'
-        : 'US';
-
-  const marketOpen =
-    region === 'CRYPTO'
-      ? true
-      : getMarketStatus(region).open && isMarketOpenNow(region);
-
-  const regionLabel = region === 'IN' ? 'Indian' : region === 'US' ? 'US' : 'Crypto';
-
-  if (!hasUnits) {
-    return (
-      <button
-        type="button"
-        disabled
-        className="min-h-11 rounded-xl bg-muted/20 py-2 text-[11px] font-bold text-muted-foreground/50"
-      >
-        No units
-      </button>
-    );
-  }
-
-  const proceeds = price * quantity;
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); setPopupOpen(true); }}
-        className="min-h-11 rounded-xl bg-loss/50 backdrop-blur-md border border-loss/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform"
-      >
-        Sell
-      </button>
-
-      <GlassPopup
-        open={popupOpen}
-        onClose={() => setPopupOpen(false)}
-        title={marketOpen ? 'Sell SIP Units' : `${regionLabel} Market Closed`}
-        subtitle={
-          marketOpen
-            ? `${quantity.toFixed(4)} units of ${displayStockSymbol(symbol)}`
-            : `SIP units can only be sold while the ${regionLabel} market is open.`
-        }
-        icon={
-          marketOpen
-            ? <AlertTriangle className="w-4 h-4 text-loss" />
-            : <Clock className="w-4 h-4 text-warning" />
-        }
-        maxWidth={340}
-        closeOnBackdrop={!sellSipUnits.isPending}
-        swipeToClose={false}
-      >
-        <div className="space-y-3 pt-1">
-          {marketOpen && (
-            <div
-              className="rounded-xl p-3 space-y-1.5"
-              style={{
-                background: 'hsl(var(--bg-secondary) / 0.72)',
-                border: '1px solid hsl(var(--border-color))',
-              }}
-            >
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-muted-foreground">Market price</span>
-                <span className="font-mono font-semibold text-foreground">{formatINR(price)}</span>
-              </div>
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-muted-foreground">Estimated proceeds</span>
-                <span className="font-mono font-semibold text-gain">{formatINR(proceeds)}</span>
-              </div>
-            </div>
-          )}
-
-          {!marketOpen && (
-            <div
-              className="rounded-xl p-3 text-[11px] text-muted-foreground leading-relaxed"
-              style={{
-                background: 'hsl(var(--bg-secondary) / 0.72)',
-                border: '1px solid hsl(var(--border-color))',
-              }}
-            >
-              {region === 'IN' && 'NSE trades Mon–Fri, 9:15 AM – 3:30 PM IST (excluding holidays).'}
-              {region === 'US' && 'NYSE/Nasdaq trade Mon–Fri, 9:30 AM – 4:00 PM ET (excluding holidays).'}
-            </div>
-          )}
-
-          <GlassButton
-            variant={marketOpen ? 'danger' : 'primary'}
-            disabled={!marketOpen || sellSipUnits.isPending}
-            onClick={() => {
-              if (!marketOpen) return;
-              sellSipUnits.mutate({ holdingId, quantity, price });
-              setPopupOpen(false);
-            }}
-          >
-            {sellSipUnits.isPending ? 'Selling…' : marketOpen ? 'Confirm Sell' : 'Market Closed'}
-          </GlassButton>
-
-          <button
-            onClick={() => setPopupOpen(false)}
-            className="w-full py-1.5 text-[11px] transition-colors"
-            style={{ color: 'hsl(var(--muted-foreground))' }}
-          >
-            Cancel
-          </button>
-        </div>
-      </GlassPopup>
-    </>
-  );
-}

@@ -47,7 +47,15 @@ async function fetchPrice(symbol: string, assetType: string): Promise<number> {
       const data = await fetchYahooFinanceData(yahooSymbol, '1D', false, undefined, true, yahooSymbol !== symbol);
       const live = data.regularMarketPrice
         || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
-      return Number(live) || 0;
+      let price = Number(live) || 0;
+      // US stocks return prices in USD — convert to INR so holdings math (which
+      // stores avg_price/total_invested in INR) doesn't collapse to a tiny number.
+      const isIndian = /\.(NS|BO|NSE|BSE)$/i.test(yahooSymbol);
+      if (price > 0 && !isIndian) {
+        const usdToInr = await getUsdToInrRate();
+        price = price * usdToInr;
+      }
+      return price;
     }
   } catch (e) {
     console.warn(`SIP price fetch failed for ${symbol}`, e);

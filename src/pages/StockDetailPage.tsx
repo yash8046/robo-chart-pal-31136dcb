@@ -20,6 +20,7 @@ import { useSipHoldings, useSipPlans } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
+import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -1168,18 +1169,20 @@ export default function StockDetailPage() {
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/10">
+                    <SipSellInlineButton
+                      holdingId={currentHolding.id}
+                      quantity={currentHolding.total_qty}
+                      price={currentHolding.currentPrice}
+                      hasUnits={currentHolding.total_qty > 0}
+                      symbol={currentHolding.symbol}
+                      assetType={currentHolding.asset_type as 'stock' | 'crypto'}
+                      variant="cta"
+                    />
                     <button
-                      onClick={() => setTradeSheet({ open: true, side: 'sell' })}
-                      className="min-h-11 rounded-xl bg-loss/25 backdrop-blur-md border border-loss/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] text-xs font-bold text-loss active:scale-[0.97] transition-transform disabled:opacity-30 disabled:cursor-not-allowed"
-                      disabled={!currentPosition || currentPosition.quantity <= 0}
-                    >
-                      Sell
-                    </button>
-                    <button
-                      onClick={() => setTradeSheet({ open: true, side: 'buy' })}
+                      onClick={() => setSipOpen(true)}
                       className="min-h-11 rounded-xl bg-gain/25 backdrop-blur-md border border-gain/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] text-xs font-bold text-gain active:scale-[0.97] transition-transform"
                     >
-                      Buy
+                      Buy more
                     </button>
                   </div>
                 </>
