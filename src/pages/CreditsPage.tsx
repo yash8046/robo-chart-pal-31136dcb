@@ -973,11 +973,6 @@ export default function CreditsPage() {
 
                         {/* Price block */}
                         <div className="mt-3 flex min-h-[64px] flex-col items-center justify-center text-center sm:mt-5 sm:min-h-[88px]">
-                          {p.originalPrice && (
-                            <span className="text-[10px] font-medium text-muted-foreground line-through leading-none sm:text-xs">
-                              {p.originalPrice}
-                            </span>
-                          )}
                           <div className="mt-1 flex items-baseline justify-center gap-0.5">
                             <span
                               className={cn(
