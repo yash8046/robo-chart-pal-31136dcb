@@ -195,6 +195,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const newUserId = session?.user?.id ?? null;
+      // Namespace SMC localStorage by user so settings don't leak across accounts on shared devices.
+      setSmcStorageUserId(newUserId);
 
       // Reset state on signout, user-switch, OR guest → signed-in transition.
       // BUG-16 fix: previously a guest who placed orders / accumulated balance
