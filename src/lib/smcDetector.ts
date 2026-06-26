@@ -40,10 +40,14 @@ export function detectSwings(candles: SmcCandle[], lookback = 3): SwingPoint[] {
 }
 
 // ─── BOS + CHoCH (paired pass over swings) ──────────────────────────────────
-function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
+function detectStructure(
+  candles: SmcCandle[],
+  swings: SwingPoint[],
+  mode: SmcAdvanced['bosConfirmation'] = 'close',
+) {
   const bos: BOSEvent[] = [];
   const choch: CHoCHEvent[] = [];
-  if (!candles.length || swings.length < 2) return { bos, choch };
+  if (!candles.length || swings.length < 1) return { bos, choch };
 
   // Walk candles; maintain trend direction + last unbroken swing high/low.
   let trend: 'bull' | 'bear' | null = null;
@@ -60,8 +64,10 @@ function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
       si++;
     }
     const c = candles[i];
+    const upRef = mode === 'wick' ? c.high : c.close;
+    const dnRef = mode === 'wick' ? c.low  : c.close;
 
-    if (lastSwingHigh && c.close > lastSwingHigh.price) {
+    if (lastSwingHigh && upRef > lastSwingHigh.price) {
       const ev = {
         id: `bos-${i}-bull`, time: c.time, price: lastSwingHigh.price, strength: 'med' as const,
       };
@@ -70,7 +76,7 @@ function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
       trend = 'bull';
       lastSwingHigh = null; // consumed
     }
-    if (lastSwingLow && c.close < lastSwingLow.price) {
+    if (lastSwingLow && dnRef < lastSwingLow.price) {
       const ev = {
         id: `bos-${i}-bear`, time: c.time, price: lastSwingLow.price, strength: 'med' as const,
       };
@@ -84,14 +90,16 @@ function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
 }
 
 export function detectBOS(candles: SmcCandle[], adv: SmcAdvanced): BOSEvent[] {
-  const arr = closedOnly(candles, adv.bosConfirmation);
+  const mode = adv.bosConfirmation ?? 'close';
+  const arr = closedOnly(candles, mode);
   const swings = detectSwings(arr, sensitivityToLookback(adv.bosSensitivity));
-  return detectStructure(arr, swings).bos;
+  return detectStructure(arr, swings, mode).bos;
 }
 export function detectCHoCH(candles: SmcCandle[], adv: SmcAdvanced): CHoCHEvent[] {
-  const arr = closedOnly(candles, adv.chochConfirmation ?? adv.bosConfirmation);
+  const mode = adv.chochConfirmation ?? adv.bosConfirmation ?? 'close';
+  const arr = closedOnly(candles, mode);
   const swings = detectSwings(arr, sensitivityToLookback(adv.bosSensitivity));
-  return detectStructure(arr, swings).choch;
+  return detectStructure(arr, swings, mode).choch;
 }
 
 /** When confirmation === 'close' (default), drop the last bar so an in-progress
@@ -223,7 +231,7 @@ export function detectEqualHighsLows(candles: SmcCandle[], adv: SmcAdvanced): Eq
 export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): OrderBlockZone[] {
   const structCandles = closedOnly(candles, adv.bosConfirmation);
   const swings = detectSwings(structCandles, sensitivityToLookback(adv.bosSensitivity));
-  const structure = detectStructure(structCandles, swings);
+  const structure = detectStructure(structCandles, swings, adv.bosConfirmation);
   const out: OrderBlockZone[] = [];
   const lastTime = candles[candles.length - 1]?.time ?? 0;
   const allBreaks = [...structure.bos, ...structure.choch];
@@ -288,7 +296,7 @@ export function runSmc(
   // Structure runs on closed candles to prevent live-bar repaint.
   const structCandles = closedOnly(candles, advanced.bosConfirmation);
   const swings = detectSwings(structCandles, sensitivityToLookback(advanced.bosSensitivity));
-  const structure = detectStructure(structCandles, swings);
+  const structure = detectStructure(structCandles, swings, advanced.bosConfirmation);
   const fvg = toggles.fvg ? detectFVG(candles, advanced) : [];
   const ob = (toggles.obBull || toggles.obBear)
     ? detectOrderBlocks(candles, advanced).filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear))
