@@ -114,7 +114,6 @@ const baseAdvanced: SmcAdvanced = {
     ob:    { enabled: false, direction: 'both' },
     method: 'inapp',
     cooldownSec: 30,
-    quietHours: { enabled: false, from: '22:00', to: '07:00' },
   },
 
   showAdvanced: false,
