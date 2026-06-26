@@ -231,7 +231,7 @@ export function detectEqualHighsLows(candles: SmcCandle[], adv: SmcAdvanced): Eq
 export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): OrderBlockZone[] {
   const structCandles = closedOnly(candles, adv.bosConfirmation);
   const swings = detectSwings(structCandles, sensitivityToLookback(adv.bosSensitivity));
-  const structure = detectStructure(structCandles, swings);
+  const structure = detectStructure(structCandles, swings, adv.bosConfirmation);
   const out: OrderBlockZone[] = [];
   const lastTime = candles[candles.length - 1]?.time ?? 0;
   const allBreaks = [...structure.bos, ...structure.choch];
