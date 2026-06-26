@@ -69,21 +69,22 @@ describe('SMC Phase 2 — BOS/CHoCH repaint hardening', () => {
     expect(bos.length).toBeGreaterThan(0);
   });
 
-  it('CHoCH fires when bearish trend flips bullish', () => {
-    // bullish BOS, then a bearish break → CHoCH bear
+  it('CHoCH fires when bullish trend flips bearish', () => {
+    // bullish BOS, then a bearish break of a new swing low → CHoCH bear
     const a = series();
-    const closer = { ...a[a.length - 1], time: a[a.length - 1].time + 60 };
-    // Then create a swing low after BOS and break below it
+    const t0 = a[a.length - 1].time;
     const ext: SmcCandle[] = [
-      ...a, closer,
-      { time: closer.time + 60,  open: 21, high: 22, low: 18, close: 19, volume: 100 },
-      { time: closer.time + 120, open: 19, high: 20, low: 17, close: 18, volume: 100 },
-      { time: closer.time + 180, open: 18, high: 19, low: 15, close: 16, volume: 100 }, // swing low pivot
-      { time: closer.time + 240, open: 16, high: 18, low: 16, close: 17, volume: 100 },
-      { time: closer.time + 300, open: 17, high: 19, low: 16, close: 18, volume: 100 },
-      { time: closer.time + 360, open: 18, high: 19, low: 17, close: 18, volume: 100 },
-      { time: closer.time + 420, open: 18, high: 19, low: 10, close: 11, volume: 100 }, // closes below swing low 15
-      { time: closer.time + 480, open: 11, high: 12, low: 10, close: 11, volume: 100 }, // make prev "closed"
+      ...a,
+      // keep price elevated so swing-low pivot at idx 13 (low=15) is valid
+      { time: t0 + 60,  open: 21, high: 22, low: 19, close: 20, volume: 100 }, // 10
+      { time: t0 + 120, open: 20, high: 21, low: 18, close: 19, volume: 100 }, // 11
+      { time: t0 + 180, open: 19, high: 20, low: 17, close: 18, volume: 100 }, // 12
+      { time: t0 + 240, open: 18, high: 19, low: 15, close: 17, volume: 100 }, // 13 swing-low pivot
+      { time: t0 + 300, open: 17, high: 19, low: 16, close: 18, volume: 100 }, // 14
+      { time: t0 + 360, open: 18, high: 19, low: 17, close: 18, volume: 100 }, // 15
+      { time: t0 + 420, open: 18, high: 19, low: 17, close: 18, volume: 100 }, // 16
+      { time: t0 + 480, open: 18, high: 19, low: 10, close: 11, volume: 100 }, // 17 closes below 15
+      { time: t0 + 540, open: 11, high: 12, low: 10, close: 11, volume: 100 }, // 18 closer
     ];
     const choch = detectCHoCH(ext, adv());
     expect(choch.some(e => e.kind === 'bear')).toBe(true);
