@@ -328,8 +328,7 @@ export default function CreditsPage() {
   useEffect(() => {
     if (!purchaseCelebration) return;
     haptics.success();
-    const timer = setTimeout(() => setPurchaseCelebration(null), 4200);
-    return () => clearTimeout(timer);
+    // Do not auto-dismiss — user must tap "Done" to close the success popup.
   }, [purchaseCelebration]);
 
   const handleClaimDaily = async () => {
