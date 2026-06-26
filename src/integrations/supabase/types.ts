@@ -1268,6 +1268,7 @@ export type Database = {
           avg_fill_price: number | null
           bracket_group_id: string | null
           cancelled_at: string | null
+          cost_basis_inr: number | null
           created_at: string
           executed_at: string | null
           executed_price: number | null
@@ -1280,12 +1281,14 @@ export type Database = {
           locked_amount: number
           metadata: Json
           order_category: string
+          order_kind: string
           order_type: string
           parent_order_id: string | null
           price_currency: string
           quantity: number
           remaining_quantity: number | null
           side: string
+          sip_holding_id: string | null
           status: string
           stock_name: string
           stop_loss_price: number | null
@@ -1302,6 +1305,7 @@ export type Database = {
           avg_fill_price?: number | null
           bracket_group_id?: string | null
           cancelled_at?: string | null
+          cost_basis_inr?: number | null
           created_at?: string
           executed_at?: string | null
           executed_price?: number | null
@@ -1314,12 +1318,14 @@ export type Database = {
           locked_amount: number
           metadata?: Json
           order_category?: string
+          order_kind?: string
           order_type?: string
           parent_order_id?: string | null
           price_currency?: string
           quantity: number
           remaining_quantity?: number | null
           side?: string
+          sip_holding_id?: string | null
           status?: string
           stock_name: string
           stop_loss_price?: number | null
@@ -1336,6 +1342,7 @@ export type Database = {
           avg_fill_price?: number | null
           bracket_group_id?: string | null
           cancelled_at?: string | null
+          cost_basis_inr?: number | null
           created_at?: string
           executed_at?: string | null
           executed_price?: number | null
@@ -1348,12 +1355,14 @@ export type Database = {
           locked_amount?: number
           metadata?: Json
           order_category?: string
+          order_kind?: string
           order_type?: string
           parent_order_id?: string | null
           price_currency?: string
           quantity?: number
           remaining_quantity?: number | null
           side?: string
+          sip_holding_id?: string | null
           status?: string
           stock_name?: string
           stop_loss_price?: number | null
@@ -1365,7 +1374,15 @@ export type Database = {
           user_id?: string
           yahoo_symbol?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "limit_orders_sip_holding_id_fkey"
+            columns: ["sip_holding_id"]
+            isOneToOne: false
+            referencedRelation: "sip_holdings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       notification_job_meta: {
         Row: {
@@ -3755,6 +3772,15 @@ export type Database = {
             }
             Returns: Json
           }
+      execute_sip_sell_order: {
+        Args: {
+          _current_price: number
+          _order_id: string
+          _reason?: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       expire_lapsed_plans: { Args: never; Returns: Json }
       expire_limit_order: {
         Args: { _order_id: string; _reason?: string; _user_id: string }
@@ -3897,6 +3923,10 @@ export type Database = {
             }
             Returns: Json
           }
+      preview_sip_fifo_sell: {
+        Args: { _holding_id: string; _quantity: number }
+        Returns: Json
+      }
       process_google_play_payment:
         | {
             Args: {
@@ -3973,6 +4003,10 @@ export type Database = {
             }
             Returns: Json
           }
+      queue_sip_sell_order: {
+        Args: { _holding_id: string; _limit_price: number; _quantity: number }
+        Returns: Json
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
