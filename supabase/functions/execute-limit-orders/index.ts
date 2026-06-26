@@ -434,7 +434,9 @@ Deno.serve(async (req) => {
         let triggered = false;
         let reason = "limit_triggered";
         let fillPrice = eligibleLastInr;
-        let rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
+        let rpcName = order.order_kind === "sip_sell"
+          ? "execute_sip_sell_order"
+          : (order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order");
 
         const hasEligibleCandle = Number.isFinite(highInr) && Number.isFinite(lowInr);
 
