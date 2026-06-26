@@ -409,4 +409,3 @@ export function useCancelSipSellOrder() {
     onError: (e: Error) => toast.error(e.message),
   });
 }
-}
