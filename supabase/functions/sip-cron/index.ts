@@ -518,6 +518,123 @@ async function processSip(
   }
 }
 
+// =========================================================================
+// Queued SIP sell orders — fill at market price (≥ user's confirmed price).
+// =========================================================================
+function isPastOpenBuffer(timestamp: number, region: "IN" | "US", bufferMin = 15): boolean {
+  const zone = region === "IN" ? "Asia/Kolkata" : "America/New_York";
+  const p = zonedParts(zone, timestamp);
+  if (p.weekday === "Sat" || p.weekday === "Sun") return false;
+  const minutes = p.hour * 60 + p.minute;
+  const openMin = region === "IN" ? (9 * 60 + 15) : (9 * 60 + 30);
+  const closeMin = region === "IN" ? (15 * 60 + 30) : (16 * 60);
+  return minutes >= (openMin + bufferMin) && minutes <= closeMin;
+}
+
+function sipRegionForOrder(asset_type: string, symbol: string): "IN" | "US" | "CRYPTO" {
+  if (asset_type === "crypto") return "CRYPTO";
+  return /\.(NS|BO)$/i.test(symbol) ? "IN" : "US";
+}
+
+async function processQueuedSipSells(supabase: ReturnType<typeof createClient>) {
+  const { data: orders, error } = await supabase
+    .from("sip_sell_orders")
+    .select("*")
+    .eq("status", "queued")
+    .order("created_at", { ascending: true })
+    .limit(200);
+
+  if (error) {
+    console.error("[sip-sell-cron] fetch error", error);
+    return { filled: 0, skipped: 0, failed: 0, error: error.message };
+  }
+  if (!orders?.length) return { filled: 0, skipped: 0, failed: 0 };
+
+  let filled = 0, skipped = 0, failed = 0;
+  const priceCache = new Map<string, number>(); // key = `${region}:${symbol}`
+
+  for (const order of orders) {
+    try {
+      const region = sipRegionForOrder(String(order.asset_type), String(order.symbol));
+
+      // Market-hours gate (15-min buffer for stocks)
+      if (region !== "CRYPTO") {
+        if (!isPastOpenBuffer(Date.now(), region, 15)) {
+          skipped++; continue;
+        }
+      }
+
+      const cacheKey = `${region}:${order.symbol}`;
+      let livePrice = priceCache.get(cacheKey) ?? 0;
+      if (livePrice <= 0) {
+        const stockMarket: "IN" | "US" = region === "US" ? "US" : "IN";
+        const lookup = region === "CRYPTO"
+          ? await fetchLivePrice(String(order.symbol), "crypto", "IN")
+          : await fetchLivePrice(toYahooStockSymbol(String(order.symbol), stockMarket), "stock", stockMarket);
+        livePrice = lookup.price;
+        if (livePrice > 0) priceCache.set(cacheKey, livePrice);
+      }
+
+      if (!livePrice || livePrice <= 0) {
+        await supabase.from("sip_sell_orders")
+          .update({ last_attempt_at: new Date().toISOString(), last_error: "no live price" })
+          .eq("id", order.id);
+        skipped++; continue;
+      }
+
+      // Limit rule: fill only if market price ≥ user's confirmed price.
+      if (livePrice < Number(order.limit_price)) {
+        await supabase.from("sip_sell_orders")
+          .update({ last_attempt_at: new Date().toISOString(), last_error: `live ${livePrice.toFixed(2)} < limit ${Number(order.limit_price).toFixed(2)}` })
+          .eq("id", order.id);
+        skipped++; continue;
+      }
+
+      const { data: fill, error: fillErr } = await supabase.rpc("fill_sip_sell_order", {
+        _order_id: order.id,
+        _fill_price: livePrice,
+      });
+
+      if (fillErr || (fill as { result?: string })?.result !== "success") {
+        failed++;
+        console.error(`[sip-sell-cron] fill failed for ${order.id}`, fillErr || fill);
+        continue;
+      }
+
+      filled++;
+
+      // Push notification to user
+      try {
+        const proceeds = Number((fill as { proceeds?: number }).proceeds || 0);
+        await supabase.functions.invoke("send-push", {
+          body: {
+            user_ids: [order.user_id],
+            title: `✅ SIP Sell Filled: ${order.symbol}`,
+            body: `${Number(order.quantity).toFixed(4)} units of ${order.symbol} sold @ ₹${livePrice.toFixed(2)} (proceeds ₹${proceeds.toFixed(2)})`,
+            category: "sip",
+            ignore_daily_cap: true,
+            data: {
+              type: "sip_sell_filled",
+              symbol: order.symbol,
+              dedupe_key: `sip_sell_fill:${order.id}`,
+            },
+          },
+        });
+      } catch (e) { console.error("[sip-sell-cron] push error", e); }
+    } catch (e) {
+      failed++;
+      console.error(`[sip-sell-cron] order ${order.id} error`, e);
+      try {
+        await supabase.from("sip_sell_orders")
+          .update({ last_attempt_at: new Date().toISOString(), last_error: (e as Error).message })
+          .eq("id", order.id);
+      } catch {}
+    }
+  }
+
+  return { filled, skipped, failed, total: orders.length };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
