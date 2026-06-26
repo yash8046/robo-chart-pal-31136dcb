@@ -2396,6 +2396,60 @@ export type Database = {
         }
         Relationships: []
       }
+      sip_sell_orders: {
+        Row: {
+          asset_type: string
+          cancelled_at: string | null
+          created_at: string
+          fill_price: number | null
+          filled_at: string | null
+          holding_id: string
+          id: string
+          last_attempt_at: string | null
+          last_error: string | null
+          limit_price: number
+          quantity: number
+          status: string
+          symbol: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          asset_type: string
+          cancelled_at?: string | null
+          created_at?: string
+          fill_price?: number | null
+          filled_at?: string | null
+          holding_id: string
+          id?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          limit_price: number
+          quantity: number
+          status?: string
+          symbol: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          asset_type?: string
+          cancelled_at?: string | null
+          created_at?: string
+          fill_price?: number | null
+          filled_at?: string | null
+          holding_id?: string
+          id?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          limit_price?: number
+          quantity?: number
+          status?: string
+          symbol?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       sip_transactions: {
         Row: {
           action: string
@@ -3707,6 +3761,10 @@ export type Database = {
         Returns: Json
       }
       expire_overdue_subscriptions: { Args: never; Returns: number }
+      fill_sip_sell_order: {
+        Args: { _fill_price: number; _order_id: string }
+        Returns: Json
+      }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
       get_cron_secret: { Args: never; Returns: string }
       get_order_system_diagnostics: { Args: never; Returns: Json }

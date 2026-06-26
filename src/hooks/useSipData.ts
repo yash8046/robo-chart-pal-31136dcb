@@ -33,6 +33,11 @@ function useSipRealtimeSync() {
         })
       .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_plans', filter: `user_id=eq.${user.id}` } as never,
         () => qc.invalidateQueries({ queryKey: ['sip-plans', user.id] }))
+      .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_sell_orders', filter: `user_id=eq.${user.id}` } as never,
+        () => {
+          qc.invalidateQueries({ queryKey: ['sip-sell-orders', user.id] });
+          qc.invalidateQueries({ queryKey: ['sip-holdings', user.id] });
+        })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [user?.id, qc]);
@@ -307,6 +312,99 @@ export function useSellSipUnits() {
       qc.invalidateQueries({ queryKey: ['sip-transactions'] });
       qc.invalidateQueries({ queryKey: ['portfolio-balance'] });
       toast.success(`SIP units sold${result.proceeds ? ` · ${formatCashINR(Number(result.proceeds))}` : ''}`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Queued SIP sell orders (used when market is closed). Filled by sip-cron at
+// market open + 15min when live price ≥ user's confirmed limit price.
+// ───────────────────────────────────────────────────────────────────────────
+export interface SipSellOrder {
+  id: string;
+  user_id: string;
+  holding_id: string;
+  symbol: string;
+  asset_type: string;
+  quantity: number;
+  limit_price: number;
+  status: 'queued' | 'filled' | 'cancelled' | 'failed';
+  fill_price: number | null;
+  filled_at: string | null;
+  cancelled_at: string | null;
+  last_attempt_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export function useSipSellOrders() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['sip-sell-orders', user?.id],
+    enabled: !!user,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('sip_sell_orders' as never)
+        .select('*')
+        .in('status', ['queued', 'failed'])
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []) as unknown as SipSellOrder[];
+    },
+  });
+}
+
+export function useQueueSipSell() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      holdingId, symbol, assetType, quantity, limitPrice,
+    }: {
+      holdingId: string; symbol: string; assetType: 'stock' | 'crypto';
+      quantity: number; limitPrice: number;
+    }) => {
+      if (!user) throw new Error('Not authenticated');
+      if (quantity <= 0 || limitPrice <= 0) throw new Error('Invalid quantity or price');
+      const { data, error } = await supabase
+        .from('sip_sell_orders' as never)
+        .insert({
+          user_id: user.id,
+          holding_id: holdingId,
+          symbol, asset_type: assetType,
+          quantity, limit_price: limitPrice,
+          status: 'queued',
+        } as never)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sip-sell-orders', user?.id] });
+      toast.success('Sell order queued · will fill when market opens');
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useCancelSipSellOrder() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderId: string) => {
+      const { error } = await supabase
+        .from('sip_sell_orders' as never)
+        .update({ status: 'cancelled', cancelled_at: new Date().toISOString() } as never)
+        .eq('id', orderId)
+        .eq('status', 'queued');
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sip-sell-orders', user?.id] });
+      toast.success('Sell order cancelled');
     },
     onError: (e: Error) => toast.error(e.message),
   });
