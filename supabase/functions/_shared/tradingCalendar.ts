@@ -8,51 +8,68 @@
 // Dates are written in the market's *local* calendar (YYYY-MM-DD).
 
 // ---------- NSE / BSE (Asia/Kolkata) ----------
-const NSE_HOLIDAYS: ReadonlySet<string> = new Set([
+// YYYY-MM-DD → human-readable holiday name. Names are surfaced to users in
+// the holiday popup ("Closed — Muharram") and in notification copy.
+const NSE_HOLIDAYS: Readonly<Record<string, string>> = {
   // 2025
-  "2025-02-26", // Mahashivratri
-  "2025-03-14", // Holi
-  "2025-03-31", // Eid-Ul-Fitr (Ramzan Eid)
-  "2025-04-10", // Mahavir Jayanti
-  "2025-04-14", // Dr. Baba Saheb Ambedkar Jayanti
-  "2025-04-18", // Good Friday
-  "2025-05-01", // Maharashtra Day
-  "2025-08-15", // Independence Day
-  "2025-08-27", // Ganesh Chaturthi
-  "2025-10-02", // Mahatma Gandhi Jayanti / Dussehra
-  "2025-10-21", // Diwali Laxmi Pujan (special muhurat session)
-  "2025-10-22", // Diwali Balipratipada
-  "2025-11-05", // Prakash Gurpurb Sri Guru Nanak Dev
-  "2025-12-25", // Christmas
+  "2025-02-26": "Mahashivratri",
+  "2025-03-14": "Holi",
+  "2025-03-31": "Eid-ul-Fitr",
+  "2025-04-10": "Mahavir Jayanti",
+  "2025-04-14": "Dr. Ambedkar Jayanti",
+  "2025-04-18": "Good Friday",
+  "2025-05-01": "Maharashtra Day",
+  "2025-08-15": "Independence Day",
+  "2025-08-27": "Ganesh Chaturthi",
+  "2025-10-02": "Gandhi Jayanti / Dussehra",
+  "2025-10-21": "Diwali Laxmi Pujan",
+  "2025-10-22": "Diwali Balipratipada",
+  "2025-11-05": "Guru Nanak Jayanti",
+  "2025-12-25": "Christmas",
   // 2026 (per NSE published calendar — update annually)
-  "2026-01-26", // Republic Day
-  "2026-02-17", // Mahashivratri
-  "2026-03-03", // Holi
-  "2026-03-21", // Eid-Ul-Fitr (Ramzan Eid)
-  "2026-04-01", // Annual bank closing (BSE/NSE typically closed)
-  "2026-04-03", // Good Friday
-  "2026-04-14", // Dr. Baba Saheb Ambedkar Jayanti
-  "2026-05-01", // Maharashtra Day
-  "2026-05-27", // Buddha Pournima (observed)
-  "2026-08-15", // Independence Day (Sat — already non-trading)
-  "2026-09-15", // Ganesh Chaturthi
-  "2026-10-02", // Mahatma Gandhi Jayanti
-  "2026-10-20", // Diwali Laxmi Pujan
-  "2026-11-11", // Prakash Gurpurb
-  "2026-12-25", // Christmas
-]);
+  "2026-01-26": "Republic Day",
+  "2026-02-17": "Mahashivratri",
+  "2026-03-03": "Holi",
+  "2026-03-21": "Eid-ul-Fitr",
+  "2026-04-01": "Annual Bank Closing",
+  "2026-04-03": "Good Friday",
+  "2026-04-14": "Dr. Ambedkar Jayanti",
+  "2026-05-01": "Maharashtra Day",
+  "2026-05-27": "Buddha Purnima",
+  "2026-06-26": "Muharram",
+  "2026-08-15": "Independence Day",
+  "2026-09-15": "Ganesh Chaturthi",
+  "2026-10-02": "Gandhi Jayanti",
+  "2026-10-20": "Diwali Laxmi Pujan",
+  "2026-11-11": "Guru Nanak Jayanti",
+  "2026-12-25": "Christmas",
+};
 
 // ---------- NYSE (America/New_York) ----------
-const NYSE_HOLIDAYS: ReadonlySet<string> = new Set([
+const NYSE_HOLIDAYS: Readonly<Record<string, string>> = {
   // 2025
-  "2025-01-01", "2025-01-20", "2025-02-17", "2025-04-18",
-  "2025-05-26", "2025-06-19", "2025-07-04", "2025-09-01",
-  "2025-11-27", "2025-12-25",
+  "2025-01-01": "New Year's Day",
+  "2025-01-20": "Martin Luther King Jr. Day",
+  "2025-02-17": "Presidents' Day",
+  "2025-04-18": "Good Friday",
+  "2025-05-26": "Memorial Day",
+  "2025-06-19": "Juneteenth",
+  "2025-07-04": "Independence Day",
+  "2025-09-01": "Labor Day",
+  "2025-11-27": "Thanksgiving",
+  "2025-12-25": "Christmas",
   // 2026
-  "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03",
-  "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07",
-  "2026-11-26", "2026-12-25",
-]);
+  "2026-01-01": "New Year's Day",
+  "2026-01-19": "Martin Luther King Jr. Day",
+  "2026-02-16": "Presidents' Day",
+  "2026-04-03": "Good Friday",
+  "2026-05-25": "Memorial Day",
+  "2026-06-19": "Juneteenth",
+  "2026-07-03": "Independence Day (observed)",
+  "2026-09-07": "Labor Day",
+  "2026-11-26": "Thanksgiving",
+  "2026-12-25": "Christmas",
+};
 
 export type MarketRegion = "IN" | "US";
 
@@ -82,7 +99,26 @@ export function isTradingDay(ts: number, region: MarketRegion): boolean {
   if (wd === "Sat" || wd === "Sun") return false;
   const ymd = ymdInZone(ts, zone);
   const holidays = region === "IN" ? NSE_HOLIDAYS : NYSE_HOLIDAYS;
-  return !holidays.has(ymd);
+  return !(ymd in holidays);
+}
+
+/** Returns the holiday name for the given region+date, or null if not a holiday. */
+export function getHolidayName(ts: number, region: MarketRegion): string | null {
+  const ymd = ymdInZone(ts, ZONE[region]);
+  const holidays = region === "IN" ? NSE_HOLIDAYS : NYSE_HOLIDAYS;
+  return holidays[ymd] ?? null;
+}
+
+/** Returns a structured per-market status, evaluated independently per region. */
+export function getMarketStatus(ts: number, region: MarketRegion):
+  { open: boolean; reason: "open" | "weekend" | "holiday"; holidayName: string | null }
+{
+  const zone = ZONE[region];
+  const wd = weekdayInZone(ts, zone);
+  if (wd === "Sat" || wd === "Sun") return { open: false, reason: "weekend", holidayName: null };
+  const name = getHolidayName(ts, region);
+  if (name) return { open: false, reason: "holiday", holidayName: name };
+  return { open: true, reason: "open", holidayName: null };
 }
 
 /** Returns `ts` itself if it's a trading day, otherwise the next trading day (advances by 24h). Caps at 30 hops to avoid infinite loops on bad data. */
