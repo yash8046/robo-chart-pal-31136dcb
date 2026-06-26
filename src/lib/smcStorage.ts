@@ -3,6 +3,7 @@ import type { SmcAdvanced, SmcProfile, SmcSettings } from './smcTypes';
 
 const ROOT_KEY = 'smc_settings_v1';
 const PROFILES_KEY = 'smc_profiles_v1';
+const UID_KEY = 'smc_uid_v1';
 const MAX_PROFILES = 10;
 
 const DEFAULT_SETTINGS: SmcSettings = {
@@ -15,8 +16,54 @@ const DEFAULT_SETTINGS: SmcSettings = {
   activeProfileId: null,
 };
 
-function scopedKey(scope: string) {
-  return `${ROOT_KEY}::${scope}`;
+// ─── Per-user namespacing ────────────────────────────────────────────────────
+// Keys are prefixed with the signed-in user's id so a shared device doesn't
+// leak SMC settings/profiles between accounts. Setter is called from
+// AuthContext on auth state changes. Persisted to survive cold start before
+// the auth event fires.
+function currentUid(): string {
+  if (typeof localStorage === 'undefined') return 'anon';
+  try { return localStorage.getItem(UID_KEY) || 'anon'; } catch { return 'anon'; }
+}
+
+export function setSmcStorageUserId(uid: string | null) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const next = uid || 'anon';
+    const prev = currentUid();
+    if (prev === next) return;
+    localStorage.setItem(UID_KEY, next);
+    // One-shot migration: if this user has no scoped data yet but legacy
+    // (un-namespaced) data exists, copy it under the new namespace.
+    migrateLegacyKeysFor(next);
+  } catch {}
+}
+
+function userPrefix(uid = currentUid()): string {
+  return `u:${uid}`;
+}
+
+function scopedKey(scope: string): string {
+  return `${ROOT_KEY}::${userPrefix()}::${scope}`;
+}
+
+function profilesKey(): string {
+  return `${PROFILES_KEY}::${userPrefix()}`;
+}
+
+function migrateLegacyKeysFor(uid: string) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const newDefault = `${ROOT_KEY}::u:${uid}::default`;
+    const legacyDefault = `${ROOT_KEY}::default`;
+    if (!localStorage.getItem(newDefault) && localStorage.getItem(legacyDefault)) {
+      localStorage.setItem(newDefault, localStorage.getItem(legacyDefault)!);
+    }
+    const newProfiles = `${PROFILES_KEY}::u:${uid}`;
+    if (!localStorage.getItem(newProfiles) && localStorage.getItem(PROFILES_KEY)) {
+      localStorage.setItem(newProfiles, localStorage.getItem(PROFILES_KEY)!);
+    }
+  } catch {}
 }
 
 function mergeAdvanced(parsed?: Partial<SmcAdvanced>): SmcAdvanced {
@@ -67,7 +114,7 @@ export function saveSmcSettings(settings: SmcSettings, symbol?: string, timefram
 export function loadProfiles(): SmcProfile[] {
   if (typeof localStorage === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(PROFILES_KEY);
+    const raw = localStorage.getItem(profilesKey());
     if (!raw) return [];
     const arr = JSON.parse(raw) as SmcProfile[];
     return Array.isArray(arr) ? arr : [];
@@ -76,7 +123,7 @@ export function loadProfiles(): SmcProfile[] {
 
 export function saveProfiles(list: SmcProfile[]) {
   if (typeof localStorage === 'undefined') return;
-  try { localStorage.setItem(PROFILES_KEY, JSON.stringify(list.slice(0, MAX_PROFILES))); } catch {}
+  try { localStorage.setItem(profilesKey(), JSON.stringify(list.slice(0, MAX_PROFILES))); } catch {}
 }
 
 export function createProfile(name: string, settings: SmcSettings, scope: SmcProfile['scope'] = 'global'): SmcProfile | null {

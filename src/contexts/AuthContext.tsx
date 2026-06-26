@@ -5,6 +5,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { setActiveCurrency } from '@/lib/exchangeRate';
+import { setSmcStorageUserId } from '@/lib/smcStorage';
 
 interface AuthContextType {
   user: User | null;
@@ -194,6 +195,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const newUserId = session?.user?.id ?? null;
+      // Namespace SMC localStorage by user so settings don't leak across accounts on shared devices.
+      setSmcStorageUserId(newUserId);
 
       // Reset state on signout, user-switch, OR guest → signed-in transition.
       // BUG-16 fix: previously a guest who placed orders / accumulated balance
@@ -258,6 +261,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       prevUserId = session?.user?.id ?? null;
+      setSmcStorageUserId(prevUserId);
       // Re-check ban on every cold start (covers users who were banned while signed in).
       if (session?.user) {
         const banned = await enforceBanIfNeeded();
