@@ -115,10 +115,7 @@ export function useUserRegion() {
     await (supabase as any)
       .from('portfolio_balance')
       .upsert(
-        [
-          { user_id: user.id, market: 'stock',  balance: INR_SEED, initial_balance: INR_SEED, currency: 'INR' },
-          { user_id: user.id, market: 'crypto', balance: INR_SEED, initial_balance: INR_SEED, currency: 'INR' },
-        ],
+        { user_id: user.id, market: 'stock', balance: INR_SEED, initial_balance: INR_SEED, currency: 'INR' },
         { onConflict: 'user_id,market', ignoreDuplicates: true },
       );
     setState((s) => ({ ...s, ...patch } as UserRegionState));
