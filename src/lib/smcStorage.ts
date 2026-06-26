@@ -30,7 +30,6 @@ function mergeAdvanced(parsed?: Partial<SmcAdvanced>): SmcAdvanced {
       ? {
           ...base.alerts!,
           ...parsed.alerts,
-          quietHours: { ...base.alerts!.quietHours, ...(parsed.alerts.quietHours || {}) },
         }
       : base.alerts,
   };
