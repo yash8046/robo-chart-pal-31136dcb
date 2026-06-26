@@ -285,9 +285,10 @@ export function runSmc(
 ): SmcResult {
   const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const candles = candlesIn.length > MAX_CANDLES ? candlesIn.slice(-MAX_CANDLES) : candlesIn;
-  const swings = detectSwings(candles, sensitivityToLookback(advanced.bosSensitivity));
-  // Always compute structure cheaply — sweep scoring uses it for context.
-  const structure = detectStructure(candles, swings);
+  // Structure runs on closed candles to prevent live-bar repaint.
+  const structCandles = closedOnly(candles, advanced.bosConfirmation);
+  const swings = detectSwings(structCandles, sensitivityToLookback(advanced.bosSensitivity));
+  const structure = detectStructure(structCandles, swings);
   const fvg = toggles.fvg ? detectFVG(candles, advanced) : [];
   const ob = (toggles.obBull || toggles.obBear)
     ? detectOrderBlocks(candles, advanced).filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear))
@@ -296,7 +297,7 @@ export function runSmc(
 
   let sweep: import('./smcTypes').SweepEvent[] = [];
   if (toggles.sweep) {
-    const ctxFvg = fvg.length ? fvg : detectFVG(candles, advanced); // lightweight even if hidden
+    const ctxFvg = fvg.length ? fvg : detectFVG(candles, advanced);
     const ctxOb  = ob.length  ? ob  : detectOrderBlocks(candles, advanced);
     const piped = runSweepPipeline(candles, {
       timeframe,
@@ -310,6 +311,12 @@ export function runSmc(
     sweep = piped.sweeps;
   }
 
+  // Confidence + weak-signal filter (applies to sweep events that carry a score).
+  const minConf = Math.max(0, Math.min(100, advanced.minConfidence ?? 0));
+  if (minConf > 0) sweep = sweep.filter(s => (s.confidence ?? 50) >= minConf);
+  if (advanced.ignoreWeak) sweep = sweep.filter(s => s.tier !== 'D' && s.tier !== 'C');
+  if (advanced.onlyHighProb) sweep = sweep.filter(s => s.tier === 'A');
+
   const result: SmcResult = {
     bos: toggles.bos ? structure.bos : [],
     choch: toggles.choch ? structure.choch : [],
@@ -322,8 +329,12 @@ export function runSmc(
   };
 
   if (advanced.autoCleanOldSignals) {
-    result.fvg = result.fvg.filter(z => !z.mitigated || (candlesIn[candlesIn.length - 1]?.time ?? 0) - z.endTime < 0);
-    result.ob = result.ob.filter(z => !z.mitigated);
+    // Hide fully-filled FVGs and mitigated OBs — but keep breakers (they're still tradable structure).
+    result.fvg = result.fvg.filter(z => !z.mitigated);
+    result.ob = result.ob.filter(z => !z.mitigated || z.breaker);
+  }
+  if (advanced.fvgAutoHideFilled) {
+    result.fvg = result.fvg.filter(z => z.filled !== 'full');
   }
 
   // Cap zones (keep newest). Sweeps are already capped by pipeline.
