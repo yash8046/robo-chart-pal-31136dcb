@@ -261,6 +261,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       prevUserId = session?.user?.id ?? null;
+      setSmcStorageUserId(prevUserId);
       // Re-check ban on every cold start (covers users who were banned while signed in).
       if (session?.user) {
         const banned = await enforceBanIfNeeded();
