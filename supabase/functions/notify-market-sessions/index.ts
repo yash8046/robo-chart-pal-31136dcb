@@ -187,6 +187,14 @@ Deno.serve(async (req) => {
   // 8:30 fires around 8:30 — never at the neighbouring 9:00/9:15 slot.
   const TOLERANCE = 2; // minutes
 
+  // INDEPENDENT per-market status. Logged so we can verify that a holiday in
+  // one exchange never leaks into another's notification gating.
+  const marketStatus: Record<Market, { trading: boolean; holiday: string | null }> = {
+    IN: { trading: isTradingDay(now, "IN"), holiday: getHolidayName(now, "IN") },
+    US: { trading: isTradingDay(now, "US"), holiday: getHolidayName(now, "US") },
+  };
+  console.log("[nms] market status", JSON.stringify(marketStatus));
+
   const { data: users, error } = await supabase
     .from("notification_preferences")
     .select("user_id, user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, quiet_hours_start, quiet_hours_end")
