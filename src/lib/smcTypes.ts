@@ -42,6 +42,10 @@ export interface FVGZone {
   priceTop: number;
   priceBottom: number;
   mitigated: boolean;
+  /** 'none' | 'partial' | 'full' — only populated when fvgFillTracking is on */
+  filled?: 'none' | 'partial' | 'full';
+  /** 0..1 — fraction of zone height that has been filled */
+  fillPct?: number;
 }
 
 export type SweepTier = 'A' | 'B' | 'C' | 'D';
