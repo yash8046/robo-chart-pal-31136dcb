@@ -40,7 +40,11 @@ export function detectSwings(candles: SmcCandle[], lookback = 3): SwingPoint[] {
 }
 
 // ─── BOS + CHoCH (paired pass over swings) ──────────────────────────────────
-function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
+function detectStructure(
+  candles: SmcCandle[],
+  swings: SwingPoint[],
+  mode: SmcAdvanced['bosConfirmation'] = 'close',
+) {
   const bos: BOSEvent[] = [];
   const choch: CHoCHEvent[] = [];
   if (!candles.length || swings.length < 1) return { bos, choch };
@@ -60,8 +64,10 @@ function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
       si++;
     }
     const c = candles[i];
+    const upRef = mode === 'wick' ? c.high : c.close;
+    const dnRef = mode === 'wick' ? c.low  : c.close;
 
-    if (lastSwingHigh && c.close > lastSwingHigh.price) {
+    if (lastSwingHigh && upRef > lastSwingHigh.price) {
       const ev = {
         id: `bos-${i}-bull`, time: c.time, price: lastSwingHigh.price, strength: 'med' as const,
       };
@@ -70,7 +76,7 @@ function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
       trend = 'bull';
       lastSwingHigh = null; // consumed
     }
-    if (lastSwingLow && c.close < lastSwingLow.price) {
+    if (lastSwingLow && dnRef < lastSwingLow.price) {
       const ev = {
         id: `bos-${i}-bear`, time: c.time, price: lastSwingLow.price, strength: 'med' as const,
       };
