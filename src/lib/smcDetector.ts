@@ -221,16 +221,15 @@ export function detectEqualHighsLows(candles: SmcCandle[], adv: SmcAdvanced): Eq
 
 // ─── Order Blocks ───────────────────────────────────────────────────────────
 export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): OrderBlockZone[] {
-  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
-  const structure = detectStructure(candles, swings);
+  const structCandles = closedOnly(candles, adv.bosConfirmation);
+  const swings = detectSwings(structCandles, sensitivityToLookback(adv.bosSensitivity));
+  const structure = detectStructure(structCandles, swings);
   const out: OrderBlockZone[] = [];
   const lastTime = candles[candles.length - 1]?.time ?? 0;
   const allBreaks = [...structure.bos, ...structure.choch];
   for (const ev of allBreaks) {
-    // Find candle index of the break
     const breakIdx = candles.findIndex(c => c.time === ev.time);
     if (breakIdx < 1) continue;
-    // Walk back to the last opposite-color candle
     const wantBearCandle = ev.kind === 'bull'; // bullish break preceded by bearish OB
     for (let k = breakIdx - 1; k >= Math.max(0, breakIdx - 12); k--) {
       const cc = candles[k];
@@ -241,27 +240,34 @@ export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): Order
         const bottom = Math.min(cc.open, cc.close);
         out.push({
           id: `ob-${ev.kind}-${k}`,
-          kind: ev.kind, // OB direction follows the break it spawned
+          kind: ev.kind,
           startTime: cc.time,
           endTime: lastTime,
           priceTop: top,
           priceBottom: bottom,
           mitigated: false,
+          breaker: false,
         });
         break;
       }
     }
   }
-  // Mitigation
+  // Mitigation + breaker conversion:
+  //   - Bullish OB violated when a later candle CLOSES below its bottom → flips to bearish breaker.
+  //   - Bearish OB violated when a later candle CLOSES above its top    → flips to bullish breaker.
   for (const z of out) {
     for (let j = 0; j < candles.length; j++) {
       if (candles[j].time <= z.startTime) continue;
-      const lo = Math.min(candles[j].open, candles[j].close);
-      const hi = Math.max(candles[j].open, candles[j].close);
-      if (lo <= z.priceTop && hi >= z.priceBottom) {
-        // strictly: bullish OB mitigated when later body trades below its top
-        if (z.kind === 'bull' && lo < z.priceTop) { z.endTime = candles[j].time; z.mitigated = true; break; }
-        if (z.kind === 'bear' && hi > z.priceBottom) { z.endTime = candles[j].time; z.mitigated = true; break; }
+      const close = candles[j].close;
+      if (z.kind === 'bull' && close < z.priceBottom) {
+        z.mitigated = true; z.breaker = true; z.kind = 'bear';
+        z.endTime = lastTime; // keep extending — it's now an active breaker
+        break;
+      }
+      if (z.kind === 'bear' && close > z.priceTop) {
+        z.mitigated = true; z.breaker = true; z.kind = 'bull';
+        z.endTime = lastTime;
+        break;
       }
     }
   }
