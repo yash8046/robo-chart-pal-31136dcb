@@ -198,7 +198,6 @@ export interface SmcAdvanced {
     ob: { enabled: boolean; direction: SmcDirectionFilter };
     method: SmcAlertMethod;
     cooldownSec: number;
-    quietHours: { enabled: boolean; from: string; to: string };
   };
 
   // ── UI tier disclosure ──
