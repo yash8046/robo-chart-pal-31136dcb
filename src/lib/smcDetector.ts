@@ -296,7 +296,7 @@ export function runSmc(
   // Structure runs on closed candles to prevent live-bar repaint.
   const structCandles = closedOnly(candles, advanced.bosConfirmation);
   const swings = detectSwings(structCandles, sensitivityToLookback(advanced.bosSensitivity));
-  const structure = detectStructure(structCandles, swings);
+  const structure = detectStructure(structCandles, swings, advanced.bosConfirmation);
   const fvg = toggles.fvg ? detectFVG(candles, advanced) : [];
   const ob = (toggles.obBull || toggles.obBear)
     ? detectOrderBlocks(candles, advanced).filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear))
