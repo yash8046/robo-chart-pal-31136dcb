@@ -758,15 +758,11 @@ Deno.serve(async (req: Request) => {
       else failed++;
     }
 
-    // ===== Mode C: Fill queued SIP sell orders =====
-    // Runs every cron tick. Each queued order fills at live market price if
-    // it's ≥ the user's confirmed limit_price. Stocks gate on market-open + 15min
-    // stabilisation buffer; crypto fills any time.
-    const sellResult = await processQueuedSipSells(supabase);
+    // SIP sell orders now ride the unified `limit_orders` pipeline,
+    // executed by the `execute-limit-orders` cron. No work here.
 
     return new Response(JSON.stringify({
       success, failed, total: plans.length,
-      sellOrders: sellResult,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

@@ -33,7 +33,7 @@ function useSipRealtimeSync() {
         })
       .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_plans', filter: `user_id=eq.${user.id}` } as never,
         () => qc.invalidateQueries({ queryKey: ['sip-plans', user.id] }))
-      .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_sell_orders', filter: `user_id=eq.${user.id}` } as never,
+      .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'limit_orders', filter: `user_id=eq.${user.id}` } as never,
         () => {
           qc.invalidateQueries({ queryKey: ['sip-sell-orders', user.id] });
           qc.invalidateQueries({ queryKey: ['sip-holdings', user.id] });
@@ -318,24 +318,24 @@ export function useSellSipUnits() {
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-// Queued SIP sell orders (used when market is closed). Filled by sip-cron at
-// market open + 15min when live price ≥ user's confirmed limit price.
+// SIP sell orders (queued limit orders with order_kind = 'sip_sell').
+// Storage: public.limit_orders. Execution: execute-limit-orders cron.
 // ───────────────────────────────────────────────────────────────────────────
 export interface SipSellOrder {
   id: string;
   user_id: string;
-  holding_id: string;
+  sip_holding_id: string | null;
   symbol: string;
-  asset_type: string;
   quantity: number;
   limit_price: number;
-  status: 'queued' | 'filled' | 'cancelled' | 'failed';
-  fill_price: number | null;
-  filled_at: string | null;
+  status: 'pending' | 'open' | 'triggered' | 'executing' | 'filled' | 'cancelled' | 'failed' | 'expired';
+  executed_price: number | null;
+  executed_at: string | null;
   cancelled_at: string | null;
-  last_attempt_at: string | null;
-  last_error: string | null;
+  last_status_reason: string | null;
+  cost_basis_inr: number | null;
   created_at: string;
+  metadata: Record<string, unknown> | null;
 }
 
 export function useSipSellOrders() {
@@ -346,9 +346,10 @@ export function useSipSellOrders() {
     staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('sip_sell_orders' as never)
-        .select('*')
-        .in('status', ['queued', 'failed'])
+        .from('limit_orders')
+        .select('id,user_id,sip_holding_id,symbol,quantity,limit_price,status,executed_price,executed_at,cancelled_at,last_status_reason,cost_basis_inr,created_at,metadata')
+        .eq('order_kind', 'sip_sell')
+        .in('status', ['pending', 'open', 'triggered', 'executing', 'failed'])
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data || []) as unknown as SipSellOrder[];
@@ -356,34 +357,45 @@ export function useSipSellOrders() {
   });
 }
 
+/** Compatibility alias: existing callers reference `holding_id`. */
+export function useSipSellOrdersByHolding(holdingId: string | null) {
+  const { data, ...rest } = useSipSellOrders();
+  return {
+    ...rest,
+    data: (data || []).filter(o => o.sip_holding_id === holdingId),
+  };
+}
+
 export function useQueueSipSell() {
   const { user } = useAuth();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
-      holdingId, symbol, assetType, quantity, limitPrice,
+      holdingId, quantity, limitPrice,
     }: {
-      holdingId: string; symbol: string; assetType: 'stock' | 'crypto';
-      quantity: number; limitPrice: number;
+      holdingId: string;
+      quantity: number;
+      limitPrice: number;
+      // legacy fields accepted for backward compatibility, unused
+      symbol?: string;
+      assetType?: 'stock' | 'crypto';
     }) => {
       if (!user) throw new Error('Not authenticated');
       if (quantity <= 0 || limitPrice <= 0) throw new Error('Invalid quantity or price');
-      const { data, error } = await supabase
-        .from('sip_sell_orders' as never)
-        .insert({
-          user_id: user.id,
-          holding_id: holdingId,
-          symbol, asset_type: assetType,
-          quantity, limit_price: limitPrice,
-          status: 'queued',
-        } as never)
-        .select()
-        .single();
+      const { data, error } = await supabase.rpc('queue_sip_sell_order' as never, {
+        _holding_id: holdingId,
+        _quantity: quantity,
+        _limit_price: limitPrice,
+      } as never);
       if (error) throw error;
-      return data;
+      const res = data as { result?: string; error?: string; order_id?: string } | null;
+      if (res?.error) throw new Error(res.error);
+      if (res?.result !== 'success') throw new Error('Could not queue SIP sell');
+      return res;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sip-sell-orders', user?.id] });
+      qc.invalidateQueries({ queryKey: ['sip-holdings'] });
       toast.success('Sell order queued · will fill when market opens');
     },
     onError: (e: Error) => toast.error(e.message),
@@ -396,16 +408,40 @@ export function useCancelSipSellOrder() {
   return useMutation({
     mutationFn: async (orderId: string) => {
       const { error } = await supabase
-        .from('sip_sell_orders' as never)
-        .update({ status: 'cancelled', cancelled_at: new Date().toISOString() } as never)
+        .from('limit_orders')
+        .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
         .eq('id', orderId)
-        .eq('status', 'queued');
+        .eq('order_kind', 'sip_sell')
+        .in('status', ['pending', 'open', 'triggered', 'failed']);
       if (error) throw error;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sip-sell-orders', user?.id] });
+      qc.invalidateQueries({ queryKey: ['sip-holdings'] });
       toast.success('Sell order cancelled');
     },
     onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** FIFO cost-basis preview for live order builder. */
+export function useSipFifoPreview(holdingId: string | null, quantity: number) {
+  return useQuery({
+    queryKey: ['sip-fifo-preview', holdingId, quantity],
+    enabled: !!holdingId && quantity > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('preview_sip_fifo_sell' as never, {
+        _holding_id: holdingId,
+        _quantity: quantity,
+      } as never);
+      if (error) throw error;
+      const res = data as { cost_basis?: number; avg_cost?: number; error?: string } | null;
+      if (res?.error) throw new Error(res.error);
+      return {
+        costBasis: Number(res?.cost_basis ?? 0),
+        avgCost: Number(res?.avg_cost ?? 0),
+      };
+    },
   });
 }
