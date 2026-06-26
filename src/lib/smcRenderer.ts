@@ -25,6 +25,11 @@ const COLORS = {
   obBullStroke: 'rgba(34, 197, 94, 0.65)',
   obBearFill: 'rgba(239, 68, 68, 0.18)',
   obBearStroke: 'rgba(239, 68, 68, 0.65)',
+  // Breaker blocks — same hue family as their NEW polarity but cooler/lower opacity
+  breakerBullFill:   'rgba(56, 189, 248, 0.16)',
+  breakerBullStroke: 'rgba(56, 189, 248, 0.7)',
+  breakerBearFill:   'rgba(244, 114, 182, 0.16)',
+  breakerBearStroke: 'rgba(244, 114, 182, 0.7)',
   mutedFill: 'rgba(120, 120, 120, 0.08)',
   mutedStroke: 'rgba(160, 160, 160, 0.4)',
   neutral: '#f59e0b',
@@ -72,30 +77,47 @@ export function syncSmc(
   }
 
   const boxes: SmcBox[] = [];
+  const labelsOn = advanced.showLabels && !advanced.compactMode;
   for (const z of result.fvg) {
     const bull = z.kind === 'bull';
     const mut = z.mitigated;
+    const partial = !mut && z.filled === 'partial';
+    // Dim partials proportionally; fully filled gaps already handled by fvgAutoHideFilled.
+    const fill = mut ? COLORS.mutedFill : partial
+      ? (bull ? 'rgba(34, 197, 94, 0.07)' : 'rgba(239, 68, 68, 0.07)')
+      : (bull ? COLORS.bullFill : COLORS.bearFill);
     boxes.push({
       id: z.id,
       startTime: z.startTime, endTime: z.endTime,
       priceTop: z.priceTop, priceBottom: z.priceBottom,
-      fill: mut ? COLORS.mutedFill : (bull ? COLORS.bullFill : COLORS.bearFill),
+      fill,
       stroke: mut ? COLORS.mutedStroke : (bull ? COLORS.bullStroke : COLORS.bearStroke),
-      dashed: mut,
-      label: advanced.showLabels && !advanced.compactMode ? 'FVG' : undefined,
+      dashed: mut || partial,
+      label: labelsOn ? (partial ? `FVG ${Math.round((z.fillPct ?? 0) * 100)}%` : 'FVG') : undefined,
     });
   }
   for (const z of result.ob) {
     const bull = z.kind === 'bull';
-    const mut = z.mitigated;
+    const isBreaker = !!z.breaker;
+    // Breakers stay active — use the breaker palette, never muted.
+    const fill = isBreaker
+      ? (bull ? COLORS.breakerBullFill : COLORS.breakerBearFill)
+      : z.mitigated
+        ? COLORS.mutedFill
+        : (bull ? COLORS.obBullFill : COLORS.obBearFill);
+    const stroke = isBreaker
+      ? (bull ? COLORS.breakerBullStroke : COLORS.breakerBearStroke)
+      : z.mitigated
+        ? COLORS.mutedStroke
+        : (bull ? COLORS.obBullStroke : COLORS.obBearStroke);
     boxes.push({
       id: z.id,
       startTime: z.startTime, endTime: z.endTime,
       priceTop: z.priceTop, priceBottom: z.priceBottom,
-      fill: mut ? COLORS.mutedFill : (bull ? COLORS.obBullFill : COLORS.obBearFill),
-      stroke: mut ? COLORS.mutedStroke : (bull ? COLORS.obBullStroke : COLORS.obBearStroke),
-      dashed: mut,
-      label: advanced.showLabels && !advanced.compactMode ? 'OB' : undefined,
+      fill,
+      stroke,
+      dashed: z.mitigated && !isBreaker,
+      label: labelsOn ? (isBreaker ? 'Breaker' : 'OB') : undefined,
     });
   }
   store.primitive.setBoxes(boxes);

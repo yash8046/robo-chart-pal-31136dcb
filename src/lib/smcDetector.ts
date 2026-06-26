@@ -84,12 +84,22 @@ function detectStructure(candles: SmcCandle[], swings: SwingPoint[]) {
 }
 
 export function detectBOS(candles: SmcCandle[], adv: SmcAdvanced): BOSEvent[] {
-  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
-  return detectStructure(candles, swings).bos;
+  const arr = closedOnly(candles, adv.bosConfirmation);
+  const swings = detectSwings(arr, sensitivityToLookback(adv.bosSensitivity));
+  return detectStructure(arr, swings).bos;
 }
 export function detectCHoCH(candles: SmcCandle[], adv: SmcAdvanced): CHoCHEvent[] {
-  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
-  return detectStructure(candles, swings).choch;
+  const arr = closedOnly(candles, adv.chochConfirmation ?? adv.bosConfirmation);
+  const swings = detectSwings(arr, sensitivityToLookback(adv.bosSensitivity));
+  return detectStructure(arr, swings).choch;
+}
+
+/** When confirmation === 'close' (default), drop the last bar so an in-progress
+ *  candle can't repaint structure breaks on the next tick. */
+function closedOnly(candles: SmcCandle[], conf: SmcAdvanced['bosConfirmation']): SmcCandle[] {
+  const mode = conf ?? 'close';
+  if (mode === 'wick') return candles;
+  return candles.length > 1 ? candles.slice(0, -1) : candles;
 }
 
 // ─── FVG (3-candle imbalance) ───────────────────────────────────────────────
@@ -108,14 +118,26 @@ export function detectFVG(candles: SmcCandle[], adv: SmcAdvanced): FVGZone[] {
       if (size >= minPct) out.push(makeFVG('bear', i - 2, candles, c.high, a.low, lastTime));
     }
   }
-  // Mitigation pass: zone closes once a later candle's body trades through it.
+  // Mitigation + optional fill tracking.
+  const trackFill = adv.fvgFillTracking !== false; // default ON
   for (const z of out) {
+    const height = Math.max(1e-9, z.priceTop - z.priceBottom);
+    let maxFill = 0;
     for (let j = 0; j < candles.length; j++) {
       if (candles[j].time <= z.startTime) continue;
       const lo = Math.min(candles[j].open, candles[j].close);
       const hi = Math.max(candles[j].open, candles[j].close);
+      if (trackFill) {
+        // How much of the gap has been eaten so far?
+        const overlap = Math.max(0, Math.min(hi, z.priceTop) - Math.max(lo, z.priceBottom));
+        if (overlap > 0) maxFill = Math.max(maxFill, overlap / height);
+      }
       if (z.kind === 'bull' && lo <= z.priceBottom) { z.endTime = candles[j].time; z.mitigated = true; break; }
       if (z.kind === 'bear' && hi >= z.priceTop)    { z.endTime = candles[j].time; z.mitigated = true; break; }
+    }
+    if (trackFill) {
+      z.fillPct = Math.min(1, maxFill);
+      z.filled = z.mitigated ? 'full' : maxFill >= 0.25 ? 'partial' : 'none';
     }
   }
   return out;
@@ -164,9 +186,13 @@ export function detectLiquiditySweeps(candles: SmcCandle[], adv: SmcAdvanced): i
 // ─── Equal Highs / Lows ─────────────────────────────────────────────────────
 export function detectEqualHighsLows(candles: SmcCandle[], adv: SmcAdvanced): EqualLevel[] {
   const out: EqualLevel[] = [];
-  const tol = 0.0005; // 0.05%
+  // Honor per-side tolerance from settings; fall back to a sane 0.05%.
+  const eqhTol = Math.max(0.0001, (adv.eqhMinDistPct ?? 0.05) / 100);
+  const eqlTol = Math.max(0.0001, (adv.eqlMinDistPct ?? 0.05) / 100);
+  const eqhEnabled = adv.eqhEnabled !== false;
+  const eqlEnabled = adv.eqlEnabled !== false;
   const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity)).slice(-50);
-  const grouped = (kind: 'high' | 'low') => {
+  const grouped = (kind: 'high' | 'low', tol: number) => {
     const arr = swings.filter(s => s.kind === kind);
     const used = new Set<number>();
     for (let i = 0; i < arr.length; i++) {
@@ -188,22 +214,22 @@ export function detectEqualHighsLows(candles: SmcCandle[], adv: SmcAdvanced): Eq
       }
     }
   };
-  grouped('high'); grouped('low');
-  return out.slice(0, 12); // cap (6 EQH + 6 EQL roughly)
+  if (eqhEnabled) grouped('high', eqhTol);
+  if (eqlEnabled) grouped('low', eqlTol);
+  return out.slice(0, 12);
 }
 
 // ─── Order Blocks ───────────────────────────────────────────────────────────
 export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): OrderBlockZone[] {
-  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
-  const structure = detectStructure(candles, swings);
+  const structCandles = closedOnly(candles, adv.bosConfirmation);
+  const swings = detectSwings(structCandles, sensitivityToLookback(adv.bosSensitivity));
+  const structure = detectStructure(structCandles, swings);
   const out: OrderBlockZone[] = [];
   const lastTime = candles[candles.length - 1]?.time ?? 0;
   const allBreaks = [...structure.bos, ...structure.choch];
   for (const ev of allBreaks) {
-    // Find candle index of the break
     const breakIdx = candles.findIndex(c => c.time === ev.time);
     if (breakIdx < 1) continue;
-    // Walk back to the last opposite-color candle
     const wantBearCandle = ev.kind === 'bull'; // bullish break preceded by bearish OB
     for (let k = breakIdx - 1; k >= Math.max(0, breakIdx - 12); k--) {
       const cc = candles[k];
@@ -214,27 +240,34 @@ export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): Order
         const bottom = Math.min(cc.open, cc.close);
         out.push({
           id: `ob-${ev.kind}-${k}`,
-          kind: ev.kind, // OB direction follows the break it spawned
+          kind: ev.kind,
           startTime: cc.time,
           endTime: lastTime,
           priceTop: top,
           priceBottom: bottom,
           mitigated: false,
+          breaker: false,
         });
         break;
       }
     }
   }
-  // Mitigation
+  // Mitigation + breaker conversion:
+  //   - Bullish OB violated when a later candle CLOSES below its bottom → flips to bearish breaker.
+  //   - Bearish OB violated when a later candle CLOSES above its top    → flips to bullish breaker.
   for (const z of out) {
     for (let j = 0; j < candles.length; j++) {
       if (candles[j].time <= z.startTime) continue;
-      const lo = Math.min(candles[j].open, candles[j].close);
-      const hi = Math.max(candles[j].open, candles[j].close);
-      if (lo <= z.priceTop && hi >= z.priceBottom) {
-        // strictly: bullish OB mitigated when later body trades below its top
-        if (z.kind === 'bull' && lo < z.priceTop) { z.endTime = candles[j].time; z.mitigated = true; break; }
-        if (z.kind === 'bear' && hi > z.priceBottom) { z.endTime = candles[j].time; z.mitigated = true; break; }
+      const close = candles[j].close;
+      if (z.kind === 'bull' && close < z.priceBottom) {
+        z.mitigated = true; z.breaker = true; z.kind = 'bear';
+        z.endTime = lastTime; // keep extending — it's now an active breaker
+        break;
+      }
+      if (z.kind === 'bear' && close > z.priceTop) {
+        z.mitigated = true; z.breaker = true; z.kind = 'bull';
+        z.endTime = lastTime;
+        break;
       }
     }
   }
@@ -252,9 +285,10 @@ export function runSmc(
 ): SmcResult {
   const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const candles = candlesIn.length > MAX_CANDLES ? candlesIn.slice(-MAX_CANDLES) : candlesIn;
-  const swings = detectSwings(candles, sensitivityToLookback(advanced.bosSensitivity));
-  // Always compute structure cheaply — sweep scoring uses it for context.
-  const structure = detectStructure(candles, swings);
+  // Structure runs on closed candles to prevent live-bar repaint.
+  const structCandles = closedOnly(candles, advanced.bosConfirmation);
+  const swings = detectSwings(structCandles, sensitivityToLookback(advanced.bosSensitivity));
+  const structure = detectStructure(structCandles, swings);
   const fvg = toggles.fvg ? detectFVG(candles, advanced) : [];
   const ob = (toggles.obBull || toggles.obBear)
     ? detectOrderBlocks(candles, advanced).filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear))
@@ -263,7 +297,7 @@ export function runSmc(
 
   let sweep: import('./smcTypes').SweepEvent[] = [];
   if (toggles.sweep) {
-    const ctxFvg = fvg.length ? fvg : detectFVG(candles, advanced); // lightweight even if hidden
+    const ctxFvg = fvg.length ? fvg : detectFVG(candles, advanced);
     const ctxOb  = ob.length  ? ob  : detectOrderBlocks(candles, advanced);
     const piped = runSweepPipeline(candles, {
       timeframe,
@@ -277,6 +311,12 @@ export function runSmc(
     sweep = piped.sweeps;
   }
 
+  // Confidence + weak-signal filter (applies to sweep events that carry a score).
+  const minConf = Math.max(0, Math.min(100, advanced.minConfidence ?? 0));
+  if (minConf > 0) sweep = sweep.filter(s => (s.confidence ?? 50) >= minConf);
+  if (advanced.ignoreWeak) sweep = sweep.filter(s => s.tier !== 'D' && s.tier !== 'C');
+  if (advanced.onlyHighProb) sweep = sweep.filter(s => s.tier === 'A');
+
   const result: SmcResult = {
     bos: toggles.bos ? structure.bos : [],
     choch: toggles.choch ? structure.choch : [],
@@ -289,8 +329,12 @@ export function runSmc(
   };
 
   if (advanced.autoCleanOldSignals) {
-    result.fvg = result.fvg.filter(z => !z.mitigated || (candlesIn[candlesIn.length - 1]?.time ?? 0) - z.endTime < 0);
-    result.ob = result.ob.filter(z => !z.mitigated);
+    // Hide fully-filled FVGs and mitigated OBs — but keep breakers (they're still tradable structure).
+    result.fvg = result.fvg.filter(z => !z.mitigated);
+    result.ob = result.ob.filter(z => !z.mitigated || z.breaker);
+  }
+  if (advanced.fvgAutoHideFilled) {
+    result.fvg = result.fvg.filter(z => z.filled !== 'full');
   }
 
   // Cap zones (keep newest). Sweeps are already capped by pipeline.

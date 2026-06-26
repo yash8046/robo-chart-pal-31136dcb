@@ -42,6 +42,10 @@ export interface FVGZone {
   priceTop: number;
   priceBottom: number;
   mitigated: boolean;
+  /** 'none' | 'partial' | 'full' — only populated when fvgFillTracking is on */
+  filled?: 'none' | 'partial' | 'full';
+  /** 0..1 — fraction of zone height that has been filled */
+  fillPct?: number;
 }
 
 export type SweepTier = 'A' | 'B' | 'C' | 'D';
@@ -79,6 +83,9 @@ export interface OrderBlockZone {
   priceTop: number;
   priceBottom: number;
   mitigated: boolean;
+  /** true once the OB has been violated and flipped into a breaker block.
+   *  When breaker=true, `kind` reflects the *new* polarity (inverse of original). */
+  breaker?: boolean;
 }
 
 export type SmcPresetId = 'beginner' | 'balanced' | 'advanced' | 'scalping' | 'swing';
