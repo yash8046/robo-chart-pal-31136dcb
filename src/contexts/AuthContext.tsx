@@ -5,6 +5,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { setActiveCurrency } from '@/lib/exchangeRate';
+import { setSmcStorageUserId } from '@/lib/smcStorage';
 
 interface AuthContextType {
   user: User | null;
