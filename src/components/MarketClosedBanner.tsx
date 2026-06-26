@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { CalendarX2 } from 'lucide-react';
-import { getIndianMarketStatus } from '@/lib/marketHolidayCheck';
-import { useTradingStore } from '@/stores/tradingStore';
+import { getAllMarketStatuses, type MarketStatus } from '@/lib/tradingCalendar';
 
 const SHOWN_KEY_PREFIX = 'marketHolidayBannerShown:';
 
@@ -12,36 +11,26 @@ function todayKey() {
 }
 
 /**
- * One-time-per-day modal that informs the user their market is closed for a
- * public holiday.  Weekends are intentionally silent so we don't nag users
- * every Saturday / Sunday.  Orders placed on a holiday are queued for the
- * next session.
+ * One-time-per-day modal that informs the user which markets are closed today.
+ * Evaluates EACH market independently — never gates one market on another.
+ * Fires whenever at least one stock exchange has a holiday today (weekends
+ * are intentionally silent to avoid nagging users every Sat/Sun).
  */
 export default function MarketClosedBanner() {
   const [open, setOpen] = useState(false);
-  const { marketRegion } = useTradingStore();
+  const [statuses, setStatuses] = useState(() => getAllMarketStatuses());
 
   useEffect(() => {
-    let cancelled = false;
     const key = SHOWN_KEY_PREFIX + todayKey();
-    if (sessionStorage.getItem(key)) return; // already shown today
-
-    (async () => {
-      // Only Indian holiday detection exists today; US holiday banner can be
-      // added later when a US holiday check is implemented.
-      if (marketRegion !== 'IN') return;
-      const s = await getIndianMarketStatus();
-      if (cancelled) return;
-      if (s === 'holiday') {
-        setOpen(true);
-        sessionStorage.setItem(key, '1');
-      }
-    })();
-
-    return () => { cancelled = true; };
-  }, [marketRegion]);
-
-  const regionLabel = marketRegion === 'IN' ? 'NSE & BSE' : 'NYSE & Nasdaq';
+    if (sessionStorage.getItem(key)) return;
+    const s = getAllMarketStatuses();
+    setStatuses(s);
+    const anyHoliday = s.IN.reason === 'holiday' || s.US.reason === 'holiday';
+    if (anyHoliday) {
+      setOpen(true);
+      sessionStorage.setItem(key, '1');
+    }
+  }, []);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -50,17 +39,54 @@ export default function MarketClosedBanner() {
           <div className="mx-auto w-12 h-12 rounded-full bg-warning/15 flex items-center justify-center">
             <CalendarX2 className="w-6 h-6 text-warning" />
           </div>
-          <DialogTitle className="text-center">Market holiday today</DialogTitle>
-          <DialogDescription className="text-center text-sm leading-relaxed">
-            {regionLabel} are closed for a public holiday today.
-            <br />
-            Any orders you place will be <span className="text-foreground font-medium">queued</span> and executed when the market reopens.
-          </DialogDescription>
+          <DialogTitle className="text-center">Today's market status</DialogTitle>
         </DialogHeader>
+
+        <div className="space-y-2 mt-1">
+          <MarketRow flag="🇮🇳" label="India (NSE / BSE)"     status={statuses.IN} />
+          <MarketRow flag="🇺🇸" label="United States (NYSE / Nasdaq)" status={statuses.US} />
+          <MarketRow flag="₿"  label="Crypto"                 status={statuses.CRYPTO} alwaysOpenLabel="Open 24×7" />
+        </div>
+
+        <p className="text-[11px] text-muted-foreground text-center leading-relaxed mt-2">
+          Orders placed for a closed market will be <span className="text-foreground font-medium">queued</span> and
+          executed when that exchange reopens. Open markets continue normally.
+        </p>
+
         <Button onClick={() => setOpen(false)} className="w-full mt-2">
           Got it
         </Button>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function MarketRow({
+  flag, label, status, alwaysOpenLabel,
+}: {
+  flag: string;
+  label: string;
+  status: Pick<MarketStatus, 'open' | 'reason' | 'holidayName'>;
+  alwaysOpenLabel?: string;
+}) {
+  const dot = status.open ? 'bg-success' : 'bg-destructive';
+  const right = status.open
+    ? (alwaysOpenLabel || 'Open')
+    : status.reason === 'weekend'
+      ? 'Closed — Weekend'
+      : status.holidayName
+        ? `Closed — ${status.holidayName}`
+        : 'Closed';
+  return (
+    <div className="flex items-center justify-between rounded-xl bg-muted/40 px-3 py-2.5">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-lg leading-none">{flag}</span>
+        <span className="text-sm font-medium truncate">{label}</span>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <span className={`w-2 h-2 rounded-full ${dot}`} />
+        <span className={`text-xs ${status.open ? 'text-success' : 'text-destructive'}`}>{right}</span>
+      </div>
+    </div>
   );
 }
