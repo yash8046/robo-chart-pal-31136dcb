@@ -45,7 +45,7 @@ const EXPLAIN: Record<string, string> = {
 };
 
 function clone(s: SmcSettings): SmcSettings {
-  return { ...s, toggles: { ...s.toggles }, advanced: { ...s.advanced, colors: { ...(s.advanced.colors || {}) }, alerts: s.advanced.alerts ? { ...s.advanced.alerts, quietHours: { ...s.advanced.alerts.quietHours } } : undefined } };
+  return { ...s, toggles: { ...s.toggles }, advanced: { ...s.advanced, colors: { ...(s.advanced.colors || {}) }, alerts: s.advanced.alerts ? { ...s.advanced.alerts } : undefined } };
 }
 
 export default function SmcSettingsSheet({ open, onClose, settings, onChange }: Props) {
