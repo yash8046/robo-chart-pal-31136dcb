@@ -476,8 +476,6 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
               value={a.alerts?.method ?? 'inapp'}
               options={[{ v: 'inapp', l: 'In-app' }, { v: 'push', l: 'Push' }, { v: 'both', l: 'Both' }]}
               onChange={v => updateAdv({ alerts: { ...(a.alerts!), method: v as any } })} />
-            <SwitchRow label="Quiet hours" checked={a.alerts?.quietHours.enabled ?? false}
-              onChange={v => updateAdv({ alerts: { ...(a.alerts!), quietHours: { ...a.alerts!.quietHours, enabled: v } } })} />
             <div className="text-[10px] text-muted-foreground px-1 leading-snug">
               Alerts dedupe by signal id with a {a.alerts?.cooldownSec ?? 30}s cooldown.
               Copy is observational only — never financial advice.
