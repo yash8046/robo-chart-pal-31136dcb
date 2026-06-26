@@ -20,6 +20,7 @@ import { useSipHoldings, useSipPlans } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
+import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
