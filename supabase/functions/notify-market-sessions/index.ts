@@ -11,7 +11,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { marketSlotCopy, hourlyMoversCopy, cryptoSlotCopy } from "../_shared/notificationCopy.ts";
-import { isTradingDay } from "../_shared/tradingCalendar.ts";
+import { isTradingDay, getHolidayName } from "../_shared/tradingCalendar.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
