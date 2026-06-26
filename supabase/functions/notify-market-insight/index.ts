@@ -5,6 +5,7 @@
 // Body: { phase?: 'open'|'close', region?: 'IN'|'US' }
 
 import { getApiSetting, getYahooBase } from '../_shared/apiSettings.ts';
+import { isTradingDay } from '../_shared/tradingCalendar.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
