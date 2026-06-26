@@ -371,6 +371,8 @@ export default function Portfolio() {
                             quantity={holding.total_qty}
                             price={holding.currentPrice}
                             hasUnits={hasUnits}
+                            symbol={holding.symbol}
+                            assetType={holding.asset_type}
                           />
                         </div>
                       </div>
