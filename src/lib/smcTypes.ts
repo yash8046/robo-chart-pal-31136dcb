@@ -83,6 +83,9 @@ export interface OrderBlockZone {
   priceTop: number;
   priceBottom: number;
   mitigated: boolean;
+  /** true once the OB has been violated and flipped into a breaker block.
+   *  When breaker=true, `kind` reflects the *new* polarity (inverse of original). */
+  breaker?: boolean;
 }
 
 export type SmcPresetId = 'beginner' | 'balanced' | 'advanced' | 'scalping' | 'swing';
