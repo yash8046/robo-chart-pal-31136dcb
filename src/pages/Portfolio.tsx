@@ -372,7 +372,7 @@ export default function Portfolio() {
                             price={holding.currentPrice}
                             hasUnits={hasUnits}
                             symbol={holding.symbol}
-                            assetType={holding.asset_type}
+                            assetType={holding.asset_type as "stock" | "crypto"}
                           />
                         </div>
                       </div>
@@ -558,7 +558,7 @@ export default function Portfolio() {
                             price={holding.currentPrice}
                             hasUnits={hasUnits}
                             symbol={holding.symbol}
-                            assetType={holding.asset_type}
+                            assetType={holding.asset_type as "stock" | "crypto"}
                           />
                         </div>
                       </div>
