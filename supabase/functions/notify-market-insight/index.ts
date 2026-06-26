@@ -114,17 +114,13 @@ function isIndianMarketHoliday(date: Date): boolean {
 }
 
 function isMarketClosed(region: Region, now: Date): { closed: boolean; reason: 'weekend' | 'holiday' | null } {
-  if (region === 'US') {
-    const etMs = now.getTime() + (-5 * 60 * 60_000);
-    const etDay = new Date(etMs).getUTCDay();
-    if (etDay === 0 || etDay === 6) return { closed: true, reason: 'weekend' };
-    if (isUSMarketHoliday(now)) return { closed: true, reason: 'holiday' };
-  } else {
-    const istMs = now.getTime() + (5.5 * 60 * 60_000);
-    const istDay = new Date(istMs).getUTCDay();
-    if (istDay === 0 || istDay === 6) return { closed: true, reason: 'weekend' };
-    if (isIndianMarketHoliday(now)) return { closed: true, reason: 'holiday' };
-  }
+  const zone = region === 'US' ? 'America/New_York' : 'Asia/Kolkata';
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short' }).format(now);
+  if (weekday === 'Sat' || weekday === 'Sun') return { closed: true, reason: 'weekend' };
+  // Use the shared NSE/NYSE trading-calendar so holidays like Diwali,
+  // Maharashtra Day, Thanksgiving, etc. correctly suppress market-insight
+  // pushes (and trigger the engagement-tip fallback instead).
+  if (!isTradingDay(now.getTime(), region)) return { closed: true, reason: 'holiday' };
   return { closed: false, reason: null };
 }
 
