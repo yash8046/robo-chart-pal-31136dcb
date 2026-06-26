@@ -125,6 +125,17 @@ export function hourlyMoversCopy(m: MarketLabel, top?: Mover | null) {
 
 export function cryptoSlotCopy(slotId: string, top?: Mover | null) {
   const star = top && Math.abs(top.ch) >= 0.01 ? top : null;
+  // Synthetic substitute slots emitted by notify-market-sessions when a stock
+  // market is closed (weekend / exchange holiday). Format: "sub_<market>_<slot>".
+  if (slotId.startsWith("sub_")) {
+    const market = slotId.startsWith("sub_us_") ? "US" : "Indian";
+    return {
+      title: `🪙 ${market} market is closed — crypto is live`,
+      body: star
+        ? `${cleanSym(star.sym)} ${pct(star.ch)} — crypto never sleeps.`
+        : `Stocks are off today — explore what's moving in crypto.`,
+    };
+  }
   switch (slotId) {
     case "morning_brief":
       return {

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { topMoversCopy, topMoversClosingHint } from "../_shared/notificationCopy.ts";
+import { isTradingDay } from "../_shared/tradingCalendar.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -132,6 +133,22 @@ Deno.serve(async (req) => {
       tasks.push({ region: "US", type: US_SCHEDULE[istHour] });
     }
   }
+
+  // Drop tasks for any exchange that's on holiday today (weekend already
+  // filtered above). Prevents top-gainers blasts on NSE/NYSE holidays.
+  const filteredTasks = tasks.filter((t) => {
+    if (manualRegion && manualType) return true; // honour manual override
+    return isTradingDay(Date.now(), t.region);
+  });
+  if (filteredTasks.length !== tasks.length) {
+    console.log("[top-gainers] dropped closed-market tasks", {
+      kept: filteredTasks.map((t) => t.region),
+      dropped: tasks.filter((t) => !filteredTasks.includes(t)).map((t) => t.region),
+    });
+  }
+  tasks.length = 0;
+  tasks.push(...filteredTasks);
+
 
   if (tasks.length === 0) {
     return new Response(JSON.stringify({
