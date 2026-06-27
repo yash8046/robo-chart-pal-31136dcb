@@ -64,12 +64,19 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
             @Override
             public void onBillingServiceDisconnected() {
-                Log.w(TAG, "Billing service disconnected");
+                Log.w(TAG, "Billing service disconnected — will reconnect on next call");
+                // Lazy reconnect on next ensureConnected() call rather than tight retry loops here
             }
         });
     }
 
     private void ensureConnected(Runnable onReady, PluginCall call) {
+        if (billingClient == null) {
+            billingClient = BillingClient.newBuilder(getContext())
+                    .setListener(this)
+                    .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+                    .build();
+        }
         if (billingClient.isReady()) {
             onReady.run();
             return;
@@ -87,6 +94,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
             @Override
             public void onBillingServiceDisconnected() {
+                Log.w(TAG, "Billing service disconnected during reconnect");
                 call.reject("Billing service disconnected");
             }
         });
@@ -211,9 +219,10 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                             return;
                         }
 
-                        // Use first offer (base plan) or match offerToken
+                        // Prefer the base-plan offer (offerId == null) unless caller passes an explicit offerToken.
+                        // This avoids accidentally enrolling the user in an intro/trial offer when they expected the base price.
                         String requestedOffer = call.getString("offerToken");
-                        ProductDetails.SubscriptionOfferDetails selectedOffer = offers.get(0);
+                        ProductDetails.SubscriptionOfferDetails selectedOffer = null;
                         if (requestedOffer != null) {
                             for (ProductDetails.SubscriptionOfferDetails o : offers) {
                                 if (o.getOfferToken().equals(requestedOffer)) {
@@ -222,6 +231,15 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                 }
                             }
                         }
+                        if (selectedOffer == null) {
+                            for (ProductDetails.SubscriptionOfferDetails o : offers) {
+                                if (o.getOfferId() == null || o.getOfferId().isEmpty()) {
+                                    selectedOffer = o;
+                                    break;
+                                }
+                            }
+                        }
+                        if (selectedOffer == null) selectedOffer = offers.get(0);
 
                         List<BillingFlowParams.ProductDetailsParams> params = new ArrayList<>();
                         params.add(BillingFlowParams.ProductDetailsParams.newBuilder()
