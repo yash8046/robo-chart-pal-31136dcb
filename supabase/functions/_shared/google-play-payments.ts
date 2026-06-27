@@ -318,7 +318,13 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
     console.error("purchase ledger duplicate lookup failed", { purchaseToken, error: purchaseError.message });
   } else if (purchase) {
     console.log("Duplicate check result:", purchaseToken, purchase);
-    console.log("Duplicate user comparison:", { purchaseToken, storedUserId: purchase.user_id, incomingUserId: userId });
+    // A `credited_pending_verification` row means a legacy fallback granted credits
+    // without server verification. Re-verify now instead of short-circuiting, so the
+    // entitlement reflects Google's truth (and we don't keep claiming "already processed"
+    // when the purchase actually never completed).
+    if (purchase.status === "credited_pending_verification") {
+      return null;
+    }
     console.log("payment duplicate detection", { purchaseToken, duplicate: true, ledger: "purchases", originalUserId: purchase.user_id, requestUserId: userId });
 
     return structuredPaymentResult({
@@ -326,14 +332,15 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
       status: "already_processed",
       alreadyProcessed: true,
       duplicate: true,
-        pendingVerification: purchase.status === "credited_pending_verification",
-        fallbackCredited: purchase.status === "credited_pending_verification",
+      pendingVerification: false,
+      fallbackCredited: false,
       subscriptionActive: purchase.type === "subscription" && (!purchase.expiry_time || new Date(purchase.expiry_time) > new Date()),
       expiryDate: purchase.expiry_time ?? null,
       payment_id: purchaseToken,
       order_id: purchase.order_id ?? null,
     });
   }
+
 
   const { data, error } = await admin
     .from("google_play_purchases")
