@@ -623,7 +623,9 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   console.log("payment verification success", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
 
   const plan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
-  const credits = input.productType === "subs" ? plan!.monthly : getTopUpCredits(canonicalProductId) * requestedQuantity;
+  const credits = input.productType === "subs"
+    ? (isTrial ? 0 : plan!.monthly)
+    : getTopUpCredits(canonicalProductId) * requestedQuantity;
   const referenceId = input.productType === "subs" ? `${input.productId}:${expiresAt ?? input.purchaseToken}` : input.purchaseToken;
 
   const { data, error } = await admin.rpc("process_google_play_payment", {
@@ -810,6 +812,7 @@ export async function handleVerifyPaymentRequest(req: Request) {
     const finalResult = structuredPaymentResult({ success: false, error: getPublicVerificationError(err), retryable: true });
     console.log("WHY CREDITS NOT ADDED:", { reason: getPublicVerificationError(err), error: err instanceof Error ? err.message : String(err) });
     console.log("FINAL RESPONSE", finalResult);
-    return jsonResponse(finalResult, 500);
+    // Return 202 instead of 500 so the client surfaces "pending verification" UX rather than a hard error toast.
+    return jsonResponse(finalResult, 202);
   }
 }
