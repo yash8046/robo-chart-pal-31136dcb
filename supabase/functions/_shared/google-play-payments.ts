@@ -187,6 +187,34 @@ async function verifyProduct(accessToken: string, productId: string, purchaseTok
   return verified;
 }
 
+async function acknowledgeSubscription(accessToken: string, productId: string, purchaseToken: string) {
+  try {
+    const resp = await fetch(
+      `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ developerPayload: "server_ack" }),
+      },
+    );
+    if (!resp.ok) {
+      const txt = await resp.text();
+      // 400 with alreadyAcknowledged is fine
+      if (/alreadyAcknowledged|already acknowledged/i.test(txt)) {
+        console.log("subscription already acknowledged", { productId, purchaseToken });
+        return true;
+      }
+      console.warn("subscription acknowledge failed", { productId, purchaseToken, status: resp.status, body: txt });
+      return false;
+    }
+    console.log("subscription acknowledged server-side", { productId, purchaseToken });
+    return true;
+  } catch (err) {
+    console.warn("subscription acknowledge threw", { productId, purchaseToken, error: err instanceof Error ? err.message : String(err) });
+    return false;
+  }
+}
+
 async function verifyTopUpProduct(accessToken: string, productId: string, purchaseToken: string) {
   const canonicalProductId = TOPUP_ALIAS_TO_CANONICAL[productId] ?? productId;
   const candidates = TOPUP_PRODUCT_ALIASES[canonicalProductId] ?? [productId];
@@ -480,6 +508,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   let expiresAt: string | null = null;
   let purchaseTime = normalizePurchaseTime(input.purchaseTime);
   let purchaseState = "purchased";
+  let isTrial = false;
 
   try {
   if (input.productType === "subs") {
@@ -496,6 +525,22 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       return structuredPaymentResult({ success: false, error: "Subscription is not active", state: subscriptionState || "expired", retryable: true });
     }
     purchaseState = subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ? "grace" : "purchased";
+
+    // Free-trial detection: paidRecurringStartTime is absent or in the future during trial.
+    // Credits are withheld during the trial; the RTDN webhook on SUBSCRIPTION_RENEWED
+    // (type 2) re-runs this flow with a new expiry -> new ledger reference -> credits granted.
+    const paidStart = verified?.paidRecurringStartTime ? new Date(verified.paidRecurringStartTime) : null;
+    isTrial = !paidStart || paidStart > new Date();
+    if (isTrial) {
+      console.log("subscription in trial period - withholding monthly credits", { purchaseToken: input.purchaseToken, productId: input.productId, paidRecurringStartTime: verified?.paidRecurringStartTime });
+    }
+
+    // Server-side acknowledge as safety net. Google revokes unacknowledged subs after 3 days.
+    const alreadyAck = verified?.acknowledgementState === 1 || verified?.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED";
+    if (!alreadyAck) {
+      const ackProductId = lineItem?.productId ?? input.productId;
+      await acknowledgeSubscription(accessToken, ackProductId, input.purchaseToken);
+    }
   } else {
     if (!isTopUpProduct(input.productId)) throw new Error("Unknown top-up product");
     const productVerification = await withGoogleVerificationRetry("inapp", input.purchaseToken, () => verifyTopUpProduct(accessToken, input.productId, input.purchaseToken));
