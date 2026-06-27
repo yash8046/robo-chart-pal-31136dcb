@@ -521,11 +521,42 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     }
 
     // Server-side acknowledge as safety net. Google revokes unacknowledged subs after 3 days.
-    const alreadyAck = verified?.acknowledgementState === 1 || verified?.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED";
-    if (!alreadyAck) {
+    // Best practice: never grant credits unless the purchase is acknowledged.
+    let ackOk = verified?.acknowledgementState === 1 || verified?.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED";
+    if (!ackOk) {
       const ackProductId = lineItem?.productId ?? input.productId;
-      await acknowledgeSubscription(accessToken, ackProductId, input.purchaseToken);
+      ackOk = await acknowledgeSubscription(accessToken, ackProductId, input.purchaseToken);
     }
+    if (!ackOk) {
+      console.warn("subscription acknowledge failed — holding entitlement until ack succeeds", { purchaseToken: input.purchaseToken, productId: input.productId });
+      await admin.rpc("process_google_play_payment", {
+        _user_id: input.userId,
+        _product_id: input.productId,
+        _verified_product_id: input.productId,
+        _product_type: "subs",
+        _purchase_token: input.purchaseToken,
+        _order_id: input.orderId ?? verified?.orderId ?? null,
+        _purchase_state: "pending_verification",
+        _acknowledged: false,
+        _consumed: false,
+        _expires_at: expiresAt,
+        _credits: 0,
+        _plan: null,
+        _monthly_credits: null,
+        _daily_credits: null,
+        _credit_type: "subscription",
+        _credit_bucket: "monthly",
+        _credit_source: "google_play_purchase_or_renewal",
+        _credit_reference_id: input.purchaseToken,
+        _raw_response: { source: input.source, pendingVerification: true, reason: "acknowledge_failed" },
+        _purchase_time: purchaseTime,
+        _quantity: 1,
+      });
+      const finalResult = structuredPaymentResult({ success: true, pending: true, pendingVerification: true, fallbackCredited: false, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
+      console.log("FINAL RESPONSE", finalResult);
+      return finalResult;
+    }
+
   } else {
     if (!isTopUpProduct(input.productId)) throw new Error("Unknown top-up product");
     const productVerification = await withGoogleVerificationRetry("inapp", input.purchaseToken, () => verifyTopUpProduct(accessToken, input.productId, input.purchaseToken));
