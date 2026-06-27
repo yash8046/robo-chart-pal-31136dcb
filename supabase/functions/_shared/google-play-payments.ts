@@ -378,20 +378,25 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
     });
   }
 
-  if (["credits_granted", "duplicate_verified", "credited_pending_verification"].includes(data.purchase_state)) {
+  // Re-verify legacy `credited_pending_verification` rows instead of marking them processed.
+  if (data.purchase_state === "credited_pending_verification") {
+    return null;
+  }
+  if (["credits_granted", "duplicate_verified"].includes(data.purchase_state)) {
     return structuredPaymentResult({
       success: true,
-      status: data.purchase_state === "credited_pending_verification" ? "credited_pending_verification" : "already_processed",
+      status: "already_processed",
       alreadyProcessed: true,
       duplicate: true,
-      pendingVerification: data.purchase_state === "credited_pending_verification",
-      fallbackCredited: data.purchase_state === "credited_pending_verification",
+      pendingVerification: false,
+      fallbackCredited: false,
       subscriptionActive: false,
       expiryDate: null,
       payment_id: purchaseToken,
       order_id: data.order_id ?? null,
     });
   }
+
 
   return null;
 }
