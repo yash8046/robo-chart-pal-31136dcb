@@ -137,7 +137,8 @@ export function cryptoSlotCopy(slotId: string, top?: Mover | null) {
     else resolvedSlot = "morning_brief";
   }
 
-  switch (slotId) {
+  switch (resolvedSlot) {
+
     case "morning_brief":
       return {
         title: `🌅 Crypto morning brief`,
