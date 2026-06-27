@@ -527,6 +527,26 @@ export async function retryVerification(purchase: PurchaseResult, productType: P
 
 export async function processPurchaseFailSafe(purchase: PurchaseResult, productType: ProductType): Promise<{ verified: VerificationResult; consumed: boolean }> {
   queuePendingPurchase(purchase, productType);
+
+  // If Google Play still reports the purchase as PENDING (state===2), never call
+  // backend verification or consume the purchase — credits must only be granted
+  // once Google confirms the payment (state===PURCHASED). We keep the token in the
+  // pending queue and `recoverPendingPurchases` will retry once Google updates state.
+  if (purchase?.state === 2) {
+    purchaseLog('purchase_pending_skip_verify', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, productType });
+    return {
+      verified: {
+        success: true,
+        pending: true,
+        pendingVerification: true,
+        fallbackCredited: false,
+        creditsAdded: 0,
+        credits_added: 0,
+      } as VerificationResult,
+      consumed: false,
+    };
+  }
+
   const verificationPromise = (async () => {
     let verified = await verifyGooglePlayPurchase(purchase, productType).catch((error) => {
       purchaseLog('verification_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, error: error instanceof Error ? error.message : String(error) });
@@ -547,20 +567,29 @@ export async function processPurchaseFailSafe(purchase: PurchaseResult, productT
     return { success: true, pending: true, pendingVerification: true } as VerificationResult;
   });
 
-  const consumptionPromise = productType === 'inapp'
-    ? consumePurchase(purchase.purchaseToken)
-    : Promise.resolve(true);
+  const verified = await verificationPromise;
 
-  const [verified, consumed] = await Promise.all([verificationPromise, consumptionPromise]);
-  purchaseLog('purchase_processed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified, consumed });
-
+  // Only consume (which makes the credit pack re-purchasable) once we have a
+  // confirmed credit grant from the backend. Consuming a pending or failed
+  // purchase before credits are issued would let the user lose their entitlement.
   const creditsAdded = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-  if (verified.success && (!verified.pending || creditsAdded > 0)) {
+  const grantedAndAcked = Boolean(
+    verified.success && !verified.pending && !verified.pendingVerification &&
+    (creditsAdded > 0 || verified.alreadyProcessed || verified.duplicate),
+  );
+  const consumed = productType === 'inapp' && grantedAndAcked
+    ? await consumePurchase(purchase.purchaseToken)
+    : false;
+
+  purchaseLog('purchase_processed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified, consumed, grantedAndAcked });
+
+  if (grantedAndAcked) {
     removePendingPurchase(purchase.purchaseToken);
   }
 
   return { verified, consumed };
 }
+
 
 export async function recoverPendingPurchases(): Promise<boolean> {
   if (!isNative() || recoveryRunning) return false;
