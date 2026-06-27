@@ -126,17 +126,19 @@ export function hourlyMoversCopy(m: MarketLabel, top?: Mover | null) {
 export function cryptoSlotCopy(slotId: string, top?: Mover | null) {
   const star = top && Math.abs(top.ch) >= 0.01 ? top : null;
   // Synthetic substitute slots emitted by notify-market-sessions when a stock
-  // market is closed (weekend / exchange holiday). Format: "sub_<market>_<slot>".
+  // market is closed (weekend / exchange holiday). We deliberately reuse the
+  // normal crypto copy — the user should not be told their stock market is
+  // closed; they just get a regular crypto update at that slot time.
+  let resolvedSlot = slotId;
   if (slotId.startsWith("sub_")) {
-    const market = slotId.startsWith("sub_us_") ? "US" : "Indian";
-    return {
-      title: `🪙 ${market} market is closed — crypto is live`,
-      body: star
-        ? `${cleanSym(star.sym)} ${pct(star.ch)} — crypto never sleeps.`
-        : `Stocks are off today — explore what's moving in crypto.`,
-    };
+    const suffix = slotId.replace(/^sub_(in|us)_/, "");
+    if (suffix === "midday") resolvedSlot = "midday";
+    else if (suffix === "close" || suffix === "pre_close_60" || suffix === "eod_summary") resolvedSlot = "eod_summary";
+    else resolvedSlot = "morning_brief";
   }
-  switch (slotId) {
+
+  switch (resolvedSlot) {
+
     case "morning_brief":
       return {
         title: `🌅 Crypto morning brief`,
