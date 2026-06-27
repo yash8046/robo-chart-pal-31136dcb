@@ -455,15 +455,8 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   } catch (err) {
     console.error("payment Google auth/API unavailable", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
     if (!isTemporaryGoogleVerificationError(err)) throw err;
-    if (input.source === "retry_job") {
-      const finalResult = structuredPaymentResult({ success: true, status: "credited_pending_verification", pending: false, pendingVerification: true, fallbackCredited: true, creditsAdded: 0, credits_added: 0 });
-      console.log("FINAL RESPONSE", finalResult);
-      return finalResult;
-    }
-    const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
-    const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
-    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId) * requestedQuantity;
-    if (!fallbackCredits) throw err;
+    // Best-practice: never grant credits on temporary failures. Record the purchase
+    // as pending and let the scheduled retry-job re-verify once Google API recovers.
     const { data, error } = await admin.rpc("process_google_play_payment", {
       _user_id: input.userId,
       _product_id: input.productId,
@@ -474,11 +467,11 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _purchase_state: "pending_verification",
       _acknowledged: false,
       _consumed: false,
-      _expires_at: input.productType === "subs" ? fallbackSubExpiry(input.productId, normalizePurchaseTime(input.purchaseTime)) : null,
-      _credits: fallbackCredits,
-      _plan: fallbackPlan?.plan ?? null,
-      _monthly_credits: fallbackPlan?.monthly ?? null,
-      _daily_credits: fallbackPlan?.daily ?? null,
+      _expires_at: null,
+      _credits: 0,
+      _plan: null,
+      _monthly_credits: null,
+      _daily_credits: null,
       _credit_type: input.productType === "subs" ? "subscription" : "topup",
       _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
       _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
@@ -488,20 +481,12 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _quantity: requestedQuantity,
     });
     await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
-    console.log("DB RESULT:", data, error);
-    console.log("WHY PURCHASE IS PENDING:", {
-      purchaseToken: input.purchaseToken,
-      reason: "Google access token/API unavailable",
-      googleApiError: err instanceof Error ? err.message : String(err),
-      pendingVerification: true,
-      creditsAdded: data?.creditsAdded ?? data?.credits_added ?? 0,
-    });
-    console.log("PENDING PURCHASE:", input.purchaseToken);
-    console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
-    const finalResult = data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
+    console.log("payment pending verification stored (no credits)", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
+    const finalResult = structuredPaymentResult({ success: true, pending: true, pendingVerification: true, fallbackCredited: false, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
     console.log("FINAL RESPONSE", finalResult);
     return finalResult;
   }
+
   let verified: any;
   let verifiedProductId = input.productId;
   let canonicalProductId = input.productId;
