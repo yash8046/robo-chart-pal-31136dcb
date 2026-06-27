@@ -123,18 +123,28 @@ export function hourlyMoversCopy(m: MarketLabel, top?: Mover | null) {
   };
 }
 
+function istHourNow(): number {
+  const s = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false,
+  }).format(new Date());
+  const h = parseInt(s, 10);
+  return Number.isFinite(h) ? h : 12;
+}
+
 export function cryptoSlotCopy(slotId: string, top?: Mover | null) {
   const star = top && Math.abs(top.ch) >= 0.01 ? top : null;
   // Synthetic substitute slots emitted by notify-market-sessions when a stock
   // market is closed (weekend / exchange holiday). We deliberately reuse the
-  // normal crypto copy — the user should not be told their stock market is
-  // closed; they just get a regular crypto update at that slot time.
+  // normal crypto copy and pick which variant by the *actual IST hour* — not
+  // by the stock slot's name — so a 10:00 AM NY substitute fired at 7:30 PM
+  // IST never lands as "Crypto morning brief".
   let resolvedSlot = slotId;
   if (slotId.startsWith("sub_")) {
-    const suffix = slotId.replace(/^sub_(in|us)_/, "");
-    if (suffix === "midday") resolvedSlot = "midday";
-    else if (suffix === "close" || suffix === "pre_close_60" || suffix === "eod_summary") resolvedSlot = "eod_summary";
-    else resolvedSlot = "morning_brief";
+    const h = istHourNow();
+    if (h < 11) resolvedSlot = "morning_brief";
+    else if (h < 16) resolvedSlot = "midday";
+    else if (h < 20) resolvedSlot = "afternoon_check";
+    else resolvedSlot = "eod_summary";
   }
 
   switch (resolvedSlot) {
@@ -153,6 +163,13 @@ export function cryptoSlotCopy(slotId: string, top?: Mover | null) {
           ? `${cleanSym(star.sym)} ${pct(star.ch)} is leading the session right now.`
           : `Crypto's moving — see who's leading the tape.`,
       };
+    case "afternoon_check":
+      return {
+        title: `📈 Crypto afternoon check`,
+        body: star
+          ? `${cleanSym(star.sym)} ${pct(star.ch)} is leading the tape right now.`
+          : `Crypto's still moving — see what's catching the bid.`,
+      };
     case "eod_summary":
     default:
       return {
@@ -163,6 +180,7 @@ export function cryptoSlotCopy(slotId: string, top?: Mover | null) {
       };
   }
 }
+
 
 // ---------------------------------------------------------------------------
 // Top movers blasts (notify-top-gainers, notify-crypto-movers).
