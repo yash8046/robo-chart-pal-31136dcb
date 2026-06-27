@@ -286,6 +286,12 @@ export async function purchaseSubscription(productId: string, offerToken?: strin
 
   try {
     const result = await PlayBilling.purchaseSubscription({ productId, offerToken });
+    // Google Play Purchase.PurchaseState: 1=PURCHASED, 2=PENDING, 0=UNSPECIFIED
+    if (result?.state === 2) {
+      purchaseLog('purchase_pending_queued', { productId, purchaseToken: result.purchaseToken });
+      queuePendingPurchase(result, 'subs');
+      return result;
+    }
     // Refresh cached state
     await fetchActiveSubscriptions(true);
     return result;
@@ -306,6 +312,10 @@ export async function purchaseInApp(productId: string, quantity = 1, totalAmount
     console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId, quantity: safeQuantity, totalAmount });
     const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount });
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned', result);
+    if (result?.state === 2) {
+      purchaseLog('purchase_pending_queued', { productId, purchaseToken: result.purchaseToken });
+      queuePendingPurchase({ ...result, quantity: safeQuantity, totalAmount }, 'inapp');
+    }
     return { ...result, quantity: safeQuantity, totalAmount };
   } catch (err: any) {
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp error', { productId, error: err?.message || String(err) });
