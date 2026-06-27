@@ -585,8 +585,9 @@ export default function CreditsPage() {
         const displayPrice = pack.price;
         toast.success(`${displayPrice} purchase successful! +${purchasedAmount} credits added`);
         setPurchaseCelebration({ title: 'Credits Added', subtitle: `${displayPrice} purchase complete`, creditsAdded: purchasedAmount });
-      } else if (verified.pending || verified.pendingVerification) {
-        toast.info('Payment received. Credits will appear shortly.');
+      } else if (verified.pending || verified.pendingVerification || result.state === 2) {
+        toast.info('Your payment is still being processed. Your credits will be added automatically once Google confirms the payment.');
+
       } else {
         toast.error('Purchase failed. Please contact support.');
       }
