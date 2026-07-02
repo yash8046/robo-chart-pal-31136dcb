@@ -44,7 +44,7 @@ export default function NotificationPermissionNudge() {
           icon: <AlertTriangle className="h-4 w-4 text-warning" />,
           action: {
             label: 'Enable',
-            onClick: () => { initializePushNotifications().catch(() => {}); },
+            onClick: () => { initPushNotifications().catch(() => {}); },
           },
           cancel: {
             label: 'Not now',
