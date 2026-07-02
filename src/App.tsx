@@ -425,6 +425,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         <RateUsPopup />
+        <NotificationPermissionNudge />
         <GuestRegionPicker />
         <AuthProvider>
           <ConnectivityProvider>
