@@ -288,13 +288,11 @@ export default function CreditsPage() {
   const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
   const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
 
-  const { streak: gamificationStreak } = useGamificationContext();
-  const effectiveStreak = Math.max(
-    Number(subscription?.daily_reward_streak ?? 0),
-    Number(gamificationStreak?.currentStreak ?? 0),
-  );
+  // Single source of truth for reward day + streak = claim history.
+  // Do NOT mix in gamification/login streak — logins are not claims.
+  const effectiveStreak = Number(subscription?.daily_reward_streak ?? 0);
   const streakDay = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
-  const displayStreak = Math.min(7, Math.max(1, effectiveStreak || 1));
+  const displayStreak = Math.max(0, effectiveStreak);
 
   const [countdown, setCountdown] = useState('');
   useEffect(() => {
