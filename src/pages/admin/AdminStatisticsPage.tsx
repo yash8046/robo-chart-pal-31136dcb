@@ -301,6 +301,24 @@ export default function AdminStatisticsPage() {
             />
           ))}
         </LeaderCard>
+
+        <LeaderCard
+          title="Top Active Daily Streaks" icon={Flame} accent="text-orange-400" empty="No active streaks yet."
+          page={pages.top_streaks} pageSize={PAGE_SIZE} total={(boards?.top_streaks || []).length}
+          onPageChange={(n) => setPage('top_streaks', n)}
+        >
+          {paginate(boards?.top_streaks || [], 'top_streaks').map((r: any, i: number) => (
+            <LeaderRow
+              key={r.user_id}
+              rank={pages.top_streaks * PAGE_SIZE + i + 1}
+              name={r.full_name || r.email || r.user_id.slice(0, 8)}
+              sub={r.email}
+              value={`🔥 ${r.current_streak}d`}
+              valueTone="pos"
+              hint={`Best ${r.longest_streak}d · last ${r.last_login_date}`}
+            />
+          ))}
+        </LeaderCard>
       </section>
 
       {/* ───── Recent trades ───── */}
