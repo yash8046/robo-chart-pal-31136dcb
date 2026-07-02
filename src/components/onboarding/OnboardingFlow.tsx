@@ -19,6 +19,7 @@ import {
 import { requestPushPermission } from '@/lib/pushNotifications';
 import { COUNTRIES_193 } from '@/lib/countries';
 import { haptics } from '@/lib/haptics';
+import { isPlausiblePhone } from '@/lib/phoneValidation';
 
 const COUNTRIES = COUNTRIES_193;
 
@@ -207,7 +208,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       // we must NOT mark onboarding complete with a blank profile.
       const parsedAge = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
       const ageOk = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 120;
-      const phoneOk = profile.contact_number.replace(/\D/g, '').length >= 10;
+      const phoneOk = isPlausiblePhone(profile.contact_number);
       const countryOk = (profile.country ?? '').trim().length >= 2;
       const profileComplete =
         profile.full_name.trim().length >= 2 &&
@@ -263,6 +264,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   const goBack = () => { haptics.medium(); setStep(s => Math.max(s - 1, 0)); };
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
+  const phoneValid = isPlausiblePhone(phoneDigits);
   const ageNum = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
   const ageValid = Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120;
   const canAdvance = (() => {
@@ -270,7 +272,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     if (step === 2) {
       return profile.full_name.trim().length >= 2
         && profile.gender !== ''
-        && phoneDigits.length >= 10
+        && phoneValid
         && ageValid
         && (profile.country ?? '').trim().length >= 2;
     }
@@ -335,7 +337,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
             {step === 2 && (
               <StepProfile
                 profile={profile}
-                phoneValid={phoneDigits.length >= 10}
+                phoneValid={phoneValid}
                 onChange={(patch) => setProfile(p => ({ ...p, ...patch }))}
               />
             )}
@@ -691,6 +693,11 @@ function StepProfile({
             placeholder="+91 98765 43210"
             className="onb-input"
           />
+          {profile.contact_number.replace(/\D/g, '').length >= 10 && !phoneValid && (
+            <p className="mt-1 text-[11px] text-red-400">
+              That doesn't look like a real number. Please enter your actual phone number.
+            </p>
+          )}
         </Field>
 
 
