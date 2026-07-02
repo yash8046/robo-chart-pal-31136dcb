@@ -13,7 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
-import { useGamificationContext } from '@/contexts/GamificationContext';
+
 import GlassPopup from '@/components/ui/glass-popup';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { haptics } from '@/lib/haptics';
@@ -288,13 +288,11 @@ export default function CreditsPage() {
   const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
   const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
 
-  const { streak: gamificationStreak } = useGamificationContext();
-  const effectiveStreak = Math.max(
-    Number(subscription?.daily_reward_streak ?? 0),
-    Number(gamificationStreak?.currentStreak ?? 0),
-  );
+  // Single source of truth for reward day + streak = claim history.
+  // Do NOT mix in gamification/login streak — logins are not claims.
+  const effectiveStreak = Number(subscription?.daily_reward_streak ?? 0);
   const streakDay = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
-  const displayStreak = Math.min(7, Math.max(1, effectiveStreak || 1));
+  const displayStreak = Math.max(0, effectiveStreak);
 
   const [countdown, setCountdown] = useState('');
   useEffect(() => {
@@ -788,9 +786,11 @@ export default function CreditsPage() {
                       Daily Rewards
                     </h2>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--warning) / 0.24)' }}>
-                        <Flame className="h-3.5 w-3.5 text-warning" /> {displayStreak} Day Streak
-                      </span>
+                      {displayStreak > 0 && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--warning) / 0.24)' }}>
+                          <Flame className="h-3.5 w-3.5 text-warning" /> {displayStreak} Day Streak
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
                         <Gift className="h-3.5 w-3.5 text-primary" /> Next Reward: +{DAILY_REWARD_AMOUNTS[streakDay]}
                       </span>

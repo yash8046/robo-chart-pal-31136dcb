@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription } from '@/hooks/useSubscription';
-import { useGamificationContext } from '@/contexts/GamificationContext';
+
 import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -28,18 +28,23 @@ export function getRewardDayIndex(canClaimDaily: boolean, lastDailyClaim?: strin
   return getRewardDayIndexFromStreak(canClaimDaily, lastDailyClaim, 0);
 }
 
-// `streak` here is the canonical login streak (e.g. gamification current_streak),
-// which is auto-incremented on app open. We trust it without re-gating on
-// last_daily_claim so the popup matches the rest of the UI before claiming.
+// Single source of truth: `streak` is the number of consecutive daily REWARD
+// CLAIMS (user_subscriptions.daily_reward_streak), NOT app-open logins.
+// - Never claimed yet (streak=0): show Day 1 as today's claim slot.
+// - Already claimed today (canClaim=false): today's card = the day just claimed.
+// - Claim available (canClaim=true): today's card = the next day in the cycle.
 export function getRewardDayIndexFromStreak(canClaimDaily: boolean, _lastDailyClaim?: string | null, streak = 0) {
   const s = Math.max(0, streak);
-  if (s === 0) return 0;
-  // Streak already reflects today (gamification check-in runs on app open).
-  return (s - 1) % 7;
+  if (canClaimDaily) {
+    // Next slot to claim. streak=0 -> Day 1 (index 0), streak=2 -> Day 3 (index 2).
+    return s % 7;
+  }
+  // Already claimed today. streak reflects today. streak=1 -> Day 1 (index 0).
+  return s === 0 ? 0 : (s - 1) % 7;
 }
 
 function getDisplayStreak(_canClaimDaily: boolean, _lastDailyClaim?: string | null, streak = 0) {
-  return Math.max(1, streak);
+  return Math.max(0, streak);
 }
 
 export function RewardStreakCards({
@@ -138,7 +143,7 @@ export function DailyRewardPopup() {
   const { user } = useAuth();
   const { fetchCredits, addCredits } = useCredits();
   const { canClaimDaily, subscription, loading, refetch } = useSubscription();
-  const { streak: gamificationStreak } = useGamificationContext();
+  // Login streak intentionally not used here — reward streak is claim-based.
   const { needsOnboarding, loading: onboardingLoading } = useOnboardingStatus();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
@@ -147,16 +152,10 @@ export function DailyRewardPopup() {
   const [spark, setSpark] = useState(false);
 
   const today = useMemo(() => istToday(), []);
-  // Gamification's user_streaks.current_streak is the canonical login-streak
-  // signal (auto-updates on every app open). Trust it as the source of truth
-  // and only fall back to the subscription mirror when gamification is 0
-  // (very first session before the streak hook has reported). Previously we
-  // took Math.max(subscription, gamification), which let a stale
-  // subscription.daily_reward_streak (e.g. 28 from before an account switch)
-  // grant a day-7 reward to a user actually on a 4-day streak.
-  const gamStreak = Number(gamificationStreak?.currentStreak ?? 0);
-  const subStreak = Number(subscription?.daily_reward_streak ?? 0);
-  const effectiveStreak = gamStreak > 0 ? gamStreak : subStreak;
+  // Reward day/streak derives ONLY from claim history (user_subscriptions.daily_reward_streak).
+  // Do NOT use gamification's login-based user_streaks here — logins ≠ reward claims,
+  // and mixing them caused the reward page and streak badge to disagree.
+  const effectiveStreak = Number(subscription?.daily_reward_streak ?? 0);
   const currentDayIndex = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
   const displayStreak = getDisplayStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';

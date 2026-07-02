@@ -49,7 +49,7 @@ export const PLAN_LIMITS = {
     label: 'Basic',
     price: '₹99/mo',
     priceNum: 99,
-    dailyCredits: 0,
+    dailyCredits: 5,
     monthlyCredits: 20,
     bonusCredits: 0,
     maxDailyInsights: 5,
