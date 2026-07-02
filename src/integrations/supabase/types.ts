@@ -3706,6 +3706,10 @@ export type Database = {
         Args: { _token?: string; _user_id: string }
         Returns: undefined
       }
+      email_has_onboarded_profile: {
+        Args: { _email: string }
+        Returns: boolean
+      }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
