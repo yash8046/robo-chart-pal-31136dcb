@@ -23,6 +23,7 @@ import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
+import { useAchievementProfit } from '@/hooks/useAchievementProfit';
 import AchievementIcon from '@/components/AchievementIcon';
 
 interface ProfileSidebarProps {
