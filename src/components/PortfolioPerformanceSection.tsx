@@ -91,7 +91,7 @@ function StatCard({ label, value, change, icon: Icon, positive }: { label: strin
   return (
     <div className="rounded-2xl border border-border/60 bg-card/60 p-3 backdrop-blur-sm" style={{ overflow: 'visible' }}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground" style={{ overflow: 'visible', textOverflow: 'clip', whiteSpace: 'nowrap' }}>{label}</p>
+        <p className="min-w-0 flex-1 truncate text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p>
         <span className={cn(
           'grid h-7 w-7 shrink-0 place-items-center rounded-xl',
           positive === false ? 'bg-loss/10' : positive ? 'bg-gain/10' : 'bg-primary/10',

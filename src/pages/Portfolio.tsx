@@ -28,7 +28,7 @@ import { formatINR, formatCompactINR as formatCompact, formatCashINR } from '@/l
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 import { getMarketStatus } from '@/lib/tradingCalendar';
-import { isMarketOpenNow } from '@/lib/sipSchedule';
+import { isMarketOpenNow, formatSipExecutionLabel, detectSipStockMarket } from '@/lib/sipSchedule';
 import { AlertTriangle, Clock } from 'lucide-react';
 
 
@@ -497,6 +497,13 @@ export default function Portfolio() {
                   {sipHoldings.map(holding => {
                     const plan = sipPlans?.find(p => p.symbol === holding.symbol && p.asset_type === holding.asset_type && p.status === 'active');
                     const hasUnits = holding.total_qty > 0;
+                    const nextRunLabel = plan?.next_run_at ? (() => {
+                      const region = plan.asset_type === 'crypto'
+                        ? 'CRYPTO'
+                        : detectSipStockMarket(plan.symbol, undefined, plan.strategy?.includes('market:US') ? 'US' : 'IN');
+                      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                      return formatSipExecutionLabel(new Date(plan.next_run_at), region, tz, { includeUserTime: false, primaryZone: 'user' });
+                    })() : null;
                     return (
                       <div key={holding.id} className="px-4 py-3.5">
                         <div className="flex items-center justify-between gap-2">
@@ -506,6 +513,9 @@ export default function Portfolio() {
                               {plan ? `₹${plan.monthly_budget.toLocaleString('en-IN')}/mo` : 'Plan ended'}
                               {hasUnits && ` · ${holding.total_qty.toFixed(4)} units`}
                             </p>
+                            {nextRunLabel && (
+                              <p className="text-[10px] text-primary/70 mt-0.5 font-mono">Next: {nextRunLabel}</p>
+                            )}
                           </div>
                           <div className="text-right shrink-0">
                             {!hasUnits ? (
@@ -566,22 +576,32 @@ export default function Portfolio() {
                     );
                   })}
                   {/* Active plans without any holdings yet */}
-                  {sipPlans?.filter(p => p.status === 'active' && !sipHoldings.find(h => h.symbol === p.symbol && h.asset_type === p.asset_type)).map(plan => (
-                    <div key={plan.id} className="px-4 py-3.5">
-                      <div className="flex items-center justify-between">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(plan.symbol)}</p>
-                          <p className="text-[10px] text-muted-foreground/40 mt-0.5">
-                            ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
-                          <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
+                  {sipPlans?.filter(p => p.status === 'active' && !sipHoldings.find(h => h.symbol === p.symbol && h.asset_type === p.asset_type)).map(plan => {
+                    const nextRunLabel = plan.next_run_at ? (() => {
+                      const region = plan.asset_type === 'crypto'
+                        ? 'CRYPTO'
+                        : detectSipStockMarket(plan.symbol, undefined, plan.strategy?.includes('market:US') ? 'US' : 'IN');
+                      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                      return formatSipExecutionLabel(new Date(plan.next_run_at), region, tz, { includeUserTime: false, primaryZone: 'user' });
+                    })() : 'Scheduling…';
+                    return (
+                      <div key={plan.id} className="px-4 py-3.5">
+                        <div className="flex items-center justify-between">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(plan.symbol)}</p>
+                            <p className="text-[10px] text-muted-foreground/40 mt-0.5">
+                              ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
+                            </p>
+                            <p className="text-[10px] text-primary/70 mt-0.5 font-mono">Next: {nextRunLabel}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
+                            <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </>
             ) : (
