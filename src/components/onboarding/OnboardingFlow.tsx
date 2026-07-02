@@ -208,7 +208,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       // we must NOT mark onboarding complete with a blank profile.
       const parsedAge = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
       const ageOk = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 120;
-      const phoneOk = profile.contact_number.replace(/\D/g, '').length >= 10;
+      const phoneOk = isPlausiblePhone(profile.contact_number);
       const countryOk = (profile.country ?? '').trim().length >= 2;
       const profileComplete =
         profile.full_name.trim().length >= 2 &&
