@@ -235,6 +235,14 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       ? 'the next US trading day if Wall Street is closed'
       : 'the next trading day if NSE is closed';
 
+  // Hide the floating AlgoBot bubble (and any other floating widgets that
+  // listen to `sheet-open`) while the SIP modal is up so nothing overlaps.
+  useEffect(() => {
+    if (!open) return;
+    document.body.classList.add('sheet-open');
+    return () => { document.body.classList.remove('sheet-open'); };
+  }, [open]);
+
   if (!open) return null;
 
 
