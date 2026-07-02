@@ -28,18 +28,23 @@ export function getRewardDayIndex(canClaimDaily: boolean, lastDailyClaim?: strin
   return getRewardDayIndexFromStreak(canClaimDaily, lastDailyClaim, 0);
 }
 
-// `streak` here is the canonical login streak (e.g. gamification current_streak),
-// which is auto-incremented on app open. We trust it without re-gating on
-// last_daily_claim so the popup matches the rest of the UI before claiming.
+// Single source of truth: `streak` is the number of consecutive daily REWARD
+// CLAIMS (user_subscriptions.daily_reward_streak), NOT app-open logins.
+// - Never claimed yet (streak=0): show Day 1 as today's claim slot.
+// - Already claimed today (canClaim=false): today's card = the day just claimed.
+// - Claim available (canClaim=true): today's card = the next day in the cycle.
 export function getRewardDayIndexFromStreak(canClaimDaily: boolean, _lastDailyClaim?: string | null, streak = 0) {
   const s = Math.max(0, streak);
-  if (s === 0) return 0;
-  // Streak already reflects today (gamification check-in runs on app open).
-  return (s - 1) % 7;
+  if (canClaimDaily) {
+    // Next slot to claim. streak=0 -> Day 1 (index 0), streak=2 -> Day 3 (index 2).
+    return s % 7;
+  }
+  // Already claimed today. streak reflects today. streak=1 -> Day 1 (index 0).
+  return s === 0 ? 0 : (s - 1) % 7;
 }
 
 function getDisplayStreak(_canClaimDaily: boolean, _lastDailyClaim?: string | null, streak = 0) {
-  return Math.max(1, streak);
+  return Math.max(0, streak);
 }
 
 export function RewardStreakCards({
