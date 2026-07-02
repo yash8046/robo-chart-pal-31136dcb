@@ -241,6 +241,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             try {
               const m = await import('@/lib/pushNotifications');
               await m.initPushNotifications(newUserId);
+              // Every login → force-refresh the FCM/APNs token so
+              // reinstall / token-rotation / cross-device sign-in flows
+              // always end up with an up-to-date device_tokens row.
+              await m.refreshPushTokenForUser(newUserId);
             } catch {}
           })();
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
