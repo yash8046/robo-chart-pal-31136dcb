@@ -684,6 +684,48 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_refill_audit: {
+        Row: {
+          billing_cycle_end: string | null
+          billing_cycle_start: string | null
+          created_at: string
+          id: number
+          monthly_credits_after: number | null
+          monthly_credits_before: number | null
+          new_month_key: string
+          plan: string | null
+          previous_month_key: string | null
+          reason: string
+          user_id: string
+        }
+        Insert: {
+          billing_cycle_end?: string | null
+          billing_cycle_start?: string | null
+          created_at?: string
+          id?: number
+          monthly_credits_after?: number | null
+          monthly_credits_before?: number | null
+          new_month_key: string
+          plan?: string | null
+          previous_month_key?: string | null
+          reason: string
+          user_id: string
+        }
+        Update: {
+          billing_cycle_end?: string | null
+          billing_cycle_start?: string | null
+          created_at?: string
+          id?: number
+          monthly_credits_after?: number | null
+          monthly_credits_before?: number | null
+          new_month_key?: string
+          plan?: string | null
+          previous_month_key?: string | null
+          reason?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_missions: {
         Row: {
           completed: boolean
@@ -1969,6 +2011,57 @@ export type Database = {
           name?: string
           rank?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      profile_onboarding_audit: {
+        Row: {
+          account_country: string | null
+          after_completed: boolean | null
+          after_values: Json | null
+          before_completed: boolean | null
+          before_values: Json | null
+          created_at: string
+          db_role: string
+          db_user: string
+          id: number
+          op: string
+          transition: string
+          user_id: string
+          user_region: string | null
+          validation_result: string
+        }
+        Insert: {
+          account_country?: string | null
+          after_completed?: boolean | null
+          after_values?: Json | null
+          before_completed?: boolean | null
+          before_values?: Json | null
+          created_at?: string
+          db_role?: string
+          db_user?: string
+          id?: number
+          op: string
+          transition: string
+          user_id: string
+          user_region?: string | null
+          validation_result: string
+        }
+        Update: {
+          account_country?: string | null
+          after_completed?: boolean | null
+          after_values?: Json | null
+          before_completed?: boolean | null
+          before_values?: Json | null
+          created_at?: string
+          db_role?: string
+          db_user?: string
+          id?: number
+          op?: string
+          transition?: string
+          user_id?: string
+          user_region?: string | null
+          validation_result?: string
         }
         Relationships: []
       }
