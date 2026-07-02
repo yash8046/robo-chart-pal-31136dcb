@@ -175,7 +175,7 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
           <div className="flex items-center justify-between px-1">
             <div>
               <p className="text-[13px] font-semibold text-foreground/85">Crypto Movers</p>
-              <p className="text-[10px] font-mono text-muted-foreground/40">Live · Binance</p>
+              <p className="text-[10px] font-mono text-muted-foreground/40">Live</p>
             </div>
           </div>
           <div>
