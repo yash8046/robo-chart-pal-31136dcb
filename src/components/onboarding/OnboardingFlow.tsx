@@ -223,13 +223,18 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
         return;
       }
 
+      // Normalise phone to plain digits so it matches server-side
+      // is_plausible_phone() (which strips non-digits) and avoids
+      // any surprise character issues from paste / IME input.
+      const cleanedPhone = profile.contact_number.replace(/\D/g, '');
+
       // Re-persist the profile alongside the completion flags so a single
       // round-trip writes everything atomically. If THIS update fails we
       // refuse to mark onboarding complete.
       const { error: profileErr } = await supabase.from('profiles').update({
         full_name: profile.full_name.trim(),
         gender: profile.gender,
-        contact_number: profile.contact_number.trim(),
+        contact_number: cleanedPhone,
         country: profile.country || null,
         notification_timezone: profile.timezone,
         age: parsedAge,
@@ -239,7 +244,20 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       } as any).eq('id', user.id);
       if (profileErr) {
         console.error('[onboarding] finish profile update failed', profileErr);
-        toast.error('Could not save your details. Please try again.');
+        const msg = String(profileErr.message || '');
+        if (msg.includes('onboarding_invalid_phone')) {
+          toast.error('That phone number looks invalid. Please enter a real number and try again.');
+          setStep(2);
+        } else if (msg.includes('onboarding_incomplete')) {
+          toast.error('Some required fields are missing. Please review your profile.');
+          setStep(2);
+        } else if (msg.includes('account_country is locked')) {
+          toast.error('Your account country is locked. Contact support to change it.');
+        } else if (msg.toLowerCase().includes('banned')) {
+          toast.error('Your account is restricted. Please contact support.');
+        } else {
+          toast.error(`Could not save your details: ${profileErr.message || 'unknown error'}`);
+        }
         return;
       }
 
