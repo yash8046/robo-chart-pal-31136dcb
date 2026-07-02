@@ -3,7 +3,7 @@ import { AlertTriangle, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { initializePushNotifications } from '@/lib/pushNotifications';
+import { initPushNotifications } from '@/lib/pushNotifications';
 
 const DISMISS_FOREVER_KEY = 'notif_prompt_dont_remind_v1';
 const TOAST_LAST_SHOWN_KEY = 'notif_prompt_last_shown_v1';
