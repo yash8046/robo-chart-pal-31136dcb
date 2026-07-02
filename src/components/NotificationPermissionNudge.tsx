@@ -44,7 +44,10 @@ export default function NotificationPermissionNudge() {
           icon: <AlertTriangle className="h-4 w-4 text-warning" />,
           action: {
             label: 'Enable',
-            onClick: () => { initPushNotifications().catch(() => {}); },
+            onClick: async () => {
+              const { data } = await supabase.auth.getUser();
+              if (data.user) initPushNotifications(data.user.id).catch(() => {});
+            },
           },
           cancel: {
             label: 'Not now',
