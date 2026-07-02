@@ -138,6 +138,25 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     return { time, price, x, y };
   }, [chart, series]);
 
+  // Freehand drawing needs sub-candle horizontal precision. coordinateToTime()
+  // snaps to the nearest bar, which turns a pen stroke into straight candle-to-candle
+  // segments. Store the fractional logical coordinate instead so pen/brush follows
+  // the finger exactly and still pans correctly with the chart.
+  const fromFreeDrawPixel = useCallback((clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !chart || !series) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const price = series.coordinateToPrice(y);
+    if (price === null) return null;
+    const logical = chart.timeScale().coordinateToLogical(x as any);
+    if (logical !== null) {
+      return { time: logical as unknown as Time, price, x, y };
+    }
+    return fromPixelUnclamped(clientX, clientY);
+  }, [chart, series, fromPixelUnclamped]);
+
   // Magnet: snap to nearest OHLC
   const snapToOHLC = useCallback((time: any, price: number): { time: any; price: number } => {
     if (!magnetMode || candleData.length === 0 || !chart || !series) return { time, price };
@@ -507,12 +526,14 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   const renderPen = useCallback((ctx: CanvasRenderingContext2D, d: DrawingLine) => {
     if (!d.points || d.points.length < 2) return;
     ctx.beginPath(); ctx.strokeStyle = d.color; ctx.lineWidth = d.lineWidth || 1.5;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     d.points.forEach((p, i) => {
       const px = toPixelUnclamped(p.time as unknown as Time, p.price);
       if (!px) return;
       if (i === 0) ctx.moveTo(px.x, px.y); else ctx.lineTo(px.x, px.y);
     });
     ctx.stroke();
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   }, [toPixelUnclamped]);
 
   const renderBrush = useCallback((ctx: CanvasRenderingContext2D, d: DrawingLine) => {
@@ -1633,7 +1654,11 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
             }
           }
           if (!hitMidpoint) {
-            for (let i = 0; i < drawing.points.length; i++) {
+            const freeEditModes: DrawingMode[] = ['pen', 'brush', 'highlighter', 'polyline', 'path_tool'];
+            const candidateIndices = freeEditModes.includes(drawing.type as DrawingMode) && drawing.points.length > 2
+              ? [0, drawing.points.length - 1]
+              : drawing.points.map((_, i) => i);
+            for (const i of candidateIndices) {
               const pp = tpu(drawing.points[i].time as unknown as Time, drawing.points[i].price);
               if (pp && Math.abs(coord.x - pp.x) < 14 && Math.abs(coord.y - pp.y) < 14) {
                 pointIndex = i; break;
@@ -1758,6 +1783,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
 
     e.preventDefault();
     e.stopPropagation();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
 
     // Use unclamped so drawings can start/end beyond candle data boundaries
     const coord = fromPixelUnclamped(e.clientX, e.clientY);
@@ -1781,7 +1807,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     if (isFreeDrawMode(mode)) {
       isDrawing.current = true;
       setIsDrawingState(true);
-      penCoords.current = [{ time: coord.time, price: coord.price }];
+      const freeCoord = fromFreeDrawPixel(e.clientX, e.clientY) || coord;
+      penCoords.current = [{ time: freeCoord.time, price: freeCoord.price }];
       return;
     }
 
@@ -1817,7 +1844,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       return;
     }
   }, [fromPixel, onAddDrawing, onFinishDrawing, onRemoveDrawing, scheduleRender,
-    drawingModeRef, findNearestDrawing, snapToOHLC, renderImmediate]);
+    drawingModeRef, findNearestDrawing, snapToOHLC, renderImmediate, fromFreeDrawPixel]);
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
     const mode = drawingModeRef.current;
@@ -1851,10 +1878,13 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       scheduleRender(); return;
     }
     if (isFreeDrawMode(mode)) {
-      const coord = fromPixelUnclamped(e.clientX, e.clientY);
+      const coord = fromFreeDrawPixel(e.clientX, e.clientY);
       if (coord) {
-        const snapped = snapToOHLC(coord.time, coord.price);
-        penCoords.current.push({ time: snapped.time, price: snapped.price });
+        const last = penCoords.current[penCoords.current.length - 1];
+        const lastPx = last ? toPixelUnclamped(last.time as unknown as Time, last.price) : null;
+        if (!lastPx || Math.hypot(coord.x - lastPx.x, coord.y - lastPx.y) >= 2) {
+          penCoords.current.push({ time: coord.time, price: coord.price });
+        }
       }
       scheduleRender(); return;
     }
@@ -1871,7 +1901,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     }
     currentPixel.current = { x, y };
     scheduleRender();
-  }, [fromPixel, scheduleRender, drawingModeRef, magnetMode, snapToOHLC, toPixel, selectedDrawingId]);
+  }, [fromPixel, scheduleRender, drawingModeRef, magnetMode, snapToOHLC, toPixel, selectedDrawingId, fromFreeDrawPixel, toPixelUnclamped]);
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
     const mode = drawingModeRef.current;

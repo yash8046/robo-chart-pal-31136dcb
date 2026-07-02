@@ -35,8 +35,7 @@ export default function UpcomingSips({ market }: { market: 'stock' | 'crypto' })
         const ta = a.next_run_at ? new Date(a.next_run_at).getTime() : Infinity;
         const tb = b.next_run_at ? new Date(b.next_run_at).getTime() : Infinity;
         return ta - tb;
-      })
-      .slice(0, 5);
+      });
   }, [plans, market]);
 
   if (upcoming.length === 0) return null;
