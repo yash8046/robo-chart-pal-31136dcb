@@ -1,11 +1,11 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { formatMoneyINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { StockCard, type StockGridItem } from '@/components/StockGridSection';
 
 export default function TopPerformers() {
-  const { watchlist, setSelectedSymbol } = useTradingStore();
+  const { watchlist } = useTradingStore();
   const navigate = useNavigate();
   useActiveCurrency();
 
@@ -18,6 +18,24 @@ export default function TopPerformers() {
 
   if (gainers.length === 0 && losers.length === 0) return null;
 
+  const toItem = (s: typeof withPrices[number]): StockGridItem => ({
+    symbol: s.symbol,
+    name: s.name,
+    price: s.price,
+    change: s.changePercent,
+    currency: s.type === 'crypto' ? '$' : '₹',
+  });
+
+  const Row = ({ items }: { items: typeof withPrices }) => (
+    <div className="flex gap-3 overflow-x-auto scrollbar-thin pb-1 -mx-1 px-1">
+      {items.map(s => (
+        <div key={s.symbol} className="w-[46%] flex-shrink-0">
+          <StockCard stock={toItem(s)} onClick={() => navigate(`/stock/${s.symbol}`)} />
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div className="space-y-3">
       {gainers.length > 0 && (
@@ -29,19 +47,7 @@ export default function TopPerformers() {
             </div>
             <span className="text-[9px] text-muted-foreground/40 font-mono">Your Picks</span>
           </div>
-          <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
-            {gainers.map(s => (
-              <button
-                key={s.symbol}
-                onClick={() => navigate(`/stock/${s.symbol}`)}
-                className="flex-shrink-0 bg-gain/5 hover:bg-gain/8 rounded-2xl px-3.5 py-2.5 min-w-[105px] text-left active:scale-95 transition-all duration-150"
-              >
-                <div className="font-mono text-[11px] font-bold text-foreground/90 truncate">{s.symbol}</div>
-                <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">{formatMoneyINR(s.price, { decimals: 1 })}</div>
-                <div className="font-mono text-[11px] font-semibold text-gain mt-0.5">+{s.changePercent.toFixed(2)}%</div>
-              </button>
-            ))}
-          </div>
+          <Row items={gainers} />
         </div>
       )}
       {losers.length > 0 && (
@@ -53,19 +59,7 @@ export default function TopPerformers() {
             </div>
             <span className="text-[9px] text-muted-foreground/40 font-mono">Your Picks</span>
           </div>
-          <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
-            {losers.map(s => (
-              <button
-                key={s.symbol}
-                onClick={() => navigate(`/stock/${s.symbol}`)}
-                className="flex-shrink-0 bg-loss/5 hover:bg-loss/8 rounded-2xl px-3.5 py-2.5 min-w-[105px] text-left active:scale-95 transition-all duration-150"
-              >
-                <div className="font-mono text-[11px] font-bold text-foreground/90 truncate">{s.symbol}</div>
-                <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">{formatMoneyINR(s.price, { decimals: 1 })}</div>
-                <div className="font-mono text-[11px] font-semibold text-loss mt-0.5">{s.changePercent.toFixed(2)}%</div>
-              </button>
-            ))}
-          </div>
+          <Row items={losers} />
         </div>
       )}
     </div>
