@@ -350,6 +350,9 @@ Deno.serve(async (req) => {
         limit_filled: 'limit_filled',
         stop_loss_hit: 'stop_loss_hit',
         take_profit_hit: 'take_profit_hit',
+        sip: 'sip_updates',
+        sip_update: 'sip_updates',
+        sip_sell_filled: 'sip_updates',
       };
       let col = catColumn[category];
       if (category === 'market_session') {
