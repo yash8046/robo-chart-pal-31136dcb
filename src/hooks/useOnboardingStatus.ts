@@ -46,27 +46,35 @@ export function useOnboardingStatus() {
     //    keyed under a previous auth id). If ANY profile with the same email
     //    is already onboarded, we must NOT drag the user back through the
     //    wizard — that would overwrite their real profile and reset progress.
+    //    RLS hides other users' profile rows from the client, so we go
+    //    through a SECURITY DEFINER RPC that only ever answers about the
+    //    caller's OWN email.
     const email = user.email?.trim().toLowerCase();
     if (email) {
-      const { data: byEmail, error: emailErr } = await (supabase as any)
-        .from('profiles')
-        .select('id, onboarding_completed')
-        .ilike('email', email)
-        .eq('onboarding_completed', true)
-        .limit(1);
-      if (!emailErr && Array.isArray(byEmail) && byEmail.length > 0) {
-        const existingId = byEmail[0].id as string | undefined;
-        if (existingId && existingId !== user.id) {
-          console.warn(
-            '[onboarding] auth id mismatch for existing account — blocking wizard',
-            { authId: user.id, profileId: existingId, email },
-          );
-        }
+      const { data: alreadyOnboarded, error: rpcErr } = await (supabase as any).rpc(
+        'email_has_onboarded_profile',
+        { _email: email },
+      );
+      if (!rpcErr && alreadyOnboarded === true) {
+        console.warn(
+          '[onboarding] existing onboarded profile detected for this email — blocking wizard',
+          { authId: user.id, email },
+        );
         setCompleted(true);
         setLoading(false);
         return;
       }
     }
+
+    if (!data) {
+      // Genuinely no profile row and no matching email — new user.
+      setCompleted(false);
+    } else {
+      setCompleted(Boolean(data.onboarding_completed));
+    }
+    setLoading(false);
+  }, [user]);
+
 
     if (!data) {
       // Genuinely no profile row and no matching email — new user.
