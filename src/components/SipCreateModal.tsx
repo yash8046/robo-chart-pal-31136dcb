@@ -307,7 +307,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
         <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
 
-        <div className="relative p-5 space-y-4 overflow-hidden">
+        <div className="relative p-5 space-y-4 overflow-y-auto overscroll-contain">
           {/* Header */}
           <div className="flex items-start justify-between">
             <div>
