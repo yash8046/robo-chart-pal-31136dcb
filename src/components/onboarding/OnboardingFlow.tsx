@@ -337,7 +337,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
             {step === 2 && (
               <StepProfile
                 profile={profile}
-                phoneValid={phoneDigits.length >= 10}
+                phoneValid={phoneValid}
                 onChange={(patch) => setProfile(p => ({ ...p, ...patch }))}
               />
             )}
