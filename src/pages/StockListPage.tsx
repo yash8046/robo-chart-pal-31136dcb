@@ -140,7 +140,18 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
           ))
         ) : (
           stocks.map((stock) => (
-            <StockListRow key={stock.symbol} stock={stock} onClick={() => navigate(`/stock/${stock.symbol}`)} />
+            <AssetListRow
+              key={stock.symbol}
+              asset={{
+                symbol: stock.symbol,
+                name: stock.name,
+                price: stock.price,
+                changePercent: stock.change,
+                currency: stock.currency,
+                kind: 'stock',
+              }}
+              onClick={() => navigate(`/stock/${stock.symbol}`)}
+            />
           ))
         )}
       </div>
