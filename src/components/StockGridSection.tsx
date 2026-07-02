@@ -96,11 +96,9 @@ function ViewMoreCard({ stocks, visibleCount, onClick }: { stocks: StockGridItem
   );
 }
 
-import AssetListRow from '@/components/AssetListRow';
-
 export default function StockGridSection({ title, subtitle, stocks, onStockClick, onViewMore }: StockGridSectionProps) {
-  const previewStocks = stocks.slice(0, 4);
-  const showViewMore = stocks.length > 4;
+  const previewStocks = stocks.slice(0, 3);
+  const showViewMore = stocks.length > 3;
 
   if (stocks.length === 0) return null;
 
@@ -111,28 +109,13 @@ export default function StockGridSection({ title, subtitle, stocks, onStockClick
           <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
           {subtitle && <p className="text-[10px] font-medium text-muted-foreground">{subtitle}</p>}
         </div>
-        {showViewMore && (
-          <button type="button" onClick={onViewMore} className="text-[11px] font-semibold text-primary active:opacity-70">
-            View more →
-          </button>
-        )}
       </div>
 
-      <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-3">
         {previewStocks.map((stock) => (
-          <AssetListRow
-            key={stock.symbol}
-            asset={{
-              symbol: stock.symbol,
-              name: stock.name,
-              price: stock.price,
-              changePercent: stock.change,
-              currency: stock.currency,
-              kind: 'stock',
-            }}
-            onClick={() => onStockClick(stock.symbol)}
-          />
+          <StockCard key={stock.symbol} stock={stock} onClick={() => onStockClick(stock.symbol)} />
         ))}
+        {showViewMore && <ViewMoreCard stocks={stocks} visibleCount={previewStocks.length} onClick={onViewMore} />}
       </div>
     </section>
   );

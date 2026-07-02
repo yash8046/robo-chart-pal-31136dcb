@@ -26,7 +26,6 @@ import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
 import RateUsPopup from "./components/RateUsPopup";
-import NotificationPermissionNudge from "./components/NotificationPermissionNudge";
 import GuestRegionPicker from "./components/GuestRegionPicker";
 import PromoPopup from "./components/PromoPopup";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
@@ -426,7 +425,6 @@ const App = () => {
         <Toaster />
         <Sonner />
         <RateUsPopup />
-        <NotificationPermissionNudge />
         <GuestRegionPicker />
         <AuthProvider>
           <ConnectivityProvider>

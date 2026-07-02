@@ -6,8 +6,6 @@ import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
 import Sparkline from './Sparkline';
-import AssetListRow from '@/components/AssetListRow';
-
 
 interface TickerInfo {
   symbol: string;
@@ -128,6 +126,48 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
     onSelect?.(sym);
   };
 
+  const Card = ({ t }: { t: TickerInfo }) => {
+    const changeAmount = getChangeAmount(t.price, t.changePercent);
+    const spark = sparks[t.symbol];
+
+    return (
+      <button
+        onClick={() => handleClick(t.symbol)}
+        className={`rounded-3xl p-4 min-h-[110px] text-left active:scale-95 transition-all duration-150 glass-surface ${
+          t.changePercent >= 0
+            ? 'hover:shadow-[0_0_12px_hsl(142_71%_45%/0.08)]'
+            : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <CryptoLogo baseAsset={t.label} size={26} />
+          <div className="min-w-0">
+            <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{t.label}</div>
+            <div className="text-[10px] text-muted-foreground/50 truncate">USDT</div>
+          </div>
+        </div>
+        <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="font-mono text-[16px] font-bold text-foreground">
+              {formatMoneyINR(t.price, { decimals: 1 })}
+            </div>
+            <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+              {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
+              {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+                <span className="ml-1 text-[10px] font-bold opacity-80">
+                  ({changeAmount >= 0 ? '+' : ''}{formatMoneyINR(Math.abs(changeAmount), { decimals: 2 })})
+                </span>
+              )}
+            </div>
+          </div>
+          {spark && spark.length > 1 && (
+            <Sparkline data={spark} positive={t.changePercent >= 0} width={56} height={24} className="hidden md:block shrink-0 opacity-90" />
+          )}
+        </div>
+      </button>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {gainers.length > 0 && (
@@ -138,41 +178,28 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
               <p className="text-[10px] font-mono text-muted-foreground/40">Live · Binance</p>
             </div>
           </div>
-          <div className="space-y-3">
-            <div className="flex items-center gap-1.5 px-1">
+          <div>
+            <div className="flex items-center gap-1.5 px-1 mb-2">
               <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
               <span className="text-[12px] font-semibold text-foreground/80">Top Gainers</span>
             </div>
-            <div className="space-y-2">
-              {gainers.map(t => (
-                <AssetListRow
-                  key={`g-${t.symbol}`}
-                  asset={{ symbol: t.label, name: `${t.label}/USDT`, price: t.price, changePercent: t.changePercent, kind: 'crypto', baseAsset: t.label }}
-                  onClick={() => handleClick(t.symbol)}
-                />
-              ))}
+            <div className="grid grid-cols-2 gap-3">
+              {gainers.map(t => <Card key={`g-${t.symbol}`} t={t} />)}
             </div>
           </div>
         </div>
       )}
       {losers.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-1.5 px-1">
+        <div>
+          <div className="flex items-center gap-1.5 px-1 mb-2">
             <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
             <span className="text-[12px] font-semibold text-foreground/80">Top Losers</span>
           </div>
-          <div className="space-y-2">
-            {losers.map(t => (
-              <AssetListRow
-                key={`l-${t.symbol}`}
-                asset={{ symbol: t.label, name: `${t.label}/USDT`, price: t.price, changePercent: t.changePercent, kind: 'crypto', baseAsset: t.label }}
-                onClick={() => handleClick(t.symbol)}
-              />
-            ))}
+          <div className="grid grid-cols-2 gap-3">
+            {losers.map(t => <Card key={`l-${t.symbol}`} t={t} />)}
           </div>
         </div>
       )}
     </div>
   );
 }
-
