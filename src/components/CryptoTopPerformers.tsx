@@ -69,6 +69,8 @@ export default function CryptoTopPerformers({ onSelect }: { onSelect?: (symbol: 
     price: t.price / (usdToInr || 1),
     change: t.changePercent,
     currency: '$',
+    assetType: 'crypto',
+    baseAsset: t.baseAsset,
   });
 
   const Grid = ({ items }: { items: Ticker[] }) => (
