@@ -194,7 +194,6 @@ export function DailyRewardPopup() {
     // claim today's reward. We intentionally ignore previous
     // "dismissed-this-session" / "seen-today" flags so users don't forget.
     const tryOpen = () => {
-      if (!localStorage.getItem('tour_completed_v3')) return false;
       setOpen(true);
       return true;
     };
