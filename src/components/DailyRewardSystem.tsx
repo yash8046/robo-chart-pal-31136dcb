@@ -143,7 +143,7 @@ export function DailyRewardPopup() {
   const { user } = useAuth();
   const { fetchCredits, addCredits } = useCredits();
   const { canClaimDaily, subscription, loading, refetch } = useSubscription();
-  const { streak: gamificationStreak } = useGamificationContext();
+  // Login streak intentionally not used here — reward streak is claim-based.
   const { needsOnboarding, loading: onboardingLoading } = useOnboardingStatus();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
