@@ -67,16 +67,6 @@ Deno.serve(async (req) => {
       .eq("user_id", userId)
       .single();
 
-    // Source the canonical login streak from user_streaks (gamification),
-    // which is auto-incremented on every app open. This guarantees the
-    // displayed "X Day Streak" matches the reward amount granted here.
-    const { data: streakRow } = await supabaseAdmin
-      .from("user_streaks")
-      .select("current_streak")
-      .eq("user_id", userId)
-      .maybeSingle();
-    const gamificationStreak = Number(streakRow?.current_streak ?? 0);
-
     // IST date for anti-abuse (UTC+5:30)
     const now = new Date();
     const istOffset = 5.5 * 60 * 60 * 1000;
@@ -93,22 +83,14 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Streak is derived ONLY from claim history — never from logins.
+    // Day 1 begins with the first successful reward claim. If the previous
+    // claim was yesterday (IST), continue the streak; otherwise reset to 1.
     const yesterdayIstDate = new Date(now.getTime() + istOffset - 24 * 60 * 60 * 1000)
       .toISOString().slice(0, 10);
     const previousStreak = Number(sub?.daily_reward_streak ?? 0);
-    // If the last claim was yesterday, continue the streak. Otherwise the
-    // streak is BROKEN — reset to 1. We previously fell back to the old
-    // previousStreak value here, which kept granting day-7 rewards forever
-    // after a single missed day or after an account switch.
     const continuesStreak = sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0;
-    const fallbackStreak = continuesStreak ? previousStreak + 1 : 1;
-    // Gamification streak (user_streaks) is the canonical login-streak signal
-    // since it auto-updates on every app open. Use it as the upper bound only
-    // when it agrees the streak is still alive; never let a stale
-    // subscription.daily_reward_streak drag the value back up.
-    const nextStreak = continuesStreak
-      ? Math.max(gamificationStreak, fallbackStreak, 1)
-      : Math.max(gamificationStreak, 1);
+    const nextStreak = continuesStreak ? previousStreak + 1 : 1;
     const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
     const DAILY_REWARD = DAILY_REWARD_AMOUNTS[(nextStreak - 1) % DAILY_REWARD_AMOUNTS.length];
 
