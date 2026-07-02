@@ -497,6 +497,13 @@ export default function Portfolio() {
                   {sipHoldings.map(holding => {
                     const plan = sipPlans?.find(p => p.symbol === holding.symbol && p.asset_type === holding.asset_type && p.status === 'active');
                     const hasUnits = holding.total_qty > 0;
+                    const nextRunLabel = plan?.next_run_at ? (() => {
+                      const region = plan.asset_type === 'crypto'
+                        ? 'CRYPTO'
+                        : detectSipStockMarket(plan.symbol, undefined, plan.strategy?.includes('market:US') ? 'US' : 'IN');
+                      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                      return formatSipExecutionLabel(new Date(plan.next_run_at), region, tz, { includeUserTime: false, primaryZone: 'user' });
+                    })() : null;
                     return (
                       <div key={holding.id} className="px-4 py-3.5">
                         <div className="flex items-center justify-between gap-2">
@@ -506,6 +513,9 @@ export default function Portfolio() {
                               {plan ? `₹${plan.monthly_budget.toLocaleString('en-IN')}/mo` : 'Plan ended'}
                               {hasUnits && ` · ${holding.total_qty.toFixed(4)} units`}
                             </p>
+                            {nextRunLabel && (
+                              <p className="text-[10px] text-primary/70 mt-0.5 font-mono">Next: {nextRunLabel}</p>
+                            )}
                           </div>
                           <div className="text-right shrink-0">
                             {!hasUnits ? (
