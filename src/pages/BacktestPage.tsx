@@ -827,12 +827,13 @@ export default function BacktestPage() {
       const pack = resolveActivePack(assetPack, assetType, assetType === 'crypto' ? undefined : yahooSymbol);
       const usdInrRate = pack.chargeMarket === 'in_stock' ? 1 : usdToInr;
       const chargeMarket: ChargeMarket = pack.chargeMarket;
-      // Effective config = preset values overridden by pack-calibrated
-      // commission/slippage/risk and ATR stop bias for noisier assets.
+      // Start from the pack calibration, then let the user's preset inputs
+      // (capital, slippage, commission, risk, stops) win — otherwise the UI
+      // fields would silently do nothing.
       const effectiveConfig: BacktestConfig = {
-        ...presetConfig,
         commissionPct: pack.commissionPct,
         slippagePct: pack.slippagePct,
+        ...presetConfig,
         maxRiskPerTrade: Math.min(presetConfig.maxRiskPerTrade, pack.maxRiskPerTrade),
         stopLossATRMultiplier: presetConfig.stopLossATRMultiplier * pack.atrStopMultiplierBias,
       };
@@ -845,8 +846,9 @@ export default function BacktestPage() {
         const v2Strategy: StrategyDefinition = {
           ...v2,
           market: assetType === 'crypto' ? 'crypto' : 'stocks',
-          commissionPct: pack.commissionPct,
-          slippagePct: pack.slippagePct,
+          initialCapital: presetConfig.initialCapital,
+          commissionPct: presetConfig.commissionPct,
+          slippagePct: presetConfig.slippagePct,
           stopLoss: { ...v2.stopLoss, value: v2.stopLoss.value * pack.atrStopMultiplierBias },
           chargeMarket,
           usdInrRate,

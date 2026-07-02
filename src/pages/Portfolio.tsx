@@ -575,8 +575,17 @@ export default function Portfolio() {
                       </div>
                     );
                   })}
-                  {/* Active plans without any holdings yet */}
-                  {sipPlans?.filter(p => p.status === 'active' && !sipHoldings.find(h => h.symbol === p.symbol && h.asset_type === p.asset_type)).map(plan => {
+                  {/* Active plans not already attached to a rendered holding row
+                      (covers brand-new SIPs with no fills yet AND additional
+                      SIPs on a symbol that already has another plan+holding). */}
+                  {(() => {
+                    const usedPlanIds = new Set(
+                      sipHoldings
+                        .map(h => sipPlans?.find(p => p.symbol === h.symbol && p.asset_type === h.asset_type && p.status === 'active')?.id)
+                        .filter(Boolean) as string[]
+                    );
+                    return sipPlans?.filter(p => p.status === 'active' && !usedPlanIds.has(p.id));
+                  })()?.map(plan => {
                     const nextRunLabel = plan.next_run_at ? (() => {
                       const region = plan.asset_type === 'crypto'
                         ? 'CRYPTO'
