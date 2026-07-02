@@ -32,6 +32,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   const [isDrawingState, setIsDrawingState] = useState(false); // React state mirror for overlay control
   const startCoord = useRef<{ time: Time; price: number } | null>(null);
   const currentPixel = useRef<{ x: number; y: number } | null>(null);
+  const activeDrawMode = useRef<DrawingMode>('none');
   const penCoords = useRef<{ time: Time; price: number }[]>([]);
   const laserPixels = useRef<{ x: number; y: number; t: number }[]>([]);
   const laserRaf = useRef<number>(0);
@@ -1780,6 +1781,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     const mode = drawingModeRef.current;
     if (mode === 'none') return; // Selection handled by document listeners
+    activeDrawMode.current = mode;
 
     e.preventDefault();
     e.stopPropagation();
@@ -1807,6 +1809,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     if (isFreeDrawMode(mode)) {
       isDrawing.current = true;
       setIsDrawingState(true);
+      startCoord.current = null;
+      currentPixel.current = null;
       const freeCoord = fromFreeDrawPixel(e.clientX, e.clientY) || coord;
       penCoords.current = [{ time: freeCoord.time, price: freeCoord.price }];
       return;
@@ -1838,6 +1842,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     if (isTwoPointMode(mode)) {
       isDrawing.current = true;
       setIsDrawingState(true);
+      penCoords.current = [];
       const snapped = snapToOHLC(coord.time, coord.price);
       startCoord.current = { time: snapped.time, price: snapped.price };
       currentPixel.current = { x: coord.x, y: coord.y };
@@ -1847,7 +1852,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     drawingModeRef, findNearestDrawing, snapToOHLC, renderImmediate, fromFreeDrawPixel]);
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    const mode = drawingModeRef.current;
+    const mode = activeDrawMode.current !== 'none' ? activeDrawMode.current : drawingModeRef.current;
     if (mode === 'none') return; // Selection handled by document listeners
 
     const now = performance.now();
@@ -1904,7 +1909,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   }, [fromPixel, scheduleRender, drawingModeRef, magnetMode, snapToOHLC, toPixel, selectedDrawingId, fromFreeDrawPixel, toPixelUnclamped]);
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
-    const mode = drawingModeRef.current;
+    const mode = activeDrawMode.current !== 'none' ? activeDrawMode.current : drawingModeRef.current;
+    activeDrawMode.current = 'none';
     if (mode === 'none') return; // Selection handled by document listeners
     if (mode === 'eraser') return;
 
@@ -1934,6 +1940,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         setSelectedDrawingId(newId);
       }
       penCoords.current = [];
+      startCoord.current = null;
+      currentPixel.current = null;
       renderImmediate();
       requestAnimationFrame(() => { setIsDrawingState(false); onFinishDrawing(); });
       return;

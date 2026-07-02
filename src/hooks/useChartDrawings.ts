@@ -20,7 +20,7 @@ function saveDrawings(symbol: string, drawings: DrawingLine[]) {
 
 export function useChartDrawings(symbol: string) {
   const { trackFeatureUse } = useGamificationContext();
-  const [drawingMode, setDrawingMode] = useState<DrawingMode>('none');
+  const [drawingMode, setDrawingModeState] = useState<DrawingMode>('none');
   const drawingModeRef = useRef<DrawingMode>('none');
   const [drawings, setDrawings] = useState<DrawingLine[]>(() => loadDrawings(symbol));
   const undoStack = useRef<DrawingLine[][]>([]);
@@ -29,6 +29,11 @@ export function useChartDrawings(symbol: string) {
   useEffect(() => {
     drawingModeRef.current = drawingMode;
   }, [drawingMode]);
+
+  const setDrawingMode = useCallback((mode: DrawingMode) => {
+    drawingModeRef.current = mode;
+    setDrawingModeState(mode);
+  }, []);
 
   useEffect(() => {
     const loaded = loadDrawings(symbol);
@@ -105,7 +110,8 @@ export function useChartDrawings(symbol: string) {
 
   const finishDrawing = useCallback(() => {
     // After drawing completion, switch to select mode so user can immediately reposition
-    setDrawingMode('none');
+    drawingModeRef.current = 'none';
+    setDrawingModeState('none');
   }, []);
 
   return {
