@@ -88,9 +88,9 @@ export function pickBestOffer(price: PlayProductPrice | undefined): OfferSelecti
   const trialPhase = best.intro.find(isFreeTrial);
   const introPhase = best.intro.find((p) => !isFreeTrial(p));
 
-  // Strip trailing ".00" / ",00" from Play's localized formatted price so
-  // badges read "₹2,999" instead of "₹2,999.00".
-  const cleanPrice = (s: string) => s.replace(/[.,]00(?!\d)/g, '').trim();
+  // Keep Play's localized formatted price exactly as-is — do not strip
+  // trailing ".00" so users see the real Play Store price.
+  const cleanPrice = (s: string) => s;
 
   let badge: string | null = null;
   if (trialPhase) {
