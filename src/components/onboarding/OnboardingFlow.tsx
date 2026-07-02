@@ -693,6 +693,11 @@ function StepProfile({
             placeholder="+91 98765 43210"
             className="onb-input"
           />
+          {profile.contact_number.replace(/\D/g, '').length >= 10 && !phoneValid && (
+            <p className="mt-1 text-[11px] text-red-400">
+              That doesn't look like a real number. Please enter your actual phone number.
+            </p>
+          )}
         </Field>
 
 
