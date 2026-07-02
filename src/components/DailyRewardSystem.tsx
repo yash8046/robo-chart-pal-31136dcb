@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription } from '@/hooks/useSubscription';
-import { useGamificationContext } from '@/contexts/GamificationContext';
+
 import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
