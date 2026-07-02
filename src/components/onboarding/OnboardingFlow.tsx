@@ -271,7 +271,8 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       return profile.full_name.trim().length >= 2
         && profile.gender !== ''
         && phoneDigits.length >= 10
-        && ageValid;
+        && ageValid
+        && (profile.country ?? '').trim().length >= 2;
     }
     if (step === 3) return prefs.selected_notification_markets.length > 0;
     return true;
