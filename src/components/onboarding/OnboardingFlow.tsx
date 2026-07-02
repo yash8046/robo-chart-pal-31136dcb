@@ -230,8 +230,11 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
         ageOk &&
         countryOk;
       if (!profileComplete) {
-        toast.error('Please complete your profile before finishing.');
-        // Jump back to the profile step so the user can fix it.
+        if (!phoneOk) {
+          toast.error('That phone number looks invalid. Please enter a real mobile number.');
+        } else {
+          toast.error('Please complete your profile before finishing.');
+        }
         setStep(2);
         return;
       }
