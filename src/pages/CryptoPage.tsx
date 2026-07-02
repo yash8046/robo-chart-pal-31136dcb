@@ -9,6 +9,7 @@ import UpcomingSips from '@/components/UpcomingSips';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
 import CryptoTopMovers from '@/components/CryptoTopMovers';
 import CryptoWatchlist from '@/components/CryptoWatchlist';
+import CryptoTopPerformers from '@/components/CryptoTopPerformers';
 import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import DesktopLayout from '@/components/DesktopLayout';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
