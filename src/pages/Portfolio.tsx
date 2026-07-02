@@ -106,7 +106,8 @@ export default function Portfolio() {
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
   const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
   const hasCryptoLimitOrders = cryptoLimitOrders.some((o) => o.status === 'pending');
-  const hasHoldings = availablePositions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0 || hasOpenOrders || hasCryptoLimitOrders;
+  const hasPendingSipPlans = (sipPlans || []).some((p) => p.status === 'active');
+  const hasHoldings = availablePositions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0 || hasOpenOrders || hasCryptoLimitOrders || hasPendingSipPlans;
 
   return (
     <DesktopLayout>
