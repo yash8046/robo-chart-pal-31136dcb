@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import StockLogo from '@/components/StockLogo';
 import { type StockGridItem } from '@/components/StockGridSection';
+import AssetListRow from '@/components/AssetListRow';
 import { supabase } from '@/integrations/supabase/client';
 import { usePersonalization } from '@/hooks/usePersonalization';
-import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 
 type ListMode = 'recommendations' | 'gainers' | 'losers' | 'us-market';
@@ -26,37 +25,6 @@ const toGridStock = (stock: any, currency: '₹' | '$'): StockGridItem => ({
   currency,
 });
 
-const formatPrice = (stock: StockGridItem) => {
-  const locale = stock.currency === '$' ? 'en-US' : 'en-IN';
-  return `${stock.currency || '₹'}${stock.price.toLocaleString(locale, { maximumFractionDigits: stock.currency === '$' ? 1 : 2 })}`;
-};
-
-function StockListRow({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
-  const isGain = stock.change >= 0;
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full items-center justify-between gap-3 rounded-2xl glass-surface px-4 py-3 text-left transition-all duration-200 active:scale-[0.98]"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-bold text-foreground">{displayStockSymbol(stock.symbol)}</p>
-          <p className="truncate text-[11px] font-medium text-muted-foreground">{stock.name}</p>
-        </div>
-      </div>
-
-      <div className="text-right">
-        <p className="text-[14px] font-bold text-foreground">{formatPrice(stock)}</p>
-        <p className={`text-[12px] font-semibold ${isGain ? 'text-gain' : 'text-loss'}`}>
-          {isGain ? '+' : ''}{stock.change.toFixed(2)}%
-        </p>
-      </div>
-    </button>
-  );
-}
 
 // Module-scoped SWR cache — survives route changes within the session and
 // instantly hydrates the list on revisit (eliminates the Android WebView
