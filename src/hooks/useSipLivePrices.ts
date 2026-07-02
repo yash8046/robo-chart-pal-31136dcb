@@ -125,10 +125,15 @@ export function useSipHoldingsLive() {
     };
 
     refresh();
-    const id = setInterval(refresh, 60_000);
+    const id = setInterval(refresh, 20_000);
+    const onVis = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onVis);
     return () => {
       cancelled = true;
       clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onVis);
     };
   }, [holdings?.map((h) => h.symbol).join(',')]);
 
