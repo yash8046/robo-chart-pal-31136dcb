@@ -143,17 +143,30 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     setProfile(next);
     const parsedAge = parseInt(String(next.age ?? '').replace(/[^\d]/g, ''), 10);
     const safeAge = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 120 ? parsedAge : 18;
+    const cleanedPhone = (next.contact_number ?? '').replace(/\D/g, '');
+    // Refuse to persist an implausible phone. The server trigger now rejects
+    // these on every write, so writing anyway would just surface a generic
+    // check_violation. Fail fast client-side with a clear message.
+    if (cleanedPhone && !isPlausiblePhone(cleanedPhone)) {
+      toast.error('That phone number looks invalid. Please enter a real mobile number.');
+      return false;
+    }
     const { error } = await supabase.from('profiles').update({
       full_name: next.full_name?.trim() || null,
       gender: next.gender || null,
-      contact_number: next.contact_number?.trim() || null,
+      contact_number: cleanedPhone || null,
       country: next.country || null,
       notification_timezone: next.timezone,
       age: safeAge,
     } as any).eq('id', user.id);
     if (error) {
       console.error('[onboarding] persistProfile failed', error);
-      toast.error('Could not save your profile. Please check your connection and try again.');
+      const msg = String(error.message || '');
+      if (msg.includes('onboarding_invalid_phone')) {
+        toast.error('That phone number looks invalid. Please enter a real mobile number.');
+      } else {
+        toast.error('Could not save your profile. Please check your connection and try again.');
+      }
       return false;
     }
     return true;
@@ -217,8 +230,11 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
         ageOk &&
         countryOk;
       if (!profileComplete) {
-        toast.error('Please complete your profile before finishing.');
-        // Jump back to the profile step so the user can fix it.
+        if (!phoneOk) {
+          toast.error('That phone number looks invalid. Please enter a real mobile number.');
+        } else {
+          toast.error('Please complete your profile before finishing.');
+        }
         setStep(2);
         return;
       }
