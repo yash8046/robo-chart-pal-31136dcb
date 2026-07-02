@@ -76,14 +76,6 @@ export function useOnboardingStatus() {
   }, [user]);
 
 
-    if (!data) {
-      // Genuinely no profile row and no matching email — new user.
-      setCompleted(false);
-    } else {
-      setCompleted(Boolean(data.onboarding_completed));
-    }
-    setLoading(false);
-  }, [user]);
 
 
   useEffect(() => {
