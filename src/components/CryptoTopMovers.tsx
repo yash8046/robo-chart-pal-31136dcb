@@ -6,6 +6,8 @@ import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
 import Sparkline from './Sparkline';
+import AssetListRow from '@/components/AssetListRow';
+
 
 interface TickerInfo {
   symbol: string;
