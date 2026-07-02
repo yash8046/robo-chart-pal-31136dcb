@@ -104,6 +104,33 @@ export async function requestPushPermission(userId: string): Promise<boolean> {
   return status === 'granted';
 }
 
+/**
+ * Force-refresh the FCM/APNs token for the current user WITHOUT prompting
+ * for permission. Called on every SIGNED_IN so an app that was reinstalled,
+ * had its token rotated by FCM, or was signed out on another device still
+ * ends up with an up-to-date, persisted device_tokens row.
+ */
+export async function refreshPushTokenForUser(userId: string): Promise<void> {
+  if (!userId) return;
+  if (!isFeatureEnabled('push_notifications_enabled', true)) return;
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const { PushNotifications } = await import('@capacitor/push-notifications');
+      const perm = await PushNotifications.checkPermissions();
+      if (perm.receive !== 'granted') return; // silent — do NOT prompt
+      // Re-register triggers a fresh 'registration' event; the listener
+      // installed by initPushNotifications will upsert the new token.
+      await PushNotifications.register();
+      return;
+    }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const token = await requestWebPushToken();
+    if (token) await saveToken(userId, token, 'web');
+  } catch (e) {
+    console.warn('[fcm] token refresh failed', e);
+  }
+}
+
 async function _initPushNotifications(userId: string, requestIfMissing: boolean) {
   if (!userId) return;
 

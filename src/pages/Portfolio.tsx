@@ -106,7 +106,8 @@ export default function Portfolio() {
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
   const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
   const hasCryptoLimitOrders = cryptoLimitOrders.some((o) => o.status === 'pending');
-  const hasHoldings = availablePositions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0 || hasOpenOrders || hasCryptoLimitOrders;
+  const hasPendingSipPlans = (sipPlans || []).some((p) => p.status === 'active');
+  const hasHoldings = availablePositions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0 || hasOpenOrders || hasCryptoLimitOrders || hasPendingSipPlans;
 
   return (
     <DesktopLayout>
@@ -382,6 +383,68 @@ export default function Portfolio() {
                 </div>
               </div>
             )}
+
+            {/* Pending SIP plans (no holdings yet) — mirrors the SIPs tab so
+                users always see brand-new / extra SIPs on the Positions tab too. */}
+            {(() => {
+              const usedPlanIds = new Set(
+                sipHoldings
+                  .map(h => sipPlans?.find(p => p.symbol === h.symbol && p.asset_type === h.asset_type && p.status === 'active')?.id)
+                  .filter(Boolean) as string[]
+              );
+              const pendingPlans = (sipPlans || []).filter(p => p.status === 'active' && !usedPlanIds.has(p.id));
+              if (pendingPlans.length === 0) return null;
+              return (
+                <div>
+                  <div className="flex items-center justify-between mb-2 px-1">
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-primary/60" />
+                      <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Pending SIPs</span>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground/40 font-mono">{pendingPlans.length} queued</span>
+                  </div>
+                  <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/50 border border-border/30">
+                    {pendingPlans.map(plan => {
+                      const nextRunLabel = plan.next_run_at ? (() => {
+                        const region = plan.asset_type === 'crypto'
+                          ? 'CRYPTO'
+                          : detectSipStockMarket(plan.symbol, undefined, plan.strategy?.includes('market:US') ? 'US' : 'IN');
+                        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                        return formatSipExecutionLabel(new Date(plan.next_run_at), region, tz, { includeUserTime: false, primaryZone: 'user' });
+                      })() : 'Scheduling…';
+                      return (
+                        <div
+                          key={plan.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => navigate('/sip')}
+                          className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70 touch-manipulation select-none"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                              {plan.asset_type === 'crypto'
+                                ? <CryptoLogo baseAsset={plan.symbol.replace('USDT', '')} size={32} />
+                                : <StockLogo symbol={plan.symbol} name={plan.symbol} size="sm" />}
+                              <div className="min-w-0">
+                                <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(plan.symbol)}</p>
+                                <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                                  ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
+                                </p>
+                                <p className="text-[10px] text-primary/70 mt-0.5 font-mono">Next: {nextRunLabel}</p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-mono text-[12px] font-semibold text-primary/80">Queued</p>
+                              <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Crypto Holdings */}
             {cryptoPositions.length > 0 && (
