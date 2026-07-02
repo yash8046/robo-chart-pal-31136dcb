@@ -19,6 +19,7 @@ import {
 import { requestPushPermission } from '@/lib/pushNotifications';
 import { COUNTRIES_193 } from '@/lib/countries';
 import { haptics } from '@/lib/haptics';
+import { isPlausiblePhone } from '@/lib/phoneValidation';
 
 const COUNTRIES = COUNTRIES_193;
 
