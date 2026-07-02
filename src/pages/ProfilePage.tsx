@@ -73,7 +73,9 @@ export default function ProfilePage() {
       currentPrice: p.currentPrice,
       quantity: p.quantity,
     })));
-    const liveCurrentProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
+    // Achievements track REALIZED profit only (locked-in trades). Unrealized
+    // PnL flips with price ticks so it can't drive milestone unlocks.
+    const liveCurrentProfit = stockProfit.realizedProfit + cryptoProfit.realizedProfit;
     // Milestone unlocks must be monotonic — use the high-water mark (seeded
     // from `profiles.highest_achievement_profit`). Falls back to live if the
     // watermark hasn't loaded yet.

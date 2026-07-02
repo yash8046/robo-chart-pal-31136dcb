@@ -23,6 +23,7 @@ import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
+import { useAchievementProfit } from '@/hooks/useAchievementProfit';
 import AchievementIcon from '@/components/AchievementIcon';
 
 interface ProfileSidebarProps {
@@ -52,17 +53,20 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
     trades.filter(t => (t.pnl || 0) > 0).length +
     cryptoTrades.filter(t => (t.pnl || 0) > 0).length;
 
-  // Stock realized + unrealized
+  // Stock realized + unrealized (breakdown available if needed)
   const stockProfit = calculateTradingProfit(trades, positions);
   const cryptoProfit = calculateTradingProfit(cryptoTrades, cryptoPositions.map(p => ({
     entryPrice: p.entryPrice,
     currentPrice: p.currentPrice,
     quantity: p.quantity,
   })));
-  // SIP unrealized P&L
-  const sipPnl = sipTotals?.pnl || 0;
-
-  const totalPnl = stockProfit.totalProfit + cryptoProfit.totalProfit + sipPnl;
+  // Sidebar shows the HIGHEST realized profit ever achieved (matches the
+  // achievement high-water mark from `profiles.highest_achievement_profit`).
+  // Unrealized/SIP PnL fluctuates with price ticks so it can't drive the
+  // achievement or lifetime-profit display.
+  const profitWatermark = useAchievementProfit();
+  const liveRealized = stockProfit.realizedProfit + cryptoProfit.realizedProfit;
+  const totalPnl = Math.max(profitWatermark.highest ?? 0, liveRealized);
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userEmail = user?.email || '';

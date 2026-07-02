@@ -75,7 +75,7 @@ export default function AdminStatisticsPage() {
   const [err, setErr] = useState<string | null>(null);
   const PAGE_SIZE = 10;
   const [pages, setPages] = useState<Record<string, number>>({
-    most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, top_levels: 0, recent_trades: 0,
+    most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, top_levels: 0, top_streaks: 0, recent_trades: 0,
   });
   const setPage = (k: string, n: number) => setPages(p => ({ ...p, [k]: Math.max(0, n) }));
   const paginate = <T,>(arr: T[], k: string): T[] => {
@@ -298,6 +298,24 @@ export default function AdminStatisticsPage() {
               sub={r.email || r.tag}
               value={`Lv ${r.level}`}
               hint={`${fmtInt(r.xp)} XP · ${r.tag || ''}`}
+            />
+          ))}
+        </LeaderCard>
+
+        <LeaderCard
+          title="Top Active Daily Streaks" icon={Flame} accent="text-orange-400" empty="No active streaks yet."
+          page={pages.top_streaks} pageSize={PAGE_SIZE} total={(boards?.top_streaks || []).length}
+          onPageChange={(n) => setPage('top_streaks', n)}
+        >
+          {paginate(boards?.top_streaks || [], 'top_streaks').map((r: any, i: number) => (
+            <LeaderRow
+              key={r.user_id}
+              rank={pages.top_streaks * PAGE_SIZE + i + 1}
+              name={r.full_name || r.email || r.user_id.slice(0, 8)}
+              sub={r.email}
+              value={`🔥 ${r.current_streak}d`}
+              valueTone="pos"
+              hint={`Best ${r.longest_streak}d · last ${r.last_login_date}`}
             />
           ))}
         </LeaderCard>
