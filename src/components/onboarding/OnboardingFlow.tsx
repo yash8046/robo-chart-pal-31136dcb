@@ -263,6 +263,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   const goBack = () => { haptics.medium(); setStep(s => Math.max(s - 1, 0)); };
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
+  const phoneValid = isPlausiblePhone(phoneDigits);
   const ageNum = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
   const ageValid = Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120;
   const canAdvance = (() => {
@@ -270,7 +271,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     if (step === 2) {
       return profile.full_name.trim().length >= 2
         && profile.gender !== ''
-        && phoneDigits.length >= 10
+        && phoneValid
         && ageValid
         && (profile.country ?? '').trim().length >= 2;
     }
