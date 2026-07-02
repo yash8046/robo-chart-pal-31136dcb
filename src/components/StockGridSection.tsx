@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import StockLogo from '@/components/StockLogo';
+import CryptoLogo from '@/components/CryptoLogo';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import Sparkline from '@/components/Sparkline';
 import { formatPrice as formatPriceCentral } from '@/lib/exchangeRate';
@@ -13,6 +14,8 @@ export interface StockGridItem {
   changeAmount?: number;
   currency?: '₹' | '$';
   spark?: number[];
+  assetType?: 'stock' | 'crypto';
+  baseAsset?: string;
 }
 
 interface StockGridSectionProps {
@@ -45,9 +48,13 @@ export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: (
       className="min-h-[110px] rounded-3xl glass-surface p-4 text-left shadow-sm transition-all duration-200 hover:scale-[1.02] hover:shadow-md active:scale-[0.98]"
     >
       <div className="mb-2 flex items-start gap-2.5">
-        <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
+        {stock.assetType === 'crypto' ? (
+          <CryptoLogo baseAsset={stock.baseAsset || stock.symbol.replace(/USDT$|USD$/i, '')} size={32} />
+        ) : (
+          <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
+        )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] font-bold text-foreground">{displayStockSymbol(stock.symbol)}</p>
+          <p className="truncate text-[12px] font-bold text-foreground">{stock.assetType === 'crypto' ? (stock.baseAsset || stock.symbol.replace(/USDT$|USD$/i, '')) : displayStockSymbol(stock.symbol)}</p>
           <p className="truncate text-[10px] font-medium text-muted-foreground">{stock.name}</p>
         </div>
       </div>
