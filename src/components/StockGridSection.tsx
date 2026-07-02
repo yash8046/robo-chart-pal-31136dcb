@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import StockLogo from '@/components/StockLogo';
+import CryptoLogo from '@/components/CryptoLogo';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import Sparkline from '@/components/Sparkline';
 import { formatPrice as formatPriceCentral } from '@/lib/exchangeRate';
@@ -13,6 +14,8 @@ export interface StockGridItem {
   changeAmount?: number;
   currency?: '₹' | '$';
   spark?: number[];
+  assetType?: 'stock' | 'crypto';
+  baseAsset?: string;
 }
 
 interface StockGridSectionProps {
