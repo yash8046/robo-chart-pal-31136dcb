@@ -392,8 +392,8 @@ export default function CryptoPage() {
                 <RecentlyViewedCrypto onSelect={goToDetail} />
                 <CryptoRecommendedForYou onSelect={goToDetail} />
                 <CryptoFavoritesStrip onSelect={goToDetail} />
-                <CryptoTopPerformers onSelect={goToDetail} />
                 <CryptoTopMovers onSelect={goToDetail} />
+                <CryptoTopPerformers onSelect={goToDetail} />
               </>
             )}
             {activeTab === 'watchlist' && (
@@ -533,8 +533,8 @@ export default function CryptoPage() {
               <RecentlyViewedCrypto onSelect={goToDetail} />
               <CryptoRecommendedForYou onSelect={goToDetail} />
               <CryptoFavoritesStrip onSelect={goToDetail} />
-              <CryptoTopPerformers onSelect={goToDetail} />
               <CryptoTopMovers onSelect={goToDetail} />
+              <CryptoTopPerformers onSelect={goToDetail} />
             </div>
           )}
           {activeTab === 'holdings' && (
