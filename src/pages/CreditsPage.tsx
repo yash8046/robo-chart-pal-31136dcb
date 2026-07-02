@@ -786,9 +786,11 @@ export default function CreditsPage() {
                       Daily Rewards
                     </h2>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--warning) / 0.24)' }}>
-                        <Flame className="h-3.5 w-3.5 text-warning" /> {displayStreak} Day Streak
-                      </span>
+                      {displayStreak > 0 && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--warning) / 0.24)' }}>
+                          <Flame className="h-3.5 w-3.5 text-warning" /> {displayStreak} Day Streak
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
                         <Gift className="h-3.5 w-3.5 text-primary" /> Next Reward: +{DAILY_REWARD_AMOUNTS[streakDay]}
                       </span>
