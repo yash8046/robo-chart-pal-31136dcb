@@ -424,7 +424,16 @@ Deno.serve(async (req) => {
           continue;
         }
 
-        if (order.expires_at && now >= new Date(order.expires_at).getTime()) {
+        // BUG FIX: DAY orders with allow_market_fallback=true were being expired
+        // at market close BEFORE the market-fill path could run. That defeated
+        // the whole point of the "fill at market if limit not hit" toggle.
+        // Now: only expire early when either (a) the order is a bracket
+        // leg (SL/TP have no fallback semantics) or (b) allow_market_fallback
+        // is false. Otherwise fall through so the regular-limit branch below
+        // treats expires_at as a timeout and market-fills at the last price.
+        const expiresAtReached = !!order.expires_at && now >= new Date(order.expires_at).getTime();
+        const isBracketLegOrder = order.order_category === "stop_loss" || order.order_category === "target";
+        if (expiresAtReached && (isBracketLegOrder || !order.allow_market_fallback)) {
           const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "expired_eod" });
           counters.skipped++;
           await trace({ ...base, stage: "expiry", current_price: lastInr, error: error?.message });
