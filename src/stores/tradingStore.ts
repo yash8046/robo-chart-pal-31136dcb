@@ -1034,7 +1034,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       // Without this guard the watcher would cancel it Thursday EOD without any
       // chance to fill. So before reaping, peek at the live quote — if today is
       // a holiday, defer the deadline to the next session instead of cancelling.
-      if (order.expiresAt && now >= order.expiresAt) {
+      //
+      // BUG FIX: DAY orders that opted into "fill at market if limit not hit"
+      // (allowMarketFallback) must NOT be expired here — they should fall
+      // through to the trigger branch below so the market-fallback path can
+      // execute the fill at the last live price. Bracket legs (SL/TP) still
+      // expire because they have no fallback semantics.
+      const isBracketLegOrder = isBracketLeg;
+      const canMarketFallback = !!order.allowMarketFallback && !isBracketLegOrder;
+      if (order.expiresAt && now >= order.expiresAt && !canMarketFallback) {
         if (marketOpen) {
           // Inside theoretical market hours but past expiry: this is the normal
           // EOD case → cancel with the standard reason.
