@@ -466,7 +466,10 @@ Deno.serve(async (req) => {
         } else {
           const limitTriggered = hasEligibleCandle
             && (order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price);
-          const timedOut = !!order.timeout_at && now >= new Date(order.timeout_at).getTime();
+          // Treat expires_at as an implicit timeout for DAY orders with
+          // allow_market_fallback so they fill at market at close instead of
+          // silently expiring.
+          const timedOut = (!!order.timeout_at && now >= new Date(order.timeout_at).getTime()) || expiresAtReached;
           const isIOC = order.time_in_force === "IOC";
           const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
           triggered = force || limitTriggered || useFallback;
