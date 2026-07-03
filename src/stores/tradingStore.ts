@@ -1148,7 +1148,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         ? currentPriceInr >= order.limitPrice
         : currentPriceInr <= order.limitPrice;
 
-      const timedOut = !!order.timeoutAt && now >= order.timeoutAt;
+      // Also treat expiresAt as an implicit timeout when the order opted into
+      // market fallback — otherwise DAY orders would just sit idle until EOD
+      // and never get the fallback fill they were promised.
+      const expiresAtReached = !!order.expiresAt && now >= order.expiresAt;
+      const timedOut = (!!order.timeoutAt && now >= order.timeoutAt) || (expiresAtReached && !!order.allowMarketFallback);
       const isIOC = order.timeInForce === 'IOC';
 
       // Decide if we should execute (limit hit, IOC immediate, or timeout w/ fallback).
