@@ -402,7 +402,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
                 onPrefs={(patch) => setPrefs(p => ({ ...p, ...patch }))}
               />
             )}
-            {step === 5 && <StepTheme theme={theme} onChange={setLocalTheme} />}
+            {step === 5 && <StepTheme theme={theme} onChange={(t) => { setLocalTheme(t); setTheme(t); }} />}
             {step === 6 && (
               <StepNotificationPermission
                 onEnable={async () => {
