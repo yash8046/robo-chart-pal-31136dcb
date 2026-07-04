@@ -20,6 +20,21 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useCredits } from '@/hooks/useCredits';
 import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
+import { useRewardState } from '@/hooks/useRewardState';
+
+function RewardStreakBadge() {
+  const { streak } = useRewardState();
+  if (streak <= 0) return null;
+  return (
+    <>
+      <span className="text-[8px] text-muted-foreground/40">•</span>
+      <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-[8px] font-bold">
+        <Flame className="w-2.5 h-2.5" fill="currentColor" />
+        {streak}d
+      </span>
+    </>
+  );
+}
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
