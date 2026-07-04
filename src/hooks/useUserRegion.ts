@@ -95,6 +95,18 @@ export function useUserRegion() {
     } catch {
       tz = region === 'GLOBAL' ? 'America/New_York' : 'Asia/Kolkata';
     }
+    // Normalize legacy IANA aliases (some Android WebViews still return the
+    // deprecated names). Keep a single canonical zone so admin analytics don't
+    // split the same population across duplicate rows.
+    const TZ_ALIASES: Record<string, string> = {
+      'Asia/Calcutta': 'Asia/Kolkata',
+      'Asia/Katmandu': 'Asia/Kathmandu',
+      'Asia/Rangoon': 'Asia/Yangon',
+      'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+      'Europe/Kiev': 'Europe/Kyiv',
+      'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+    };
+    tz = TZ_ALIASES[tz] || tz;
     const patch = {
       user_region: region,
       display_currency,
