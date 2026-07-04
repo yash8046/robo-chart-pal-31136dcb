@@ -38,6 +38,11 @@ export default function ProfilePage() {
     xp, level, tag, progress, xpToNext, xpInLevel,
     unlockedAchievements, streak, trackFeatureUse, trackingVersion,
   } = useGamificationContext();
+  const { subscription } = useSubscription();
+  // Unified streak = daily reward claim streak (same source as Credits page).
+  // Login-based user_streaks was showing a different number than the reward
+  // page, which confused users. One source of truth: user_subscriptions.daily_reward_streak.
+  const rewardStreak = Math.max(0, Number(subscription?.daily_reward_streak ?? 0));
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const { data: sipTransactions = [] } = useSipTransactions();
