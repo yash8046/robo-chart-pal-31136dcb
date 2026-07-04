@@ -12,7 +12,8 @@ import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
+import { CreditsHeaderTotal, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
+import { useRewardState, DAILY_REWARD_AMOUNTS } from '@/hooks/useRewardState';
 
 import GlassPopup from '@/components/ui/glass-popup';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -288,11 +289,10 @@ export default function CreditsPage() {
   const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
   const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
 
-  // Single source of truth for reward day + streak = claim history.
-  // Do NOT mix in gamification/login streak — logins are not claims.
-  const effectiveStreak = Number(subscription?.daily_reward_streak ?? 0);
-  const streakDay = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
-  const displayStreak = Math.max(0, effectiveStreak);
+  // Single reward view model — identical to Profile, Sidebar, and Popup.
+  const reward = useRewardState();
+  const streakDay = reward.dayIndex;
+  const displayStreak = reward.streak;
 
   const [countdown, setCountdown] = useState('');
   useEffect(() => {
