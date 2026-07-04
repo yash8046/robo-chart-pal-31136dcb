@@ -227,7 +227,7 @@ export default function ProfilePage() {
         <div className="flex gap-2 mx-4 mb-4">
           <SummaryPill icon={<Trophy className="w-3 h-3 text-primary" />} label="Completed" value={`${completedCount}/${totalCount}`} />
           <SummaryPill icon={<Zap className="w-3 h-3 text-yellow-400" />} label="Total XP" value={xp.toLocaleString()} />
-          <SummaryPill icon={<Flame className="w-3 h-3 text-orange-400" />} label="Streak" value={`${streak.currentStreak}d`} />
+          <SummaryPill icon={<Flame className="w-3 h-3 text-orange-400" />} label="Streak" value={`${rewardStreak}d`} />
         </div>
 
         {/* ─── Profile Details (editable) ─── */}
