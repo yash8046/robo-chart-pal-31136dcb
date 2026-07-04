@@ -135,30 +135,51 @@ export const PLAY_PRODUCT_IDS = {
   },
 } as const;
 
-export function useSubscription() {
-  const { user } = useAuth();
-  const [subscription, setSubscription] = useState<Subscription | null>(null);
-  const [loading, setLoading] = useState(true);
-  const fetchingRef = useRef(false);
+// ─────────────────────────────────────────────────────────────
+// Shared singleton store. Every `useSubscription()` caller reads
+// from the SAME state, so Profile page, Credits page, sidebar and
+// reward widgets can never drift out of sync (which caused the
+// "Profile shows 21, Credits shows 2" mismatch — each screen had
+// its own useState + independent fetch).
+// ─────────────────────────────────────────────────────────────
+type Store = {
+  subscription: Subscription | null;
+  loading: boolean;
+  userId: string | null;
+};
+let storeState: Store = { subscription: null, loading: true, userId: null };
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+const setStore = (patch: Partial<Store>) => {
+  storeState = { ...storeState, ...patch };
+  notify();
+};
+const subscribeStore = (l: () => void) => {
+  listeners.add(l);
+  return () => { listeners.delete(l); };
+};
+const getStore = () => storeState;
 
-  const fetchSubscription = useCallback(async () => {
-    if (!user || fetchingRef.current) return;
-    fetchingRef.current = true;
-    setLoading(true);
+let inflight: Promise<void> | null = null;
+
+async function fetchSubscriptionFor(userId: string) {
+  if (inflight) return inflight;
+  inflight = (async () => {
+    setStore({ loading: true });
     try {
-      await (supabase as any).rpc('sync_expired_google_play_entitlement', { _user_id: user.id });
+      await (supabase as any).rpc('sync_expired_google_play_entitlement', { _user_id: userId });
 
       const { data, error } = await supabase
         .from('user_subscriptions')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .maybeSingle();
 
       if (!error && data) {
         const now = new Date();
         const isPaidPlan = data.plan !== 'starter';
         const billingEndsAt = data.billing_cycle_end ? new Date(data.billing_cycle_end) : null;
-        let activeData = data;
+        let activeData: any = data;
 
         if (isPaidPlan && (!billingEndsAt || billingEndsAt <= now)) {
           const { data: downgraded } = await supabase
@@ -170,13 +191,12 @@ export function useSubscription() {
               daily_credits: 0,
               daily_credits_used: 0,
             })
-            .eq('user_id', user.id)
+            .eq('user_id', userId)
             .select()
             .single();
           activeData = downgraded || { ...data, plan: 'starter', monthly_credits: 0, monthly_credits_used: 0, daily_credits: 0, daily_credits_used: 0 };
         }
 
-        // Check if daily credits need reset (24h)
         const resetAt = new Date(activeData.daily_credits_reset_at);
         const hoursSinceReset = (now.getTime() - resetAt.getTime()) / (1000 * 60 * 60);
 
@@ -190,37 +210,70 @@ export function useSubscription() {
               daily_us_insight_count: 0,
               daily_credits_reset_at: now.toISOString(),
             })
-            .eq('user_id', user.id)
+            .eq('user_id', userId)
             .select()
             .single();
-          if (updated) setSubscription(updated as unknown as Subscription);
-          else setSubscription(activeData as unknown as Subscription);
-        } else {
-          setSubscription(activeData as unknown as Subscription);
+          activeData = updated || activeData;
         }
-        setBackendAdFreeCached(activeData.plan === 'pro' || activeData.plan === 'trader', user.id);
+        setStore({ subscription: activeData as unknown as Subscription, userId });
+        setBackendAdFreeCached(activeData.plan === 'pro' || activeData.plan === 'trader', userId);
       } else if (!data) {
         const { data: created } = await supabase
           .from('user_subscriptions')
-          .insert({ user_id: user.id, plan: 'starter', daily_credits: 0, bonus_credits: 10 })
+          .insert({ user_id: userId, plan: 'starter', daily_credits: 0, bonus_credits: 10 })
           .select()
           .single();
         if (created) {
-          setSubscription(created as unknown as Subscription);
-          setBackendAdFreeCached(created.plan === 'pro' || created.plan === 'trader', user.id);
+          setStore({ subscription: created as unknown as Subscription, userId });
+          setBackendAdFreeCached(created.plan === 'pro' || created.plan === 'trader', userId);
         }
       }
     } catch {
       // silent
     } finally {
-      fetchingRef.current = false;
-      setLoading(false);
+      setStore({ loading: false });
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+
+export function useSubscription() {
+  const { user } = useAuth();
+  const state = useSyncExternalStore(subscribeStore, getStore, getStore);
+
+  // First mount OR user change: fetch. Subsequent mounts reuse the shared cache.
+  useEffect(() => {
+    if (!user) {
+      if (storeState.subscription !== null || storeState.userId !== null) {
+        setStore({ subscription: null, userId: null, loading: false });
+      }
+      return;
+    }
+    if (storeState.userId !== user.id || storeState.subscription === null) {
+      fetchSubscriptionFor(user.id);
     }
   }, [user]);
 
+  // Refetch when the tab regains focus so long-mounted screens (e.g. Profile
+  // opened in the background) never render a stale reward streak.
   useEffect(() => {
-    fetchSubscription();
-  }, [fetchSubscription]);
+    if (!user) return;
+    const onFocus = () => { fetchSubscriptionFor(user.id); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [user]);
+
+  const refetch = useCallback(async () => {
+    if (user) await fetchSubscriptionFor(user.id);
+  }, [user]);
+
+  const subscription = state.subscription;
+  const loading = state.loading;
 
   const plan = (subscription?.plan || 'starter') as PlanType;
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.starter;
@@ -238,8 +291,6 @@ export function useSubscription() {
     ? Math.max(0, 24 - ((Date.now() - new Date(subscription.daily_credits_reset_at).getTime()) / (1000 * 60 * 60)))
     : 24;
 
-  // Daily claim check. Treat future/local-date claims as already claimed so the UI
-  // never calls the claim function when the backend has already marked today.
   const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const lastDailyClaim = subscription?.last_daily_claim as string | null | undefined;
   const canClaimDaily = !lastDailyClaim || lastDailyClaim < today;
@@ -256,6 +307,8 @@ export function useSubscription() {
     totalCreditsAvailable,
     hoursUntilReset,
     canClaimDaily,
-    refetch: fetchSubscription,
+    refetch,
   };
+}
+
 }
