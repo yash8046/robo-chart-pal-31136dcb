@@ -122,7 +122,10 @@ export function DailyRewardPopup() {
   const reward = useRewardState();
   const canClaimDaily = reward.canClaim;
   const currentDayIndex = reward.dayIndex;
-  const displayStreak = reward.streak;
+  // Show the reward-cycle day the user is currently on (matches the
+  // highlighted card + Claim button). e.g. if the next claim is Day 4, the
+  // streak chip reads "4 Day Streak" instead of the raw prior streak count.
+  const displayStreak = reward.dayNumber;
   const { needsOnboarding, loading: onboardingLoading } = useOnboardingStatus();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
