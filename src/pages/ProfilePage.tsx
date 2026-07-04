@@ -22,7 +22,7 @@ import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
-import { useSubscription } from '@/hooks/useSubscription';
+import { useRewardState } from '@/hooks/useRewardState';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
   trading: { label: 'Trading', iconName: 'bar-chart-3' },
@@ -38,11 +38,8 @@ export default function ProfilePage() {
     xp, level, tag, progress, xpToNext, xpInLevel,
     unlockedAchievements, streak, trackFeatureUse, trackingVersion,
   } = useGamificationContext();
-  const { subscription } = useSubscription();
-  // Unified streak = daily reward claim streak (same source as Credits page).
-  // Login-based user_streaks was showing a different number than the reward
-  // page, which confused users. One source of truth: user_subscriptions.daily_reward_streak.
-  const rewardStreak = Math.max(0, Number(subscription?.daily_reward_streak ?? 0));
+  // Single source of truth for user-visible streak (see useRewardState).
+  const { streak: rewardStreak } = useRewardState();
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const { data: sipTransactions = [] } = useSipTransactions();
