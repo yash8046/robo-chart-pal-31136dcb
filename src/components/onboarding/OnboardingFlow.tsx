@@ -98,7 +98,7 @@ const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] =>
 
 export default function OnboardingFlow({ onComplete }: { onComplete: () => void }) {
   const { user } = useAuth();
-  const { setTheme } = useTheme();
+  const { setTheme, theme: activeTheme } = useTheme();
   const userRegion = useUserRegion();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
