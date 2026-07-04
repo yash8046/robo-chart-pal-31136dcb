@@ -22,6 +22,7 @@ import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
+import { useSubscription } from '@/hooks/useSubscription';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
   trading: { label: 'Trading', iconName: 'bar-chart-3' },
@@ -37,6 +38,11 @@ export default function ProfilePage() {
     xp, level, tag, progress, xpToNext, xpInLevel,
     unlockedAchievements, streak, trackFeatureUse, trackingVersion,
   } = useGamificationContext();
+  const { subscription } = useSubscription();
+  // Unified streak = daily reward claim streak (same source as Credits page).
+  // Login-based user_streaks was showing a different number than the reward
+  // page, which confused users. One source of truth: user_subscriptions.daily_reward_streak.
+  const rewardStreak = Math.max(0, Number(subscription?.daily_reward_streak ?? 0));
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const { data: sipTransactions = [] } = useSipTransactions();
@@ -185,13 +191,13 @@ export default function ProfilePage() {
                 <span className="text-[9px] text-muted-foreground/60 font-medium">{tag}</span>
               </div>
             </div>
-            {streak.currentStreak > 0 && (
+            {rewardStreak > 0 && (
               <div className="flex items-center gap-1 px-2 py-1 rounded-lg" style={{
                 background: 'linear-gradient(135deg, rgba(251,146,60,0.15), rgba(251,146,60,0.05))',
                 border: '1px solid rgba(251,146,60,0.2)',
               }}>
                 <Flame className="w-3.5 h-3.5 text-orange-400" fill="currentColor" />
-                <span className="text-[10px] font-bold text-orange-400">{streak.currentStreak}</span>
+                <span className="text-[10px] font-bold text-orange-400">{rewardStreak}</span>
               </div>
             )}
           </div>
@@ -221,7 +227,7 @@ export default function ProfilePage() {
         <div className="flex gap-2 mx-4 mb-4">
           <SummaryPill icon={<Trophy className="w-3 h-3 text-primary" />} label="Completed" value={`${completedCount}/${totalCount}`} />
           <SummaryPill icon={<Zap className="w-3 h-3 text-yellow-400" />} label="Total XP" value={xp.toLocaleString()} />
-          <SummaryPill icon={<Flame className="w-3 h-3 text-orange-400" />} label="Streak" value={`${streak.currentStreak}d`} />
+          <SummaryPill icon={<Flame className="w-3 h-3 text-orange-400" />} label="Streak" value={`${rewardStreak}d`} />
         </div>
 
         {/* ─── Profile Details (editable) ─── */}

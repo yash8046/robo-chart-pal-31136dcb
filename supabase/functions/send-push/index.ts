@@ -496,13 +496,16 @@ Deno.serve(async (req) => {
     const nameByUser = new Map<string, string>();
     const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id)));
     if (uids.length) {
+      // profiles PK is `id` (auth.users.id), NOT `user_id`. Previously this
+      // query returned zero rows, so every push title said "there," instead
+      // of the user's first name.
       const { data: profileRows } = await admin
         .from('profiles')
-        .select('user_id, full_name')
-        .in('user_id', uids);
+        .select('id, full_name')
+        .in('id', uids);
       for (const p of profileRows || []) {
         const full = (p as any).full_name?.trim();
-        if (full) nameByUser.set((p as any).user_id, full.split(/\s+/)[0]);
+        if (full) nameByUser.set((p as any).id, full.split(/\s+/)[0]);
       }
     }
 
