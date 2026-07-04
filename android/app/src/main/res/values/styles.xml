@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.AlgoInsight.Base.Light" parent="Theme.AppCompat.NoActionBar">
+    <!-- IMPORTANT: parent MUST be an AppCompat *Light* theme (isLightTheme=true).
+         Android WebView derives `prefers-color-scheme` from the activity theme's
+         isLightTheme attribute. If this extends a dark AppCompat parent, JS
+         `matchMedia('(prefers-color-scheme: dark)')` returns true even when the
+         device is in light mode — causing next-themes' "System" option to always
+         resolve to dark. -->
+    <style name="Theme.AlgoInsight.Base.Light" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
