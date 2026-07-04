@@ -98,7 +98,7 @@ const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] =>
 
 export default function OnboardingFlow({ onComplete }: { onComplete: () => void }) {
   const { user } = useAuth();
-  const { setTheme } = useTheme();
+  const { setTheme, theme: activeTheme } = useTheme();
   const userRegion = useUserRegion();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -115,7 +115,15 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
 
 
   const [prefs, setPrefs] = useState<NotifPrefs>(DEFAULT_PREFS);
-  const [theme, setLocalTheme] = useState<'system' | 'dark' | 'light'>('system');
+  // Seed the step-5 selector with whatever theme is currently active so the
+  // wizard reflects (and preserves) the user's system/light/dark preference
+  // instead of forcing 'system' — which on some Android WebViews resolves to
+  // dark even when the OS is in light mode.
+  const [theme, setLocalTheme] = useState<'system' | 'dark' | 'light'>(
+    () => ((activeTheme as any) === 'light' || (activeTheme as any) === 'dark' || (activeTheme as any) === 'system')
+      ? (activeTheme as 'system' | 'dark' | 'light')
+      : 'system'
+  );
 
   // Hydrate name from auth metadata if available.
   useEffect(() => {
@@ -125,8 +133,10 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     setProfile(p => ({ ...p, full_name: p.full_name || initial }));
   }, [user]);
 
-  // Apply theme live so the wizard reflects the user's choice immediately.
-  useEffect(() => { setTheme(theme); }, [theme, setTheme]);
+  // NOTE: We intentionally do NOT call setTheme(theme) on mount — that would
+  // clobber the user's stored theme preference the moment the wizard opens.
+  // The theme is only applied when the user explicitly picks one on step 5
+  // (see the setLocalTheme handler and the finish() persistence below).
 
   useEffect(() => { haptics.prepare(); }, []);
 
@@ -392,7 +402,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
                 onPrefs={(patch) => setPrefs(p => ({ ...p, ...patch }))}
               />
             )}
-            {step === 5 && <StepTheme theme={theme} onChange={setLocalTheme} />}
+            {step === 5 && <StepTheme theme={theme} onChange={(t) => { setLocalTheme(t); setTheme(t); }} />}
             {step === 6 && (
               <StepNotificationPermission
                 onEnable={async () => {
