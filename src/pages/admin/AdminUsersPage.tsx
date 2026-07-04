@@ -711,6 +711,82 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           {/* Achievement Profit (watermark + per-achievement overrides) */}
           <AchievementProfitAdminSection userId={user.id} />
 
+          {/* Recent Trades & Orders */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <TrendingUp className="h-4 w-4" /> Recent Activity
+            </div>
+            {!detail ? (
+              <div className="grid place-items-center py-3"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+            ) : (
+              <>
+                <div className="mb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">Last 25 Trades</div>
+                {(!Array.isArray(detail.recent_trades) || detail.recent_trades.length === 0) ? (
+                  <p className="text-xs text-muted-foreground">No trades yet.</p>
+                ) : (
+                  <div className="max-h-64 overflow-y-auto rounded-md border border-white/5">
+                    <table className="w-full text-[11px]">
+                      <thead className="sticky top-0 bg-background/95 text-muted-foreground">
+                        <tr>
+                          <th className="px-2 py-1 text-left font-medium">Symbol</th>
+                          <th className="px-2 py-1 text-left font-medium">Side</th>
+                          <th className="px-2 py-1 text-right font-medium">Qty</th>
+                          <th className="px-2 py-1 text-right font-medium">Price</th>
+                          <th className="px-2 py-1 text-right font-medium">P&L</th>
+                          <th className="px-2 py-1 text-right font-medium">When</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(detail.recent_trades as any[]).map((t) => (
+                          <tr key={t.id} className="border-t border-white/5">
+                            <td className="px-2 py-1 font-mono">{t.symbol}{t.mode === 'sip' ? <span className="ml-1 text-[9px] text-primary">SIP</span> : null}</td>
+                            <td className={`px-2 py-1 uppercase ${t.side === 'buy' ? 'text-gain' : 'text-loss'}`}>{t.side}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">{Number(t.quantity).toLocaleString('en-IN', { maximumFractionDigits: 4 })}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">{t.currency === 'USD' ? '$' : '₹'}{Number(t.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                            <td className={`px-2 py-1 text-right tabular-nums ${t.pnl > 0 ? 'text-gain' : t.pnl < 0 ? 'text-loss' : 'text-muted-foreground'}`}>{t.pnl != null ? `₹${Number(t.pnl).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}</td>
+                            <td className="px-2 py-1 text-right text-muted-foreground">{new Date(t.created_at).toLocaleDateString()} {new Date(t.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {Array.isArray(detail.recent_orders) && detail.recent_orders.length > 0 && (
+                  <>
+                    <div className="mb-1.5 mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">Recent Limit Orders</div>
+                    <div className="max-h-48 overflow-y-auto rounded-md border border-white/5">
+                      <table className="w-full text-[11px]">
+                        <thead className="sticky top-0 bg-background/95 text-muted-foreground">
+                          <tr>
+                            <th className="px-2 py-1 text-left font-medium">Symbol</th>
+                            <th className="px-2 py-1 text-left font-medium">Side</th>
+                            <th className="px-2 py-1 text-right font-medium">Qty</th>
+                            <th className="px-2 py-1 text-right font-medium">Limit</th>
+                            <th className="px-2 py-1 text-left font-medium">Status</th>
+                            <th className="px-2 py-1 text-right font-medium">When</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(detail.recent_orders as any[]).map((o) => (
+                            <tr key={o.id} className="border-t border-white/5">
+                              <td className="px-2 py-1 font-mono">{o.symbol}</td>
+                              <td className={`px-2 py-1 uppercase ${o.side === 'buy' ? 'text-gain' : 'text-loss'}`}>{o.side}</td>
+                              <td className="px-2 py-1 text-right tabular-nums">{Number(o.quantity).toLocaleString('en-IN', { maximumFractionDigits: 4 })}</td>
+                              <td className="px-2 py-1 text-right tabular-nums">₹{Number(o.limit_price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                              <td className="px-2 py-1 capitalize text-muted-foreground">{o.status}</td>
+                              <td className="px-2 py-1 text-right text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </Card>
+
+
           {/* Profile · Region · Market Interests */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
