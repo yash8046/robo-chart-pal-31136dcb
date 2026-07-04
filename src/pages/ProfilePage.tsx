@@ -191,13 +191,13 @@ export default function ProfilePage() {
                 <span className="text-[9px] text-muted-foreground/60 font-medium">{tag}</span>
               </div>
             </div>
-            {streak.currentStreak > 0 && (
+            {rewardStreak > 0 && (
               <div className="flex items-center gap-1 px-2 py-1 rounded-lg" style={{
                 background: 'linear-gradient(135deg, rgba(251,146,60,0.15), rgba(251,146,60,0.05))',
                 border: '1px solid rgba(251,146,60,0.2)',
               }}>
                 <Flame className="w-3.5 h-3.5 text-orange-400" fill="currentColor" />
-                <span className="text-[10px] font-bold text-orange-400">{streak.currentStreak}</span>
+                <span className="text-[10px] font-bold text-orange-400">{rewardStreak}</span>
               </div>
             )}
           </div>
