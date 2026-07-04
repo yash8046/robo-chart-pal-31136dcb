@@ -22,6 +22,7 @@ import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
+import { useSubscription } from '@/hooks/useSubscription';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
   trading: { label: 'Trading', iconName: 'bar-chart-3' },
