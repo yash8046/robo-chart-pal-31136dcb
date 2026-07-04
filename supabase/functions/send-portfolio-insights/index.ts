@@ -58,8 +58,9 @@ Deno.serve(async (req) => {
   const details: any[] = [];
   const fnUrl = `${SUPABASE_URL}/functions/v1/send-push`;
 
-  for (const [uid, rows] of byUser) {
-    users++;
+  const entries = Array.from(byUser.entries());
+  users = entries.length;
+  const tasks = entries.map(async ([uid, rows]) => {
     const totalPnl = rows.reduce((s, r) => s + r.pnl, 0);
     const sorted = [...rows].sort((a, b) => b.pnl - a.pnl);
     const top = sorted[0];
@@ -72,25 +73,31 @@ Deno.serve(async (req) => {
       ? `Your ${top.symbol} position is ${top.pct >= 0 ? '+' : ''}${top.pct.toFixed(2)}%. Tap to review.`
       : `Top: ${top.symbol} ${top.pct >= 0 ? '+' : ''}${top.pct.toFixed(2)}% • Weakest: ${worst.symbol} ${worst.pct >= 0 ? '+' : ''}${worst.pct.toFixed(2)}% across ${rows.length} positions.`;
 
-    const resp = await fetch(fnUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${SERVICE_ROLE}`,
-        'apikey': SERVICE_ROLE,
-      },
-      body: JSON.stringify({
-        user_ids: [uid],
-        title, body,
-        data: { url: '/portfolio', source: 'personal_portfolio_update', dedupe_key: `portfolio_insight_${uid}_${new Date().toISOString().slice(0,10)}` },
-        ignore_daily_cap: true,
-      }),
-    });
-    const j = await resp.json().catch(() => ({}));
-    if (resp.ok) sentDevices += Number(j.sent || 0);
-    else failed++;
-    details.push({ uid: uid.slice(0, 8), status: resp.status, sent: j.sent, err: j.error });
-  }
+    try {
+      const resp = await fetch(fnUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${SERVICE_ROLE}`,
+          'apikey': SERVICE_ROLE,
+        },
+        body: JSON.stringify({
+          user_ids: [uid],
+          title, body,
+          data: { url: '/portfolio', source: 'personal_portfolio_update', dedupe_key: `portfolio_insight_${uid}_${new Date().toISOString().slice(0,10)}` },
+          ignore_daily_cap: true,
+        }),
+      });
+      const j = await resp.json().catch(() => ({}));
+      if (resp.ok) sentDevices += Number(j.sent || 0);
+      else failed++;
+      details.push({ uid: uid.slice(0, 8), status: resp.status, sent: j.sent, err: j.error });
+    } catch (e) {
+      failed++;
+      details.push({ uid: uid.slice(0, 8), error: String(e) });
+    }
+  });
+  await Promise.all(tasks);
 
   return new Response(JSON.stringify({ users, sentDevices, failed, details }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
