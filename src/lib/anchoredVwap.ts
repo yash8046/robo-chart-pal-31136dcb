@@ -1,12 +1,12 @@
 // Anchored VWAP — pure compute + anchor finders + storage helpers.
 //
 // Distinct from `calcVWAP` in technicalIndicators.ts (which accumulates from
-// the dataset start, a known bug tracked separately). This module computes
-// VWAP starting from any user/system-chosen candle index, with no daily reset.
+// the dataset start). This module computes VWAP starting from any user or
+// system-chosen candle index, with no daily reset.
 
 import type { OHLCV } from './technicalIndicators';
 import { detectStrictSwings } from './smcSweepPipeline';
-import { todayMarketSessionUtcSec } from './chartTime';
+import { getMarketStatus, type MarketRegion } from './tradingCalendar';
 
 // ─── Public types ──────────────────────────────────────────────────────────
 
@@ -21,28 +21,27 @@ export interface AnchoredVwapInstance {
   id: string;
   anchorType: AnchorType;
   anchorTime: number;      // seconds since epoch (matches candle.time)
-  anchorIndex: number;     // index into the current candle array
+  anchorIndex: number;     // index into the current candle array (derived)
   anchorPrice: number;
-  label: string;           // e.g. "Today's Open" or "Swing Low — 18 Jun 10:30"
-  shortLabel: string;      // e.g. "TO", "SL"
-  color: string;           // CSS color
+  label: string;
+  shortLabel: string;
+  color: string;
+  /** @deprecated global settings.lineStyle is the single source of truth. */
   dashed?: boolean;
 }
 
 export interface AnchoredVwapPoint { time: any; value: number; }
 
 export interface AnchoredVwapSettings {
-  maxAnchors: number;             // 1..3, default 3
-  lineStyle: 'solid' | 'dashed';
+  maxAnchors: number;             // 1..3
+  lineStyle: 'solid' | 'dashed';  // global; renderer honours this on every line
   showAnchorLabels: boolean;
-  autoRemoveSessionOnNewSession: boolean;
 }
 
 export const DEFAULT_AVWAP_SETTINGS: AnchoredVwapSettings = {
   maxAnchors: 3,
   lineStyle: 'solid',
   showAnchorLabels: true,
-  autoRemoveSessionOnNewSession: true,
 };
 
 export const AVWAP_COLORS = [
@@ -59,6 +58,7 @@ const anchorsKey = (symbol: string) => `algo.avwap.anchors.v1.${symbol}`;
 /**
  * Cumulative VWAP from `anchorIndex` to the end of the candle array.
  * Falls back to equal-weight (typical price SMA) if entire window has no volume.
+ * Computed in a single pass, O(n − anchorIndex).
  */
 export function calculateAnchoredVWAP(
   candles: OHLCV[],
@@ -68,7 +68,6 @@ export function calculateAnchoredVWAP(
   const start = Math.max(0, Math.min(anchorIndex, candles.length - 1));
   const out: AnchoredVwapPoint[] = new Array(candles.length - start);
 
-  // Detect if the whole window has any volume; if not, fall back to equal weight.
   let anyVol = false;
   for (let i = start; i < candles.length; i++) {
     const v = (candles[i] as any).volume ?? 0;
@@ -87,47 +86,100 @@ export function calculateAnchoredVWAP(
   return out;
 }
 
-// ─── Anchor finders ────────────────────────────────────────────────────────
+// ─── Time helpers ──────────────────────────────────────────────────────────
 
 const toSec = (t: any): number =>
   typeof t === 'number' ? t : (t?.timestamp ?? Date.parse(String(t)) / 1000);
 
-/** Index of the first candle whose time >= today's session open (region-aware). */
+const DAY_MS = 86_400_000;
+
+/** Session open (UTC seconds) for the specific calendar day of `probeMs`. */
+function sessionOpenSecForDate(region: 'IN' | 'US', probeMs: number): number {
+  if (region === 'IN') {
+    // IST = fixed UTC+5:30, no DST.
+    const ist = new Date(probeMs + 5.5 * 3600 * 1000);
+    return Math.floor(
+      Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), 3, 45) / 1000,
+    );
+  }
+  const nyDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(probeMs));
+  const [Y, M, D] = nyDate.split('-').map(Number);
+  const probeUtc = Date.UTC(Y, M - 1, D, 12);
+  const hourInNy = +new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', hour: '2-digit', hour12: false,
+  }).format(new Date(probeUtc));
+  let offset = hourInNy - 12;
+  if (offset > 12) offset -= 24;
+  if (offset < -12) offset += 24;
+  const openMin = 9 * 60 + 30 - offset * 60;
+  return Math.floor(Date.UTC(Y, M - 1, D, 0, openMin) / 1000);
+}
+
+/** Walk backwards day-by-day to the most recent trading day at/before `fromMs`. */
+function mostRecentTradingDayMs(region: MarketRegion, fromMs: number): number {
+  let probe = fromMs;
+  for (let i = 0; i < 20; i++) {
+    if (getMarketStatus(region, probe).open) return probe;
+    probe -= DAY_MS;
+  }
+  return probe;
+}
+
+/** Binary search for the first index whose candle.time >= target. */
+function firstIndexAtOrAfter(candles: OHLCV[], targetSec: number): number {
+  let lo = 0, hi = candles.length - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const t = toSec((candles[mid] as any).time);
+    if (t >= targetSec) { ans = mid; hi = mid - 1; } else { lo = mid + 1; }
+  }
+  return ans;
+}
+
+// ─── Anchor finders ────────────────────────────────────────────────────────
+
+/** Current session's open bar (region-aware, calendar-correct). */
 export function findSessionOpenIndex(candles: OHLCV[], region: 'IN' | 'US' | 'CRYPTO'): number {
   if (!candles || candles.length === 0) return -1;
   let openSec: number;
   if (region === 'CRYPTO') {
-    // 00:00 UTC of today
     const now = new Date();
     openSec = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 1000);
   } else {
-    openSec = todayMarketSessionUtcSec(region).open;
+    const anchorMs = mostRecentTradingDayMs(region, Date.now());
+    openSec = sessionOpenSecForDate(region, anchorMs);
   }
-  for (let i = 0; i < candles.length; i++) {
-    if (toSec((candles[i] as any).time) >= openSec) return i;
-  }
-  return -1;
+  return firstIndexAtOrAfter(candles, openSec);
 }
 
-/** Index of the first candle of the previous session. */
+/** Previous session's open bar — trading-calendar aware (weekends + holidays). */
 export function findPrevSessionOpenIndex(candles: OHLCV[], region: 'IN' | 'US' | 'CRYPTO'): number {
-  const todayIdx = findSessionOpenIndex(candles, region);
-  if (todayIdx <= 0) return -1;
-  // Walk backwards: skip same-session bars (≥ today's open), find first that's
-  // strictly before today's open — that's the LAST bar of yesterday. Then walk
-  // back further until the gap > ~6h to identify yesterday's open.
-  const todayOpenSec = toSec((candles[todayIdx] as any).time);
-  // Yesterday's open ≈ first bar whose time >= (todayOpenSec - 24h) but < todayOpenSec.
-  const yOpenLB = todayOpenSec - 24 * 3600;
-  for (let i = 0; i < todayIdx; i++) {
-    const t = toSec((candles[i] as any).time);
-    if (t >= yOpenLB && t < todayOpenSec) return i;
+  if (!candles || candles.length === 0) return -1;
+
+  let prevOpenSec: number;
+  let currOpenSec: number;
+
+  if (region === 'CRYPTO') {
+    const now = new Date();
+    currOpenSec = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 1000);
+    prevOpenSec = currOpenSec - 24 * 3600;
+  } else {
+    const currMs = mostRecentTradingDayMs(region, Date.now());
+    const prevMs = mostRecentTradingDayMs(region, currMs - DAY_MS);
+    currOpenSec = sessionOpenSecForDate(region, currMs);
+    prevOpenSec = sessionOpenSecForDate(region, prevMs);
   }
-  // Fallback: simply the bar right after the most-recent ≥6h gap before today.
-  return Math.max(0, todayIdx - 1);
+
+  const idx = firstIndexAtOrAfter(candles, prevOpenSec);
+  if (idx < 0) return -1;
+  const t = toSec((candles[idx] as any).time);
+  if (t >= currOpenSec) return -1; // no candles inside previous session window
+  return idx;
 }
 
-/** Index of the most recent confirmed swing high (or low). */
+/** Most recent confirmed swing (high or low). */
 export function findLastSwingIndex(
   candles: OHLCV[],
   kind: 'high' | 'low',
@@ -154,7 +206,7 @@ const SHORT_LABELS: Record<AnchorType, string> = {
 export function labelForAnchor(type: AnchorType, candle: OHLCV | null): { label: string; shortLabel: string } {
   const short = SHORT_LABELS[type];
   if (type === 'session_open') return { label: "Today's Open", shortLabel: short };
-  if (type === 'prev_session_open') return { label: "Yesterday's Open", shortLabel: short };
+  if (type === 'prev_session_open') return { label: "Previous Session Open", shortLabel: short };
   const when = candle ? formatShortTime((candle as any).time) : '';
   if (type === 'swing_high') return { label: `Swing High — ${when}`, shortLabel: short };
   if (type === 'swing_low') return { label: `Swing Low — ${when}`, shortLabel: short };
@@ -177,11 +229,15 @@ export function loadAvwapSettings(): AnchoredVwapSettings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_AVWAP_SETTINGS;
     return { ...DEFAULT_AVWAP_SETTINGS, ...JSON.parse(raw) };
-  } catch { return DEFAULT_AVWAP_SETTINGS; }
+  } catch (err) {
+    console.warn('[AVWAP] settings read failed', err);
+    return DEFAULT_AVWAP_SETTINGS;
+  }
 }
 
 export function saveAvwapSettings(s: AnchoredVwapSettings) {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+  catch (err) { console.warn('[AVWAP] settings write failed', err); }
 }
 
 export function loadAvwapAnchors(symbol: string): AnchoredVwapInstance[] {
@@ -191,15 +247,35 @@ export function loadAvwapAnchors(symbol: string): AnchoredVwapInstance[] {
     if (!raw) return [];
     const arr = JSON.parse(raw) as AnchoredVwapInstance[];
     return Array.isArray(arr) ? arr : [];
-  } catch { return []; }
+  } catch (err) {
+    console.warn('[AVWAP] anchors read failed', err);
+    return [];
+  }
 }
 
 export function saveAvwapAnchors(symbol: string, anchors: AnchoredVwapInstance[]) {
   if (!symbol) return;
-  try { localStorage.setItem(anchorsKey(symbol), JSON.stringify(anchors)); } catch {}
+  try { localStorage.setItem(anchorsKey(symbol), JSON.stringify(anchors)); }
+  catch (err) { console.warn('[AVWAP] anchors write failed', err); }
 }
 
 export function nextAvwapColor(existing: AnchoredVwapInstance[]): string {
   const used = new Set(existing.map(a => a.color));
   return AVWAP_COLORS.find(c => !used.has(c)) ?? AVWAP_COLORS[existing.length % AVWAP_COLORS.length];
+}
+
+/** Binary-search anchor lookup, exported for callers that need it. */
+export function findAnchorIndexByTime(candles: OHLCV[], anchorTimeSec: number): number {
+  if (!candles || candles.length === 0) return -1;
+  const first = toSec((candles[0] as any).time);
+  if (anchorTimeSec < first) return -1;
+  let lo = 0, hi = candles.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const t = toSec((candles[mid] as any).time);
+    if (t === anchorTimeSec) return mid;
+    if (t < anchorTimeSec) lo = mid + 1; else hi = mid - 1;
+  }
+  // Nearest <= anchorTime.
+  return Math.max(0, hi);
 }

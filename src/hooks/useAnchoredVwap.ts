@@ -1,14 +1,17 @@
 // Anchored VWAP state — per-symbol instance list + global settings.
-// Renderer wiring is performed by the chart components using `useEffect`.
+// Atomic symbol hydration prevents cross-symbol localStorage corruption;
+// out-of-history anchors are dropped (with a one-time toast) rather than
+// clamped to a nonsense bar.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useToast } from '@/hooks/use-toast';
 import type { OHLCV } from '@/lib/technicalIndicators';
 import {
   AVWAP_COLORS,
   AnchoredVwapInstance,
   AnchoredVwapSettings,
   AnchorType,
-  DEFAULT_AVWAP_SETTINGS,
+  findAnchorIndexByTime,
   findLastSwingIndex,
   findPrevSessionOpenIndex,
   findSessionOpenIndex,
@@ -24,42 +27,88 @@ export interface UseAnchoredVwapArgs {
   symbol: string;
   region: 'IN' | 'US' | 'CRYPTO';
   candles: OHLCV[];
+  /** Bump on each live tick so consumers can re-render (optional). */
+  candleVersion?: number;
 }
 
-export function useAnchoredVwap({ symbol, region, candles }: UseAnchoredVwapArgs) {
+const TOGGLEABLE: ReadonlySet<AnchorType> = new Set<AnchorType>([
+  'session_open', 'prev_session_open', 'swing_high', 'swing_low',
+]);
+
+export function useAnchoredVwap({ symbol, region, candles, candleVersion }: UseAnchoredVwapArgs) {
+  const { toast } = useToast();
   const [settings, setSettings] = useState<AnchoredVwapSettings>(() => loadAvwapSettings());
-  const [anchors, setAnchors] = useState<AnchoredVwapInstance[]>([]);
 
-  // Load anchors when symbol changes
+  // Anchors state is always in sync with `hydratedSymbol`. Persistence and
+  // renderer output only trust anchors when `hydratedSymbol === symbol`.
+  const [anchors, setAnchors] = useState<AnchoredVwapInstance[]>(() => loadAvwapAnchors(symbol));
+  const [hydratedSymbol, setHydratedSymbol] = useState<string>(symbol);
+
+  // Symbol switch → atomically swap anchors and hydration marker together.
   useEffect(() => {
+    if (hydratedSymbol === symbol) return;
     setAnchors(loadAvwapAnchors(symbol));
-  }, [symbol]);
+    setHydratedSymbol(symbol);
+  }, [symbol, hydratedSymbol]);
 
-  // Persist
+  // Persist settings.
   useEffect(() => { saveAvwapSettings(settings); }, [settings]);
-  useEffect(() => { saveAvwapAnchors(symbol, anchors); }, [symbol, anchors]);
 
-  // Re-resolve anchor indexes against current candle array (timestamp → index).
-  // If a stored anchor timestamp is no longer in the loaded series, the anchor
-  // is dropped (toast handled by caller via removed list — we silently prune).
-  const resolvedAnchors = useMemo<AnchoredVwapInstance[]>(() => {
-    if (!candles || candles.length === 0) return anchors;
-    return anchors
-      .map((a) => {
-        // Find the candle whose time matches anchorTime (or nearest <=)
-        let idx = -1;
-        for (let i = 0; i < candles.length; i++) {
-          const t = Number((candles[i] as any).time);
-          if (t === a.anchorTime) { idx = i; break; }
-          if (t > a.anchorTime) { idx = Math.max(0, i - 1); break; }
-        }
-        if (idx === -1) idx = candles.length - 1;
-        return { ...a, anchorIndex: idx };
+  // Persist anchors ONLY when they belong to the current symbol. The guard
+  // rejects the transient render between a symbol change and its hydration
+  // where `anchors` still holds the previous symbol's data.
+  useEffect(() => {
+    if (hydratedSymbol !== symbol) return;
+    saveAvwapAnchors(symbol, anchors);
+  }, [symbol, hydratedSymbol, anchors]);
+
+  // Toast dedupe for pruned anchors.
+  const notifiedPruneIds = useRef<Set<string>>(new Set());
+
+  // Re-resolve anchor indexes against the current candle array.
+  // Anchors older than the loaded history are marked invalid (pruned below).
+  const { valid, invalid } = useMemo(() => {
+    if (hydratedSymbol !== symbol) return { valid: [] as AnchoredVwapInstance[], invalid: [] as AnchoredVwapInstance[] };
+    if (!candles || candles.length === 0) return { valid: anchors, invalid: [] as AnchoredVwapInstance[] };
+    const validOut: AnchoredVwapInstance[] = [];
+    const invalidOut: AnchoredVwapInstance[] = [];
+    for (const a of anchors) {
+      const idx = findAnchorIndexByTime(candles, a.anchorTime);
+      if (idx < 0) invalidOut.push(a);
+      else validOut.push({ ...a, anchorIndex: idx });
+    }
+    return { valid: validOut, invalid: invalidOut };
+    // candleVersion is included so live ticks re-run this (candles is a ref
+    // in some callers and won't change identity).
+  }, [anchors, candles, hydratedSymbol, symbol, candleVersion]);
+
+  // Prune invalid anchors + notify once each.
+  useEffect(() => {
+    if (invalid.length === 0) return;
+    const fresh = invalid.filter(a => !notifiedPruneIds.current.has(a.id));
+    fresh.forEach(a => {
+      notifiedPruneIds.current.add(a.id);
+      toast({
+        title: 'Anchored VWAP removed',
+        description: `${a.label} is outside the loaded history and was removed.`,
       });
-  }, [anchors, candles]);
+    });
+    const invalidIds = new Set(invalid.map(a => a.id));
+    setAnchors(prev => prev.filter(a => !invalidIds.has(a.id)));
+  }, [invalid, toast]);
 
   const addAnchor = useCallback((type: AnchorType, customIndex?: number): { ok: boolean; reason?: string } => {
     if (!candles || candles.length === 0) return { ok: false, reason: 'No data' };
+
+    // Toggle-off ALWAYS wins over the max-anchors check so the user can
+    // remove an active anchor even when the cap is reached.
+    if (TOGGLEABLE.has(type)) {
+      const existing = anchors.find(a => a.anchorType === type);
+      if (existing) {
+        setAnchors(prev => prev.filter(a => a.id !== existing.id));
+        return { ok: true };
+      }
+    }
 
     if (anchors.length >= settings.maxAnchors) {
       return { ok: false, reason: `Max ${settings.maxAnchors} anchored VWAPs — remove one to add another.` };
@@ -73,7 +122,7 @@ export function useAnchoredVwap({ symbol, region, candles }: UseAnchoredVwapArgs
     else if (type === 'custom' && typeof customIndex === 'number') idx = customIndex;
 
     if (idx < 0 || idx >= candles.length) {
-      return { ok: false, reason: 'No matching anchor found in the visible range.' };
+      return { ok: false, reason: 'No matching anchor found in the loaded range.' };
     }
 
     const c = candles[idx];
@@ -88,21 +137,11 @@ export function useAnchoredVwap({ symbol, region, candles }: UseAnchoredVwapArgs
       label,
       shortLabel,
       color: nextAvwapColor(anchors),
-      dashed: settings.lineStyle === 'dashed',
     };
-
-    // Toggle: if an anchor of the same type already exists (for session types), remove instead.
-    if (type === 'session_open' || type === 'prev_session_open' || type === 'swing_high' || type === 'swing_low') {
-      const existing = anchors.find(a => a.anchorType === type);
-      if (existing) {
-        setAnchors(prev => prev.filter(a => a.id !== existing.id));
-        return { ok: true };
-      }
-    }
 
     setAnchors(prev => [...prev, newInst]);
     return { ok: true };
-  }, [anchors, candles, region, settings.lineStyle, settings.maxAnchors]);
+  }, [anchors, candles, region, settings.maxAnchors]);
 
   const removeAnchor = useCallback((id: string) => {
     setAnchors(prev => prev.filter(a => a.id !== id));
@@ -113,22 +152,21 @@ export function useAnchoredVwap({ symbol, region, candles }: UseAnchoredVwapArgs
   const updateSettings = useCallback((patch: Partial<AnchoredVwapSettings>) => {
     setSettings(prev => {
       const next = { ...prev, ...patch };
-      if (next.maxAnchors < anchors.length) {
-        // Trim oldest
-        setAnchors(a => a.slice(a.length - next.maxAnchors));
+      if (typeof patch.maxAnchors === 'number' && patch.maxAnchors < anchors.length) {
+        setAnchors(a => a.slice(a.length - patch.maxAnchors!));
       }
       return next;
     });
   }, [anchors.length]);
 
   return {
-    anchors: resolvedAnchors,
+    anchors: valid,
     settings,
     addAnchor,
     removeAnchor,
     clearAll,
     updateSettings,
-    count: anchors.length,
+    count: valid.length,
     colors: AVWAP_COLORS,
   };
 }

@@ -24,18 +24,21 @@ export function syncAnchoredVwap(
 ) {
   const wanted = new Set<string>();
 
+  // Global line style is the single source of truth — instance.dashed is ignored.
+  const globalLineStyle = settings.lineStyle === 'dashed' ? 2 : 0;
+
   for (const inst of instances) {
     wanted.add(inst.id);
-    // Clamp anchor index to current candle array (handles replay/timeframe change)
-    const idx = Math.max(0, Math.min(inst.anchorIndex, candles.length - 1));
-    const data = calculateAnchoredVWAP(candles, idx);
+    // anchorIndex is already validated & resolved by useAnchoredVwap.
+    if (inst.anchorIndex < 0 || inst.anchorIndex >= candles.length) continue;
+    const data = calculateAnchoredVWAP(candles, inst.anchorIndex);
     if (data.length < 2) continue;
 
     let line = store.lines.get(inst.id);
     const opts = {
       color: inst.color,
       lineWidth: 2 as any,
-      lineStyle: (inst.dashed ?? settings.lineStyle === 'dashed') ? 2 : 0,
+      lineStyle: globalLineStyle,
       title: `AVWAP · ${inst.shortLabel}`,
       lastValueVisible: true,
       priceLineVisible: false,
@@ -44,9 +47,9 @@ export function syncAnchoredVwap(
       line = chart.addSeries(LineSeries, opts as any);
       store.lines.set(inst.id, line);
     } else {
-      try { line.applyOptions(opts as any); } catch {}
+      try { line.applyOptions(opts as any); } catch (err) { console.warn('[AVWAP] applyOptions', err); }
     }
-    try { line.setData(data as any); } catch {}
+    try { line.setData(data as any); } catch (err) { console.warn('[AVWAP] setData', err); }
   }
 
   // Remove stale lines
