@@ -44,11 +44,14 @@ export function useAnchoredVwap({ symbol, region, candles, candleVersion }: UseA
   const [anchors, setAnchors] = useState<AnchoredVwapInstance[]>(() => loadAvwapAnchors(symbol));
   const [hydratedSymbol, setHydratedSymbol] = useState<string>(symbol);
 
-  // Symbol switch → atomically swap anchors and hydration marker together.
+  // Symbol switch → atomically swap anchors, hydration marker, and reset
+  // the per-symbol notification cache (prevents unbounded growth across
+  // repeated symbol switches).
   useEffect(() => {
     if (hydratedSymbol === symbol) return;
     setAnchors(loadAvwapAnchors(symbol));
     setHydratedSymbol(symbol);
+    notifiedPruneIds.current.clear();
   }, [symbol, hydratedSymbol]);
 
   // Persist settings.
