@@ -14,6 +14,8 @@ export interface UseChartPatternsInput {
   enabled: boolean;
   symbol: string;
   timeframe: string;
+  /** Version counter — bump on candle mutations to trigger re-scan. */
+  candleVersion: number;
   opts?: DetectPatternsOptions;
   /** Debounce ms for live re-scan. Default 400. */
   throttleMs?: number;
