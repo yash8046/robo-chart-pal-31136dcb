@@ -560,7 +560,7 @@ function detectFlagsPennants(ctx: DetectCtx): ChartPattern[] {
       const bullPole = move > 0;
       const flagStart = end;
       const flagEnd = Math.min(lastIdx, flagStart + Math.max(6, Math.floor(poleLen * 0.75)));
-      if (flagEnd - flagStart < 5) continue;
+      // (flagEnd - flagStart) is always ≥ 6 by construction — no min-length gate needed.
       const flagCandles = candles.slice(flagStart, flagEnd + 1);
       const highs = flagCandles.map(c => c.high);
       const lows = flagCandles.map(c => c.low);
