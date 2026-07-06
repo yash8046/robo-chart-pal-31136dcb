@@ -329,7 +329,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
                     onChange={v => updateAdv({ eqhStrength: v as any })} />
                 </>
               )}
-              <SwitchRow label="Enable equal lows (EQL)" checked={a.eqlEnabled ?? false} onChange={v => { updateAdv({ eqlEnabled: v }); updateToggle('equalHL', v || (a.eqhEnabled ?? false)); }} />
+              <SwitchRow label="Enable equal lows (EQL)" checked={a.eqlEnabled ?? false} onChange={v => updateBoth({ eqlEnabled: v }, { equalHL: v || (a.eqhEnabled ?? false) }, { enable: true })} />
               {(a.eqlEnabled ?? false) && a.showAdvanced && (
                 <>
                   <Slider label="EQL min distance" suffix="%" min={0.01} max={0.2} step={0.01}
