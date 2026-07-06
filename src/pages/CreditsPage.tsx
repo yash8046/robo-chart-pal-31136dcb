@@ -637,7 +637,7 @@ export default function CreditsPage() {
         // hand-rolled "₹{n}" string. pack.price came from play.formattedPrice.
         const displayPrice = pack.price;
         toast.success(`${displayPrice} purchase successful! +${purchasedAmount} credits added`);
-        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${displayPrice} purchase complete`, creditsAdded: purchasedAmount });
+        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${displayPrice} purchase complete`, creditsAdded: purchasedAmount, topupCreditsAdded: purchasedAmount });
       } else if (verified.pending || verified.pendingVerification) {
         toast.info('Payment received. Credits will appear shortly.');
       } else {
