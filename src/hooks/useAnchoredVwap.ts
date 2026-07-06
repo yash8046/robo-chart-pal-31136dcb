@@ -44,6 +44,10 @@ export function useAnchoredVwap({ symbol, region, candles, candleVersion }: UseA
   const [anchors, setAnchors] = useState<AnchoredVwapInstance[]>(() => loadAvwapAnchors(symbol));
   const [hydratedSymbol, setHydratedSymbol] = useState<string>(symbol);
 
+  // Toast dedupe for pruned anchors — declared before the symbol-switch
+  // effect so it can be cleared as part of atomic hydration.
+  const notifiedPruneIds = useRef<Set<string>>(new Set());
+
   // Symbol switch → atomically swap anchors, hydration marker, and reset
   // the per-symbol notification cache (prevents unbounded growth across
   // repeated symbol switches).
@@ -64,9 +68,6 @@ export function useAnchoredVwap({ symbol, region, candles, candleVersion }: UseA
     if (hydratedSymbol !== symbol) return;
     saveAvwapAnchors(symbol, anchors);
   }, [symbol, hydratedSymbol, anchors]);
-
-  // Toast dedupe for pruned anchors.
-  const notifiedPruneIds = useRef<Set<string>>(new Set());
 
   // Re-resolve anchor indexes against the current candle array.
   // Anchors older than the loaded history are marked invalid (pruned below).
