@@ -67,7 +67,7 @@ export function useChartPatterns({ candles, enabled, symbol, timeframe, candleVe
       if (idleRef.current != null) { cancelIdle(idleRef.current); idleRef.current = null; }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, symbol, timeframe, candles.length, candles[candles.length - 1]?.time, candles[candles.length - 1]?.high, candles[candles.length - 1]?.low, candles[candles.length - 1]?.close]);
+  }, [enabled, symbol, timeframe, candleVersion]);
 
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current);
