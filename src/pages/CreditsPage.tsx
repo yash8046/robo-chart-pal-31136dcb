@@ -507,8 +507,14 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         setTimeout(async () => { await fetchCredits(); await refetch(); }, 4000);
-        toast.success('Subscription activated! Credits will appear shortly.');
-        setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Auto-renewing monthly. Manage anytime in Profile.', creditsAdded: res.creditsAdded });
+        toast.success('Subscription activated! Credits added.');
+        setPurchaseCelebration({
+          title: 'Plan Activated',
+          subtitle: 'Auto-renewing. Manage anytime in Profile.',
+          creditsAdded: res.creditsAdded,
+          monthlyCreditsAdded: (res as any)?.monthlyCreditsAdded ?? res.creditsAdded,
+          dailyCreditsAdded: (res as any)?.dailyCreditsAdded ?? 0,
+        });
         return;
       }
       const result = await purchaseSubscription(productId, offerToken);
@@ -517,10 +523,17 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-        if (creditedAmount > 0) {
-          // Credits + plan activated. Server-side verification continues silently in background.
+        const dailyAdded = Number((verified as any)?.dailyCreditsAdded ?? 0);
+        const monthlyAdded = Number((verified as any)?.monthlyCreditsAdded ?? creditedAmount);
+        if (creditedAmount > 0 || dailyAdded > 0) {
           toast.success('Plan activated! Credits added.');
-          setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.', creditsAdded: creditedAmount });
+          setPurchaseCelebration({
+            title: 'Plan Activated',
+            subtitle: 'Your subscription is ready.',
+            creditsAdded: creditedAmount,
+            monthlyCreditsAdded: monthlyAdded,
+            dailyCreditsAdded: dailyAdded,
+          });
         } else if (verified.duplicate) {
           toast.success('Plan already verified.');
           setPurchaseCelebration({ title: 'Plan Already Active', subtitle: 'Your subscription is ready.' });
@@ -528,7 +541,12 @@ export default function CreditsPage() {
           toast.info('Payment received. Credits will appear shortly.');
         } else {
           toast.success('Plan verified and credits added.');
-          setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.' });
+          setPurchaseCelebration({
+            title: 'Plan Activated',
+            subtitle: 'Your subscription is ready.',
+            monthlyCreditsAdded: monthlyAdded,
+            dailyCreditsAdded: dailyAdded,
+          });
         }
       }
     } catch (error) {
