@@ -76,6 +76,17 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
     next.mode = 'custom'; next.preset = null;
     onChange(next);
   };
+  /** Atomic combined update — prevents the "second onChange overwrites first"
+   *  race that happens when updateAdv() and updateToggle() are called
+   *  back-to-back in the same event handler. */
+  const updateBoth = (advPatch: Partial<SmcAdvanced>, togPatch: Partial<SmcToggles>, opts?: { enable?: boolean }) => {
+    const next = clone(settings);
+    next.enabled = opts?.enable ?? next.enabled;
+    next.advanced = { ...next.advanced, ...advPatch };
+    next.toggles = { ...next.toggles, ...togPatch };
+    next.mode = 'custom'; next.preset = null;
+    onChange(next);
+  };
 
   const applyPreset = (id: SmcPresetId) => {
     const p = getPreset(id); if (!p) return;
