@@ -63,21 +63,21 @@ export function dispatchSmcAlerts(scope: string, result: SmcResult, adv: SmcAdva
   };
 
   // Only fire on the newest event of each type to avoid burst spam on first hydration.
-  const latest = <T extends { id: string; time: number }>(arr: T[]) =>
-    arr.length ? arr.reduce((a, b) => (b.time > a.time ? b : a)) : null;
+  const latestBy = <T>(arr: T[], getTime: (t: T) => number): T | null =>
+    arr.length ? arr.reduce((a, b) => (getTime(b) > getTime(a) ? b : a)) : null;
 
-  const bos = latest(result.bos);
+  const bos = latestBy(result.bos, e => e.time);
   if (bos) emit('bos', bos.id, `BOS ${bos.kind}`, 'Break of Structure detected.', bos.kind);
 
-  const ch = latest(result.choch);
+  const ch = latestBy(result.choch, e => e.time);
   if (ch) emit('choch', ch.id, `CHoCH ${ch.kind}`, 'Change of Character detected.', ch.kind);
 
-  const sw = latest(result.sweep);
+  const sw = latestBy(result.sweep, e => e.time);
   if (sw) emit('sweep', sw.id, `Liquidity Sweep`, `Tier ${sw.tier ?? '?'} sweep near ${sw.price.toFixed(4)}.`, sw.kind);
 
-  const fv = latest(result.fvg);
+  const fv = latestBy(result.fvg, z => z.startTime);
   if (fv) emit('fvg', fv.id, `FVG ${fv.kind}`, 'New fair value gap.', fv.kind);
 
-  const ob = latest(result.ob);
+  const ob = latestBy(result.ob, z => z.startTime);
   if (ob) emit('ob', ob.id, `Order Block ${ob.kind}`, ob.breaker ? 'Breaker block active.' : 'New order block.', ob.kind);
 }
