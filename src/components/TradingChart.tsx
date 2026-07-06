@@ -116,6 +116,7 @@ export default function TradingChart({
   };
   const cleanupRef = useRef<(() => void) | null>(null);
   const markersRef = useRef<any>(null);
+  const chartPatternPrimitiveRef = useRef<PolylinePrimitive | null>(null);
   const candleDataRef = useRef<any[]>([]);
   const volumeDataRef = useRef<any[]>([]);
   const rawCandlesRef = useRef<any[]>([]);
