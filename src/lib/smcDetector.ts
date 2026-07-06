@@ -297,7 +297,8 @@ export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): Order
             const cm = candles[m];
             if (cm.low <= top && cm.high >= bottom) { retested = true; break; }
           }
-          if (!retested) break; // move on to next break event
+          // If this candidate failed the retest, keep searching earlier candles.
+          if (!retested) continue;
         }
 
         out.push({

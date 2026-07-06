@@ -13,6 +13,7 @@ interface State {
   seen: Set<string>;      // ids we've already alerted on
   lastAt: number;         // last delivery timestamp (ms)
   scope: string;          // symbol|timeframe scope
+  hydrated: boolean;      // first detection tick for this scope has completed
 }
 
 const state: Map<string, State> = new Map();
@@ -20,10 +21,10 @@ const state: Map<string, State> = new Map();
 function getState(scope: string): State {
   let s = state.get(scope);
   if (!s) {
-    s = { seen: new Set(), lastAt: 0, scope };
+    s = { seen: new Set(), lastAt: 0, scope, hydrated: false };
     state.set(scope, s);
   } else if (s.scope !== scope) {
-    s.seen.clear(); s.lastAt = 0; s.scope = scope;
+    s.seen.clear(); s.lastAt = 0; s.scope = scope; s.hydrated = false;
   }
   return s;
 }
@@ -52,6 +53,19 @@ export function dispatchSmcAlerts(scope: string, result: SmcResult, adv: SmcAdva
   const s = getState(scope);
   const now = Date.now();
 
+  // First-hydration guard: on the FIRST detection tick for a scope, seed the
+  // `seen` set with every existing signal id and fire nothing. Only genuinely
+  // new signals from subsequent live ticks will alert.
+  if (!s.hydrated) {
+    for (const e of result.bos)   s.seen.add(e.id);
+    for (const e of result.choch) s.seen.add(e.id);
+    for (const e of result.sweep) s.seen.add(e.id);
+    for (const z of result.fvg)   s.seen.add(z.id);
+    for (const z of result.ob)    s.seen.add(z.id);
+    s.hydrated = true;
+    return;
+  }
+
   const emit = (kind: Kind, id: string, title: string, desc: string, dir: 'bull' | 'bear' | 'high' | 'low') => {
     const sub = cfg[kind];
     if (!sub?.enabled) return;
@@ -62,7 +76,6 @@ export function dispatchSmcAlerts(scope: string, result: SmcResult, adv: SmcAdva
     deliver(method, title, desc);
   };
 
-  // Only fire on the newest event of each type to avoid burst spam on first hydration.
   const latestBy = <T>(arr: T[], getTime: (t: T) => number): T | null =>
     arr.length ? arr.reduce((a, b) => (getTime(b) > getTime(a) ? b : a)) : null;
 

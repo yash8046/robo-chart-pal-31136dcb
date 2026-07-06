@@ -76,6 +76,17 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
     next.mode = 'custom'; next.preset = null;
     onChange(next);
   };
+  /** Atomic combined update — prevents the "second onChange overwrites first"
+   *  race that happens when updateAdv() and updateToggle() are called
+   *  back-to-back in the same event handler. */
+  const updateBoth = (advPatch: Partial<SmcAdvanced>, togPatch: Partial<SmcToggles>, opts?: { enable?: boolean }) => {
+    const next = clone(settings);
+    next.enabled = opts?.enable ?? next.enabled;
+    next.advanced = { ...next.advanced, ...advPatch };
+    next.toggles = { ...next.toggles, ...togPatch };
+    next.mode = 'custom'; next.preset = null;
+    onChange(next);
+  };
 
   const applyPreset = (id: SmcPresetId) => {
     const p = getPreset(id); if (!p) return;
@@ -307,7 +318,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
             </SubGroup>
 
             <SubGroup label="Equal Highs / Lows" help={EXPLAIN.equal}>
-              <SwitchRow label="Enable equal highs (EQH)" checked={a.eqhEnabled ?? false} onChange={v => { updateAdv({ eqhEnabled: v }); updateToggle('equalHL', v || (a.eqlEnabled ?? false)); }} />
+              <SwitchRow label="Enable equal highs (EQH)" checked={a.eqhEnabled ?? false} onChange={v => updateBoth({ eqhEnabled: v }, { equalHL: v || (a.eqlEnabled ?? false) }, { enable: true })} />
               {(a.eqhEnabled ?? false) && a.showAdvanced && (
                 <>
                   <Slider label="EQH min distance" suffix="%" min={0.01} max={0.2} step={0.01}
@@ -318,7 +329,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
                     onChange={v => updateAdv({ eqhStrength: v as any })} />
                 </>
               )}
-              <SwitchRow label="Enable equal lows (EQL)" checked={a.eqlEnabled ?? false} onChange={v => { updateAdv({ eqlEnabled: v }); updateToggle('equalHL', v || (a.eqhEnabled ?? false)); }} />
+              <SwitchRow label="Enable equal lows (EQL)" checked={a.eqlEnabled ?? false} onChange={v => updateBoth({ eqlEnabled: v }, { equalHL: v || (a.eqhEnabled ?? false) }, { enable: true })} />
               {(a.eqlEnabled ?? false) && a.showAdvanced && (
                 <>
                   <Slider label="EQL min distance" suffix="%" min={0.01} max={0.2} step={0.01}
@@ -360,11 +371,11 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
           <Section id="ob" icon={<Box className="w-4 h-4" />} title="Order Blocks" subtitle="Institutional footprint zones" openSection={openSection} setOpenSection={setOpenSection}>
             <SwitchRow label="Enable Order Blocks" help={EXPLAIN.ob}
               checked={(a.obEnabled ?? false) || settings.toggles.obBull || settings.toggles.obBear}
-              onChange={v => { updateAdv({ obEnabled: v }); updateToggle('obBull', v && (a.obShowBull ?? true)); updateToggle('obBear', v && (a.obShowBear ?? true)); }} />
+              onChange={v => updateBoth({ obEnabled: v }, { obBull: v && (a.obShowBull ?? true), obBear: v && (a.obShowBear ?? true) }, { enable: true })} />
             {((a.obEnabled ?? false) || settings.toggles.obBull || settings.toggles.obBear) && (
               <>
-                <SwitchRow label="Bullish Order Blocks" checked={settings.toggles.obBull} onChange={v => { updateAdv({ obShowBull: v }); updateToggle('obBull', v); }} />
-                <SwitchRow label="Bearish Order Blocks" checked={settings.toggles.obBear} onChange={v => { updateAdv({ obShowBear: v }); updateToggle('obBear', v); }} />
+                <SwitchRow label="Bullish Order Blocks" checked={settings.toggles.obBull} onChange={v => updateBoth({ obShowBull: v }, { obBull: v }, { enable: true })} />
+                <SwitchRow label="Bearish Order Blocks" checked={settings.toggles.obBear} onChange={v => updateBoth({ obShowBear: v }, { obBear: v }, { enable: true })} />
                 {a.showAdvanced && (
                   <>
                     <Segmented label="Minimum strength"
