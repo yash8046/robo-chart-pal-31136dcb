@@ -23,6 +23,17 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ success: false, error: "Method not allowed" }, 405);
 
+  // Shared-secret guard. Cron/admin callers pass x-retry-secret; anonymous
+  // callers cannot trigger Google Play verification loops.
+  const expectedSecret = Deno.env.get("RETRY_PENDING_PURCHASES_SECRET");
+  if (!expectedSecret) {
+    console.error("retry-pending-purchases rejected: RETRY_PENDING_PURCHASES_SECRET not configured");
+    return jsonResponse({ success: false, error: "not_configured" }, 500);
+  }
+  if (req.headers.get("x-retry-secret") !== expectedSecret) {
+    return jsonResponse({ success: false, error: "unauthorized" }, 401);
+  }
+
   const body = await req.json().catch(() => ({}));
   const limit = getRetryLimit(body);
   const admin = createClient(supabaseUrl, serviceRoleKey);

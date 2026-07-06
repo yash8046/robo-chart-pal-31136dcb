@@ -1146,9 +1146,11 @@ export type Database = {
         Row: {
           acknowledged: boolean
           consumed: boolean
+          consumed_at: string | null
           created_at: string
           environment: string
           expires_at: string | null
+          finalized_at: string | null
           id: string
           is_test: boolean
           order_id: string | null
@@ -1170,9 +1172,11 @@ export type Database = {
         Insert: {
           acknowledged?: boolean
           consumed?: boolean
+          consumed_at?: string | null
           created_at?: string
           environment?: string
           expires_at?: string | null
+          finalized_at?: string | null
           id?: string
           is_test?: boolean
           order_id?: string | null
@@ -1194,9 +1198,11 @@ export type Database = {
         Update: {
           acknowledged?: boolean
           consumed?: boolean
+          consumed_at?: string | null
           created_at?: string
           environment?: string
           expires_at?: string | null
+          finalized_at?: string | null
           id?: string
           is_test?: boolean
           order_id?: string | null
@@ -2958,6 +2964,8 @@ export type Database = {
           purchase_token: string | null
           source: string
           status: string
+          trial_ends_at: string | null
+          trial_reminder_sent_at: string | null
           updated_at: string
           user_id: string
         }
@@ -2972,6 +2980,8 @@ export type Database = {
           purchase_token?: string | null
           source?: string
           status?: string
+          trial_ends_at?: string | null
+          trial_reminder_sent_at?: string | null
           updated_at?: string
           user_id: string
         }
@@ -2986,6 +2996,8 @@ export type Database = {
           purchase_token?: string | null
           source?: string
           status?: string
+          trial_ends_at?: string | null
+          trial_reminder_sent_at?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -3886,6 +3898,15 @@ export type Database = {
       expire_overdue_subscriptions: { Args: never; Returns: number }
       fill_sip_sell_order: {
         Args: { _fill_price: number; _order_id: string }
+        Returns: Json
+      }
+      finalize_google_play_purchase: {
+        Args: {
+          _acknowledged?: boolean
+          _consumed?: boolean
+          _purchase_token: string
+          _user_id: string
+        }
         Returns: Json
       }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
