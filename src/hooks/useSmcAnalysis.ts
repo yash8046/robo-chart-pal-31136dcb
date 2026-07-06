@@ -1,13 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { runSmc } from '@/lib/smcDetector';
+import { dispatchSmcAlerts, resetSmcAlerts } from '@/lib/smcAlertDispatcher';
 import type { SmcAdvanced, SmcCandle, SmcResult, SmcToggles } from '@/lib/smcTypes';
 
+/**
+ * Deterministic serialization of every setting that influences detection or
+ * rendering. JSON.stringify with sorted keys guarantees:
+ *   • cache invalidates on ANY toggle / threshold / color / alert change
+ *   • object key ordering never produces false misses
+ *   • additive fields to SmcAdvanced are covered automatically
+ */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+  const keys = Object.keys(value as Record<string, unknown>).sort();
+  return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify((value as Record<string, unknown>)[k])).join(',') + '}';
+}
+
 function hashConfig(t: SmcToggles, a: SmcAdvanced): string {
-  return [
-    +t.bos, +t.choch, +t.fvg, +t.sweep, +t.equalHL, +t.obBull, +t.obBear,
-    a.bosSensitivity, a.fvgMinSizePct, a.maxZones,
-    +a.autoCleanOldSignals, +a.showLabels, +a.compactMode, +a.mtfConfirm,
-  ].join('|');
+  return stableStringify({ t, a });
 }
 
 interface Options {
@@ -24,29 +35,39 @@ interface Options {
 export function useSmcAnalysis({ enabled, candles, symbol, timeframe, toggles, advanced, candleVersion }: Options) {
   const [result, setResult] = useState<SmcResult | null>(null);
   const lastKey = useRef<string>('');
+  const lastScope = useRef<string>('');
 
   const cfgHash = useMemo(() => hashConfig(toggles, advanced), [toggles, advanced]);
   const anyOn = toggles.bos || toggles.choch || toggles.fvg || toggles.sweep || toggles.equalHL || toggles.obBull || toggles.obBear;
 
   useEffect(() => {
+    const scope = `${symbol}|${timeframe}`;
+    if (scope !== lastScope.current) {
+      resetSmcAlerts(lastScope.current);
+      lastScope.current = scope;
+    }
+
     if (!enabled || !anyOn || candles.length < 5) {
       setResult(null);
       lastKey.current = '';
       return;
     }
     const last = candles[candles.length - 1]?.time ?? 0;
-    const key = `${symbol}|${timeframe}|${candles.length}|${last}|${cfgHash}`;
+    const key = `${scope}|${candles.length}|${last}|${cfgHash}`;
     if (key === lastKey.current) return;
     lastKey.current = key;
 
     try {
       const r = runSmc(candles, toggles, advanced, timeframe);
       if (r.ms > 50) {
-        // dev signal; analytics layer can pick this up later
         // eslint-disable-next-line no-console
         console.warn('[SMC] slow detection', r.ms, 'ms on', candles.length, 'candles');
       }
       setResult(r);
+      try { dispatchSmcAlerts(scope, r, advanced); } catch (e) {
+        // eslint-disable-next-line no-console
+        console.warn('[SMC] alert dispatch failed', e);
+      }
     } catch (err) {
       // eslint-disable-next-line no-console
       console.warn('[SMC] detection error', err);
