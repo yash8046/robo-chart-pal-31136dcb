@@ -418,12 +418,19 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
               onChange={v => updateAdv({ onlyHighProb: v, minConfidence: v ? 70 : (a.minConfidence ?? 40) })} />
             {a.showAdvanced && (
               <>
-                <Segmented label="MTF confirmation" help={EXPLAIN.mtf}
-                  value={a.mtf ?? 'optional'}
-                  options={[{ v: 'disabled', l: 'Off' }, { v: 'optional', l: 'Optional' }, { v: 'required', l: 'Required' }]}
-                  onChange={v => updateAdv({ mtf: v as any, mtfConfirm: v !== 'disabled' })} />
-                <SwitchRow label="Higher-timeframe bias filter" help={EXPLAIN.htf}
-                  checked={a.htfBiasFilter ?? false} onChange={v => updateAdv({ htfBiasFilter: v })} />
+                <div className="rounded-md px-2 py-2" style={{ background: 'hsl(var(--foreground) / 0.03)' }}>
+                  <div className="flex items-center justify-between">
+                    <div className="text-[11.5px] text-foreground/70">MTF confirmation</div>
+                    <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 font-medium">Coming soon</span>
+                  </div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">Higher-timeframe candles are not yet piped through to the detector.</div>
+                </div>
+                <div className="rounded-md px-2 py-2" style={{ background: 'hsl(var(--foreground) / 0.03)' }}>
+                  <div className="flex items-center justify-between">
+                    <div className="text-[11.5px] text-foreground/70">Higher-timeframe bias filter</div>
+                    <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 font-medium">Coming soon</span>
+                  </div>
+                </div>
               </>
             )}
           </Section>
