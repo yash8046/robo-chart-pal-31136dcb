@@ -13,6 +13,7 @@ interface State {
   seen: Set<string>;      // ids we've already alerted on
   lastAt: number;         // last delivery timestamp (ms)
   scope: string;          // symbol|timeframe scope
+  hydrated: boolean;      // first detection tick for this scope has completed
 }
 
 const state: Map<string, State> = new Map();
@@ -20,10 +21,10 @@ const state: Map<string, State> = new Map();
 function getState(scope: string): State {
   let s = state.get(scope);
   if (!s) {
-    s = { seen: new Set(), lastAt: 0, scope };
+    s = { seen: new Set(), lastAt: 0, scope, hydrated: false };
     state.set(scope, s);
   } else if (s.scope !== scope) {
-    s.seen.clear(); s.lastAt = 0; s.scope = scope;
+    s.seen.clear(); s.lastAt = 0; s.scope = scope; s.hydrated = false;
   }
   return s;
 }
