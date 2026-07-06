@@ -899,12 +899,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const fallback = !!options?.allowMarketFallback;
     // Resolve session from the asset's yahoo suffix, not the UI region.
     const session = getMarketSession(yahooSymbol, yahooSymbol ? undefined : get().marketRegion);
-    // See placeLimitBuyOrder: fallback must only fire at session close.
+    // See placeLimitBuyOrder: fallback fires ~10 min before session close only.
+    const FALLBACK_LEAD_MS = 10 * 60_000;
+    const fallbackTriggerAt = fallback && session.nextClose
+      ? new Date(session.nextClose - FALLBACK_LEAD_MS).toISOString()
+      : null;
     const timeoutAt = options?.timeoutAtOverride !== undefined
       ? options.timeoutAtOverride
-      : (fallback
-          ? null
-          : new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString());
+      : fallbackTriggerAt;
     const expiresAt = options?.expiresAtOverride !== undefined
       ? options.expiresAtOverride
       : (tif === 'DAY' ? new Date(session.nextClose).toISOString() : null);
