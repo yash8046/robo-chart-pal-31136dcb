@@ -582,7 +582,7 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         toast.success(`${pack.price} purchase successful! +${added} credits added`);
-        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${pack.price} purchase complete`, creditsAdded: added });
+        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${pack.price} purchase complete`, creditsAdded: added, topupCreditsAdded: added });
         setForceUpdate((p) => !p);
         return;
       }
