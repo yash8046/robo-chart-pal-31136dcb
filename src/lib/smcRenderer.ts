@@ -202,7 +202,6 @@ export function syncSmc(
 
   // ─── Equal H/L (price lines) ───────────────────────────────────────────
   const wantedIds = new Set(result.equal.map(e => e.id));
-  const eqHex = resolveColor(advanced, 'sweepBull'); // eq color falls back to sweepBull hue
   const eqColor = rgba(DEFAULTS.eq, 0.8);
   for (const eq of result.equal) {
     if (store.priceLines.has(eq.id)) continue;
@@ -224,10 +223,6 @@ export function syncSmc(
       store.priceLines.delete(id);
     }
   }
-
-  // labelSizePx / labelOpacity / eqHex are computed for downstream primitives
-  // that consume them (RectanglePrimitive reads advanced via boxes when needed).
-  void labelSizePx; void eqHex;
 }
 
 export function clearSmc(series: ISeriesApi<any> | null, store: SmcRenderStore) {
