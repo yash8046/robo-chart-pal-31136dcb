@@ -295,6 +295,62 @@ export default function TradingChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seriesApi]);
 
+  // ─── Chart Pattern Engine (H&S, triangles, wedges, flags, doubles…) ─────
+  // Runs alongside candlestick markers when Patterns toggle is on. Uses a
+  // separate polyline primitive so outlines/necklines survive pan/zoom.
+  const chartPatterns = useChartPatterns({
+    enabled: showPatterns && !isScalarChartType(chartType),
+    candles: rawCandlesRef.current as any,
+    symbol: selectedSymbol,
+    timeframe: selectedTimeframe,
+    candleVersion: totalBars,
+    throttleMs: 400,
+  });
+  useEffect(() => {
+    if (!seriesApi) return;
+    // Detach any existing primitive first (series may have swapped).
+    if (chartPatternPrimitiveRef.current) {
+      try { seriesApi.detachPrimitive?.(chartPatternPrimitiveRef.current); } catch {}
+      chartPatternPrimitiveRef.current = null;
+    }
+    if (!showPatterns || chartPatterns.length === 0 || isScalarChartType(chartType)) return;
+    const prim = new PolylinePrimitive();
+    try {
+      seriesApi.attachPrimitive(prim);
+      chartPatternPrimitiveRef.current = prim;
+      const drawings = chartPatterns.map(p => {
+        const bull = p.bias === 'bullish';
+        const color = bull ? 'hsl(142 71% 45%)' : 'hsl(0 72% 55%)';
+        const muted = bull ? 'hsl(142 40% 45% / 0.55)' : 'hsl(0 45% 55% / 0.55)';
+        const last = p.anchors[p.anchors.length - 1];
+        const labelBits = [p.name, `${p.confidence}%`];
+        if (p.breakoutConfirmed) labelBits.push('✓ break');
+        return {
+          id: p.id,
+          segments: p.segments,
+          label: labelBits.join(' · '),
+          labelAt: last ? { time: last.time, price: last.price } : undefined,
+          color,
+          mutedColor: muted,
+          labelBg: isDarkTheme ? 'rgba(10,10,10,0.82)' : 'rgba(255,255,255,0.92)',
+          labelFg: isDarkTheme ? '#fff' : '#111',
+        };
+      });
+      prim.setDrawings(drawings);
+    } catch (err) {
+      console.warn('[ChartPatterns] render error', err);
+    }
+  }, [chartPatterns, showPatterns, seriesApi, chartType, isDarkTheme]);
+  useEffect(() => () => {
+    if (chartPatternPrimitiveRef.current && seriesApi) {
+      try { seriesApi.detachPrimitive?.(chartPatternPrimitiveRef.current); } catch {}
+      chartPatternPrimitiveRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesApi]);
+
+
+
 
   // ─── Anchored VWAP ───────────────────────────────────────────────────────
   const [avwapOpen, setAvwapOpen] = useState(false);
