@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
       results.push({ purchaseToken: purchase.purchase_token, status: "skipped_config_error" });
       continue;
     }
-    console.log("PENDING PURCHASE:", purchase.purchase_token);
+    
     try {
       if (!purchase.user_id || !purchase.product_id || !purchase.purchase_token || !["subs", "inapp"].includes(purchase.product_type)) {
         failed += 1;
@@ -82,17 +82,17 @@ Deno.serve(async (req) => {
           .eq("purchase_token", purchase.purchase_token)
           .eq("status", "credited_pending_verification");
         recovered += 1;
-        console.log("Recovered purchase:", purchase.purchase_token);
+        console.log("pending purchase recovered", { purchaseToken: purchase.purchase_token });
         results.push({ purchaseToken: purchase.purchase_token, status: "recovered", result });
       } else {
         stillPending += 1;
-        console.log("Purchase still pending after retry:", purchase.purchase_token, result);
+        
         results.push({ purchaseToken: purchase.purchase_token, status: "pending", result });
       }
     } catch (err) {
       failed += 1;
       const message = err instanceof Error ? err.message : String(err);
-      console.log("Retry failed:", purchase.purchase_token, message);
+      console.warn("pending purchase retry failed", { purchaseToken: purchase.purchase_token, error: message });
       results.push({ purchaseToken: purchase.purchase_token, status: "failed", error: message });
       // If Google returns a permission/config error, every subsequent row will
       // fail the same way. Abort the batch immediately so the edge function
