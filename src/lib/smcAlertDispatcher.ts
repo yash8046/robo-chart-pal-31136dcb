@@ -53,6 +53,19 @@ export function dispatchSmcAlerts(scope: string, result: SmcResult, adv: SmcAdva
   const s = getState(scope);
   const now = Date.now();
 
+  // First-hydration guard: on the FIRST detection tick for a scope, seed the
+  // `seen` set with every existing signal id and fire nothing. Only genuinely
+  // new signals from subsequent live ticks will alert.
+  if (!s.hydrated) {
+    for (const e of result.bos)   s.seen.add(e.id);
+    for (const e of result.choch) s.seen.add(e.id);
+    for (const e of result.sweep) s.seen.add(e.id);
+    for (const z of result.fvg)   s.seen.add(z.id);
+    for (const z of result.ob)    s.seen.add(z.id);
+    s.hydrated = true;
+    return;
+  }
+
   const emit = (kind: Kind, id: string, title: string, desc: string, dir: 'bull' | 'bear' | 'high' | 'low') => {
     const sub = cfg[kind];
     if (!sub?.enabled) return;
@@ -63,7 +76,6 @@ export function dispatchSmcAlerts(scope: string, result: SmcResult, adv: SmcAdva
     deliver(method, title, desc);
   };
 
-  // Only fire on the newest event of each type to avoid burst spam on first hydration.
   const latestBy = <T>(arr: T[], getTime: (t: T) => number): T | null =>
     arr.length ? arr.reduce((a, b) => (getTime(b) > getTime(a) ? b : a)) : null;
 
