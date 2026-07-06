@@ -741,6 +741,9 @@ export default function CreditsPage() {
         title={purchaseCelebration?.title ?? ''}
         subtitle={purchaseCelebration?.subtitle ?? ''}
         creditsAdded={purchaseCelebration?.creditsAdded}
+        monthlyCreditsAdded={purchaseCelebration?.monthlyCreditsAdded}
+        dailyCreditsAdded={purchaseCelebration?.dailyCreditsAdded}
+        topupCreditsAdded={purchaseCelebration?.topupCreditsAdded}
       />
       <ConfirmDialog
         open={cashConfirmOpen}
