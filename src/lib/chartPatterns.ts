@@ -709,8 +709,13 @@ function dedupe(patterns: ChartPattern[]): ChartPattern[] {
     const clash = kept.some(k => {
       if (k.bias !== p.bias) return false;
       const [ka, kb] = range(k);
+      const kLen = kb - ka + 1;
       const overlap = Math.max(0, Math.min(pb, kb) - Math.max(pa, ka) + 1);
-      return overlap / pLen > 0.7;
+      // Suppress when the SMALLER pattern is largely swallowed by the LARGER
+      // one — using min(pLen,kLen) makes the ratio symmetric and prevents a
+      // large candidate from surviving just because its own length dilutes
+      // the overlap fraction.
+      return overlap / Math.min(pLen, kLen) > 0.7;
     });
     if (!clash) kept.push(p);
   }
