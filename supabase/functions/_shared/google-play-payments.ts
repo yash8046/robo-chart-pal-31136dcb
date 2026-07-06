@@ -489,12 +489,11 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     purchaseState = subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ? "grace" : "purchased";
 
     // Free-trial detection: paidRecurringStartTime is absent or in the future during trial.
-    // Credits are withheld during the trial; the RTDN webhook on SUBSCRIPTION_RENEWED
-    // (type 2) re-runs this flow with a new expiry -> new ledger reference -> credits granted.
+    // The plan is active immediately, and plan monthly credits are granted on activation.
     const paidStart = verified?.paidRecurringStartTime ? new Date(verified.paidRecurringStartTime) : null;
     isTrial = !paidStart || paidStart > new Date();
     if (isTrial) {
-      console.log("subscription in trial period - withholding monthly credits", { purchaseToken: input.purchaseToken, productId: input.productId, paidRecurringStartTime: verified?.paidRecurringStartTime });
+      console.log("subscription in trial period - activating plan with monthly credits", { purchaseToken: input.purchaseToken, productId: input.productId, paidRecurringStartTime: verified?.paidRecurringStartTime });
     }
 
     // Server-side acknowledge as safety net. Google revokes unacknowledged subs after 3 days.
@@ -574,7 +573,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
 
   const plan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
   const credits = input.productType === "subs"
-    ? (isTrial ? 0 : plan!.monthly)
+    ? plan!.monthly
     : getTopUpCredits(canonicalProductId) * requestedQuantity;
   const referenceId = input.productType === "subs" ? `${input.productId}:${expiresAt ?? input.purchaseToken}` : input.purchaseToken;
 
@@ -597,7 +596,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
     _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
     _credit_reference_id: referenceId,
-    _raw_response: { ...verified, source: input.source, quantity: requestedQuantity, totalAmount: input.totalAmount ?? null, expectedAmount: expectedTopUpAmount },
+    _raw_response: { ...verified, source: input.source, quantity: requestedQuantity, totalAmount: input.totalAmount ?? null, expectedAmount: expectedTopUpAmount, isTrial },
     _purchase_time: purchaseTime,
     _quantity: requestedQuantity,
   });

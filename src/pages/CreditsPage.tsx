@@ -507,13 +507,10 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         setTimeout(async () => { await fetchCredits(); await refetch(); }, 4000);
-        toast.success('Subscription activated! Credits added.');
+        toast.success('Subscription activated.');
         setPurchaseCelebration({
-          title: 'Plan Activated',
-          subtitle: 'Auto-renewing. Manage anytime in Profile.',
-          creditsAdded: res.creditsAdded,
-          monthlyCreditsAdded: (res as any)?.monthlyCreditsAdded ?? res.creditsAdded,
-          dailyCreditsAdded: (res as any)?.dailyCreditsAdded ?? 0,
+          title: 'Subscription Activated',
+          subtitle: 'Your plan is active.',
         });
         return;
       }
@@ -526,26 +523,21 @@ export default function CreditsPage() {
         const dailyAdded = Number((verified as any)?.dailyCreditsAdded ?? 0);
         const monthlyAdded = Number((verified as any)?.monthlyCreditsAdded ?? creditedAmount);
         if (creditedAmount > 0 || dailyAdded > 0) {
-          toast.success('Plan activated! Credits added.');
+          toast.success('Subscription activated.');
           setPurchaseCelebration({
-            title: 'Plan Activated',
-            subtitle: 'Your subscription is ready.',
-            creditsAdded: creditedAmount,
-            monthlyCreditsAdded: monthlyAdded,
-            dailyCreditsAdded: dailyAdded,
+            title: 'Subscription Activated',
+            subtitle: 'Your plan is active.',
           });
         } else if (verified.duplicate) {
-          toast.success('Plan already verified.');
-          setPurchaseCelebration({ title: 'Plan Already Active', subtitle: 'Your subscription is ready.' });
+          toast.success('Subscription already active.');
+          setPurchaseCelebration({ title: 'Subscription Activated', subtitle: 'Your plan is active.' });
         } else if (verified.pending || verified.pendingVerification) {
           toast.info('Payment received. Credits will appear shortly.');
         } else {
-          toast.success('Plan verified and credits added.');
+          toast.success('Subscription activated.');
           setPurchaseCelebration({
-            title: 'Plan Activated',
-            subtitle: 'Your subscription is ready.',
-            monthlyCreditsAdded: monthlyAdded,
-            dailyCreditsAdded: dailyAdded,
+            title: 'Subscription Activated',
+            subtitle: 'Your plan is active.',
           });
         }
       }
