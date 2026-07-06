@@ -245,6 +245,7 @@ export default function CryptoChart({
     symbol: selectedPair,
     region: 'CRYPTO',
     candles: smcCandles as any,
+    candleVersion: smcCandles.length,
   });
   useEffect(() => {
     if (!chartApi || !seriesApi) return;
