@@ -60,12 +60,13 @@ export function syncAnchoredVwap(
     }
   }
 
-  // Anchor markers (on candle series)
+  // Anchor markers (on candle series). Indexes are pre-validated by the hook;
+  // any instance whose index is out of range is skipped — never clamped.
   const markers: SeriesMarker<Time>[] = [];
   if (settings.showAnchorLabels) {
     for (const inst of instances) {
-      const idx = Math.max(0, Math.min(inst.anchorIndex, candles.length - 1));
-      const c = candles[idx];
+      if (inst.anchorIndex < 0 || inst.anchorIndex >= candles.length) continue;
+      const c = candles[inst.anchorIndex];
       if (!c) continue;
       markers.push({
         time: (c as any).time as Time,
@@ -81,16 +82,20 @@ export function syncAnchoredVwap(
   if (!store.markers) {
     store.markers = createSeriesMarkers(candleSeries, markers);
   } else {
-    try { store.markers.setMarkers(markers); } catch {}
+    try { store.markers.setMarkers(markers); } catch (err) { console.warn('[AVWAP] setMarkers', err); }
   }
 }
 
 export function clearAnchoredVwap(chart: IChartApi, store: AvwapRenderStore) {
   for (const [, s] of store.lines) {
-    try { chart.removeSeries(s); } catch {}
+    try { chart.removeSeries(s); } catch (err) { console.warn('[AVWAP] removeSeries', err); }
   }
   store.lines.clear();
+  // Detach marker primitive too — it is bound to the now-disposed series and
+  // must be recreated against the new series on the next sync. Without this
+  // reset, `syncAnchoredVwap` would call setMarkers on an orphan primitive.
   if (store.markers) {
-    try { store.markers.setMarkers([]); } catch {}
+    try { store.markers.setMarkers([]); } catch (err) { console.warn('[AVWAP] setMarkers cleanup', err); }
+    store.markers = null;
   }
 }
