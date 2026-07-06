@@ -239,6 +239,9 @@ export default function TradingChart({
   const [smartPanelOpen, setSmartPanelOpen] = useState(false);
   const [smartToggles, setSmartToggles] = useState<SmartToggles>({ vwap: false, sr: false, trendlines: false, fib: false });
   const [totalBars, setTotalBars] = useState(0);
+  // Intra-bar tick counter — bumped on every live price mutation so effects
+  // that depend on the live price (AVWAP, VWAP-style overlays) recompute.
+  const [liveTickVersion, setLiveTickVersion] = useState(0);
   const [replay, setReplay] = useState<BarReplayState>({ enabled: false, index: 0, total: 0, playing: false, speed: 2 });
   const smartSeriesRef = useRef<Map<string, any>>(new Map());
   const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
@@ -297,13 +300,14 @@ export default function TradingChart({
     symbol: selectedSymbol,
     region: marketRegion as 'IN' | 'US',
     candles: rawCandlesRef.current,
+    candleVersion: totalBars + liveTickVersion,
   });
   useEffect(() => {
     if (!chartApi || !seriesApi) return;
     try {
       syncAnchoredVwap(chartApi, seriesApi, rawCandlesRef.current, avwap.anchors, avwap.settings, avwapStoreRef.current);
     } catch (err) { console.warn('[AVWAP] render error', err); }
-  }, [chartApi, seriesApi, avwap.anchors, avwap.settings, totalBars]);
+  }, [chartApi, seriesApi, avwap.anchors, avwap.settings, totalBars, liveTickVersion]);
   useEffect(() => {
     return () => { try { if (chartApi) clearAnchoredVwap(chartApi, avwapStoreRef.current); } catch {} };
     // eslint-disable-next-line react-hooks/exhaustive-deps
