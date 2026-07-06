@@ -458,18 +458,31 @@ function detectShapesOverWindow(ctx: DetectCtx, startPivIdx: number, endPivIdx: 
       reasons: [`flat support R²=${lo.r2.toFixed(2)}`, `falling resistance R²=${hi.r2.toFixed(2)}`],
     }));
   }
-  // Symmetrical triangle
+  // Symmetrical triangle — bias is UNDETERMINED until a break occurs. We
+  // report bias = direction-of-break (or bullish placeholder when unresolved,
+  // but explicitly mark target/invalidation using the confirmed break level).
   if (mHi < -flatEps && mLo > flatEps && contraction < 0.7) {
-    const level = (hiAtEnd + loAtEnd) / 2;
     const brUp = brokeAbove(ctx, hiAtEnd, last.index + 1);
     const brDn = brokeBelow(ctx, loAtEnd, last.index + 1);
     const br = brUp ?? brDn;
+    const brokenBull = !!brUp && (!brDn || brUp.idx <= brDn.idx);
+    const brokenBear = !!brDn && (!brUp || brDn.idx < brUp.idx);
+    // Target/invalidation only meaningful when a side broke; otherwise use
+    // the apex mid as a neutral placeholder and mark completion pending.
+    const midApex = (hiAtEnd + loAtEnd) / 2;
+    const target = brokenBull ? hiAtEnd + targetHeight
+                 : brokenBear ? loAtEnd - targetHeight
+                 : midApex;
+    const invalidation = brokenBull ? loAtEnd
+                       : brokenBear ? hiAtEnd
+                       : midApex;
+    const biasOverride: CpBias = brokenBear ? 'bearish' : 'bullish';
     pushIfConf(makePattern('symmetrical_triangle', {
       anchors: window.map(toPoint), segments: outlineSegs('symmetrical_triangle'),
       quality: clamp(qBase + 10, 0, 100),
-      completion: br ? 100 : 65, breakoutConfirmed: !!br,
-      invalidation: level, target: brUp ? hiAtEnd + targetHeight : loAtEnd - targetHeight,
-      reasons: [`converging R²(hi)=${hi.r2.toFixed(2)} R²(lo)=${lo.r2.toFixed(2)}`, `contraction ${(contraction * 100).toFixed(0)}%`],
+      completion: br ? 100 : 55, breakoutConfirmed: !!br,
+      invalidation, target, biasOverride,
+      reasons: [`converging R²(hi)=${hi.r2.toFixed(2)} R²(lo)=${lo.r2.toFixed(2)}`, `contraction ${(contraction * 100).toFixed(0)}%`, br ? `broke ${brokenBull ? 'up' : 'down'}` : 'awaiting break'],
     }));
   }
   // Rising wedge: both slopes up, converging (top slope < bottom slope)
