@@ -175,7 +175,6 @@ export default function LandingPage() {
           <nav className="hidden md:flex items-center gap-1 text-xs font-medium text-muted-foreground mr-2">
             
             <a href="#features" className="px-2.5 py-1.5 rounded hover:text-foreground">Features</a>
-            <a href="https://blog.algoinsight.in" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded hover:text-foreground">Blog</a>
             <a href="#faq" className="px-2.5 py-1.5 rounded hover:text-foreground">FAQ</a>
           </nav>
           <ThemeSwitcher />
