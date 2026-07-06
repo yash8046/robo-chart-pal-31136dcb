@@ -44,7 +44,13 @@ Deno.serve(async (req) => {
   let stillPending = 0;
   let failed = 0;
 
+  let abortedForConfig = false;
   for (const purchase of (pending ?? []) as PendingGooglePlayPurchase[]) {
+    if (abortedForConfig) {
+      stillPending += 1;
+      results.push({ purchaseToken: purchase.purchase_token, status: "skipped_config_error" });
+      continue;
+    }
     console.log("PENDING PURCHASE:", purchase.purchase_token);
     try {
       if (!purchase.user_id || !purchase.product_id || !purchase.purchase_token || !["subs", "inapp"].includes(purchase.product_type)) {
@@ -85,8 +91,16 @@ Deno.serve(async (req) => {
       }
     } catch (err) {
       failed += 1;
-      console.log("Retry failed:", purchase.purchase_token, err instanceof Error ? err.message : String(err));
-      results.push({ purchaseToken: purchase.purchase_token, status: "failed", error: err instanceof Error ? err.message : String(err) });
+      const message = err instanceof Error ? err.message : String(err);
+      console.log("Retry failed:", purchase.purchase_token, message);
+      results.push({ purchaseToken: purchase.purchase_token, status: "failed", error: message });
+      // If Google returns a permission/config error, every subsequent row will
+      // fail the same way. Abort the batch immediately so the edge function
+      // doesn't spin through the full page and hit the 504 timeout.
+      if (/PERMISSION_DENIED|permissionDenied|insufficient permissions|SERVICE_DISABLED|Android Developer API|Google auth failed|401/i.test(message)) {
+        console.error("retry-pending-purchases aborting batch due to Google config error", { message });
+        abortedForConfig = true;
+      }
     }
   }
 
@@ -96,6 +110,7 @@ Deno.serve(async (req) => {
     recovered,
     stillPending,
     failed,
+    abortedForConfig,
     results,
   });
 });
