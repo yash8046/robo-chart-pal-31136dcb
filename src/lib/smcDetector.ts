@@ -365,24 +365,23 @@ export function runSmc(
     chochList = detectStructure(chCandles, chSwings, chochMode).choch;
   }
 
-  let fvg = toggles.fvg ? detectFVG(candles, advanced) : [];
-  // Direction toggles for FVG.
-  if (toggles.fvg) {
-    const showBull = advanced.fvgShowBull ?? true;
-    const showBear = advanced.fvgShowBear ?? true;
-    if (!showBull) fvg = fvg.filter(z => z.kind !== 'bull');
-    if (!showBear) fvg = fvg.filter(z => z.kind !== 'bear');
-  }
-
-  const ob = (toggles.obBull || toggles.obBear)
-    ? detectOrderBlocks(candles, advanced).filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear))
+  // ── Detection is independent of display filters ──────────────────────────
+  // Compute the COMPLETE datasets first; direction toggles (fvgShowBull/Bear,
+  // obBull/obBear) only trim the rendered surface. Sweep scoring context
+  // must never depend on what the user has chosen to hide.
+  const fvgAll = toggles.fvg ? detectFVG(candles, advanced) : [];
+  const obAll  = (toggles.obBull || toggles.obBear)
+    ? detectOrderBlocks(candles, advanced)
     : [];
   const equal = toggles.equalHL ? detectEqualHighsLows(candles, advanced) : [];
 
   let sweep: import('./smcTypes').SweepEvent[] = [];
   if (toggles.sweep) {
-    const ctxFvg = fvg.length ? fvg : detectFVG(candles, advanced);
-    const ctxOb  = ob.length  ? ob  : detectOrderBlocks(candles, advanced);
+    // Sweep pipeline always sees the full FVG / OB / EQ context. Falling
+    // back to a fresh detect when a category is toggled off keeps scoring
+    // deterministic across UI toggles.
+    const ctxFvg = fvgAll.length ? fvgAll : detectFVG(candles, advanced);
+    const ctxOb  = obAll.length  ? obAll  : detectOrderBlocks(candles, advanced);
     const piped = runSweepPipeline(candles, {
       timeframe,
       advanced,
@@ -394,6 +393,16 @@ export function runSmc(
     });
     sweep = piped.sweeps;
   }
+
+  // Apply direction display filters AFTER scoring is complete.
+  let fvg = fvgAll;
+  if (toggles.fvg) {
+    const showBull = advanced.fvgShowBull ?? true;
+    const showBear = advanced.fvgShowBear ?? true;
+    if (!showBull) fvg = fvg.filter(z => z.kind !== 'bull');
+    if (!showBear) fvg = fvg.filter(z => z.kind !== 'bear');
+  }
+  const ob = obAll.filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear));
 
   const minConf = Math.max(0, Math.min(100, advanced.minConfidence ?? 0));
   if (minConf > 0) sweep = sweep.filter(s => (s.confidence ?? 50) >= minConf);
