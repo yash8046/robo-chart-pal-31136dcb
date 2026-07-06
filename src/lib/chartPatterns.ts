@@ -145,11 +145,28 @@ interface Pivot extends CpPoint { kind: 'high' | 'low' }
 
 function extractPivots(candles: CpCandle[], lookback = 3): Pivot[] {
   const raw = detectSwings(candles as any, lookback) as SwingPoint[];
-  // Ensure alternating H/L by taking the more-extreme of consecutive same-kind pivots.
+  // Ensure alternating H/L and reject same-bar collisions.
+  //
+  // detectSwings can emit BOTH a high and a low for a single bar when that bar
+  // is simultaneously a local max and local min (thin fractal on doji-like
+  // bars). Two pivots at the same integer index corrupt every downstream
+  // regression / geometric fit that treats pivot.index as the x-axis. We keep
+  // whichever pivot is more "extreme" relative to the bar body — the wider
+  // wick — and discard the other.
   const alt: Pivot[] = [];
   for (const s of raw) {
     const last = alt[alt.length - 1];
     const p: Pivot = { index: s.index, time: s.time, price: s.price, kind: s.kind };
+    if (last && last.index === p.index) {
+      // Same-bar collision: keep the pivot whose price is further from the
+      // opposite-side neighbour (i.e. the more prominent wick).
+      const prev = alt[alt.length - 2];
+      if (!prev) { alt[alt.length - 1] = p; continue; }
+      const dLast = Math.abs(last.price - prev.price);
+      const dNew = Math.abs(p.price - prev.price);
+      if (dNew > dLast) alt[alt.length - 1] = p;
+      continue;
+    }
     if (!last || last.kind !== p.kind) { alt.push(p); continue; }
     if (p.kind === 'high' ? p.price > last.price : p.price < last.price) alt[alt.length - 1] = p;
   }
