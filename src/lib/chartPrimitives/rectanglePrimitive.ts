@@ -12,10 +12,14 @@ export interface SmcBox {
   endTime: number;
   priceTop: number;
   priceBottom: number;
-  fill: string;     // any canvas-acceptable color
+  fill: string;
   stroke: string;
   dashed?: boolean;
   label?: string;
+  /** Optional per-box visual overrides. */
+  strokeWidth?: number;      // px (pre-DPR). Default 1.
+  labelSizePx?: number;      // font size (pre-DPR). Default 10.
+  labelAlpha?: number;       // 0..1. Default 1 (uses stroke color as-is).
 }
 
 class RectangleRenderer implements IPrimitivePaneRenderer {
@@ -45,17 +49,22 @@ class RectangleRenderer implements IPrimitivePaneRenderer {
 
         ctx.fillStyle = b.fill;
         ctx.fillRect(x1, y1, w, h);
-        ctx.lineWidth = Math.max(1, vy);
+        ctx.lineWidth = Math.max(1, (b.strokeWidth ?? 1) * vy);
         ctx.strokeStyle = b.stroke;
         if (b.dashed) ctx.setLineDash([4 * hx, 3 * hx]);
         ctx.strokeRect(x1, y1, w, h);
         ctx.setLineDash([]);
 
         if (b.label) {
+          const alpha = Math.max(0, Math.min(1, b.labelAlpha ?? 1));
+          const prev = ctx.globalAlpha;
+          ctx.globalAlpha = prev * alpha;
           ctx.fillStyle = b.stroke;
-          ctx.font = `${10 * vy}px Inter, system-ui, sans-serif`;
+          const px = b.labelSizePx ?? 10;
+          ctx.font = `${px * vy}px Inter, system-ui, sans-serif`;
           ctx.textBaseline = 'top';
           ctx.fillText(b.label, x1 + 4 * hx, y1 + 2 * vy);
+          ctx.globalAlpha = prev;
         }
       }
     });
