@@ -110,6 +110,7 @@ Deno.serve(async (req) => {
     recovered,
     stillPending,
     failed,
+    abortedForConfig,
     results,
   });
 });
