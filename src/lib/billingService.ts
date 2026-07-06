@@ -123,6 +123,10 @@ type VerificationResult = {
   duplicate?: boolean;
   creditsAdded?: number;
   credits_added?: number;
+  dailyCreditsAdded?: number;
+  monthlyCreditsAdded?: number;
+  topupCreditsAdded?: number;
+  plan?: string | null;
   balance?: unknown;
   subscriptionActive?: boolean;
   expiryDate?: string | null;

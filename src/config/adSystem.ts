@@ -175,29 +175,33 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     adType: 'rewarded',
     cooldownSeconds: 0,
     probability: 1,
-    requirePremiumUserFalse: true,
+    // Rewarded ads are user-initiated opt-in to EARN credits. Ad-free plan
+    // members (Pro/Elite) must still be able to voluntarily watch these to
+    // top up credits or unlock the cash-reward flow. Do NOT block on premium.
+    requirePremiumUserFalse: false,
   },
   reward_chart_explain: {
     enabled: true,
     adType: 'rewarded',
     cooldownSeconds: 0,
     probability: 1,
-    requirePremiumUserFalse: true,
+    requirePremiumUserFalse: false,
   },
   reward_strategy: {
     enabled: true,
     adType: 'rewarded',
     cooldownSeconds: 0,
     probability: 1,
-    requirePremiumUserFalse: true,
+    requirePremiumUserFalse: false,
   },
   reward_credits: {
     enabled: true,
     adType: 'rewarded',
     cooldownSeconds: 0,
     probability: 1,
-    requirePremiumUserFalse: true,
+    requirePremiumUserFalse: false,
   },
+
 };
 
 function clonePlacements(): Record<AdPlacement, PlacementConfig> {

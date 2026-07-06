@@ -110,19 +110,30 @@ function PurchaseCelebrationPopup({
   title,
   subtitle,
   creditsAdded,
+  monthlyCreditsAdded,
+  dailyCreditsAdded,
+  topupCreditsAdded,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle: string;
   creditsAdded?: number;
+  monthlyCreditsAdded?: number;
+  dailyCreditsAdded?: number;
+  topupCreditsAdded?: number;
 }) {
+  const monthly = Math.max(0, monthlyCreditsAdded ?? 0);
+  const daily = Math.max(0, dailyCreditsAdded ?? 0);
+  const topup = Math.max(0, topupCreditsAdded ?? 0);
+  const hasBreakdown = monthly + daily + topup > 0;
+  const totalFallback = Math.max(0, creditsAdded ?? 0);
   return (
     <GlassPopup
       open={open}
       onClose={onClose}
       centered
-      maxWidth={330}
+      maxWidth={340}
       showClose={false}
       closeOnBackdrop
       swipeToClose={false}
@@ -137,13 +148,42 @@ function PurchaseCelebrationPopup({
         <p className="text-[10px] font-black uppercase tracking-widest text-gain">Payment Successful</p>
         <h2 className="mt-1 text-xl font-black text-foreground">{title}</h2>
         <p className="mt-1 text-xs font-medium text-muted-foreground">{subtitle}</p>
-        {typeof creditsAdded === 'number' && creditsAdded > 0 && (
+
+        {hasBreakdown ? (
+          <div className="mx-auto mt-4 space-y-2">
+            {monthly > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5" style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
+                <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <Zap className="h-4 w-4 text-primary" /> Monthly Credits
+                </span>
+                <span className="font-mono text-base font-black text-foreground">+{monthly}</span>
+              </div>
+            )}
+            {daily > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5" style={{ background: 'hsl(var(--gain) / 0.10)', borderColor: 'hsl(var(--gain) / 0.22)' }}>
+                <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <Sparkles className="h-4 w-4 text-gain" /> Daily Credits
+                </span>
+                <span className="font-mono text-base font-black text-foreground">+{daily}/day</span>
+              </div>
+            )}
+            {topup > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5" style={{ background: 'hsl(var(--warning) / 0.10)', borderColor: 'hsl(var(--warning) / 0.22)' }}>
+                <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <Zap className="h-4 w-4 text-warning" /> Top-up Credits
+                </span>
+                <span className="font-mono text-base font-black text-foreground">+{topup}</span>
+              </div>
+            )}
+          </div>
+        ) : totalFallback > 0 ? (
           <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-2xl border px-4 py-2" style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
             <Zap className="h-4 w-4 text-primary" />
-            <span className="font-mono text-lg font-black text-foreground">+{creditsAdded}</span>
+            <span className="font-mono text-lg font-black text-foreground">+{totalFallback}</span>
             <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Credits</span>
           </div>
-        )}
+        ) : null}
+
         <button
           onClick={onClose}
           className="mt-5 min-h-11 w-full rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98]"
@@ -173,7 +213,7 @@ export default function CreditsPage() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [forceUpdate, setForceUpdate] = useState(false);
-  const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
+  const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number; monthlyCreditsAdded?: number; dailyCreditsAdded?: number; topupCreditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const { payload: pricingPayload, priceOf: priceOfPlan, creditPackOf } = usePricing();
   const { user_region } = useUserRegion();
@@ -467,8 +507,14 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         setTimeout(async () => { await fetchCredits(); await refetch(); }, 4000);
-        toast.success('Subscription activated! Credits will appear shortly.');
-        setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Auto-renewing monthly. Manage anytime in Profile.', creditsAdded: res.creditsAdded });
+        toast.success('Subscription activated! Credits added.');
+        setPurchaseCelebration({
+          title: 'Plan Activated',
+          subtitle: 'Auto-renewing. Manage anytime in Profile.',
+          creditsAdded: res.creditsAdded,
+          monthlyCreditsAdded: (res as any)?.monthlyCreditsAdded ?? res.creditsAdded,
+          dailyCreditsAdded: (res as any)?.dailyCreditsAdded ?? 0,
+        });
         return;
       }
       const result = await purchaseSubscription(productId, offerToken);
@@ -477,10 +523,17 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-        if (creditedAmount > 0) {
-          // Credits + plan activated. Server-side verification continues silently in background.
+        const dailyAdded = Number((verified as any)?.dailyCreditsAdded ?? 0);
+        const monthlyAdded = Number((verified as any)?.monthlyCreditsAdded ?? creditedAmount);
+        if (creditedAmount > 0 || dailyAdded > 0) {
           toast.success('Plan activated! Credits added.');
-          setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.', creditsAdded: creditedAmount });
+          setPurchaseCelebration({
+            title: 'Plan Activated',
+            subtitle: 'Your subscription is ready.',
+            creditsAdded: creditedAmount,
+            monthlyCreditsAdded: monthlyAdded,
+            dailyCreditsAdded: dailyAdded,
+          });
         } else if (verified.duplicate) {
           toast.success('Plan already verified.');
           setPurchaseCelebration({ title: 'Plan Already Active', subtitle: 'Your subscription is ready.' });
@@ -488,7 +541,12 @@ export default function CreditsPage() {
           toast.info('Payment received. Credits will appear shortly.');
         } else {
           toast.success('Plan verified and credits added.');
-          setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.' });
+          setPurchaseCelebration({
+            title: 'Plan Activated',
+            subtitle: 'Your subscription is ready.',
+            monthlyCreditsAdded: monthlyAdded,
+            dailyCreditsAdded: dailyAdded,
+          });
         }
       }
     } catch (error) {
@@ -524,7 +582,7 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         toast.success(`${pack.price} purchase successful! +${added} credits added`);
-        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${pack.price} purchase complete`, creditsAdded: added });
+        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${pack.price} purchase complete`, creditsAdded: added, topupCreditsAdded: added });
         setForceUpdate((p) => !p);
         return;
       }
@@ -579,7 +637,7 @@ export default function CreditsPage() {
         // hand-rolled "₹{n}" string. pack.price came from play.formattedPrice.
         const displayPrice = pack.price;
         toast.success(`${displayPrice} purchase successful! +${purchasedAmount} credits added`);
-        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${displayPrice} purchase complete`, creditsAdded: purchasedAmount });
+        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${displayPrice} purchase complete`, creditsAdded: purchasedAmount, topupCreditsAdded: purchasedAmount });
       } else if (verified.pending || verified.pendingVerification) {
         toast.info('Payment received. Credits will appear shortly.');
       } else {
@@ -683,6 +741,9 @@ export default function CreditsPage() {
         title={purchaseCelebration?.title ?? ''}
         subtitle={purchaseCelebration?.subtitle ?? ''}
         creditsAdded={purchaseCelebration?.creditsAdded}
+        monthlyCreditsAdded={purchaseCelebration?.monthlyCreditsAdded}
+        dailyCreditsAdded={purchaseCelebration?.dailyCreditsAdded}
+        topupCreditsAdded={purchaseCelebration?.topupCreditsAdded}
       />
       <ConfirmDialog
         open={cashConfirmOpen}
