@@ -128,7 +128,12 @@ export function detectFVG(candles: SmcCandle[], adv: SmcAdvanced): FVGZone[] {
                 : 1;
   const minPct = (adv.fvgMinSizePct / 100) * sensMul;
   const lastTime = candles[candles.length - 1]?.time ?? 0;
-  for (let i = 2; i < candles.length; i++) {
+
+  // Creation pass: only CLOSED candles may produce new FVGs. The forming
+  // (last) candle is excluded so gaps never appear/disappear intra-tick.
+  // The live bar is still used below for mitigation and fill-percent updates.
+  const createEnd = Math.max(0, candles.length - 1);
+  for (let i = 2; i < createEnd; i++) {
     const a = candles[i - 2], c = candles[i];
     const mid = (a.high + a.low) / 2;
     if (c.low > a.high) {
@@ -139,9 +144,9 @@ export function detectFVG(candles: SmcCandle[], adv: SmcAdvanced): FVGZone[] {
       if (size >= minPct) out.push(makeFVG('bear', i - 2, candles, c.high, a.low, lastTime));
     }
   }
-  // Mitigation + optional fill tracking.
-  // Standard SMC mitigation uses the candle WICK, not the body — the moment
-  // any part of the candle enters the gap the imbalance is considered filled.
+  // Mitigation + optional fill tracking runs over ALL candles including the
+  // live bar — an existing imbalance may legitimately be touched intra-tick.
+  // Standard SMC mitigation uses the candle WICK, not the body.
   const trackFill = adv.fvgFillTracking !== false;
   for (const z of out) {
     const height = Math.max(1e-9, z.priceTop - z.priceBottom);
