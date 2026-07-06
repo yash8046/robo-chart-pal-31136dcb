@@ -481,6 +481,24 @@ export default function LandingPage() {
                 <li><a href="/privacy" className="hover:text-primary">Privacy Policy</a></li>
                 <li><a href="/terms" className="hover:text-primary">Terms of Service</a></li>
                 <li><a href="/disclaimer" className="hover:text-primary">Disclaimer</a></li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const w = window as any;
+                      if (w.googlefc?.showConsentTool) {
+                        w.googlefc.showConsentTool();
+                      } else if (w.__tcfapi) {
+                        w.__tcfapi('showConsentTool', 2, () => {});
+                      } else if (w.__cmpapi) {
+                        w.__cmpapi('showConsentTool', 2, () => {});
+                      }
+                    }}
+                    className="hover:text-primary text-left"
+                  >
+                    Manage cookie preferences
+                  </button>
+                </li>
               </ul>
             </div>
           </div>
