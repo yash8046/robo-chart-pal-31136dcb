@@ -318,7 +318,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
             </SubGroup>
 
             <SubGroup label="Equal Highs / Lows" help={EXPLAIN.equal}>
-              <SwitchRow label="Enable equal highs (EQH)" checked={a.eqhEnabled ?? false} onChange={v => { updateAdv({ eqhEnabled: v }); updateToggle('equalHL', v || (a.eqlEnabled ?? false)); }} />
+              <SwitchRow label="Enable equal highs (EQH)" checked={a.eqhEnabled ?? false} onChange={v => updateBoth({ eqhEnabled: v }, { equalHL: v || (a.eqlEnabled ?? false) }, { enable: true })} />
               {(a.eqhEnabled ?? false) && a.showAdvanced && (
                 <>
                   <Slider label="EQH min distance" suffix="%" min={0.01} max={0.2} step={0.01}
