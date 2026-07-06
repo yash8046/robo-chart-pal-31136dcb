@@ -16,6 +16,8 @@ import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
+import { useChartPatterns } from '@/hooks/useChartPatterns';
+import { PolylinePrimitive } from '@/lib/chartPrimitives/polylinePrimitive';
 import BottomToolDock from '@/components/BottomToolDock';
 import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
 import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
