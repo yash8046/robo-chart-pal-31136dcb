@@ -433,6 +433,7 @@ export default function TradingChart({
             const transformed = transformCandles(arr as any, chartType);
             seriesApi.setData(transformed as any);
           }
+          setLiveTickVersion(v => v + 1);
         } catch { /* chart disposed mid-tick */ }
       } catch (err) {
         console.warn('[MarketData] live refresh failed', err);
