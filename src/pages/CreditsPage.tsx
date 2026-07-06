@@ -110,19 +110,30 @@ function PurchaseCelebrationPopup({
   title,
   subtitle,
   creditsAdded,
+  monthlyCreditsAdded,
+  dailyCreditsAdded,
+  topupCreditsAdded,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle: string;
   creditsAdded?: number;
+  monthlyCreditsAdded?: number;
+  dailyCreditsAdded?: number;
+  topupCreditsAdded?: number;
 }) {
+  const monthly = Math.max(0, monthlyCreditsAdded ?? 0);
+  const daily = Math.max(0, dailyCreditsAdded ?? 0);
+  const topup = Math.max(0, topupCreditsAdded ?? 0);
+  const hasBreakdown = monthly + daily + topup > 0;
+  const totalFallback = Math.max(0, creditsAdded ?? 0);
   return (
     <GlassPopup
       open={open}
       onClose={onClose}
       centered
-      maxWidth={330}
+      maxWidth={340}
       showClose={false}
       closeOnBackdrop
       swipeToClose={false}
@@ -137,13 +148,42 @@ function PurchaseCelebrationPopup({
         <p className="text-[10px] font-black uppercase tracking-widest text-gain">Payment Successful</p>
         <h2 className="mt-1 text-xl font-black text-foreground">{title}</h2>
         <p className="mt-1 text-xs font-medium text-muted-foreground">{subtitle}</p>
-        {typeof creditsAdded === 'number' && creditsAdded > 0 && (
+
+        {hasBreakdown ? (
+          <div className="mx-auto mt-4 space-y-2">
+            {monthly > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5" style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
+                <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <Zap className="h-4 w-4 text-primary" /> Monthly Credits
+                </span>
+                <span className="font-mono text-base font-black text-foreground">+{monthly}</span>
+              </div>
+            )}
+            {daily > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5" style={{ background: 'hsl(var(--gain) / 0.10)', borderColor: 'hsl(var(--gain) / 0.22)' }}>
+                <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <Sparkles className="h-4 w-4 text-gain" /> Daily Credits
+                </span>
+                <span className="font-mono text-base font-black text-foreground">+{daily}/day</span>
+              </div>
+            )}
+            {topup > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5" style={{ background: 'hsl(var(--warning) / 0.10)', borderColor: 'hsl(var(--warning) / 0.22)' }}>
+                <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <Zap className="h-4 w-4 text-warning" /> Top-up Credits
+                </span>
+                <span className="font-mono text-base font-black text-foreground">+{topup}</span>
+              </div>
+            )}
+          </div>
+        ) : totalFallback > 0 ? (
           <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-2xl border px-4 py-2" style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
             <Zap className="h-4 w-4 text-primary" />
-            <span className="font-mono text-lg font-black text-foreground">+{creditsAdded}</span>
+            <span className="font-mono text-lg font-black text-foreground">+{totalFallback}</span>
             <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Credits</span>
           </div>
-        )}
+        ) : null}
+
         <button
           onClick={onClose}
           className="mt-5 min-h-11 w-full rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98]"
