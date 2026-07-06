@@ -371,11 +371,11 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
           <Section id="ob" icon={<Box className="w-4 h-4" />} title="Order Blocks" subtitle="Institutional footprint zones" openSection={openSection} setOpenSection={setOpenSection}>
             <SwitchRow label="Enable Order Blocks" help={EXPLAIN.ob}
               checked={(a.obEnabled ?? false) || settings.toggles.obBull || settings.toggles.obBear}
-              onChange={v => { updateAdv({ obEnabled: v }); updateToggle('obBull', v && (a.obShowBull ?? true)); updateToggle('obBear', v && (a.obShowBear ?? true)); }} />
+              onChange={v => updateBoth({ obEnabled: v }, { obBull: v && (a.obShowBull ?? true), obBear: v && (a.obShowBear ?? true) }, { enable: true })} />
             {((a.obEnabled ?? false) || settings.toggles.obBull || settings.toggles.obBear) && (
               <>
-                <SwitchRow label="Bullish Order Blocks" checked={settings.toggles.obBull} onChange={v => { updateAdv({ obShowBull: v }); updateToggle('obBull', v); }} />
-                <SwitchRow label="Bearish Order Blocks" checked={settings.toggles.obBear} onChange={v => { updateAdv({ obShowBear: v }); updateToggle('obBear', v); }} />
+                <SwitchRow label="Bullish Order Blocks" checked={settings.toggles.obBull} onChange={v => updateBoth({ obShowBull: v }, { obBull: v }, { enable: true })} />
+                <SwitchRow label="Bearish Order Blocks" checked={settings.toggles.obBear} onChange={v => updateBoth({ obShowBear: v }, { obBear: v }, { enable: true })} />
                 {a.showAdvanced && (
                   <>
                     <Segmented label="Minimum strength"
