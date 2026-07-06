@@ -538,18 +538,44 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                 if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) {
                     pendingPurchaseCall.reject("Purchase not completed. State: " + p.getPurchaseState());
                     pendingPurchaseCall = null;
+                    pendingProductType = null;
+                    pendingQuantity = 1;
                     return;
                 }
 
-                // Auto-acknowledge subscriptions only. Consumable credit packs are consumed after backend verification.
+                // Subscriptions & non-consumables MUST be acknowledged within 3 days
+                // or Google auto-refunds. Consumable credit packs are consumed
+                // (which auto-acks) after backend verification, so no ack here.
                 boolean isSubscription = BillingClient.ProductType.SUBS.equals(pendingProductType);
                 if (isSubscription && !p.isAcknowledged()) {
+                    final PluginCall callRef = pendingPurchaseCall;
+                    final Purchase purchaseRef = p;
+                    // Clear plugin-scoped state now so overlapping purchase flows
+                    // can proceed while ack completes in the background.
+                    pendingPurchaseCall = null;
+                    pendingProductType = null;
+                    pendingQuantity = 1;
+
                     AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
-                            .setPurchaseToken(p.getPurchaseToken())
+                            .setPurchaseToken(purchaseRef.getPurchaseToken())
                             .build();
                     billingClient.acknowledgePurchase(ackParams, ack -> {
                         logBillingResult("Purchase acknowledged", ack);
+                        try {
+                            JSObject ret = purchaseToJson(purchaseRef);
+                            // Signal to JS whether the client-side ack succeeded.
+                            // The backend also acks (belt-and-suspenders); on
+                            // failure here the recovery loop will re-ack on
+                            // next app open via getActiveSubscriptions().
+                            boolean ackOk = ack.getResponseCode() == BillingClient.BillingResponseCode.OK;
+                            ret.put("isAcknowledged", ackOk || purchaseRef.isAcknowledged());
+                            ret.put("ackResponseCode", ack.getResponseCode());
+                            callRef.resolve(ret);
+                        } catch (Exception e) {
+                            callRef.reject("Purchase parse error after ack", e);
+                        }
                     });
+                    return;
                 }
 
                 pendingPurchaseCall.resolve(purchaseToJson(p));
