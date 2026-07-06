@@ -911,7 +911,8 @@ export function detectPatternHits(candles: Candle[], opts: DetectOptions = {}): 
   return applyPreset(resolved, opts.preset ?? 'balanced', opts.maxVisible);
 }
 
-// Backward-compatible marker output.
+// Backward-compatible marker output. Labels use full human-readable names
+// (e.g. "Bullish Engulfing", never internal codes like "BEng").
 export function detectCandlestickPatterns(candles: Candle[]): SeriesMarker<Time>[] {
   const hits = detectPatternHits(candles, { preset: 'balanced' });
   return hits.map(h => {
@@ -920,7 +921,7 @@ export function detectCandlestickPatterns(candles: Candle[]): SeriesMarker<Time>
     const glyph = h.reliability === 'Very Strong' ? '★ '
                 : h.reliability === 'Strong' ? '● '
                 : '○ ';
-    const text = `${glyph}${h.code} ${h.relevance}`;
+    const text = `${glyph}${h.name}`;
     return {
       time: (candles[h.anchor].time) as Time,
       position: bullish ? 'belowBar' : bearish ? 'aboveBar' : 'aboveBar',
@@ -930,3 +931,4 @@ export function detectCandlestickPatterns(candles: Candle[]): SeriesMarker<Time>
     };
   });
 }
+
