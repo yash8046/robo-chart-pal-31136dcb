@@ -52,8 +52,11 @@ export function useSmcAnalysis({ enabled, candles, symbol, timeframe, toggles, a
       lastKey.current = '';
       return;
     }
-    const last = candles[candles.length - 1]?.time ?? 0;
-    const key = `${scope}|${candles.length}|${last}|${cfgHash}`;
+    const lc = candles[candles.length - 1];
+    // Include mutable OHLC of the live bar so wick-confirmation, live
+    // sweep wicks, and live FVG mitigation re-run when the forming candle
+    // changes. Length + last time alone would miss intra-bar updates.
+    const key = `${scope}|${candles.length}|${lc?.time ?? 0}|${lc?.high ?? 0}|${lc?.low ?? 0}|${lc?.close ?? 0}|${cfgHash}`;
     if (key === lastKey.current) return;
     lastKey.current = key;
 
