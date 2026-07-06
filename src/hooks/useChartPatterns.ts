@@ -30,7 +30,7 @@ const cancelIdle: (h: number) => void =
     ? (h) => (globalThis as any).cancelIdleCallback(h)
     : (h) => clearTimeout(h as unknown as ReturnType<typeof setTimeout>);
 
-export function useChartPatterns({ candles, enabled, symbol, timeframe, opts, throttleMs = 400 }: UseChartPatternsInput): ChartPattern[] {
+export function useChartPatterns({ candles, enabled, symbol, timeframe, candleVersion, opts, throttleMs = 400 }: UseChartPatternsInput): ChartPattern[] {
   const [patterns, setPatterns] = useState<ChartPattern[]>([]);
   const lastKeyRef = useRef<string>('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
