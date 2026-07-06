@@ -569,13 +569,32 @@ export async function processPurchaseFailSafe(purchase: PurchaseResult, productT
     purchaseLog('consume_skipped_grant_unconfirmed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified: finalVerified });
   }
 
+  // 3. FINALIZE WRITEBACK — durable server-side proof that this token was
+  // finalized on-device (consumed for inapp, acknowledged for subs). Without
+  // this, google_play_purchases only reflects the pre-consume snapshot from
+  // Google's verify response.
+  const shouldFinalize = productType === 'subs' ? wasGranted : (wasGranted && consumed);
+  if (shouldFinalize) {
+    try {
+      await supabase.functions.invoke('finalize-google-play-purchase', {
+        body: {
+          purchaseToken: purchase.purchaseToken,
+          consumed: productType === 'inapp' ? consumed : false,
+          acknowledged: true,
+        },
+      });
+    } catch (err) {
+      purchaseLog('finalize_writeback_failed', { purchaseToken: purchase.purchaseToken, error: err instanceof Error ? err.message : String(err) });
+      // Non-fatal — recovery loop will retry the writeback next pass.
+    }
+  }
+
   purchaseLog('purchase_processed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified: finalVerified, consumed, wasGranted });
 
   // Only clear the recovery queue once the purchase is fully finalized:
   //   - subs: backend confirmed grant (server-side ack has already fired)
   //   - inapp: backend confirmed grant AND client-side consume succeeded
-  const finalized = productType === 'subs' ? wasGranted : (wasGranted && consumed);
-  if (finalized) {
+  if (shouldFinalize) {
     removePendingPurchase(purchase.purchaseToken);
   }
 

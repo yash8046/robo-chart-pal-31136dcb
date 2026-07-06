@@ -43,7 +43,12 @@ function decodePubSubBody(body: any) {
 
 function webhookAllowed(req: Request) {
   const expected = Deno.env.get("GOOGLE_PLAY_WEBHOOK_TOKEN");
-  if (!expected) return true;
+  // Fail closed: without a configured secret the webhook is rejected. Prevents
+  // an anonymous caller from injecting fake RTDN payloads during a misconfig.
+  if (!expected) {
+    console.error("payment webhook rejected: GOOGLE_PLAY_WEBHOOK_TOKEN not configured");
+    return false;
+  }
   return req.headers.get("x-google-play-webhook-token") === expected;
 }
 
