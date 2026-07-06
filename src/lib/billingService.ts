@@ -526,40 +526,60 @@ export async function retryVerification(purchase: PurchaseResult, productType: P
 }
 
 export async function processPurchaseFailSafe(purchase: PurchaseResult, productType: ProductType): Promise<{ verified: VerificationResult; consumed: boolean }> {
+  // Queue immediately so that any crash/network failure before we finish is
+  // recovered by startPurchaseRecovery() on the next app open. Google will
+  // auto-refund unacknowledged/unconsumed purchases after 3 days, so this
+  // localStorage queue is our safety net against the refund timeout.
   queuePendingPurchase(purchase, productType);
-  const verificationPromise = (async () => {
-    let verified = await verifyGooglePlayPurchase(purchase, productType).catch((error) => {
-      purchaseLog('verification_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, error: error instanceof Error ? error.message : String(error) });
-      return null;
-    });
 
-    const initialCreditsAdded = Number(verified?.creditsAdded ?? verified?.credits_added ?? 0);
-    const initialCredited = Boolean(verified?.success && (initialCreditsAdded > 0 || verified.fallbackCredited || verified.alreadyProcessed || verified.duplicate));
-
-    if (!initialCredited && (!verified || verified.success === false || verified.pending || verified.pendingVerification)) {
-      const retryResult = await retryVerification(purchase, productType);
-      verified = retryResult ?? verified;
-    }
-
-    return verified ?? { success: true, pending: true, pendingVerification: true } as VerificationResult;
-  })().catch((error) => {
+  // 1. VERIFY + GRANT (backend writes credits / subscription row).
+  let verified: VerificationResult | null = await verifyGooglePlayPurchase(purchase, productType).catch((error) => {
     purchaseLog('verification_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, error: error instanceof Error ? error.message : String(error) });
-    return { success: true, pending: true, pendingVerification: true } as VerificationResult;
+    return null;
   });
 
-  const consumptionPromise = productType === 'inapp'
-    ? consumePurchase(purchase.purchaseToken)
-    : Promise.resolve(true);
+  const initialCreditsAdded = Number(verified?.creditsAdded ?? verified?.credits_added ?? 0);
+  const initialCredited = Boolean(verified?.success && (initialCreditsAdded > 0 || verified.fallbackCredited || verified.alreadyProcessed || verified.duplicate));
 
-  const [verified, consumed] = await Promise.all([verificationPromise, consumptionPromise]);
-  purchaseLog('purchase_processed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified, consumed });
+  if (!initialCredited && (!verified || verified.success === false || verified.pending || verified.pendingVerification)) {
+    const retryResult = await retryVerification(purchase, productType);
+    verified = retryResult ?? verified;
+  }
 
-  const creditsAdded = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-  if (verified.success && (!verified.pending || creditsAdded > 0)) {
+  const finalVerified = verified ?? ({ success: true, pending: true, pendingVerification: true } as VerificationResult);
+  const creditsAdded = Number(finalVerified.creditsAdded ?? finalVerified.credits_added ?? 0);
+  const wasGranted = Boolean(finalVerified.success && (creditsAdded > 0 || finalVerified.fallbackCredited || finalVerified.alreadyProcessed || finalVerified.duplicate));
+
+  // 2. CONSUME (one-time products) ONLY after the backend granted the item.
+  // Spec: "After granting the item in the database, immediately call the
+  // Google Play Billing consumePurchase API." Consuming auto-acknowledges,
+  // moving Play Console from Pending → Charged/Completed and preventing
+  // the 3-day auto-refund. If we consumed BEFORE the grant confirmed and
+  // then the grant failed, we would have no way to recover the purchase.
+  let consumed = productType === 'subs'; // n/a for subs, treat as "no-op success"
+  if (productType === 'inapp' && wasGranted) {
+    consumed = await consumePurchase(purchase.purchaseToken);
+    if (!consumed) {
+      // Leave the token in the pending queue; recovery loop will retry consume.
+      purchaseLog('consume_deferred_to_recovery', { purchaseToken: purchase.purchaseToken, productId: purchase.productId });
+    }
+  } else if (productType === 'inapp') {
+    // Backend never confirmed the grant — do NOT consume. The purchase stays
+    // owned in Play and the recovery loop / RTDN will finish granting later.
+    purchaseLog('consume_skipped_grant_unconfirmed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified: finalVerified });
+  }
+
+  purchaseLog('purchase_processed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified: finalVerified, consumed, wasGranted });
+
+  // Only clear the recovery queue once the purchase is fully finalized:
+  //   - subs: backend confirmed grant (server-side ack has already fired)
+  //   - inapp: backend confirmed grant AND client-side consume succeeded
+  const finalized = productType === 'subs' ? wasGranted : (wasGranted && consumed);
+  if (finalized) {
     removePendingPurchase(purchase.purchaseToken);
   }
 
-  return { verified, consumed };
+  return { verified: finalVerified, consumed };
 }
 
 export async function recoverPendingPurchases(): Promise<boolean> {
