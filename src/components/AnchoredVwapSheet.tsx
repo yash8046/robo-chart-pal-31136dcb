@@ -225,9 +225,6 @@ export default function AnchoredVwapSheet({
             <Switch checked={settings.showAnchorLabels} onCheckedChange={(v) => onSettingsChange({ showAnchorLabels: v })} />
           </SettingRow>
 
-          <SettingRow title="Auto-remove session anchors on new session" sub="Yesterday's session anchor clears when a new day begins.">
-            <Switch checked={settings.autoRemoveSessionOnNewSession} onCheckedChange={(v) => onSettingsChange({ autoRemoveSessionOnNewSession: v })} />
-          </SettingRow>
         </div>
       )}
 
