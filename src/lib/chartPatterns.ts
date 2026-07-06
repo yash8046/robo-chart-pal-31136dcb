@@ -227,20 +227,22 @@ function brokeAbove(ctx: DetectCtx, level: number, fromIdx: number): { idx: numb
   return null;
 }
 
-function makePattern(kind: CpKind, args: Partial<ChartPattern> & Pick<ChartPattern, 'anchors' | 'segments' | 'quality' | 'invalidation' | 'target' | 'breakoutConfirmed' | 'completion'>): ChartPattern {
+function makePattern(kind: CpKind, args: Partial<ChartPattern> & Pick<ChartPattern, 'anchors' | 'segments' | 'quality' | 'invalidation' | 'target' | 'breakoutConfirmed' | 'completion'> & { biasOverride?: CpBias }): ChartPattern {
   const m = META[kind];
-  const trendCtx = 1; // caller may inject; kept for future expansion
-  const conf = clamp(
-    args.quality * 0.55 + args.completion * 0.30 + trendCtx * 15,
-    0, 100,
-  );
+  // Confidence is a weighted blend of geometric fit and pattern completion.
+  // No hidden constant is added — every point on the 0..100 scale must be
+  // earned by measurable geometry. Historical trend context is intentionally
+  // not folded in here: it belongs to a separate, testable factor that the
+  // engine currently does not compute honestly.
+  const conf = clamp(args.quality * 0.65 + args.completion * 0.35, 0, 100);
   const last = args.anchors[args.anchors.length - 1];
+  const bias = args.biasOverride ?? m.bias;
   return {
     id: `${kind}_${args.anchors[0]?.index ?? 0}_${last?.index ?? 0}`,
     kind,
     name: m.name,
     category: m.category,
-    bias: m.bias,
+    bias,
     confidence: Math.round(conf),
     quality: Math.round(args.quality),
     completion: Math.round(args.completion),
