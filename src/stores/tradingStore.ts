@@ -825,16 +825,18 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const fallback = !!options?.allowMarketFallback;
     // Resolve session from the asset's yahoo suffix, not the UI region.
     const session = getMarketSession(yahooSymbol, yahooSymbol ? undefined : get().marketRegion);
-    // Market fallback should ONLY trigger near session close (via expires_at),
-    // NOT after an arbitrary 10-minute timeout. Previously, DAY + fallback orders
-    // were market-filled 10 min after placement even with the market wide open,
-    // causing fills far above the user's limit. When fallback is on, leave
-    // timeout_at NULL so expires_at (session close) is the only fallback trigger.
+    // Market fallback only triggers ~10 minutes before this asset's session
+    // closes (e.g. 3:20 PM IST for NSE, 3:50 PM ET for US markets). The
+    // session close is derived from getMarketSession — never hardcoded — so
+    // it stays correct for the user's locale/DST. Before that window, the
+    // order behaves as a pure limit order.
+    const FALLBACK_LEAD_MS = 10 * 60_000;
+    const fallbackTriggerAt = fallback && session.nextClose
+      ? new Date(session.nextClose - FALLBACK_LEAD_MS).toISOString()
+      : null;
     const timeoutAt = options?.timeoutAtOverride !== undefined
       ? options.timeoutAtOverride
-      : (fallback
-          ? null
-          : new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString());
+      : fallbackTriggerAt;
     const expiresAt = options?.expiresAtOverride !== undefined
       ? options.expiresAtOverride
       : (tif === 'DAY' ? new Date(session.nextClose).toISOString() : null);
