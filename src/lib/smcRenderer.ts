@@ -75,13 +75,20 @@ export function syncSmc(
   store: SmcRenderStore,
 ) {
   const alpha = transparencyAlphas(advanced.overlayTransparency);
-  const simplified = advanced.simplifiedRendering === true;
-  const reduced    = advanced.reduceDensity === true;
+  // perfMode='battery' AND batterySaver both force reduced-density behaviour.
+  const battery = advanced.perfMode === 'battery' || advanced.batterySaver === true;
+  const simplified = advanced.simplifiedRendering === true || battery;
+  const reduced    = advanced.reduceDensity === true || battery;
 
-  // Effective labels flag: visualShowLabels wins over the legacy showLabels,
-  // and simplifiedRendering forces labels off.
   const labelsMaster = (advanced.visualShowLabels ?? advanced.showLabels ?? true) && !simplified;
   const compactLabels = advanced.visualCompactLabels ?? advanced.compactMode ?? false;
+
+  // Per-box visual scalars.
+  const labelPx = labelSizePx(advanced.visualLabelSize);
+  const labelAlpha = Math.max(0.3, Math.min(1, (advanced.visualLabelOpacity ?? 90) / 100));
+  const strokeWidth = advanced.zoneWidth === 'narrow' ? 1
+                    : advanced.zoneWidth === 'wide'   ? 2.5
+                    : 1.5;
 
   // ─── Zones (FVG + OB) ──────────────────────────────────────────────────
   if (!store.primitive) {
@@ -107,6 +114,9 @@ export function syncSmc(
       fill, stroke,
       dashed: mut || partial,
       label: zoneLabelsOn ? (partial ? `FVG ${Math.round((z.fillPct ?? 0) * 100)}%` : 'FVG') : undefined,
+      strokeWidth,
+      labelSizePx: labelPx,
+      labelAlpha,
     });
   }
   for (const z of result.ob) {
@@ -128,6 +138,9 @@ export function syncSmc(
       fill, stroke,
       dashed: z.mitigated && !isBreaker,
       label: zoneLabelsOn ? (isBreaker ? 'Breaker' : 'OB') : undefined,
+      strokeWidth,
+      labelSizePx: labelPx,
+      labelAlpha,
     });
   }
   store.primitive.setBoxes(boxes);
