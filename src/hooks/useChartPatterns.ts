@@ -44,8 +44,15 @@ export function useChartPatterns({ candles, enabled, symbol, timeframe, candleVe
     }
     if (candles.length < 30) return;
 
-    const lc = candles[candles.length - 1];
-    const key = `${symbol}|${timeframe}|${candles.length}|${lc.time}|${lc.high.toFixed(4)}|${lc.low.toFixed(4)}|${lc.close.toFixed(4)}`;
+    // Detector discards the live bar (anti-repaint), so the cache key must
+    // depend ONLY on the closed-bar surface — otherwise every intra-bar tick
+    // invalidates a cache whose input didn't actually change. Use bar count
+    // plus the last-CLOSED bar's timestamp/close. Live-bar tick storms are
+    // absorbed here without wasted CPU.
+    const closedIdx = candles.length - 2;
+    if (closedIdx < 0) return;
+    const cb = candles[closedIdx];
+    const key = `${symbol}|${timeframe}|${candles.length}|${cb.time}|${cb.close.toFixed(4)}`;
     if (key === lastKeyRef.current) return;
     lastKeyRef.current = key;
 
