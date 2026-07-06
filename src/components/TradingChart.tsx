@@ -307,39 +307,48 @@ export default function TradingChart({
     throttleMs: 400,
   });
   useEffect(() => {
-    if (!seriesApi) return;
-    // Detach any existing primitive first (series may have swapped).
-    if (chartPatternPrimitiveRef.current) {
-      try { seriesApi.detachPrimitive?.(chartPatternPrimitiveRef.current); } catch {}
+    if (!seriesApi) {
       chartPatternPrimitiveRef.current = null;
+      return;
     }
-    if (!showPatterns || chartPatterns.length === 0 || isScalarChartType(chartType)) return;
-    const prim = new PolylinePrimitive();
-    try {
-      seriesApi.attachPrimitive(prim);
-      chartPatternPrimitiveRef.current = prim;
-      const drawings = chartPatterns.map(p => {
-        const bull = p.bias === 'bullish';
-        const color = bull ? 'hsl(142 71% 45%)' : 'hsl(0 72% 55%)';
-        const muted = bull ? 'hsl(142 40% 45% / 0.55)' : 'hsl(0 45% 55% / 0.55)';
-        const last = p.anchors[p.anchors.length - 1];
-        const labelBits = [p.name, `${p.confidence}%`];
-        if (p.breakoutConfirmed) labelBits.push('✓ break');
-        return {
-          id: p.id,
-          segments: p.segments,
-          label: labelBits.join(' · '),
-          labelAt: last ? { time: last.time, price: last.price } : undefined,
-          color,
-          mutedColor: muted,
-          labelBg: isDarkTheme ? 'rgba(10,10,10,0.82)' : 'rgba(255,255,255,0.92)',
-          labelFg: isDarkTheme ? '#fff' : '#111',
-        };
-      });
-      prim.setDrawings(drawings);
-    } catch (err) {
-      console.warn('[ChartPatterns] render error', err);
+    // Lazily attach a single primitive; reuse across updates via setDrawings so
+    // we don't churn attach/detach on every re-scan or theme toggle.
+    if (!chartPatternPrimitiveRef.current) {
+      try {
+        const prim = new PolylinePrimitive();
+        seriesApi.attachPrimitive(prim);
+        chartPatternPrimitiveRef.current = prim;
+      } catch (err) {
+        console.warn('[ChartPatterns] attach error', err);
+        return;
+      }
     }
+    const prim = chartPatternPrimitiveRef.current;
+    if (!prim) return;
+    const active = showPatterns && !isScalarChartType(chartType) && chartPatterns.length > 0;
+    if (!active) {
+      prim.setDrawings([]);
+      return;
+    }
+    const drawings = chartPatterns.map(p => {
+      const bull = p.bias === 'bullish';
+      const color = bull ? 'hsl(142 71% 45%)' : 'hsl(0 72% 55%)';
+      const muted = bull ? 'hsl(142 40% 45% / 0.55)' : 'hsl(0 45% 55% / 0.55)';
+      const last = p.anchors[p.anchors.length - 1];
+      const labelBits = [p.name, `${p.confidence}%`];
+      if (p.breakoutConfirmed) labelBits.push('✓ break');
+      return {
+        id: p.id,
+        segments: p.segments,
+        label: labelBits.join(' · '),
+        labelAt: last ? { time: last.time, price: last.price } : undefined,
+        color,
+        mutedColor: muted,
+        labelBg: isDarkTheme ? 'rgba(10,10,10,0.82)' : 'rgba(255,255,255,0.92)',
+        labelFg: isDarkTheme ? '#fff' : '#111',
+      };
+    });
+    prim.setDrawings(drawings);
   }, [chartPatterns, showPatterns, seriesApi, chartType, isDarkTheme]);
   useEffect(() => () => {
     if (chartPatternPrimitiveRef.current && seriesApi) {

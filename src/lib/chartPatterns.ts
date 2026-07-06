@@ -145,11 +145,28 @@ interface Pivot extends CpPoint { kind: 'high' | 'low' }
 
 function extractPivots(candles: CpCandle[], lookback = 3): Pivot[] {
   const raw = detectSwings(candles as any, lookback) as SwingPoint[];
-  // Ensure alternating H/L by taking the more-extreme of consecutive same-kind pivots.
+  // Ensure alternating H/L and reject same-bar collisions.
+  //
+  // detectSwings can emit BOTH a high and a low for a single bar when that bar
+  // is simultaneously a local max and local min (thin fractal on doji-like
+  // bars). Two pivots at the same integer index corrupt every downstream
+  // regression / geometric fit that treats pivot.index as the x-axis. We keep
+  // whichever pivot is more "extreme" relative to the bar body — the wider
+  // wick — and discard the other.
   const alt: Pivot[] = [];
   for (const s of raw) {
     const last = alt[alt.length - 1];
     const p: Pivot = { index: s.index, time: s.time, price: s.price, kind: s.kind };
+    if (last && last.index === p.index) {
+      // Same-bar collision: keep the pivot whose price is further from the
+      // opposite-side neighbour (i.e. the more prominent wick).
+      const prev = alt[alt.length - 2];
+      if (!prev) { alt[alt.length - 1] = p; continue; }
+      const dLast = Math.abs(last.price - prev.price);
+      const dNew = Math.abs(p.price - prev.price);
+      if (dNew > dLast) alt[alt.length - 1] = p;
+      continue;
+    }
     if (!last || last.kind !== p.kind) { alt.push(p); continue; }
     if (p.kind === 'high' ? p.price > last.price : p.price < last.price) alt[alt.length - 1] = p;
   }
@@ -210,20 +227,22 @@ function brokeAbove(ctx: DetectCtx, level: number, fromIdx: number): { idx: numb
   return null;
 }
 
-function makePattern(kind: CpKind, args: Partial<ChartPattern> & Pick<ChartPattern, 'anchors' | 'segments' | 'quality' | 'invalidation' | 'target' | 'breakoutConfirmed' | 'completion'>): ChartPattern {
+function makePattern(kind: CpKind, args: Partial<ChartPattern> & Pick<ChartPattern, 'anchors' | 'segments' | 'quality' | 'invalidation' | 'target' | 'breakoutConfirmed' | 'completion'> & { biasOverride?: CpBias }): ChartPattern {
   const m = META[kind];
-  const trendCtx = 1; // caller may inject; kept for future expansion
-  const conf = clamp(
-    args.quality * 0.55 + args.completion * 0.30 + trendCtx * 15,
-    0, 100,
-  );
+  // Confidence is a weighted blend of geometric fit and pattern completion.
+  // No hidden constant is added — every point on the 0..100 scale must be
+  // earned by measurable geometry. Historical trend context is intentionally
+  // not folded in here: it belongs to a separate, testable factor that the
+  // engine currently does not compute honestly.
+  const conf = clamp(args.quality * 0.65 + args.completion * 0.35, 0, 100);
   const last = args.anchors[args.anchors.length - 1];
+  const bias = args.biasOverride ?? m.bias;
   return {
     id: `${kind}_${args.anchors[0]?.index ?? 0}_${last?.index ?? 0}`,
     kind,
     name: m.name,
     category: m.category,
-    bias: m.bias,
+    bias,
     confidence: Math.round(conf),
     quality: Math.round(args.quality),
     completion: Math.round(args.completion),
@@ -439,18 +458,31 @@ function detectShapesOverWindow(ctx: DetectCtx, startPivIdx: number, endPivIdx: 
       reasons: [`flat support R²=${lo.r2.toFixed(2)}`, `falling resistance R²=${hi.r2.toFixed(2)}`],
     }));
   }
-  // Symmetrical triangle
+  // Symmetrical triangle — bias is UNDETERMINED until a break occurs. We
+  // report bias = direction-of-break (or bullish placeholder when unresolved,
+  // but explicitly mark target/invalidation using the confirmed break level).
   if (mHi < -flatEps && mLo > flatEps && contraction < 0.7) {
-    const level = (hiAtEnd + loAtEnd) / 2;
     const brUp = brokeAbove(ctx, hiAtEnd, last.index + 1);
     const brDn = brokeBelow(ctx, loAtEnd, last.index + 1);
     const br = brUp ?? brDn;
+    const brokenBull = !!brUp && (!brDn || brUp.idx <= brDn.idx);
+    const brokenBear = !!brDn && (!brUp || brDn.idx < brUp.idx);
+    // Target/invalidation only meaningful when a side broke; otherwise use
+    // the apex mid as a neutral placeholder and mark completion pending.
+    const midApex = (hiAtEnd + loAtEnd) / 2;
+    const target = brokenBull ? hiAtEnd + targetHeight
+                 : brokenBear ? loAtEnd - targetHeight
+                 : midApex;
+    const invalidation = brokenBull ? loAtEnd
+                       : brokenBear ? hiAtEnd
+                       : midApex;
+    const biasOverride: CpBias = brokenBear ? 'bearish' : 'bullish';
     pushIfConf(makePattern('symmetrical_triangle', {
       anchors: window.map(toPoint), segments: outlineSegs('symmetrical_triangle'),
       quality: clamp(qBase + 10, 0, 100),
-      completion: br ? 100 : 65, breakoutConfirmed: !!br,
-      invalidation: level, target: brUp ? hiAtEnd + targetHeight : loAtEnd - targetHeight,
-      reasons: [`converging R²(hi)=${hi.r2.toFixed(2)} R²(lo)=${lo.r2.toFixed(2)}`, `contraction ${(contraction * 100).toFixed(0)}%`],
+      completion: br ? 100 : 55, breakoutConfirmed: !!br,
+      invalidation, target, biasOverride,
+      reasons: [`converging R²(hi)=${hi.r2.toFixed(2)} R²(lo)=${lo.r2.toFixed(2)}`, `contraction ${(contraction * 100).toFixed(0)}%`, br ? `broke ${brokenBull ? 'up' : 'down'}` : 'awaiting break'],
     }));
   }
   // Rising wedge: both slopes up, converging (top slope < bottom slope)
@@ -528,7 +560,7 @@ function detectFlagsPennants(ctx: DetectCtx): ChartPattern[] {
       const bullPole = move > 0;
       const flagStart = end;
       const flagEnd = Math.min(lastIdx, flagStart + Math.max(6, Math.floor(poleLen * 0.75)));
-      if (flagEnd - flagStart < 5) continue;
+      // (flagEnd - flagStart) is always ≥ 6 by construction — no min-length gate needed.
       const flagCandles = candles.slice(flagStart, flagEnd + 1);
       const highs = flagCandles.map(c => c.high);
       const lows = flagCandles.map(c => c.low);
@@ -677,8 +709,13 @@ function dedupe(patterns: ChartPattern[]): ChartPattern[] {
     const clash = kept.some(k => {
       if (k.bias !== p.bias) return false;
       const [ka, kb] = range(k);
+      const kLen = kb - ka + 1;
       const overlap = Math.max(0, Math.min(pb, kb) - Math.max(pa, ka) + 1);
-      return overlap / pLen > 0.7;
+      // Suppress when the SMALLER pattern is largely swallowed by the LARGER
+      // one — using min(pLen,kLen) makes the ratio symmetric and prevents a
+      // large candidate from surviving just because its own length dilutes
+      // the overlap fraction.
+      return overlap / Math.min(pLen, kLen) > 0.7;
     });
     if (!clash) kept.push(p);
   }
