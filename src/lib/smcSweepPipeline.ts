@@ -73,6 +73,23 @@ export function detectStrictSweeps(candles: SmcCandle[], adv: SmcAdvanced): Swee
   const buffer   = SENS_BUFFER[sens];
   const maxAge   = SENS_MAX_AGE[sens];
 
+  // Setting-driven filters (all previously ignored).
+  //   sweepRejection    → require dominant reversal wick (else scoring alone decides).
+  //   sweepMinSizePct   → wickBeyond / price must exceed this (percent).
+  //   sweepMultiCandle  → next candle must close in the reversal direction.
+  //   sweepVolume       → sweep candle volume must exceed 20-bar SMA.
+  const wickReq       = adv.sweepRejection !== false;
+  const minBeyondPct  = Math.max(0, adv.sweepMinSizePct ?? 0) / 100;
+  const multiConfirm  = adv.sweepMultiCandle === true;
+  const volReq        = adv.sweepVolume === true;
+
+  // Precompute rolling volume SMA if volume gating is on.
+  let volAvg: number[] = [];
+  if (volReq) {
+    const vols = candles.map(c => c.volume ?? 0);
+    volAvg = sma(vols, 20);
+  }
+
   const swings = detectStrictSwings(candles, lookback);
   const highs = swings.filter(s => s.kind === 'high');
   const lows  = swings.filter(s => s.kind === 'low');
@@ -83,6 +100,8 @@ export function detectStrictSweeps(candles: SmcCandle[], adv: SmcAdvanced): Swee
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
     const range = c.high - c.low; if (range <= 0) continue;
+    const volumeOk = !volReq || (volAvg[i] > 0 && (c.volume ?? 0) > volAvg[i]);
+    if (!volumeOk) continue;
 
     // bear sweep (took out a swing high)
     for (const sh of highs) {
@@ -92,9 +111,16 @@ export function detectStrictSweeps(candles: SmcCandle[], adv: SmcAdvanced): Swee
       const thresh = sh.price * (1 + buffer);
       if (c.high <= thresh) continue;
       if (c.close >= sh.price) continue;
-      const bodyTop = Math.max(c.open, c.close);
-      const upperWick = c.high - bodyTop;
-      if (upperWick < 0.40 * range) continue;
+      if (minBeyondPct > 0 && (c.high - sh.price) / sh.price < minBeyondPct) continue;
+      if (wickReq) {
+        const bodyTop = Math.max(c.open, c.close);
+        const upperWick = c.high - bodyTop;
+        if (upperWick < 0.40 * range) continue;
+      }
+      if (multiConfirm) {
+        const nxt = candles[i + 1];
+        if (!nxt || nxt.close >= sh.price) continue;
+      }
       out.push({ id: `sw-h-${i}-${sh.index}`, kind: 'high', time: c.time, price: c.high });
       usedHigh.add(sh.index);
       break;
@@ -107,9 +133,16 @@ export function detectStrictSweeps(candles: SmcCandle[], adv: SmcAdvanced): Swee
       const thresh = sl.price * (1 - buffer);
       if (c.low >= thresh) continue;
       if (c.close <= sl.price) continue;
-      const bodyBot = Math.min(c.open, c.close);
-      const lowerWick = bodyBot - c.low;
-      if (lowerWick < 0.40 * range) continue;
+      if (minBeyondPct > 0 && (sl.price - c.low) / sl.price < minBeyondPct) continue;
+      if (wickReq) {
+        const bodyBot = Math.min(c.open, c.close);
+        const lowerWick = bodyBot - c.low;
+        if (lowerWick < 0.40 * range) continue;
+      }
+      if (multiConfirm) {
+        const nxt = candles[i + 1];
+        if (!nxt || nxt.close <= sl.price) continue;
+      }
       out.push({ id: `sw-l-${i}-${sl.index}`, kind: 'low', time: c.time, price: c.low });
       usedLow.add(sl.index);
       break;
