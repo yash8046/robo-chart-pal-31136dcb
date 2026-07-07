@@ -132,47 +132,72 @@ export default function Watchlist() {
 
   useEffect(() => {
     if (watchlist.length === 0) return;
+    let cancelled = false;
+    let inFlight = false;
+
+    const fetchOne = async (item: typeof watchlist[number]) => {
+      try {
+        const fetchSym = item.yahooSymbol || item.symbol;
+        const isYahoo = !!item.yahooSymbol && (item.yahooSymbol.includes('.') || item.yahooSymbol.startsWith('^'));
+        const data = await fetchYahooFinanceData(fetchSym, 'SD_1D', false, undefined, true, isYahoo);
+        if (cancelled) return;
+        const price = Number(data.regularMarketPrice);
+        const prev = selectReliablePrevClose(price, Number(data.previousClose), data.candles);
+        if (price && prev && prev > 0) {
+          if (!isSanePair(price, prev, MAX_SANE_FETCH_PCT)) {
+            updatePrice(item.symbol, price, price);
+            return;
+          }
+          updatePrice(item.symbol, price, prev);
+          try {
+            const raw = localStorage.getItem('watchlist_price_cache');
+            const cache = raw ? JSON.parse(raw) : {};
+            cache[item.symbol] = { price, prevClose: prev, date: istDateStr() };
+            localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
+          } catch {}
+        }
+      } catch {}
+    };
+
     const fetchAll = async () => {
-      const today = istDateStr();
-      for (let i = 0; i < watchlist.length; i += 5) {
-        const batch = watchlist.slice(i, i + 5);
-        await Promise.allSettled(
-          batch.map(async (item) => {
-            try {
-              // Use the resolved Yahoo symbol (e.g. HDFCBANK.NS) instead of the
-              // raw watchlist symbol — otherwise Yahoo can match a US ADR with
-              // a totally different prevClose, giving absurd ±% values.
-              const fetchSym = item.yahooSymbol || item.symbol;
-              const isYahoo = !!item.yahooSymbol && (item.yahooSymbol.includes('.') || item.yahooSymbol.startsWith('^'));
-              const data = await fetchYahooFinanceData(fetchSym, 'SD_1D', false, undefined, false, isYahoo);
-              const price = Number(data.regularMarketPrice);
-              const prev = selectReliablePrevClose(price, Number(data.previousClose), data.candles);
-              if (price && prev && prev > 0) {
-                // Sanity guard against stale split-unadjusted prevClose from
-                // wide-range fallback (e.g. 6mo) that would render -21% etc.
-                if (!isSanePair(price, prev, MAX_SANE_FETCH_PCT)) {
-                  console.warn(`[watchlist] rejecting stale %change for ${item.symbol}: price=${price} prev=${prev}`);
-                  updatePrice(item.symbol, price, price);
-                  return;
-                }
-                updatePrice(item.symbol, price, prev);
-                try {
-                  const raw = localStorage.getItem('watchlist_price_cache');
-                  const cache = raw ? JSON.parse(raw) : {};
-                  cache[item.symbol] = { price, prevClose: prev, date: today };
-                  localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
-                } catch {}
-              }
-            } catch (e) {
-              console.warn(`Failed to fetch ${item.symbol}:`, e);
-            }
-          })
-        );
+      if (inFlight) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      // Only poll symbols in their active market session (US always allowed via
+      // pre/post-market regularMarketPrice; IN gated to NSE session hours).
+      const targets = watchlist.filter(item => {
+        const isIN = isIndianSymbol(item.yahooSymbol);
+        if (isIN) return isStockMarketOpen(item.yahooSymbol, 'IN');
+        return true; // US
+      });
+      if (targets.length === 0) return;
+      inFlight = true;
+      try {
+        for (let i = 0; i < targets.length; i += 5) {
+          if (cancelled) break;
+          await Promise.allSettled(targets.slice(i, i + 5).map(fetchOne));
+        }
+      } finally {
+        inFlight = false;
       }
     };
+
     fetchAll();
-    const interval = setInterval(fetchAll, 60000);
-    return () => clearInterval(interval);
+    let interval: number | null = window.setInterval(fetchAll, 10_000);
+    const onVis = () => {
+      if (document.hidden) {
+        if (interval != null) { window.clearInterval(interval); interval = null; }
+      } else if (interval == null) {
+        fetchAll();
+        interval = window.setInterval(fetchAll, 10_000);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      cancelled = true;
+      if (interval != null) window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [watchlist.length]);
 
   useEffect(() => {
