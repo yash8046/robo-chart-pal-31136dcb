@@ -29,6 +29,7 @@ import RateUsPopup from "./components/RateUsPopup";
 import GuestRegionPicker from "./components/GuestRegionPicker";
 import PromoPopup from "./components/PromoPopup";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
+import { startLiveMarket } from "@/lib/liveMarketBootstrap";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 import AuthGatePrompt from "@/components/AuthGatePrompt";
 
