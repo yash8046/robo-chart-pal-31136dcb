@@ -334,7 +334,6 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
   // Live tick: subscribe to the centralized live-market store (fed by the
   // single Yahoo poll in liveMarketBootstrap). This replaces the old per-page
   // 5s polling loop — see @/lib/liveMarketBootstrap.
-  const liveKey = symbol;
   const liveMeta = useMemo(
     () => ({
       yahooSymbol,
@@ -343,7 +342,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
     }),
     [yahooSymbol, marketRegion],
   );
-  const liveQuote = useLiveStockPrice(liveKey, liveMeta);
+  const liveQuote = useLiveStockPrice(yahooSymbol, liveMeta);
 
   useEffect(() => {
     if (timeframe !== '1D') return;
