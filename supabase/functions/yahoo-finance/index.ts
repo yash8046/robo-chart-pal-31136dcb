@@ -100,7 +100,7 @@ serve(async (req) => {
   }
 
   try {
-    const { symbol, interval, range, region, symbolIsYahoo } = await req.json();
+    const { symbol, interval, range, region, symbolIsYahoo, skipCache } = await req.json();
 
     if (!symbol) {
       return new Response(JSON.stringify({ error: "symbol is required" }), {
@@ -158,8 +158,9 @@ serve(async (req) => {
 
     const intv = interval || "1d";
     const rng = range || "6mo";
-    const cacheKey = `${yahooSymbol}|${intv}|${rng}`;
-    const ttl = ttlFor(intv);
+    const isFreshRequest = skipCache === true;
+    const cacheKey = `${yahooSymbol}|${intv}|${rng}${isFreshRequest ? '|fresh' : ''}`;
+    const ttl = isFreshRequest ? 5_000 : ttlFor(intv);
     const now = Date.now();
 
     // 1) L1 — in-memory cache (instant, per-worker).

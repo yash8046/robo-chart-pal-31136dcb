@@ -129,9 +129,16 @@ function inferRegionFromSymbol(symbol: string, fallback?: 'IN' | 'US', symbolIsY
   return undefined;
 }
 
-async function invokeYahoo(symbol: string, interval: string, range: string, region?: 'IN' | 'US', symbolIsYahoo = false) {
+async function invokeYahoo(
+  symbol: string,
+  interval: string,
+  range: string,
+  region?: 'IN' | 'US',
+  symbolIsYahoo = false,
+  skipCache = false,
+) {
   const { data, error } = await supabase.functions.invoke('yahoo-finance', {
-    body: { symbol, interval, range, region, symbolIsYahoo },
+    body: { symbol, interval, range, region, symbolIsYahoo, skipCache },
   });
 
   if (error) throw new Error(error.message || 'Failed to fetch market data');
@@ -191,7 +198,7 @@ export async function fetchYahooFinanceData(
   let result: YahooResponse;
 
   try {
-    result = await invokeYahoo(normalizedSymbol, params.interval, params.range, inferredRegion, symbolIsYahoo);
+    result = await invokeYahoo(normalizedSymbol, params.interval, params.range, inferredRegion, symbolIsYahoo, skipCache);
   } catch (primaryError) {
     const resolved = await resolveYahooSymbol(normalizedSymbol);
     if (!resolved) throw primaryError;
@@ -202,6 +209,7 @@ export async function fetchYahooFinanceData(
       params.range,
       resolved.region,
       resolved.symbolIsYahoo,
+      skipCache,
     );
   }
 
@@ -229,6 +237,7 @@ export async function fetchYahooFinanceData(
           fb.range,
           inferredRegion,
           true,
+          skipCache,
         );
         if (widened.candles && widened.candles.length > 0) {
           result = {
