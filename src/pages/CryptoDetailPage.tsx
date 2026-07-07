@@ -9,7 +9,8 @@ import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, 
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
-import { fetchAllTickers, fetchKlines, connectTickerWebSocket } from '@/lib/binanceApi';
+import { fetchKlines } from '@/lib/binanceApi';
+import { useLiveCryptoPrice } from '@/hooks/useLivePrice';
 import { formatPrice, formatCompactINR as formatCompactINR_central } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import AnimatedNumber from '@/components/AnimatedNumber';
