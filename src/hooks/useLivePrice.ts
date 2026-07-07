@@ -5,6 +5,7 @@
  * - Subscription is ref-counted; unmount decrements the count.
  */
 import { useEffect, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   useLiveMarketStore,
   type LiveQuote,
@@ -56,11 +57,13 @@ export function useLiveCryptoPrices(pairs: string[]): Record<string, LiveQuote |
     return () => offs.forEach((o) => o());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joined]);
-  return useLiveMarketStore((s) => {
-    const out: Record<string, LiveQuote | undefined> = {};
-    for (const p of pairs) out[p.toUpperCase()] = s.cryptoPrices[p.toUpperCase()];
-    return out;
-  });
+  return useLiveMarketStore(
+    useShallow((s) => {
+      const out: Record<string, LiveQuote | undefined> = {};
+      for (const p of pairs) out[p.toUpperCase()] = s.cryptoPrices[p.toUpperCase()];
+      return out;
+    }),
+  );
 }
 
 /** Subscribe to many stock keys (watchlist / list-page use-case). */
@@ -75,9 +78,11 @@ export function useLiveStockPrices(
     return () => offs.forEach((o) => o());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joined]);
-  return useLiveMarketStore((s) => {
-    const out: Record<string, LiveQuote | undefined> = {};
-    for (const e of entries) out[e.key] = s.stockPrices[e.key];
-    return out;
-  });
+  return useLiveMarketStore(
+    useShallow((s) => {
+      const out: Record<string, LiveQuote | undefined> = {};
+      for (const e of entries) out[e.key] = s.stockPrices[e.key];
+      return out;
+    }),
+  );
 }
