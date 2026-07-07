@@ -192,3 +192,55 @@ export function connectTickerWebSocket(
     if (ws) { ws.onclose = null; ws.close(); }
   };
 }
+
+// ── Combined mini-ticker stream ────────────────────────────────────────────
+// Single WebSocket that pushes lastPrice / 24h change for ALL symbols every
+// ~1s. Ideal for the watchlist grid — one connection, no polling, zero cost.
+export interface MiniTick {
+  symbol: string;      // uppercase, e.g. "BTCUSDT"
+  lastPrice: number;   // c
+  open: number;        // o
+  high: number;        // h
+  low: number;         // l
+  volume: number;      // v (base)
+  quoteVolume: number; // q
+}
+
+export function connectAllMiniTickerWebSocket(
+  onBatch: (ticks: MiniTick[]) => void,
+  onError?: (err: Event) => void,
+): () => void {
+  let ws: WebSocket | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let destroyed = false;
+
+  function connect() {
+    if (destroyed) return;
+    ws = new WebSocket(`${BINANCE_WS}/!miniTicker@arr`);
+    ws.onmessage = (event) => {
+      try {
+        const arr = JSON.parse(event.data);
+        if (!Array.isArray(arr)) return;
+        const ticks: MiniTick[] = arr.map((d: any) => ({
+          symbol: String(d.s),
+          lastPrice: parseFloat(d.c),
+          open: parseFloat(d.o),
+          high: parseFloat(d.h),
+          low: parseFloat(d.l),
+          volume: parseFloat(d.v),
+          quoteVolume: parseFloat(d.q),
+        }));
+        onBatch(ticks);
+      } catch { /* ignore */ }
+    };
+    ws.onerror = (err) => onError?.(err);
+    ws.onclose = () => { if (!destroyed) reconnectTimer = setTimeout(connect, 3000); };
+  }
+
+  connect();
+  return () => {
+    destroyed = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (ws) { ws.onclose = null; ws.close(); }
+  };
+}
