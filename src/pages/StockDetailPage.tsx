@@ -10,6 +10,7 @@ import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
+import { useLiveStockPrice } from '@/hooks/useLivePrice';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, getCachedUsdToInrRate, formatMoneyINR, getActiveCurrency } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
