@@ -242,51 +242,27 @@ export default function CryptoDetailPage() {
     return () => { viewTrackedRef.current = false; };
   }, [pair, pairInfo, awardPageXP]);
 
-  // Initial REST fetch for immediate paint, then live updates via WebSocket
-  // (Binance @ticker stream). Zero server cost, updates on every trade.
+  // Live price + 24h stats: single subscription to the centralized live
+  // market store (fed by the ONE Binance WebSocket in liveMarketBootstrap).
+  const liveQuote = useLiveCryptoPrice(pair);
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const map = await fetchAllTickers([pair]);
-        const t = map.get(pair.toUpperCase());
-        if (!t || !mounted) return;
-        setStats({
-          lastPrice: parseFloat(t.lastPrice),
-          changePct: parseFloat(t.priceChangePercent),
-          high: parseFloat(t.highPrice),
-          low: parseFloat(t.lowPrice),
-          volume: parseFloat(t.volume),
-          quoteVolume: parseFloat(t.quoteVolume),
-        });
-        updateRecentlyViewedCrypto({
-          symbol: pair,
-          name: pairInfo?.label || pair,
-          baseAsset: pairInfo?.baseAsset || pair.replace(/USDT$/, ''),
-          price: parseFloat(t.lastPrice),
-          changePercent: parseFloat(t.priceChangePercent),
-        });
-      } catch (e) {
-        console.warn('CryptoDetail fetch error:', e);
-      }
-    })();
-    return () => { mounted = false; };
-  }, [pair, pairInfo]);
-
-  // Live WebSocket subscription — updates every trade tick, no throttling.
-  useEffect(() => {
-    const cleanup = connectTickerWebSocket(pair, (t) => {
-      setStats({
-        lastPrice: t.lastPrice,
-        changePct: t.changePct,
-        high: t.high,
-        low: t.low,
-        volume: t.volume,
-        quoteVolume: t.quoteVolume,
-      });
+    if (!liveQuote) return;
+    setStats({
+      lastPrice: liveQuote.price,
+      changePct: liveQuote.changePct,
+      high: liveQuote.high ?? 0,
+      low: liveQuote.low ?? 0,
+      volume: liveQuote.volume ?? 0,
+      quoteVolume: liveQuote.quoteVolume ?? 0,
     });
-    return cleanup;
-  }, [pair]);
+    updateRecentlyViewedCrypto({
+      symbol: pair,
+      name: pairInfo?.label || pair,
+      baseAsset: pairInfo?.baseAsset || pair.replace(/USDT$/, ''),
+      price: liveQuote.price,
+      changePercent: liveQuote.changePct,
+    });
+  }, [liveQuote, pair, pairInfo]);
 
   // 52-week high/low from weekly candles
   useEffect(() => {
