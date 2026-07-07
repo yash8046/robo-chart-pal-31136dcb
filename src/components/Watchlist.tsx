@@ -2,6 +2,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { getUsdToInrRate, formatPrice as formatActivePrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical } from 'lucide-react';
