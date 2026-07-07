@@ -621,15 +621,34 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   updatePrice: (symbol, price, prevClose) => {
     const state = get();
     const asset = state.watchlist.find((item) => item.symbol === symbol);
+    // Bail out if nothing meaningful changed to prevent effect/render loops.
+    const EPS = 1e-6;
+    const nextChange = price - prevClose;
+    const nextChangePct = prevClose ? ((price - prevClose) / prevClose) * 100 : 0;
+    const positionForSymbol = state.positions.find(p => p.symbol === symbol);
     const fallbackIsUS = state.marketRegion === 'US' || (asset ? !isIndianYahooSymbol(asset.yahooSymbol) : false);
+    const posIsUS = positionForSymbol
+      ? (positionForSymbol.yahooSymbol ? !isIndianYahooSymbol(positionForSymbol.yahooSymbol) : fallbackIsUS)
+      : false;
+    const nextPosPrice = posIsUS ? price * latestUsdToInr : price;
+    const assetUnchanged = !asset
+      || (Math.abs((asset.price ?? 0) - price) < EPS
+          && Math.abs((asset.change ?? 0) - nextChange) < EPS
+          && Math.abs((asset.changePercent ?? 0) - nextChangePct) < EPS);
+    const posUnchanged = !positionForSymbol
+      || Math.abs((positionForSymbol.currentPrice ?? 0) - nextPosPrice) < EPS;
+    const chartUnchanged = symbol !== state.selectedSymbol
+      || Math.abs((state.currentChartPrice ?? 0) - price) < EPS;
+    if (assetUnchanged && posUnchanged && chartUnchanged) return;
+
     const updates: any = {
       watchlist: state.watchlist.map(item =>
         item.symbol === symbol
           ? {
               ...item,
               price,
-              change: price - prevClose,
-              changePercent: prevClose ? ((price - prevClose) / prevClose) * 100 : 0,
+              change: nextChange,
+              changePercent: nextChangePct,
             }
           : item
       ),
