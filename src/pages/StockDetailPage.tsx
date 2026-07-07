@@ -561,6 +561,34 @@ export default function StockDetailPage() {
   const fundamentalsRef = useRef<HTMLDivElement>(null);
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
 
+  // Subscribe to centralized live-market store at the PAGE level so the
+  // header price/change reflect ticks even before the chart mounts. Merge
+  // live values into `data` so all consumers on this page see fresh numbers.
+  const pageLiveMeta = useMemo(
+    () => data?.yahooSymbol
+      ? {
+          yahooSymbol: data.yahooSymbol,
+          region: (isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US') as 'IN' | 'US',
+          symbolIsYahoo: data.yahooSymbol.includes('.') || data.yahooSymbol.startsWith('^'),
+        }
+      : undefined,
+    [data?.yahooSymbol],
+  );
+  const pageLiveQuote = useLiveStockPrice(data?.yahooSymbol, pageLiveMeta);
+  useEffect(() => {
+    if (!pageLiveQuote || !pageLiveQuote.price) return;
+    setData(prev => {
+      if (!prev) return prev;
+      const price = pageLiveQuote.price;
+      const prevClose = pageLiveQuote.prevClose ?? prev.previousClose;
+      const change = prevClose ? price - prevClose : prev.change;
+      const changePercent = prevClose ? ((price - prevClose) / prevClose) * 100 : prev.changePercent;
+      if (Math.abs((prev.price ?? 0) - price) < 1e-6) return prev;
+      return { ...prev, price, previousClose: prevClose, change, changePercent };
+    });
+  }, [pageLiveQuote?.price, pageLiveQuote?.prevClose]);
+
+
   const toggleWatchlist = useCallback(async () => {
     if (!symbol || watchlistBusy) return;
     setWatchlistBusy(true);
