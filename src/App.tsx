@@ -367,6 +367,12 @@ const App = () => {
     const runBootstrap = () => {
       try { setupDeepLinkListener(); } catch (e) { console.warn('setupDeepLinkListener failed (ignored):', e); }
       try { initNativeGoogleAuth(); } catch (e) { console.warn('initNativeGoogleAuth failed (ignored):', e); }
+      // Start the ONE and ONLY live market data pipeline (Binance WS + Yahoo poll).
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { startLiveMarket } = require('@/lib/liveMarketBootstrap');
+        startLiveMarket();
+      } catch (e) { console.warn('startLiveMarket failed (ignored):', e); }
       // On native, SplashOverlay's own serialized idle warmup handles route
       // chunks one-at-a-time. Running the App-level batch in parallel on top
       // of it is what historically OOM'd the cold-start WebView. Web build
