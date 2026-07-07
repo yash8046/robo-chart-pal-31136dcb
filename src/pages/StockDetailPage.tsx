@@ -331,85 +331,64 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
   //   - Pause when the page is hidden (tab backgrounded / app in background),
   //     resume automatically on visibilitychange.
   //   - Skip a tick if the previous request is still in flight (dedup).
+  // Live tick: subscribe to the centralized live-market store (fed by the
+  // single Yahoo poll in liveMarketBootstrap). This replaces the old per-page
+  // 5s polling loop — see @/lib/liveMarketBootstrap.
+  const liveKey = symbol;
+  const liveMeta = useMemo(
+    () => ({
+      yahooSymbol,
+      region: marketRegion,
+      symbolIsYahoo: !!yahooSymbol && (yahooSymbol.includes('.') || yahooSymbol.startsWith('^')),
+    }),
+    [yahooSymbol, marketRegion],
+  );
+  const liveQuote = useLiveStockPrice(liveKey, liveMeta);
+
   useEffect(() => {
     if (timeframe !== '1D') return;
+    if (!liveQuote || !liveQuote.price) return;
     const isUS = marketRegion === 'US';
-    if (!isUS && !isStockMarketOpen(undefined, marketRegion)) return;
-    let cancelled = false;
-    let inFlight = false;
+    const liveFx = getCachedUsdToInrRate() || fxRate;
+    const price = isUS ? liveQuote.price * liveFx : liveQuote.price;
+    const series = liveSeriesRef.current;
+    const bars = liveBarsRef.current;
+    if (!series || !bars.length) return;
     const tfSec = 300;
-    const tick = async () => {
-      if (cancelled || inFlight) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
-      inFlight = true;
-      try {
-        const resp = await fetchYahooFinanceData(yahooSymbol, 'SD_1D', false, marketRegion, true);
-        if (cancelled || !resp.regularMarketPrice) return;
-        // Chart data is canonical INR (US stocks are pre-converted by parent fetchData).
-        // Yahoo's live regularMarketPrice for US tickers is raw USD — convert it to
-        // INR so the live tick lives on the same scale as historical bars and the
-        // INR price axis.
-        const liveFx = getCachedUsdToInrRate() || fxRate;
-        const price = isUS ? resp.regularMarketPrice * liveFx : resp.regularMarketPrice;
-        const series = liveSeriesRef.current;
-        const bars = liveBarsRef.current;
-        if (!series || !bars.length) return;
-        const nowSec = Math.floor(Date.now() / 1000);
-        const bucketStart = Math.floor(nowSec / tfSec) * tfSec;
-        const last = bars[bars.length - 1];
-        const lastTime = typeof last?.time === 'number' ? last.time : null;
-        if (lastTime == null) return;
-        try {
-          if (liveModeRef.current === 'line') {
-            if (bucketStart > lastTime) {
-              const bar = { time: bucketStart, value: price };
-              series.update(bar);
-              bars.push(bar);
-            } else {
-              const bar = { time: lastTime, value: price };
-              series.update(bar);
-              bars[bars.length - 1] = bar;
-            }
-          } else {
-            if (bucketStart > lastTime) {
-              const bar = { time: bucketStart, open: price, high: price, low: price, close: price };
-              series.update(bar);
-              bars.push(bar);
-            } else {
-              const bar = {
-                ...last,
-                high: Math.max(last.high, price),
-                low: Math.min(last.low, price),
-                close: price,
-              };
-              series.update(bar);
-              bars[bars.length - 1] = bar;
-            }
-          }
-        } catch { /* chart was disposed mid-tick */ }
-      } catch (err) {
-        console.warn('[StockChart] live tick failed', err);
-      } finally {
-        inFlight = false;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const bucketStart = Math.floor(nowSec / tfSec) * tfSec;
+    const last = bars[bars.length - 1];
+    const lastTime = typeof last?.time === 'number' ? last.time : null;
+    if (lastTime == null) return;
+    try {
+      if (liveModeRef.current === 'line') {
+        if (bucketStart > lastTime) {
+          const bar = { time: bucketStart, value: price };
+          series.update(bar);
+          bars.push(bar);
+        } else {
+          const bar = { time: lastTime, value: price };
+          series.update(bar);
+          bars[bars.length - 1] = bar;
+        }
+      } else {
+        if (bucketStart > lastTime) {
+          const bar = { time: bucketStart, open: price, high: price, low: price, close: price };
+          series.update(bar);
+          bars.push(bar);
+        } else {
+          const bar = {
+            ...last,
+            high: Math.max(last.high, price),
+            low: Math.min(last.low, price),
+            close: price,
+          };
+          series.update(bar);
+          bars[bars.length - 1] = bar;
+        }
       }
-    };
-    tick();
-    let timer: number | null = window.setInterval(tick, 5_000);
-    const onVis = () => {
-      if (document.hidden) {
-        if (timer != null) { window.clearInterval(timer); timer = null; }
-      } else if (timer == null) {
-        tick();
-        timer = window.setInterval(tick, 5_000);
-      }
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      cancelled = true;
-      if (timer != null) window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [timeframe, yahooSymbol, marketRegion]);
+    } catch { /* chart was disposed mid-tick */ }
+  }, [liveQuote, timeframe, marketRegion, fxRate]);
 
 
   return (
