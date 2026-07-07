@@ -579,14 +579,18 @@ export default function StockDetailPage() {
     if (!pageLiveQuote || !pageLiveQuote.price) return;
     setData(prev => {
       if (!prev) return prev;
-      const price = pageLiveQuote.price;
-      const prevClose = pageLiveQuote.prevClose ?? prev.previousClose;
+      const isMetal = METAL_SYMBOLS.has(prev.yahooSymbol?.toUpperCase());
+      const isIndian = isIndianSymbol(prev.yahooSymbol);
+      const convRate = isMetal ? usdToInr / OUNCE_TO_GRAM : (isIndian ? 1 : usdToInr);
+      const price = pageLiveQuote.price * convRate;
+      const prevClose = (pageLiveQuote.prevClose ? pageLiveQuote.prevClose * convRate : prev.previousClose);
       const change = prevClose ? price - prevClose : prev.change;
       const changePercent = prevClose ? ((price - prevClose) / prevClose) * 100 : prev.changePercent;
       if (Math.abs((prev.price ?? 0) - price) < 1e-6) return prev;
+      livePriceRef.current = price;
       return { ...prev, price, previousClose: prevClose, change, changePercent };
     });
-  }, [pageLiveQuote?.price, pageLiveQuote?.prevClose]);
+  }, [pageLiveQuote?.price, pageLiveQuote?.prevClose, usdToInr]);
 
 
   const toggleWatchlist = useCallback(async () => {
