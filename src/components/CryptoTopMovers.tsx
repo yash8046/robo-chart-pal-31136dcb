@@ -1,8 +1,9 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
+import { fetchKlines } from '@/lib/binanceApi';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
 import Sparkline from './Sparkline';
@@ -29,57 +30,37 @@ function persistSparkCache() {
 
 export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore();
-  const [tickers, setTickers] = useState<TickerInfo[]>(() => {
-    try {
-      const cached = localStorage.getItem('crypto-top-movers');
-      return cached ? JSON.parse(cached) : [];
-    } catch { return []; }
-  });
+  const allSymbols = useMemo(() => CRYPTO_PAIRS.map((p) => p.symbol), []);
+  const priceMap = useLiveCryptoPrices(allSymbols);
+
   const [sparks, setSparks] = useState<Record<string, number[]>>(() => {
     const out: Record<string, number[]> = {};
     for (const [k, v] of Object.entries(sparkCache)) out[k] = v.data;
     return out;
   });
   const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
 
+  const tickers: TickerInfo[] = useMemo(() => {
+    const arr: TickerInfo[] = [];
+    for (const p of CRYPTO_PAIRS) {
+      const q = priceMap[p.symbol.toUpperCase()];
+      if (!q) continue;
+      arr.push({
+        symbol: p.symbol,
+        label: p.baseAsset,
+        price: q.price * usdToInr,
+        changePercent: q.changePct,
+      });
+    }
+    return arr;
+  }, [priceMap, usdToInr]);
+
+  // Persist a snapshot so we have something to paint before the WS warms up.
   useEffect(() => {
-    mountedRef.current = true;
-    const symbols = CRYPTO_PAIRS.map(p => p.symbol);
-
-    const load = async () => {
-      try {
-        const tickerMap = await fetchAllTickers(symbols);
-        if (!mountedRef.current) return;
-        const valid: TickerInfo[] = [];
-        for (const p of CRYPTO_PAIRS) {
-          const data = tickerMap.get(p.symbol.toUpperCase());
-          if (data) {
-            valid.push({
-              symbol: p.symbol,
-              label: p.baseAsset,
-              price: parseFloat(data.lastPrice) * usdToInr,
-              changePercent: parseFloat(data.priceChangePercent),
-            });
-          }
-        }
-        if (valid.length > 0) {
-          setTickers(valid);
-          try { localStorage.setItem('crypto-top-movers', JSON.stringify(valid)); } catch {}
-        } else {
-          console.warn('CryptoTopMovers: empty ticker response, keeping previous data');
-        }
-      } catch (e) {
-        console.warn('CryptoTopMovers fetch error (keeping cached):', e);
-      }
-    };
-
-    load();
-    const interval = setInterval(load, 60_000);
-    return () => {
-      mountedRef.current = false;
-      clearInterval(interval);
-    };
-  }, [usdToInr]);
+    if (tickers.length === 0) return;
+    try { localStorage.setItem('crypto-top-movers', JSON.stringify(tickers)); } catch {}
+  }, [tickers]);
 
   // Lazy-load sparkline klines for the visible (top gainers + losers) cards.
   const sortedAll = [...tickers].sort((a, b) => b.changePercent - a.changePercent);

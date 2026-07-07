@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { useLiveCryptoPrice } from '@/hooks/useLivePrice';
 import { formatINR, formatCompactINR as formatCompactINRBase, getActiveCurrency } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
@@ -19,33 +19,21 @@ interface Stats {
 
 export default function CryptoFundamentals() {
   const { selectedPair, usdToInr } = useCryptoStore();
-  const [stats, setStats] = useState<Stats | null>(null);
   const pair = CRYPTO_PAIRS.find(p => p.symbol === selectedPair);
   useActiveCurrency();
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      try {
-        const map = await fetchAllTickers([selectedPair]);
-        const t = map.get(selectedPair.toUpperCase());
-        if (!t || !mounted) return;
-        setStats({
-          lastPrice: parseFloat(t.lastPrice) * usdToInr,
-          changePct: parseFloat(t.priceChangePercent),
-          high: parseFloat(t.highPrice) * usdToInr,
-          low: parseFloat(t.lowPrice) * usdToInr,
-          volume: parseFloat(t.volume),
-          quoteVolume: parseFloat(t.quoteVolume) * usdToInr,
-        });
-      } catch (e) {
-        console.warn('CryptoFundamentals fetch error:', e);
-      }
+  const q = useLiveCryptoPrice(selectedPair);
+  const stats: Stats | null = useMemo(() => {
+    if (!q) return null;
+    return {
+      lastPrice: q.price * usdToInr,
+      changePct: q.changePct,
+      high: (q.high ?? 0) * usdToInr,
+      low: (q.low ?? 0) * usdToInr,
+      volume: q.volume ?? 0,
+      quoteVolume: (q.quoteVolume ?? 0) * usdToInr,
     };
-    load();
-    const interval = setInterval(load, 30_000);
-    return () => { mounted = false; clearInterval(interval); };
-  }, [selectedPair, usdToInr]);
+  }, [q, usdToInr]);
 
   if (!stats) return null;
 

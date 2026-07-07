@@ -29,6 +29,7 @@ import RateUsPopup from "./components/RateUsPopup";
 import GuestRegionPicker from "./components/GuestRegionPicker";
 import PromoPopup from "./components/PromoPopup";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
+import { startLiveMarket } from "@/lib/liveMarketBootstrap";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 import AuthGatePrompt from "@/components/AuthGatePrompt";
 
@@ -367,6 +368,8 @@ const App = () => {
     const runBootstrap = () => {
       try { setupDeepLinkListener(); } catch (e) { console.warn('setupDeepLinkListener failed (ignored):', e); }
       try { initNativeGoogleAuth(); } catch (e) { console.warn('initNativeGoogleAuth failed (ignored):', e); }
+      // Start the ONE and ONLY live market data pipeline (Binance WS + Yahoo poll).
+      try { startLiveMarket(); } catch (e) { console.warn('startLiveMarket failed (ignored):', e); }
       // On native, SplashOverlay's own serialized idle warmup handles route
       // chunks one-at-a-time. Running the App-level batch in parallel on top
       // of it is what historically OOM'd the cold-start WebView. Web build

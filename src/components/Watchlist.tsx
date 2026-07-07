@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
+import { useLiveStockPrices } from '@/hooks/useLivePrice';
 import { getUsdToInrRate, formatPrice as formatActivePrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical } from 'lucide-react';
@@ -131,75 +132,42 @@ export default function Watchlist() {
     // intentionally only on mount + when watchlist symbols list changes
   }, [watchlist.length]);
 
+  // Subscribe every watchlist symbol to the centralized live-market store.
+  // The bootstrap loop (5s Yahoo poll) will push fresh prices into the store;
+  // this hook re-renders us only when one of our subscribed keys changes.
+  const liveEntries = useMemo(
+    () =>
+      watchlist.map((item) => ({
+        key: item.symbol,
+        meta: {
+          yahooSymbol: item.yahooSymbol,
+          region: isIndianSymbol(item.yahooSymbol) ? ('IN' as const) : ('US' as const),
+          symbolIsYahoo: !!item.yahooSymbol && (item.yahooSymbol.includes('.') || item.yahooSymbol.startsWith('^')),
+        },
+      })),
+    [watchlist.map((w) => `${w.symbol}:${w.yahooSymbol || ''}`).join(',')],
+  );
+  const livePrices = useLiveStockPrices(liveEntries);
+
+  // Mirror centralized live prices into the tradingStore so all other
+  // consumers (positions math, portfolio, etc.) see the same numbers.
   useEffect(() => {
-    if (watchlist.length === 0) return;
-    let cancelled = false;
-    let inFlight = false;
-
-    const fetchOne = async (item: typeof watchlist[number]) => {
-      try {
-        const fetchSym = item.yahooSymbol || item.symbol;
-        const isYahoo = !!item.yahooSymbol && (item.yahooSymbol.includes('.') || item.yahooSymbol.startsWith('^'));
-        const data = await fetchYahooFinanceData(fetchSym, 'SD_1D', false, undefined, true, isYahoo);
-        if (cancelled) return;
-        const price = Number(data.regularMarketPrice);
-        const prev = selectReliablePrevClose(price, Number(data.previousClose), data.candles);
-        if (price && prev && prev > 0) {
-          if (!isSanePair(price, prev, MAX_SANE_FETCH_PCT)) {
-            updatePrice(item.symbol, price, price);
-            return;
-          }
-          updatePrice(item.symbol, price, prev);
-          try {
-            const raw = localStorage.getItem('watchlist_price_cache');
-            const cache = raw ? JSON.parse(raw) : {};
-            cache[item.symbol] = { price, prevClose: prev, date: istDateStr() };
-            localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
-          } catch {}
-        }
-      } catch {}
-    };
-
-    const fetchAll = async () => {
-      if (inFlight) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
-      // Only poll symbols in their active market session (US always allowed via
-      // pre/post-market regularMarketPrice; IN gated to NSE session hours).
-      const targets = watchlist.filter(item => {
-        const isIN = isIndianSymbol(item.yahooSymbol);
-        if (isIN) return isStockMarketOpen(item.yahooSymbol, 'IN');
-        return true; // US
-      });
-      if (targets.length === 0) return;
-      inFlight = true;
-      try {
-        for (let i = 0; i < targets.length; i += 5) {
-          if (cancelled) break;
-          await Promise.allSettled(targets.slice(i, i + 5).map(fetchOne));
-        }
-      } finally {
-        inFlight = false;
+    for (const item of watchlist) {
+      const q = livePrices[item.symbol];
+      if (!q) continue;
+      const price = q.price;
+      const prev = q.prevClose || item.price || price;
+      if (price > 0 && prev > 0 && isSanePair(price, prev, MAX_SANE_FETCH_PCT)) {
+        updatePrice(item.symbol, price, prev);
+        try {
+          const raw = localStorage.getItem('watchlist_price_cache');
+          const cache = raw ? JSON.parse(raw) : {};
+          cache[item.symbol] = { price, prevClose: prev, date: istDateStr() };
+          localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
+        } catch {}
       }
-    };
-
-    fetchAll();
-    let interval: number | null = window.setInterval(fetchAll, 10_000);
-    const onVis = () => {
-      if (document.hidden) {
-        if (interval != null) { window.clearInterval(interval); interval = null; }
-      } else if (interval == null) {
-        fetchAll();
-        interval = window.setInterval(fetchAll, 10_000);
-      }
-    };
-    document.addEventListener('visibilitychange', onVis);
-
-    return () => {
-      cancelled = true;
-      if (interval != null) window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [watchlist.length]);
+    }
+  }, [livePrices, watchlist, updatePrice]);
 
   useEffect(() => {
     if (!showSearchModal) return;

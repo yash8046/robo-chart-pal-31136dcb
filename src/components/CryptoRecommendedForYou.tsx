@@ -1,12 +1,13 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CryptoLogo from '@/components/CryptoLogo';
 import Sparkline from '@/components/Sparkline';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
-import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
+import { fetchKlines } from '@/lib/binanceApi';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { useCryptoStore } from '@/stores/cryptoStore';
 
 type CryptoCardItem = {
@@ -99,49 +100,27 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
   const navigate = useNavigate();
   const { recommendations } = useCryptoPersonalization();
   const { usdToInr } = useCryptoStore();
-  const [pricedItems, setPricedItems] = useState<CryptoCardItem[]>([]);
+  const symbolList = useMemo(() => recommendations.map((c) => c.symbol), [recommendations]);
+  const priceMap = useLiveCryptoPrices(symbolList);
+  const pricedItems: CryptoCardItem[] = useMemo(
+    () =>
+      recommendations.map((crypto) => {
+        const q = priceMap[crypto.symbol.toUpperCase()];
+        return {
+          symbol: crypto.symbol,
+          name: crypto.name,
+          baseAsset: crypto.baseAsset,
+          price: q ? q.price * usdToInr : crypto.price,
+          changePercent: q ? q.changePct : crypto.changePercent,
+        };
+      }),
+    [recommendations, priceMap, usdToInr],
+  );
   const [sparks, setSparks] = useState<Record<string, number[]>>(() => {
     const out: Record<string, number[]> = {};
     for (const [k, v] of Object.entries(sparkCache)) out[k] = v.data;
     return out;
   });
-
-  useEffect(() => {
-    let mounted = true;
-    const loadPrices = async () => {
-      const symbols = recommendations.map((crypto) => crypto.symbol);
-      if (symbols.length === 0) {
-        setPricedItems([]);
-        return;
-      }
-      try {
-        const tickerMap = await fetchAllTickers(symbols);
-        if (!mounted) return;
-        setPricedItems(recommendations.map((crypto) => {
-          const ticker = tickerMap.get(crypto.symbol.toUpperCase());
-          return {
-            symbol: crypto.symbol,
-            name: crypto.name,
-            baseAsset: crypto.baseAsset,
-            price: ticker ? parseFloat(ticker.lastPrice) * usdToInr : crypto.price,
-            changePercent: ticker ? parseFloat(ticker.priceChangePercent) : crypto.changePercent,
-          };
-        }));
-      } catch {
-        if (mounted) {
-          setPricedItems(recommendations.map((crypto) => ({
-            symbol: crypto.symbol,
-            name: crypto.name,
-            baseAsset: crypto.baseAsset,
-            price: crypto.price,
-            changePercent: crypto.changePercent,
-          })));
-        }
-      }
-    };
-    loadPrices();
-    return () => { mounted = false; };
-  }, [recommendations, usdToInr]);
 
   // Lazy-load 24h sparkline klines for the recommendation symbols.
   const symbolsKey = recommendations.map((c) => c.symbol).join('|');

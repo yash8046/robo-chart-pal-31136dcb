@@ -1,8 +1,8 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { useEffect, useState, useRef } from 'react';
+import { useMemo } from 'react';
 import { Sparkles } from 'lucide-react';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import CryptoLogo from './CryptoLogo';
 
@@ -27,37 +27,22 @@ const getChangeAmount = (price: number, changePercent: number) => {
 
 export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore();
-  const [tickers, setTickers] = useState<Map<string, FavTicker>>(new Map());
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    const symbols = FAVORITES.map(f => f.symbol);
-    const load = async () => {
-      try {
-        const map = await fetchAllTickers(symbols);
-        if (!mountedRef.current) return;
-        const next = new Map<string, FavTicker>();
-        for (const f of FAVORITES) {
-          const data = map.get(f.symbol.toUpperCase());
-          if (data) {
-            next.set(f.symbol, {
-              symbol: f.symbol,
-              baseAsset: f.baseAsset,
-              price: parseFloat(data.lastPrice) * usdToInr,
-              changePercent: parseFloat(data.priceChangePercent),
-            });
-          }
-        }
-        setTickers(next);
-      } catch (e) {
-        console.warn('Favorites strip fetch error:', e);
-      }
-    };
-    load();
-    const interval = setInterval(load, 30_000);
-    return () => { mountedRef.current = false; clearInterval(interval); };
-  }, [usdToInr]);
+  const symbols = useMemo(() => FAVORITES.map((f) => f.symbol), []);
+  const priceMap = useLiveCryptoPrices(symbols);
+  const tickers = useMemo(() => {
+    const next = new Map<string, FavTicker>();
+    for (const f of FAVORITES) {
+      const q = priceMap[f.symbol.toUpperCase()];
+      if (!q) continue;
+      next.set(f.symbol, {
+        symbol: f.symbol,
+        baseAsset: f.baseAsset,
+        price: q.price * usdToInr,
+        changePercent: q.changePct,
+      });
+    }
+    return next;
+  }, [priceMap, usdToInr]);
 
   const handleClick = (sym: string) => {
     setSelectedPair(sym);
