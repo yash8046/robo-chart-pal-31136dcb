@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Star, Search, X, Plus, Trash2 } from 'lucide-react';
 import { motion, useMotionValue, useTransform, AnimatePresence } from 'framer-motion';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { fetchAllTickers, connectAllMiniTickerWebSocket } from '@/lib/binanceApi';
 import { formatINR } from '@/lib/exchangeRate';
 import CryptoLogo from './CryptoLogo';
 
