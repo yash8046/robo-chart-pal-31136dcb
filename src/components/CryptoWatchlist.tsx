@@ -135,7 +135,10 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
   useEffect(() => {
     mountedRef.current = true;
     const symbols = CRYPTO_PAIRS.map(p => p.symbol);
-    const load = async () => {
+    const pairMeta = new Map(CRYPTO_PAIRS.map(p => [p.symbol.toUpperCase(), p]));
+
+    // Initial paint via REST so we have prices instantly.
+    (async () => {
       try {
         const map = await fetchAllTickers(symbols);
         if (!mountedRef.current) return;
@@ -157,10 +160,33 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
       } catch (e) {
         console.warn('CryptoWatchlist fetch error:', e);
       }
-    };
-    load();
-    const interval = setInterval(load, 30_000);
-    return () => { mountedRef.current = false; clearInterval(interval); };
+    })();
+
+    // Live updates: single combined WS pushes every symbol ~1s.
+    const cleanup = connectAllMiniTickerWebSocket((batch) => {
+      if (!mountedRef.current) return;
+      setTickers(prev => {
+        const next = new Map(prev);
+        for (const t of batch) {
+          const meta = pairMeta.get(t.symbol);
+          if (!meta) continue;
+          const priceInr = t.lastPrice * usdToInr;
+          const changePct = t.open > 0 ? ((t.lastPrice - t.open) / t.open) * 100 : 0;
+          const change = (t.lastPrice - t.open) * usdToInr;
+          next.set(meta.symbol, {
+            symbol: meta.symbol,
+            label: meta.label,
+            baseAsset: meta.baseAsset,
+            price: priceInr,
+            change,
+            changePercent: changePct,
+          });
+        }
+        return next;
+      });
+    });
+
+    return () => { mountedRef.current = false; cleanup(); };
   }, [usdToInr]);
 
   const toggle = (symbol: string) => {
