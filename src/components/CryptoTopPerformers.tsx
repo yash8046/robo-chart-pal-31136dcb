@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { StockCard, type StockGridItem } from '@/components/StockGridSection';
 
 const STORAGE_KEY = 'crypto-watchlist-favorites';
@@ -24,36 +24,25 @@ interface Ticker {
 
 export default function CryptoTopPerformers({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { usdToInr } = useCryptoStore();
-  const [tickers, setTickers] = useState<Ticker[]>([]);
+  const favorites = useMemo(() => loadFavorites(), []);
+  const priceMap = useLiveCryptoPrices(favorites);
 
-  useEffect(() => {
-    let mounted = true;
-    const favorites = loadFavorites();
-    if (favorites.length === 0) return;
-    const load = async () => {
-      try {
-        const map = await fetchAllTickers(favorites);
-        if (!mounted) return;
-        const next: Ticker[] = [];
-        for (const p of CRYPTO_PAIRS) {
-          if (!favorites.includes(p.symbol)) continue;
-          const data = map.get(p.symbol.toUpperCase());
-          if (!data) continue;
-          next.push({
-            symbol: p.symbol,
-            name: p.label,
-            baseAsset: p.baseAsset,
-            price: parseFloat(data.lastPrice) * usdToInr,
-            changePercent: parseFloat(data.priceChangePercent),
-          });
-        }
-        setTickers(next);
-      } catch {}
-    };
-    load();
-    const id = setInterval(load, 30_000);
-    return () => { mounted = false; clearInterval(id); };
-  }, [usdToInr]);
+  const tickers: Ticker[] = useMemo(() => {
+    const next: Ticker[] = [];
+    for (const p of CRYPTO_PAIRS) {
+      if (!favorites.includes(p.symbol)) continue;
+      const q = priceMap[p.symbol.toUpperCase()];
+      if (!q) continue;
+      next.push({
+        symbol: p.symbol,
+        name: p.label,
+        baseAsset: p.baseAsset,
+        price: q.price * usdToInr,
+        changePercent: q.changePct,
+      });
+    }
+    return next;
+  }, [priceMap, favorites, usdToInr]);
 
   if (tickers.length === 0) return null;
   const sorted = [...tickers].sort((a, b) => b.changePercent - a.changePercent);
