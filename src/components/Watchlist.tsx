@@ -156,7 +156,7 @@ export default function Watchlist() {
       const q = livePrices[item.symbol];
       if (!q) continue;
       const price = q.price;
-      const prev = q.prevClose || item.entryPrice || price;
+      const prev = q.prevClose || item.price || price;
       if (price > 0 && prev > 0 && isSanePair(price, prev, MAX_SANE_FETCH_PCT)) {
         updatePrice(item.symbol, price, prev);
         try {
