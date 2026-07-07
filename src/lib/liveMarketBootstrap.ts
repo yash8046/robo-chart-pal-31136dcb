@@ -33,7 +33,6 @@ async function stockTick() {
 
   const subs = useLiveMarketStore.getState().stockSubs;
   const keys = Object.keys(subs);
-  console.log('[liveMarket] tick keys=', keys.length, keys);
   if (keys.length === 0) return;
 
   // Region gate: skip IN symbols outside NSE session.
@@ -45,7 +44,6 @@ async function stockTick() {
     }
     return true;
   });
-  console.log('[liveMarket] eligible=', eligible.length, eligible);
   if (eligible.length === 0) return;
 
   stockInFlight = true;
