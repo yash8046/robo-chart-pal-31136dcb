@@ -323,22 +323,34 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
   // Live tick during market hours — only meaningful on the intraday 1D view
   // (which uses 5-minute bars). Mutate the open bar in place; do NOT call
   // setData so the user's pan/zoom isn't reset.
+  //
+  // Polling policy:
+  //   - Poll every 5s for the currently visible stock only.
+  //   - India (NSE/BSE): only during regular session hours.
+  //   - US: always allow — Yahoo's regularMarketPrice covers pre/post-market too.
+  //   - Pause when the page is hidden (tab backgrounded / app in background),
+  //     resume automatically on visibilitychange.
+  //   - Skip a tick if the previous request is still in flight (dedup).
   useEffect(() => {
     if (timeframe !== '1D') return;
-    if (!isStockMarketOpen(undefined, marketRegion)) return;
+    const isUS = marketRegion === 'US';
+    if (!isUS && !isStockMarketOpen(undefined, marketRegion)) return;
     let cancelled = false;
+    let inFlight = false;
     const tfSec = 300;
     const tick = async () => {
+      if (cancelled || inFlight) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      inFlight = true;
       try {
         const resp = await fetchYahooFinanceData(yahooSymbol, 'SD_1D', false, marketRegion, true);
         if (cancelled || !resp.regularMarketPrice) return;
         // Chart data is canonical INR (US stocks are pre-converted by parent fetchData).
         // Yahoo's live regularMarketPrice for US tickers is raw USD — convert it to
         // INR so the live tick lives on the same scale as historical bars and the
-        // INR price axis. Without this, the open bar drops to ~$197 on a ₹16k axis
-        // and the user sees ₹197.03 above ₹4,000.00 grid lines.
+        // INR price axis.
         const liveFx = getCachedUsdToInrRate() || fxRate;
-        const price = marketRegion === 'US' ? resp.regularMarketPrice * liveFx : resp.regularMarketPrice;
+        const price = isUS ? resp.regularMarketPrice * liveFx : resp.regularMarketPrice;
         const series = liveSeriesRef.current;
         const bars = liveBarsRef.current;
         if (!series || !bars.length) return;
@@ -377,11 +389,26 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
         } catch { /* chart was disposed mid-tick */ }
       } catch (err) {
         console.warn('[StockChart] live tick failed', err);
+      } finally {
+        inFlight = false;
       }
     };
     tick();
-    const timer = window.setInterval(tick, 15_000);
-    return () => { cancelled = true; window.clearInterval(timer); };
+    let timer: number | null = window.setInterval(tick, 5_000);
+    const onVis = () => {
+      if (document.hidden) {
+        if (timer != null) { window.clearInterval(timer); timer = null; }
+      } else if (timer == null) {
+        tick();
+        timer = window.setInterval(tick, 5_000);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelled = true;
+      if (timer != null) window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [timeframe, yahooSymbol, marketRegion]);
 
 

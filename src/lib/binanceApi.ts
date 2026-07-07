@@ -139,3 +139,56 @@ export function connectKlineWebSocket(
     }
   };
 }
+
+// ── 24h rolling ticker WebSocket ────────────────────────────────────────────
+// Pushes lastPrice / 24h high / low / volume / changePct on every trade tick.
+// Zero server cost: direct browser→Binance connection.
+export interface TickerUpdate {
+  lastPrice: number;
+  changePct: number;
+  high: number;
+  low: number;
+  volume: number;
+  quoteVolume: number;
+}
+
+export function connectTickerWebSocket(
+  symbol: string,
+  onTick: (t: TickerUpdate) => void,
+  onError?: (err: Event) => void,
+): () => void {
+  const pair = symbol.toLowerCase();
+  let ws: WebSocket | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let destroyed = false;
+
+  function connect() {
+    if (destroyed) return;
+    ws = new WebSocket(`${BINANCE_WS}/${pair}@ticker`);
+
+    ws.onmessage = (event) => {
+      try {
+        const d = JSON.parse(event.data);
+        onTick({
+          lastPrice: parseFloat(d.c),
+          changePct: parseFloat(d.P),
+          high: parseFloat(d.h),
+          low: parseFloat(d.l),
+          volume: parseFloat(d.v),
+          quoteVolume: parseFloat(d.q),
+        });
+      } catch { /* ignore */ }
+    };
+    ws.onerror = (err) => onError?.(err);
+    ws.onclose = () => {
+      if (!destroyed) reconnectTimer = setTimeout(connect, 3000);
+    };
+  }
+
+  connect();
+  return () => {
+    destroyed = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (ws) { ws.onclose = null; ws.close(); }
+  };
+}

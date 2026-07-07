@@ -9,7 +9,7 @@ import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, 
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
-import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
+import { fetchAllTickers, fetchKlines, connectTickerWebSocket } from '@/lib/binanceApi';
 import { formatPrice, formatCompactINR as formatCompactINR_central } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import AnimatedNumber from '@/components/AnimatedNumber';
@@ -242,9 +242,11 @@ export default function CryptoDetailPage() {
     return () => { viewTrackedRef.current = false; };
   }, [pair, pairInfo, awardPageXP]);
 
+  // Initial REST fetch for immediate paint, then live updates via WebSocket
+  // (Binance @ticker stream). Zero server cost, updates on every trade.
   useEffect(() => {
     let mounted = true;
-    const load = async () => {
+    (async () => {
       try {
         const map = await fetchAllTickers([pair]);
         const t = map.get(pair.toUpperCase());
@@ -267,11 +269,24 @@ export default function CryptoDetailPage() {
       } catch (e) {
         console.warn('CryptoDetail fetch error:', e);
       }
-    };
-    load();
-    const id = window.setInterval(load, 30_000);
-    return () => { mounted = false; window.clearInterval(id); };
-  }, [pair, pairInfo, usdToInr]);
+    })();
+    return () => { mounted = false; };
+  }, [pair, pairInfo]);
+
+  // Live WebSocket subscription — updates every trade tick, no throttling.
+  useEffect(() => {
+    const cleanup = connectTickerWebSocket(pair, (t) => {
+      setStats({
+        lastPrice: t.lastPrice,
+        changePct: t.changePct,
+        high: t.high,
+        low: t.low,
+        volume: t.volume,
+        quoteVolume: t.quoteVolume,
+      });
+    });
+    return cleanup;
+  }, [pair]);
 
   // 52-week high/low from weekly candles
   useEffect(() => {
