@@ -1,11 +1,11 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { useCryptoStore } from '@/stores/cryptoStore';
 
 type CryptoListItem = {
