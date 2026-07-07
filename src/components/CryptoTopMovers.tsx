@@ -1,8 +1,9 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
+import { fetchKlines } from '@/lib/binanceApi';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
 import Sparkline from './Sparkline';
