@@ -76,6 +76,7 @@ async function stockTick() {
             );
             const price = Number(data.regularMarketPrice);
             const prev = Number(data.previousClose);
+            console.log('[liveMarket] fetched', key, fetchSym, 'price=', price, 'prev=', prev);
             if (!Number.isFinite(price) || price <= 0) return;
             const changePct = prev > 0 ? ((price - prev) / prev) * 100 : 0;
             const quote: LiveQuote = {
