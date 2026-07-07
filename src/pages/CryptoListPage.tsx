@@ -50,48 +50,23 @@ export default function CryptoListPage() {
   const navigate = useNavigate();
   const { recommendations } = useCryptoPersonalization();
   const { usdToInr } = useCryptoStore();
-  const [items, setItems] = useState<CryptoListItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      const symbols = recommendations.map((c) => c.symbol);
-      if (symbols.length === 0) {
-        setItems([]);
-        setLoading(false);
-        return;
-      }
-      try {
-        const tickerMap = await fetchAllTickers(symbols);
-        if (!mounted) return;
-        setItems(recommendations.map((crypto) => {
-          const ticker = tickerMap.get(crypto.symbol.toUpperCase());
-          return {
-            symbol: crypto.symbol,
-            name: crypto.name,
-            baseAsset: crypto.baseAsset,
-            price: ticker ? parseFloat(ticker.lastPrice) * usdToInr : crypto.price,
-            changePercent: ticker ? parseFloat(ticker.priceChangePercent) : crypto.changePercent,
-          };
-        }));
-      } catch {
-        if (mounted) {
-          setItems(recommendations.map((crypto) => ({
-            symbol: crypto.symbol,
-            name: crypto.name,
-            baseAsset: crypto.baseAsset,
-            price: crypto.price,
-            changePercent: crypto.changePercent,
-          })));
-        }
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-    load();
-    return () => { mounted = false; };
-  }, [recommendations, usdToInr]);
+  const symbols = useMemo(() => recommendations.map((c) => c.symbol), [recommendations]);
+  const priceMap = useLiveCryptoPrices(symbols);
+  const items: CryptoListItem[] = useMemo(
+    () =>
+      recommendations.map((c) => {
+        const q = priceMap[c.symbol.toUpperCase()];
+        return {
+          symbol: c.symbol,
+          name: c.name,
+          baseAsset: c.baseAsset,
+          price: q ? q.price * usdToInr : c.price,
+          changePercent: q ? q.changePct : c.changePercent,
+        };
+      }),
+    [recommendations, priceMap, usdToInr],
+  );
+  const loading = symbols.length > 0 && items.every((i) => !i.price);
 
   return (
     <main className="min-h-[100dvh] bg-background pb-28">
