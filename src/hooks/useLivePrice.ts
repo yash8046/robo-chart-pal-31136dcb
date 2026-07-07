@@ -5,6 +5,7 @@
  * - Subscription is ref-counted; unmount decrements the count.
  */
 import { useEffect, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   useLiveMarketStore,
   type LiveQuote,
