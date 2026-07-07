@@ -127,67 +127,28 @@ function CryptoCard({ ticker, onSelect, onRemove }: { ticker: PairTicker; onSele
 export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore();
   const [favorites, setFavorites] = useState<string[]>(loadFavorites);
-  const [tickers, setTickers] = useState<Map<string, PairTicker>>(new Map());
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState('');
-  const mountedRef = useRef(true);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    const symbols = CRYPTO_PAIRS.map(p => p.symbol);
-    const pairMeta = new Map(CRYPTO_PAIRS.map(p => [p.symbol.toUpperCase(), p]));
+  const allSymbols = useMemo(() => CRYPTO_PAIRS.map(p => p.symbol), []);
+  const priceMap = useLiveCryptoPrices(allSymbols);
 
-    // Initial paint via REST so we have prices instantly.
-    (async () => {
-      try {
-        const map = await fetchAllTickers(symbols);
-        if (!mountedRef.current) return;
-        const next = new Map<string, PairTicker>();
-        for (const p of CRYPTO_PAIRS) {
-          const data = map.get(p.symbol.toUpperCase());
-          if (data) {
-            next.set(p.symbol, {
-              symbol: p.symbol,
-              label: p.label,
-              baseAsset: p.baseAsset,
-              price: parseFloat(data.lastPrice) * usdToInr,
-              change: parseFloat(data.priceChange) * usdToInr,
-              changePercent: parseFloat(data.priceChangePercent),
-            });
-          }
-        }
-        setTickers(next);
-      } catch (e) {
-        console.warn('CryptoWatchlist fetch error:', e);
-      }
-    })();
-
-    // Live updates: single combined WS pushes every symbol ~1s.
-    const cleanup = connectAllMiniTickerWebSocket((batch) => {
-      if (!mountedRef.current) return;
-      setTickers(prev => {
-        const next = new Map(prev);
-        for (const t of batch) {
-          const meta = pairMeta.get(t.symbol);
-          if (!meta) continue;
-          const priceInr = t.lastPrice * usdToInr;
-          const changePct = t.open > 0 ? ((t.lastPrice - t.open) / t.open) * 100 : 0;
-          const change = (t.lastPrice - t.open) * usdToInr;
-          next.set(meta.symbol, {
-            symbol: meta.symbol,
-            label: meta.label,
-            baseAsset: meta.baseAsset,
-            price: priceInr,
-            change,
-            changePercent: changePct,
-          });
-        }
-        return next;
+  const tickers = useMemo(() => {
+    const next = new Map<string, PairTicker>();
+    for (const p of CRYPTO_PAIRS) {
+      const q = priceMap[p.symbol.toUpperCase()];
+      if (!q) continue;
+      next.set(p.symbol, {
+        symbol: p.symbol,
+        label: p.label,
+        baseAsset: p.baseAsset,
+        price: q.price * usdToInr,
+        change: (q.change ?? 0) * usdToInr,
+        changePercent: q.changePct,
       });
-    });
-
-    return () => { mountedRef.current = false; cleanup(); };
-  }, [usdToInr]);
+    }
+    return next;
+  }, [priceMap, usdToInr]);
 
   const toggle = (symbol: string) => {
     const next = favorites.includes(symbol)
