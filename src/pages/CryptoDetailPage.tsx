@@ -20,6 +20,10 @@ import SipCreateModal from '@/components/SipCreateModal';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { trackCryptoView, updateRecentlyViewedCrypto } from '@/lib/recentlyViewedCrypto';
+import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
+import { CryptoDetailTechnicals } from '@/components/CryptoDetailTechnicals';
+import { CryptoDetailFundamentals } from '@/components/CryptoDetailFundamentals';
+import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
