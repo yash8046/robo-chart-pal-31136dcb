@@ -3,7 +3,7 @@ import { Activity, TrendingUp, TrendingDown, Minus, Gauge, Loader2 } from 'lucid
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import type { SignalType } from '@/lib/technicalSummaryEngine';
 import { cn } from '@/lib/utils';
-import { formatMoneyINR } from '@/lib/userCurrency';
+import { formatMoneyINR } from '@/lib/exchangeRate';
 import type { YahooCandle } from '@/lib/yahooFinance';
 
 /** Classic floor-pivot levels from the previous session (last candle). */
