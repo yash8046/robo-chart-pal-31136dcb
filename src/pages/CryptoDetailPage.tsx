@@ -20,6 +20,10 @@ import SipCreateModal from '@/components/SipCreateModal';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { trackCryptoView, updateRecentlyViewedCrypto } from '@/lib/recentlyViewedCrypto';
+import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
+import { CryptoDetailTechnicals } from '@/components/CryptoDetailTechnicals';
+import { CryptoDetailFundamentals } from '@/components/CryptoDetailFundamentals';
+import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
@@ -210,6 +214,22 @@ export default function CryptoDetailPage() {
   const pair = routePair || 'BTCUSDT';
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
 
+  // Tabs — mirror the stock detail experience. Default to AI Insights on
+  // every fresh open of a pair. Session-only memory within the page mount.
+  const initialTabFromQuery = (() => {
+    if (typeof window === 'undefined') return null;
+    const p = new URLSearchParams(location.search);
+    const t = p.get('tab');
+    return t === 'overview' || t === 'technicals' || t === 'ai' || t === 'fundamentals' ? t : null;
+  })();
+  const [activeTab, setActiveTab] = useState<string>(initialTabFromQuery || 'ai');
+  useEffect(() => { setActiveTab(initialTabFromQuery || 'ai'); /* eslint-disable-next-line */ }, [pair]);
+  useEffect(() => {
+    if (!pair) return;
+    setActiveAiContext({ assetType: 'crypto', symbol: pair, tab: activeTab });
+    return () => { clearActiveAiContext(); };
+  }, [pair, activeTab]);
+
   // ── Favorites (shared key with CryptoWatchlist) ──
   const FAV_KEY = 'crypto-watchlist-favorites';
   const readFavs = (): string[] => {
@@ -283,11 +303,10 @@ export default function CryptoDetailPage() {
   }, [pair, usdToInr]);
 
   useEffect(() => {
-    if (!stats || (location.state as { focus?: string } | null)?.focus !== 'fundamentals') return;
-    window.requestAnimationFrame(() => {
-      fundamentalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }, [stats, location.state]);
+    if ((location.state as { focus?: string } | null)?.focus === 'fundamentals') {
+      setActiveTab('fundamentals');
+    }
+  }, [location.state]);
 
   const isUp = stats ? stats.changePct >= 0 : false;
 
@@ -391,87 +410,130 @@ export default function CryptoDetailPage() {
           onOpenFullChart={() => navigate('/charts', { state: { mode: 'crypto', symbol: pair } })}
         />
 
-        {/* 24h Range Bar */}
-        {stats && stats.high > stats.low && (
-          <div className="px-4 pt-3 pb-2">
-            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">24h Range</p>
-                <span className="text-[10px] font-mono text-muted-foreground/60">
-                  {(((stats.high - stats.low) / stats.low) * 100).toFixed(2)}%
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[10px] font-mono">
-                  <span className="text-loss">{formatPrice(stats.low, 'USD')}</span>
-                  <span className="text-gain">{formatPrice(stats.high, 'USD')}</span>
-                </div>
-                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
-                  <div
-                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                    style={{ width: `${Math.min(100, Math.max(0, ((stats.lastPrice - stats.low) / (stats.high - stats.low)) * 100))}%` }}
-                  />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                    style={{ left: `${Math.min(97, Math.max(3, ((stats.lastPrice - stats.low) / (stats.high - stats.low)) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Sticky tab bar (mirrors StockDetailPage) */}
+        <StockDetailTabBar
+          tabs={[
+            { id: 'ai', label: 'AI Insights' },
+            { id: 'technicals', label: 'Technicals' },
+            { id: 'fundamentals', label: 'Fundamentals' },
+            { id: 'overview', label: 'Overview' },
+          ] as StockDetailTab[]}
+          activeId={activeTab}
+          onChange={setActiveTab}
+        />
 
-        {/* 52-Week Range Bar */}
-        {stats && range52w && range52w.high > range52w.low && (
-          <div className="px-4 pb-3">
-            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
-              <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
-                  <span>{formatPrice(range52w.low, 'USD')}</span>
-                  <span>{formatPrice(range52w.high, 'USD')}</span>
-                </div>
-                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
-                  <div
-                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                    style={{ width: `${Math.min(100, Math.max(0, ((stats.lastPrice - range52w.low) / (range52w.high - range52w.low)) * 100))}%` }}
-                  />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                    style={{ left: `${Math.min(97, Math.max(3, ((stats.lastPrice - range52w.low) / (range52w.high - range52w.low)) * 100))}%` }}
-                  />
-                </div>
-              </div>
+        <div className="pt-3 animate-fade-in" key={activeTab}>
+          {activeTab === 'ai' && (
+            <div className="px-4 pb-5">
+              <CryptoAISignals />
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Fundamentals */}
-        <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
-          <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Market Stats</p>
-          {fundItems.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2.5">
-              {fundItems.map((item) => (
-                <div key={item.label} className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <item.icon className="w-3 h-3 text-muted-foreground/40" />
-                    <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{item.label}</p>
+          {activeTab === 'technicals' && (
+            <div className="px-4 pb-5">
+              <CryptoDetailTechnicals pair={pair} interval={interval} />
+            </div>
+          )}
+
+          {activeTab === 'fundamentals' && (
+            <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
+              <CryptoDetailFundamentals
+                pair={pair}
+                baseAsset={pairInfo?.baseAsset || pair.replace(/USDT$/, '')}
+                lastPrice={stats?.lastPrice}
+                changePct={stats?.changePct}
+                high24h={stats?.high}
+                low24h={stats?.low}
+                volume={stats?.volume}
+                quoteVolume={stats?.quoteVolume}
+                weekHigh52={range52w?.high}
+                weekLow52={range52w?.low}
+              />
+            </div>
+          )}
+
+          {activeTab === 'overview' && (
+            <>
+              {/* 24h Range Bar */}
+              {stats && stats.high > stats.low && (
+                <div className="px-4 pt-3 pb-2">
+                  <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">24h Range</p>
+                      <span className="text-[10px] font-mono text-muted-foreground/60">
+                        {(((stats.high - stats.low) / stats.low) * 100).toFixed(2)}%
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[10px] font-mono">
+                        <span className="text-loss">{formatPrice(stats.low, 'USD')}</span>
+                        <span className="text-gain">{formatPrice(stats.high, 'USD')}</span>
+                      </div>
+                      <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                        <div
+                          className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                          style={{ width: `${Math.min(100, Math.max(0, ((stats.lastPrice - stats.low) / (stats.high - stats.low)) * 100))}%` }}
+                        />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                          style={{ left: `${Math.min(97, Math.max(3, ((stats.lastPrice - stats.low) / (stats.high - stats.low)) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <p className="font-mono text-sm font-bold text-foreground">{item.value}</p>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-2xl bg-card/40 p-6 text-center">
-              <p className="text-xs text-muted-foreground/50">Loading market data…</p>
-            </div>
+              )}
+
+              {/* 52-Week Range Bar */}
+              {stats && range52w && range52w.high > range52w.low && (
+                <div className="px-4 pb-3">
+                  <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
+                    <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
+                        <span>{formatPrice(range52w.low, 'USD')}</span>
+                        <span>{formatPrice(range52w.high, 'USD')}</span>
+                      </div>
+                      <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                        <div
+                          className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                          style={{ width: `${Math.min(100, Math.max(0, ((stats.lastPrice - range52w.low) / (range52w.high - range52w.low)) * 100))}%` }}
+                        />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                          style={{ left: `${Math.min(97, Math.max(3, ((stats.lastPrice - range52w.low) / (range52w.high - range52w.low)) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Quick market stats */}
+              <div className="px-4 pb-5">
+                <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Market Stats</p>
+                {fundItems.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {fundItems.map((item) => (
+                      <div key={item.label} className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <item.icon className="w-3 h-3 text-muted-foreground/40" />
+                          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{item.label}</p>
+                        </div>
+                        <p className="font-mono text-sm font-bold text-foreground">{item.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-card/40 p-6 text-center">
+                    <p className="text-xs text-muted-foreground/50">Loading market data…</p>
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
 
-        {/* AI Insight */}
-        <div className="px-4 pb-5">
-          <CryptoAISignals />
-        </div>
 
         {/* Trade panel is opened as bottom sheet via Buy/Sell buttons (see below) */}
       </div>

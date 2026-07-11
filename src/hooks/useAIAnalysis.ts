@@ -5,6 +5,7 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 import { getCurrentLang } from '@/i18n';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
+import { runAiJob } from '@/lib/aiJobRunner';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
@@ -120,126 +121,135 @@ export function useAIAnalysis() {
     setLoading(true);
     setError(null);
 
-    try {
-      const ruleSignal = generateRuleBasedSignal(candles);
-      const prediction = predictNextPrice(candles);
-
-      if (isFeatureEnabled('ai_global_kill', false)) {
-        throw new Error('AI disabled');
-      }
-
-      const { data, error: fnError } = await supabase.functions.invoke('ai-analysis', {
-        body: {
-          indicators: ruleSignal.indicators,
-          pair,
-          timeframe,
-          lang,
-          ruleSignal: {
-            signal: ruleSignal.signal,
-            confidence: ruleSignal.confidence,
-            reasons: ruleSignal.reasons,
-          },
-        },
-      });
-
-      if (fnError) throw fnError;
-
-      // Deterministic engine — authoritative for confidence + bias (crypto).
-      const deterministic = runDeterministicAnalysis({
-        symbol: pair, timeframe, candles, assetType: 'crypto',
-        sentimentRaw: data?.sentiment?.finalScore,
-      });
+    const runOnce = async (): Promise<AIAnalysisResult> => {
       try {
-        const { data: expl } = await supabase.functions.invoke('ai-explanation', {
+        const ruleSignal = generateRuleBasedSignal(candles);
+        const prediction = predictNextPrice(candles);
+
+        if (isFeatureEnabled('ai_global_kill', false)) {
+          throw new Error('AI disabled');
+        }
+
+        const { data, error: fnError } = await supabase.functions.invoke('ai-analysis', {
           body: {
-            symbol: pair, timeframe, assetType: 'crypto',
-            marketStatus: deterministic.marketStatus,
-            bias: deterministic.bias,
-            confidence: deterministic.finalConfidence,
-            factorScores: deterministic.factorScores,
-            diagnostics: deterministic.diagnostics,
             indicators: ruleSignal.indicators,
-            sentimentHeadlines: data?.sentiment?.news?.topHeadlines,
+            pair,
+            timeframe,
+            lang,
+            ruleSignal: {
+              signal: ruleSignal.signal,
+              confidence: ruleSignal.confidence,
+              reasons: ruleSignal.reasons,
+            },
           },
         });
-        if (expl && !expl.error) {
-          deterministic.keyDrivers = expl.keyDrivers ?? [];
-          deterministic.riskFactors = expl.riskFactors ?? [];
-          const llm = expl.commentary ?? expl.summary ?? '';
-          deterministic.commentary = commentaryContradictsBias(llm, deterministic.bias)
-            ? deterministic.deterministicCommentary
-            : (llm || deterministic.deterministicCommentary);
-        } else {
-          deterministic.commentary = deterministic.deterministicCommentary;
-        }
-      } catch { deterministic.commentary = deterministic.deterministicCommentary; }
 
-      const detPositive = deterministic.classified.bullish.map(f => `${f.name}: ${f.detail}`);
-      const detNegative = deterministic.classified.bearish.map(f => `${f.name}: ${f.detail}`);
+        if (fnError) throw fnError;
 
-      const result: AIAnalysisResult = {
-        ruleBasedSignal: ruleSignal,
-        aiSignal: data.aiSignal,
-        ensembleSignal: {
-          ...data.ensembleSignal,
-          signal: deterministic.bias === 'BULLISH' ? 'buy' : deterministic.bias === 'BEARISH' ? 'sell' : 'hold',
-          detailedSignal: deterministic.bias,
-          confidence: deterministic.finalConfidence,
-          reasoning: deterministic.commentary || data.ensembleSignal?.reasoning || '',
-          factors: detPositive.concat(detNegative).slice(0, 5),
-        },
-        sentiment: data.sentiment || fallbackSentiment,
-        positiveFactors: detPositive,
-        negativeFactors: detNegative,
-        prediction,
-        priceRange: data.priceRange || null,
-        timeHorizon: data.timeHorizon || null,
-        volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
-                            : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
-        aiTier: data.aiTier || null,
-        timestamp: Date.now(),
-        deterministic,
-      };
+        const deterministic = runDeterministicAnalysis({
+          symbol: pair, timeframe, candles, assetType: 'crypto',
+          sentimentRaw: data?.sentiment?.finalScore,
+        });
+        try {
+          const { data: expl } = await supabase.functions.invoke('ai-explanation', {
+            body: {
+              symbol: pair, timeframe, assetType: 'crypto',
+              marketStatus: deterministic.marketStatus,
+              bias: deterministic.bias,
+              confidence: deterministic.finalConfidence,
+              factorScores: deterministic.factorScores,
+              diagnostics: deterministic.diagnostics,
+              indicators: ruleSignal.indicators,
+              sentimentHeadlines: data?.sentiment?.news?.topHeadlines,
+            },
+          });
+          if (expl && !expl.error) {
+            deterministic.keyDrivers = expl.keyDrivers ?? [];
+            deterministic.riskFactors = expl.riskFactors ?? [];
+            const llm = expl.commentary ?? expl.summary ?? '';
+            deterministic.commentary = commentaryContradictsBias(llm, deterministic.bias)
+              ? deterministic.deterministicCommentary
+              : (llm || deterministic.deterministicCommentary);
+          } else {
+            deterministic.commentary = deterministic.deterministicCommentary;
+          }
+        } catch { deterministic.commentary = deterministic.deterministicCommentary; }
 
+        const detPositive = deterministic.classified.bullish.map(f => `${f.name}: ${f.detail}`);
+        const detNegative = deterministic.classified.bearish.map(f => `${f.name}: ${f.detail}`);
 
-      writeCache(cacheKey, { result, expiry: Date.now() + CACHE_TTL });
+        const result: AIAnalysisResult = {
+          ruleBasedSignal: ruleSignal,
+          aiSignal: data.aiSignal,
+          ensembleSignal: {
+            ...data.ensembleSignal,
+            signal: deterministic.bias === 'BULLISH' ? 'buy' : deterministic.bias === 'BEARISH' ? 'sell' : 'hold',
+            detailedSignal: deterministic.bias,
+            confidence: deterministic.finalConfidence,
+            reasoning: deterministic.commentary || data.ensembleSignal?.reasoning || '',
+            factors: detPositive.concat(detNegative).slice(0, 5),
+          },
+          sentiment: data.sentiment || fallbackSentiment,
+          positiveFactors: detPositive,
+          negativeFactors: detNegative,
+          prediction,
+          priceRange: data.priceRange || null,
+          timeHorizon: data.timeHorizon || null,
+          volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
+                              : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
+          aiTier: data.aiTier || null,
+          timestamp: Date.now(),
+          deterministic,
+        };
+        writeCache(cacheKey, { result, expiry: Date.now() + CACHE_TTL });
+        return result;
+      } catch (e: any) {
+        console.error('AI analysis error:', e);
+        const ruleSignal = generateRuleBasedSignal(candles);
+        const prediction = predictNextPrice(candles);
+        const fallbackResult: AIAnalysisResult = {
+          ruleBasedSignal: ruleSignal,
+          aiSignal: {
+            signal: ruleSignal.signal,
+            confidence: ruleSignal.confidence,
+            reasoning: 'AI unavailable — using technical analysis only.',
+            predictedMove: prediction.direction === 'up' ? 'up' : prediction.direction === 'down' ? 'down' : 'sideways',
+            riskLevel: 'medium',
+            keyFactors: ruleSignal.reasons.slice(0, 3),
+            targetPrice: null,
+            stopLoss: null,
+          },
+          ensembleSignal: {
+            signal: ruleSignal.signal,
+            detailedSignal: ruleSignal.signal,
+            confidence: ruleSignal.confidence,
+            method: 'rule_only_fallback',
+            reasoning: ruleSignal.reasons.join('. '),
+            factors: ruleSignal.reasons,
+          },
+          sentiment: fallbackSentiment,
+          positiveFactors: [],
+          negativeFactors: [],
+          prediction,
+          priceRange: null,
+          timeHorizon: null,
+          volatilityCategory: null,
+          timestamp: Date.now(),
+        };
+        writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + CACHE_TTL });
+        return fallbackResult;
+      }
+    };
+
+    try {
+      const result = await runAiJob<AIAnalysisResult>(
+        cacheKey,
+        { assetType: 'crypto', symbol: pair, displaySymbol: pair.replace(/USDT$/, '') },
+        runOnce,
+      );
       setAnalysis(result);
     } catch (e: any) {
-      console.error('AI analysis error:', e);
-      const ruleSignal = generateRuleBasedSignal(candles);
-      const prediction = predictNextPrice(candles);
-      const fallbackResult: AIAnalysisResult = {
-        ruleBasedSignal: ruleSignal,
-        aiSignal: {
-          signal: ruleSignal.signal,
-          confidence: ruleSignal.confidence,
-          reasoning: 'AI unavailable — using technical analysis only.',
-          predictedMove: prediction.direction === 'up' ? 'up' : prediction.direction === 'down' ? 'down' : 'sideways',
-          riskLevel: 'medium',
-          keyFactors: ruleSignal.reasons.slice(0, 3),
-          targetPrice: null,
-          stopLoss: null,
-        },
-        ensembleSignal: {
-          signal: ruleSignal.signal,
-          detailedSignal: ruleSignal.signal,
-          confidence: ruleSignal.confidence,
-          method: 'rule_only_fallback',
-          reasoning: ruleSignal.reasons.join('. '),
-          factors: ruleSignal.reasons,
-        },
-        sentiment: fallbackSentiment,
-        positiveFactors: [],
-        negativeFactors: [],
-        prediction,
-        priceRange: null,
-        timeHorizon: null,
-        volatilityCategory: null,
-        timestamp: Date.now(),
-      };
-      writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + CACHE_TTL });
-      setAnalysis(fallbackResult);
-      setError('AI unavailable, showing rule-based analysis');
+      setError(e?.message || 'AI analysis failed');
     } finally {
       setLoading(false);
     }

@@ -25,10 +25,7 @@ import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
 import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
-import { StockDetailFundamentals } from '@/components/StockDetailFundamentals';
-import { StockDetailFinancials } from '@/components/StockDetailFinancials';
-import { StockDetailNews } from '@/components/StockDetailNews';
-import { StockDetailEvents } from '@/components/StockDetailEvents';
+import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -548,14 +545,28 @@ export default function StockDetailPage() {
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>(seed?.candles ?? []);
-  const tabStorageKey = symbol ? `stock-detail-tab:${symbol}` : '';
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    if (typeof window === 'undefined' || !tabStorageKey) return 'overview';
-    return sessionStorage.getItem(tabStorageKey) || 'overview';
-  });
+  // Default to AI Insights on every fresh open of a stock. Within the same
+  // page mount the user's choice persists (component state) but we do NOT
+  // persist across mounts / re-opens (per spec).
+  const initialTabFromQuery = (() => {
+    if (typeof window === 'undefined') return null;
+    const p = new URLSearchParams(location.search);
+    const t = p.get('tab');
+    return t === 'overview' || t === 'technicals' || t === 'ai' ? t : null;
+  })();
+  const [activeTab, setActiveTab] = useState<string>(initialTabFromQuery || 'ai');
+  // Reset to AI Insights whenever the symbol changes (a fresh stock open).
   useEffect(() => {
-    if (tabStorageKey) sessionStorage.setItem(tabStorageKey, activeTab);
-  }, [tabStorageKey, activeTab]);
+    setActiveTab(initialTabFromQuery || 'ai');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol]);
+  // Track "am I currently viewing the AI tab of this stock?" so background AI
+  // jobs know whether to fire a local notification when they complete.
+  useEffect(() => {
+    if (!symbol) return;
+    setActiveAiContext({ assetType: 'stock', symbol, tab: activeTab });
+    return () => { clearActiveAiContext(); };
+  }, [symbol, activeTab]);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const livePriceRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
@@ -1089,13 +1100,9 @@ export default function StockDetailPage() {
         {/* Sticky Groww-style tab bar */}
         <StockDetailTabBar
           tabs={[
-            { id: 'overview', label: 'Overview' },
-            { id: 'fundamentals', label: 'Fundamentals' },
-            { id: 'financials', label: 'Financials' },
-            { id: 'technicals', label: 'Technicals' },
-            { id: 'news', label: 'News' },
-            { id: 'events', label: 'Events' },
             { id: 'ai', label: 'AI Insights' },
+            { id: 'technicals', label: 'Technicals' },
+            { id: 'overview', label: 'Overview' },
           ] as StockDetailTab[]}
           activeId={activeTab}
           onChange={setActiveTab}
@@ -1267,24 +1274,6 @@ export default function StockDetailPage() {
         )}
         </>)}
 
-        {activeTab === 'fundamentals' && (
-          <div className="px-4 pb-5">
-            <StockDetailFundamentals
-              symbol={data.yahooSymbol || data.symbol}
-              sourceCurrency={isIndianSymbol(data.yahooSymbol) ? 'INR' : 'USD'}
-            />
-          </div>
-        )}
-
-        {activeTab === 'financials' && (
-          <div className="px-4 pb-5">
-            <StockDetailFinancials
-              symbol={data.yahooSymbol || data.symbol}
-              sourceCurrency={isIndianSymbol(data.yahooSymbol) ? 'INR' : 'USD'}
-            />
-          </div>
-        )}
-
         {activeTab === 'technicals' && (
           <div className="px-4 pb-5">
             <StockDetailTechnicals
@@ -1296,17 +1285,6 @@ export default function StockDetailPage() {
           </div>
         )}
 
-        {activeTab === 'news' && (
-          <div className="px-4 pb-5">
-            <StockDetailNews symbol={data.yahooSymbol || data.symbol} />
-          </div>
-        )}
-
-        {activeTab === 'events' && (
-          <div className="px-4 pb-5">
-            <StockDetailEvents symbol={data.yahooSymbol || data.symbol} />
-          </div>
-        )}
 
         {activeTab === 'ai' && (
           <div className="px-4 pb-5">

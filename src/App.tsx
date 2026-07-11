@@ -35,6 +35,7 @@ import AuthGatePrompt from "@/components/AuthGatePrompt";
 
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
+import { initLocalAiNotifications } from "@/lib/localAiNotifications";
 import { refreshAdsForCurrentUser, showStartupInterstitialAd, trackNavigationForAd, syncNativeAppOpenSuppression } from "@/lib/adService";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
@@ -368,6 +369,7 @@ const App = () => {
     const runBootstrap = () => {
       try { setupDeepLinkListener(); } catch (e) { console.warn('setupDeepLinkListener failed (ignored):', e); }
       try { initNativeGoogleAuth(); } catch (e) { console.warn('initNativeGoogleAuth failed (ignored):', e); }
+      try { initLocalAiNotifications(); } catch (e) { console.warn('initLocalAiNotifications failed (ignored):', e); }
       // Start the ONE and ONLY live market data pipeline (Binance WS + Yahoo poll).
       try { startLiveMarket(); } catch (e) { console.warn('startLiveMarket failed (ignored):', e); }
       // On native, SplashOverlay's own serialized idle warmup handles route

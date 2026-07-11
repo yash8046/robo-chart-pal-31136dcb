@@ -1,68 +1,91 @@
-# Stock Detail Tabs Expansion — Yahoo + Finnhub + NSE
+# Stock Details & AI Analysis Refactor
 
-Extend the existing sticky tab bar (Overview / Technicals / AI Insights) with five new tabs, delivered in three phases so each phase ships something usable.
+Six-part refactor. I'll present the plan; you approve, I build.
 
-## Phase 1 — Yahoo Fundamentals + Financials (no new API keys)
+## 1. Prune Stock Detail tabs
 
-New edge function `yahoo-quote-summary` that proxies Yahoo's `quoteSummary` endpoint with modules:
-`summaryDetail, defaultKeyStatistics, financialData, assetProfile, incomeStatementHistory, balanceSheetHistory, cashflowStatementHistory, incomeStatementHistoryQuarterly, balanceSheetHistoryQuarterly, cashflowStatementHistoryQuarterly, earnings`.
+Remove **Fundamentals, Financials, News, Events** from `StockDetailPage.tsx`:
+- Delete tab entries, panels, and imports.
+- Delete files: `StockDetailFundamentals.tsx`, `StockDetailFinancials.tsx`, `StockDetailNews.tsx`, `StockDetailEvents.tsx`.
+- Delete `useFinnhub.ts` hook and `supabase/functions/finnhub-proxy/` (only used by these tabs — will verify no other refs before deletion).
+- Delete `supabase/functions/yahoo-stock-details` + `useStockDetails` hook if only used by removed tabs (will verify).
 
-- 10 min server cache (matches existing Yahoo cache tier).
-- Region-aware suffix (`.NS` for India) reusing existing helpers.
+Remaining Stock tabs: **AI Insights, Technicals, Overview** (whatever else exists — will confirm during exploration; scope of this plan is only the four tabs you listed).
 
-Two new tabs added to `StockDetailTabBar`:
+## 2. Default to AI Insights
 
-- **Fundamentals** (`StockDetailFundamentals.tsx`) — Company profile card (sector, industry, employees, website, description), Valuation grid (Market Cap, P/E, Forward P/E, EPS, PEG, Price/Book), Trading grid (Beta, 52W High/Low, Avg Volume, Div Yield, Payout Ratio), Growth grid (Revenue growth, Earnings growth, Profit margin, ROE).
-- **Financials** (`StockDetailFinancials.tsx`) — Segmented toggle: Income Statement / Balance Sheet / Cash Flow. Second toggle: Annual / Quarterly. Renders last 4 periods as horizontally scrollable columns with INR-formatted rows (Revenue, Gross Profit, Operating Income, Net Income, EPS for IS; Total Assets, Total Liab, Equity, Cash for BS; Operating/Investing/Financing CF for CF).
+- Initial active tab = `ai-insights` on every fresh mount of a stock symbol.
+- Within a session (while page stays mounted or user switches between tabs), remember last tab via component state — but on remount / new symbol, reset to AI Insights.
+- No `localStorage` persistence of tab choice.
 
-All amounts run through `formatMoneyINR` with lakh/crore compaction for India and M/B for US.
+## 3. Crypto Detail parity
 
-## Phase 2 — Finnhub News + Events (needs Finnhub API key)
+Restructure `CryptoDetailPage.tsx` to use the same `StockDetailTabBar` with three tabs:
+- **AI Insights** (default) — reuse existing crypto AI analysis component.
+- **Technicals** — port `StockDetailTechnicals` to crypto candles (already uses OHLCV, generic).
+- **Fundamentals** — new `CryptoDetailFundamentals.tsx` showing: market cap, circulating supply, max supply, total supply, FDV, 24h volume, 24h high/low, ATH, ATL, price change %. Fields with missing values are hidden, not shown blank. Source: existing Binance/CoinGecko calls — will use whatever the current `useCryptoData` hook exposes and add a small CoinGecko `/coins/{id}` proxy edge function only if needed for supply/FDV data.
 
-Requests `FINNHUB_API_KEY` via `add_secret` (free tier at finnhub.io/register).
+## 4. Background AI analysis (highest priority)
 
-New edge function `finnhub-proxy` with actions:
-- `company-news` (symbol, from, to) — last 14 days.
-- `earnings-calendar` (symbol) — next 90 days.
-- `insider-transactions` (symbol).
-- `recommendation-trends` (symbol).
-- `stock-splits` + `stock-dividends` (symbol).
+Current: `useStockAIAnalysis` / `useAIAnalysis` fire an edge function invocation from the component; unmount aborts nothing today (fetch doesn't abort on unmount, but the component-level `setState` is discarded and no result is persisted, so the analysis is effectively "lost").
 
-24 h server cache per action; symbol stripping (`.NS` → `.NS` maps to `NSE:` prefix for Finnhub).
+New architecture — **detached job runner**:
 
-Two new tabs:
+```text
+Component ──dispatch──▶ aiJobRunner (module singleton)
+                              │
+                              ├── invokes edge fn (fire-and-forget, no AbortSignal tied to component)
+                              ├── on completion: writes to localStorage cache (§5)
+                              ├── on completion: fires local notification if user not viewing (§6)
+                              └── exposes subscribe(symbol) so a re-mounted component can attach
+```
 
-- **News** (`StockDetailNews.tsx`) — Card list with source, headline, summary, image thumb, relative time, external-link tap. Empty state if Finnhub returns none.
-- **Events** (`StockDetailEvents.tsx`) — Timeline: upcoming earnings (date, EPS estimate), recent dividends, splits, insider transactions (name, shares, transaction type, value), analyst recommendation trend bar (strong buy → strong sell counts, last 3 months).
+- Runner lives at `src/lib/aiJobRunner.ts`. Keeps a `Map<symbol, Promise>` of in-flight jobs.
+- `useStockAIAnalysis` / `useAIAnalysis` refactored to: check cache → check runner for in-flight job → subscribe; otherwise call `aiJobRunner.start(symbol)`.
+- Unmount / back / navigation: does NOT cancel the job. The promise resolves in the background and writes to cache.
+- App backgrounded / closed: on web, browser tab lifecycle may still kill the fetch — that's a platform limit. On **Capacitor (Android)**, the WebView survives backgrounding, so the fetch completes normally. On full app kill, no runtime can guarantee completion without a server-side job queue. I'll note this honestly; the runner covers all realistic in-session cases.
 
-## Phase 3 — NSE F&O tab (India only)
+  Optional escalation (not in this pass unless you ask): move AI generation to a Supabase edge function that writes result to a `ai_analyses` table, and poll on next open. Say the word and I'll add it.
 
-New edge function `nse-option-chain` that handles NSE's cookie/header requirement:
-1. GET `https://www.nseindia.com/` to seed cookies.
-2. Reuse `Set-Cookie` on GET `option-chain-indices?symbol=…` or `option-chain-equities?symbol=…`.
-3. Standard browser UA + `Accept`/`Referer` headers.
-4. 60 s cache. Retry once on 401/403 (cookie expiry).
+## 5. Local AI cache
 
-New **F&O** tab (`StockDetailFO.tsx`), only shown when `marketRegion === 'IN'` and symbol is F&O-eligible:
-- Expiry dropdown.
-- Spot price + ATM strike highlight.
-- Two-column strike ladder (Calls | Strike | Puts) with OI, Chg in OI, IV, LTP.
-- Header pills: Total Call OI, Total Put OI, PCR, Max Pain.
+`src/lib/aiAnalysisCache.ts`:
 
-## Tab bar order after all phases
+```ts
+{ symbol, assetType, generatedAt, expiresAt, aiVersion, payload }
+```
 
-`Overview · Technicals · Fundamentals · Financials · News · Events · F&O (IN only) · AI Insights`
+- Key: `aiCache:v2:${assetType}:${symbol}`.
+- Default TTL: **6 hours** (configurable via `AI_CACHE_TTL_MS` constant at top of file — easy to tune).
+- `AI_VERSION` constant bumps invalidate all older entries.
+- On stock/crypto open:
+  - Valid cache → render immediately, no regenerate.
+  - Expired cache → show stale badge + **"Generate New AI Analysis"** button. Expired data is NOT shown as current — either hidden or clearly marked "Last analysis (expired)". I'll go with **hide + CTA** to match your wording ("Expired analyses should not be displayed as current").
+  - No cache → show "Generate AI Analysis" CTA (existing behavior).
 
-## Technical notes
+Existing crypto cache in `useAIAnalysis.ts` (`aiCache:crypto:v1:`) will be migrated to the new unified module.
 
-- All new tabs render lazily (only mount when active) to keep initial paint fast.
-- Each tab has its own loading skeleton and error state; errors don't break sibling tabs.
-- News/Events/F&O tabs are gated behind `import.meta.env` feature flags so Phase 1 can ship without Finnhub/NSE code paths active.
-- No changes to existing Overview / Technicals / AI Insights.
-- Compliance: News summaries shown as-is (source attributed); no AI-generated buy/sell language added anywhere.
+## 6. Local notifications
 
-## Rollout
+Use `@capacitor/local-notifications` (already reasonable to add; not currently installed — will `bun add` it).
 
-Ship Phase 1 first (no secrets needed, immediate value). Then I'll request the Finnhub key for Phase 2. Phase 3 last since NSE scraping is the most fragile.
+- `aiJobRunner` on completion checks: is current route `/stock/${symbol}` or `/crypto/${symbol}` AND tab === `ai-insights`? If yes → no notification. Else → schedule local notification.
+- Notification payload: `{ symbol, assetType }` in `extra`.
+- Tap handler (registered once at app boot in `src/lib/pushNotifications.ts` or a new `src/lib/localNotifications.ts`) navigates via HashRouter to `#/stock/${symbol}?tab=ai-insights`.
+- StockDetailPage reads `?tab=` query on mount to jump straight to AI Insights (already the default, but query param ensures deep-link correctness even if defaults change).
+- Dedup: runner tracks `notifiedJobs: Set<jobId>` so re-subscription can't double-fire.
+- Web fallback: use `Notification` API if `Capacitor.isNativePlatform()` is false and permission granted; otherwise silently skip.
 
-Reply "go" to start Phase 1, or tell me to reorder / drop anything.
+## Files touched
+
+**Delete:** 4 tab components, `useFinnhub.ts`, `supabase/functions/finnhub-proxy/`, possibly `yahoo-stock-details` + `useStockDetails`.
+**Create:** `src/lib/aiJobRunner.ts`, `src/lib/aiAnalysisCache.ts`, `src/lib/localNotifications.ts`, `src/components/CryptoDetailFundamentals.tsx`, `src/components/CryptoDetailTechnicals.tsx` (thin wrapper).
+**Edit:** `StockDetailPage.tsx`, `CryptoDetailPage.tsx`, `useStockAIAnalysis.ts`, `useAIAnalysis.ts`, `App.tsx` (register notification tap handler), `package.json` (+ `@capacitor/local-notifications`).
+
+## Open questions
+
+1. **Cache TTL default** — I'll use **6 hours**. OK, or prefer 1h / 12h / 24h?
+2. **Server-side background job fallback** — for the "user fully kills app mid-generation" edge case, do you want the Supabase-backed job queue too, or is the in-memory runner enough for v1?
+3. **Any other stock tabs to keep** besides AI Insights / Technicals / Overview? (I'll enumerate what exists during implementation and keep everything not in your removal list.)
+
+Approve and I'll ship it. If (1) or (2) need different answers, tell me now.
