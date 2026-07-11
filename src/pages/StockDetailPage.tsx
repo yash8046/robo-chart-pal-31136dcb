@@ -1257,10 +1257,24 @@ export default function StockDetailPage() {
             </div>
           </div>
         )}
+        </>)}
 
-        {/* AI Insight Section — exact same component as stocks page */}
-        <div className="px-4 pb-5">
-          <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
+        {activeTab === 'technicals' && (
+          <div className="px-4 pb-5">
+            <StockDetailTechnicals
+              yahooSymbol={data.yahooSymbol}
+              timeframe={TF_MAP[chartTf] || 'SD_1D'}
+              marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
+              lastCandle={chartCandles[chartCandles.length - 1]}
+            />
+          </div>
+        )}
+
+        {activeTab === 'ai' && (
+          <div className="px-4 pb-5">
+            <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
+          </div>
+        )}
         </div>
       </div>
 
