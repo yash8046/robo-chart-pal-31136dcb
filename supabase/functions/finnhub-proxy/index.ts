@@ -42,6 +42,10 @@ async function finnhub(path: string, params: Record<string, string>): Promise<un
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.set('token', FINNHUB_API_KEY);
   const res = await fetch(url.toString());
+  if (res.status === 403 || res.status === 401) {
+    // Premium-tier endpoint on free plan — treat as empty.
+    return null;
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`Finnhub ${res.status}: ${text.slice(0, 200)}`);
