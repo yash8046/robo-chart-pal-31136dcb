@@ -1082,6 +1082,19 @@ export default function StockDetailPage() {
           marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
         />
 
+        {/* Sticky Groww-style tab bar */}
+        <StockDetailTabBar
+          tabs={[
+            { id: 'overview', label: 'Overview' },
+            { id: 'technicals', label: 'Technicals' },
+            { id: 'ai', label: 'AI Insights' },
+          ] as StockDetailTab[]}
+          activeId={activeTab}
+          onChange={setActiveTab}
+        />
+
+        <div className="pt-3 animate-fade-in" key={activeTab}>
+        {activeTab === 'overview' && (<>
         {/* Today's Range Bar */}
         {data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow && (
           <div className="px-4 pb-3">
