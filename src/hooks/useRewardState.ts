@@ -37,6 +37,12 @@ function istTodayISO(): string {
   return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+function istYesterdayISO(): string {
+  const d = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 function istTomorrowISO(): string {
   const d = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
   d.setUTCDate(d.getUTCDate() + 1);
@@ -47,10 +53,17 @@ export function useRewardState(): RewardState {
   const { subscription, loading, canClaimDaily } = useSubscription();
 
   return useMemo<RewardState>(() => {
-    const streak = Math.max(0, Number(subscription?.daily_reward_streak ?? 0));
+    const rawStreak = Math.max(0, Number(subscription?.daily_reward_streak ?? 0));
     const lastClaimDate = (subscription?.last_daily_claim as string | null | undefined) ?? null;
     const today = istTodayISO();
+    const yesterday = istYesterdayISO();
     const isClaimedToday = !!lastClaimDate && lastClaimDate >= today;
+    // If the user missed a day (last claim is older than yesterday), the streak
+    // is effectively broken. The server resets it on the next claim, but the UI
+    // must reflect the broken streak immediately so we don't mislead users
+    // with e.g. "4 Day Streak" when they actually skipped day 4.
+    const streakBroken = !!lastClaimDate && !isClaimedToday && lastClaimDate < yesterday;
+    const streak = streakBroken ? 0 : rawStreak;
     // Derivation is IDENTICAL to the legacy getRewardDayIndexFromStreak helper
     // and lives in exactly one place from now on.
     const dayIndex = canClaimDaily
