@@ -214,6 +214,22 @@ export default function CryptoDetailPage() {
   const pair = routePair || 'BTCUSDT';
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
 
+  // Tabs — mirror the stock detail experience. Default to AI Insights on
+  // every fresh open of a pair. Session-only memory within the page mount.
+  const initialTabFromQuery = (() => {
+    if (typeof window === 'undefined') return null;
+    const p = new URLSearchParams(location.search);
+    const t = p.get('tab');
+    return t === 'overview' || t === 'technicals' || t === 'ai' || t === 'fundamentals' ? t : null;
+  })();
+  const [activeTab, setActiveTab] = useState<string>(initialTabFromQuery || 'ai');
+  useEffect(() => { setActiveTab(initialTabFromQuery || 'ai'); /* eslint-disable-next-line */ }, [pair]);
+  useEffect(() => {
+    if (!pair) return;
+    setActiveAiContext({ assetType: 'crypto', symbol: pair, tab: activeTab });
+    return () => { clearActiveAiContext(); };
+  }, [pair, activeTab]);
+
   // ── Favorites (shared key with CryptoWatchlist) ──
   const FAV_KEY = 'crypto-watchlist-favorites';
   const readFavs = (): string[] => {
