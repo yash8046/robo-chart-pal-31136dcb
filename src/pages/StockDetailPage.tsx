@@ -1274,24 +1274,6 @@ export default function StockDetailPage() {
         )}
         </>)}
 
-        {activeTab === 'fundamentals' && (
-          <div className="px-4 pb-5">
-            <StockDetailFundamentals
-              symbol={data.yahooSymbol || data.symbol}
-              sourceCurrency={isIndianSymbol(data.yahooSymbol) ? 'INR' : 'USD'}
-            />
-          </div>
-        )}
-
-        {activeTab === 'financials' && (
-          <div className="px-4 pb-5">
-            <StockDetailFinancials
-              symbol={data.yahooSymbol || data.symbol}
-              sourceCurrency={isIndianSymbol(data.yahooSymbol) ? 'INR' : 'USD'}
-            />
-          </div>
-        )}
-
         {activeTab === 'technicals' && (
           <div className="px-4 pb-5">
             <StockDetailTechnicals
@@ -1303,17 +1285,6 @@ export default function StockDetailPage() {
           </div>
         )}
 
-        {activeTab === 'news' && (
-          <div className="px-4 pb-5">
-            <StockDetailNews symbol={data.yahooSymbol || data.symbol} />
-          </div>
-        )}
-
-        {activeTab === 'events' && (
-          <div className="px-4 pb-5">
-            <StockDetailEvents symbol={data.yahooSymbol || data.symbol} />
-          </div>
-        )}
 
         {activeTab === 'ai' && (
           <div className="px-4 pb-5">
