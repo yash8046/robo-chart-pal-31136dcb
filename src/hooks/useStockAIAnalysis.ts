@@ -155,187 +155,192 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     setLoading(true);
     setError(null);
 
-    try {
-      const analysisSymbol = yahooSymbol || symbol;
-      const symbolIsYahoo = !!yahooSymbol || analysisSymbol.includes('.') || analysisSymbol.startsWith('^');
-      const data = await fetchYahooFinanceData(analysisSymbol, timeframe, false, marketRegion, false, symbolIsYahoo);
-      if (!data.candles || data.candles.length < 50) {
-        setError('Insufficient candle data');
-        setLoading(false);
-        return;
-      }
-
-      const candles: OHLCV[] = data.candles.map(c => ({
-        time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
-      }));
-
-      const rawRuleSignal = generateRuleBasedSignal(candles);
-      const rawPrediction = predictNextPrice(candles);
-      const conversionRate = marketRegion === 'US' ? await getUsdToInrRate().catch(() => 85.5) : 1;
-      const ruleSignal = conversionRate === 1 ? rawRuleSignal : convertSignalPricesToInr(rawRuleSignal, conversionRate);
-      const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
-
-      if (isFeatureEnabled('ai_global_kill', false)) {
-        throw new Error('AI disabled');
-      }
-
-      const pairLabel = yahooSymbol || (marketRegion === 'US' ? symbol : `${symbol}.NS`);
-      const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
-        body: {
-          indicators: ruleSignal.indicators,
-          pair: pairLabel,
-          timeframe,
-          displayCurrencyLabel: 'INR (₹)',
-          displayCurrencySymbol: '₹',
-          ruleSignal: {
-            signal: ruleSignal.signal,
-            confidence: ruleSignal.confidence,
-            reasons: ruleSignal.reasons,
-          },
-        },
-      });
-
-      if (fnError) throw fnError;
-
-      if (aiData?.fallbackMessage) {
-        setError(aiData.fallbackMessage);
-      }
-
-      const ensemble = aiData.ensembleSignal;
-      const ai = aiData.aiSignal;
-      const ttl = getSmartTTL('stock');
-
-      // ===== Deterministic engine (authoritative for confidence + bias) =====
-      const deterministic = runDeterministicAnalysis({
-        symbol,
-        timeframe,
-        candles,
-        assetType: 'stock',
-        marketRegion,
-        sentimentRaw: aiData?.sentiment?.finalScore,
-      });
-
-      // Ask the explanation-only layer for human-readable text. Best-effort.
-      try {
-        const { data: expl } = await supabase.functions.invoke('ai-explanation', {
-          body: {
-            symbol, timeframe, assetType: 'stock', marketRegion,
-            marketStatus: deterministic.marketStatus,
-            bias: deterministic.bias,
-            confidence: deterministic.finalConfidence,
-            factorScores: deterministic.factorScores,
-            diagnostics: deterministic.diagnostics,
-            indicators: ruleSignal.indicators,
-            sentimentHeadlines: aiData?.sentiment?.news?.topHeadlines,
-          },
-        });
-        if (expl && !expl.error) {
-          deterministic.keyDrivers = expl.keyDrivers ?? [];
-          deterministic.riskFactors = expl.riskFactors ?? [];
-          const llmCommentary = expl.commentary ?? expl.summary ?? '';
-          // Validate: if LLM contradicts the deterministic bias, fall back.
-          deterministic.commentary = commentaryContradictsBias(llmCommentary, deterministic.bias)
-            ? deterministic.deterministicCommentary
-            : (llmCommentary || deterministic.deterministicCommentary);
-        } else {
-          deterministic.commentary = deterministic.deterministicCommentary;
-        }
-      } catch { deterministic.commentary = deterministic.deterministicCommentary; }
-
-      // Map deterministic bias -> legacy signal field (kept for back-compat UI).
-      const legacySignal: 'buy' | 'sell' | 'hold' =
-        deterministic.bias === 'BULLISH' ? 'buy' :
-        deterministic.bias === 'BEARISH' ? 'sell' : 'hold';
-
-      // Deterministic, validated factor lists — overrides LLM text so a
-      // positive-score factor can never appear under "Bearish Factors".
-      const detPositive = deterministic.classified.bullish.map(f => `${f.name}: ${f.detail}`);
-      const detNegative = deterministic.classified.bearish.map(f => `${f.name}: ${f.detail}`);
-
-      const newResult: StockAIResult = {
-        signal: legacySignal,
-        detailedSignal: deterministic.bias,
-        confidence: deterministic.finalConfidence,
-        reasoning: deterministic.commentary || ensemble?.reasoning || '',
-        predictedMove: ai?.predictedMove ?? (deterministic.bias === 'BULLISH' ? 'up' : deterministic.bias === 'BEARISH' ? 'down' : 'sideways'),
-        riskLevel: deterministic.riskLevel.toLowerCase() as 'low' | 'medium' | 'high',
-        keyFactors: detPositive.concat(detNegative).slice(0, 5),
-        targetPrice: null, // compliance: no targets
-        stopLoss: null,    // compliance: no SL
-        prediction,
-        indicators: ruleSignal.indicators,
-        regime: ruleSignal.regime,
-        riskMetrics: ruleSignal.riskMetrics,
-        sentiment: aiData.sentiment || fallbackSentiment,
-        positiveFactors: detPositive,
-        negativeFactors: detNegative,
-
-        priceRange: aiData.priceRange || null,
-        timeHorizon: aiData.timeHorizon || null,
-        volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
-                            : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
-        aiTier: aiData.aiTier || null,
-        modelConfidence: typeof ai?.confidence === 'number' ? ai.confidence : undefined,
-        timestamp: Date.now(),
-        deterministic,
-      };
-
-      writeCache(cacheKey, { result: newResult, expiry: Date.now() + ttl });
-      setResult(newResult);
-    } catch (e: any) {
-      console.error(`Stock AI analysis error (${symbol}):`, e);
+    // The actual analysis pipeline — runs exactly once per (symbol,tf,region)
+    // even if the user leaves the page and comes back mid-generation. The
+    // background runner keeps the promise alive; the result lands in the
+    // shared cache and, if the user isn't viewing this AI tab, a local
+    // notification is fired.
+    const runOnce = async (): Promise<StockAIResult | void> => {
       try {
         const analysisSymbol = yahooSymbol || symbol;
         const symbolIsYahoo = !!yahooSymbol || analysisSymbol.includes('.') || analysisSymbol.startsWith('^');
         const data = await fetchYahooFinanceData(analysisSymbol, timeframe, false, marketRegion, false, symbolIsYahoo);
+        if (!data.candles || data.candles.length < 50) {
+          throw new Error('Insufficient candle data');
+        }
+
         const candles: OHLCV[] = data.candles.map(c => ({
           time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
         }));
+
         const rawRuleSignal = generateRuleBasedSignal(candles);
         const rawPrediction = predictNextPrice(candles);
         const conversionRate = marketRegion === 'US' ? await getUsdToInrRate().catch(() => 85.5) : 1;
         const ruleSignal = conversionRate === 1 ? rawRuleSignal : convertSignalPricesToInr(rawRuleSignal, conversionRate);
         const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
 
-        const deterministic = runDeterministicAnalysis({
-          symbol, timeframe, candles, assetType: 'stock', marketRegion,
+        if (isFeatureEnabled('ai_global_kill', false)) {
+          throw new Error('AI disabled');
+        }
+
+        const pairLabel = yahooSymbol || (marketRegion === 'US' ? symbol : `${symbol}.NS`);
+        const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
+          body: {
+            indicators: ruleSignal.indicators,
+            pair: pairLabel,
+            timeframe,
+            displayCurrencyLabel: 'INR (₹)',
+            displayCurrencySymbol: '₹',
+            ruleSignal: {
+              signal: ruleSignal.signal,
+              confidence: ruleSignal.confidence,
+              reasons: ruleSignal.reasons,
+            },
+          },
         });
+
+        if (fnError) throw fnError;
+
+        const ensemble = aiData.ensembleSignal;
+        const ai = aiData.aiSignal;
+        const ttl = getSmartTTL('stock');
+
+        const deterministic = runDeterministicAnalysis({
+          symbol,
+          timeframe,
+          candles,
+          assetType: 'stock',
+          marketRegion,
+          sentimentRaw: aiData?.sentiment?.finalScore,
+        });
+
+        try {
+          const { data: expl } = await supabase.functions.invoke('ai-explanation', {
+            body: {
+              symbol, timeframe, assetType: 'stock', marketRegion,
+              marketStatus: deterministic.marketStatus,
+              bias: deterministic.bias,
+              confidence: deterministic.finalConfidence,
+              factorScores: deterministic.factorScores,
+              diagnostics: deterministic.diagnostics,
+              indicators: ruleSignal.indicators,
+              sentimentHeadlines: aiData?.sentiment?.news?.topHeadlines,
+            },
+          });
+          if (expl && !expl.error) {
+            deterministic.keyDrivers = expl.keyDrivers ?? [];
+            deterministic.riskFactors = expl.riskFactors ?? [];
+            const llmCommentary = expl.commentary ?? expl.summary ?? '';
+            deterministic.commentary = commentaryContradictsBias(llmCommentary, deterministic.bias)
+              ? deterministic.deterministicCommentary
+              : (llmCommentary || deterministic.deterministicCommentary);
+          } else {
+            deterministic.commentary = deterministic.deterministicCommentary;
+          }
+        } catch { deterministic.commentary = deterministic.deterministicCommentary; }
+
         const legacySignal: 'buy' | 'sell' | 'hold' =
           deterministic.bias === 'BULLISH' ? 'buy' :
           deterministic.bias === 'BEARISH' ? 'sell' : 'hold';
 
-        const fallbackResult: StockAIResult = {
+        const detPositive = deterministic.classified.bullish.map(f => `${f.name}: ${f.detail}`);
+        const detNegative = deterministic.classified.bearish.map(f => `${f.name}: ${f.detail}`);
+
+        const newResult: StockAIResult = {
           signal: legacySignal,
           detailedSignal: deterministic.bias,
           confidence: deterministic.finalConfidence,
-          reasoning: 'AI explanation unavailable — using deterministic technical analysis.',
-          predictedMove: deterministic.bias === 'BULLISH' ? 'up' : deterministic.bias === 'BEARISH' ? 'down' : 'sideways',
+          reasoning: deterministic.commentary || ensemble?.reasoning || '',
+          predictedMove: ai?.predictedMove ?? (deterministic.bias === 'BULLISH' ? 'up' : deterministic.bias === 'BEARISH' ? 'down' : 'sideways'),
           riskLevel: deterministic.riskLevel.toLowerCase() as 'low' | 'medium' | 'high',
-          keyFactors: ruleSignal.reasons,
+          keyFactors: detPositive.concat(detNegative).slice(0, 5),
           targetPrice: null,
           stopLoss: null,
           prediction,
           indicators: ruleSignal.indicators,
           regime: ruleSignal.regime,
           riskMetrics: ruleSignal.riskMetrics,
-          sentiment: fallbackSentiment,
-          positiveFactors: [],
-          negativeFactors: [],
-          priceRange: null,
-          timeHorizon: null,
+          sentiment: aiData.sentiment || fallbackSentiment,
+          positiveFactors: detPositive,
+          negativeFactors: detNegative,
+          priceRange: aiData.priceRange || null,
+          timeHorizon: aiData.timeHorizon || null,
           volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
                               : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
+          aiTier: aiData.aiTier || null,
+          modelConfidence: typeof ai?.confidence === 'number' ? ai.confidence : undefined,
           timestamp: Date.now(),
           deterministic,
         };
 
-        const ttl = getSmartTTL('stock');
-        writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + ttl });
-        setResult(fallbackResult);
-        setError('AI unavailable, using technical analysis');
-      } catch {
-        setError('Failed to analyze stock data');
+        writeCache(cacheKey, { result: newResult, expiry: Date.now() + ttl });
+        return newResult;
+      } catch (e: any) {
+        console.error(`Stock AI analysis error (${symbol}):`, e);
+        // Deterministic fallback — still persists to cache so the user gets
+        // something on next open even if the AI provider was down.
+        try {
+          const analysisSymbol = yahooSymbol || symbol;
+          const symbolIsYahoo = !!yahooSymbol || analysisSymbol.includes('.') || analysisSymbol.startsWith('^');
+          const data = await fetchYahooFinanceData(analysisSymbol, timeframe, false, marketRegion, false, symbolIsYahoo);
+          const candles: OHLCV[] = data.candles.map(c => ({
+            time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
+          }));
+          const rawRuleSignal = generateRuleBasedSignal(candles);
+          const rawPrediction = predictNextPrice(candles);
+          const conversionRate = marketRegion === 'US' ? await getUsdToInrRate().catch(() => 85.5) : 1;
+          const ruleSignal = conversionRate === 1 ? rawRuleSignal : convertSignalPricesToInr(rawRuleSignal, conversionRate);
+          const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
+
+          const deterministic = runDeterministicAnalysis({
+            symbol, timeframe, candles, assetType: 'stock', marketRegion,
+          });
+          const legacySignal: 'buy' | 'sell' | 'hold' =
+            deterministic.bias === 'BULLISH' ? 'buy' :
+            deterministic.bias === 'BEARISH' ? 'sell' : 'hold';
+
+          const fallbackResult: StockAIResult = {
+            signal: legacySignal,
+            detailedSignal: deterministic.bias,
+            confidence: deterministic.finalConfidence,
+            reasoning: 'AI explanation unavailable — using deterministic technical analysis.',
+            predictedMove: deterministic.bias === 'BULLISH' ? 'up' : deterministic.bias === 'BEARISH' ? 'down' : 'sideways',
+            riskLevel: deterministic.riskLevel.toLowerCase() as 'low' | 'medium' | 'high',
+            keyFactors: ruleSignal.reasons,
+            targetPrice: null,
+            stopLoss: null,
+            prediction,
+            indicators: ruleSignal.indicators,
+            regime: ruleSignal.regime,
+            riskMetrics: ruleSignal.riskMetrics,
+            sentiment: fallbackSentiment,
+            positiveFactors: [],
+            negativeFactors: [],
+            priceRange: null,
+            timeHorizon: null,
+            volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
+                                : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
+            timestamp: Date.now(),
+            deterministic,
+          };
+          const ttl = getSmartTTL('stock');
+          writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + ttl });
+          return fallbackResult;
+        } catch {
+          throw new Error('Failed to analyze stock data');
+        }
       }
+    };
+
+    try {
+      const outcome = await runAiJob<StockAIResult | void>(
+        cacheKey,
+        { assetType: 'stock', symbol, displaySymbol: displayStockSymbol(symbol) },
+        runOnce,
+      );
+      if (outcome) setResult(outcome);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to analyze stock data');
     } finally {
       setLoading(false);
     }
