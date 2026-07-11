@@ -303,11 +303,10 @@ export default function CryptoDetailPage() {
   }, [pair, usdToInr]);
 
   useEffect(() => {
-    if (!stats || (location.state as { focus?: string } | null)?.focus !== 'fundamentals') return;
-    window.requestAnimationFrame(() => {
-      fundamentalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }, [stats, location.state]);
+    if ((location.state as { focus?: string } | null)?.focus === 'fundamentals') {
+      setActiveTab('fundamentals');
+    }
+  }, [location.state]);
 
   const isUp = stats ? stats.changePct >= 0 : false;
 
