@@ -5,6 +5,7 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 import { getCurrentLang } from '@/i18n';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
+import { runAiJob } from '@/lib/aiJobRunner';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
