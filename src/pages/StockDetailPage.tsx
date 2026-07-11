@@ -25,6 +25,8 @@ import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
 import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
+import { StockDetailFundamentals } from '@/components/StockDetailFundamentals';
+import { StockDetailFinancials } from '@/components/StockDetailFinancials';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -1086,6 +1088,8 @@ export default function StockDetailPage() {
         <StockDetailTabBar
           tabs={[
             { id: 'overview', label: 'Overview' },
+            { id: 'fundamentals', label: 'Fundamentals' },
+            { id: 'financials', label: 'Financials' },
             { id: 'technicals', label: 'Technicals' },
             { id: 'ai', label: 'AI Insights' },
           ] as StockDetailTab[]}
@@ -1258,6 +1262,24 @@ export default function StockDetailPage() {
           </div>
         )}
         </>)}
+
+        {activeTab === 'fundamentals' && (
+          <div className="px-4 pb-5">
+            <StockDetailFundamentals
+              symbol={data.yahooSymbol || data.symbol}
+              sourceCurrency={isIndianSymbol(data.yahooSymbol) ? 'INR' : 'USD'}
+            />
+          </div>
+        )}
+
+        {activeTab === 'financials' && (
+          <div className="px-4 pb-5">
+            <StockDetailFinancials
+              symbol={data.yahooSymbol || data.symbol}
+              sourceCurrency={isIndianSymbol(data.yahooSymbol) ? 'INR' : 'USD'}
+            />
+          </div>
+        )}
 
         {activeTab === 'technicals' && (
           <div className="px-4 pb-5">
