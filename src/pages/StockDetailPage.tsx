@@ -23,6 +23,8 @@ import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
+import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
+import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -542,6 +544,14 @@ export default function StockDetailPage() {
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>(seed?.candles ?? []);
+  const tabStorageKey = symbol ? `stock-detail-tab:${symbol}` : '';
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    if (typeof window === 'undefined' || !tabStorageKey) return 'overview';
+    return sessionStorage.getItem(tabStorageKey) || 'overview';
+  });
+  useEffect(() => {
+    if (tabStorageKey) sessionStorage.setItem(tabStorageKey, activeTab);
+  }, [tabStorageKey, activeTab]);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const livePriceRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
