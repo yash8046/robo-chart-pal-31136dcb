@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 
 type Action =
   | 'company-news'
@@ -10,7 +9,10 @@ type Action =
   | 'stock-dividends';
 
 const memCache = new Map<string, { data: unknown; ts: number }>();
-const MEM_TTL = 60 * 60 * 1000; // 1h client-side
+const MEM_TTL = 60 * 60 * 1000;
+
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string) || '';
+const ANON_KEY = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string) || '';
 
 export function useFinnhub<T = unknown>(action: Action, symbol: string | undefined | null) {
   const [data, setData] = useState<T | null>(null);
@@ -33,26 +35,14 @@ export function useFinnhub<T = unknown>(action: Action, symbol: string | undefin
 
     (async () => {
       try {
-        const { data: res, error: fnErr } = await supabase.functions.invoke('finnhub-proxy', {
-          body: null,
-          method: 'GET',
-          // supabase-js v2 supports query via headers/URL; use direct URL fallback:
-        } as never).catch(() => ({ data: null, error: new Error('invoke failed') } as never));
-
-        // Fallback: build URL manually since invoke doesn't take query params.
-        let payload: { data?: T; unsupported?: boolean; error?: string } | null =
-          (res as { data?: T; unsupported?: boolean; error?: string } | null) ?? null;
-
-        if (!payload || (fnErr as unknown)) {
-          const url = `https://wfqgedgfwyfnqporblww.functions.supabase.co/finnhub-proxy?action=${encodeURIComponent(action)}&symbol=${encodeURIComponent(symbol)}`;
-          const r = await fetch(url, {
-            headers: { apikey: (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string) || '' },
-          });
-          payload = await r.json();
-        }
+        const url = `${SUPABASE_URL}/functions/v1/finnhub-proxy?action=${encodeURIComponent(action)}&symbol=${encodeURIComponent(symbol)}`;
+        const res = await fetch(url, {
+          headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` },
+        });
+        const json = await res.json();
         if (cancelled) return;
-        if (payload?.error) throw new Error(payload.error);
-        const d = (payload?.data ?? null) as T | null;
+        if (json?.error) throw new Error(json.error);
+        const d = (json?.data ?? null) as T | null;
         memCache.set(key, { data: d, ts: Date.now() });
         setData(d);
       } catch (e) {

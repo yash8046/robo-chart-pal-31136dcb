@@ -27,6 +27,8 @@ import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetail
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
 import { StockDetailFundamentals } from '@/components/StockDetailFundamentals';
 import { StockDetailFinancials } from '@/components/StockDetailFinancials';
+import { StockDetailNews } from '@/components/StockDetailNews';
+import { StockDetailEvents } from '@/components/StockDetailEvents';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -1091,6 +1093,8 @@ export default function StockDetailPage() {
             { id: 'fundamentals', label: 'Fundamentals' },
             { id: 'financials', label: 'Financials' },
             { id: 'technicals', label: 'Technicals' },
+            { id: 'news', label: 'News' },
+            { id: 'events', label: 'Events' },
             { id: 'ai', label: 'AI Insights' },
           ] as StockDetailTab[]}
           activeId={activeTab}
@@ -1289,6 +1293,18 @@ export default function StockDetailPage() {
               marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
               lastCandle={chartCandles[chartCandles.length - 1]}
             />
+          </div>
+        )}
+
+        {activeTab === 'news' && (
+          <div className="px-4 pb-5">
+            <StockDetailNews symbol={data.yahooSymbol || data.symbol} />
+          </div>
+        )}
+
+        {activeTab === 'events' && (
+          <div className="px-4 pb-5">
+            <StockDetailEvents symbol={data.yahooSymbol || data.symbol} />
           </div>
         )}
 
