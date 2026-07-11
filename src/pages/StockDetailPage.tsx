@@ -23,6 +23,8 @@ import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
+import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
+import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -542,6 +544,14 @@ export default function StockDetailPage() {
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>(seed?.candles ?? []);
+  const tabStorageKey = symbol ? `stock-detail-tab:${symbol}` : '';
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    if (typeof window === 'undefined' || !tabStorageKey) return 'overview';
+    return sessionStorage.getItem(tabStorageKey) || 'overview';
+  });
+  useEffect(() => {
+    if (tabStorageKey) sessionStorage.setItem(tabStorageKey, activeTab);
+  }, [tabStorageKey, activeTab]);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const livePriceRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
@@ -1072,6 +1082,19 @@ export default function StockDetailPage() {
           marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
         />
 
+        {/* Sticky Groww-style tab bar */}
+        <StockDetailTabBar
+          tabs={[
+            { id: 'overview', label: 'Overview' },
+            { id: 'technicals', label: 'Technicals' },
+            { id: 'ai', label: 'AI Insights' },
+          ] as StockDetailTab[]}
+          activeId={activeTab}
+          onChange={setActiveTab}
+        />
+
+        <div className="pt-3 animate-fade-in" key={activeTab}>
+        {activeTab === 'overview' && (<>
         {/* Today's Range Bar */}
         {data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow && (
           <div className="px-4 pb-3">
@@ -1234,10 +1257,24 @@ export default function StockDetailPage() {
             </div>
           </div>
         )}
+        </>)}
 
-        {/* AI Insight Section — exact same component as stocks page */}
-        <div className="px-4 pb-5">
-          <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
+        {activeTab === 'technicals' && (
+          <div className="px-4 pb-5">
+            <StockDetailTechnicals
+              yahooSymbol={data.yahooSymbol}
+              timeframe={TF_MAP[chartTf] || 'SD_1D'}
+              marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
+              lastCandle={chartCandles[chartCandles.length - 1]}
+            />
+          </div>
+        )}
+
+        {activeTab === 'ai' && (
+          <div className="px-4 pb-5">
+            <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
+          </div>
+        )}
         </div>
       </div>
 
