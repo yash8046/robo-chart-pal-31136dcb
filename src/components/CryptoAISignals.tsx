@@ -466,6 +466,24 @@ export default function CryptoAISignals() {
         </GlassCard>
       )}
 
+      {result && isStale && !loading && (
+        <button
+          onClick={handlePredict}
+          className="flex items-center gap-2 px-3 py-2 rounded-xl text-left active:scale-[0.98] transition-transform"
+          style={{
+            background: 'linear-gradient(135deg, hsl(38 92% 50% / 0.12), hsl(38 92% 50% / 0.04))',
+            border: '1px solid hsl(38 92% 50% / 0.28)',
+          }}
+        >
+          <Clock className="w-3.5 h-3.5 text-warning flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="text-[11px] font-semibold text-warning leading-tight">Insight expired</div>
+            <div className="text-[9px] text-muted-foreground/70 leading-tight">Generated {staleAgo}m ago · tap to regenerate for the latest reading</div>
+          </div>
+          <RefreshCw className="w-3.5 h-3.5 text-warning flex-shrink-0" />
+        </button>
+      )}
+
       {result && ensemble && (
         <div className="space-y-3 animate-in fade-in duration-500">
           {/* HERO: Confidence Gauge */}
