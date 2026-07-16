@@ -77,3 +77,14 @@ export function runAiJob<T>(
 export function isAiJobInflight(key: string): boolean {
   return inflight.has(key);
 }
+
+/**
+ * Returns the promise of an in-flight job for `key`, or null. Used by hooks
+ * that re-mount after navigation so they can re-attach to a running job
+ * (show the "Analyzing…" animation, then hydrate the result on completion)
+ * without triggering a duplicate AI call.
+ */
+export function getAiJobPromise<T = unknown>(key: string): Promise<T> | null {
+  const job = inflight.get(key);
+  return job ? (job.promise as Promise<T>) : null;
+}
