@@ -45,22 +45,28 @@ async function fetchJson(url: string): Promise<any | null> {
   }
 }
 
-/** Yahoo v7 quote endpoint — batched. Returns map symbol → regularMarketPrice. */
+/**
+ * Yahoo price fetch. The batched `/v7/finance/quote` endpoint frequently
+ * returns empty results without a crumb/cookie handshake, so we use the
+ * more permissive `/v8/finance/chart/{symbol}` endpoint one symbol at a
+ * time with bounded concurrency.
+ */
 async function yahooBatchPrices(symbols: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (symbols.length === 0) return out;
   const base = await getYahooBase();
-  for (let i = 0; i < symbols.length; i += YAHOO_CHUNK) {
-    const chunk = symbols.slice(i, i + YAHOO_CHUNK);
-    const url = `${base}/v7/finance/quote?symbols=${encodeURIComponent(chunk.join(","))}`;
+  const CONCURRENCY = 6;
+
+  async function fetchOne(sym: string) {
+    const url = `${base}/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=1d`;
     const json = await fetchJson(url);
-    const results = json?.quoteResponse?.result ?? [];
-    for (const r of results) {
-      const price = Number(r?.regularMarketPrice);
-      if (r?.symbol && Number.isFinite(price) && price > 0) {
-        out.set(String(r.symbol), price);
-      }
-    }
+    const meta = json?.chart?.result?.[0]?.meta;
+    const price = Number(meta?.regularMarketPrice ?? meta?.previousClose);
+    if (Number.isFinite(price) && price > 0) out.set(sym, price);
+  }
+
+  for (let i = 0; i < symbols.length; i += CONCURRENCY) {
+    await Promise.all(symbols.slice(i, i + CONCURRENCY).map(fetchOne));
   }
   return out;
 }
