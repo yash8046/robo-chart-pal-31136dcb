@@ -423,7 +423,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
   const analysisTimeframe = timeframe || selectedTimeframe;
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
   const displaySymbol = displayStockSymbol(analysisSymbol);
-  const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, analysisTimeframe, effectiveRegion, yahooSymbol);
+  const { result, loading, error, refresh, isStale } = useStockAIAnalysis(analysisSymbol, analysisTimeframe, effectiveRegion, yahooSymbol);
   const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
   const showMultiTimeframe = useFeatureEnabled('multi_timeframe_analysis');
 
