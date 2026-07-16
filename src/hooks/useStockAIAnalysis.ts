@@ -381,5 +381,10 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     }
   }, [symbol, timeframe, marketRegion, yahooSymbol]);
 
-  return { result, loading, error, refresh: analyze };
+  // Insight is "stale" once the cache TTL has elapsed since it was produced.
+  // Component uses this to nudge the user to regenerate for a fresh reading.
+  const staleAfterMs = getSmartTTL('stock');
+  const isStale = !!result && (Date.now() - result.timestamp) > staleAfterMs;
+
+  return { result, loading, error, refresh: analyze, isStale, staleAfterMs };
 }
