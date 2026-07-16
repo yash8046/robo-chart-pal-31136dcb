@@ -378,6 +378,8 @@ export default function CryptoAISignals() {
 
   const { candles } = useCryptoData(selectedPair, selectedInterval);
   const { analysis, loading, error, analyze, isStale } = useAIAnalysis(selectedPair, selectedInterval);
+  // timeAgo formatter (lightweight inline to avoid new import cycles).
+  const staleAgo = analysis ? Math.floor((Date.now() - analysis.timestamp) / 60000) : 0;
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
   const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
   const [inrRate, setInrRate] = useState(85.5);
