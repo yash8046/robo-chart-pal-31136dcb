@@ -8,7 +8,7 @@ import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
-import { runAiJob } from '@/lib/aiJobRunner';
+import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 export interface StockAIResult {
@@ -116,23 +116,58 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
   const [result, setResult] = useState<StockAIResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Ticks every 30s so `isStale` recomputes without a manual refresh.
+  const [, setStaleTick] = useState(0);
 
-  // Clear result when symbol changes
-  const lastSymbol = useRef(symbol);
+  const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
+
+  // Hydrate from cache OR re-attach to an in-flight job whenever the key
+  // changes. This is what makes "generate → go back → return" keep showing
+  // the analyzing animation instead of resetting to the Generate button.
+  const lastKey = useRef(cacheKey);
   useEffect(() => {
-    if (symbol !== lastSymbol.current) {
-      lastSymbol.current = symbol;
-      const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
-      const cached = readCache(cacheKey);
-      if (cached && cached.expiry > Date.now()) {
-        setResult(cached.result);
-        setError(null);
-      } else {
-        setResult(null);
-        setError(null);
-      }
+    const changed = cacheKey !== lastKey.current;
+    lastKey.current = cacheKey;
+
+    const cached = readCache(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      setResult(cached.result);
+      setError(null);
+      setLoading(false);
+      return;
     }
-  }, [symbol, timeframe, marketRegion, yahooSymbol]);
+
+    const inflight = getAiJobPromise<StockAIResult | void>(cacheKey);
+    if (inflight) {
+      setLoading(true);
+      setError(null);
+      if (changed) setResult(null);
+      let cancelled = false;
+      inflight
+        .then(res => {
+          if (cancelled) return;
+          if (res) setResult(res as StockAIResult);
+        })
+        .catch((e: any) => {
+          if (!cancelled) setError(e?.message || 'AI analysis failed');
+        })
+        .finally(() => { if (!cancelled) setLoading(false); });
+      return () => { cancelled = true; };
+    }
+
+    if (changed) {
+      setResult(null);
+      setError(null);
+      setLoading(false);
+    }
+  }, [cacheKey]);
+
+  // 30s tick so `isStale` (below) flips without user action.
+  useEffect(() => {
+    const id = window.setInterval(() => setStaleTick(t => t + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
 
   const analyze = useCallback(async (): Promise<true | void> => {
     const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
@@ -346,5 +381,10 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     }
   }, [symbol, timeframe, marketRegion, yahooSymbol]);
 
-  return { result, loading, error, refresh: analyze };
+  // Insight is "stale" once the cache TTL has elapsed since it was produced.
+  // Component uses this to nudge the user to regenerate for a fresh reading.
+  const staleAfterMs = getSmartTTL('stock');
+  const isStale = !!result && (Date.now() - result.timestamp) > staleAfterMs;
+
+  return { result, loading, error, refresh: analyze, isStale, staleAfterMs };
 }

@@ -1,11 +1,11 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence, type TradeSignal } from '@/lib/technicalIndicators';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { getCurrentLang } from '@/i18n';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
-import { runAiJob } from '@/lib/aiJobRunner';
+import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
@@ -97,10 +97,48 @@ function writeCache(key: string, entry: { result: AIAnalysisResult; expiry: numb
 }
 const CACHE_TTL = 10 * 60 * 1000; // 10 min (was 5m)
 
-export function useAIAnalysis() {
+export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
   const [analysis, setAnalysis] = useState<AIAnalysisResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [, setStaleTick] = useState(0);
+
+  // Re-attach to a running job (or hydrate cache) whenever pair/timeframe
+  // changes so navigating away and back keeps showing the analyzing
+  // animation instead of resetting to the Generate button.
+  const lang = getCurrentLang();
+  const resumeKey = resumePair && resumeTimeframe ? `${resumePair}-${resumeTimeframe}-${lang}` : null;
+  useEffect(() => {
+    if (!resumeKey) return;
+    const cached = readCache(resumeKey);
+    if (cached) {
+      setAnalysis(cached.result);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    const inflight = getAiJobPromise<AIAnalysisResult>(resumeKey);
+    if (inflight) {
+      setLoading(true);
+      setError(null);
+      let cancelled = false;
+      inflight
+        .then(res => { if (!cancelled && res) setAnalysis(res as AIAnalysisResult); })
+        .catch((e: any) => { if (!cancelled) setError(e?.message || 'AI analysis failed'); })
+        .finally(() => { if (!cancelled) setLoading(false); });
+      return () => { cancelled = true; };
+    }
+    // No cache, no inflight: reset so caller can offer a fresh Generate button.
+    setAnalysis(null);
+    setLoading(false);
+  }, [resumeKey]);
+
+  // 30s tick so `isStale` recomputes on its own.
+  useEffect(() => {
+    const id = window.setInterval(() => setStaleTick(t => t + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
 
   const analyze = useCallback(async (candles: OHLCV[], pair: string, timeframe: string): Promise<true | void> => {
     if (candles.length < 50) {
@@ -255,5 +293,8 @@ export function useAIAnalysis() {
     }
   }, []);
 
-  return { analysis, loading, error, analyze };
+  const staleAfterMs = CACHE_TTL;
+  const isStale = !!analysis && (Date.now() - analysis.timestamp) > staleAfterMs;
+
+  return { analysis, loading, error, analyze, isStale, staleAfterMs };
 }
