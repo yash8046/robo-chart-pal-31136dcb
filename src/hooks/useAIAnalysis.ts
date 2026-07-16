@@ -293,5 +293,8 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
     }
   }, []);
 
-  return { analysis, loading, error, analyze };
+  const staleAfterMs = CACHE_TTL;
+  const isStale = !!analysis && (Date.now() - analysis.timestamp) > staleAfterMs;
+
+  return { analysis, loading, error, analyze, isStale, staleAfterMs };
 }
