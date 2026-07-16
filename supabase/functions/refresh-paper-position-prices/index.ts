@@ -95,9 +95,9 @@ async function binanceBatchPrices(symbols: string[]): Promise<Map<string, number
 
 async function usdToInrRate(): Promise<number | null> {
   const base = await getYahooBase();
-  const json = await fetchJson(`${base}/v7/finance/quote?symbols=INR=X`);
-  const r = json?.quoteResponse?.result?.[0];
-  const rate = Number(r?.regularMarketPrice);
+  const json = await fetchJson(`${base}/v8/finance/chart/INR=X?interval=1d&range=1d`);
+  const meta = json?.chart?.result?.[0]?.meta;
+  const rate = Number(meta?.regularMarketPrice ?? meta?.previousClose);
   return Number.isFinite(rate) && rate > 0 ? rate : null;
 }
 
