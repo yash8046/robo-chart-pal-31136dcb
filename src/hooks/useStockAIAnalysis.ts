@@ -8,7 +8,7 @@ import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
-import { runAiJob } from '@/lib/aiJobRunner';
+import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 export interface StockAIResult {
