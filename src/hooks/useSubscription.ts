@@ -198,9 +198,11 @@ async function fetchSubscriptionFor(userId: string) {
         }
 
         const resetAt = new Date(activeData.daily_credits_reset_at);
-        const hoursSinceReset = (now.getTime() - resetAt.getTime()) / (1000 * 60 * 60);
+        // Reset when the IST calendar day has rolled over (midnight IST = 18:30 UTC prev day).
+        const istDayOf = (d: Date) => new Date(d.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const needsReset = istDayOf(resetAt) !== istDayOf(now);
 
-        if (hoursSinceReset >= 24 && activeData.daily_credits > 0) {
+        if (needsReset && activeData.daily_credits > 0) {
           const { data: updated } = await supabase
             .from('user_subscriptions')
             .update({
@@ -215,6 +217,7 @@ async function fetchSubscriptionFor(userId: string) {
             .single();
           activeData = updated || activeData;
         }
+
         setStore({ subscription: activeData as unknown as Subscription, userId });
         setBackendAdFreeCached(activeData.plan === 'pro' || activeData.plan === 'trader', userId);
       } else if (!data) {
@@ -287,9 +290,11 @@ export function useSubscription() {
 
   const totalCreditsAvailable = dailyCreditsRemaining + monthlyCreditsRemaining + bonusCreditsRemaining + purchasedCredits;
 
-  const hoursUntilReset = subscription?.daily_credits_reset_at
-    ? Math.max(0, 24 - ((Date.now() - new Date(subscription.daily_credits_reset_at).getTime()) / (1000 * 60 * 60)))
-    : 24;
+  // Hours until next midnight IST (00:00 IST daily reset).
+  const _istNowMs = Date.now() + 5.5 * 60 * 60 * 1000;
+  const _nextIstMidnightUtc = (Math.floor(_istNowMs / 86400000) + 1) * 86400000 - 5.5 * 60 * 60 * 1000;
+  const hoursUntilReset = Math.max(0, (_nextIstMidnightUtc - Date.now()) / (1000 * 60 * 60));
+
 
   const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const lastDailyClaim = subscription?.last_daily_claim as string | null | undefined;
