@@ -12,14 +12,8 @@ const TEST_NATIVE_AD_UNIT_ID = 'ca-app-pub-3940256099942544/2247696110';
 
 const AD_HEIGHT_DP = 280;
 
-// Reserved pixel band at the bottom of the viewport where floating action buttons
-// live (Buy/Sell/SIP action bar, AlgoBot FAB, bottom nav). If the ad rect would
-// intersect this band while the user scrolls, we park the native overlay
-// offscreen so it never intercepts touches on those buttons.
-const SAFE_BOTTOM_PX = 140;
-// Same guard for the top status bar / sticky headers.
-const SAFE_TOP_PX = 56;
-// Park position when the slot is hidden — well outside any device viewport.
+// Park position when the slot is scrolled fully off-screen — well outside any
+// device viewport so the native overlay never intercepts touches elsewhere.
 const OFFSCREEN_X = -100000;
 const OFFSCREEN_Y = -100000;
 
@@ -32,9 +26,11 @@ const OFFSCREEN_Y = -100000;
  * - Ad-free / kill-switch → renders nothing.
  * - Lazy-loads: only requests an ad when the slot enters the viewport
  *   (IntersectionObserver) so it never blocks initial page render.
- * - When the slot scrolls off-screen or intersects the bottom action-bar
- *   safe zone, the native overlay is parked off-screen so it can't block
- *   Buy/Sell/SIP/AlgoBot buttons underneath.
+ * - Only parks the overlay off-screen when the slot has scrolled fully
+ *   out of the viewport. Floating buttons (AlgoBot FAB, Buy/Sell/SIP bar)
+ *   are rendered natively/HTML above the WebView layer and are expected to
+ *   be placed outside the ad's reserved space — we no longer auto-hide the
+ *   ad on overlap because that made the ad blink out.
  * - Load failure / no-fill after 3 retries (native side) → collapses.
  */
 export default function NativeAdSlot({
@@ -74,16 +70,15 @@ export default function NativeAdSlot({
       return { x: r.left, y: r.top, width: r.width, height: r.height };
     };
 
-    // If the slot would collide with the top/bottom safe zones or is
-    // off-screen, return a parked (off-screen) rect instead so the native
-    // overlay can never intercept taps on floating action bars.
+    // Only park off-screen when the slot itself is fully outside the viewport.
+    // We intentionally do NOT hide on overlap with fixed buttons anymore —
+    // that behavior caused ads to disappear whenever the AlgoBot FAB or the
+    // Buy/Sell/SIP action bar happened to sit in front of the ad card.
     const visibleRect = () => {
       const r = rawRect();
       const vh = window.innerHeight;
-      const collidesBottom = r.y + r.height > vh - SAFE_BOTTOM_PX;
-      const collidesTop = r.y < SAFE_TOP_PX;
       const offscreen = r.y + r.height <= 0 || r.y >= vh;
-      if (collidesBottom || collidesTop || offscreen) {
+      if (offscreen) {
         return { x: OFFSCREEN_X, y: OFFSCREEN_Y, width: r.width, height: r.height };
       }
       return r;
