@@ -195,12 +195,15 @@ const RESUME_SUPPRESSION_MS = 3000;
 const PRODUCTION_AD_UNITS = {
   interstitial: 'ca-app-pub-8367984144739081/7653194773',
   rewarded: 'ca-app-pub-8367984144739081/5710658769',
+  native: 'ca-app-pub-8367984144739081/6950227741',
 };
 
 const TEST_AD_UNITS = {
   interstitial: 'ca-app-pub-3940256099942544/1033173712',
   rewarded: 'ca-app-pub-3940256099942544/5224354917',
+  native: 'ca-app-pub-3940256099942544/2247696110',
 };
+
 
 const AD_UNITS = USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS;
 
