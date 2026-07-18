@@ -13,6 +13,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useAuth } from '@/contexts/AuthContext';
 import { incrementUserCounter } from '@/lib/userLocalStorage';
 import ForensicSymbolPicker, { buildForensicPrompt, type ForensicPick } from './ForensicSymbolPicker';
+import NativeAdSlot from '@/components/ads/NativeAdSlot';
 
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
