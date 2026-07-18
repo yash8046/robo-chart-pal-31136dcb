@@ -24,6 +24,7 @@ import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetail
 import { CryptoDetailTechnicals } from '@/components/CryptoDetailTechnicals';
 import { CryptoDetailFundamentals } from '@/components/CryptoDetailFundamentals';
 import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
+import NativeAdSlot from '@/components/ads/NativeAdSlot';
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
