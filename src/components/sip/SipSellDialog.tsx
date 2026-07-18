@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Clock, CheckCircle2, ListChecks, ArrowLeft } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, ChevronDown, Clock, ArrowLeft } from 'lucide-react';
 import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 import {
   useSellSipUnits,
@@ -12,6 +13,7 @@ import { getMarketStatus } from '@/lib/tradingCalendar';
 import { isMarketOpenNow } from '@/lib/sipSchedule';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatINR } from '@/lib/exchangeRate';
+import { haptics } from '@/lib/haptics';
 
 type Region = 'IN' | 'US' | 'CRYPTO';
 
@@ -30,10 +32,14 @@ interface Props {
 
 const PERCENTS = [25, 50, 75, 100] as const;
 
-function colorClass(n: number) {
+function pnlClass(n: number) {
   if (n > 0) return 'text-gain';
   if (n < 0) return 'text-loss';
   return 'text-foreground';
+}
+
+function signed(n: number) {
+  return `${n >= 0 ? '+' : ''}${formatINR(n)}`;
 }
 
 export default function SipSellDialog({
@@ -62,7 +68,6 @@ export default function SipSellDialog({
   const marketOpen =
     region === 'CRYPTO' ? true : getMarketStatus(region).open && isMarketOpenNow(region);
 
-  // Reserved by previously-queued sip sell orders for this holding.
   const queuedForThis = useMemo(
     () => (sellOrders || []).filter(o => o.sip_holding_id === holdingId &&
       ['pending', 'open', 'triggered', 'executing'].includes(o.status)),
@@ -73,16 +78,24 @@ export default function SipSellDialog({
 
   const [stage, setStage] = useState<'build' | 'confirm' | 'success'>('build');
   const [unitsStr, setUnitsStr] = useState('');
+  const [activePct, setActivePct] = useState<number | null>(null);
   const [limitPriceStr, setLimitPriceStr] = useState('');
-  const [successInfo, setSuccessInfo] = useState<{ queued: boolean; qty: number; pnl?: number; proceeds?: number } | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const [successInfo, setSuccessInfo] = useState<
+    { queued: boolean; qty: number; pnl?: number; proceeds?: number } | null
+  >(null);
+  const qtyRef = useRef<HTMLInputElement | null>(null);
 
-  // Reset on open.
   useEffect(() => {
     if (open) {
       setStage('build');
       setUnitsStr('');
+      setActivePct(null);
       setLimitPriceStr('');
+      setShowDetails(false);
       setSuccessInfo(null);
+      haptics.prepare();
+      setTimeout(() => qtyRef.current?.focus(), 240);
     }
   }, [open]);
 
@@ -92,7 +105,10 @@ export default function SipSellDialog({
     ? marketPriceInr
     : (Number(limitPriceStr) > 0 ? Number(limitPriceStr) : marketPriceInr);
 
-  const { data: fifo } = useSipFifoPreview(unitsValid ? holdingId : null, units);
+  const { data: fifo, isLoading: fifoLoading } = useSipFifoPreview(
+    unitsValid ? holdingId : null,
+    units,
+  );
   const costBasis = fifo?.costBasis ?? (avgPrice * units);
   const grossProceeds = pickedPrice * units;
   const expectedPnl = grossProceeds - costBasis;
@@ -107,16 +123,25 @@ export default function SipSellDialog({
   const unrealizedPct = totalInvested > 0 ? (unrealized / totalInvested) * 100 : 0;
 
   const setPercent = (pct: number) => {
+    haptics.selection();
+    setActivePct(pct);
     const q = (sellableQty * pct) / 100;
-    // Round to a reasonable precision per asset
     setUnitsStr((Math.floor(q * 10000) / 10000).toString());
   };
 
   const busy = sellNow.isPending || queueSell.isPending;
   const limitValid = marketOpen || Number(limitPriceStr) > 0 || limitPriceStr.trim() === '';
+  const sellable = sellableQty > 0;
+
+  const handleReview = () => {
+    if (!unitsValid) return;
+    haptics.medium();
+    setStage('confirm');
+  };
 
   const handlePlace = async () => {
     if (!unitsValid) return;
+    haptics.heavy();
     try {
       if (marketOpen) {
         const res = await sellNow.mutateAsync({ holdingId, quantity: units, price: marketPriceInr });
@@ -134,13 +159,12 @@ export default function SipSellDialog({
         });
         setSuccessInfo({ queued: true, qty: units });
       }
+      haptics.success();
       setStage('success');
     } catch {
-      // toast already shown by hook
+      /* toast in hook */
     }
   };
-
-  const sellable = sellableQty > 0;
 
   return (
     <GlassPopup
@@ -148,322 +172,390 @@ export default function SipSellDialog({
       onClose={onClose}
       title={
         stage === 'success'
-          ? successInfo?.queued ? 'Order queued' : 'Order executed'
+          ? successInfo?.queued ? 'Order queued' : 'Order placed'
           : stage === 'confirm'
-            ? marketOpen ? 'Confirm sell' : 'Confirm queued sell'
-            : 'Sell SIP units'
+            ? 'Confirm order'
+            : `Sell ${displayStockSymbol(symbol)}`
       }
       subtitle={
         stage === 'build'
-          ? `${displayStockSymbol(symbol)} · ${totalQty.toFixed(4)} units held`
+          ? `${sellableQty.toFixed(4)} units available`
           : undefined
       }
-      icon={
-        stage === 'success'
-          ? <CheckCircle2 className="w-4 h-4 text-gain" />
-          : marketOpen
-            ? <AlertTriangle className="w-4 h-4 text-loss" />
-            : <Clock className="w-4 h-4 text-warning" />
-      }
-      maxWidth={400}
+      maxWidth={420}
       closeOnBackdrop={!busy}
       swipeToClose={false}
     >
-      {/* ─────────── BUILD ─────────── */}
-      {stage === 'build' && (
-        <div className="space-y-3 pt-1">
-          {/* Holding summary */}
-          <div
-            className="rounded-xl p-3 grid grid-cols-2 gap-y-1.5 gap-x-3 text-[11px]"
-            style={{
-              background: 'hsl(var(--bg-secondary) / 0.72)',
-              border: '1px solid hsl(var(--border-color))',
-            }}
+      <AnimatePresence mode="wait" initial={false}>
+        {/* ─────────── BUILD ─────────── */}
+        {stage === 'build' && (
+          <motion.div
+            key="build"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="pt-1 space-y-5"
           >
-            <Stat label="Market price" value={formatINR(marketPriceInr)} />
-            <Stat label="Avg buy" value={formatINR(avgPrice)} />
-            <Stat label="Total units" value={totalQty.toFixed(4)} />
-            <Stat label="Invested" value={formatINR(totalInvested)} />
-            <Stat label="Current value" value={formatINR(currentValue)} />
-            <Stat
-              label="Unrealized P/L"
-              value={`${unrealized >= 0 ? '+' : ''}${formatINR(unrealized)} (${unrealizedPct.toFixed(2)}%)`}
-              valueClass={colorClass(unrealized)}
-            />
-          </div>
+            {/* Compact chip row */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+              <Chip label="Market" value={formatINR(marketPriceInr)} />
+              <Chip label="Avg" value={formatINR(avgPrice)} />
+              <Chip
+                label="P/L"
+                value={`${signed(unrealized)} (${unrealizedPct >= 0 ? '+' : ''}${unrealizedPct.toFixed(2)}%)`}
+                valueClass={pnlClass(unrealized)}
+              />
+            </div>
 
-          {/* Already queued orders */}
-          {queuedForThis.length > 0 && (
-            <div
-              className="rounded-xl p-2.5 space-y-1.5"
-              style={{
-                background: 'hsl(var(--bg-secondary) / 0.72)',
-                border: '1px solid hsl(var(--border-color))',
-              }}
-            >
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
-                <ListChecks className="w-3.5 h-3.5 text-warning" />
-                Queued sell orders · {reservedQty.toFixed(4)} units reserved
+            {!sellable ? (
+              <div className="rounded-2xl p-4 text-[12px] text-muted-foreground bg-muted/30">
+                All units are reserved by queued orders.
               </div>
-              {queuedForThis.map(o => (
-                <div key={o.id} className="flex items-center justify-between gap-2 text-[11px]">
-                  <div className="font-mono text-muted-foreground">
-                    {Number(o.quantity).toFixed(4)} @ {formatINR(Number(o.limit_price))}
-                  </div>
-                  <button
-                    onClick={() => cancelOrder.mutate(o.id)}
-                    disabled={cancelOrder.isPending}
-                    className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-loss/20 border border-loss/40 text-loss active:scale-95 transition-transform"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!sellable ? (
-            <div className="rounded-xl p-3 text-[11px] text-muted-foreground border border-border bg-muted/10">
-              No sellable units — all units are reserved by queued orders.
-            </div>
-          ) : (
-            <>
-              {/* Units + percent */}
-              <div className="space-y-2">
-                <label className="block">
-                  <div className="flex items-baseline justify-between mb-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Units to sell
-                    </span>
-                    <span className="text-[10px] font-mono text-muted-foreground">
-                      Max {sellableQty.toFixed(4)}
-                    </span>
+            ) : (
+              <>
+                {/* Quantity */}
+                <div className="space-y-3">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    Quantity
                   </div>
                   <input
-                    type="number"
+                    ref={qtyRef}
+                    type="text"
                     inputMode="decimal"
-                    step="0.0001"
-                    min="0"
-                    max={sellableQty}
                     placeholder="0.0000"
                     value={unitsStr}
-                    onChange={e => setUnitsStr(e.target.value)}
-                    className="w-full rounded-lg px-3 py-2 font-mono text-base text-foreground bg-background/60 border border-border focus:outline-none focus:ring-2 focus:ring-loss/50"
+                    onChange={e => {
+                      const v = e.target.value.replace(/[^0-9.]/g, '');
+                      setUnitsStr(v);
+                      setActivePct(null);
+                    }}
+                    className="w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground placeholder:text-muted-foreground/40 focus:outline-none tabular-nums"
+                    style={{ WebkitAppearance: 'none' }}
                   />
-                </label>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {PERCENTS.map(p => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setPercent(p)}
-                      className="py-1.5 rounded-lg text-[11px] font-semibold bg-card/80 border border-border text-foreground active:scale-95 transition-transform"
+                  <div className="grid grid-cols-4 gap-2">
+                    {PERCENTS.map(p => {
+                      const active = activePct === p;
+                      return (
+                        <motion.button
+                          key={p}
+                          type="button"
+                          onClick={() => setPercent(p)}
+                          whileTap={{ scale: 0.94 }}
+                          animate={{
+                            backgroundColor: active
+                              ? 'hsl(var(--primary) / 0.16)'
+                              : 'hsl(var(--card) / 0.6)',
+                            color: active
+                              ? 'hsl(var(--primary))'
+                              : 'hsl(var(--foreground))',
+                          }}
+                          transition={{ duration: 0.18 }}
+                          className="py-2.5 rounded-xl text-[12px] font-semibold"
+                        >
+                          {p === 100 ? 'Max' : `${p}%`}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                  <AnimatePresence>
+                    {units > 0 && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="text-[11px] text-muted-foreground tabular-nums"
+                      >
+                        Remaining after sell · {remainingQty.toFixed(4)} units
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                <div className="h-px bg-border/40" />
+
+                {/* Price */}
+                <div className="space-y-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    Price
+                  </div>
+                  {marketOpen ? (
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-[13px] text-muted-foreground">Market Price</span>
+                      <span className="text-[18px] font-semibold text-foreground tabular-nums">
+                        {formatINR(marketPriceInr)}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder={`Limit price · ${formatINR(marketPriceInr)}`}
+                        value={limitPriceStr}
+                        onChange={e => setLimitPriceStr(e.target.value.replace(/[^0-9.]/g, ''))}
+                        className="w-full bg-card/60 rounded-xl px-4 py-3 text-[16px] font-medium text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40 tabular-nums"
+                      />
+                      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <Clock className="w-3 h-3" />
+                        Fills when live price ≥ your price, 15 min after market open.
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="h-px bg-border/40" />
+
+                {/* Summary */}
+                <div className="space-y-3">
+                  <SummaryRow
+                    label="Estimated Proceeds"
+                    value={formatINR(grossProceeds)}
+                    loading={fifoLoading && unitsValid}
+                  />
+                  <SummaryRow
+                    label="Estimated Profit"
+                    value={
+                      <span className={pnlClass(expectedPnl)}>
+                        <motion.span
+                          key={Math.round(expectedPnl)}
+                          initial={{ opacity: 0, y: 3 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18 }}
+                          className="inline-block tabular-nums"
+                        >
+                          {signed(expectedPnl)}
+                        </motion.span>
+                        <span className={`ml-1 text-[11px] font-medium ${pnlClass(expectedPnl)}`}>
+                          ({expectedPct >= 0 ? '+' : ''}{expectedPct.toFixed(2)}%)
+                        </span>
+                      </span>
+                    }
+                    loading={fifoLoading && unitsValid}
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowDetails(v => !v)}
+                    className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <motion.span
+                      animate={{ rotate: showDetails ? 180 : 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="inline-flex"
                     >
-                      {p}%
-                    </button>
-                  ))}
-                </div>
-              </div>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </motion.span>
+                    {showDetails ? 'Hide details' : 'View details'}
+                  </button>
 
-              {/* Limit price when market closed */}
-              {!marketOpen && (
-                <label className="block">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-                    Your sell price (INR)
+                  <AnimatePresence initial={false}>
+                    {showDetails && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.22 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="space-y-2 pt-1 text-[12px]">
+                          <MutedRow label="FIFO cost basis" value={formatINR(costBasis)} />
+                          <MutedRow label="Remaining units" value={remainingQty.toFixed(4)} />
+                          <MutedRow label="Remaining investment" value={formatINR(remainingInvested)} />
+                          <MutedRow
+                            label="Remaining unrealized"
+                            value={signed(remainingPnl)}
+                            valueClass={pnlClass(remainingPnl)}
+                          />
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Queued orders (compact) */}
+                {queuedForThis.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                      Queued · {reservedQty.toFixed(4)} reserved
+                    </div>
+                    {queuedForThis.map(o => (
+                      <div
+                        key={o.id}
+                        className="flex items-center justify-between rounded-xl bg-muted/30 px-3 py-2 text-[11px]"
+                      >
+                        <span className="font-mono text-muted-foreground">
+                          {Number(o.quantity).toFixed(4)} @ {formatINR(Number(o.limit_price))}
+                        </span>
+                        <button
+                          onClick={() => cancelOrder.mutate(o.id)}
+                          disabled={cancelOrder.isPending}
+                          className="px-2 py-0.5 rounded-md text-[10px] font-semibold text-loss active:scale-95 transition-transform"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    placeholder={marketPriceInr.toFixed(2)}
-                    value={limitPriceStr}
-                    onChange={e => setLimitPriceStr(e.target.value)}
-                    className="w-full rounded-lg px-3 py-2 font-mono text-sm text-foreground bg-background/60 border border-border focus:outline-none focus:ring-2 focus:ring-warning/50"
-                  />
-                  <div className="text-[10px] text-muted-foreground mt-1">
-                    Fills when live price ≥ your price (15 min after open).
-                  </div>
-                </label>
-              )}
+                )}
 
-              {/* Live preview */}
-              <div
-                className="rounded-xl p-3 space-y-1.5 text-[11px]"
-                style={{
-                  background: 'hsl(var(--bg-secondary) / 0.72)',
-                  border: '1px solid hsl(var(--border-color))',
-                }}
-              >
-                <Row label="Selling" value={`${units.toFixed(4)} units`} />
-                <Row label="Gross sale value" value={formatINR(grossProceeds)} />
-                <Row label="Cost basis (FIFO)" value={formatINR(costBasis)} />
-                <Row
-                  label="Expected P/L"
-                  value={`${expectedPnl >= 0 ? '+' : ''}${formatINR(expectedPnl)} (${expectedPct.toFixed(2)}%)`}
-                  valueClass={colorClass(expectedPnl)}
-                />
-                <div className="my-1 border-t border-border/60" />
-                <Row label="Remaining units" value={remainingQty.toFixed(4)} muted />
-                <Row label="Remaining invested" value={formatINR(remainingInvested)} muted />
-                <Row
-                  label="Remaining unrealized"
-                  value={`${remainingPnl >= 0 ? '+' : ''}${formatINR(remainingPnl)}`}
-                  valueClass={colorClass(remainingPnl)}
-                />
+                <GlassButton
+                  variant="primary"
+                  disabled={!unitsValid || !limitValid}
+                  onClick={handleReview}
+                >
+                  Review Order
+                </GlassButton>
+              </>
+            )}
+          </motion.div>
+        )}
+
+        {/* ─────────── CONFIRM ─────────── */}
+        {stage === 'confirm' && (
+          <motion.div
+            key="confirm"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="pt-1 space-y-5"
+          >
+            <button
+              onClick={() => setStage('build')}
+              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="w-3 h-3" /> Edit
+            </button>
+
+            <div className="space-y-1">
+              <div className="text-[11px] text-muted-foreground">You're selling</div>
+              <div className="text-[22px] font-semibold text-foreground tabular-nums">
+                {units.toFixed(4)} <span className="text-muted-foreground text-[14px] font-normal">units</span>
               </div>
-
-              {/* Highlight summary */}
-              <div
-                className="rounded-xl p-3 border"
-                style={{
-                  background: expectedPnl >= 0 ? 'hsl(var(--gain) / 0.10)' : 'hsl(var(--loss) / 0.10)',
-                  borderColor: expectedPnl >= 0 ? 'hsl(var(--gain) / 0.35)' : 'hsl(var(--loss) / 0.35)',
-                }}
-              >
-                <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-                  Order summary
-                </div>
-                <div className="text-[13px] font-bold text-foreground">
-                  Selling {units.toFixed(4)} units of {displayStockSymbol(symbol)}
-                </div>
-                <div className="text-[11px] font-mono text-muted-foreground mt-0.5">
-                  @ {formatINR(pickedPrice)} · proceeds {formatINR(grossProceeds)}
-                </div>
-                <div className={`text-[12px] font-mono font-bold mt-1 ${colorClass(expectedPnl)}`}>
-                  Est. P/L {expectedPnl >= 0 ? '+' : ''}{formatINR(expectedPnl)} ({expectedPct.toFixed(2)}%)
-                </div>
+              <div className="text-[12px] text-muted-foreground">
+                of {displayStockSymbol(symbol)} · @ {formatINR(pickedPrice)}
               </div>
-
-              <GlassButton
-                variant={marketOpen ? 'danger' : 'primary'}
-                disabled={!unitsValid || !limitValid}
-                onClick={() => setStage('confirm')}
-              >
-                {marketOpen ? 'Review sell order' : 'Review queued order'}
-              </GlassButton>
-            </>
-          )}
-
-          <button
-            onClick={onClose}
-            className="w-full py-1.5 text-[11px]"
-            style={{ color: 'hsl(var(--muted-foreground))' }}
-          >
-            Close
-          </button>
-        </div>
-      )}
-
-      {/* ─────────── CONFIRM ─────────── */}
-      {stage === 'confirm' && (
-        <div className="space-y-3 pt-1">
-          <button
-            onClick={() => setStage('build')}
-            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
-          >
-            <ArrowLeft className="w-3 h-3" /> Edit order
-          </button>
-
-          <div className="text-[14px] font-bold text-foreground">
-            Sell {units.toFixed(4)} units of {displayStockSymbol(symbol)}?
-          </div>
-
-          <div
-            className="rounded-xl p-3 space-y-1.5 text-[11px]"
-            style={{
-              background: 'hsl(var(--bg-secondary) / 0.72)',
-              border: '1px solid hsl(var(--border-color))',
-            }}
-          >
-            <Row label={marketOpen ? 'Market price' : 'Your price'} value={formatINR(pickedPrice)} />
-            <Row label="Estimated sale value" value={formatINR(grossProceeds)} />
-            <Row label="Cost basis (FIFO)" value={formatINR(costBasis)} />
-            <Row
-              label="Estimated profit"
-              value={`${expectedPnl >= 0 ? '+' : ''}${formatINR(expectedPnl)} (${expectedPct.toFixed(2)}%)`}
-              valueClass={colorClass(expectedPnl)}
-            />
-            <Row
-              label="Market status"
-              value={marketOpen ? 'Open' : 'Closed'}
-              valueClass={marketOpen ? 'text-gain' : 'text-warning'}
-            />
-          </div>
-
-          {!marketOpen && (
-            <div className="text-[11px] text-muted-foreground leading-relaxed">
-              Your order will be queued and automatically executed when the market opens and live price ≥ {formatINR(pickedPrice)}.
             </div>
-          )}
 
-          <GlassButton
-            variant={marketOpen ? 'danger' : 'primary'}
-            disabled={busy}
-            onClick={handlePlace}
-          >
-            {busy
-              ? (marketOpen ? 'Selling…' : 'Queueing…')
-              : marketOpen
-                ? 'Execute sell order'
-                : 'Queue sell order'}
-          </GlassButton>
+            <div className="h-px bg-border/40" />
 
-          <button
-            onClick={() => setStage('build')}
-            disabled={busy}
-            className="w-full py-1.5 text-[11px]"
-            style={{ color: 'hsl(var(--muted-foreground))' }}
-          >
-            Cancel
-          </button>
-        </div>
-      )}
-
-      {/* ─────────── SUCCESS ─────────── */}
-      {stage === 'success' && successInfo && (
-        <div className="space-y-3 pt-1 text-center">
-          <div className="mx-auto w-12 h-12 rounded-full bg-gain/20 grid place-items-center">
-            <CheckCircle2 className="w-6 h-6 text-gain" />
-          </div>
-          <div className="text-[14px] font-bold text-foreground">
-            {successInfo.queued ? 'SIP sell order queued' : 'SIP sell executed'}
-          </div>
-          <div className="text-[12px] text-muted-foreground leading-relaxed">
-            {successInfo.queued
-              ? `${successInfo.qty.toFixed(4)} units of ${displayStockSymbol(symbol)} queued. The order executes automatically when the market opens.`
-              : `${successInfo.qty.toFixed(4)} units sold.`}
-          </div>
-          {!successInfo.queued && successInfo.pnl != null && (
-            <div className={`text-[12px] font-mono font-bold ${colorClass(successInfo.pnl)}`}>
-              Realized P/L · {successInfo.pnl >= 0 ? '+' : ''}{formatINR(successInfo.pnl)}
+            <div className="space-y-3">
+              <SummaryRow label="Estimated Proceeds" value={formatINR(grossProceeds)} />
+              <SummaryRow
+                label="Estimated Profit"
+                value={
+                  <span className={pnlClass(expectedPnl)}>
+                    {signed(expectedPnl)}{' '}
+                    <span className="text-[11px] font-medium">
+                      ({expectedPct >= 0 ? '+' : ''}{expectedPct.toFixed(2)}%)
+                    </span>
+                  </span>
+                }
+              />
+              <SummaryRow
+                label="Market"
+                value={
+                  <span className={marketOpen ? 'text-gain' : 'text-warning'}>
+                    {marketOpen ? 'Open' : 'Closed · will queue'}
+                  </span>
+                }
+              />
             </div>
-          )}
-          <GlassButton variant="primary" onClick={onClose}>Done</GlassButton>
-        </div>
-      )}
+
+            {!marketOpen && (
+              <div className="text-[11px] text-muted-foreground leading-relaxed">
+                Auto-executes when the market opens and price ≥ {formatINR(pickedPrice)}.
+              </div>
+            )}
+
+            <GlassButton
+              variant="primary"
+              disabled={busy}
+              onClick={handlePlace}
+            >
+              {busy
+                ? (marketOpen ? 'Placing…' : 'Queueing…')
+                : 'Place Sell Order'}
+            </GlassButton>
+          </motion.div>
+        )}
+
+        {/* ─────────── SUCCESS ─────────── */}
+        {stage === 'success' && successInfo && (
+          <motion.div
+            key="success"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="pt-2 pb-1 text-center space-y-4"
+          >
+            <motion.div
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+              className="mx-auto w-14 h-14 rounded-full bg-gain/15 grid place-items-center"
+            >
+              <CheckCircle2 className="w-7 h-7 text-gain" />
+            </motion.div>
+            <div className="text-[16px] font-semibold text-foreground">
+              {successInfo.queued ? 'Order queued' : 'Order placed'}
+            </div>
+            <div className="text-[12px] text-muted-foreground">
+              {successInfo.qty.toFixed(4)} units of {displayStockSymbol(symbol)}
+              {successInfo.queued && ' — executes when market opens'}
+            </div>
+            {!successInfo.queued && successInfo.pnl != null && (
+              <div className={`text-[13px] font-semibold tabular-nums ${pnlClass(successInfo.pnl)}`}>
+                Realized {signed(successInfo.pnl)}
+              </div>
+            )}
+            <GlassButton variant="primary" onClick={onClose}>Done</GlassButton>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </GlassPopup>
   );
 }
 
-function Stat({
+/* ─────────── bits ─────────── */
+
+function Chip({
   label, value, valueClass,
 }: { label: string; value: string; valueClass?: string }) {
   return (
-    <div>
-      <div className="text-[9px] uppercase tracking-wide text-muted-foreground/70">{label}</div>
-      <div className={`font-mono text-[12px] font-semibold ${valueClass || 'text-foreground'}`}>{value}</div>
+    <div className="flex items-baseline gap-1.5 shrink-0 rounded-xl bg-muted/40 px-3 py-2">
+      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className={`text-[12px] font-semibold tabular-nums ${valueClass ?? 'text-foreground'}`}>
+        {value}
+      </span>
     </div>
   );
 }
 
-function Row({
-  label, value, valueClass, muted,
-}: { label: string; value: string; valueClass?: string; muted?: boolean }) {
+function SummaryRow({
+  label, value, loading,
+}: { label: string; value: React.ReactNode; loading?: boolean }) {
   return (
     <div className="flex items-center justify-between">
-      <span className={muted ? 'text-muted-foreground/70' : 'text-muted-foreground'}>{label}</span>
-      <span className={`font-mono font-semibold ${valueClass || (muted ? 'text-muted-foreground' : 'text-foreground')}`}>{value}</span>
+      <span className="text-[12px] text-muted-foreground">{label}</span>
+      {loading ? (
+        <span className="inline-block h-4 w-20 rounded-md bg-muted/50 animate-pulse" />
+      ) : (
+        <span className="text-[15px] font-semibold text-foreground tabular-nums">{value}</span>
+      )}
+    </div>
+  );
+}
+
+function MutedRow({
+  label, value, valueClass,
+}: { label: string; value: string; valueClass?: string }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={`font-mono tabular-nums ${valueClass ?? 'text-foreground'}`}>{value}</span>
     </div>
   );
 }
