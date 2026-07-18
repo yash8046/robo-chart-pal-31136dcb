@@ -2416,6 +2416,54 @@ export type Database = {
         }
         Relationships: []
       }
+      seo_pages: {
+        Row: {
+          changefreq: string
+          created_at: string
+          description: string
+          id: string
+          indexable: boolean
+          kind: string
+          last_generated_at: string | null
+          metadata: Json
+          priority: number
+          slug: string
+          symbol: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          changefreq?: string
+          created_at?: string
+          description: string
+          id?: string
+          indexable?: boolean
+          kind: string
+          last_generated_at?: string | null
+          metadata?: Json
+          priority?: number
+          slug: string
+          symbol?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          changefreq?: string
+          created_at?: string
+          description?: string
+          id?: string
+          indexable?: boolean
+          kind?: string
+          last_generated_at?: string | null
+          metadata?: Json
+          priority?: number
+          slug?: string
+          symbol?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       sip_holdings: {
         Row: {
           asset_type: string

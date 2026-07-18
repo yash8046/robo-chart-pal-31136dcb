@@ -1,0 +1,204 @@
+// Public SEO landing page for a single stock ticker. URL: /stocks/:ticker
+// Renders long-form content assembled from live market data, technicals,
+// FAQs, and internal links. Never a "thin" page — content is gated behind
+// wordCount and adds noindex when data is unavailable.
+
+import { useParams, Navigate, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { SeoLayout } from "./SeoLayout";
+import { SeoHead } from "./SeoHead";
+import {
+  FaqBlock,
+  InternalLinkGrid,
+  SeoContentSections,
+  StatGrid,
+} from "./seoPrimitives";
+import { resolveStockTicker } from "@/lib/seo/assetCatalog";
+import { fetchSeoQuote, type SeoQuote } from "@/lib/seo/fetchSeoQuote";
+import { buildAssetContent } from "@/lib/seo/contentBuilder";
+import {
+  breadcrumbSchema,
+  faqSchema,
+  financialProductSchema,
+  organizationSchema,
+} from "@/lib/seo/schema";
+import { canonicalUrl } from "@/lib/seo/seoConfig";
+import {
+  comparisonLinks,
+  popularIndicators,
+  popularStrategies,
+  relatedStocks,
+} from "@/lib/seo/relatedLinks";
+
+export default function StockSeoPage() {
+  const { ticker = "" } = useParams();
+  const meta = resolveStockTicker(ticker);
+  const [quote, setQuote] = useState<SeoQuote | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!meta) return;
+    let cancel = false;
+    fetchSeoQuote(meta.symbol).then((q) => {
+      if (!cancel) {
+        setQuote(q);
+        setLoaded(true);
+      }
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [meta?.symbol]);
+
+  if (!meta) return <Navigate to="/" replace />;
+
+  const currency = meta.region === "india" ? "INR" : "USD";
+  const overview = {
+    name: meta.name,
+    symbol: meta.symbol.replace(".NS", ""),
+    kind: "stock" as const,
+    sector: meta.sector,
+    region: meta.region,
+    exchange: meta.region === "india" ? "NSE" : "NASDAQ/NYSE",
+    currency,
+    price: quote?.price,
+    changePct: quote?.changePct,
+    dayHigh: quote?.dayHigh,
+    dayLow: quote?.dayLow,
+    weekHigh52: quote?.weekHigh52,
+    weekLow52: quote?.weekLow52,
+    volume: quote?.volume,
+    marketCap: quote?.marketCap,
+    peRatio: quote?.peRatio,
+    dividendYield: quote?.dividendYield,
+  };
+  const content = buildAssetContent(overview);
+  // Only noindex if the page really has no data AND initial fetch completed.
+  const noindex = loaded && !quote && !content.indexable;
+  const pathname = `/stocks/${ticker.toLowerCase()}`;
+  const url = canonicalUrl(pathname);
+
+  const priceStr =
+    quote?.price !== undefined
+      ? new Intl.NumberFormat("en-IN", {
+          style: "currency",
+          currency,
+          maximumFractionDigits: 2,
+        }).format(quote.price)
+      : "—";
+  const changeStr =
+    quote?.changePct !== undefined
+      ? `${quote.changePct >= 0 ? "+" : ""}${quote.changePct.toFixed(2)}%`
+      : "—";
+
+  const breadcrumbs = [
+    { name: "Home", url: canonicalUrl("/") },
+    { name: meta.region === "india" ? "Indian market" : "US market", url: canonicalUrl(meta.region === "india" ? "/market/india" : "/market/us") },
+    { name: `${meta.name} (${overview.symbol})`, url },
+  ];
+
+  const schemas = [
+    organizationSchema(),
+    breadcrumbSchema(breadcrumbs),
+    faqSchema(content.faqs),
+    financialProductSchema({
+      name: overview.name,
+      ticker: overview.symbol,
+      description: content.metaDescription,
+      url,
+      exchange: overview.exchange,
+      currency,
+      price: overview.price,
+    }),
+  ];
+
+  const stats = [
+    { label: "Price", value: priceStr },
+    { label: "Day change", value: changeStr },
+    { label: "52W range", value:
+        quote?.weekLow52 !== undefined && quote?.weekHigh52 !== undefined
+          ? `${quote.weekLow52.toFixed(2)} – ${quote.weekHigh52.toFixed(2)}`
+          : "—" },
+    { label: "Market cap", value: quote?.marketCap ? formatBigMoney(quote.marketCap, currency) : "—" },
+  ];
+
+  const subAnalysis = ["rsi", "macd", "moving-average", "bollinger-bands", "fibonacci", "support-resistance"];
+  const subAnalysisLinks = subAnalysis.map((k) => ({
+    href: `/stocks/${ticker.toLowerCase()}/${k}`,
+    label: `${overview.symbol} ${k.replace(/-/g, " ")}`,
+  }));
+
+  return (
+    <SeoLayout breadcrumbs={breadcrumbs} ctaHref={`/#/stock/${encodeURIComponent(meta.symbol)}`} ctaLabel="Open in app">
+      <SeoHead
+        title={content.seoTitle}
+        description={content.metaDescription}
+        pathname={pathname}
+        noindex={noindex}
+        schemas={schemas}
+      />
+
+      <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{content.h1}</h1>
+      <p className="mt-3 text-muted-foreground max-w-3xl">{content.intro}</p>
+      <StatGrid items={stats} />
+
+      <div className="mt-6 flex flex-wrap gap-2">
+        <a
+          href={`/#/stock/${encodeURIComponent(meta.symbol)}`}
+          className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+        >
+          View live chart & AI Insight →
+        </a>
+        <a
+          href={`/#/stock/${encodeURIComponent(meta.symbol)}`}
+          className="inline-flex items-center rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted/50"
+        >
+          Paper-trade {overview.symbol}
+        </a>
+      </div>
+
+      <SeoContentSections sections={content.sections} />
+
+      <InternalLinkGrid
+        heading={`Technical analysis for ${overview.symbol}`}
+        items={subAnalysisLinks}
+        id="analysis"
+      />
+
+      <InternalLinkGrid
+        heading={`Similar ${meta.sector} stocks`}
+        items={relatedStocks(meta.symbol)}
+        id="similar"
+      />
+
+      <InternalLinkGrid
+        heading={`Compare ${overview.symbol}`}
+        items={comparisonLinks(overview.symbol)}
+        id="compare"
+      />
+
+      <InternalLinkGrid
+        heading="Popular indicators"
+        items={popularIndicators()}
+        id="indicators"
+      />
+
+      <InternalLinkGrid
+        heading="Popular strategies"
+        items={popularStrategies()}
+        id="strategies"
+      />
+
+      <FaqBlock items={content.faqs} id="faq" />
+    </SeoLayout>
+  );
+}
+
+function formatBigMoney(n: number, currency: string) {
+  const sym = currency === "INR" ? "₹" : "$";
+  const abs = Math.abs(n);
+  if (abs >= 1e12) return `${sym}${(n / 1e12).toFixed(2)}T`;
+  if (abs >= 1e9) return `${sym}${(n / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sym}${(n / 1e6).toFixed(2)}M`;
+  return `${sym}${n.toFixed(2)}`;
+}
