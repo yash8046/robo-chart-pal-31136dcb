@@ -24,6 +24,7 @@ import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetail
 import { CryptoDetailTechnicals } from '@/components/CryptoDetailTechnicals';
 import { CryptoDetailFundamentals } from '@/components/CryptoDetailFundamentals';
 import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
+import NativeAdSlot from '@/components/ads/NativeAdSlot';
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
@@ -424,14 +425,16 @@ export default function CryptoDetailPage() {
 
         <div className="pt-3 animate-fade-in" key={activeTab}>
           {activeTab === 'ai' && (
-            <div className="px-4 pb-5">
+            <div className="px-4 pb-5 space-y-4">
               <CryptoAISignals />
+              <NativeAdSlot placement="ai_insight_crypto" />
             </div>
           )}
 
           {activeTab === 'technicals' && (
-            <div className="px-4 pb-5">
+            <div className="px-4 pb-5 space-y-4">
               <CryptoDetailTechnicals pair={pair} interval={interval} />
+              <NativeAdSlot placement="crypto_technicals" />
             </div>
           )}
 
@@ -483,6 +486,9 @@ export default function CryptoDetailPage() {
                   </div>
                 </div>
               )}
+
+              {/* Native ad in Crypto Overview (~30% into content) */}
+              <div className="px-4 pb-3"><NativeAdSlot placement="crypto_overview" /></div>
 
               {/* 52-Week Range Bar */}
               {stats && range52w && range52w.high > range52w.low && (

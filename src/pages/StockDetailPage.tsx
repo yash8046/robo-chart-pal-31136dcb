@@ -25,6 +25,7 @@ import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
 import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
+import NativeAdSlot from '@/components/ads/NativeAdSlot';
 import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -1185,6 +1186,9 @@ export default function StockDetailPage() {
           </div>
         )}
 
+        {/* Native ad ~30% into Overview content (after sector/industry, before fundamentals) */}
+        <div className="px-4 pb-4"><NativeAdSlot placement="stock_overview" /></div>
+
         {/* Company Fundamentals */}
         {fundItems.length > 0 && (
           <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
@@ -1275,20 +1279,22 @@ export default function StockDetailPage() {
         </>)}
 
         {activeTab === 'technicals' && (
-          <div className="px-4 pb-5">
+          <div className="px-4 pb-5 space-y-4">
             <StockDetailTechnicals
               yahooSymbol={data.yahooSymbol}
               timeframe={TF_MAP[chartTf] || 'SD_1D'}
               marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
               lastCandle={chartCandles[chartCandles.length - 1]}
             />
+            <NativeAdSlot placement="stock_technicals" />
           </div>
         )}
 
 
         {activeTab === 'ai' && (
-          <div className="px-4 pb-5">
+          <div className="px-4 pb-5 space-y-4">
             <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
+            <NativeAdSlot placement="ai_insight_stock" />
           </div>
         )}
         </div>

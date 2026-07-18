@@ -13,6 +13,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useAuth } from '@/contexts/AuthContext';
 import { incrementUserCounter } from '@/lib/userLocalStorage';
 import ForensicSymbolPicker, { buildForensicPrompt, type ForensicPick } from './ForensicSymbolPicker';
+import NativeAdSlot from '@/components/ads/NativeAdSlot';
 
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
@@ -265,9 +266,25 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
           style={{ WebkitOverflowScrolling: 'touch', contain: 'layout paint' as any }}
         >
           {contentReady && messages.length === 0 && <EmptyState />}
-          {contentReady && messages.map((m) => (
-            <MessageBubble key={m.id} msg={m} />
-          ))}
+          {contentReady && (() => {
+            // Insert one native ad after every 5th assistant reply.
+            // Counter resets naturally on clearHistory() because `messages` is emptied.
+            let assistantCount = 0;
+            const nodes: React.ReactNode[] = [];
+            for (const m of messages) {
+              nodes.push(<MessageBubble key={m.id} msg={m} />);
+              const isAssistant = (m as any).role === 'assistant' || (m as any).role === 'bot' || (m as any).author === 'assistant';
+              if (isAssistant) {
+                assistantCount++;
+                if (assistantCount > 0 && assistantCount % 5 === 0) {
+                  nodes.push(
+                    <NativeAdSlot key={`ad-${m.id}`} placement={`algobot_${Math.floor(assistantCount / 5)}`} />
+                  );
+                }
+              }
+            }
+            return nodes;
+          })()}
         </div>
 
         {/* Composer */}
