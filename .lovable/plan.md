@@ -1,91 +1,99 @@
-# Stock Details & AI Analysis Refactor
+# Sell Order — Redesign + Logic Audit
 
-Six-part refactor. I'll present the plan; you approve, I build.
+This is a large task split into two tracks. I'll ask you to confirm scope before implementing, because the audit track touches server-side execution, cron, and notifications — I want to change only what's actually broken, not rewrite working systems.
 
-## 1. Prune Stock Detail tabs
+---
 
-Remove **Fundamentals, Financials, News, Events** from `StockDetailPage.tsx`:
-- Delete tab entries, panels, and imports.
-- Delete files: `StockDetailFundamentals.tsx`, `StockDetailFinancials.tsx`, `StockDetailNews.tsx`, `StockDetailEvents.tsx`.
-- Delete `useFinnhub.ts` hook and `supabase/functions/finnhub-proxy/` (only used by these tabs — will verify no other refs before deletion).
-- Delete `supabase/functions/yahoo-stock-details` + `useStockDetails` hook if only used by removed tabs (will verify).
+## Track A — UI Redesign (SipSellDialog.tsx)
 
-Remaining Stock tabs: **AI Insights, Technicals, Overview** (whatever else exists — will confirm during exploration; scope of this plan is only the four tabs you listed).
+Full rewrite of `src/components/sip/SipSellDialog.tsx`. Behavior preserved, visuals rebuilt.
 
-## 2. Default to AI Insights
-
-- Initial active tab = `ai-insights` on every fresh mount of a stock symbol.
-- Within a session (while page stays mounted or user switches between tabs), remember last tab via component state — but on remount / new symbol, reset to AI Insights.
-- No `localStorage` persistence of tab choice.
-
-## 3. Crypto Detail parity
-
-Restructure `CryptoDetailPage.tsx` to use the same `StockDetailTabBar` with three tabs:
-- **AI Insights** (default) — reuse existing crypto AI analysis component.
-- **Technicals** — port `StockDetailTechnicals` to crypto candles (already uses OHLCV, generic).
-- **Fundamentals** — new `CryptoDetailFundamentals.tsx` showing: market cap, circulating supply, max supply, total supply, FDV, 24h volume, 24h high/low, ATH, ATL, price change %. Fields with missing values are hidden, not shown blank. Source: existing Binance/CoinGecko calls — will use whatever the current `useCryptoData` hook exposes and add a small CoinGecko `/coins/{id}` proxy edge function only if needed for supply/FDV data.
-
-## 4. Background AI analysis (highest priority)
-
-Current: `useStockAIAnalysis` / `useAIAnalysis` fire an edge function invocation from the component; unmount aborts nothing today (fetch doesn't abort on unmount, but the component-level `setState` is discarded and no result is persisted, so the analysis is effectively "lost").
-
-New architecture — **detached job runner**:
+**New structure**
 
 ```text
-Component ──dispatch──▶ aiJobRunner (module singleton)
-                              │
-                              ├── invokes edge fn (fire-and-forget, no AbortSignal tied to component)
-                              ├── on completion: writes to localStorage cache (§5)
-                              ├── on completion: fires local notification if user not viewing (§6)
-                              └── exposes subscribe(symbol) so a re-mounted component can attach
+┌───────────────────────────────────────────┐
+│  Sell AXISBANK                            │
+│  3.8791 units available                   │
+├───────────────────────────────────────────┤
+│  [Market ₹1328.50] [Avg ₹1288.70] [+₹153 (+3.07%)]   ← chip row
+├───────────────────────────────────────────┤
+│  QUANTITY                                 │
+│   ┌─────────────────────────────────┐     │
+│   │   0.0000                        │     │  ← large auto-focus input, no spinners
+│   └─────────────────────────────────┘     │
+│   ( 25% ) ( 50% ) ( 75% ) ( Max )         │  ← animated pills
+│   Remaining after sell: 2.8791            │  ← only shows once qty > 0
+├───────────────────────────────────────────┤
+│  PRICE                                    │
+│   Market open  → "Market Price ₹1328.50"  │
+│   Market closed→ Limit Price input        │
+├───────────────────────────────────────────┤
+│  Estimated Proceeds        ₹5,153         │
+│  Estimated Profit          +₹153 (+3.07%) │  ← green only when profit
+│                                           │
+│  ▸ View details                           │  ← expands: FIFO cost basis,
+│                                             remaining units/invested/unrealized
+├───────────────────────────────────────────┤
+│         [  Review Order  ]                │  ← single primary CTA
+└───────────────────────────────────────────┘
 ```
 
-- Runner lives at `src/lib/aiJobRunner.ts`. Keeps a `Map<symbol, Promise>` of in-flight jobs.
-- `useStockAIAnalysis` / `useAIAnalysis` refactored to: check cache → check runner for in-flight job → subscribe; otherwise call `aiJobRunner.start(symbol)`.
-- Unmount / back / navigation: does NOT cancel the job. The promise resolves in the background and writes to cache.
-- App backgrounded / closed: on web, browser tab lifecycle may still kill the fetch — that's a platform limit. On **Capacitor (Android)**, the WebView survives backgrounding, so the fetch completes normally. On full app kill, no runtime can guarantee completion without a server-side job queue. I'll note this honestly; the runner covers all realistic in-session cases.
+**Design tokens (all via existing semantic vars)**
+- 20px rounded outer sheet, 16px inner cards
+- Chips: `bg-muted/40`, no borders, 12px radius
+- Pills: `bg-card/60`, active = `bg-primary/15 text-primary` with scale spring
+- Only P/L uses `text-gain` (green) or `text-loss` (red); everything else `text-foreground`/`text-muted-foreground`
+- Divider = `border-border/40` hairline, not full cards-in-cards
+- Framer-motion (already in deps) for pill selection, profit number tween, details expand
+- Haptics via existing `@/lib/haptics` on Review + Place
+- Auto-focus quantity input on open
+- Skeleton (shimmer div) while `useSipFifoPreview` is loading
 
-  Optional escalation (not in this pass unless you ask): move AI generation to a Supabase edge function that writes result to a `ai_analyses` table, and poll on next open. Say the word and I'll add it.
+**Confirm stage**: compact — symbol, qty, price, proceeds, profit, market status, Place button.
+**Success stage**: check icon + one line + realized P/L.
 
-## 5. Local AI cache
+Queued-orders list + cancel is preserved but restyled as inline chips at bottom.
 
-`src/lib/aiAnalysisCache.ts`:
+---
 
-```ts
-{ symbol, assetType, generatedAt, expiresAt, aiVersion, payload }
-```
+## Track B — Logic Audit (report + surgical fixes only)
 
-- Key: `aiCache:v2:${assetType}:${symbol}`.
-- Default TTL: **6 hours** (configurable via `AI_CACHE_TTL_MS` constant at top of file — easy to tune).
-- `AI_VERSION` constant bumps invalidate all older entries.
-- On stock/crypto open:
-  - Valid cache → render immediately, no regenerate.
-  - Expired cache → show stale badge + **"Generate New AI Analysis"** button. Expired data is NOT shown as current — either hidden or clearly marked "Last analysis (expired)". I'll go with **hide + CTA** to match your wording ("Expired analyses should not be displayed as current").
-  - No cache → show "Generate AI Analysis" CTA (existing behavior).
+I'll read the following files and produce a written audit table before touching code:
 
-Existing crypto cache in `useAIAnalysis.ts` (`aiCache:crypto:v1:`) will be migrated to the new unified module.
+- `supabase/functions/sip-cron/*` — SIP execution scheduler
+- `supabase/functions/_shared/tradingCalendar.ts` — holidays / next-trading-day
+- `src/lib/sipSchedule.ts` — client `isMarketOpenNow`
+- `src/hooks/useSipData.ts` — `useSellSipUnits`, `useQueueSipSell`, `useSipSellOrders`, `useSipFifoPreview`
+- Whatever RPC/edge function actually performs FIFO sell (`sell_sip_units` or similar)
+- Notification wiring for sell fills (`notify-*` functions, `_shared/notify-*.ts`)
 
-## 6. Local notifications
+**Audit deliverable** (posted back to you as a table):
 
-Use `@capacitor/local-notifications` (already reasonable to add; not currently installed — will `bun add` it).
+| # | Concern | Current behavior | Verdict | Proposed fix |
+|---|---|---|---|---|
+| 1 | IN market hours gate | | | |
+| 2 | US market hours gate | | | |
+| 3 | Crypto immediate exec | | | |
+| 4 | SIP → auto region routing | | | |
+| 5 | NSE/NYSE holiday queueing | | | |
+| 6 | Status flow (queued→pending→executing→executed) | | | |
+| 7 | Notifications (exactly-once, dedupe) | | | |
+| 8 | FIFO cost basis + realized P/L | | | |
+| 9 | Portfolio refresh (invalidations) | | | |
+| 10 | Edge cases (100%, dust, offline, restart, rapid taps) | | | |
 
-- `aiJobRunner` on completion checks: is current route `/stock/${symbol}` or `/crypto/${symbol}` AND tab === `ai-insights`? If yes → no notification. Else → schedule local notification.
-- Notification payload: `{ symbol, assetType }` in `extra`.
-- Tap handler (registered once at app boot in `src/lib/pushNotifications.ts` or a new `src/lib/localNotifications.ts`) navigates via HashRouter to `#/stock/${symbol}?tab=ai-insights`.
-- StockDetailPage reads `?tab=` query on mount to jump straight to AI Insights (already the default, but query param ensures deep-link correctness even if defaults change).
-- Dedup: runner tracks `notifiedJobs: Set<jobId>` so re-subscription can't double-fire.
-- Web fallback: use `Notification` API if `Capacitor.isNativePlatform()` is false and permission granted; otherwise silently skip.
+Only after you approve the audit will I ship fixes for the rows marked broken. I will NOT rewrite working code just to reformat it.
 
-## Files touched
+---
 
-**Delete:** 4 tab components, `useFinnhub.ts`, `supabase/functions/finnhub-proxy/`, possibly `yahoo-stock-details` + `useStockDetails`.
-**Create:** `src/lib/aiJobRunner.ts`, `src/lib/aiAnalysisCache.ts`, `src/lib/localNotifications.ts`, `src/components/CryptoDetailFundamentals.tsx`, `src/components/CryptoDetailTechnicals.tsx` (thin wrapper).
-**Edit:** `StockDetailPage.tsx`, `CryptoDetailPage.tsx`, `useStockAIAnalysis.ts`, `useAIAnalysis.ts`, `App.tsx` (register notification tap handler), `package.json` (+ `@capacitor/local-notifications`).
+## Suggested execution order
 
-## Open questions
+1. **Now** — I ship Track A (UI redesign only). Fast, low-risk, visible immediately.
+2. **Next turn** — I post the Track B audit table.
+3. **Turn after** — You pick which audit rows to fix; I ship those.
 
-1. **Cache TTL default** — I'll use **6 hours**. OK, or prefer 1h / 12h / 24h?
-2. **Server-side background job fallback** — for the "user fully kills app mid-generation" edge case, do you want the Supabase-backed job queue too, or is the in-memory runner enough for v1?
-3. **Any other stock tabs to keep** besides AI Insights / Technicals / Overview? (I'll enumerate what exists during implementation and keep everything not in your removal list.)
+---
 
-Approve and I'll ship it. If (1) or (2) need different answers, tell me now.
+## One question before I start
+
+**Do you want me to proceed exactly like this (redesign now, audit next turn), or ship redesign + full audit fixes in one big pass?** The "one big pass" version will be much longer, will touch edge functions + migrations, and may need OTP re-auth for you if RPCs change signatures.
