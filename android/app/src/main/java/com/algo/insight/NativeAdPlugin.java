@@ -1,0 +1,187 @@
+package com.algo.insight;
+
+import android.app.Activity;
+import android.graphics.PixelFormat;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.ads.nativead.NativeAdView;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Capacitor bridge: JS loads/positions/destroys Google AdMob Native Ads
+ * as Android overlays on top of the WebView.
+ *
+ * Flow:
+ *   1. JS: loadNative({adUnitId, placement})    → returns { token }
+ *   2. JS: showNative({token, x, y, w, h})      → attach NativeAdView on top of WebView
+ *   3. JS: updateRect({token, x, y, w, h})      → reposition on scroll
+ *   4. JS: destroyNative({token})               → detach + free
+ *
+ * All coordinates are in CSS pixels (JS DOMRect). The plugin converts using
+ * the WebView density factor.
+ */
+@CapacitorPlugin(name = "NativeAd")
+public class NativeAdPlugin extends Plugin {
+
+    private NativeAdManager manager;
+    private final Map<String, NativeAdView> mountedViews = new HashMap<>();
+
+    @Override
+    public void load() {
+        super.load();
+        manager = new NativeAdManager(getContext());
+    }
+
+    @PluginMethod
+    public void preloadNative(PluginCall call) {
+        String adUnitId = call.getString("adUnitId");
+        String placement = call.getString("placement", "default");
+        if (adUnitId == null) { call.reject("adUnitId required"); return; }
+        manager.preload(adUnitId, placement);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void loadNative(PluginCall call) {
+        String adUnitId = call.getString("adUnitId");
+        String placement = call.getString("placement", "default");
+        if (adUnitId == null) { call.reject("adUnitId required"); return; }
+        manager.loadOrConsume(adUnitId, placement, new NativeAdManager.LoadCallback() {
+            @Override public void onLoaded(String token) {
+                JSObject ret = new JSObject();
+                ret.put("loaded", true);
+                ret.put("token", token);
+                call.resolve(ret);
+                notifyListeners("nativeAdLoaded", new JSObject().put("placement", placement).put("token", token));
+            }
+            @Override public void onFailed(String reason) {
+                JSObject ret = new JSObject();
+                ret.put("loaded", false);
+                ret.put("reason", reason);
+                call.resolve(ret);
+                notifyListeners("nativeAdFailed", new JSObject().put("placement", placement).put("reason", reason));
+            }
+        });
+        notifyListeners("nativeAdRequested", new JSObject().put("placement", placement));
+    }
+
+    @PluginMethod
+    public void showNative(PluginCall call) {
+        String token = call.getString("token");
+        if (token == null) { call.reject("token required"); return; }
+        Double x = call.getDouble("x", 0.0);
+        Double y = call.getDouble("y", 0.0);
+        Double w = call.getDouble("width", 320.0);
+        Double h = call.getDouble("height", 250.0);
+
+        Activity act = getActivity();
+        act.runOnUiThread(() -> {
+            try {
+                NativeAdView adView = manager.bindIssued(token, act);
+                if (adView == null) { call.reject("no such token"); return; }
+
+                // Detach if this token was already mounted (edge case: re-show)
+                NativeAdView prev = mountedViews.remove(token);
+                if (prev != null && prev.getParent() != null) {
+                    ((ViewGroup) prev.getParent()).removeView(prev);
+                }
+
+                float density = act.getResources().getDisplayMetrics().density;
+                int px = Math.round(x.floatValue() * density);
+                int py = Math.round(y.floatValue() * density);
+                int pw = Math.round(w.floatValue() * density);
+                int ph = Math.round(h.floatValue() * density);
+
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
+                lp.leftMargin = px;
+                lp.topMargin = py;
+                adView.setLayoutParams(lp);
+
+                // Attach to the WebView's parent so it composites on top.
+                android.webkit.WebView wv = getBridge().getWebView();
+                ViewGroup parent = (ViewGroup) wv.getParent();
+                if (parent instanceof FrameLayout) {
+                    parent.addView(adView);
+                } else {
+                    // Wrap in a FrameLayout if the parent isn't one (defensive).
+                    FrameLayout wrap = new FrameLayout(act);
+                    wrap.setLayoutParams(wv.getLayoutParams());
+                    ViewGroup grand = (ViewGroup) parent.getParent();
+                    if (grand != null) grand.addView(adView);
+                }
+                mountedViews.put(token, adView);
+                notifyListeners("nativeAdShown", new JSObject().put("token", token));
+                call.resolve(new JSObject().put("shown", true));
+            } catch (Throwable t) {
+                call.reject("show failed: " + t.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void updateRect(PluginCall call) {
+        String token = call.getString("token");
+        if (token == null) { call.reject("token required"); return; }
+        Double x = call.getDouble("x", 0.0);
+        Double y = call.getDouble("y", 0.0);
+        Double w = call.getDouble("width", 320.0);
+        Double h = call.getDouble("height", 250.0);
+        Activity act = getActivity();
+        act.runOnUiThread(() -> {
+            NativeAdView v = mountedViews.get(token);
+            if (v == null) { call.resolve(); return; }
+            float density = act.getResources().getDisplayMetrics().density;
+            ViewGroup.LayoutParams base = v.getLayoutParams();
+            if (base instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) base;
+                lp.leftMargin = Math.round(x.floatValue() * density);
+                lp.topMargin = Math.round(y.floatValue() * density);
+                lp.width = Math.round(w.floatValue() * density);
+                lp.height = Math.round(h.floatValue() * density);
+                v.setLayoutParams(lp);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void destroyNative(PluginCall call) {
+        String token = call.getString("token");
+        if (token == null) { call.resolve(); return; }
+        Activity act = getActivity();
+        act.runOnUiThread(() -> {
+            NativeAdView v = mountedViews.remove(token);
+            if (v != null && v.getParent() != null) {
+                ((ViewGroup) v.getParent()).removeView(v);
+            }
+            manager.destroyIssued(token);
+            call.resolve();
+        });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        super.handleOnDestroy();
+        Activity act = getActivity();
+        if (act != null) {
+            act.runOnUiThread(() -> {
+                for (NativeAdView v : mountedViews.values()) {
+                    if (v != null && v.getParent() != null) {
+                        ((ViewGroup) v.getParent()).removeView(v);
+                    }
+                }
+                mountedViews.clear();
+                if (manager != null) manager.destroyAll();
+            });
+        }
+    }
+}
