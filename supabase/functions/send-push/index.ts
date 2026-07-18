@@ -11,7 +11,7 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const BROADCAST_CATEGORIES = new Set(['market_insight', 'education']);
+const BROADCAST_CATEGORIES = new Set(['market_insight', 'education', 'top_gainers', 'top_losers', 'crypto_movers']);
 
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const IST_OFFSET_MIN = 330;
@@ -401,6 +401,18 @@ Deno.serve(async (req) => {
       });
     }
 
+    // P0 fix: for market_session pushes, if the caller signalled a
+    // preference sub-type (market_open / market_close / daily_summary) in
+    // data.preference_category, persist THAT as the stored category so the
+    // in-app notification center can filter by the actual event type.
+    let storedCategory = category || 'announcement';
+    if (category === 'market_session') {
+      const sessionPref = typeof data?.preference_category === 'string' ? data.preference_category : undefined;
+      if (sessionPref && ['market_open', 'market_close', 'daily_summary'].includes(sessionPref)) {
+        storedCategory = sessionPref;
+      }
+    }
+
     // For broadcasts, write the notification-center row unconditionally —
     // the in-app feed (broadcast_notifications) is a global feed shown to all
     // users regardless of per-user category opt-in or daily cap. Per-user
@@ -409,7 +421,7 @@ Deno.serve(async (req) => {
       const notifData0 = { ...(data || {}), ...(phase ? { phase } : {}) };
       const notifPayload0 = Object.keys(notifData0).length ? notifData0 : null;
       const { error: insErr0 } = await admin.from('broadcast_notifications').insert({
-        category: category || 'announcement',
+        category: storedCategory,
         title, body,
         data: notifPayload0,
       });
@@ -441,7 +453,7 @@ Deno.serve(async (req) => {
       } else {
         const rows = targetUserIds.map((uid) => ({
           user_id: uid,
-          category: category || 'announcement',
+          category: storedCategory,
           title, body,
           data: notifPayload,
         }));
