@@ -425,14 +425,16 @@ export default function CryptoDetailPage() {
 
         <div className="pt-3 animate-fade-in" key={activeTab}>
           {activeTab === 'ai' && (
-            <div className="px-4 pb-5">
+            <div className="px-4 pb-5 space-y-4">
               <CryptoAISignals />
+              <NativeAdSlot placement="ai_insight_crypto" />
             </div>
           )}
 
           {activeTab === 'technicals' && (
-            <div className="px-4 pb-5">
+            <div className="px-4 pb-5 space-y-4">
               <CryptoDetailTechnicals pair={pair} interval={interval} />
+              <NativeAdSlot placement="crypto_technicals" />
             </div>
           )}
 
