@@ -69,9 +69,9 @@ const PAGE_SIZE = 25;
 const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader' | 'pro'; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'paid', label: 'All Subscribers' },
-  { key: 'starter_plus', label: 'Basic ₹99' },
-  { key: 'trader', label: 'Pro ₹299' },
-  { key: 'pro', label: 'Elite ₹499' },
+  { key: 'starter_plus', label: 'Basic' },
+  { key: 'trader', label: 'Pro' },
+  { key: 'pro', label: 'Elite' },
   { key: 'starter', label: 'Free' },
 ];
 
