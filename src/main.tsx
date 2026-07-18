@@ -199,11 +199,32 @@ window.addEventListener('unhandledrejection', (e) => {
 document.body.classList.add('react-mounted');
 document.getElementById('crawler-home')?.remove();
 
-createRoot(document.getElementById("root")!).render(
-  <RootErrorBoundary>
-    <HelmetProvider>
-      <App />
-    </HelmetProvider>
-  </RootErrorBoundary>
-);
+// ────────────────────────────────────────────────────────────────
+// Programmatic SEO shell — web-only. When a visitor lands on any
+// pSEO path (/stocks/*, /crypto-asset/*, /indices/*, /etf/*,
+// /sector/*, /exchange/*, /market/*, /indicator/*, /strategy/*,
+// /compare/*, /learn), mount a lightweight BrowserRouter with
+// public landing pages instead of the full HashRouter app. The
+// native Capacitor build never satisfies this branch.
+// ────────────────────────────────────────────────────────────────
+async function boot() {
+  const { isSeoPath } = await import("./lib/seo/seoConfig");
+  const isWeb = !Capacitor.isNativePlatform();
+  const isSeo = isWeb && isSeoPath(window.location.pathname);
+
+  const tree = isSeo
+    ? (await import("./pages/seo/SeoShellApp")).default
+    : App;
+  const Tree = tree as any;
+
+  createRoot(document.getElementById("root")!).render(
+    <RootErrorBoundary>
+      <HelmetProvider>
+        <Tree />
+      </HelmetProvider>
+    </RootErrorBoundary>
+  );
+}
+boot();
+
 
