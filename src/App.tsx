@@ -352,6 +352,34 @@ const App = () => {
   const initialHash = typeof window !== 'undefined' ? ((window as any).__algoOAuthHash || window.location.hash) : '';
   if (isOAuthHash(initialHash)) cleanOAuthUrl();
 
+  // ────────────────────────────────────────────────────────────────
+  // Programmatic SEO shell — web-only. When a visitor lands on any
+  // /stocks/*, /crypto-asset/*, /indices/*, /etf/*, /sector/*,
+  // /exchange/*, /market/*, /indicator/*, /strategy/*, /compare/*
+  // or /learn URL, we mount a lightweight BrowserRouter that renders
+  // public landing pages. The native Capacitor app never mounts this
+  // (it uses HashRouter and internal routes) — everything else falls
+  // through to the main SPA below.
+  // ────────────────────────────────────────────────────────────────
+  if (typeof window !== 'undefined' && !Capacitor.isNativePlatform()) {
+    const pathname = window.location.pathname;
+    if (isSeoPath(pathname)) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider attribute="class" defaultTheme="system" enableSystem={true} storageKey="algoinsight-theme">
+            <TooltipProvider>
+              <Toaster />
+              <Sonner />
+              <Suspense fallback={null}>
+                <SeoRouter />
+              </Suspense>
+            </TooltipProvider>
+          </ThemeProvider>
+        </QueryClientProvider>
+      );
+    }
+  }
+
   useEffect(() => {
     document.title = "Algo Insight";
 
