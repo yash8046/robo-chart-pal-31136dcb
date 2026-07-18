@@ -488,12 +488,27 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     }
     purchaseState = subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ? "grace" : "purchased";
 
-    // Free-trial detection: paidRecurringStartTime is absent or in the future during trial.
-    // The plan is active immediately, and plan monthly credits are granted on activation.
+    // Free-trial detection (subscriptionPurchaseV2):
+    // The V1 field `paidRecurringStartTime` does NOT exist on V2 responses, so relying on it
+    // would mark every purchase as a trial and zero out revenue.
+    // In V2, a trial is active when the current phase's recurringPrice.units is "0", OR when
+    // the line item has an active offer phase with a free-trial offer id/tag.
+    // Default to NOT trial; only flip to trial on a positive signal.
+    const recurringUnitsRaw = lineItem?.autoRenewingPlan?.recurringPrice?.units
+      ?? lineItem?.prepaidPlan?.recurringPrice?.units
+      ?? null;
+    const recurringUnitsNum = recurringUnitsRaw !== null ? Number(recurringUnitsRaw) : NaN;
+    const offerTags: string[] = Array.isArray(lineItem?.offerDetails?.offerTags) ? lineItem.offerDetails.offerTags : [];
+    const offerId: string = lineItem?.offerDetails?.offerId ?? "";
+    const tagSaysTrial = offerTags.some((t) => typeof t === "string" && /trial/i.test(t));
+    const idSaysTrial = /trial|free/i.test(offerId);
+    const priceSaysTrial = Number.isFinite(recurringUnitsNum) && recurringUnitsNum === 0;
+    // V1 fallback (in case Google ever returns it): trust it only if explicitly in the future.
     const paidStart = verified?.paidRecurringStartTime ? new Date(verified.paidRecurringStartTime) : null;
-    isTrial = !paidStart || paidStart > new Date();
+    const v1SaysTrial = paidStart ? paidStart > new Date() : false;
+    isTrial = priceSaysTrial || tagSaysTrial || idSaysTrial || v1SaysTrial;
     if (isTrial) {
-      console.log("subscription in trial period - activating plan with monthly credits", { purchaseToken: input.purchaseToken, productId: input.productId, paidRecurringStartTime: verified?.paidRecurringStartTime });
+      console.log("subscription in trial period - activating plan with monthly credits", { purchaseToken: input.purchaseToken, productId: input.productId, recurringUnitsRaw, offerId, offerTags });
     }
 
     // Server-side acknowledge as safety net. Google revokes unacknowledged subs after 3 days.
