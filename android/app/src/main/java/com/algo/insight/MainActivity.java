@@ -53,6 +53,7 @@ public class MainActivity extends BridgeActivity {
         // Register custom plugins before super.onCreate
         registerPlugin(BillingPlugin.class);
         registerPlugin(AppOpenAdPlugin.class);
+        registerPlugin(NativeAdPlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
         registerPlugin(ThemePrefsPlugin.class);
         SystemBarStyle barStyle = useDarkTheme
