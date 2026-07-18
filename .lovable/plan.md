@@ -1,99 +1,114 @@
-# Sell Order — Redesign + Logic Audit
+# Programmatic SEO (pSEO) Architecture for Algo Insight
 
-This is a large task split into two tracks. I'll ask you to confirm scope before implementing, because the audit track touches server-side execution, cron, and notifications — I want to change only what's actually broken, not rewrite working systems.
+This is a very large build. I'll deliver it in phases so each ships working, indexable pages before moving on. **This plan covers scope, architecture, and Phase 1 implementation** — I'll ask before starting each subsequent phase.
 
----
+## Reality Check First
 
-## Track A — UI Redesign (SipSellDialog.tsx)
+A few hard constraints on the current stack that shape the plan:
 
-Full rewrite of `src/components/sip/SipSellDialog.tsx`. Behavior preserved, visuals rebuilt.
+1. **Vite SPA + HashRouter** (per project memory, required for Capacitor WebView). Hash URLs (`/#/stocks/aapl`) are **invisible to Google**. To rank, SEO pages must use clean paths (`/stocks/aapl`) served as real HTML.
+2. **No SSR runtime** on Lovable hosting — it serves static files + SPA fallback. So "SSR" isn't available; we use **prerendering (SSG) at build time** + an on-demand HTML generator edge function for the long tail.
+3. **Capacitor app must keep HashRouter.** Solution: web build uses `BrowserRouter` for SEO paths; Capacitor build keeps `HashRouter`. Router is chosen at runtime via `Capacitor.isNativePlatform()`.
+4. **"Hundreds of thousands of pages"** cannot all be prerendered at build time (build would take hours). Strategy: prerender the top ~2–5k high-value pages; generate the rest on-demand via an edge function that returns cached HTML and stores it in Supabase Storage (acts like ISR).
+5. **Content quality gate.** Google penalises thin/duplicate pSEO. Every template must weave in *real* per-asset data (price history, indicators, fundamentals, AI summary) — no lorem-ipsum filler. Pages with insufficient data get `noindex` until data is available.
 
-**New structure**
+## Architecture
 
 ```text
-┌───────────────────────────────────────────┐
-│  Sell AXISBANK                            │
-│  3.8791 units available                   │
-├───────────────────────────────────────────┤
-│  [Market ₹1328.50] [Avg ₹1288.70] [+₹153 (+3.07%)]   ← chip row
-├───────────────────────────────────────────┤
-│  QUANTITY                                 │
-│   ┌─────────────────────────────────┐     │
-│   │   0.0000                        │     │  ← large auto-focus input, no spinners
-│   └─────────────────────────────────┘     │
-│   ( 25% ) ( 50% ) ( 75% ) ( Max )         │  ← animated pills
-│   Remaining after sell: 2.8791            │  ← only shows once qty > 0
-├───────────────────────────────────────────┤
-│  PRICE                                    │
-│   Market open  → "Market Price ₹1328.50"  │
-│   Market closed→ Limit Price input        │
-├───────────────────────────────────────────┤
-│  Estimated Proceeds        ₹5,153         │
-│  Estimated Profit          +₹153 (+3.07%) │  ← green only when profit
-│                                           │
-│  ▸ View details                           │  ← expands: FIFO cost basis,
-│                                             remaining units/invested/unrealized
-├───────────────────────────────────────────┤
-│         [  Review Order  ]                │  ← single primary CTA
-└───────────────────────────────────────────┘
+                    ┌─────────────────────────────────┐
+                    │  Supabase (source of truth)     │
+                    │  stocks, crypto, indices,       │
+                    │  indicators, strategies,        │
+                    │  seo_pages (registry)           │
+                    └────────────┬────────────────────┘
+                                 │
+        ┌────────────────────────┼────────────────────────┐
+        │                        │                        │
+┌───────▼────────┐      ┌────────▼─────────┐    ┌─────────▼──────────┐
+│ Build-time SSG │      │ On-demand HTML   │    │ Sitemap generator  │
+│ (top ~3k URLs) │      │ edge function    │    │ edge function      │
+│ vite-ssg       │      │ (long tail, ISR) │    │ (chunked, indexed) │
+└───────┬────────┘      └────────┬─────────┘    └─────────┬──────────┘
+        │                        │                        │
+        └────────────────────────┼────────────────────────┘
+                                 │
+                    ┌────────────▼─────────────┐
+                    │  Static HTML in /dist +  │
+                    │  Supabase Storage cache  │
+                    │  Served via SPA fallback │
+                    └──────────────────────────┘
 ```
 
-**Design tokens (all via existing semantic vars)**
-- 20px rounded outer sheet, 16px inner cards
-- Chips: `bg-muted/40`, no borders, 12px radius
-- Pills: `bg-card/60`, active = `bg-primary/15 text-primary` with scale spring
-- Only P/L uses `text-gain` (green) or `text-loss` (red); everything else `text-foreground`/`text-muted-foreground`
-- Divider = `border-border/40` hairline, not full cards-in-cards
-- Framer-motion (already in deps) for pill selection, profit number tween, details expand
-- Haptics via existing `@/lib/haptics` on Review + Place
-- Auto-focus quantity input on open
-- Skeleton (shimmer div) while `useSipFifoPreview` is loading
+### Route split (web only)
 
-**Confirm stage**: compact — symbol, qty, price, proceeds, profit, market status, Place button.
-**Success stage**: check icon + one line + realized P/L.
+| Path | Purpose | Rendering |
+|---|---|---|
+| `/stocks/:ticker` | Stock asset page | Prerendered (top 500) + on-demand |
+| `/stocks/:ticker/:analysis` | RSI, MACD, price-prediction, etc. | On-demand |
+| `/crypto/:slug` | Coin page | Prerendered (top 200) + on-demand |
+| `/etf/:ticker`, `/indices/:slug` | Fund/index page | Prerendered |
+| `/compare/:a-vs-:b` | Comparison | On-demand |
+| `/strategy/:slug`, `/indicator/:slug` | Educational hubs | Prerendered (finite set) |
+| `/sector/:slug`, `/exchange/:slug`, `/market/:region` | Category hubs | Prerendered |
+| `/app/*` | Existing authed app (dashboard, watchlist, trade, settings, admin) | SPA (noindex) |
 
-Queued-orders list + cancel is preserved but restyled as inline chips at bottom.
+Existing routes move under `/app/*` so the root becomes the SEO surface. A redirect keeps old links working.
 
----
+## Phase Breakdown
 
-## Track B — Logic Audit (report + surgical fixes only)
+### Phase 1 — Foundation *(this delivery)*
 
-I'll read the following files and produce a written audit table before touching code:
+- Runtime router switch: `BrowserRouter` on web, `HashRouter` on Capacitor.
+- `HelmetProvider` + per-route `<Helmet>` with title, description, canonical, OG, JSON-LD.
+- New `seo_pages` table (slug, kind, title, description, last_generated_at, indexable) + RLS + grants.
+- Sitemap edge function `generate-sitemap` producing `sitemap.xml` + `sitemap-stocks.xml`, `sitemap-crypto.xml`, `sitemap-indicators.xml`, `sitemap-strategies.xml`. Served via SPA route + also written to Storage nightly by cron.
+- `robots.txt` updated: allow all, disallow `/app/admin`, `/app/settings`, `/api`, `/auth`.
+- One live template — **`/stocks/:ticker`** — wired to Yahoo Finance data, technicals, AI insight, FAQs, internal links, breadcrumbs, FinancialProduct + BreadcrumbList + FAQPage JSON-LD. 1000+ words assembled from real data (no filler).
+- Prerender pipeline: `scripts/prerender.ts` using `vite-ssg` to build top 100 tickers as a proof of pipeline (expand later).
+- Move existing app routes under `/app/*` with 301-style redirects from old paths.
 
-- `supabase/functions/sip-cron/*` — SIP execution scheduler
-- `supabase/functions/_shared/tradingCalendar.ts` — holidays / next-trading-day
-- `src/lib/sipSchedule.ts` — client `isMarketOpenNow`
-- `src/hooks/useSipData.ts` — `useSellSipUnits`, `useQueueSipSell`, `useSipSellOrders`, `useSipFifoPreview`
-- Whatever RPC/edge function actually performs FIFO sell (`sell_sip_units` or similar)
-- Notification wiring for sell fills (`notify-*` functions, `_shared/notify-*.ts`)
+### Phase 2 — Coverage expansion
+- `/crypto/:slug`, `/etf/:ticker`, `/indices/:slug` templates.
+- Sub-analysis routes: `/stocks/:ticker/{rsi,macd,moving-average,support-resistance,bollinger-bands,fibonacci,price-prediction,paper-trading,backtest}`.
+- Expand prerender list to top 500 stocks + 200 crypto + all indices/ETFs/indicators/strategies.
 
-**Audit deliverable** (posted back to you as a table):
+### Phase 3 — Comparisons, sectors, exchanges, markets
+- `/compare/:a-vs-:b` (generated on-demand, cached).
+- `/sector/:slug`, `/exchange/:slug`, `/market/:region` hub pages with faceted lists and internal links.
 
-| # | Concern | Current behavior | Verdict | Proposed fix |
-|---|---|---|---|---|
-| 1 | IN market hours gate | | | |
-| 2 | US market hours gate | | | |
-| 3 | Crypto immediate exec | | | |
-| 4 | SIP → auto region routing | | | |
-| 5 | NSE/NYSE holiday queueing | | | |
-| 6 | Status flow (queued→pending→executing→executed) | | | |
-| 7 | Notifications (exactly-once, dedupe) | | | |
-| 8 | FIFO cost basis + realized P/L | | | |
-| 9 | Portfolio refresh (invalidations) | | | |
-| 10 | Edge cases (100%, dust, offline, restart, rapid taps) | | | |
+### Phase 4 — On-demand ISR + dynamic OG images
+- Edge function `render-seo-page` that returns HTML for any long-tail URL and caches to Storage with 24h TTL.
+- Edge function `og-image` generating branded 1200×630 PNG per asset (ticker, price, change, logo).
+- Wire hosting SPA fallback to check Storage cache before falling back to `index.html`.
 
-Only after you approve the audit will I ship fixes for the rows marked broken. I will NOT rewrite working code just to reformat it.
+### Phase 5 — AI-driven keyword expansion
+- Nightly job pulls Search Console impressions (via existing `google_search_console` connector) + trending assets, inserts new rows into `seo_pages` for high-value queries, and triggers regeneration.
 
----
+## Technical details
 
-## Suggested execution order
+- **Prerendering**: `vite-ssg` (works with our existing Vite 5 + React 18 stack). Only enabled for `bun run build:web`, not the Capacitor build.
+- **Router**: `src/App.tsx` picks router by `Capacitor.isNativePlatform()`. Single source of truth for routes.
+- **Head**: `react-helmet-async`. Each SEO page component owns its own tags; canonical always self-references `https://algoinsight.in{pathname}`.
+- **Content assembler**: `src/lib/seo/contentBuilder.ts` — takes asset data + technicals + AI insight and produces sections (overview, performance, technicals, financials, similar, FAQs, education). Word-count guard: pages under 900 words emit `<meta name="robots" content="noindex">` until data fills in.
+- **Sitemaps**: chunked at 40k URLs each; `sitemap.xml` is the index; per-type child sitemaps generated from `seo_pages` table.
+- **Internal linking**: `getRelatedAssets(symbol)` helper picks 6–8 links from same sector/exchange/market cap band; comparison links to top peers.
+- **Structured data**: shared `src/lib/seo/schema.ts` builders for `FinancialProduct`, `BreadcrumbList`, `FAQPage`, `Article`, `WebSite`+`SearchAction`, `Organization`.
+- **Compliance**: all AI text follows existing rules from project memory — BULLISH/BEARISH/NEUTRAL BIAS only, "AI Insight" labelling, no targets, no buy/sell recommendations. FAQ answers reviewed for the same.
+- **Perf**: charts lazy-loaded below the fold; hero content SSR'd inline; images `loading="lazy"` except LCP; responsive `<img srcset>`.
 
-1. **Now** — I ship Track A (UI redesign only). Fast, low-risk, visible immediately.
-2. **Next turn** — I post the Track B audit table.
-3. **Turn after** — You pick which audit rows to fix; I ship those.
+## What I will NOT do without confirmation
 
----
+- Change existing authed routes' behaviour beyond mounting them under `/app/*` with redirects.
+- Publish AI copy that could read as advisory (kept observational per compliance memory).
+- Add a new hosting layer or migrate off Vite/SPA.
+- Prerender > 100 pages in Phase 1 (keeps build time sane; expanded in Phase 2 once pipeline proves out).
 
-## One question before I start
+## Ask before I start
 
-**Do you want me to proceed exactly like this (redesign now, audit next turn), or ship redesign + full audit fixes in one big pass?** The "one big pass" version will be much longer, will touch edge functions + migrations, and may need OTP re-auth for you if RPCs change signatures.
+Confirm three things and I'll begin Phase 1:
+
+1. **OK to move existing pages under `/app/*`** (with redirects from old paths so no links break)? This is required so `/stocks/aapl` etc. can be the crawlable root surface.
+2. **OK to add `vite-ssg` and a separate `build:web` script** used by Lovable hosting, while `bun run build` for Capacitor stays untouched?
+3. **OK to prerender ~100 top tickers in Phase 1** (proof of pipeline), expanding to 500+ in Phase 2?
+
+Once you confirm, I'll ship Phase 1 end-to-end in one go.
