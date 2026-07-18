@@ -5,11 +5,10 @@ import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 
-// Centralized ad-unit IDs (kept in sync with adService.ts).
-const USE_TEST_ADS: boolean = (import.meta as any).env?.DEV === true;
-const NATIVE_AD_UNIT_ID = USE_TEST_ADS
-  ? 'ca-app-pub-3940256099942544/2247696110'
-  : 'ca-app-pub-8367984144739081/6950227741';
+// Native Android chooses TEST in debug APKs via BuildConfig.DEBUG and PROD in release APKs.
+// Vite builds Capacitor assets in production mode even for debug APKs, so do not rely on import.meta.env.DEV here.
+const PRODUCTION_NATIVE_AD_UNIT_ID = 'ca-app-pub-8367984144739081/6950227741';
+const TEST_NATIVE_AD_UNIT_ID = 'ca-app-pub-3940256099942544/2247696110';
 
 const AD_HEIGHT_DP = 280;
 
@@ -64,7 +63,7 @@ export default function NativeAdSlot({
       await new Promise((r) => requestAnimationFrame(() => r(null)));
       if (cancelled) return;
       const rect = rectFor();
-      const handle = await showNativeAd(NATIVE_AD_UNIT_ID, placement, rect);
+      const handle = await showNativeAd(PRODUCTION_NATIVE_AD_UNIT_ID, TEST_NATIVE_AD_UNIT_ID, placement, rect);
       if (cancelled) {
         handle?.destroy();
         return;

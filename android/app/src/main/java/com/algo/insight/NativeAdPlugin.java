@@ -2,6 +2,7 @@ package com.algo.insight;
 
 import android.app.Activity;
 import android.graphics.PixelFormat;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -32,6 +33,7 @@ import java.util.Map;
 @CapacitorPlugin(name = "NativeAd")
 public class NativeAdPlugin extends Plugin {
 
+    private static final String TAG = "NativeAdPlugin";
     private NativeAdManager manager;
     private final Map<String, NativeAdView> mountedViews = new HashMap<>();
 
@@ -43,18 +45,20 @@ public class NativeAdPlugin extends Plugin {
 
     @PluginMethod
     public void preloadNative(PluginCall call) {
-        String adUnitId = call.getString("adUnitId");
+        String adUnitId = resolveAdUnitId(call.getString("adUnitId"), call.getString("testAdUnitId"));
         String placement = call.getString("placement", "default");
         if (adUnitId == null) { call.reject("adUnitId required"); return; }
+        Log.d(TAG, "preloadNative placement=" + placement + " debug=" + BuildConfig.DEBUG + " unit=" + adUnitId);
         manager.preload(adUnitId, placement);
         call.resolve();
     }
 
     @PluginMethod
     public void loadNative(PluginCall call) {
-        String adUnitId = call.getString("adUnitId");
+        String adUnitId = resolveAdUnitId(call.getString("adUnitId"), call.getString("testAdUnitId"));
         String placement = call.getString("placement", "default");
         if (adUnitId == null) { call.reject("adUnitId required"); return; }
+        Log.d(TAG, "loadNative placement=" + placement + " debug=" + BuildConfig.DEBUG + " unit=" + adUnitId);
         manager.loadOrConsume(adUnitId, placement, new NativeAdManager.LoadCallback() {
             @Override public void onLoaded(String token) {
                 JSObject ret = new JSObject();
@@ -72,6 +76,13 @@ public class NativeAdPlugin extends Plugin {
             }
         });
         notifyListeners("nativeAdRequested", new JSObject().put("placement", placement));
+    }
+
+    private String resolveAdUnitId(String productionAdUnitId, String testAdUnitId) {
+        if (BuildConfig.DEBUG && testAdUnitId != null && !testAdUnitId.trim().isEmpty()) {
+            return testAdUnitId;
+        }
+        return productionAdUnitId;
     }
 
     @PluginMethod

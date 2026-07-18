@@ -19,11 +19,14 @@ import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.gms.ads.nativead.NativeAdOptions;
 import com.google.android.gms.ads.nativead.NativeAdView;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -50,6 +53,9 @@ public class NativeAdManager {
     private final Map<String, LoadCallback> pending = new HashMap<>();
     private final AtomicInteger tokenSeq = new AtomicInteger(1);
     private final Map<String, NativeAd> issued = new HashMap<>();
+    private final List<Runnable> afterMobileAdsInit = new ArrayList<>();
+    private boolean mobileAdsInitStarted = false;
+    private boolean mobileAdsInitialized = false;
 
     public interface LoadCallback {
         void onLoaded(String token);
@@ -93,44 +99,85 @@ public class NativeAdManager {
         loading.put(placement, true);
         if (cb != null) pending.put(placement, cb);
 
-        main.post(() -> {
-            AdLoader loader = new AdLoader.Builder(appContext, adUnitId)
-                .forNativeAd(nativeAd -> {
-                    loading.put(placement, false);
-                    LoadCallback pcb = pending.remove(placement);
-                    if (pcb != null) {
-                        String token = "na_" + tokenSeq.incrementAndGet();
-                        issued.put(token, nativeAd);
-                        try { pcb.onLoaded(token); } catch (Throwable ignored) {}
-                    } else {
-                        // No waiter — cache it for the next request.
-                        NativeAd old = cache.put(placement, nativeAd);
-                        if (old != null) try { old.destroy(); } catch (Throwable ignored) {}
-                    }
-                })
-                .withAdListener(new AdListener() {
-                    @Override
-                    public void onAdFailedToLoad(@NonNull LoadAdError error) {
-                        Log.w(TAG, "load failed placement=" + placement + " attempt=" + attempt + " code=" + error.getCode() + " msg=" + error.getMessage());
-                        int next = attempt + 1;
-                        if (next < MAX_RETRIES) {
-                            main.postDelayed(() -> loadInternal(adUnitId, placement, next, null),
-                                BACKOFF_MS[Math.min(next - 1, BACKOFF_MS.length - 1)]);
+        main.post(() -> runAfterMobileAdsInit(() -> {
+            try {
+                Log.d(TAG, "load start placement=" + placement + " attempt=" + attempt + " unit=" + adUnitId);
+                AdLoader loader = new AdLoader.Builder(appContext, adUnitId)
+                    .forNativeAd(nativeAd -> {
+                        Log.d(TAG, "loaded placement=" + placement + " unit=" + adUnitId);
+                        loading.put(placement, false);
+                        LoadCallback pcb = pending.remove(placement);
+                        if (pcb != null) {
+                            String token = "na_" + tokenSeq.incrementAndGet();
+                            issued.put(token, nativeAd);
+                            try { pcb.onLoaded(token); } catch (Throwable ignored) {}
                         } else {
-                            loading.put(placement, false);
-                            LoadCallback pcb = pending.remove(placement);
-                            if (pcb != null) {
-                                try { pcb.onFailed(error.getMessage()); } catch (Throwable ignored) {}
+                            // No waiter — cache it for the next request.
+                            NativeAd old = cache.put(placement, nativeAd);
+                            if (old != null) try { old.destroy(); } catch (Throwable ignored) {}
+                        }
+                    })
+                    .withAdListener(new AdListener() {
+                        @Override
+                        public void onAdFailedToLoad(@NonNull LoadAdError error) {
+                            Log.w(TAG, "load failed placement=" + placement + " attempt=" + attempt + " code=" + error.getCode() + " error=" + error);
+                            int next = attempt + 1;
+                            if (next < MAX_RETRIES) {
+                                main.postDelayed(() -> loadInternal(adUnitId, placement, next, null),
+                                    BACKOFF_MS[Math.min(next - 1, BACKOFF_MS.length - 1)]);
+                            } else {
+                                failPlacement(placement, error.getMessage());
                             }
                         }
-                    }
-                    @Override public void onAdClicked() { Log.d(TAG, "click " + placement); }
-                    @Override public void onAdImpression() { Log.d(TAG, "impression " + placement); }
-                })
-                .withNativeAdOptions(new NativeAdOptions.Builder().build())
-                .build();
-            loader.loadAd(new AdRequest.Builder().build());
-        });
+                        @Override public void onAdClicked() { Log.d(TAG, "click " + placement); }
+                        @Override public void onAdImpression() { Log.d(TAG, "impression " + placement); }
+                    })
+                    .withNativeAdOptions(new NativeAdOptions.Builder().build())
+                    .build();
+                loader.loadAd(new AdRequest.Builder().build());
+            } catch (Throwable t) {
+                Log.e(TAG, "load exception placement=" + placement, t);
+                failPlacement(placement, t.getMessage() != null ? t.getMessage() : "native ad load exception");
+            }
+        }));
+    }
+
+    private void runAfterMobileAdsInit(@NonNull Runnable action) {
+        if (mobileAdsInitialized) {
+            action.run();
+            return;
+        }
+        afterMobileAdsInit.add(action);
+        if (mobileAdsInitStarted) return;
+        mobileAdsInitStarted = true;
+        Log.d(TAG, "MobileAds initialize requested for native ads");
+        try {
+            MobileAds.initialize(appContext, initializationStatus -> main.post(() -> {
+                mobileAdsInitialized = true;
+                Log.d(TAG, "MobileAds initialized for native ads");
+                List<Runnable> queued = new ArrayList<>(afterMobileAdsInit);
+                afterMobileAdsInit.clear();
+                for (Runnable queuedAction : queued) {
+                    try { queuedAction.run(); } catch (Throwable t) { Log.e(TAG, "queued native ad action failed", t); }
+                }
+            }));
+        } catch (Throwable t) {
+            Log.e(TAG, "MobileAds init failed for native ads", t);
+            mobileAdsInitStarted = false;
+            List<Runnable> queued = new ArrayList<>(afterMobileAdsInit);
+            afterMobileAdsInit.clear();
+            for (Runnable queuedAction : queued) {
+                try { queuedAction.run(); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
+    private void failPlacement(String placement, String reason) {
+        loading.put(placement, false);
+        LoadCallback pcb = pending.remove(placement);
+        if (pcb != null) {
+            try { pcb.onFailed(reason != null ? reason : "native ad load failed"); } catch (Throwable ignored) {}
+        }
     }
 
     /**
