@@ -5,7 +5,8 @@
 
 import { Link } from "react-router-dom";
 import type { InternalLink } from "@/lib/seo/relatedLinks";
-import type { FaqItem, BuiltSection } from "@/lib/seo/schema";
+import type { FaqItem } from "@/lib/seo/schema";
+import type { BuiltSection } from "@/lib/seo/contentBuilder";
 
 export function SeoSection({ heading, id, children }: { heading: string; id?: string; children: React.ReactNode }) {
   return (
