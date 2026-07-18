@@ -57,7 +57,7 @@ export default function AdminAIPage() {
           <p className="mt-1 text-sm text-muted-foreground">Usage, cost, and reliability across every AI edge function.</p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex rounded-md border border-white/5 bg-white/5 p-0.5">
+          <div className="flex rounded-md border border-border/50 bg-muted/40 p-0.5">
             {RANGES.map((r) => (
               <button key={r.days} onClick={() => setDays(r.days)}
                 className={cn('px-3 py-1 text-xs rounded-sm', days === r.days ? 'bg-primary/20 text-primary' : 'text-muted-foreground')}>{r.label}</button>
@@ -70,7 +70,7 @@ export default function AdminAIPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Stat icon={<Activity className="h-4 w-4" />} label="Calls" value={t?.calls.toLocaleString() ?? '—'} />
+        <Stat icon={<Activity className="h-4 w-4" />} label="Calls" value={t?.calls.toLocaleString('en-GB') ?? '—'} />
         <Stat icon={<Zap className="h-4 w-4" />} label="Tokens" value={fmtNum(t?.tokens)} />
         <Stat icon={<Brain className="h-4 w-4" />} label="Credits" value={fmtNum(t?.credits)} />
         <Stat icon={<AlertTriangle className="h-4 w-4" />} label="Error rate" value={`${errorRate.toFixed(1)}%`} accent={errorRate > 5 ? 'bg-destructive/15 text-destructive' : undefined} />
@@ -78,7 +78,7 @@ export default function AdminAIPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="border-white/5 bg-white/[0.02] p-4">
+        <Card className="border-border/50 bg-muted/30 p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">By function</h2>
             {filter && <button onClick={() => setFilter(null)} className="text-xs text-primary">clear</button>}
@@ -87,10 +87,10 @@ export default function AdminAIPage() {
             {(summary?.by_function ?? []).map((f) => (
               <button key={f.function_name} onClick={() => setFilter(f.function_name === filter ? null : f.function_name)}
                 className={cn('flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors',
-                  filter === f.function_name ? 'bg-primary/15 text-primary' : 'hover:bg-white/5')}>
+                  filter === f.function_name ? 'bg-primary/15 text-primary' : 'hover:bg-muted/40')}>
                 <span className="font-mono text-xs">{f.function_name}</span>
                 <span className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span>{f.calls.toLocaleString()} calls</span>
+                  <span>{f.calls.toLocaleString('en-GB')} calls</span>
                   <span>{fmtNum(f.tokens)} tok</span>
                   {f.errors > 0 && <Badge variant="outline" className="border-destructive/40 text-destructive">{f.errors} err</Badge>}
                 </span>
@@ -100,13 +100,13 @@ export default function AdminAIPage() {
           </div>
         </Card>
 
-        <Card className="border-white/5 bg-white/[0.02] p-4">
+        <Card className="border-border/50 bg-muted/30 p-4">
           <h2 className="mb-3 text-sm font-semibold">By model</h2>
           <div className="space-y-1.5">
             {(summary?.by_model ?? []).map((m) => (
-              <div key={m.model} className="flex items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-white/5">
+              <div key={m.model} className="flex items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-muted/40">
                 <span className="font-mono text-xs">{m.model}</span>
-                <span className="text-xs text-muted-foreground">{m.calls.toLocaleString()} · {fmtNum(m.tokens)} tok</span>
+                <span className="text-xs text-muted-foreground">{m.calls.toLocaleString('en-GB')} · {fmtNum(m.tokens)} tok</span>
               </div>
             ))}
             {(summary?.by_model?.length ?? 0) === 0 && <p className="py-6 text-center text-xs text-muted-foreground">No data.</p>}
@@ -114,14 +114,14 @@ export default function AdminAIPage() {
         </Card>
       </div>
 
-      <Card className="overflow-hidden border-white/5 bg-white/[0.02]">
-        <div className="flex items-center justify-between border-b border-white/5 px-4 py-3">
+      <Card className="overflow-hidden border-border/50 bg-muted/30">
+        <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
           <h2 className="text-sm font-semibold">Recent calls {filter && <span className="text-xs text-muted-foreground">· {filter}</span>}</h2>
           <span className="text-xs text-muted-foreground">{recent.length} rows</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="bg-white/[0.02] text-muted-foreground">
+            <thead className="bg-muted/30 text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left">Time</th>
                 <th className="px-3 py-2 text-left">User</th>
@@ -135,8 +135,8 @@ export default function AdminAIPage() {
             </thead>
             <tbody>
               {recent.map((r) => (
-                <tr key={r.id} className="border-t border-white/5 hover:bg-white/[0.03]">
-                  <td className="px-3 py-1.5 text-muted-foreground">{new Date(r.created_at).toLocaleString()}</td>
+                <tr key={r.id} className="border-t border-border/50 hover:bg-muted/40">
+                  <td className="px-3 py-1.5 text-muted-foreground">{new Date(r.created_at).toLocaleString('en-GB')}</td>
                   <td className="px-3 py-1.5 max-w-[180px] truncate" title={r.user_email || ''}>{r.user_email ?? '—'}</td>
                   <td className="px-3 py-1.5 font-mono">{r.function_name}</td>
                   <td className="px-3 py-1.5 text-muted-foreground">{r.mode ?? '—'}</td>
@@ -164,7 +164,7 @@ export default function AdminAIPage() {
 
 function Stat({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: string; accent?: string }) {
   return (
-    <Card className="border-white/5 bg-white/[0.02] p-3">
+    <Card className="border-border/50 bg-muted/30 p-3">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">{icon}{label}</div>
       <div className={cn('mt-1.5 text-lg font-semibold tracking-tight', accent && 'rounded px-1', accent)}>{value}</div>
     </Card>

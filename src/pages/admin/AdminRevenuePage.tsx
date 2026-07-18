@@ -235,7 +235,7 @@ function Section({ title, rows, loading, empty, muted }: { title: string; rows: 
                 )}
               </div>
               <div className="truncate text-muted-foreground">
-                {t.product_id} · {PROVIDER_LABEL[t.platform || ''] || t.platform || '—'} · {new Date(t.purchase_time).toLocaleString()}
+                {t.product_id} · {PROVIDER_LABEL[t.platform || ''] || t.platform || '—'} · {new Date(t.purchase_time).toLocaleString('en-GB')}
               </div>
             </div>
             <Badge variant={['verified','credited'].includes(t.status) ? 'default' : 'outline'} className="h-5 px-1.5 text-[10px] capitalize">

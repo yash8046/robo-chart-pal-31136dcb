@@ -352,9 +352,9 @@ export default function AdminPromosPage() {
                   <p className="text-xs text-muted-foreground line-clamp-2">{p.body}</p>
                   {(p.starts_at || p.ends_at) && (
                     <p className="text-[10px] text-muted-foreground">
-                      {p.starts_at ? `From ${new Date(p.starts_at).toLocaleString()}` : 'No start'}
+                      {p.starts_at ? `From ${new Date(p.starts_at).toLocaleString('en-GB')}` : 'No start'}
                       {' · '}
-                      {p.ends_at ? `Until ${new Date(p.ends_at).toLocaleString()}` : 'No end'}
+                      {p.ends_at ? `Until ${new Date(p.ends_at).toLocaleString('en-GB')}` : 'No end'}
                     </p>
                   )}
                   {p.cta_url && (

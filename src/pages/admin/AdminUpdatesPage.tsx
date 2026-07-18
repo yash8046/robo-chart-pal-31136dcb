@@ -208,7 +208,7 @@ export default function AdminUpdatesPage() {
                 <div className="min-w-0">
                   <div className="font-semibold text-sm truncate">v{r.version} · build {r.build_number}</div>
                   <div className="text-[11px] text-muted-foreground">
-                    {new Date(r.activation_date).toLocaleDateString()} · min {r.minimum_supported_build}
+                    {new Date(r.activation_date).toLocaleDateString('en-GB')} · min {r.minimum_supported_build}
                   </div>
                 </div>
                 <Badge variant={r.update_type === 'mandatory' ? 'destructive' : r.update_type === 'recommended' ? 'default' : 'secondary'} className="capitalize text-[10px]">
@@ -262,7 +262,7 @@ export default function AdminUpdatesPage() {
                 {r.force_update ? <ShieldAlert className="h-4 w-4 text-destructive" /> : <span className="text-muted-foreground">—</span>}
               </div>
               <div className="col-span-2 truncate text-xs text-muted-foreground">
-                {new Date(r.activation_date).toLocaleString()}
+                {new Date(r.activation_date).toLocaleString('en-GB')}
               </div>
               <div className="col-span-1">
                 <Switch checked={r.active} onCheckedChange={(v) => toggleActive(r, v)} />

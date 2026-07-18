@@ -78,10 +78,10 @@ export default function AdminExperimentsPage() {
         </div>
       </div>
 
-      <Card className="overflow-hidden border-white/5 bg-white/[0.02]">
+      <Card className="overflow-hidden border-border/50 bg-muted/30">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-white/5 bg-white/[0.02] text-xs uppercase tracking-wide text-muted-foreground">
+            <thead className="border-b border-border/50 bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 text-left font-medium">Experiment</th>
                 <th className="px-4 py-3 text-left font-medium">Status</th>
@@ -105,7 +105,7 @@ export default function AdminExperimentsPage() {
               ) : rows.map((r) => {
                 const rate = r.assigned_count > 0 ? (r.conversion_count / r.assigned_count) * 100 : null;
                 return (
-                  <tr key={r.id} onClick={() => setDetailId(r.id)} className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/[0.03] last:border-0">
+                  <tr key={r.id} onClick={() => setDetailId(r.id)} className="cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/40 last:border-0">
                     <td className="px-4 py-3" data-label="Experiment">
                       <div className="font-medium">{r.name}</div>
                       <div className="font-mono text-[11px] text-muted-foreground">{r.key}</div>
@@ -113,8 +113,8 @@ export default function AdminExperimentsPage() {
                     <td className="px-4 py-3" data-label="Status"><Badge variant="outline" className={cn('capitalize', STATUS_STYLES[r.status])}>{r.status}</Badge></td>
                     <td className="px-4 py-3 text-right tabular-nums" data-label="Traffic">{r.traffic_percentage}%</td>
                     <td className="px-4 py-3 text-right tabular-nums" data-label="Variants">{r.variant_count}</td>
-                    <td className="px-4 py-3 text-right tabular-nums" data-label="Assigned">{r.assigned_count.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-right tabular-nums" data-label="Exposures">{r.exposure_count.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Assigned">{r.assigned_count.toLocaleString('en-GB')}</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Exposures">{r.exposure_count.toLocaleString('en-GB')}</td>
                     <td className="px-4 py-3 text-right tabular-nums" data-label="Conv. rate">{rate == null ? '—' : `${rate.toFixed(1)}%`}</td>
                   </tr>
                 );
@@ -232,7 +232,7 @@ function ExperimentEditor({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-background text-foreground sm:max-w-2xl">
+      <SheetContent side="right" className="w-full overflow-y-auto border-border/50 bg-background text-foreground sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle className="text-left">{initial ? 'Edit experiment' : 'New experiment'}</SheetTitle>
         </SheetHeader>
@@ -259,11 +259,11 @@ function ExperimentEditor({
               </div>
               <div className="space-y-2">
                 {variants.map((v, i) => (
-                  <Card key={i} className="border-white/5 bg-white/[0.02] p-3">
+                  <Card key={i} className="border-border/50 bg-muted/30 p-3">
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-12">
-                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-3" placeholder="key" value={v.key} onChange={(e) => updateVariant(i, { key: e.target.value })} />
-                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-4" placeholder="name" value={v.name} onChange={(e) => updateVariant(i, { name: e.target.value })} />
-                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-2" type="number" placeholder="weight" value={v.weight} onChange={(e) => updateVariant(i, { weight: Number(e.target.value) })} />
+                      <Input className="h-9 border-border/50 bg-transparent sm:col-span-3" placeholder="key" value={v.key} onChange={(e) => updateVariant(i, { key: e.target.value })} />
+                      <Input className="h-9 border-border/50 bg-transparent sm:col-span-4" placeholder="name" value={v.name} onChange={(e) => updateVariant(i, { name: e.target.value })} />
+                      <Input className="h-9 border-border/50 bg-transparent sm:col-span-2" type="number" placeholder="weight" value={v.weight} onChange={(e) => updateVariant(i, { weight: Number(e.target.value) })} />
                       <label className="flex items-center gap-1.5 text-xs sm:col-span-2">
                         <input type="checkbox" checked={v.is_control} onChange={(e) => setVariants((arr) => arr.map((x, idx) => ({ ...x, is_control: idx === i ? e.target.checked : (e.target.checked ? false : x.is_control) })))} />
                         Control
@@ -272,7 +272,7 @@ function ExperimentEditor({
                     </div>
                     <Textarea
                       rows={2}
-                      className="mt-2 border-white/5 bg-transparent font-mono text-xs"
+                      className="mt-2 border-border/50 bg-transparent font-mono text-xs"
                       placeholder='Payload JSON, e.g. {"steps":3}'
                       value={v.payload}
                       onChange={(e) => updateVariant(i, { payload: e.target.value })}
@@ -283,7 +283,7 @@ function ExperimentEditor({
               <p className="mt-1.5 text-[11px] text-muted-foreground">Variants with existing assignments cannot be removed (X disabled).</p>
             </div>
 
-            <div className="sticky bottom-0 -mx-6 flex gap-2 border-t border-white/5 bg-background text-foreground px-6 py-3">
+            <div className="sticky bottom-0 -mx-6 flex gap-2 border-t border-border/50 bg-background text-foreground px-6 py-3">
               <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
               <Button onClick={save} disabled={busy} className="flex-1">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}</Button>
             </div>
@@ -330,7 +330,7 @@ function ExperimentDetail({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-background text-foreground sm:max-w-2xl">
+      <SheetContent side="right" className="w-full overflow-y-auto border-border/50 bg-background text-foreground sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle className="text-left">{exp?.name ?? 'Loading…'}</SheetTitle>
           <p className="text-left font-mono text-[11px] text-muted-foreground">{exp?.key}</p>
@@ -363,8 +363,8 @@ function ExperimentDetail({
               {canDelete && <Button size="sm" variant="destructive" disabled={busy} onClick={remove}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>}
             </div>
 
-            <Card className="overflow-hidden border-white/5 bg-white/[0.02]">
-              <div className="border-b border-white/5 px-4 py-2 text-xs uppercase tracking-wide text-muted-foreground">Variants &amp; results</div>
+            <Card className="overflow-hidden border-border/50 bg-muted/30">
+              <div className="border-b border-border/50 px-4 py-2 text-xs uppercase tracking-wide text-muted-foreground">Variants &amp; results</div>
               <table className="w-full text-sm">
                 <thead className="text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -379,7 +379,7 @@ function ExperimentDetail({
                 </thead>
                 <tbody>
                   {variants.map((v) => (
-                    <tr key={v.id} className="border-t border-white/5">
+                    <tr key={v.id} className="border-t border-border/50">
                       <td className="px-4 py-2" data-label="Variant">
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{v.name}</span>
@@ -401,7 +401,7 @@ function ExperimentDetail({
               </table>
             </Card>
 
-            <Card className="border-white/5 bg-white/[0.02] p-3 text-xs text-muted-foreground">
+            <Card className="border-border/50 bg-muted/30 p-3 text-xs text-muted-foreground">
               <div className="mb-1 font-semibold text-foreground">Integrate in code</div>
               <pre className="overflow-x-auto rounded-md bg-black/40 p-2 font-mono text-[11px] leading-relaxed">{`import { useExperiment, trackExperimentConversion } from '@/lib/experiments';
 

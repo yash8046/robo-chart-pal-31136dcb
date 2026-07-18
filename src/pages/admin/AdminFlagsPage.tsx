@@ -47,10 +47,10 @@ export default function AdminFlagsPage() {
         <Button onClick={() => setCreating(true)} size="sm"><Plus className="h-4 w-4" /> New flag</Button>
       </div>
 
-      <Card className="flex flex-col gap-3 border-white/5 bg-white/[0.02] p-3 sm:flex-row sm:items-center">
+      <Card className="flex flex-col gap-3 border-border/50 bg-muted/30 p-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search flags…" value={search} onChange={(e) => setSearch(e.target.value)} className="border-white/5 bg-transparent pl-9" />
+          <Input placeholder="Search flags…" value={search} onChange={(e) => setSearch(e.target.value)} className="border-border/50 bg-transparent pl-9" />
         </div>
         <div className="flex flex-wrap gap-1.5">
           {CATEGORIES.map((c) => (
@@ -59,7 +59,7 @@ export default function AdminFlagsPage() {
               onClick={() => setCategory(c)}
               className={cn(
                 'rounded-md px-2.5 py-1 text-xs capitalize transition-colors',
-                category === c ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-white/5',
+                category === c ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-muted/40',
               )}
             >{c}</button>
           ))}
@@ -68,11 +68,11 @@ export default function AdminFlagsPage() {
 
       <div className="grid gap-2">
         {list.length === 0 ? (
-          <Card className="border-dashed border-white/10 bg-white/[0.02] p-12 text-center text-sm text-muted-foreground">No flags match.</Card>
+          <Card className="border-dashed border-border bg-muted/30 p-12 text-center text-sm text-muted-foreground">No flags match.</Card>
         ) : list.map((f) => (
-          <Card key={f.key} className="group grid grid-cols-[auto,minmax(0,1fr),auto] items-start gap-3 border-white/5 bg-white/[0.02] p-3 transition-colors hover:bg-white/[0.04]">
+          <Card key={f.key} className="group grid grid-cols-[auto,minmax(0,1fr),auto] items-start gap-3 border-border/50 bg-muted/30 p-3 transition-colors hover:bg-muted/50">
             <div className={cn('mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md',
-              f.is_kill_switch ? 'bg-destructive/15 text-destructive' : f.enabled ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/5 text-muted-foreground')}>
+              f.is_kill_switch ? 'bg-destructive/15 text-destructive' : f.enabled ? 'bg-emerald-500/15 text-emerald-400' : 'bg-muted/40 text-muted-foreground')}>
               {f.is_kill_switch ? <AlertOctagon className="h-4 w-4" /> : <Flag className="h-4 w-4" />}
             </div>
             <div className="min-w-0 flex-1">
@@ -81,14 +81,14 @@ export default function AdminFlagsPage() {
                 <Badge variant="outline" className="h-5 px-1.5 text-[10px] capitalize">{f.category}</Badge>
                 {f.is_kill_switch && <Badge className="h-5 bg-destructive/20 px-1.5 text-[10px] text-destructive">Kill switch</Badge>}
                 {f.value !== null && f.value !== undefined && (
-                  <code className="max-w-full truncate rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-muted-foreground">value: {JSON.stringify(f.value)}</code>
+                  <code className="max-w-full truncate rounded bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">value: {JSON.stringify(f.value)}</code>
                 )}
               </div>
               <div className="mt-0.5 truncate text-xs text-muted-foreground">{f.description || f.key}</div>
               {f.rollout_percentage < 100 && (
                 <div className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">
                   <Zap className="h-3 w-3" /> Rollout {f.rollout_percentage}%
-                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/5">
+                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted/40">
                     <div className="h-full bg-primary" style={{ width: `${f.rollout_percentage}%` }} />
                   </div>
                 </div>

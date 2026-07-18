@@ -80,19 +80,19 @@ export default function AdminBroadcastsPage() {
         <p className="mt-1 text-sm text-muted-foreground">Send announcements to every user. Stored in-app and (optionally) pushed.</p>
       </div>
 
-      <Card className="border-white/5 bg-white/[0.02] p-4">
+      <Card className="border-border/50 bg-muted/30 p-4">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Send className="h-4 w-4" /> Composer</h2>
         <div className="space-y-3">
           <Input placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120}
-            className="border-white/5 bg-transparent" />
+            className="border-border/50 bg-transparent" />
           <Textarea placeholder="Message body…" value={body} onChange={(e) => setBody(e.target.value)} maxLength={500}
-            className="min-h-24 border-white/5 bg-transparent" />
+            className="min-h-24 border-border/50 bg-transparent" />
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-wrap gap-1.5">
               {CATEGORIES.map((c) => (
                 <button key={c} onClick={() => setCategory(c)}
                   className={cn('rounded-md px-2.5 py-1 text-xs capitalize',
-                    category === c ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-white/5')}>{c}</button>
+                    category === c ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-muted/40')}>{c}</button>
               ))}
             </div>
             <span className="ml-auto text-xs text-muted-foreground">Sends in-app bell + FCM push to opted-in users.</span>
@@ -104,8 +104,8 @@ export default function AdminBroadcastsPage() {
         </div>
       </Card>
 
-      <Card className="border-white/5 bg-white/[0.02]">
-        <div className="flex items-center justify-between border-b border-white/5 px-4 py-3">
+      <Card className="border-border/50 bg-muted/30">
+        <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
           <h2 className="flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4" /> Recent broadcasts</h2>
           <span className="text-xs text-muted-foreground">{list.length}</span>
         </div>
@@ -125,7 +125,7 @@ export default function AdminBroadcastsPage() {
                   <p className="mt-1 text-sm text-muted-foreground">{b.body}</p>
                 </div>
                 <div className="text-right text-xs text-muted-foreground shrink-0">
-                  <div>{new Date(b.created_at).toLocaleString()}</div>
+                  <div>{new Date(b.created_at).toLocaleString('en-GB')}</div>
                   <div className="mt-1 flex items-center justify-end gap-1"><Eye className="h-3 w-3" /> {b.read_count} reads</div>
                 </div>
               </div>

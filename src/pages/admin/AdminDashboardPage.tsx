@@ -120,7 +120,7 @@ export default function AdminDashboardPage() {
         </Section>
       </div>
 
-      <Card className="border-white/5 bg-gradient-to-br from-primary/10 via-transparent to-transparent p-5">
+      <Card className="border-border/50 bg-gradient-to-br from-primary/10 via-transparent to-transparent p-5">
         <div className="flex items-start gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/20"><Sparkles className="h-5 w-5 text-primary" /></div>
           <div className="flex-1">
@@ -133,7 +133,7 @@ export default function AdminDashboardPage() {
         </div>
       </Card>
 
-      <Card className="border-white/5 bg-white/[0.02] p-4 text-xs text-muted-foreground">
+      <Card className="border-border/50 bg-muted/30 p-4 text-xs text-muted-foreground">
         Detailed leaderboards (most active, top symbols, profit/loss makers) and recent trades have moved to{' '}
         <a href="#/admin/statistics" className="text-primary underline">Statistics</a>.
       </Card>
@@ -148,7 +148,7 @@ function Pager({ page, pageSize, total, onPageChange }: { page: number; pageSize
   const start = page * pageSize + 1;
   const end = Math.min(total, (page + 1) * pageSize);
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
       <span className="text-xs text-muted-foreground">{start}–{end} of {total}</span>
       <div className="flex flex-wrap items-center justify-end gap-1">
         <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
@@ -185,7 +185,7 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
   const arr = Array.isArray(children) ? children : [children];
   const hasItems = arr.filter(Boolean).length > 0;
   return (
-    <Card className="border-white/5 bg-white/[0.02] p-4">
+    <Card className="border-border/50 bg-muted/30 p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Icon className={cn('h-4 w-4', accent)} />
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
@@ -204,13 +204,13 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
 function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
   const toneClass = (t?: string) => t === 'pos' ? 'text-emerald-400' : t === 'neg' ? 'text-rose-400' : 'text-foreground';
   return (
-    <div className="flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-white/[0.03] sm:gap-3 sm:px-2">
+    <div className="flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40 sm:gap-3 sm:px-2">
       <div className={cn(
         'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold',
         rank === 1 ? 'bg-amber-500/20 text-amber-400'
         : rank === 2 ? 'bg-slate-400/20 text-slate-300'
         : rank === 3 ? 'bg-orange-700/20 text-orange-400'
-        : 'bg-white/5 text-muted-foreground',
+        : 'bg-muted/40 text-muted-foreground',
       )}>{rank}</div>
       <div className="min-w-0 flex-1 overflow-hidden">
         <div className="truncate text-sm font-medium">{name}</div>
@@ -226,7 +226,7 @@ function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
 
 function Kpi({ icon: Icon, label, value, delta, accent }: any) {
   return (
-    <Card className={cn('relative overflow-hidden border-white/5 bg-white/[0.02] p-4')}>
+    <Card className={cn('relative overflow-hidden border-border/50 bg-muted/30 p-4')}>
       <div className={cn('pointer-events-none absolute inset-0 bg-gradient-to-br', accent)} />
       <div className="relative space-y-2">
         <div className="flex items-center justify-between">
@@ -242,7 +242,7 @@ function Kpi({ icon: Icon, label, value, delta, accent }: any) {
 
 function Section({ title, icon: Icon, children }: any) {
   return (
-    <Card className="border-white/5 bg-white/[0.02] p-4">
+    <Card className="border-border/50 bg-muted/30 p-4">
       <div className="mb-3 flex items-center gap-2">
         <Icon className="h-4 w-4 text-muted-foreground" />
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
@@ -254,7 +254,7 @@ function Section({ title, icon: Icon, children }: any) {
 
 function Row({ label, value, danger }: { label: string; value: any; danger?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-white/5 py-1.5 text-sm last:border-0">
+    <div className="flex items-center justify-between gap-3 border-b border-border/50 py-1.5 text-sm last:border-0">
       <span className="min-w-0 flex-1 truncate text-muted-foreground">{label}</span>
       <span className={cn('shrink-0 truncate text-right font-medium tabular-nums max-w-[55%]', danger && 'text-destructive')}>{value ?? '—'}</span>
     </div>
