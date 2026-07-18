@@ -190,7 +190,9 @@ Deno.serve(async (req) => {
           all_users: true,
           title,
           body: bodyText,
-          category: "market_insight",
+          // P0 fix: use the specific category so per-feature opt-out works
+          // (was "market_insight" — bucketed with unrelated insights).
+          category: task.type === "gainers" ? "top_gainers" : "top_losers",
           phase: `top_${task.type}_${task.region.toLowerCase()}`,
           data: {
             type: `top_${task.type}`,
