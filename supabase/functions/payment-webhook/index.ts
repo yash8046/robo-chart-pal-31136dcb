@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { corsHeaders, jsonResponse, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
+import { notifyPaymentEvent, type PaymentEvent } from "../_shared/notify-payment.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -69,6 +70,23 @@ async function handleSubscriptionLifecycle(
       productType: "subs",
       source: "webhook",
     });
+    // P0: notify on successful subscription lifecycle events.
+    if (result?.success) {
+      const evt: PaymentEvent =
+        args.notificationType === 1 ? "premium_restored" :   // RECOVERED
+        args.notificationType === 2 ? "subscription_renewed" : // RENEWED
+        args.notificationType === 4 ? "subscription_activated" : // PURCHASED
+        "subscription_activated"; // RESTARTED (7)
+      await notifyPaymentEvent({
+        userId: args.userId,
+        event: evt,
+        planLabel: args.productId,
+        creditsAdded: (result as any)?.credits_added ?? null,
+        purchaseToken: args.purchaseToken,
+        orderId: args.orderId,
+        provider: "google_play",
+      });
+    }
     return { handled: true, label, result };
   }
 
@@ -91,6 +109,15 @@ async function handleSubscriptionLifecycle(
       admin.from("purchases").update({ status: "revoked", updated_at: now }).eq("purchase_token", args.purchaseToken),
       admin.from("google_play_purchases").update({ purchase_state: "revoked", updated_at: now }).eq("purchase_token", args.purchaseToken),
     ]);
+    // P0: 12=REVOKED (refund/chargeback treated as payment_failed to convey urgency), 13=EXPIRED.
+    await notifyPaymentEvent({
+      userId: args.userId,
+      event: args.notificationType === 12 ? "payment_failed" : "subscription_expired",
+      planLabel: args.productId,
+      purchaseToken: args.purchaseToken,
+      orderId: args.orderId,
+      provider: "google_play",
+    });
     return { handled: true, label, terminated: true };
   }
 
@@ -101,6 +128,14 @@ async function handleSubscriptionLifecycle(
       status: "cancelled",
       updated_at: now,
     }).eq("user_id", args.userId);
+    await notifyPaymentEvent({
+      userId: args.userId,
+      event: "subscription_cancelled",
+      planLabel: args.productId,
+      purchaseToken: args.purchaseToken,
+      orderId: args.orderId,
+      provider: "google_play",
+    });
     return { handled: true, label, softCancelled: true };
   }
 
@@ -108,6 +143,14 @@ async function handleSubscriptionLifecycle(
     const now = new Date().toISOString();
     const status = args.notificationType === 6 ? "grace" : args.notificationType === 10 ? "paused" : "on_hold";
     await admin.from("user_entitlements").update({ status, updated_at: now }).eq("user_id", args.userId);
+    await notifyPaymentEvent({
+      userId: args.userId,
+      event: "subscription_on_hold",
+      planLabel: args.productId,
+      purchaseToken: args.purchaseToken,
+      orderId: args.orderId,
+      provider: "google_play",
+    });
     return { handled: true, label, status };
   }
 
