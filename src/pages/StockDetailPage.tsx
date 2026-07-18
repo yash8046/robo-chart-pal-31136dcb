@@ -1186,6 +1186,9 @@ export default function StockDetailPage() {
           </div>
         )}
 
+        {/* Native ad ~30% into Overview content (after sector/industry, before fundamentals) */}
+        <div className="px-4 pb-4"><NativeAdSlot placement="stock_overview" /></div>
+
         {/* Company Fundamentals */}
         {fundItems.length > 0 && (
           <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
