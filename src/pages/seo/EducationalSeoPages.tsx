@@ -5,13 +5,11 @@ import { Navigate, useParams, Link } from "react-router-dom";
 import { SeoLayout } from "./SeoLayout";
 import { SeoHead } from "./SeoHead";
 import { FaqBlock, InternalLinkGrid, SeoSection } from "./seoPrimitives";
-import { INDICATORS, STRATEGIES, US_STOCK_UNIVERSE_SAMPLE } from "@/lib/seo/assetCatalog";
+import { INDICATORS, STRATEGIES, topUsStocks } from "@/lib/seo/assetCatalog";
 import { articleSchema, breadcrumbSchema, faqSchema, organizationSchema, type FaqItem } from "@/lib/seo/schema";
 import { canonicalUrl } from "@/lib/seo/seoConfig";
 
-// Not importing US_STOCK_UNIVERSE directly to keep bundle small — re-export
-// a slim sample from assetCatalog instead. If missing, fall back to []
-const stockSample = (US_STOCK_UNIVERSE_SAMPLE ?? []) as { symbol: string; name: string }[];
+const stockSample = topUsStocks(6);
 
 export function IndicatorSeoPage() {
   const { slug = "" } = useParams();
