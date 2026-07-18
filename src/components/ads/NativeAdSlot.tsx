@@ -5,7 +5,7 @@ import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 
-// Native Android chooses TEST in debug APKs via BuildConfig.DEBUG and PROD in release APKs.
+// Native Android chooses TEST when the installed app is debuggable and PROD in release APKs.
 // Vite builds Capacitor assets in production mode even for debug APKs, so do not rely on import.meta.env.DEV here.
 const PRODUCTION_NATIVE_AD_UNIT_ID = 'ca-app-pub-8367984144739081/6950227741';
 const TEST_NATIVE_AD_UNIT_ID = 'ca-app-pub-3940256099942544/2247696110';

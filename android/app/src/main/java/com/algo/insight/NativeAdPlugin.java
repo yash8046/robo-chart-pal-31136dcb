@@ -1,6 +1,7 @@
 package com.algo.insight;
 
 import android.app.Activity;
+import android.content.pm.ApplicationInfo;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -47,7 +48,7 @@ public class NativeAdPlugin extends Plugin {
         String adUnitId = resolveAdUnitId(call.getString("adUnitId"), call.getString("testAdUnitId"));
         String placement = call.getString("placement", "default");
         if (adUnitId == null) { call.reject("adUnitId required"); return; }
-        Log.d(TAG, "preloadNative placement=" + placement + " debug=" + BuildConfig.DEBUG + " unit=" + adUnitId);
+        Log.d(TAG, "preloadNative placement=" + placement + " debug=" + isDebuggableApp() + " unit=" + adUnitId);
         manager.preload(adUnitId, placement);
         call.resolve();
     }
@@ -57,7 +58,7 @@ public class NativeAdPlugin extends Plugin {
         String adUnitId = resolveAdUnitId(call.getString("adUnitId"), call.getString("testAdUnitId"));
         String placement = call.getString("placement", "default");
         if (adUnitId == null) { call.reject("adUnitId required"); return; }
-        Log.d(TAG, "loadNative placement=" + placement + " debug=" + BuildConfig.DEBUG + " unit=" + adUnitId);
+        Log.d(TAG, "loadNative placement=" + placement + " debug=" + isDebuggableApp() + " unit=" + adUnitId);
         manager.loadOrConsume(adUnitId, placement, new NativeAdManager.LoadCallback() {
             @Override public void onLoaded(String token) {
                 JSObject ret = new JSObject();
@@ -78,10 +79,18 @@ public class NativeAdPlugin extends Plugin {
     }
 
     private String resolveAdUnitId(String productionAdUnitId, String testAdUnitId) {
-        if (BuildConfig.DEBUG && testAdUnitId != null && !testAdUnitId.trim().isEmpty()) {
+        if (isDebuggableApp() && testAdUnitId != null && !testAdUnitId.trim().isEmpty()) {
             return testAdUnitId;
         }
         return productionAdUnitId;
+    }
+
+    private boolean isDebuggableApp() {
+        try {
+            return (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     @PluginMethod
