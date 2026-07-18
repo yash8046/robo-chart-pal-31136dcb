@@ -322,7 +322,7 @@ export default function AdminStatisticsPage() {
       </section>
 
       {/* ───── Recent trades ───── */}
-      <Card className="overflow-hidden border-white/5 bg-white/[0.02] p-4">
+      <Card className="overflow-hidden border-border/50 bg-muted/30 p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Clock className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold tracking-tight">Recent Trades</h3>
@@ -341,7 +341,7 @@ export default function AdminStatisticsPage() {
               <div
                 key={t.id}
                 className={cn(
-                  'relative rounded-2xl border border-white/5 bg-[hsl(var(--card))]/60 p-3.5 pl-4 overflow-hidden',
+                  'relative rounded-2xl border border-border/50 bg-[hsl(var(--card))]/60 p-3.5 pl-4 overflow-hidden',
                 )}
               >
                 <span className={cn('absolute left-0 top-0 bottom-0 w-1', isLong ? 'bg-emerald-500' : 'bg-rose-500')} />
@@ -371,7 +371,7 @@ export default function AdminStatisticsPage() {
                   pnl !== null && pnl < 0 && 'text-rose-400',
                 )}>{pnl === null ? '—' : `${pnl >= 0 ? '+' : ''}₹${fmtInt(pnl)}`}</div>
                 {/* Bottom: entry + when */}
-                <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-2 text-[11px]">
+                <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-2 text-[11px]">
                   <span className="text-muted-foreground">Entry <span className="text-foreground/80 font-medium tabular-nums">{t.currency === 'INR' ? '₹' : ''}{Number(t.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></span>
                   <span className="text-muted-foreground tabular-nums">{timeAgo(t.created_at)}</span>
                 </div>
@@ -384,7 +384,7 @@ export default function AdminStatisticsPage() {
         <div className="hidden md:block -mx-4 overflow-x-auto px-4">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="text-xs uppercase tracking-wide text-muted-foreground">
-              <tr className="border-b border-white/5">
+              <tr className="border-b border-border/50">
                 <th className="px-2 py-2 text-left font-medium">User</th>
                 <th className="px-2 py-2 text-left font-medium">Symbol</th>
                 <th className="px-2 py-2 text-left font-medium">Side</th>
@@ -401,7 +401,7 @@ export default function AdminStatisticsPage() {
                 // Realized P&L only applies to closing (sell) trades. Buys open a position → always show "—".
                 const pnl = t.side === 'buy' || t.realized_pnl == null ? null : Number(t.realized_pnl);
                 return (
-                  <tr key={t.id} className="border-b border-white/5 last:border-0">
+                  <tr key={t.id} className="border-b border-border/50 last:border-0">
                     <td className="px-2 py-2">
                       <div className="truncate font-medium">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
                       <div className="truncate text-xs text-muted-foreground">{t.email}</div>
@@ -448,7 +448,7 @@ function Pager({ page, pageSize, total, onPageChange }: { page: number; pageSize
   const start = page * pageSize + 1;
   const end = Math.min(total, (page + 1) * pageSize);
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
       <span className="text-xs text-muted-foreground">{start}–{end} of {total}</span>
       <div className="flex items-center gap-1">
         <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
@@ -480,7 +480,7 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
   const arr = Array.isArray(children) ? children : [children];
   const hasItems = arr.filter(Boolean).length > 0;
   return (
-    <Card className="overflow-hidden border-white/5 bg-white/[0.02] p-4">
+    <Card className="overflow-hidden border-border/50 bg-muted/30 p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Icon className={cn('h-4 w-4', accent)} />
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
@@ -499,13 +499,13 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
 function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
   const toneClass = (t?: string) => t === 'pos' ? 'text-emerald-400' : t === 'neg' ? 'text-rose-400' : 'text-foreground';
   return (
-    <div className="flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-white/[0.03]">
+    <div className="flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40">
       <div className={cn(
         'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold',
         rank === 1 ? 'bg-amber-500/20 text-amber-400'
         : rank === 2 ? 'bg-slate-400/20 text-slate-300'
         : rank === 3 ? 'bg-orange-700/20 text-orange-400'
-        : 'bg-white/5 text-muted-foreground',
+        : 'bg-muted/40 text-muted-foreground',
       )}>{rank}</div>
       <div className="min-w-0 flex-1 overflow-hidden">
         <div className="truncate text-sm font-medium">{name}</div>

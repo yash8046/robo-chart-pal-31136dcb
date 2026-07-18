@@ -173,7 +173,7 @@ export default function AdminHealthPage() {
             </span>
           </div>
           <Badge variant="outline" className="text-xs">
-            {(activeUsers?.total ?? 0).toLocaleString()} total
+            {(activeUsers?.total ?? 0).toLocaleString('en-GB')} total
           </Badge>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -193,12 +193,12 @@ export default function AdminHealthPage() {
           title="Database"
           value={dbHealthy ? 'Operational' : 'Degraded'}
           healthy={dbHealthy}
-          sub={`${tokenCount.toLocaleString()} push tokens registered`}
+          sub={`${tokenCount.toLocaleString('en-GB')} push tokens registered`}
         />
         <StatusCard
           icon={Zap}
           title="Edge Functions (Cron)"
-          value={`${cronTotals.total.toLocaleString()} runs`}
+          value={`${cronTotals.total.toLocaleString('en-GB')} runs`}
           healthy={cronTotals.errors === 0}
           sub={`${cronTotals.filled} orders filled · ${cronTotals.errors} errors`}
         />
@@ -207,7 +207,7 @@ export default function AdminHealthPage() {
           title="AI Gateway"
           value={aiTotals.total === 0 ? 'Idle' : `${edgeErrorRate.toFixed(1)}% errors`}
           healthy={edgeHealthy}
-          sub={`${aiTotals.total.toLocaleString()} calls · ${aiTotals.tokens.toLocaleString()} tokens`}
+          sub={`${aiTotals.total.toLocaleString('en-GB')} calls · ${aiTotals.tokens.toLocaleString('en-GB')} tokens`}
         />
 
         <StatusCard
@@ -282,7 +282,7 @@ export default function AdminHealthPage() {
                   {ok ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <AlertCircle className="h-4 w-4 text-amber-500" />}
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-foreground">{new Date(r.started_at).toLocaleString()}</span>
+                      <span className="font-medium text-foreground">{new Date(r.started_at).toLocaleString('en-GB')}</span>
                       <Badge variant="outline" className="h-4 px-1.5 text-[10px]">{r.source}</Badge>
                       <Badge variant="outline" className={cn('h-4 px-1.5 text-[10px]', ok ? 'text-emerald-500' : 'text-amber-500')}>{r.status}</Badge>
                     </div>
@@ -325,7 +325,7 @@ function ActiveStat({ label, value, tone }: { label: string; value: number; tone
     <div className="rounded-md border border-border bg-muted/20 p-3">
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className={cn('mt-1 text-2xl font-semibold tabular-nums', toneClass)}>
-        {value.toLocaleString()}
+        {value.toLocaleString('en-GB')}
       </div>
     </div>
   );

@@ -61,7 +61,7 @@ function formatExpiry(iso: string | null | undefined): { label: string; tone: 'o
   if (days < 0) return { label: `Expired ${Math.abs(days)}d ago`, tone: 'expired' };
   if (days === 0) return { label: 'Expires today', tone: 'soon' };
   if (days <= 7) return { label: `${days}d left`, tone: 'soon' };
-  return { label: new Date(iso).toLocaleDateString(), tone: 'ok' };
+  return { label: new Date(iso).toLocaleDateString('en-GB'), tone: 'ok' };
 }
 
 const PAGE_SIZE = 25;
@@ -69,9 +69,9 @@ const PAGE_SIZE = 25;
 const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader' | 'pro'; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'paid', label: 'All Subscribers' },
-  { key: 'starter_plus', label: 'Basic ₹99' },
-  { key: 'trader', label: 'Pro ₹299' },
-  { key: 'pro', label: 'Elite ₹499' },
+  { key: 'starter_plus', label: 'Basic' },
+  { key: 'trader', label: 'Pro' },
+  { key: 'pro', label: 'Elite' },
   { key: 'starter', label: 'Free' },
 ];
 
@@ -164,8 +164,8 @@ export default function AdminUsersPage() {
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">User Management</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {total.toLocaleString()} total
-            {planFilter !== 'all' && ` · showing ${filteredUsers.length.toLocaleString()}`}
+            {total.toLocaleString('en-GB')} total
+            {planFilter !== 'all' && ` · showing ${filteredUsers.length.toLocaleString('en-GB')}`}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -190,14 +190,14 @@ export default function AdminUsersPage() {
 
 
 
-      <Card className="border-white/5 bg-white/[0.02] p-3 space-y-3">
+      <Card className="border-border/50 bg-muted/30 p-3 space-y-3">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search by email or name…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="border-white/5 bg-transparent pl-9"
+            className="border-border/50 bg-transparent pl-9"
           />
         </div>
           <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
@@ -218,7 +218,7 @@ export default function AdminUsersPage() {
                 {f.label}
                 <span className={cn(
                   'ml-1.5 rounded-full px-1.5 py-0 text-[10px] tabular-nums',
-                  active ? 'bg-primary/20 text-primary' : 'bg-white/5 text-muted-foreground',
+                  active ? 'bg-primary/20 text-primary' : 'bg-muted/40 text-muted-foreground',
                 )}>{count}</span>
               </Button>
             );
@@ -226,7 +226,7 @@ export default function AdminUsersPage() {
         </div>
       </Card>
 
-      <Card className="overflow-hidden border-white/5 bg-white/[0.02]">
+      <Card className="overflow-hidden border-border/50 bg-muted/30">
         {/* Mobile: premium card stack */}
         <div className="block md:hidden p-3 space-y-3">
           {loading && pagedUsers.length === 0 ? (
@@ -239,7 +239,7 @@ export default function AdminUsersPage() {
               <button
                 key={u.id}
                 onClick={() => setSelected(u)}
-                className="w-full text-left rounded-2xl border border-white/5 bg-[hsl(var(--card))]/60 p-3.5 active:scale-[0.99] transition-transform"
+                className="w-full text-left rounded-2xl border border-border/50 bg-[hsl(var(--card))]/60 p-3.5 active:scale-[0.99] transition-transform"
               >
                 {/* Header row */}
                 <div className="flex items-center gap-3">
@@ -253,7 +253,7 @@ export default function AdminUsersPage() {
                     </div>
                     <div className="truncate text-[12px] text-muted-foreground/80">{u.email}</div>
                   </div>
-                  <Badge variant="outline" className="shrink-0 capitalize text-[10px] px-2 py-0.5 border-white/10">{planLabel(u.plan)}</Badge>
+                  <Badge variant="outline" className="shrink-0 capitalize text-[10px] px-2 py-0.5 border-border">{planLabel(u.plan)}</Badge>
                 </div>
 
                 {/* Stats grid */}
@@ -265,7 +265,7 @@ export default function AdminUsersPage() {
                 </div>
 
                 {/* Status row */}
-                <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2.5">
+                <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5">
                   <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Status</span>
                   <div className="flex items-center gap-2">
                     {exp && <span className={cn('text-[10px] tabular-nums', exp.tone === 'expired' && 'text-destructive', exp.tone === 'soon' && 'text-amber-400', exp.tone === 'ok' && 'text-muted-foreground')}>{exp.label}</span>}
@@ -284,7 +284,7 @@ export default function AdminUsersPage() {
         {/* Desktop: table */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-white/5 bg-white/[0.02] text-xs uppercase tracking-wide text-muted-foreground">
+            <thead className="border-b border-border/50 bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 text-left font-medium">User</th>
                 <th className="px-4 py-3 text-left font-medium">Plan</th>
@@ -306,7 +306,7 @@ export default function AdminUsersPage() {
                 <tr
                   key={u.id}
                   onClick={() => setSelected(u)}
-                  className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/[0.03] last:border-0"
+                  className="cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/40 last:border-0"
                 >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -352,7 +352,7 @@ export default function AdminUsersPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {new Date(u.created_at).toLocaleDateString()}
+                    {new Date(u.created_at).toLocaleDateString('en-GB')}
                   </td>
                 </tr>
               ))}
@@ -360,7 +360,7 @@ export default function AdminUsersPage() {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 px-4 py-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 px-4 py-3 text-xs text-muted-foreground">
           <span>Page {page + 1} of {totalPages}</span>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={page === 0 || loading} onClick={() => setPage((p) => Math.max(0, p - 1))}>
@@ -614,7 +614,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-background text-foreground sm:max-w-lg">
+      <SheetContent side="right" className="w-full overflow-y-auto border-border/50 bg-background text-foreground sm:max-w-lg">
         <SheetHeader>
           <SheetTitle className="text-left">{user.full_name || user.email}</SheetTitle>
           <p className="text-left text-xs text-muted-foreground">{user.email} · {user.id.slice(0, 8)}…</p>
@@ -671,7 +671,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               />
               <Stat
                 label="XP"
-                value={detail?.gamification?.xp != null ? Number(detail.gamification.xp).toLocaleString() : '—'}
+                value={detail?.gamification?.xp != null ? Number(detail.gamification.xp).toLocaleString('en-GB') : '—'}
               />
               <Stat
                 label="Achievements"
@@ -695,12 +695,12 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             {Array.isArray(detail?.gamification?.achievement_ids) && detail.gamification.achievement_ids.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1">
                 {detail.gamification.achievement_ids.slice(0, 12).map((id: string) => (
-                  <Badge key={id} variant="outline" className="border-white/10 text-[10px] capitalize text-muted-foreground">
+                  <Badge key={id} variant="outline" className="border-border text-[10px] capitalize text-muted-foreground">
                     {id.replace(/_/g, ' ')}
                   </Badge>
                 ))}
                 {detail.gamification.achievement_ids.length > 12 && (
-                  <Badge variant="outline" className="border-white/10 text-[10px] text-muted-foreground">
+                  <Badge variant="outline" className="border-border text-[10px] text-muted-foreground">
                     +{detail.gamification.achievement_ids.length - 12} more
                   </Badge>
                 )}
@@ -712,7 +712,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           <AchievementProfitAdminSection userId={user.id} />
 
           {/* Recent Trades & Orders */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
               <TrendingUp className="h-4 w-4" /> Recent Activity
             </div>
@@ -724,7 +724,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 {(!Array.isArray(detail.recent_trades) || detail.recent_trades.length === 0) ? (
                   <p className="text-xs text-muted-foreground">No trades yet.</p>
                 ) : (
-                  <div className="max-h-64 overflow-y-auto rounded-md border border-white/5">
+                  <div className="max-h-64 overflow-y-auto rounded-md border border-border/50">
                     <table className="w-full text-[11px]">
                       <thead className="sticky top-0 bg-background/95 text-muted-foreground">
                         <tr>
@@ -738,13 +738,13 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                       </thead>
                       <tbody>
                         {(detail.recent_trades as any[]).map((t) => (
-                          <tr key={t.id} className="border-t border-white/5">
+                          <tr key={t.id} className="border-t border-border/50">
                             <td className="px-2 py-1 font-mono">{t.symbol}{t.mode === 'sip' ? <span className="ml-1 text-[9px] text-primary">SIP</span> : null}</td>
                             <td className={`px-2 py-1 uppercase ${t.side === 'buy' ? 'text-gain' : 'text-loss'}`}>{t.side}</td>
                             <td className="px-2 py-1 text-right tabular-nums">{Number(t.quantity).toLocaleString('en-IN', { maximumFractionDigits: 4 })}</td>
                             <td className="px-2 py-1 text-right tabular-nums">{t.currency === 'USD' ? '$' : '₹'}{Number(t.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
                             <td className={`px-2 py-1 text-right tabular-nums ${t.pnl > 0 ? 'text-gain' : t.pnl < 0 ? 'text-loss' : 'text-muted-foreground'}`}>{t.pnl != null ? `₹${Number(t.pnl).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}</td>
-                            <td className="px-2 py-1 text-right text-muted-foreground">{new Date(t.created_at).toLocaleDateString()} {new Date(t.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+                            <td className="px-2 py-1 text-right text-muted-foreground">{new Date(t.created_at).toLocaleDateString('en-GB')} {new Date(t.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -754,7 +754,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 {Array.isArray(detail.recent_orders) && detail.recent_orders.length > 0 && (
                   <>
                     <div className="mb-1.5 mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">Recent Limit Orders</div>
-                    <div className="max-h-48 overflow-y-auto rounded-md border border-white/5">
+                    <div className="max-h-48 overflow-y-auto rounded-md border border-border/50">
                       <table className="w-full text-[11px]">
                         <thead className="sticky top-0 bg-background/95 text-muted-foreground">
                           <tr>
@@ -768,13 +768,13 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                         </thead>
                         <tbody>
                           {(detail.recent_orders as any[]).map((o) => (
-                            <tr key={o.id} className="border-t border-white/5">
+                            <tr key={o.id} className="border-t border-border/50">
                               <td className="px-2 py-1 font-mono">{o.symbol}</td>
                               <td className={`px-2 py-1 uppercase ${o.side === 'buy' ? 'text-gain' : 'text-loss'}`}>{o.side}</td>
                               <td className="px-2 py-1 text-right tabular-nums">{Number(o.quantity).toLocaleString('en-IN', { maximumFractionDigits: 4 })}</td>
                               <td className="px-2 py-1 text-right tabular-nums">₹{Number(o.limit_price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
                               <td className="px-2 py-1 capitalize text-muted-foreground">{o.status}</td>
-                              <td className="px-2 py-1 text-right text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
+                              <td className="px-2 py-1 text-right text-muted-foreground">{new Date(o.created_at).toLocaleDateString('en-GB')}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -788,7 +788,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
 
 
           {/* Profile · Region · Market Interests */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
               <UserIcon className="h-4 w-4" /> Profile, Region & Market Interests
             </div>
@@ -822,11 +822,11 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                   <Stat
                     label="Onboarded"
                     value={detail.profile.onboarding_completed ? 'Yes' : 'No'}
-                    hint={detail.profile.onboarding_completed_at ? new Date(detail.profile.onboarding_completed_at).toLocaleDateString() : undefined}
+                    hint={detail.profile.onboarding_completed_at ? new Date(detail.profile.onboarding_completed_at).toLocaleDateString('en-GB') : undefined}
                   />
                   <Stat
                     label="Region Chosen"
-                    value={detail.profile.region_chosen_at ? new Date(detail.profile.region_chosen_at).toLocaleDateString() : '—'}
+                    value={detail.profile.region_chosen_at ? new Date(detail.profile.region_chosen_at).toLocaleDateString('en-GB') : '—'}
                   />
                 </div>
                 <div className="mt-3">
@@ -869,7 +869,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold">{auto ? 'Auto-banned' : 'Banned'}</span>
                       <Badge className="bg-destructive/20 text-destructive text-[10px] px-1.5 py-0">{sourceLabel[source] || source}</Badge>
-                      {expiresAt && <span className="text-[11px] opacity-80">expires {expiresAt.toLocaleString()}</span>}
+                      {expiresAt && <span className="text-[11px] opacity-80">expires {expiresAt.toLocaleString('en-GB')}</span>}
                     </div>
                     <div className="mt-1">{accountStatus.ban_reason || 'No reason provided'}</div>
                     {Object.keys(signals).length > 0 && (
@@ -886,13 +886,13 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           })()}
 
           {/* Credits */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><CreditCard className="h-4 w-4" /> Credits</div>
             <div className="grid grid-cols-2 gap-2">
               {(['daily', 'monthly', 'bonus', 'purchased'] as const).map((k) => (
                 <label key={k} className="block text-xs">
                   <span className="capitalize text-muted-foreground">{k}</span>
-                  <Input type="number" inputMode="numeric" value={Number.isFinite(credits[k]) ? credits[k] : 0} onChange={(e) => { const v = e.target.value; setCredits({ ...credits, [k]: v === '' ? 0 : Math.max(0, parseInt(v, 10) || 0) }); }} onFocus={(e) => e.currentTarget.select()} className="mt-1 h-9 border-white/5 bg-transparent" />
+                  <Input type="number" inputMode="numeric" value={Number.isFinite(credits[k]) ? credits[k] : 0} onChange={(e) => { const v = e.target.value; setCredits({ ...credits, [k]: v === '' ? 0 : Math.max(0, parseInt(v, 10) || 0) }); }} onFocus={(e) => e.currentTarget.select()} className="mt-1 h-9 border-border/50 bg-transparent" />
                 </label>
               ))}
             </div>
@@ -902,10 +902,10 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           </Card>
 
           {/* Plan */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold"><Crown className="h-4 w-4" /> Subscription Plan</div>
-              <Badge variant="outline" className="capitalize border-white/10 text-[10px]">
+              <Badge variant="outline" className="capitalize border-border text-[10px]">
                 {planLabel(detail?.subscription?.plan ?? user.plan)}
               </Badge>
             </div>
@@ -917,7 +917,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               if (!isPaid) return null;
               const e = formatExpiry(exp);
               return (
-                <div className="mb-2 rounded-md border border-white/5 bg-white/[0.02] p-2 text-[11px]">
+                <div className="mb-2 rounded-md border border-border/50 bg-muted/30 p-2 text-[11px]">
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">Expires</span>
                     <span className={cn(
@@ -925,13 +925,13 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                       e?.tone === 'expired' && 'text-destructive',
                       e?.tone === 'soon' && 'text-amber-400',
                     )}>
-                      {exp ? `${new Date(exp).toLocaleString()} · ${e?.label ?? ''}` : 'No expiry set'}
+                      {exp ? `${new Date(exp).toLocaleString('en-GB')} · ${e?.label ?? ''}` : 'No expiry set'}
                     </span>
                   </div>
                   {start && (
                     <div className="mt-1 flex items-center justify-between">
                       <span className="text-muted-foreground">Started</span>
-                      <span className="tabular-nums text-muted-foreground">{new Date(start).toLocaleDateString()}</span>
+                      <span className="tabular-nums text-muted-foreground">{new Date(start).toLocaleDateString('en-GB')}</span>
                     </div>
                   )}
                 </div>
@@ -947,7 +947,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 max={planDuration.unit === 'months' ? 120 : 3650}
                 value={planDuration.amount}
                 onChange={(e) => setPlanDuration((d) => ({ ...d, amount: Math.max(1, parseInt(e.target.value, 10) || 1) }))}
-                className="h-9 border-white/5 bg-transparent"
+                className="h-9 border-border/50 bg-transparent"
                 aria-label="Duration (ignored for Starter)"
               />
               <div className="flex gap-1">
@@ -968,9 +968,9 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             <div className="grid grid-cols-2 gap-2">
               {[
                 { key: 'starter', label: 'Free', variant: 'outline' as const },
-                { key: 'starter_plus', label: 'Basic (₹99)', variant: 'outline' as const },
-                { key: 'trader', label: 'Pro (₹299)', variant: 'outline' as const },
-                { key: 'pro', label: 'Elite (₹499)', variant: 'default' as const },
+                { key: 'starter_plus', label: 'Basic', variant: 'outline' as const },
+                { key: 'trader', label: 'Pro', variant: 'outline' as const },
+                { key: 'pro', label: 'Elite', variant: 'default' as const },
               ].map((p) => {
                 const current = normalizePlan(detail?.subscription?.plan ?? user.plan) === p.key;
                 return (
@@ -989,7 +989,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           </Card>
 
           {/* Bonus Cash */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
               <CreditCard className="h-4 w-4" /> Add Bonus Cash
             </div>
@@ -1002,13 +1002,13 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               value={bonusCash.amount}
               onChange={(e) => setBonusCash((b) => ({ ...b, amount: parseInt(e.target.value, 10) || 0 }))}
               placeholder="Amount in ₹ (e.g. 100000 for 1 lakh)"
-              className="mb-2 h-9 border-white/5 bg-transparent"
+              className="mb-2 h-9 border-border/50 bg-transparent"
             />
             <Input
               value={bonusCash.note}
               onChange={(e) => setBonusCash((b) => ({ ...b, note: e.target.value }))}
               placeholder="Note (optional, e.g. '10L loss compensation')"
-              className="mb-2 h-9 border-white/5 bg-transparent"
+              className="mb-2 h-9 border-border/50 bg-transparent"
             />
             <Button
               size="sm"
@@ -1042,7 +1042,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
 
           {/* Roles (super admin only) */}
           {isSuperAdmin && (
-            <Card className="border-white/5 bg-white/[0.02] p-3">
+            <Card className="border-border/50 bg-muted/30 p-3">
               <div className="mb-2 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold"><ShieldPlus className="h-4 w-4" /> Admin Roles</div>
                 {userRoles && userRoles.length > 0 && (
@@ -1060,7 +1060,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                     const has = userRoles.includes(r.key);
                     const isBusy = roleBusy === r.key;
                     return (
-                      <div key={r.key} className="flex items-center gap-2 rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-2">
+                      <div key={r.key} className="flex items-center gap-2 rounded-md border border-border/50 bg-muted/30 px-2.5 py-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 text-xs font-medium">
                             {r.label}
@@ -1085,7 +1085,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             </Card>
           )}
 
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Ban className="h-4 w-4" /> Account Status</div>
             {accountStatus.is_banned ? (
               <Button size="sm" variant="outline" disabled={busy} className="w-full" onClick={handleUnban}>
@@ -1093,14 +1093,14 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               </Button>
             ) : (
               <>
-                <Input placeholder="Reason (optional)" value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mb-2 h-9 border-white/5 bg-transparent" />
+                <Input placeholder="Reason (optional)" value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mb-2 h-9 border-border/50 bg-transparent" />
                 <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={handleBan}><ShieldOff className="h-4 w-4" /> Ban user</Button>
               </>
             )}
           </Card>
 
           {/* Password Reset */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
               <KeyRound className="h-4 w-4" /> Password Reset
             </div>
@@ -1127,7 +1127,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                   <span className="ml-2">Send reset email to {user.email}</span>
                 </Button>
                 {pwLink && (
-                  <div className="mt-2 rounded-md border border-white/10 bg-white/[0.03] p-2">
+                  <div className="mt-2 rounded-md border border-border bg-muted/40 p-2">
                     <div className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Recovery link (admin copy)</div>
                     <div className="flex items-center gap-2">
                       <code className="flex-1 truncate text-[10px] text-muted-foreground">{pwLink}</code>
@@ -1150,7 +1150,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                   placeholder="New password (min 8 chars)"
                   value={manualPw}
                   onChange={(e) => setManualPw(e.target.value)}
-                  className="mb-2 h-9 border-white/5 bg-transparent font-mono"
+                  className="mb-2 h-9 border-border/50 bg-transparent font-mono"
                 />
                 <div className="mb-2 flex gap-1">
                   <Button
@@ -1190,7 +1190,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
 
 
           {/* Tester flag */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <FlaskConical className="h-4 w-4" /> Purchase Tester
@@ -1208,7 +1208,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 placeholder="Note (optional, e.g. 'QA account')"
                 value={testerNote}
                 onChange={(e) => setTesterNote(e.target.value)}
-                className="mb-2 h-9 border-white/5 bg-transparent"
+                className="mb-2 h-9 border-border/50 bg-transparent"
               />
             )}
             {isTester === null ? (
@@ -1225,7 +1225,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           </Card>
 
           {/* Send Notification */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4" /> Send Notification</div>
 
             <p className="mb-2 text-[11px] text-muted-foreground">
@@ -1236,7 +1236,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               value={notif.title}
               onChange={(e) => setNotif({ ...notif, title: e.target.value })}
               maxLength={80}
-              className="mb-2 h-9 border-white/5 bg-transparent"
+              className="mb-2 h-9 border-border/50 bg-transparent"
             />
             <Textarea
               placeholder="Message"
@@ -1244,13 +1244,13 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               onChange={(e) => setNotif({ ...notif, body: e.target.value })}
               maxLength={300}
               rows={3}
-              className="mb-2 border-white/5 bg-transparent"
+              className="mb-2 border-border/50 bg-transparent"
             />
             <Input
               placeholder="Deep link (optional, e.g. /credits)"
               value={notif.deepLink}
               onChange={(e) => setNotif({ ...notif, deepLink: e.target.value })}
-              className="mb-2 h-9 border-white/5 bg-transparent"
+              className="mb-2 h-9 border-border/50 bg-transparent"
             />
             <Button size="sm" className="w-full" disabled={sendingNotif} onClick={sendNotification}>
               {sendingNotif ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -1259,7 +1259,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           </Card>
 
           {/* Reset portfolio */}
-          <Card className="border-white/5 bg-white/[0.02] p-3">
+          <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><RotateCcw className="h-4 w-4" /> Reset Portfolio</div>
             <p className="mb-3 text-xs text-muted-foreground">Deletes all trades, positions, orders, and resets balance to ₹10,00,000. Irreversible.</p>
             <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={() => {
@@ -1353,7 +1353,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
 
 function Stat({ label, value, hint, icon, tone }: { label: string; value: any; hint?: string; icon?: React.ReactNode; tone?: 'gain' | 'loss' }) {
   return (
-    <div className="rounded-md border border-white/5 bg-white/[0.02] px-3 py-2">
+    <div className="rounded-md border border-border/50 bg-muted/30 px-3 py-2">
       <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
         {icon}{label}
       </div>
@@ -1450,7 +1450,7 @@ function RoleMembersPanel({ onOpenUser, refreshKey }: { onOpenUser: (u: UserRow)
   };
 
   return (
-    <Card className="border-white/5 bg-white/[0.02] p-4">
+    <Card className="border-border/50 bg-muted/30 p-4">
       <div className="mb-3 flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-semibold">Admin Roles & Members</h2>
@@ -1462,7 +1462,7 @@ function RoleMembersPanel({ onOpenUser, refreshKey }: { onOpenUser: (u: UserRow)
           return (
             <div
               key={roleDef.key}
-              className="rounded-lg border border-white/5 bg-white/[0.02] p-3"
+              className="rounded-lg border border-border/50 bg-muted/30 p-3"
             >
               <div className="mb-2 flex items-center justify-between">
                 <div>
@@ -1482,7 +1482,7 @@ function RoleMembersPanel({ onOpenUser, refreshKey }: { onOpenUser: (u: UserRow)
                     return (
                       <li
                         key={key}
-                        className="flex items-center justify-between gap-2 rounded-md bg-white/[0.02] px-2 py-1.5 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-md bg-muted/30 px-2 py-1.5 text-xs"
                       >
                         <button
                           onClick={() => openAsUser(m)}
@@ -1528,7 +1528,7 @@ function RoleMembersPanel({ onOpenUser, refreshKey }: { onOpenUser: (u: UserRow)
 
 function MobileStat({ label, value, small }: { label: string; value: ReactNode; small?: boolean }) {
   return (
-    <div className="rounded-xl bg-white/[0.03] border border-white/5 px-3 py-2">
+    <div className="rounded-xl bg-muted/40 border border-border/50 px-3 py-2">
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground/80">{label}</div>
       <div className={cn('font-semibold tabular-nums text-foreground mt-0.5', small ? 'text-[12px]' : 'text-[15px]')}>{value}</div>
     </div>

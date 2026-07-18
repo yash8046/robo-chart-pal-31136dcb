@@ -283,7 +283,7 @@ export default function AdminAnalyticsPage() {
           </Card>
 
           <p className="text-[11px] text-muted-foreground text-center">
-            Generated {new Date(data.generated_at).toLocaleString()} · Window {data.window_days}d
+            Generated {new Date(data.generated_at).toLocaleString('en-GB')} · Window {data.window_days}d
           </p>
         </>
       )}
