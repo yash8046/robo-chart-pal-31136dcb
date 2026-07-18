@@ -43,8 +43,6 @@ import { useCryptoStore } from "@/stores/cryptoStore";
 import { supabase } from "@/integrations/supabase/client";
 import { flagStore, useFeatureEnabled } from "@/lib/featureFlags";
 import { startChartUiPrefsSync, hydrateChartUiPrefs } from "@/lib/chartUiPrefsSync";
-import { isSeoPath } from "@/lib/seo/seoConfig";
-const SeoRouter = lazy(() => import("@/pages/seo/SeoRouter"));
 
 // Cross-device sync for pinned drawing tools + bottom dock arrangement.
 startChartUiPrefsSync();
