@@ -1279,20 +1279,22 @@ export default function StockDetailPage() {
         </>)}
 
         {activeTab === 'technicals' && (
-          <div className="px-4 pb-5">
+          <div className="px-4 pb-5 space-y-4">
             <StockDetailTechnicals
               yahooSymbol={data.yahooSymbol}
               timeframe={TF_MAP[chartTf] || 'SD_1D'}
               marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
               lastCandle={chartCandles[chartCandles.length - 1]}
             />
+            <NativeAdSlot placement="stock_technicals" />
           </div>
         )}
 
 
         {activeTab === 'ai' && (
-          <div className="px-4 pb-5">
+          <div className="px-4 pb-5 space-y-4">
             <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
+            <NativeAdSlot placement="ai_insight_stock" />
           </div>
         )}
         </div>
