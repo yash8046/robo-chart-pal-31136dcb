@@ -91,10 +91,10 @@ export default function AdminDashboardPage() {
         </Section>
 
         <Section title="Plan Breakdown" icon={Crown}>
-          <Row label="Starter" value={plans?.starter ?? plans?.free} />
-          <Row label="Starter+ (₹99) active" value={plans?.starter_plus} />
-          <Row label="Trader (₹299) active" value={plans?.trader} />
-          <Row label="Pro (₹499) active" value={plans?.pro} />
+          <Row label="Free" value={plans?.starter ?? plans?.free} />
+          <Row label="Basic active" value={plans?.starter_plus} />
+          <Row label="Pro active" value={plans?.trader} />
+          <Row label="Elite active" value={plans?.pro} />
           <Row label="Total paid (active)" value={plans?.paid_total} />
           <Row label="Expiring in 7d" value={plans?.expiring_7d} danger={!!plans?.expiring_7d} />
           <Row label="Expired paid" value={plans?.expired_paid} danger={!!plans?.expired_paid} />
