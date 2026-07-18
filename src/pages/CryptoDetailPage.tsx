@@ -487,6 +487,9 @@ export default function CryptoDetailPage() {
                 </div>
               )}
 
+              {/* Native ad in Crypto Overview (~30% into content) */}
+              <div className="px-4 pb-3"><NativeAdSlot placement="crypto_overview" /></div>
+
               {/* 52-Week Range Bar */}
               {stats && range52w && range52w.high > range52w.low && (
                 <div className="px-4 pb-3">
