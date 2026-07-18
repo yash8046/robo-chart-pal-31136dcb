@@ -8,6 +8,7 @@
 //   Events: subscription.activated, subscription.charged, subscription.cancelled,
 //           subscription.completed, subscription.halted, subscription.paused, subscription.resumed
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { notifyPaymentEvent, type PaymentEvent } from "../_shared/notify-payment.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -171,6 +172,18 @@ Deno.serve(async (req) => {
         .update(baseUpdate)
         .eq("user_id", userId);
 
+      // P0: notify renewal vs first activation.
+      const isRenewal = (subscription.paid_count ?? 0) > 1;
+      await notifyPaymentEvent({
+        userId,
+        event: isRenewal ? "subscription_renewed" : "subscription_activated",
+        planLabel: planInfo.plan,
+        creditsAdded: planInfo.monthly,
+        purchaseToken,
+        orderId,
+        provider: "razorpay",
+      });
+
       return json({ ok: true, charged: true });
     }
 
@@ -181,6 +194,24 @@ Deno.serve(async (req) => {
       .from("user_subscriptions")
       .update(baseUpdate)
       .eq("user_id", userId);
+
+    // P0: emit lifecycle notification for state transitions users care about.
+    const lifecycleEvent: PaymentEvent | null =
+      event === "subscription.cancelled" ? "subscription_cancelled" :
+      event === "subscription.halted" ? "subscription_on_hold" :
+      event === "subscription.paused" ? "subscription_on_hold" :
+      event === "subscription.completed" ? "subscription_expired" :
+      null; // activated / resumed → next charge notification covers it
+    if (lifecycleEvent) {
+      await notifyPaymentEvent({
+        userId,
+        event: lifecycleEvent,
+        planLabel: planInfo?.plan ?? null,
+        purchaseToken: subscription.id,
+        orderId: subscription.id,
+        provider: "razorpay",
+      });
+    }
 
     return json({ ok: true, event });
   } catch (err) {

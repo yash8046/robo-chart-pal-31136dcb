@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getApiSetting } from "../_shared/apiSettings.ts";
+import { notifyPaymentEvent } from "../_shared/notify-payment.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -142,12 +143,25 @@ Deno.serve(async (req) => {
       return json({ error: "Crediting failed", details: error.message }, 500);
     }
 
+    const finalCredits = Number((data as any)?.creditsAdded ?? (data as any)?.credits_added ?? credits);
+
+    // P0: emit payment notification (in-app + push). Idempotent via dedupe_key.
+    await notifyPaymentEvent({
+      userId: user.id,
+      event: isTopup ? "topup_credited" : "subscription_activated",
+      planLabel: sub?.plan ?? productId,
+      creditsAdded: finalCredits,
+      purchaseToken: razorpay_payment_id,
+      orderId: razorpay_order_id,
+      provider: "razorpay",
+    });
+
     return json({
       success: true,
       verified: true,
       productId,
       productType,
-      creditsAdded: Number((data as any)?.creditsAdded ?? (data as any)?.credits_added ?? credits),
+      creditsAdded: finalCredits,
       result: data,
     });
   } catch (err) {
