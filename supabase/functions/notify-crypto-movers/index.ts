@@ -132,7 +132,9 @@ Deno.serve(async (req) => {
         all_users: true,
         title,
         body: bodyText,
-        category: "market_insight",
+        // P0 fix: use the specific category so users can opt out of crypto
+        // movers without disabling all market insights.
+        category: "crypto_movers",
         phase: `crypto_${type}`,
         data: {
           type: `crypto_${type}`,
