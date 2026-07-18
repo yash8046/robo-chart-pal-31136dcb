@@ -290,9 +290,11 @@ export function useSubscription() {
 
   const totalCreditsAvailable = dailyCreditsRemaining + monthlyCreditsRemaining + bonusCreditsRemaining + purchasedCredits;
 
-  const hoursUntilReset = subscription?.daily_credits_reset_at
-    ? Math.max(0, 24 - ((Date.now() - new Date(subscription.daily_credits_reset_at).getTime()) / (1000 * 60 * 60)))
-    : 24;
+  // Hours until next midnight IST (00:00 IST daily reset).
+  const _istNowMs = Date.now() + 5.5 * 60 * 60 * 1000;
+  const _nextIstMidnightUtc = (Math.floor(_istNowMs / 86400000) + 1) * 86400000 - 5.5 * 60 * 60 * 1000;
+  const hoursUntilReset = Math.max(0, (_nextIstMidnightUtc - Date.now()) / (1000 * 60 * 60));
+
 
   const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const lastDailyClaim = subscription?.last_daily_claim as string | null | undefined;
