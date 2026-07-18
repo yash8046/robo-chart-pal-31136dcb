@@ -739,6 +739,28 @@ export async function handleVerifyPaymentRequest(req: Request) {
     }
 
     const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, quantity, totalAmount, purchaseToken, orderId, purchaseTime, productType, source: "client_verify" });
+
+    // P0: notify on first-time credit grant from client-verify path. Dedupe
+    // via purchase_token collapses this with the webhook notification.
+    try {
+      const creditsAdded = Number((result as any)?.creditsAdded ?? (result as any)?.credits_added ?? 0);
+      const alreadyProcessed = (result as any)?.alreadyProcessed || (result as any)?.duplicate;
+      if ((result as any)?.success && !alreadyProcessed && creditsAdded > 0) {
+        const { notifyPaymentEvent } = await import("./notify-payment.ts");
+        await notifyPaymentEvent({
+          userId,
+          event: productType === "subs" ? "subscription_activated" : "topup_credited",
+          planLabel: productId,
+          creditsAdded,
+          purchaseToken,
+          orderId,
+          provider: "google_play",
+        });
+      }
+    } catch (notifyErr) {
+      console.warn("[verify-payment] notify error (non-fatal)", notifyErr);
+    }
+
     return jsonResponse(result, result.success ? 200 : 400);
   } catch (err) {
     if (err instanceof Response) return err;
