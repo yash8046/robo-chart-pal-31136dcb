@@ -173,9 +173,14 @@ serve(async (req) => {
       if (p != null) jobs.push(apply(s, "stock", "USD", p));
       else skipped++;
     }
+    // USD-mode crypto positions are stored in the app as `usdPrice * VIRTUAL_USD_INR_RATE`
+    // (see src/stores/cryptoStore.ts → cryptoAccountPriceInr). The `currency` column is a
+    // *display mode* flag, not a price unit. Mirror that convention here so we don't turn
+    // a $60k BTC entry into a raw 60000 current_price and blow up unrealized P&L.
+    const VIRTUAL_USD_INR_RATE = 100;
     for (const s of cryptoUSD) {
       const p = cryptoPrices.get(s);
-      if (p != null) jobs.push(apply(s, "crypto", "USD", p));
+      if (p != null) jobs.push(apply(s, "crypto", "USD", p * VIRTUAL_USD_INR_RATE));
       else skipped++;
     }
     if (fx) {
