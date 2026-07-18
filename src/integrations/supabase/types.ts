@@ -4122,6 +4122,7 @@ export type Database = {
             }
             Returns: Json
           }
+      product_inr_price: { Args: { _product_id: string }; Returns: number }
       queue_sip_sell_order: {
         Args: { _holding_id: string; _limit_price: number; _quantity: number }
         Returns: Json
