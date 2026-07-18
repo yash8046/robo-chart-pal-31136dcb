@@ -1,7 +1,7 @@
 package com.algo.insight;
 
 import android.app.Activity;
-import android.graphics.PixelFormat;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -32,6 +32,7 @@ import java.util.Map;
 @CapacitorPlugin(name = "NativeAd")
 public class NativeAdPlugin extends Plugin {
 
+    private static final String TAG = "NativeAdPlugin";
     private NativeAdManager manager;
     private final Map<String, NativeAdView> mountedViews = new HashMap<>();
 
@@ -43,18 +44,20 @@ public class NativeAdPlugin extends Plugin {
 
     @PluginMethod
     public void preloadNative(PluginCall call) {
-        String adUnitId = call.getString("adUnitId");
+        String adUnitId = resolveAdUnitId(call.getString("adUnitId"), call.getString("testAdUnitId"));
         String placement = call.getString("placement", "default");
         if (adUnitId == null) { call.reject("adUnitId required"); return; }
+        Log.d(TAG, "preloadNative placement=" + placement + " debug=" + BuildConfig.DEBUG + " unit=" + adUnitId);
         manager.preload(adUnitId, placement);
         call.resolve();
     }
 
     @PluginMethod
     public void loadNative(PluginCall call) {
-        String adUnitId = call.getString("adUnitId");
+        String adUnitId = resolveAdUnitId(call.getString("adUnitId"), call.getString("testAdUnitId"));
         String placement = call.getString("placement", "default");
         if (adUnitId == null) { call.reject("adUnitId required"); return; }
+        Log.d(TAG, "loadNative placement=" + placement + " debug=" + BuildConfig.DEBUG + " unit=" + adUnitId);
         manager.loadOrConsume(adUnitId, placement, new NativeAdManager.LoadCallback() {
             @Override public void onLoaded(String token) {
                 JSObject ret = new JSObject();
@@ -72,6 +75,13 @@ public class NativeAdPlugin extends Plugin {
             }
         });
         notifyListeners("nativeAdRequested", new JSObject().put("placement", placement));
+    }
+
+    private String resolveAdUnitId(String productionAdUnitId, String testAdUnitId) {
+        if (BuildConfig.DEBUG && testAdUnitId != null && !testAdUnitId.trim().isEmpty()) {
+            return testAdUnitId;
+        }
+        return productionAdUnitId;
     }
 
     @PluginMethod
@@ -106,22 +116,18 @@ public class NativeAdPlugin extends Plugin {
                 lp.topMargin = py;
                 adView.setLayoutParams(lp);
 
-                // Attach to the WebView's parent so it composites on top.
-                android.webkit.WebView wv = getBridge().getWebView();
-                ViewGroup parent = (ViewGroup) wv.getParent();
-                if (parent instanceof FrameLayout) {
-                    parent.addView(adView);
-                } else {
-                    // Wrap in a FrameLayout if the parent isn't one (defensive).
-                    FrameLayout wrap = new FrameLayout(act);
-                    wrap.setLayoutParams(wv.getLayoutParams());
-                    ViewGroup grand = (ViewGroup) parent.getParent();
-                    if (grand != null) grand.addView(adView);
-                }
+                // Attach to the Activity content root. Capacitor's WebView parent is not
+                // guaranteed to be a FrameLayout on every Android/Capacitor version; using
+                // android.R.id.content avoids silently attaching to the wrong container.
+                FrameLayout root = act.findViewById(android.R.id.content);
+                if (root == null) { call.reject("no Android content root"); return; }
+                root.addView(adView, lp);
                 mountedViews.put(token, adView);
+                Log.d(TAG, "shown token=" + token + " rect=" + px + "," + py + " " + pw + "x" + ph);
                 notifyListeners("nativeAdShown", new JSObject().put("token", token));
                 call.resolve(new JSObject().put("shown", true));
             } catch (Throwable t) {
+                Log.e(TAG, "show failed", t);
                 call.reject("show failed: " + t.getMessage());
             }
         });

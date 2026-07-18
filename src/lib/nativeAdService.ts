@@ -14,8 +14,8 @@ import { logEvent } from '@/lib/analytics';
  */
 
 interface NativeAdPlugin {
-  preloadNative(opts: { adUnitId: string; placement: string }): Promise<void>;
-  loadNative(opts: { adUnitId: string; placement: string }): Promise<{ loaded: boolean; token?: string; reason?: string }>;
+  preloadNative(opts: { adUnitId: string; testAdUnitId?: string; placement: string }): Promise<void>;
+  loadNative(opts: { adUnitId: string; testAdUnitId?: string; placement: string }): Promise<{ loaded: boolean; token?: string; reason?: string }>;
   showNative(opts: { token: string; x: number; y: number; width: number; height: number }): Promise<{ shown: boolean }>;
   updateRect(opts: { token: string; x: number; y: number; width: number; height: number }): Promise<void>;
   destroyNative(opts: { token: string }): Promise<void>;
@@ -48,10 +48,10 @@ export interface NativeAdHandle {
   updateRect(rect: DOMRect | { x: number; y: number; width: number; height: number }): Promise<void>;
 }
 
-export async function preloadNativeAd(adUnitId: string, placement: string): Promise<void> {
+export async function preloadNativeAd(adUnitId: string, placement: string, testAdUnitId?: string): Promise<void> {
   if (!isNative()) return;
   hookAnalyticsOnce();
-  try { await NativeAd.preloadNative({ adUnitId, placement }); } catch {}
+  try { await NativeAd.preloadNative({ adUnitId, testAdUnitId, placement }); } catch {}
 }
 
 /**
@@ -60,14 +60,18 @@ export async function preloadNativeAd(adUnitId: string, placement: string): Prom
  */
 export async function showNativeAd(
   adUnitId: string,
+  testAdUnitId: string | undefined,
   placement: string,
   rect: { x: number; y: number; width: number; height: number },
 ): Promise<NativeAdHandle | null> {
   if (!isNative()) return null;
   hookAnalyticsOnce();
   try {
-    const res = await NativeAd.loadNative({ adUnitId, placement });
-    if (!res.loaded || !res.token) return null;
+    const res = await NativeAd.loadNative({ adUnitId, testAdUnitId, placement });
+    if (!res.loaded || !res.token) {
+      console.warn('[NativeAd] load failed', { placement, reason: res.reason });
+      return null;
+    }
     const token = res.token;
     await NativeAd.showNative({ token, x: rect.x, y: rect.y, width: rect.width, height: rect.height });
     return {
@@ -85,7 +89,8 @@ export async function showNativeAd(
         } catch {}
       },
     };
-  } catch {
+  } catch (err) {
+    console.warn('[NativeAd] bridge error', { placement, error: err });
     return null;
   }
 }
