@@ -360,6 +360,7 @@ Deno.serve(async (req) => {
       const deepLink = stockDeepLink(market, snap);
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
+                market_region: market,
                 data: sessionData(market, slot.id, dedupeKey, deepLink),
                 ignore_daily_cap: true },
       });
