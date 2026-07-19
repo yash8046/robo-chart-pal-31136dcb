@@ -772,6 +772,18 @@ export default function CryptoChart({
         region={'CRYPTO'}
       />
 
+      <VolumeProfileSheet
+        open={vpOpen}
+        onClose={() => setVpOpen(false)}
+        configs={vp.configs}
+        results={vp.results}
+        onAdd={vp.addConfig}
+        onUpdate={vp.updateConfig}
+        onRemove={vp.removeConfig}
+      />
+
+
+
 
       <IndicatorManagerModal
         open={indicatorModalOpen}
