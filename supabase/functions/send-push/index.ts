@@ -313,7 +313,7 @@ Deno.serve(async (req) => {
     // ─── Load preferences ───
     const { data: prefs } = await admin
       .from('notification_preferences')
-      .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, portfolio_updates, market_open, market_close, daily_summary, watchlist_alerts, limit_filled, stop_loss_hit, take_profit_hit, breaking_news, major_price_moves, quiet_hours_start, quiet_hours_end, daily_cap, notifications_enabled')
+      .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, portfolio_updates, market_open, market_close, daily_summary, watchlist_alerts, limit_filled, stop_loss_hit, take_profit_hit, breaking_news, major_price_moves, quiet_hours_start, quiet_hours_end, daily_cap, notifications_enabled, selected_notification_markets')
       .in('user_id', targetUserIds);
     const prefMap = new Map<string, any>((prefs || []).map((p: any) => [p.user_id, p]));
 
