@@ -227,6 +227,20 @@ function canUseAds(): boolean {
   return isNative() && isInitialized && !shouldSuppressAds();
 }
 
+/**
+ * Rewarded ads are OPT-IN and let users earn credits / virtual cash.
+ * They must remain available to ad-free (Pro/Elite) subscribers — a paid plan
+ * removes involuntary ad formats (banner, interstitial, app-open, native), NOT
+ * user-initiated reward videos. Only the master kill switch or lack of native
+ * SDK init disables them.
+ */
+function canUseRewardedAds(): boolean {
+  if (isFeatureEnabled('ads_global_kill', false)) return false;
+  try { if (getAdConfig().flags.adsEnabled === false) return false; } catch {}
+  try { if (getAdConfig().flags.rewardedAdsEnabled === false) return false; } catch {}
+  return isNative() && isInitialized;
+}
+
 /** Check session-level frequency cap + global cooldown. */
 function isFrequencyCapped(): boolean {
   if (sessionAdCount >= cfg().maxAdsPerSession) return true;
