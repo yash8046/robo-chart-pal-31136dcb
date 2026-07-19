@@ -202,6 +202,7 @@ Deno.serve(async (req) => {
       skip_push = false, skip_center = false,
       ignore_quiet_hours = false, ignore_daily_cap = false,
       dedupe_window_minutes = 360,
+      market_region,
     } = payload || {};
 
     if (!title || !body) {
