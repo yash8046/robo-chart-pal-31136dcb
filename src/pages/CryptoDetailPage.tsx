@@ -538,6 +538,8 @@ export default function CryptoDetailPage() {
               </div>
             </>
           )}
+
+          <DiscoverMoreCrypto currentPair={pair} />
         </div>
 
 
