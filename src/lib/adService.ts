@@ -459,7 +459,7 @@ const FEATURE_TO_PLACEMENT: Record<string, AdPlacement> = {
 };
 
 export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
-  if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
+  if (!canUseRewardedAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
 
   const placement: AdPlacement = FEATURE_TO_PLACEMENT[feature] ?? 'reward_ai_signal';
