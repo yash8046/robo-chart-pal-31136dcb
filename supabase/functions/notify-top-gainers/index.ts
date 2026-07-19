@@ -194,6 +194,7 @@ Deno.serve(async (req) => {
           // (was "market_insight" — bucketed with unrelated insights).
           category: task.type === "gainers" ? "top_gainers" : "top_losers",
           phase: `top_${task.type}_${task.region.toLowerCase()}`,
+          market_region: task.region,
           data: {
             type: `top_${task.type}`,
             region: task.region,

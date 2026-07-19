@@ -358,6 +358,7 @@ Deno.serve(async (req) => {
           body: tip.body,
           category: 'market_insight',
           phase: `${region.toLowerCase()}_closed_${closedStatus.reason}`,
+          market_region: region,
           ignore_daily_cap: true,
           dedupe_window_minutes: 720, // 12h window to avoid double on same day
           data: {
@@ -394,6 +395,7 @@ Deno.serve(async (req) => {
         body: insight.body,
         category: 'market_insight',
         phase: `${region.toLowerCase()}_${phase}`,
+        market_region: region,
         ignore_daily_cap: true,
         dedupe_window_minutes: 360,
         data: {

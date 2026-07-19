@@ -202,6 +202,7 @@ Deno.serve(async (req) => {
       skip_push = false, skip_center = false,
       ignore_quiet_hours = false, ignore_daily_cap = false,
       dedupe_window_minutes = 360,
+      market_region,
     } = payload || {};
 
     if (!title || !body) {
@@ -312,7 +313,7 @@ Deno.serve(async (req) => {
     // ─── Load preferences ───
     const { data: prefs } = await admin
       .from('notification_preferences')
-      .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, portfolio_updates, market_open, market_close, daily_summary, watchlist_alerts, limit_filled, stop_loss_hit, take_profit_hit, breaking_news, major_price_moves, quiet_hours_start, quiet_hours_end, daily_cap, notifications_enabled')
+      .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, portfolio_updates, market_open, market_close, daily_summary, watchlist_alerts, limit_filled, stop_loss_hit, take_profit_hit, breaking_news, major_price_moves, quiet_hours_start, quiet_hours_end, daily_cap, notifications_enabled, selected_notification_markets')
       .in('user_id', targetUserIds);
     const prefMap = new Map<string, any>((prefs || []).map((p: any) => [p.user_id, p]));
 
@@ -371,6 +372,21 @@ Deno.serve(async (req) => {
           return !!p && p[col] === true;
         });
       }
+    }
+
+    // Filter by per-user market opt-in (selected_notification_markets:
+    // ['IN','US','CRYPTO']). Callers that target a specific market pass
+    // `market_region` — users who haven't opted into that market are dropped
+    // BEFORE any push or center write. Required row = explicit consent.
+    if (market_region && ['IN', 'US', 'CRYPTO'].includes(market_region)) {
+      targetUserIds = targetUserIds.filter((id) => {
+        const p = prefMap.get(id);
+        if (!p) return false;
+        const list = Array.isArray(p.selected_notification_markets)
+          ? p.selected_notification_markets
+          : ['IN', 'US', 'CRYPTO'];
+        return list.includes(market_region);
+      });
     }
 
     // ─── Daily cap (for personal notifications only) ───
