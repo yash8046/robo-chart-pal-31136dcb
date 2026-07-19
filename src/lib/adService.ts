@@ -227,6 +227,20 @@ function canUseAds(): boolean {
   return isNative() && isInitialized && !shouldSuppressAds();
 }
 
+/**
+ * Rewarded ads are OPT-IN and let users earn credits / virtual cash.
+ * They must remain available to ad-free (Pro/Elite) subscribers — a paid plan
+ * removes involuntary ad formats (banner, interstitial, app-open, native), NOT
+ * user-initiated reward videos. Only the master kill switch or lack of native
+ * SDK init disables them.
+ */
+function canUseRewardedAds(): boolean {
+  if (isFeatureEnabled('ads_global_kill', false)) return false;
+  try { if (getAdConfig().flags.adsEnabled === false) return false; } catch {}
+  try { if (getAdConfig().flags.rewardedAdsEnabled === false) return false; } catch {}
+  return isNative() && isInitialized;
+}
+
 /** Check session-level frequency cap + global cooldown. */
 function isFrequencyCapped(): boolean {
   if (sessionAdCount >= cfg().maxAdsPerSession) return true;
@@ -351,9 +365,12 @@ export async function initAdMob(): Promise<void> {
 }
 
 export function preloadAds(): void {
+  // Rewarded ads must preload even for ad-free (Pro/Elite) users so the
+  // "Watch ad to earn credits" flow is instant when they opt in.
+  loadRewardedAd().catch(() => {});
   if (!canUseAds()) return;
   loadInterstitialAd().catch(() => {});
-  loadRewardedAd().catch(() => {});
+
 }
 
 export async function refreshAdsForCurrentUser(): Promise<void> {
@@ -383,7 +400,7 @@ async function loadInterstitialAd(): Promise<void> {
 }
 
 async function loadRewardedAd(): Promise<void> {
-  if (!canUseAds() || rewardedAdLoaded) return;
+  if (!canUseRewardedAds() || rewardedAdLoaded) return;
 
   try {
     const options: RewardAdOptions = {
@@ -445,7 +462,7 @@ const FEATURE_TO_PLACEMENT: Record<string, AdPlacement> = {
 };
 
 export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
-  if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
+  if (!canUseRewardedAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
 
   const placement: AdPlacement = FEATURE_TO_PLACEMENT[feature] ?? 'reward_ai_signal';

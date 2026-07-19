@@ -25,6 +25,7 @@ import { CryptoDetailTechnicals } from '@/components/CryptoDetailTechnicals';
 import { CryptoDetailFundamentals } from '@/components/CryptoDetailFundamentals';
 import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
+import { DiscoverMoreCrypto } from '@/components/DiscoverMore';
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
@@ -538,6 +539,8 @@ export default function CryptoDetailPage() {
               </div>
             </>
           )}
+
+          <DiscoverMoreCrypto currentPair={pair} />
         </div>
 
 

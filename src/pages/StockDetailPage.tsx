@@ -26,6 +26,7 @@ import AISignals from '@/components/AISignals';
 import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
+import { DiscoverMoreStocks } from '@/components/DiscoverMore';
 import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -1297,6 +1298,8 @@ export default function StockDetailPage() {
             <NativeAdSlot placement="ai_insight_stock" />
           </div>
         )}
+
+        <DiscoverMoreStocks currentSymbol={data.yahooSymbol} currentSector={data.sector} />
         </div>
       </div>
 

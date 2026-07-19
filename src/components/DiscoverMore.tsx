@@ -1,0 +1,270 @@
+/**
+ * DiscoverMore — horizontally scrolling "related assets" rail shown on
+ * Stock and Crypto detail pages. Goal: increase session time by making
+ * exploration of similar assets one tap away.
+ *
+ * Ranking priority
+ *   Stocks: same sector → same region universe → popular Indian large-caps.
+ *   Crypto: curated top market-cap list, current asset excluded.
+ *
+ * Data
+ *   Uses the centralized liveMarketStore (useLiveStockPrices / useLiveCryptoPrices)
+ *   so no extra network calls beyond the shared batch subscriptions.
+ *
+ * Perf
+ *   - Lazy-mounts via IntersectionObserver (no live subscription until scrolled in).
+ *   - Reuses existing StockLogo / CryptoLogo (module-level bitmap cache).
+ *   - Skeleton rows before first tick; graceful "—" fallback per row.
+ */
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import StockLogo from '@/components/StockLogo';
+import CryptoLogo from '@/components/CryptoLogo';
+import {
+  INDIA_TOP_STOCKS,
+  CRYPTO_ASSETS,
+} from '@/lib/seo/assetCatalog';
+import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
+import { useLiveStockPrices, useLiveCryptoPrices } from '@/hooks/useLivePrice';
+import { formatPrice } from '@/lib/exchangeRate';
+
+const isIndianSymbol = (yahooSymbol?: string): boolean => {
+  if (!yahooSymbol) return false;
+  const s = yahooSymbol.toUpperCase();
+  return s.endsWith('.NS') || s.endsWith('.BO') || s.startsWith('^NSE') || s.startsWith('^BSE');
+};
+
+function useInView<T extends HTMLElement>(): [React.RefObject<T>, boolean] {
+  const ref = useRef<T>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    if (inView) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setInView(true); return; }
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { setInView(true); io.disconnect(); break; }
+    }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [inView]);
+  return [ref, inView];
+}
+
+const RAIL_CLS =
+  'flex gap-2.5 overflow-x-auto scrollbar-none px-4 pb-1 snap-x snap-mandatory -mx-0';
+const CARD_CLS =
+  'snap-start shrink-0 w-[150px] rounded-2xl bg-card/50 border border-border/30 p-3 flex flex-col gap-2 active:scale-[0.97] transition-transform text-left';
+
+// ────────────────────────────────────────────────────────────────
+// STOCKS
+// ────────────────────────────────────────────────────────────────
+
+interface StockCandidate {
+  symbol: string;       // Yahoo symbol (RELIANCE.NS / AAPL)
+  displaySymbol: string;
+  name: string;
+  region: 'IN' | 'US';
+}
+
+function pickStockCandidates(currentYahooSymbol: string, currentSector?: string): StockCandidate[] {
+  const cur = currentYahooSymbol.toUpperCase();
+  const isIn = isIndianSymbol(cur);
+  const pool: StockCandidate[] = isIn
+    ? INDIA_TOP_STOCKS.map((s) => ({
+        symbol: s.symbol,
+        displaySymbol: s.symbol.replace('.NS', ''),
+        name: s.name,
+        region: 'IN' as const,
+      }))
+    : US_STOCK_UNIVERSE.map((s) => ({
+        symbol: s.symbol,
+        displaySymbol: s.symbol,
+        name: s.name,
+        region: 'US' as const,
+      }));
+
+  const withoutCurrent = pool.filter((s) => s.symbol.toUpperCase() !== cur);
+
+  // Rank: same sector first, then remaining, up to 18.
+  const sec = (currentSector || '').toLowerCase();
+  const sameSector: StockCandidate[] = [];
+  const others: StockCandidate[] = [];
+  if (isIn) {
+    for (const s of INDIA_TOP_STOCKS) {
+      if (s.symbol.toUpperCase() === cur) continue;
+      const c: StockCandidate = { symbol: s.symbol, displaySymbol: s.symbol.replace('.NS', ''), name: s.name, region: 'IN' };
+      if (sec && s.sector.toLowerCase() === sec) sameSector.push(c);
+      else others.push(c);
+    }
+  } else {
+    for (const s of US_STOCK_UNIVERSE) {
+      if (s.symbol.toUpperCase() === cur) continue;
+      const c: StockCandidate = { symbol: s.symbol, displaySymbol: s.symbol, name: s.name, region: 'US' };
+      if (sec && s.sector.toLowerCase() === sec) sameSector.push(c);
+      else others.push(c);
+    }
+  }
+
+  return [...sameSector, ...others].slice(0, 18).length > 0
+    ? [...sameSector, ...others].slice(0, 18)
+    : withoutCurrent.slice(0, 18);
+}
+
+export const DiscoverMoreStocks = memo(function DiscoverMoreStocks({
+  currentSymbol,
+  currentSector,
+}: {
+  currentSymbol: string;
+  currentSector?: string;
+}) {
+  const [wrapRef, inView] = useInView<HTMLDivElement>();
+  const candidates = useMemo(
+    () => pickStockCandidates(currentSymbol, currentSector),
+    [currentSymbol, currentSector],
+  );
+
+  return (
+    <section ref={wrapRef} className="pb-5">
+      <div className="flex items-baseline justify-between px-4 mb-2.5">
+        <h3 className="text-sm font-bold text-foreground/80 uppercase tracking-wider">Discover More</h3>
+        <span className="text-[10px] text-muted-foreground/50">Similar stocks</span>
+      </div>
+      {inView ? <StockRail candidates={candidates} /> : <RailSkeleton count={6} />}
+    </section>
+  );
+});
+
+function StockRail({ candidates }: { candidates: StockCandidate[] }) {
+  const navigate = useNavigate();
+  const entries = useMemo(
+    () =>
+      candidates.map((c) => ({
+        key: c.symbol,
+        meta: {
+          yahooSymbol: c.symbol,
+          region: c.region,
+          symbolIsYahoo: true,
+        },
+      })),
+    [candidates],
+  );
+  const live = useLiveStockPrices(entries);
+
+  return (
+    <div className={RAIL_CLS}>
+      {candidates.map((c) => {
+        const q = live[c.symbol];
+        const src: 'USD' | 'INR' = c.region === 'IN' ? 'INR' : 'USD';
+        const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, src) : '—';
+        const changePct = q?.changePct;
+        const gain = (changePct ?? 0) >= 0;
+        return (
+          <button
+            key={c.symbol}
+            onClick={() => navigate(`/stock/${encodeURIComponent(c.symbol)}`)}
+            className={CARD_CLS}
+          >
+            <div className="flex items-center gap-2">
+              <StockLogo symbol={c.symbol} name={c.name} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-foreground truncate">{c.displaySymbol}</p>
+                <p className="text-[10px] text-muted-foreground/60 truncate">{c.name}</p>
+              </div>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm font-mono font-bold text-foreground">{priceStr}</span>
+              <span className={`text-[11px] font-mono font-semibold ${gain ? 'text-gain' : 'text-loss'}`}>
+                {changePct == null ? '' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
+              </span>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ────────────────────────────────────────────────────────────────
+// CRYPTO
+// ────────────────────────────────────────────────────────────────
+
+export const DiscoverMoreCrypto = memo(function DiscoverMoreCrypto({
+  currentPair,
+}: {
+  currentPair: string;
+}) {
+  const [wrapRef, inView] = useInView<HTMLDivElement>();
+  const candidates = useMemo(() => {
+    const cur = currentPair.toUpperCase();
+    return CRYPTO_ASSETS.filter((c) => c.pair.toUpperCase() !== cur).slice(0, 18);
+  }, [currentPair]);
+
+  return (
+    <section ref={wrapRef} className="pb-5">
+      <div className="flex items-baseline justify-between px-4 mb-2.5">
+        <h3 className="text-sm font-bold text-foreground/80 uppercase tracking-wider">Discover More</h3>
+        <span className="text-[10px] text-muted-foreground/50">Trending crypto</span>
+      </div>
+      {inView ? <CryptoRail candidates={candidates} /> : <RailSkeleton count={6} />}
+    </section>
+  );
+});
+
+function CryptoRail({ candidates }: { candidates: typeof CRYPTO_ASSETS }) {
+  const navigate = useNavigate();
+  const pairs = useMemo(() => candidates.map((c) => c.pair), [candidates]);
+  const live = useLiveCryptoPrices(pairs);
+
+  return (
+    <div className={RAIL_CLS}>
+      {candidates.map((c) => {
+        const q = live[c.pair.toUpperCase()];
+        const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, 'USD') : '—';
+        const changePct = q?.changePct;
+        const gain = (changePct ?? 0) >= 0;
+        return (
+          <button
+            key={c.pair}
+            onClick={() => navigate(`/crypto/${c.pair}`)}
+            className={CARD_CLS}
+          >
+            <div className="flex items-center gap-2">
+              <CryptoLogo baseAsset={c.symbol} size={28} />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-foreground truncate">{c.symbol}</p>
+                <p className="text-[10px] text-muted-foreground/60 truncate">{c.name}</p>
+              </div>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm font-mono font-bold text-foreground">{priceStr}</span>
+              <span className={`text-[11px] font-mono font-semibold ${gain ? 'text-gain' : 'text-loss'}`}>
+                {changePct == null ? '' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
+              </span>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ────────────────────────────────────────────────────────────────
+
+function RailSkeleton({ count }: { count: number }) {
+  return (
+    <div className={RAIL_CLS}>
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className={`${CARD_CLS} animate-pulse`}>
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-muted/40" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3 w-14 bg-muted/40 rounded" />
+              <div className="h-2 w-20 bg-muted/30 rounded" />
+            </div>
+          </div>
+          <div className="h-4 w-full bg-muted/30 rounded" />
+        </div>
+      ))}
+    </div>
+  );
+}
