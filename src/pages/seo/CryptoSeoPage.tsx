@@ -20,7 +20,7 @@ import {
   financialProductSchema,
   organizationSchema,
 } from "@/lib/seo/schema";
-import { canonicalUrl } from "@/lib/seo/seoConfig";
+import { canonicalUrl, ogImageUrl } from "@/lib/seo/seoConfig";
 import { popularIndicators, popularStrategies, relatedCrypto } from "@/lib/seo/relatedLinks";
 
 interface BinanceTicker24h {
