@@ -1297,6 +1297,8 @@ export default function StockDetailPage() {
             <NativeAdSlot placement="ai_insight_stock" />
           </div>
         )}
+
+        <DiscoverMoreStocks currentSymbol={data.yahooSymbol} currentSector={data.sector} />
         </div>
       </div>
 
