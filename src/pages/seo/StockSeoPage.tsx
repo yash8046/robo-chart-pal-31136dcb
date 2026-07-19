@@ -136,6 +136,7 @@ export default function StockSeoPage() {
         pathname={pathname}
         noindex={noindex}
         schemas={schemas}
+        image={ogImageUrl({ kind: "stock", symbol: meta.symbol })}
       />
 
       <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{content.h1}</h1>
