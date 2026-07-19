@@ -262,6 +262,42 @@ export default function CryptoChart({
   }, [seriesApi]);
 
 
+  // ─── Volume Profile ──────────────────────────────────────────────────────
+  const [vpOpen, setVpOpen] = useState(false);
+  const vp = useVolumeProfile({
+    symbol: selectedPair,
+    timeframe: selectedInterval,
+    candles: smcCandles as any,
+    chart: chartApi,
+    region: 'CRYPTO',
+  });
+  const vpPrimitiveRef = useRef<VolumeProfilePrimitive | null>(null);
+  useEffect(() => {
+    if (!seriesApi) return;
+    const prim = new VolumeProfilePrimitive();
+    vpPrimitiveRef.current = prim;
+    try { (seriesApi as any).attachPrimitive?.(prim); } catch (err) { console.warn('[VP] attach failed', err); }
+    return () => {
+      try { (seriesApi as any).detachPrimitive?.(prim); } catch {}
+      vpPrimitiveRef.current = null;
+    };
+  }, [seriesApi]);
+  useEffect(() => {
+    const prim = vpPrimitiveRef.current;
+    if (!prim) return;
+    const first = vp.activeProfiles[0];
+    prim.setResult(first?.result ?? null);
+    if (first?.config) {
+      prim.setOptions({
+        side: first.config.side,
+        widthPct: first.config.widthPct,
+        showPoc: first.config.showPoc,
+        showVa: first.config.showVa,
+        showHvnLvn: first.config.showHvnLvn,
+      });
+    }
+  }, [vp.activeProfiles]);
+
   const exitLandscape = async () => {
     try {
       const { ScreenOrientation } = await import('@capacitor/screen-orientation');
