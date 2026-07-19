@@ -27,7 +27,12 @@ import {
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { useLiveStockPrices, useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { formatPrice } from '@/lib/exchangeRate';
-import { isIndianSymbol } from '@/lib/marketHours';
+
+const isIndianSymbol = (yahooSymbol?: string): boolean => {
+  if (!yahooSymbol) return false;
+  const s = yahooSymbol.toUpperCase();
+  return s.endsWith('.NS') || s.endsWith('.BO') || s.startsWith('^NSE') || s.startsWith('^BSE');
+};
 
 function useInView<T extends HTMLElement>(): [React.RefObject<T>, boolean] {
   const ref = useRef<T>(null);
