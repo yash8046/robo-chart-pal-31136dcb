@@ -733,6 +733,8 @@ export default function CryptoChart({
         smcActive={smcSettings.enabled}
         onOpenAvwap={() => setAvwapOpen(true)}
         avwapActive={avwap.count > 0}
+        onOpenVolProfile={() => setVpOpen(true)}
+        volProfileActive={vp.configs.length > 0}
         bottomOffset={0}
         railInline
       />
