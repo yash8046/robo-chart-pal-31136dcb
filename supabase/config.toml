@@ -67,5 +67,8 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.seo-keyword-expansion]
     verify_jwt = false
+  [functions.render-seo-page]
+    verify_jwt = false
+
 
 
