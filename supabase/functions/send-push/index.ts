@@ -374,6 +374,21 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Filter by per-user market opt-in (selected_notification_markets:
+    // ['IN','US','CRYPTO']). Callers that target a specific market pass
+    // `market_region` — users who haven't opted into that market are dropped
+    // BEFORE any push or center write. Required row = explicit consent.
+    if (market_region && ['IN', 'US', 'CRYPTO'].includes(market_region)) {
+      targetUserIds = targetUserIds.filter((id) => {
+        const p = prefMap.get(id);
+        if (!p) return false;
+        const list = Array.isArray(p.selected_notification_markets)
+          ? p.selected_notification_markets
+          : ['IN', 'US', 'CRYPTO'];
+        return list.includes(market_region);
+      });
+    }
+
     // ─── Daily cap (for personal notifications only) ───
     if (!ignore_daily_cap && !isBroadcast && targetUserIds.length) {
       // NEW-04 fix: anchor day boundary to IST (Asia/Kolkata), not UTC, so the
