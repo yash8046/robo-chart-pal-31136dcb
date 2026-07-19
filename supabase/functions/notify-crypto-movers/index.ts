@@ -71,23 +71,20 @@ function getISTNow(): { hour: number; day: number } {
 }
 
 /**
- * Schedule (IST):
- *  - Weekdays (Mon–Fri):  16, 17, 18, 19  (4pm–7pm, hourly)  → dormant for IN, US not open yet
- *  - Weekends (Sat–Sun):  9, 11, 13, 15, 17, 19, 21          (9am–10pm, every 2h)
- * Returns "gainers" | "losers" alternating by hour, or null if not scheduled.
+ * Crypto is 24/7 — schedule is INDEPENDENT of stock market status. Never used
+ * as a "market closed" fallback. Fixed IST slots every day (weekdays and
+ * weekends alike), alternating gainers/losers.
+ *
+ * Slots (IST): 09, 13, 17, 21 → 4 pushes/day, ~4h apart, respects quiet hours.
  */
-function scheduledType(istHour: number, istDay: number): "gainers" | "losers" | null {
-  const isWeekend = istDay === 0 || istDay === 6;
-  const weekdayHours = [16, 17, 18, 19];
-  const weekendHours = [9, 11, 13, 15, 17, 19, 21];
-
-  if (!isWeekend && weekdayHours.includes(istHour)) {
-    return istHour % 2 === 0 ? "gainers" : "losers";
-  }
-  if (isWeekend && weekendHours.includes(istHour)) {
-    return istHour % 4 === 1 ? "losers" : "gainers";
-  }
-  return null;
+function scheduledType(istHour: number, _istDay: number): "gainers" | "losers" | null {
+  const slots: Record<number, "gainers" | "losers"> = {
+    9: "gainers",
+    13: "losers",
+    17: "gainers",
+    21: "losers",
+  };
+  return slots[istHour] ?? null;
 }
 
 Deno.serve(async (req) => {
