@@ -365,9 +365,12 @@ export async function initAdMob(): Promise<void> {
 }
 
 export function preloadAds(): void {
+  // Rewarded ads must preload even for ad-free (Pro/Elite) users so the
+  // "Watch ad to earn credits" flow is instant when they opt in.
+  loadRewardedAd().catch(() => {});
   if (!canUseAds()) return;
   loadInterstitialAd().catch(() => {});
-  loadRewardedAd().catch(() => {});
+
 }
 
 export async function refreshAdsForCurrentUser(): Promise<void> {
