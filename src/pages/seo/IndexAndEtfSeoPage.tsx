@@ -151,7 +151,7 @@ function renderAssetPage(p: {
   ];
   return (
     <SeoLayout breadcrumbs={breadcrumbs} ctaHref={p.ctaHref} ctaLabel="Open in app">
-      <SeoHead title={content.seoTitle} description={content.metaDescription} pathname={p.pathname} noindex={noindex} schemas={schemas} />
+      <SeoHead title={content.seoTitle} description={content.metaDescription} pathname={p.pathname} noindex={noindex} schemas={schemas} image={ogImageUrl({ kind: p.kind, symbol: p.symbol, title: p.displaySymbol, subtitle: p.name })} />
       <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{content.h1}</h1>
       <p className="mt-3 text-muted-foreground max-w-3xl">{content.intro}</p>
       <StatGrid items={stats} />
