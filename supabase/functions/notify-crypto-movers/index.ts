@@ -133,6 +133,7 @@ Deno.serve(async (req) => {
         // movers without disabling all market insights.
         category: "crypto_movers",
         phase: `crypto_${type}`,
+        market_region: "CRYPTO",
         data: {
           type: `crypto_${type}`,
           url: deepLink,
