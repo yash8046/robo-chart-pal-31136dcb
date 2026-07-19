@@ -10,7 +10,7 @@ import { ETF_ASSETS, INDEX_ASSETS } from "@/lib/seo/assetCatalog";
 import { fetchSeoQuote, type SeoQuote } from "@/lib/seo/fetchSeoQuote";
 import { buildAssetContent } from "@/lib/seo/contentBuilder";
 import { breadcrumbSchema, faqSchema, financialProductSchema, organizationSchema } from "@/lib/seo/schema";
-import { canonicalUrl } from "@/lib/seo/seoConfig";
+import { canonicalUrl, ogImageUrl } from "@/lib/seo/seoConfig";
 import { popularIndicators, popularStrategies } from "@/lib/seo/relatedLinks";
 
 function useQuote(sym: string | undefined) {
