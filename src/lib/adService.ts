@@ -397,7 +397,7 @@ async function loadInterstitialAd(): Promise<void> {
 }
 
 async function loadRewardedAd(): Promise<void> {
-  if (!canUseAds() || rewardedAdLoaded) return;
+  if (!canUseRewardedAds() || rewardedAdLoaded) return;
 
   try {
     const options: RewardAdOptions = {
