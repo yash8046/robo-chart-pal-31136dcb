@@ -395,6 +395,7 @@ Deno.serve(async (req) => {
         body: insight.body,
         category: 'market_insight',
         phase: `${region.toLowerCase()}_${phase}`,
+        market_region: region,
         ignore_daily_cap: true,
         dedupe_window_minutes: 360,
         data: {
