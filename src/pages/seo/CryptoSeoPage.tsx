@@ -20,7 +20,7 @@ import {
   financialProductSchema,
   organizationSchema,
 } from "@/lib/seo/schema";
-import { canonicalUrl } from "@/lib/seo/seoConfig";
+import { canonicalUrl, ogImageUrl } from "@/lib/seo/seoConfig";
 import { popularIndicators, popularStrategies, relatedCrypto } from "@/lib/seo/relatedLinks";
 
 interface BinanceTicker24h {
@@ -126,6 +126,7 @@ export default function CryptoSeoPage() {
         pathname={pathname}
         noindex={noindex}
         schemas={schemas}
+        image={ogImageUrl({ kind: "crypto", symbol: meta.pair })}
       />
       <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{content.h1}</h1>
       <p className="mt-3 text-muted-foreground max-w-3xl">{content.intro}</p>

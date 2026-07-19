@@ -7,6 +7,32 @@ export const SEO_ORG_NAME = "AlgoInsight";
 export const SEO_ORG_LOGO = `${SEO_BASE_URL}/app-icon.png`;
 export const SEO_DEFAULT_OG_IMAGE = `${SEO_BASE_URL}/og-image.jpg?v=2`;
 
+/** Public URL of the dynamic OG image edge function. */
+export const OG_IMAGE_ENDPOINT =
+  "https://wfqgedgfwyfnqporblww.supabase.co/functions/v1/og-image";
+
+type OgImageKind = "stock" | "crypto" | "index" | "etf" | "generic";
+
+/**
+ * Build a URL to the dynamic OG image generator. Returns a stable URL per
+ * asset so social platforms cache it correctly.
+ */
+export function ogImageUrl(params: {
+  kind: OgImageKind;
+  symbol?: string;
+  title?: string;
+  subtitle?: string;
+  badge?: string;
+}): string {
+  const q = new URLSearchParams();
+  q.set("kind", params.kind);
+  if (params.symbol) q.set("symbol", params.symbol);
+  if (params.title) q.set("title", params.title);
+  if (params.subtitle) q.set("subtitle", params.subtitle);
+  if (params.badge) q.set("badge", params.badge);
+  return `${OG_IMAGE_ENDPOINT}?${q.toString()}`;
+}
+
 /**
  * Path prefixes that identify a *public SEO landing surface*.
  * When any of these prefixes matches the current URL on the WEB build (i.e.

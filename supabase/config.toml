@@ -63,4 +63,9 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.refresh-paper-position-prices]
     verify_jwt = false
+  [functions.og-image]
+    verify_jwt = false
+  [functions.seo-keyword-expansion]
+    verify_jwt = false
+
 
