@@ -13,8 +13,6 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.manage-credits]
     verify_jwt = false
-  [functions.verify-google-play-purchase]
-    verify_jwt = false
   [functions.verify-payment]
     verify_jwt = false
   [functions.payment-webhook]
