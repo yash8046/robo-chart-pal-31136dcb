@@ -13,8 +13,6 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.manage-credits]
     verify_jwt = false
-  [functions.verify-google-play-purchase]
-    verify_jwt = false
   [functions.verify-payment]
     verify_jwt = false
   [functions.payment-webhook]
@@ -24,8 +22,6 @@ project_id = "wfqgedgfwyfnqporblww"
   [functions.send-push]
     verify_jwt = false
   [functions.admin-user-ban]
-    verify_jwt = false
-  [functions.notify-market-insight]
     verify_jwt = false
   [functions.notify-education]
     verify_jwt = false
