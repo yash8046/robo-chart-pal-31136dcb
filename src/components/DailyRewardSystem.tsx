@@ -351,11 +351,11 @@ export function DailyRewardPopup() {
       <div className="relative flex min-h-full items-center justify-center px-4 py-6" style={{ zIndex: 2, pointerEvents: 'none' }}>
         {spark && <div className="pointer-events-none absolute inset-0 reward-confetti" />}
         <section
-          className="reward-popup relative w-full max-w-[430px] overflow-hidden rounded-[28px] border p-5 text-foreground shadow-2xl"
+          className="reward-popup relative w-full max-w-[430px] overflow-hidden rounded-[28px] border p-5 text-foreground"
           style={{
-            background: 'linear-gradient(160deg, hsl(var(--gain) / 0.22), hsl(var(--primary) / 0.18) 38%, hsl(190 90% 72% / 0.24) 72%, hsl(var(--card) / 0.92)), hsl(var(--card))',
+            background: 'linear-gradient(160deg, hsl(var(--gain) / 0.22), hsl(var(--primary) / 0.18) 38%, hsl(190 90% 72% / 0.24) 72%, hsl(var(--card) / 0.94)), hsl(var(--card))',
             borderColor: 'hsl(var(--primary) / 0.28)',
-            boxShadow: '0 28px 70px hsl(var(--foreground) / 0.22), inset 0 1px 0 hsl(var(--background) / 0.58)',
+            boxShadow: '0 22px 56px hsl(var(--foreground) / 0.16), inset 0 1px 0 hsl(var(--background) / 0.55)',
             pointerEvents: 'auto',
           }}
           onClick={(event) => event.stopPropagation()}
@@ -372,48 +372,94 @@ export function DailyRewardPopup() {
             </button>
           )}
 
-          <div className="pointer-events-none absolute -right-16 -top-12 h-40 w-40 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.42)' }} />
-          <div className="pointer-events-none absolute -bottom-16 left-2 h-40 w-40 rounded-full blur-3xl" style={{ background: 'hsl(var(--gain) / 0.30)' }} />
+          <div className="pointer-events-none absolute -right-20 -top-16 h-48 w-48 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.42)' }} />
+          <div className="pointer-events-none absolute -bottom-20 left-0 h-48 w-48 rounded-full blur-3xl" style={{ background: 'hsl(var(--gain) / 0.30)' }} />
 
           <div className="relative z-10 text-center">
-            <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[22px]" style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))', boxShadow: '0 0 34px hsl(var(--primary) / 0.35)' }}>
+            <div
+              className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[22px]"
+              style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))', boxShadow: '0 0 34px hsl(var(--primary) / 0.35)' }}
+            >
               <Gift className="h-8 w-8 text-primary-foreground" />
             </div>
-            <h2 className="text-3xl font-black tracking-normal text-foreground">Daily Rewards</h2>
-            <p className="mt-1 text-sm font-semibold text-muted-foreground">Build your streak. Unlock bigger credit drops.</p>
+            <h2 className="text-[28px] font-black leading-none tracking-tight text-foreground">Daily Rewards</h2>
+            <p className="mt-1.5 text-[12px] font-semibold text-muted-foreground">Build your streak. Unlock bigger drops.</p>
 
-            <div className="mx-auto mt-4 flex flex-wrap items-center justify-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--warning) / 0.28)' }}>
+            <div className="mx-auto mt-3.5 flex flex-wrap items-center justify-center gap-2">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-black text-foreground"
+                style={{
+                  background: 'linear-gradient(135deg, hsl(var(--warning) / 0.18), hsl(var(--card) / 0.72))',
+                  borderColor: 'hsl(var(--warning) / 0.35)',
+                  boxShadow: '0 0 22px hsl(var(--warning) / 0.18)',
+                }}
+              >
                 <Flame className="h-4 w-4 text-warning" />
                 {displayStreak} Day Streak
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
+              <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
                 <Gift className="h-4 w-4 text-primary" />
                 Next +{DAILY_REWARD_AMOUNTS[currentDayIndex]}
               </span>
             </div>
           </div>
 
-          <div className="relative z-10 mt-6">
+          <div className="relative z-10 mt-5">
             <RewardStreakCards currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaim} claiming={claiming} />
           </div>
 
-          <div className="relative z-10 mt-5 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)', boxShadow: 'inset 0 2px 5px hsl(var(--foreground) / 0.08)' }}>
-            <div
-              className="h-full rounded-full transition-all duration-700"
-              style={{ width: `${((currentDayIndex + 1) / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))', boxShadow: '0 0 18px hsl(var(--gain) / 0.32)' }}
-            />
+          <div className="relative z-10 mt-5">
+            <WeeklyProgressTimeline currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} />
           </div>
 
-          <button
-            type="button"
-            onClick={handleClaim}
-            disabled={!canClaimDaily || claiming || claimedDay === currentDayIndex}
-            className="reward-claim-button relative z-10 mt-5 flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-[18px] px-5 text-base font-black text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
-          >
-            {claiming ? <Loader2 className="h-5 w-5 animate-spin" /> : canClaimDaily && claimedDay !== currentDayIndex ? <Zap className="h-5 w-5" /> : <Timer className="h-5 w-5" />}
-            {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Next reward tomorrow'}
-          </button>
+          <div className="relative z-10 mt-5">
+            <button
+              type="button"
+              onClick={handleClaim}
+              disabled={!canClaimDaily || claiming || claimedDay === currentDayIndex}
+              className={cn(
+                'reward-claim-button relative flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-[18px] px-5 text-base font-black text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-90',
+                claimedDay === currentDayIndex && 'morphed',
+              )}
+            >
+              {/* Coin burst + fly-up on successful claim */}
+              {spark && claimedDay === currentDayIndex && (
+                <>
+                  <span className="reward-coin-burst pointer-events-none absolute inset-0">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          transform: `translate(-50%, -50%) rotate(${i * 45}deg) translateY(-24px)`,
+                          animationDelay: `${i * 45}ms`,
+                        }}
+                      />
+                    ))}
+                  </span>
+                  <span className="reward-credit-fly pointer-events-none absolute -translate-x-1/2 text-lg font-black text-gain">
+                    +{DAILY_REWARD_AMOUNTS[currentDayIndex]} Credits
+                  </span>
+                </>
+              )}
+
+              {claiming ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : claimedDay === currentDayIndex ? (
+                <Check className="h-5 w-5" />
+              ) : canClaimDaily ? (
+                <Zap className="h-5 w-5" />
+              ) : (
+                <Timer className="h-5 w-5" />
+              )}
+              {claiming
+                ? 'Claiming…'
+                : claimedDay === currentDayIndex
+                  ? 'Claimed!'
+                  : canClaimDaily
+                    ? `Claim +${DAILY_REWARD_AMOUNTS[currentDayIndex]} Credits`
+                    : 'Next reward tomorrow'}
+            </button>
+          </div>
 
           {IS_NATIVE_APP && (
             <button
