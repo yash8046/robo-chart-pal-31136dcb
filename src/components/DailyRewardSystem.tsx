@@ -548,4 +548,3 @@ export function RewardCountdownPill({ countdown, canClaimDaily }: { countdown: s
     </div>
   );
 }
-}
