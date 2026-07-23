@@ -12,7 +12,7 @@ import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { CreditsHeaderTotal, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
+import { CreditsHeaderTotal, RewardCountdownPill, RewardStreakCards, WeeklyProgressTimeline } from '@/components/DailyRewardSystem';
 import { useRewardState, DAILY_REWARD_AMOUNTS } from '@/hooks/useRewardState';
 
 import GlassPopup from '@/components/ui/glass-popup';
@@ -855,8 +855,8 @@ export default function CreditsPage() {
 
                 <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaimDaily} claiming={claiming} />
 
-                <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)' }}>
-                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(displayStreak / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))' }} />
+                <div className="mt-4">
+                  <WeeklyProgressTimeline currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} />
                 </div>
 
                 <button
