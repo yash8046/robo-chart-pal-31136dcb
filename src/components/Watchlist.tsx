@@ -143,6 +143,8 @@ export default function Watchlist() {
           yahooSymbol: item.yahooSymbol,
           region: isIndianSymbol(item.yahooSymbol) ? ('IN' as const) : ('US' as const),
           symbolIsYahoo: !!item.yahooSymbol && (item.yahooSymbol.includes('.') || item.yahooSymbol.startsWith('^')),
+          // Watchlist: 30s cadence (list-context, not focus).
+          refreshMs: 30_000,
         },
       })),
     [watchlist.map((w) => `${w.symbol}:${w.yahooSymbol || ''}`).join(',')],

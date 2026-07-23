@@ -144,6 +144,8 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
           yahooSymbol: c.symbol,
           region: c.region,
           symbolIsYahoo: true,
+          // Discover rails are peripheral — refresh slowly.
+          refreshMs: 60_000,
         },
       })),
     [candidates],
