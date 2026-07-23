@@ -194,45 +194,40 @@ export function DailyRewardPopup() {
 
   const handleClaim = useCallback(async () => {
     if (claiming) return;
+    if (!canClaimDaily || claimedDay === currentDayIndex) return;
     setClaiming(true);
 
-    // Optimistic UI: celebrate + mark the day claimed + grant credit locally
-    // and close the popup right away. The edge function continues in the
-    // background — toast confirms or rolls back if it actually fails.
-    setSpark(true);
-    setClaimedDay(currentDayIndex);
     const optimisticAmount = DAILY_REWARD_AMOUNTS[currentDayIndex];
-    if (seenKey) localStorage.setItem(seenKey, '1');
 
-    window.setTimeout(() => setSpark(false), 1800);
-    window.setTimeout(close, 1600);
-
-    // Fire-and-forget background reconciliation.
-    (async () => {
-      try {
-        const { data, error } = await supabase.functions.invoke('claim-daily-credits');
-        if (data?.claimed) {
-          // Already-claimed is a no-op; balance will reconcile on refetch.
-        } else if (error || data?.error) {
-          const reason =
-            (data?.error as string | undefined) ||
-            (error as any)?.message ||
-            'Could not claim credits. Try again later.';
-          // eslint-disable-next-line no-console
-          console.error('[daily-reward] claim failed', { error, data });
-          toast.error(reason);
-        } else {
-          toast.success(`Claimed ${data?.added ?? optimisticAmount} credits!`);
-        }
-        Promise.all([fetchCredits(), refetch()]).catch(() => {});
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.error('[daily-reward] claim threw', err);
-      } finally {
-        setClaiming(false);
+    try {
+      const { data, error } = await supabase.functions.invoke('claim-daily-credits');
+      if (error || (data?.error && !data?.claimed)) {
+        const reason =
+          (data?.error as string | undefined) ||
+          (error as any)?.message ||
+          'Could not claim credits. Try again later.';
+        console.error('[daily-reward] claim failed', { error, data });
+        toast.error(reason);
+        return;
       }
-    })();
-  }, [claiming, close, currentDayIndex, fetchCredits, refetch, seenKey]);
+
+      // Only NOW mark the day as claimed — after server confirms.
+      setClaimedDay(currentDayIndex);
+      setSpark(true);
+      if (seenKey) localStorage.setItem(seenKey, '1');
+      if (!data?.claimed) {
+        toast.success(`Claimed ${data?.added ?? optimisticAmount} credits!`);
+      }
+      Promise.all([fetchCredits(), refetch()]).catch(() => {});
+      window.setTimeout(() => setSpark(false), 1800);
+      window.setTimeout(close, 1600);
+    } catch (err) {
+      console.error('[daily-reward] claim threw', err);
+      toast.error('Could not claim credits. Try again later.');
+    } finally {
+      setClaiming(false);
+    }
+  }, [claiming, canClaimDaily, claimedDay, close, currentDayIndex, fetchCredits, refetch, seenKey]);
 
 
   const handleWatchAd = useCallback(async () => {
