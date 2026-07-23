@@ -23,8 +23,6 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.admin-user-ban]
     verify_jwt = false
-  [functions.notify-market-insight]
-    verify_jwt = false
   [functions.notify-education]
     verify_jwt = false
   [functions.sip-cron]
