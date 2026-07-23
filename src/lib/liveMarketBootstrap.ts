@@ -1,105 +1,158 @@
 /**
  * The ONE and ONLY live-market pipeline for the entire app.
  *
- * Started once from App.tsx. Idempotent (safe to call multiple times).
+ * Started once from App.tsx. Idempotent.
  *
  * - Opens ONE Binance `!miniTicker@arr` WebSocket → writes every subscribed
  *   crypto pair into liveMarketStore.
- * - Runs ONE Yahoo Finance polling loop (5s cadence) → writes every
- *   subscribed stock key into liveMarketStore.
+ * - Runs ONE Yahoo Finance polling loop → each subscribed stock symbol is
+ *   fetched at its own cadence (min refreshMs across live subs), with idle
+ *   slowdown and off-hours slowdown applied.
  *
- * Only symbols currently subscribed (ref-counted in the store) are written /
- * fetched. Yahoo polling is paused when the document is hidden and resumes
- * on visibilitychange. Region-aware: IN symbols only fetched during NSE
- * session hours; US symbols always fetched (pre/post-market covered by
- * regularMarketPrice).
+ * Only symbols currently subscribed (ref-counted in the store) are fetched.
+ * The whole loop pauses when the document is hidden.
  */
 import { connectAllMiniTickerWebSocket } from '@/lib/binanceApi';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { useLiveMarketStore, type LiveQuote } from '@/stores/liveMarketStore';
+import {
+  useLiveMarketStore,
+  getStockRefreshMs,
+  DEFAULT_STOCK_REFRESH_MS,
+  type LiveQuote,
+} from '@/stores/liveMarketStore';
 import { isStockMarketOpen, isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 
 let started = false;
 let cryptoWsCleanup: (() => void) | null = null;
 let stockTimer: number | null = null;
-let stockInFlight = false;
+let stockInFlight = new Set<string>();
 let visListener: (() => void) | null = null;
+let lastInteractionAt = Date.now();
+let interactionListenersAttached = false;
 
-const STOCK_POLL_MS = 5_000;
+// Poll tick cadence — this is only the scheduler tick, not the per-symbol
+// fetch cadence. Each symbol is fetched only when its own `nextDueAt` is
+// reached, so a 5s tick with a 30s-cadence symbol = 1 fetch every 30s.
+const TICK_MS = 5_000;
+const IDLE_MS = 2 * 60 * 1000; // 2 minutes of no interaction → slow down
+const IDLE_MULTIPLIER = 3;
+const OFF_HOURS_MIN_MS = 5 * 60 * 1000; // 5 min when the market is closed
+
+function noteInteraction() {
+  lastInteractionAt = Date.now();
+}
+
+function attachInteractionListeners() {
+  if (interactionListenersAttached || typeof window === 'undefined') return;
+  interactionListenersAttached = true;
+  const opts = { passive: true, capture: true } as const;
+  window.addEventListener('pointerdown', noteInteraction, opts);
+  window.addEventListener('keydown', noteInteraction, opts);
+  window.addEventListener('wheel', noteInteraction, opts);
+  window.addEventListener('touchstart', noteInteraction, opts);
+}
+
+function isIdle(): boolean {
+  return Date.now() - lastInteractionAt > IDLE_MS;
+}
+
+async function fetchOne(key: string) {
+  const state = useLiveMarketStore.getState();
+  const sub = state.stockSubs[key];
+  if (!sub) return; // unsubscribed mid-flight
+  const meta = sub.meta;
+  const fetchSym = meta.yahooSymbol || key;
+  const isYahoo =
+    !!meta.symbolIsYahoo ||
+    (!!meta.yahooSymbol && (meta.yahooSymbol.includes('.') || meta.yahooSymbol.startsWith('^')));
+  const region = meta.region || (isIndianYahooSymbol(fetchSym) ? 'IN' : undefined);
+  try {
+    const data = await fetchYahooFinanceData(
+      fetchSym,
+      'SD_1D',
+      false,
+      region,
+      true,
+      isYahoo,
+    );
+    const price = Number(data.regularMarketPrice);
+    const prev = Number(data.previousClose);
+    if (!Number.isFinite(price) || price <= 0) return;
+    const changePct = prev > 0 ? ((price - prev) / prev) * 100 : 0;
+    const quote: LiveQuote = {
+      price,
+      changePct,
+      change: prev > 0 ? price - prev : 0,
+      prevClose: prev > 0 ? prev : undefined,
+      ts: Date.now(),
+    };
+    useLiveMarketStore.getState().setStockPrice(key, quote);
+  } catch {
+    /* transient; retry next due window */
+  }
+}
 
 async function stockTick() {
-  if (stockInFlight) return;
   if (typeof document !== 'undefined' && document.hidden) return;
 
   const subs = useLiveMarketStore.getState().stockSubs;
   const keys = Object.keys(subs);
   if (keys.length === 0) return;
 
-  // Region gate: skip IN symbols outside NSE session.
-  const eligible = keys.filter((k) => {
-    const meta = subs[k].meta;
-    const yahoo = meta.yahooSymbol || k;
-    if (meta.region === 'IN' || isIndianYahooSymbol(yahoo)) {
-      return isStockMarketOpen(yahoo, 'IN');
-    }
-    return true;
-  });
-  if (eligible.length === 0) return;
+  const now = Date.now();
+  const idleBoost = isIdle() ? IDLE_MULTIPLIER : 1;
 
-  stockInFlight = true;
-  try {
-    // Fan out with a small concurrency limit to avoid hammering the edge fn.
-    const CONCURRENCY = 6;
-    for (let i = 0; i < eligible.length; i += CONCURRENCY) {
-      const slice = eligible.slice(i, i + CONCURRENCY);
-      await Promise.allSettled(
-        slice.map(async (key) => {
-          const meta = useLiveMarketStore.getState().stockSubs[key]?.meta;
-          if (!meta) return; // unsubscribed mid-flight
-          const fetchSym = meta.yahooSymbol || key;
-          const isYahoo =
-            !!meta.symbolIsYahoo ||
-            (!!meta.yahooSymbol && (meta.yahooSymbol.includes('.') || meta.yahooSymbol.startsWith('^')));
-          const region =
-            meta.region ||
-            (isIndianYahooSymbol(fetchSym) ? 'IN' : undefined);
-          try {
-            const data = await fetchYahooFinanceData(
-              fetchSym,
-              'SD_1D',
-              false,
-              region,
-              true,
-              isYahoo,
-            );
-            const price = Number(data.regularMarketPrice);
-            const prev = Number(data.previousClose);
-            
-            if (!Number.isFinite(price) || price <= 0) return;
-            const changePct = prev > 0 ? ((price - prev) / prev) * 100 : 0;
-            const quote: LiveQuote = {
-              price,
-              changePct,
-              change: prev > 0 ? price - prev : 0,
-              prevClose: prev > 0 ? prev : undefined,
-              ts: Date.now(),
-            };
-            useLiveMarketStore.getState().setStockPrice(key, quote);
-          } catch {
-            /* transient; retry next tick */
-          }
-        }),
-      );
+  // Pick everything that is due and not already in flight.
+  const due: string[] = [];
+  for (const key of keys) {
+    const sub = subs[key];
+    if (!sub) continue;
+    if (stockInFlight.has(key)) continue;
+
+    const yahoo = sub.meta.yahooSymbol || key;
+    const isIndian = sub.meta.region === 'IN' || isIndianYahooSymbol(yahoo);
+    const marketOpen = isIndian ? isStockMarketOpen(yahoo, 'IN') : isStockMarketOpen(yahoo, 'US');
+
+    // Base cadence: min across subs. Bump when idle or market closed.
+    let effective = getStockRefreshMs(sub) * idleBoost;
+    if (!marketOpen) effective = Math.max(effective, OFF_HOURS_MIN_MS);
+    // Indian off-hours: nothing to gain from polling at all.
+    if (isIndian && !marketOpen) {
+      // Push nextDueAt far out so we don't spin.
+      useLiveMarketStore.getState().markStockNextDue(key, now + OFF_HOURS_MIN_MS);
+      continue;
     }
-  } finally {
-    stockInFlight = false;
+
+    if (sub.nextDueAt > now) continue;
+
+    due.push(key);
+    // Reserve the next-due slot immediately so we don't double-schedule if
+    // the fetch takes longer than one tick.
+    useLiveMarketStore.getState().markStockNextDue(key, now + effective);
+  }
+
+  if (due.length === 0) return;
+
+  const CONCURRENCY = 6;
+  for (let i = 0; i < due.length; i += CONCURRENCY) {
+    const slice = due.slice(i, i + CONCURRENCY);
+    await Promise.allSettled(
+      slice.map(async (key) => {
+        stockInFlight.add(key);
+        try {
+          await fetchOne(key);
+        } finally {
+          stockInFlight.delete(key);
+        }
+      }),
+    );
   }
 }
 
 function scheduleStockLoop() {
   if (stockTimer != null) return;
   stockTick();
-  stockTimer = window.setInterval(stockTick, STOCK_POLL_MS);
+  stockTimer = window.setInterval(stockTick, TICK_MS);
 }
 
 function stopStockLoop() {
@@ -112,6 +165,7 @@ function stopStockLoop() {
 export function startLiveMarket() {
   if (started) return;
   started = true;
+  attachInteractionListeners();
 
   // ── Single Binance WebSocket ──
   cryptoWsCleanup = connectAllMiniTickerWebSocket((batch) => {
@@ -119,7 +173,7 @@ export function startLiveMarket() {
     if (Object.keys(subs).length === 0) return;
     const updates: Array<[string, LiveQuote]> = [];
     for (const t of batch) {
-      if (!subs[t.symbol]) continue; // not subscribed → ignore
+      if (!subs[t.symbol]) continue;
       const changePct = t.open > 0 ? ((t.lastPrice - t.open) / t.open) * 100 : 0;
       updates.push([
         t.symbol,
@@ -145,8 +199,17 @@ export function startLiveMarket() {
   scheduleStockLoop();
   visListener = () => {
     if (typeof document === 'undefined') return;
-    if (document.hidden) stopStockLoop();
-    else scheduleStockLoop();
+    if (document.hidden) {
+      stopStockLoop();
+    } else {
+      // Mark all subs due immediately on resume so users see fresh data.
+      const subs = useLiveMarketStore.getState().stockSubs;
+      const now = Date.now();
+      for (const key of Object.keys(subs)) {
+        useLiveMarketStore.getState().markStockNextDue(key, now);
+      }
+      scheduleStockLoop();
+    }
   };
   document.addEventListener('visibilitychange', visListener);
 }
@@ -162,3 +225,5 @@ export function stopLiveMarket() {
     visListener = null;
   }
 }
+
+export { DEFAULT_STOCK_REFRESH_MS };

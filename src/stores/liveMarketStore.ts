@@ -5,46 +5,57 @@
  *
  * Producers (only allowed writers):
  *   - liveMarketBootstrap.ts → one Binance `!miniTicker@arr` WebSocket
- *   - liveMarketBootstrap.ts → one Yahoo Finance polling loop (5s)
+ *   - liveMarketBootstrap.ts → one Yahoo Finance polling loop
  *
  * Consumers use `useLiveCryptoPrice(pair)` / `useLiveStockPrice(key, meta)`
  * hooks. Selectors are symbol-scoped so only components displaying a changed
  * symbol re-render.
  *
- * Subscriptions are ref-counted; the poll loop only fetches symbols with a
- * live count > 0. Historical/candle fetching is NOT routed through here.
+ * Subscriptions are ref-counted. Each stock subscription may declare a
+ * desired `refreshMs`; the poll loop fetches at the MINIMUM cadence across
+ * all live subs for that symbol (i.e. the most demanding consumer wins).
  */
 import { create } from 'zustand';
 
 export interface LiveQuote {
-  price: number;          // last price (canonical currency: crypto=USD, stock=native)
-  changePct: number;      // % change vs day open / prev close
-  change?: number;        // absolute change in same currency as `price`
-  prevClose?: number;     // stocks
-  open?: number;          // crypto (24h open); stocks (day open if available)
+  price: number;
+  changePct: number;
+  change?: number;
+  prevClose?: number;
+  open?: number;
   high?: number;
   low?: number;
   volume?: number;
   quoteVolume?: number;
-  ts: number;             // last update timestamp (ms)
+  ts: number;
 }
 
 export interface StockSubMeta {
   yahooSymbol?: string;
   region?: 'IN' | 'US';
   symbolIsYahoo?: boolean;
+  /** Desired refresh cadence in ms. Loop uses MIN across all subs. */
+  refreshMs?: number;
 }
 
-interface Subscription<M = unknown> {
+interface StockSubscription {
   count: number;
-  meta: M;
+  meta: StockSubMeta;
+  /** Every live subscriber's requested refreshMs (may repeat). */
+  refreshMsList: number[];
+  /** Earliest timestamp at which the next fetch may run. */
+  nextDueAt: number;
+}
+
+interface CryptoSubscription {
+  count: number;
 }
 
 interface LiveMarketState {
   cryptoPrices: Record<string, LiveQuote>;
   stockPrices: Record<string, LiveQuote>;
-  cryptoSubs: Record<string, Subscription<undefined>>;
-  stockSubs: Record<string, Subscription<StockSubMeta>>;
+  cryptoSubs: Record<string, CryptoSubscription>;
+  stockSubs: Record<string, StockSubscription>;
 
   subscribeCrypto: (pair: string) => () => void;
   subscribeStock: (key: string, meta?: StockSubMeta) => () => void;
@@ -52,7 +63,12 @@ interface LiveMarketState {
   setCryptoPrice: (pair: string, quote: LiveQuote) => void;
   setStockPrice: (key: string, quote: LiveQuote) => void;
   setManyCryptoPrices: (updates: Array<[string, LiveQuote]>) => void;
+
+  /** Producer hook: mark next fetch time for a stock key. */
+  markStockNextDue: (key: string, nextDueAt: number) => void;
 }
+
+const DEFAULT_STOCK_REFRESH_MS = 30_000;
 
 const EPS = 1e-9;
 function quoteEquals(a: LiveQuote | undefined, b: LiveQuote): boolean {
@@ -78,7 +94,7 @@ export const useLiveMarketStore = create<LiveMarketState>((set, get) => ({
       return {
         cryptoSubs: {
           ...s.cryptoSubs,
-          [pair]: { count: (prev?.count ?? 0) + 1, meta: undefined },
+          [pair]: { count: (prev?.count ?? 0) + 1 },
         },
       };
     });
@@ -89,20 +105,29 @@ export const useLiveMarketStore = create<LiveMarketState>((set, get) => ({
         const nextCount = prev.count - 1;
         const nextSubs = { ...s.cryptoSubs };
         if (nextCount <= 0) delete nextSubs[pair];
-        else nextSubs[pair] = { ...prev, count: nextCount };
+        else nextSubs[pair] = { count: nextCount };
         return { cryptoSubs: nextSubs };
       });
     };
   },
 
   subscribeStock: (key, meta = {}) => {
+    const desired = Math.max(1_000, meta.refreshMs ?? DEFAULT_STOCK_REFRESH_MS);
     set((s) => {
       const prev = s.stockSubs[key];
       const mergedMeta: StockSubMeta = { ...prev?.meta, ...meta };
+      // Never carry `refreshMs` in meta (it's tracked per-sub in refreshMsList).
+      delete (mergedMeta as any).refreshMs;
+      const refreshMsList = prev ? [...prev.refreshMsList, desired] : [desired];
       return {
         stockSubs: {
           ...s.stockSubs,
-          [key]: { count: (prev?.count ?? 0) + 1, meta: mergedMeta },
+          [key]: {
+            count: (prev?.count ?? 0) + 1,
+            meta: mergedMeta,
+            refreshMsList,
+            nextDueAt: prev?.nextDueAt ?? 0,
+          },
         },
       };
     });
@@ -112,8 +137,16 @@ export const useLiveMarketStore = create<LiveMarketState>((set, get) => ({
         if (!prev) return {} as any;
         const nextCount = prev.count - 1;
         const nextSubs = { ...s.stockSubs };
-        if (nextCount <= 0) delete nextSubs[key];
-        else nextSubs[key] = { ...prev, count: nextCount };
+        if (nextCount <= 0) {
+          delete nextSubs[key];
+        } else {
+          const idx = prev.refreshMsList.indexOf(desired);
+          const nextList =
+            idx >= 0
+              ? [...prev.refreshMsList.slice(0, idx), ...prev.refreshMsList.slice(idx + 1)]
+              : prev.refreshMsList;
+          nextSubs[key] = { ...prev, count: nextCount, refreshMsList: nextList };
+        }
         return { stockSubs: nextSubs };
       });
     };
@@ -145,6 +178,17 @@ export const useLiveMarketStore = create<LiveMarketState>((set, get) => ({
     }
     if (mutated) set({ cryptoPrices: next });
   },
+
+  markStockNextDue: (key, nextDueAt) => {
+    const prev = get().stockSubs[key];
+    if (!prev) return;
+    // Direct mutation would be cheaper, but we keep it immutable-safe.
+    set((s) => {
+      const cur = s.stockSubs[key];
+      if (!cur) return {} as any;
+      return { stockSubs: { ...s.stockSubs, [key]: { ...cur, nextDueAt } } };
+    });
+  },
 }));
 
 /** Direct (non-hook) read helpers — for order placement / imperative code. */
@@ -154,3 +198,11 @@ export function getLiveCryptoQuote(pair: string): LiveQuote | undefined {
 export function getLiveStockQuote(key: string): LiveQuote | undefined {
   return useLiveMarketStore.getState().stockPrices[key];
 }
+
+/** Minimum requested refresh cadence for a stock sub (ms). */
+export function getStockRefreshMs(sub: StockSubscription | undefined): number {
+  if (!sub || sub.refreshMsList.length === 0) return DEFAULT_STOCK_REFRESH_MS;
+  return Math.min(...sub.refreshMsList);
+}
+
+export { DEFAULT_STOCK_REFRESH_MS };

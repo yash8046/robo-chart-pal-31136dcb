@@ -345,6 +345,8 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       yahooSymbol,
       region: marketRegion,
       symbolIsYahoo: !!yahooSymbol && (yahooSymbol.includes('.') || yahooSymbol.startsWith('^')),
+      // Detail-page owner: 5s ticks while page is open, auto-pauses on unmount.
+      refreshMs: 5_000,
     }),
     [yahooSymbol, marketRegion],
   );
@@ -597,6 +599,7 @@ export default function StockDetailPage() {
           yahooSymbol: data.yahooSymbol,
           region: (isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US') as 'IN' | 'US',
           symbolIsYahoo: data.yahooSymbol.includes('.') || data.yahooSymbol.startsWith('^'),
+          refreshMs: 5_000,
         }
       : undefined,
     [data?.yahooSymbol],
