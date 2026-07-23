@@ -517,10 +517,35 @@ export function CreditsHeaderTotal({ totalCredits, loading, planLabel }: { total
 }
 
 export function RewardCountdownPill({ countdown, canClaimDaily }: { countdown: string; canClaimDaily: boolean }) {
+  // Split the countdown into HH:MM and :SS so the seconds can subtly pulse.
+  const [hhmm, ss] = (() => {
+    const parts = countdown.split(':');
+    if (parts.length === 3) return [`${parts[0]}:${parts[1]}`, parts[2]] as const;
+    return [countdown, ''] as const;
+  })();
+
   return (
-    <div className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
-      {canClaimDaily ? <Zap className="h-3 w-3 text-primary" /> : <Timer className="h-3 w-3 text-primary" />}
-      {canClaimDaily ? 'Ready now' : `Next reward in: ${countdown}`}
+    <div
+      className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-black text-foreground"
+      style={{
+        background: 'linear-gradient(135deg, hsl(var(--card) / 0.72), hsl(var(--primary) / 0.10))',
+        borderColor: 'hsl(var(--primary) / 0.28)',
+        boxShadow: '0 0 18px hsl(var(--primary) / 0.12)',
+      }}
+    >
+      {canClaimDaily ? <Zap className="h-3.5 w-3.5 text-primary" /> : <Timer className="h-3.5 w-3.5 text-primary" />}
+      {canClaimDaily ? (
+        <span>Ready now</span>
+      ) : (
+        <span className="flex items-baseline gap-1">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Next</span>
+          <span className="font-mono tabular-nums text-[12px] text-foreground">{hhmm}</span>
+          {ss && (
+            <span className="font-mono tabular-nums text-[12px] text-primary animate-pulse">:{ss}</span>
+          )}
+        </span>
+      )}
     </div>
   );
+}
 }
