@@ -346,7 +346,8 @@ export default function CreditsPage() {
       const h = Math.floor(diff / 3600000);
       const m = Math.floor((diff % 3600000) / 60000);
       const s = Math.floor((diff % 60000) / 1000);
-      setCountdown(`${h}h ${m}m ${s}s`);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      setCountdown(`${pad(h)}:${pad(m)}:${pad(s)}`);
     };
     tick();
     const iv = setInterval(tick, 1000);
