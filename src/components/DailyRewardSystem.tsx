@@ -21,6 +21,63 @@ function formatLedgerDate(value: string) {
   return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short' }).format(new Date(value));
 }
 
+/** Weekly progress timeline — 1─2─3─4─5─6─🏆, with the completed prefix glowing. */
+export function WeeklyProgressTimeline({
+  currentDayIndex,
+  canClaimDaily,
+  claimedDay,
+}: {
+  currentDayIndex: number;
+  canClaimDaily: boolean;
+  claimedDay?: number | null;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-1 px-0.5">
+      {Array.from({ length: 7 }, (_, i) => {
+        const isBonus = i === 6;
+        const isCurrent = i === currentDayIndex && canClaimDaily && claimedDay !== i;
+        const isDone = i < currentDayIndex || claimedDay === i || (i === currentDayIndex && !canClaimDaily);
+        return (
+          <div key={i} className="flex flex-1 items-center last:flex-initial">
+            <div
+              className={cn(
+                'relative grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[9px] font-black transition-all',
+                isBonus && 'h-7 w-7 text-[10px]',
+                isCurrent && 'scale-110 text-primary-foreground',
+                isDone && !isCurrent && 'text-primary-foreground reward-timeline-node-done',
+                !isDone && !isCurrent && 'text-muted-foreground',
+              )}
+              style={{
+                background: isCurrent
+                  ? 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))'
+                  : isDone
+                    ? 'linear-gradient(135deg, hsl(var(--gain)), hsl(var(--primary) / 0.7))'
+                    : 'hsl(var(--background) / 0.5)',
+                borderColor: isCurrent
+                  ? 'hsl(var(--primary) / 0.65)'
+                  : isDone
+                    ? 'hsl(var(--gain) / 0.5)'
+                    : 'hsl(var(--border) / 0.5)',
+              }}
+            >
+              {isBonus ? <Trophy className="h-3 w-3" /> : isDone && !isCurrent ? <Check className="h-3 w-3" /> : i + 1}
+            </div>
+            {i < 6 && (
+              <div
+                className="mx-0.5 h-[2px] flex-1 rounded-full transition-all"
+                style={{
+                  background: i < currentDayIndex
+                    ? 'linear-gradient(90deg, hsl(var(--gain)), hsl(var(--primary) / 0.6))'
+                    : 'hsl(var(--border) / 0.45)',
+                }}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function RewardStreakCards({
   currentDayIndex,
@@ -48,7 +105,7 @@ export function RewardStreakCards({
     )}>
       {DAILY_REWARD_AMOUNTS.map((reward, i) => {
         const isToday = i === currentDayIndex;
-        const isCurrent = isToday && canClaimDaily;
+        const isCurrent = isToday && canClaimDaily && claimedDay !== i;
         const isClaimed = i < currentDayIndex || claimedDay === i || (isToday && !canClaimDaily);
         const isLocked = i > currentDayIndex;
         const isBonus = i === 6;
@@ -63,7 +120,7 @@ export function RewardStreakCards({
             className={cn(
               'reward-card relative isolate flex flex-col items-center justify-between overflow-hidden rounded-[20px] border transition-all duration-300 active:scale-95 snap-start',
               layout === 'popup'
-                ? cn('min-h-[108px] px-2.5 py-3', isBonus && 'col-span-2 min-h-[112px]')
+                ? cn('min-h-[112px] px-2.5 py-3', isBonus && 'col-span-2 min-h-[116px]')
                 : compact
                   ? 'min-h-[92px] min-w-[78px] px-2.5 py-3'
                   : 'min-h-[112px] min-w-[92px] px-2.5 py-3',
@@ -74,25 +131,47 @@ export function RewardStreakCards({
             )}
           >
             {isCurrent && <span className="absolute inset-0 -z-10 animate-reward-shimmer" />}
+            {isCurrent && (
+              <span
+                className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-primary-foreground reward-halo-float"
+                style={{
+                  background: 'linear-gradient(135deg, hsl(var(--gain)), hsl(var(--primary)))',
+                  borderColor: 'hsl(var(--gain) / 0.6)',
+                  boxShadow: '0 0 18px hsl(var(--gain) / 0.6)',
+                }}
+              >
+                Today
+              </span>
+            )}
             {isBonus && (
-              <span className="absolute right-1 top-1 rounded-full border px-1.5 py-0.5 text-[7px] font-black uppercase text-warning" style={{ background: 'hsl(var(--warning) / 0.12)', borderColor: 'hsl(var(--warning) / 0.28)' }}>
+              <span className="absolute right-1 top-1 rounded-full border px-1.5 py-0.5 text-[7px] font-black uppercase text-warning" style={{ background: 'hsl(var(--warning) / 0.14)', borderColor: 'hsl(var(--warning) / 0.32)' }}>
                 Bonus
               </span>
             )}
 
             <span className={cn('font-black uppercase tracking-wide text-muted-foreground', compact ? 'text-[8px]' : 'text-[10px]')}>Day {i + 1}</span>
 
-            <span
-              className={cn('grid rounded-full place-items-center transition-transform duration-300', isCurrent && 'scale-110', compact ? 'h-8 w-8' : 'h-11 w-11')}
-              style={{
-                background: isLocked
-                  ? 'hsl(var(--muted) / 0.58)'
-                  : isBonus
-                    ? 'linear-gradient(135deg, hsl(var(--warning) / 0.32), hsl(var(--gain) / 0.18))'
-                    : 'linear-gradient(135deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.18))',
-              }}
-            >
-              <Icon className={cn(isClaimed && !isCurrent ? 'text-gain' : isBonus ? 'text-warning' : isLocked ? 'text-primary/60' : 'text-primary', compact ? 'h-4 w-4' : 'h-5 w-5')} />
+            <span className="relative">
+              {isCurrent && (
+                <span
+                  className="reward-halo-ring pointer-events-none absolute inset-0 -z-10 rounded-full"
+                  style={{ background: 'radial-gradient(circle, hsl(var(--gain) / 0.55), transparent 70%)' }}
+                />
+              )}
+              <span
+                className={cn('grid rounded-full place-items-center transition-transform duration-300', isCurrent && 'scale-110', compact ? 'h-8 w-8' : 'h-11 w-11')}
+                style={{
+                  background: isLocked
+                    ? 'hsl(var(--muted) / 0.58)'
+                    : isBonus
+                      ? 'linear-gradient(135deg, hsl(var(--warning) / 0.34), hsl(var(--gain) / 0.20))'
+                      : isCurrent
+                        ? 'linear-gradient(135deg, hsl(var(--gain) / 0.32), hsl(var(--primary) / 0.22))'
+                        : 'linear-gradient(135deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.18))',
+                }}
+              >
+                <Icon className={cn(isClaimed && !isCurrent ? 'text-gain' : isBonus ? 'text-warning' : isLocked ? 'text-primary/60' : 'text-primary', compact ? 'h-4 w-4' : 'h-5 w-5', isCurrent && 'reward-halo-float')} />
+              </span>
             </span>
 
             <span className={cn('flex items-center gap-0.5 font-black text-foreground', compact ? 'text-[11px]' : 'text-sm')}>
@@ -113,6 +192,7 @@ export function RewardStreakCards({
     </div>
   );
 }
+
 
 export function DailyRewardPopup() {
   const { user } = useAuth();
