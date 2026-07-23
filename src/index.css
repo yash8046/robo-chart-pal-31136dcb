@@ -471,38 +471,82 @@
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes reward-glow-pulse {
-  0%, 100% { box-shadow: 0 0 18px hsl(var(--gain) / 0.22), inset 0 1px 0 hsl(var(--background) / 0.62); }
-  50% { box-shadow: 0 0 34px hsl(var(--gain) / 0.42), 0 0 18px hsl(var(--primary) / 0.26), inset 0 1px 0 hsl(var(--background) / 0.72); }
+  0%, 100% { box-shadow: 0 0 22px hsl(var(--gain) / 0.28), 0 0 0 1px hsl(var(--gain) / 0.42), inset 0 1px 0 hsl(var(--background) / 0.62); }
+  50% { box-shadow: 0 0 44px hsl(var(--gain) / 0.55), 0 0 22px hsl(var(--primary) / 0.32), 0 0 0 1px hsl(var(--gain) / 0.62), inset 0 1px 0 hsl(var(--background) / 0.72); }
 }
 @keyframes reward-shimmer {
-  0% { transform: translateX(-120%) skewX(-18deg); background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.42), transparent); }
-  100% { transform: translateX(120%) skewX(-18deg); background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.42), transparent); }
+  0% { transform: translateX(-120%) skewX(-18deg); background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.46), transparent); }
+  100% { transform: translateX(120%) skewX(-18deg); background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.46), transparent); }
 }
 @keyframes reward-button-glow {
   0%, 100% { box-shadow: 0 10px 28px hsl(var(--primary) / 0.28), inset 0 1px 0 hsl(var(--background) / 0.42); }
   50% { box-shadow: 0 14px 38px hsl(var(--gain) / 0.42), 0 0 18px hsl(190 84% 62% / 0.30), inset 0 1px 0 hsl(var(--background) / 0.52); }
 }
+@keyframes reward-halo-float {
+  0%, 100% { transform: translateY(0) rotate(-6deg); opacity: 0.85; }
+  50% { transform: translateY(-4px) rotate(6deg); opacity: 1; }
+}
+@keyframes reward-halo-ring {
+  0% { transform: scale(0.85); opacity: 0.55; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes reward-coin-burst {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0; }
+}
+@keyframes reward-credit-fly {
+  0% { transform: translate(-50%, 12px) scale(0.7); opacity: 0; }
+  20% { transform: translate(-50%, 0) scale(1.15); opacity: 1; }
+  60% { transform: translate(-50%, -34px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -78px) scale(0.9); opacity: 0; }
+}
+@keyframes reward-timeline-glow {
+  0%, 100% { box-shadow: 0 0 12px hsl(var(--gain) / 0.45); }
+  50% { box-shadow: 0 0 22px hsl(var(--gain) / 0.75), 0 0 6px hsl(var(--primary) / 0.55); }
+}
 .reward-popup { animation: reward-popup-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .reward-card {
-  background: linear-gradient(160deg, hsl(var(--card) / 0.76), hsl(var(--background) / 0.34));
-  border-color: hsl(var(--border) / 0.52);
-  box-shadow: inset 0 1px 0 hsl(var(--background) / 0.32), 0 10px 24px hsl(var(--foreground) / 0.08);
+  background: linear-gradient(160deg, hsl(var(--card) / 0.78), hsl(var(--background) / 0.36));
+  border-color: hsl(var(--border) / 0.5);
+  box-shadow: inset 0 1px 0 hsl(var(--background) / 0.32), 0 6px 18px hsl(var(--foreground) / 0.06);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 300ms ease;
 }
+.reward-card:not(:disabled):hover { transform: translateY(-2px); }
 .reward-card-today {
-  background: linear-gradient(155deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.16), hsl(190 84% 62% / 0.16));
-  border-color: hsl(var(--gain) / 0.48);
+  background: linear-gradient(155deg, hsl(var(--gain) / 0.28), hsl(var(--primary) / 0.20), hsl(190 84% 62% / 0.20));
+  border-color: hsl(var(--gain) / 0.55);
   animation: reward-glow-pulse 2.4s ease-in-out infinite;
 }
 .credits-page .reward-card-today { animation: reward-glow-pulse 2.8s ease-in-out infinite; }
 .credits-page .reward-claim-button { animation: none; box-shadow: none; }
-.reward-card-claimed { filter: saturate(0.92); background: linear-gradient(160deg, hsl(var(--gain) / 0.18), hsl(var(--card) / 0.56)); border-color: hsl(var(--gain) / 0.34); }
-.reward-card-locked { opacity: 0.58; filter: saturate(0.52); backdrop-filter: blur(3px); }
-.reward-card-bonus { border-color: hsl(var(--warning) / 0.44); background: linear-gradient(155deg, hsl(var(--warning) / 0.22), hsl(var(--gain) / 0.12), hsl(var(--card) / 0.64)); }
+.reward-card-claimed { filter: saturate(0.85); background: linear-gradient(160deg, hsl(var(--gain) / 0.16), hsl(var(--card) / 0.6)); border-color: hsl(var(--gain) / 0.32); }
+.reward-card-locked { opacity: 0.5; filter: saturate(0.42); backdrop-filter: blur(3px); }
+.reward-card-bonus { border-color: hsl(var(--warning) / 0.48); background: linear-gradient(155deg, hsl(var(--warning) / 0.24), hsl(var(--gain) / 0.14), hsl(var(--card) / 0.66)); }
 .animate-reward-shimmer { animation: reward-shimmer 2.2s ease-in-out infinite; }
+.reward-halo-float { animation: reward-halo-float 2.4s ease-in-out infinite; }
+.reward-halo-ring { animation: reward-halo-ring 1.8s ease-out infinite; }
 .reward-claim-button {
   background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--gain)), hsl(190 84% 62%));
   animation: reward-button-glow 2.6s ease-in-out infinite;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+.reward-claim-button.morphed {
+  background: linear-gradient(135deg, hsl(var(--gain)), hsl(var(--gain)));
+  animation: none;
+}
+.reward-coin-burst > span {
+  position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 999px;
+  background: radial-gradient(circle at 30% 30%, hsl(var(--warning)), hsl(var(--gain)));
+  box-shadow: 0 0 12px hsl(var(--warning) / 0.75);
+  animation: reward-coin-burst 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.reward-credit-fly {
+  position: absolute; left: 50%; bottom: 100%;
+  animation: reward-credit-fly 1400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  text-shadow: 0 0 22px hsl(var(--gain) / 0.65);
+}
+.reward-timeline-node-done { animation: reward-timeline-glow 2.2s ease-in-out infinite; }
 .reward-confetti {
   background-image:
     radial-gradient(circle at 18% 22%, hsl(var(--warning)) 0 3px, transparent 4px),
