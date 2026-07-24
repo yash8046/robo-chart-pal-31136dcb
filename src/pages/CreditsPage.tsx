@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, X, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet, TrendingUp, History } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, X, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
