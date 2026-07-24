@@ -101,7 +101,7 @@ export async function insertEvent(admin: Admin, input: InsertEventInput): Promis
   return { row: (data as InboxRow) ?? null, alreadyExists: false };
 }
 
-export async function markProcessed(admin: Admin, id: string, notes?: Record<string, unknown>) {
+export async function markProcessed(admin: Admin, id: string, _notes?: Record<string, unknown>) {
   await admin.from("billing_provider_events")
     .update({
       status: "processed",
@@ -109,10 +109,10 @@ export async function markProcessed(admin: Admin, id: string, notes?: Record<str
       last_error: null,
       last_error_category: null,
       next_retry_at: null,
-      payload_notes: notes ?? undefined, // ignored if column missing — safe extra
-    } as any)
+    })
     .eq("id", id);
 }
+
 
 export async function markRetryPending(
   admin: Admin,
