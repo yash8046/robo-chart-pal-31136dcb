@@ -4009,6 +4009,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      mark_google_play_entitlement_state: {
+        Args: {
+          _auto_renewing: boolean
+          _cancel_reason?: string
+          _expiry_time: string
+          _google_state: string
+          _plan: string
+          _product_id: string
+          _purchase_token: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       modify_sl_tp: {
         Args: { _new_price: number; _order_id: string; _user_id: string }
         Returns: Json
