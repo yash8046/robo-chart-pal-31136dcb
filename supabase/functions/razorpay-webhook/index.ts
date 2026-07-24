@@ -128,23 +128,33 @@ Deno.serve(async (req) => {
         return json({ ok: true, ignored: true });
       }
 
+      // Cycle-level idempotency: one credit grant per (subscription, cycle_start),
+      // regardless of how many payment.ids Razorpay produces for this cycle or
+      // how many times the webhook / verify-payment path fires.
+      const cycleStartEpoch = resolveCycleStart(subscription);
+      if (!cycleStartEpoch) {
+        console.error("subscription.charged missing cycle start", { subId: subscription.id });
+        return json({ error: "cycle_start_missing", retryable: true }, 500);
+      }
+      const cycleKey = razorpayCycleKey(subscription.id, cycleStartEpoch);
+
       // current_end is the end of THIS billing cycle (epoch seconds)
       const currentEnd = subscription.current_end
         ? new Date(subscription.current_end * 1000).toISOString()
-        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-      const currentStart = subscription.current_start
-        ? new Date(subscription.current_start * 1000).toISOString()
-        : new Date().toISOString();
+        : new Date(cycleStartEpoch * 1000 + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const currentStart = new Date(cycleStartEpoch * 1000).toISOString();
 
-      const purchaseToken = payment?.id || `${subscription.id}_${subscription.paid_count ?? Date.now()}`;
+      // payment.id and order_id retained separately for audit / provider history.
+      const paymentId = payment?.id ?? null;
       const orderId = payment?.order_id ?? subscription.id;
 
-      const { error } = await admin.rpc("process_google_play_payment", {
+      const { data: grantResult, error } = await admin.rpc("process_google_play_payment", {
         _user_id: userId,
         _product_id: planInfo.product,
         _verified_product_id: planInfo.product,
         _product_type: "subs",
-        _purchase_token: purchaseToken,
+        // Cycle key is the entitlement/credit-cycle identity.
+        _purchase_token: cycleKey,
         _order_id: orderId,
         _purchase_state: "PURCHASED",
         _acknowledged: true,
@@ -157,14 +167,35 @@ Deno.serve(async (req) => {
         _credit_type: "subscription",
         _credit_bucket: "monthly",
         _credit_source: "razorpay_subscription",
-        _credit_reference_id: purchaseToken,
-        _raw_response: { provider: "razorpay", event, subscription_id: subscription.id, payment_id: payment?.id ?? null },
+        _credit_reference_id: cycleKey,
+        _raw_response: {
+          provider: "razorpay",
+          event,
+          subscription_id: subscription.id,
+          razorpay_payment_id: paymentId,
+          razorpay_order_id: payment?.order_id ?? null,
+          cycle_key: cycleKey,
+          cycle_start: currentStart,
+          cycle_end: currentEnd,
+          paid_count: subscription.paid_count ?? null,
+        },
         _purchase_time: currentStart,
         _quantity: 1,
       });
       if (error) {
-        console.error("process_google_play_payment failed", error);
+        console.error("process_google_play_payment failed", { subId: subscription.id, cycleKey, err: error.message });
         return json({ error: "Crediting failed", details: error.message }, 500);
+      }
+
+      const alreadyProcessed = Boolean((grantResult as any)?.alreadyProcessed || (grantResult as any)?.duplicate);
+      const creditsAdded = Number((grantResult as any)?.creditsAdded ?? (grantResult as any)?.credits_added ?? 0);
+      if (alreadyProcessed) {
+        console.log("razorpay webhook idempotent no-op", {
+          subId: subscription.id,
+          cycleKey,
+          paymentId,
+          paidCount: subscription.paid_count ?? null,
+        });
       }
 
       // Re-apply status fields (process_google_play_payment owns billing_cycle_end)
@@ -173,19 +204,21 @@ Deno.serve(async (req) => {
         .update(baseUpdate)
         .eq("user_id", userId);
 
-      // P0: notify renewal vs first activation.
-      const isRenewal = (subscription.paid_count ?? 0) > 1;
-      await notifyPaymentEvent({
-        userId,
-        event: isRenewal ? "subscription_renewed" : "subscription_activated",
-        planLabel: planInfo.plan,
-        creditsAdded: planInfo.monthly,
-        purchaseToken,
-        orderId,
-        provider: "razorpay",
-      });
+      // P0: notify only when a real grant occurred; duplicates stay silent.
+      if (!alreadyProcessed && creditsAdded > 0) {
+        const isRenewal = (subscription.paid_count ?? 0) > 1;
+        await notifyPaymentEvent({
+          userId,
+          event: isRenewal ? "subscription_renewed" : "subscription_activated",
+          planLabel: planInfo.plan,
+          creditsAdded,
+          purchaseToken: cycleKey,
+          orderId,
+          provider: "razorpay",
+        });
+      }
 
-      return json({ ok: true, charged: true });
+      return json({ ok: true, charged: true, cycleKey, alreadyProcessed, creditsAdded });
     }
 
     // For all non-charge events (activated, cancelled, halted, completed, paused, resumed),
