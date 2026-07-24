@@ -473,6 +473,66 @@ export type Database = {
         }
         Relationships: []
       }
+      billing_provider_events: {
+        Row: {
+          attempt_count: number
+          created_at: string
+          event_type: string
+          id: string
+          last_error: string | null
+          last_error_category: string | null
+          next_retry_at: string | null
+          payload: Json
+          processed_at: string | null
+          provider: string
+          provider_event_id: string | null
+          provider_payment_id: string | null
+          provider_subscription_id: string | null
+          received_at: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          attempt_count?: number
+          created_at?: string
+          event_type: string
+          id?: string
+          last_error?: string | null
+          last_error_category?: string | null
+          next_retry_at?: string | null
+          payload: Json
+          processed_at?: string | null
+          provider: string
+          provider_event_id?: string | null
+          provider_payment_id?: string | null
+          provider_subscription_id?: string | null
+          received_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          attempt_count?: number
+          created_at?: string
+          event_type?: string
+          id?: string
+          last_error?: string | null
+          last_error_category?: string | null
+          next_retry_at?: string | null
+          payload?: Json
+          processed_at?: string | null
+          provider?: string
+          provider_event_id?: string | null
+          provider_payment_id?: string | null
+          provider_subscription_id?: string | null
+          received_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       broadcast_notification_reads: {
         Row: {
           broadcast_id: string
@@ -3816,6 +3876,34 @@ export type Database = {
           _window_seconds: number
         }
         Returns: Json
+      }
+      claim_billing_events: {
+        Args: { _limit?: number }
+        Returns: {
+          attempt_count: number
+          created_at: string
+          event_type: string
+          id: string
+          last_error: string | null
+          last_error_category: string | null
+          next_retry_at: string | null
+          payload: Json
+          processed_at: string | null
+          provider: string
+          provider_event_id: string | null
+          provider_payment_id: string | null
+          provider_subscription_id: string | null
+          received_at: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "billing_provider_events"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       cleanup_ai_rate_limits: { Args: never; Returns: number }
       cleanup_cron_job_run_details: { Args: never; Returns: undefined }

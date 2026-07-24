@@ -66,6 +66,17 @@ Deno.serve(async (req) => {
     }
     const out = await resp.json();
 
+    // Phase D cancellation semantics:
+    //   - `cancel_at_cycle_end=true` (default): auto-renew is turned OFF but
+    //     the user retains entitlement until the current paid period ends.
+    //     Local downgrade happens ONLY when billing_cycle_end passes
+    //     (expire_lapsed_plans / expire_overdue_subscriptions cron). We do
+    //     NOT clear billing_cycle_end here.
+    //   - `cancel_at_cycle_end=false`: Razorpay ends the subscription now.
+    //     A subsequent `subscription.cancelled`/`completed` webhook syncs
+    //     status; the local expiry cron then removes entitlement when
+    //     Razorpay's own current_end has passed.
+    // Either way we never proactively strip premium here.
     await admin
       .from("user_subscriptions")
       .update({
@@ -75,6 +86,7 @@ Deno.serve(async (req) => {
       .eq("user_id", userData.user.id);
 
     return json({ success: true, status: out.status, cancelAtCycleEnd });
+
   } catch (err) {
     console.error("razorpay-cancel-subscription error", err);
     return json({ error: err instanceof Error ? err.message : "unknown error" }, 500);
