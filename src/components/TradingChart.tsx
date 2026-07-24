@@ -1397,6 +1397,14 @@ export default function TradingChart({
         style={fullscreenSafeAreaStyle}
       >
         {chartContent}
+        <CreditConfirmPopup
+          open={patternConfirmOpen}
+          onClose={() => setPatternConfirmOpen(false)}
+          onConfirm={() => { setPatternConfirmOpen(false); enablePatternsPaid(); }}
+          credits={credits}
+          cost={PATTERN_ANALYSIS_COST}
+          featureName="Pattern Analysis"
+        />
       </div>
     );
   }
