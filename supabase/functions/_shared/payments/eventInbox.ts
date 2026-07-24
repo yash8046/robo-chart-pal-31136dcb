@@ -121,9 +121,15 @@ export async function markRetryPending(
   category: ErrorCategory,
   error: string,
 ) {
-  // Give up after MAX_ATTEMPTS so a permanently-broken event doesn't cycle
-  // forever. It stays queryable for observability.
-  if (attempt >= MAX_ATTEMPTS) {
+  // Phase E: `mapping_pending` means either the user_subscriptions row hasn't
+  // committed yet (create-subscription race) OR the plan_id has no local
+  // mapping. In BOTH cases the successful charge must be preserved until ops
+  // resolves the missing side — we never want MAX_ATTEMPTS to drop real
+  // money. Cap the backoff at 24h but keep retrying indefinitely so a mapping
+  // added days later still replays cleanly through the cycle-idempotent
+  // pipeline.
+  const isMappingPending = category === "mapping_pending";
+  if (!isMappingPending && attempt >= MAX_ATTEMPTS) {
     await admin.from("billing_provider_events")
       .update({
         status: "failed_permanent",
