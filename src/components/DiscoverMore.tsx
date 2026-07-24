@@ -128,9 +128,9 @@ export const DiscoverMoreStocks = memo(function DiscoverMoreStocks({
 
   return (
     <section ref={wrapRef} className="pb-5">
-      <div className="flex items-baseline justify-between px-4 mb-2.5">
-        <h3 className="text-sm font-bold text-foreground/80 uppercase tracking-wider">Discover More</h3>
-        <span className="text-[10px] text-muted-foreground/50">Similar stocks</span>
+      <div className="flex items-baseline justify-between px-4 mb-3">
+        <h3 className="text-[11px] font-semibold text-foreground/70 uppercase tracking-[0.14em]">Discover More</h3>
+        <span className="text-[11px] text-muted-foreground/70">Similar stocks</span>
       </div>
       {inView ? <StockRail candidates={candidates} /> : <RailSkeleton count={6} />}
     </section>
