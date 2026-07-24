@@ -252,8 +252,14 @@ Deno.serve(async (req) => {
         quantity: existing?.quantity ?? 1,
         orderId: existing?.order_id ?? null,
       });
+      // Ask Pub/Sub to redeliver on transient reconcile failures so we don't
+      // silently drop lifecycle events; the hourly cron is the backstop.
+      if ((result as any)?.retryable) {
+        return jsonResponse({ success: false, ...result }, 503);
+      }
       return jsonResponse({ success: true, ...result });
     }
+
 
     // One-time product notification — only type 1 (PURCHASED) is sent
     const result = await verifyAndProcessGooglePlayPurchase({
