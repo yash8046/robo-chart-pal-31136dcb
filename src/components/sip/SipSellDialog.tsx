@@ -303,7 +303,7 @@ export default function SipSellDialog({
                       />
                       <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                         <Clock className="w-3 h-3" />
-                        Fills when live price ≥ your price, 15 min after market open.
+                        Executes when the market reaches your price.
                       </div>
                     </>
                   )}
