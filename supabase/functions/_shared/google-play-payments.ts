@@ -137,7 +137,7 @@ function pemToArrayBuffer(pem: string) {
   return bytes.buffer;
 }
 
-async function getGoogleAccessToken() {
+export async function getGoogleAccessToken() {
   const raw = Deno.env.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON");
   if (!raw) throw new Error("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not configured");
   const serviceAccount = JSON.parse(raw);
@@ -165,7 +165,7 @@ async function getGoogleAccessToken() {
   return data.access_token as string;
 }
 
-async function verifySubscription(accessToken: string, purchaseToken: string) {
+export async function verifySubscription(accessToken: string, purchaseToken: string) {
   const resp = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
