@@ -202,13 +202,13 @@ export default function SipSellDialog({
             transition={{ duration: 0.18 }}
             className="pt-1 space-y-5"
           >
-            {/* Compact chip row */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
-              <Chip label="Market" value={formatINR(marketPriceInr)} />
-              <Chip label="Avg" value={formatINR(avgPrice)} />
-              <Chip
+            {/* Compact 3-column info strip — no horizontal scrolling. */}
+            <div className="grid grid-cols-3 gap-2">
+              <InfoCell label="Market" value={formatINR(marketPriceInr)} />
+              <InfoCell label="Avg Price" value={formatINR(avgPrice)} />
+              <InfoCell
                 label="P/L"
-                value={`${signed(unrealized)} (${unrealizedPct >= 0 ? '+' : ''}${unrealizedPct.toFixed(2)}%)`}
+                value={signed(unrealized)}
                 valueClass={pnlClass(unrealized)}
               />
             </div>
@@ -220,7 +220,7 @@ export default function SipSellDialog({
             ) : (
               <>
                 {/* Quantity */}
-                <div className="space-y-3">
+                <div className="space-y-3 min-w-0">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                     Quantity
                   </div>
@@ -235,7 +235,7 @@ export default function SipSellDialog({
                       setUnitsStr(v);
                       setActivePct(null);
                     }}
-                    className="w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground placeholder:text-muted-foreground/40 focus:outline-none tabular-nums"
+                    className="w-full bg-transparent text-[24px] font-semibold tracking-tight text-foreground placeholder:text-muted-foreground/40 focus:outline-none tabular-nums"
                     style={{ WebkitAppearance: 'none' }}
                   />
                   <div className="grid grid-cols-4 gap-2">
@@ -256,9 +256,9 @@ export default function SipSellDialog({
                               : 'hsl(var(--foreground))',
                           }}
                           transition={{ duration: 0.18 }}
-                          className="py-2.5 rounded-xl text-[12px] font-semibold"
+                          className="py-2.5 rounded-xl text-[12px] font-semibold w-full"
                         >
-                          {p === 100 ? 'Max' : `${p}%`}
+                          {`${p}%`}
                         </motion.button>
                       );
                     })}
