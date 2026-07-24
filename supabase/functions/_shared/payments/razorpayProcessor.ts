@@ -139,7 +139,19 @@ export async function applyRazorpayCharge(
   input: ApplyChargeInput,
 ): Promise<ApplyChargeResult> {
   const plan = planForRazorpayPlanId(input.subscription.plan_id);
-  if (!plan) return { ok: false, category: "non_retryable", error: `unknown_plan:${input.subscription.plan_id ?? "null"}` };
+  if (!plan) {
+    // Phase E fix: a SUCCESSFUL charge whose plan_id isn't mapped locally must
+    // NEVER be silently discarded — that's real money. Park it as
+    // mapping_pending so the retry worker keeps replaying it. Once ops adds
+    // the missing RAZORPAY_PLAN_* env mapping, replay routes through cycle-
+    // idempotent applyRazorpayCharge and activates the correct entitlement +
+    // grants credits exactly once. We deliberately do NOT guess a plan.
+    return {
+      ok: false,
+      category: "mapping_pending",
+      error: `unmapped_plan:${input.subscription.plan_id ?? "null"}`,
+    };
+  }
 
   const cycleStart = resolveCycleStart(input.subscription);
   if (!cycleStart) return { ok: false, category: "retryable", error: "cycle_start_missing" };

@@ -315,6 +315,23 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   } else if (purchase) {
     console.log("payment duplicate detection", { purchaseToken, duplicate: true, ledger: "purchases", originalUserId: purchase.user_id, requestUserId: userId });
 
+    if (purchase.user_id !== userId) {
+      // Phase E: cross-user restore of the same purchase_token is a hard
+      // conflict. Surface it so the UI can prompt the user to sign in with
+      // the original account instead of silently double-crediting.
+      return structuredPaymentResult({
+        success: false,
+        status: "purchase_token_owned_by_other_user",
+        error: "This purchase is already linked to a different account. Please sign in with that account to restore it.",
+        alreadyProcessed: true,
+        duplicate: true,
+        subscriptionActive: false,
+        expiryDate: purchase.expiry_time ?? null,
+        payment_id: purchaseToken,
+        order_id: purchase.order_id ?? null,
+      });
+    }
+
     return structuredPaymentResult({
       success: true,
       status: "already_processed",
@@ -345,12 +362,21 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   }
 
   console.log("payment duplicate detection", { purchaseToken, duplicate: true, state: data.purchase_state });
-  if (data.user_id !== userId) console.warn("payment duplicate token seen from different user; returning idempotent success when processed", { purchaseToken, originalUserId: data.user_id, requestUserId: userId });
 
   if (data.user_id !== userId) {
+    // Phase E: a Google Play purchase_token is 1:1 with a Play account and can
+    // legitimately be seen by only ONE Lovable account at a time. Silently
+    // returning success used to hide account-hijack attempts AND silently
+    // fail legitimate restores done under a new Lovable account. Return a
+    // structured conflict so the client can show "This subscription is
+    // linked to a different account" instead of pretending we credited.
+    console.warn("payment duplicate token owned by different user", {
+      purchaseToken, originalUserId: data.user_id, requestUserId: userId,
+    });
     return structuredPaymentResult({
-      success: true,
-      status: "already_processed",
+      success: false,
+      status: "purchase_token_owned_by_other_user",
+      error: "This purchase is already linked to a different account. Please sign in with that account to restore it.",
       alreadyProcessed: true,
       duplicate: true,
       subscriptionActive: false,
@@ -359,6 +385,7 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
       order_id: data.order_id ?? null,
     });
   }
+
 
   if (["credits_granted", "duplicate_verified", "credited_pending_verification"].includes(data.purchase_state)) {
     return structuredPaymentResult({

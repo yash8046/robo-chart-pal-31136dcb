@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, X, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet, TrendingUp, History } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, X, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
-import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases } from '@/lib/billingService';
+import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases, restorePurchases } from '@/lib/billingService';
 import { Capacitor } from '@capacitor/core';
 import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@/lib/razorpayService';
 import { supabase } from '@/integrations/supabase/client';
@@ -213,6 +213,7 @@ export default function CreditsPage() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [forceUpdate, setForceUpdate] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number; monthlyCreditsAdded?: number; dailyCreditsAdded?: number; topupCreditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const { payload: pricingPayload, priceOf: priceOfPlan, creditPackOf } = usePricing();
@@ -793,7 +794,39 @@ export default function CreditsPage() {
                   Low balance — claim or earn more credits.
                 </div>
               )}
+              {isNative && (
+                <button
+                  onClick={async () => {
+                    if (restoring) return;
+                    setRestoring(true);
+                    try {
+                      const res = await restorePurchases();
+                      await Promise.all([fetchCredits(), refetch()]);
+                      if (res.conflicts > 0) {
+                        toast.error('A purchase is linked to a different account. Sign in with that account to restore it.');
+                      } else if (res.restored > 0) {
+                        toast.success(`Restored ${res.restored} purchase${res.restored === 1 ? '' : 's'}.`);
+                      } else if (res.alreadyActive > 0) {
+                        toast.success('Your purchases are already active on this account.');
+                      } else if (res.errors.length > 0) {
+                        toast.error('Could not restore purchases. Please try again.');
+                      } else {
+                        toast('No purchases found to restore.');
+                      }
+                    } finally {
+                      setRestoring(false);
+                    }
+                  }}
+                  disabled={restoring}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-[12px] font-semibold text-foreground transition-all active:scale-[0.98] disabled:opacity-70"
+                  style={{ background: 'hsl(var(--card) / 0.55)', borderColor: 'hsl(var(--border) / 0.55)' }}
+                >
+                  {restoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  {restoring ? 'Restoring purchases…' : 'Restore Purchases'}
+                </button>
+              )}
             </div>
+
 
             <GlassSection>
               <div className="mb-4 flex items-center justify-between gap-3">
