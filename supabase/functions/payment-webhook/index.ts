@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { corsHeaders, jsonResponse, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
+import { reconcileGooglePlaySubscription } from "../_shared/payments/reconcileGooglePlay.ts";
 import { notifyPaymentEvent, type PaymentEvent } from "../_shared/notify-payment.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -23,14 +24,14 @@ const SUB_NOTIFICATION_TYPES: Record<number, string> = {
   13: "EXPIRED",
 };
 
-// Types that should re-run verification and grant credits
-const REVERIFY_TYPES = new Set([1, 2, 4, 7]);
-// Types that should terminate the entitlement immediately
-const TERMINATE_TYPES = new Set([12, 13]);
-// Types that should mark entitlement as cancelled-but-still-active until expiry
-const SOFT_CANCEL_TYPES = new Set([3]);
-// Types that should mark entitlement as on-hold/grace
-const HOLD_TYPES = new Set([5, 6, 10]);
+// Types where RTDN is the sole trigger — we still verify with Google before
+// mutating state. This set includes every event that changes entitlement
+// meaningfully; RTDN is a nudge, not the source of truth.
+const RECONCILE_TYPES = new Set([1, 2, 3, 4, 5, 6, 7, 10, 13]);
+
+// REVOKED (12) means refund/chargeback: immediate hard revocation, do not
+// wait on Google's expiryTime — the money is gone. Handle inline.
+const REVOKE_TYPES = new Set([12]);
 
 function decodePubSubBody(body: any) {
   const encoded = body?.message?.data;
@@ -44,8 +45,6 @@ function decodePubSubBody(body: any) {
 
 function webhookAllowed(req: Request) {
   const expected = Deno.env.get("GOOGLE_PLAY_WEBHOOK_TOKEN");
-  // Fail closed: without a configured secret the webhook is rejected. Prevents
-  // an anonymous caller from injecting fake RTDN payloads during a misconfig.
   if (!expected) {
     console.error("payment webhook rejected: GOOGLE_PLAY_WEBHOOK_TOKEN not configured");
     return false;
@@ -53,45 +52,33 @@ function webhookAllowed(req: Request) {
   return req.headers.get("x-google-play-webhook-token") === expected;
 }
 
+function rtdnEventToPaymentEvent(notificationType: number): PaymentEvent | null {
+  switch (notificationType) {
+    case 1: return "premium_restored";           // RECOVERED
+    case 2: return "subscription_renewed";       // RENEWED
+    case 3: return "subscription_cancelled";     // CANCELED (still entitled until expiry)
+    case 4: return "subscription_activated";     // PURCHASED
+    case 5: return "subscription_on_hold";       // ON_HOLD
+    case 6: return "subscription_on_hold";       // IN_GRACE_PERIOD → notify as at-risk
+    case 7: return "subscription_activated";     // RESTARTED
+    case 10: return "subscription_on_hold";      // PAUSED
+    case 13: return null;                         // EXPIRED — reconciler decides
+    default: return null;
+  }
+}
+
 async function handleSubscriptionLifecycle(
   admin: ReturnType<typeof createClient>,
   args: { userId: string; purchaseToken: string; productId: string; notificationType: number; quantity: number; orderId: string | null },
 ) {
   const label = SUB_NOTIFICATION_TYPES[args.notificationType] ?? `UNKNOWN_${args.notificationType}`;
-  console.log("RTDN subscription lifecycle event", { type: args.notificationType, label, purchaseToken: args.purchaseToken, productId: args.productId, userId: args.userId });
+  console.log("RTDN subscription lifecycle event", {
+    type: args.notificationType, label,
+    purchaseToken: args.purchaseToken, productId: args.productId, userId: args.userId,
+  });
 
-  if (REVERIFY_TYPES.has(args.notificationType)) {
-    const result = await verifyAndProcessGooglePlayPurchase({
-      userId: args.userId,
-      productId: args.productId,
-      quantity: args.quantity ?? 1,
-      purchaseToken: args.purchaseToken,
-      orderId: args.orderId,
-      productType: "subs",
-      source: "webhook",
-    });
-    // P0: notify on successful subscription lifecycle events.
-    if (result?.success) {
-      const evt: PaymentEvent =
-        args.notificationType === 1 ? "premium_restored" :   // RECOVERED
-        args.notificationType === 2 ? "subscription_renewed" : // RENEWED
-        args.notificationType === 4 ? "subscription_activated" : // PURCHASED
-        "subscription_activated"; // RESTARTED (7)
-      await notifyPaymentEvent({
-        userId: args.userId,
-        event: evt,
-        planLabel: args.productId,
-        creditsAdded: (result as any)?.credits_added ?? null,
-        purchaseToken: args.purchaseToken,
-        orderId: args.orderId,
-        provider: "google_play",
-      });
-    }
-    return { handled: true, label, result };
-  }
-
-  if (TERMINATE_TYPES.has(args.notificationType)) {
-    // Revoke entitlement & subscription immediately (refund / fraud / chargeback / expiry).
+  // REVOKED — refund/chargeback. Immediate hard revocation.
+  if (REVOKE_TYPES.has(args.notificationType)) {
     const now = new Date().toISOString();
     await Promise.all([
       admin.from("user_entitlements").update({
@@ -109,10 +96,9 @@ async function handleSubscriptionLifecycle(
       admin.from("purchases").update({ status: "revoked", updated_at: now }).eq("purchase_token", args.purchaseToken),
       admin.from("google_play_purchases").update({ purchase_state: "revoked", updated_at: now }).eq("purchase_token", args.purchaseToken),
     ]);
-    // P0: 12=REVOKED (refund/chargeback treated as payment_failed to convey urgency), 13=EXPIRED.
     await notifyPaymentEvent({
       userId: args.userId,
-      event: args.notificationType === 12 ? "payment_failed" : "subscription_expired",
+      event: "payment_failed",
       planLabel: args.productId,
       purchaseToken: args.purchaseToken,
       orderId: args.orderId,
@@ -121,42 +107,76 @@ async function handleSubscriptionLifecycle(
     return { handled: true, label, terminated: true };
   }
 
-  if (SOFT_CANCEL_TYPES.has(args.notificationType)) {
-    // User cancelled but plan stays active until expiry. Just flag status.
-    const now = new Date().toISOString();
-    await admin.from("user_entitlements").update({
-      status: "cancelled",
-      updated_at: now,
-    }).eq("user_id", args.userId);
-    await notifyPaymentEvent({
-      userId: args.userId,
-      event: "subscription_cancelled",
-      planLabel: args.productId,
-      purchaseToken: args.purchaseToken,
-      orderId: args.orderId,
-      provider: "google_play",
-    });
-    return { handled: true, label, softCancelled: true };
+  // Every other lifecycle event: verify with Google, then apply.
+  // RTDN is only a trigger — the reconciler decides based on authoritative
+  // subscriptionState + expiryTime. This is the ONLY path allowed to alter
+  // grace / on_hold / cancelled / expired for a Play subscription.
+  if (RECONCILE_TYPES.has(args.notificationType)) {
+    let reconcile;
+    try {
+      reconcile = await reconcileGooglePlaySubscription(admin, {
+        userId: args.userId,
+        purchaseToken: args.purchaseToken,
+        productId: args.productId,
+        orderId: args.orderId,
+        quantity: args.quantity,
+        source: "rtdn_webhook",
+      });
+    } catch (err) {
+      console.warn("RTDN reconcile threw — will retry via cron", {
+        purchaseToken: args.purchaseToken, err: err instanceof Error ? err.message : String(err),
+      });
+      // Return 202 so Pub/Sub can redeliver; hourly cron will also catch it.
+      return { handled: false, label, retryable: true, error: err instanceof Error ? err.message : String(err) };
+    }
+
+    // Only notify on meaningful transitions. Duplicate deliveries and
+    // grace-period extensions of the same cycle do not renotify.
+    const paymentEvt = rtdnEventToPaymentEvent(args.notificationType);
+    const grantedCredits = Boolean(reconcile.granted_credits);
+    const cycleChanged = Boolean(reconcile.cycle_changed);
+    const shouldNotify =
+      paymentEvt &&
+      (
+        // New paid cycle → renewal/activation notice
+        grantedCredits || cycleChanged ||
+        // Lifecycle state changes are always worth informing about
+        [3, 5, 6, 10].includes(args.notificationType)
+      );
+
+    if (shouldNotify && paymentEvt) {
+      await notifyPaymentEvent({
+        userId: args.userId,
+        event: paymentEvt,
+        planLabel: args.productId,
+        creditsAdded: reconcile.credits_added ?? null,
+        purchaseToken: args.purchaseToken,
+        orderId: args.orderId,
+        provider: "google_play",
+      });
+    }
+
+    // EXPIRED and reconciler kept premium (grace/hold/cancel with future
+    // expiry): swallow the expiry notification — user is still Premium.
+    if (args.notificationType === 13 && !reconcile.kept_premium) {
+      await notifyPaymentEvent({
+        userId: args.userId,
+        event: "subscription_expired",
+        planLabel: args.productId,
+        purchaseToken: args.purchaseToken,
+        orderId: args.orderId,
+        provider: "google_play",
+      });
+    }
+
+    return { handled: true, label, reconcile };
   }
 
-  if (HOLD_TYPES.has(args.notificationType)) {
-    const now = new Date().toISOString();
-    const status = args.notificationType === 6 ? "grace" : args.notificationType === 10 ? "paused" : "on_hold";
-    await admin.from("user_entitlements").update({ status, updated_at: now }).eq("user_id", args.userId);
-    await notifyPaymentEvent({
-      userId: args.userId,
-      event: "subscription_on_hold",
-      planLabel: args.productId,
-      purchaseToken: args.purchaseToken,
-      orderId: args.orderId,
-      provider: "google_play",
-    });
-    return { handled: true, label, status };
-  }
-
-  // 8 (price change), 9 (deferred), 11 (pause schedule), unknown: just log.
+  // 8 (price change), 9 (deferred), 11 (pause schedule): no entitlement
+  // impact — just log.
   return { handled: true, label, noOp: true };
 }
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
