@@ -95,6 +95,40 @@ Deno.serve(async (req) => {
       })
       .eq("user_id", user.id);
 
+    // Phase D fast-recovery: if a subscription.charged webhook already
+    // landed in the inbox while our create-subscription transaction was
+    // still open, it will be sitting in `retry_pending` with
+    // last_error_category='mapping_pending'. Now that the mapping exists,
+    // make those rows immediately eligible and kick the worker so the
+    // frontend doesn't have to wait for the next cron tick.
+    try {
+      await admin.from("billing_provider_events")
+        .update({
+          user_id: user.id,
+          next_retry_at: new Date().toISOString(),
+        })
+        .eq("provider", "razorpay")
+        .eq("provider_subscription_id", subscription.id)
+        .eq("status", "retry_pending");
+
+      // Fire-and-forget worker invocation. The cron is still the durable
+      // safety net — this just speeds up the happy path.
+      const workerSecret = Deno.env.get("BILLING_EVENTS_WORKER_SECRET") ?? "";
+      const workerUrl = `${Deno.env.get("SUPABASE_URL")!}/functions/v1/process-billing-events`;
+      fetch(workerUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-worker-secret": workerSecret,
+          apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+        },
+        body: JSON.stringify({ triggered_by: "create-subscription" }),
+      }).catch((e) => console.warn("fast-recovery worker kick failed (cron will catch)", e));
+    } catch (e) {
+      console.warn("fast-recovery inbox wake failed (cron will catch)", e);
+    }
+
+
     return json({
       subscriptionId: subscription.id,
       status: subscription.status,
