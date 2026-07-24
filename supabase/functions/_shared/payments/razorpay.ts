@@ -1,118 +1,86 @@
 // _shared/payments/razorpay.ts
-// Canonical Razorpay client + HMAC verification. Wraps the boilerplate
-// duplicated across razorpay-create-order / -subscription / -verify-payment /
-// -cancel-subscription / -webhook.
+// Canonical billing-cycle key + Razorpay REST helpers.
+//
+// The cycle key is the deterministic idempotency reference for a single
+// billing cycle. Passing it as `_purchase_token` to
+// process_google_play_payment causes purchases.purchase_token UNIQUE +
+// pg_advisory_xact_lock to enforce EXACTLY ONE credit grant per
+// (subscription, cycle), regardless of how many payment.ids Razorpay
+// generates for that cycle or how many times the webhook / verify-payment
+// path fires.
+//
+// The provider payment.id is preserved separately in raw_response and as
+// order_id for full auditability.
 
-import { HttpError, UpstreamError } from "../http/errors.ts";
-
-const BASE = "https://api.razorpay.com/v1";
-
-function auth(): string {
-  const id = Deno.env.get("RAZORPAY_KEY_ID");
-  const secret = Deno.env.get("RAZORPAY_KEY_SECRET");
-  if (!id || !secret) {
-    throw new HttpError(500, "Razorpay not configured", "razorpay_missing_keys");
-  }
-  return "Basic " + btoa(`${id}:${secret}`);
-}
-
-async function req<T>(
-  path: string,
-  init: RequestInit & { timeoutMs?: number } = {},
-): Promise<T> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), init.timeoutMs ?? 15000);
-  try {
-    const res = await fetch(`${BASE}${path}`, {
-      ...init,
-      signal: ctrl.signal,
-      headers: {
-        "Authorization": auth(),
-        "Content-Type": "application/json",
-        ...(init.headers ?? {}),
-      },
-    });
-    const text = await res.text();
-    if (!res.ok) throw new UpstreamError(`Razorpay ${res.status}: ${text.slice(0, 300)}`);
-    return JSON.parse(text) as T;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export const razorpay = {
-  createOrder(body: { amount: number; currency: string; receipt?: string; notes?: Record<string, string> }) {
-    return req<{ id: string; amount: number; currency: string; status: string }>(
-      "/orders",
-      { method: "POST", body: JSON.stringify(body) },
-    );
-  },
-  createSubscription(body: {
-    plan_id: string;
-    total_count?: number;
-    quantity?: number;
-    customer_notify?: 0 | 1;
-    notes?: Record<string, string>;
-  }) {
-    return req<{ id: string; status: string; short_url?: string }>(
-      "/subscriptions",
-      { method: "POST", body: JSON.stringify(body) },
-    );
-  },
-  cancelSubscription(subId: string, atCycleEnd = false) {
-    return req<{ id: string; status: string }>(
-      `/subscriptions/${encodeURIComponent(subId)}/cancel`,
-      { method: "POST", body: JSON.stringify({ cancel_at_cycle_end: atCycleEnd ? 1 : 0 }) },
-    );
-  },
-  fetchPayment(paymentId: string) {
-    return req<Record<string, unknown>>(`/payments/${encodeURIComponent(paymentId)}`);
-  },
+export type RazorpaySubscription = {
+  id: string;
+  status: string;
+  plan_id?: string;
+  current_start?: number | null;
+  current_end?: number | null;
+  start_at?: number | null;
+  paid_count?: number | null;
+  cancel_at_cycle_end?: boolean;
+  cancelled_at?: number | null;
+  notes?: Record<string, unknown> | null;
 };
 
-// ---------------- HMAC verification ----------------
-
-async function hmacHex(key: string, message: string): Promise<string> {
-  const k = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(key),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(message));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+/**
+ * Deterministic per-cycle idempotency reference.
+ * Format: razorpay:<subscription_id>:<current_start_iso>
+ *
+ * `currentStartEpochSec` MUST come from Razorpay's authoritative
+ * subscription.current_start (or start_at for the very first cycle) —
+ * never from server-side now(). Two events for the same cycle must
+ * always resolve to the same key.
+ */
+export function razorpayCycleKey(subscriptionId: string, currentStartEpochSec: number | null | undefined): string {
+  if (!subscriptionId) throw new Error("razorpayCycleKey: subscriptionId required");
+  if (!currentStartEpochSec || !Number.isFinite(currentStartEpochSec)) {
+    throw new Error("razorpayCycleKey: currentStartEpochSec required (from Razorpay subscription cycle)");
+  }
+  const iso = new Date(currentStartEpochSec * 1000).toISOString();
+  return `razorpay:${subscriptionId}:${iso}`;
 }
 
-/** Constant-time string compare. */
-function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+/** Best-effort resolution of a cycle-start epoch from a webhook subscription entity. */
+export function resolveCycleStart(sub: RazorpaySubscription): number | null {
+  if (sub.current_start && Number.isFinite(sub.current_start)) return sub.current_start;
+  // First charge: current_start can be missing; start_at marks the initial cycle.
+  if (sub.start_at && Number.isFinite(sub.start_at)) return sub.start_at;
+  return null;
 }
 
-/** Verify order-payment handshake signature returned by Checkout. */
-export async function verifyPaymentSignature(
-  orderId: string,
+/** Fetch subscription details from Razorpay REST (needed by verify-payment). */
+export async function fetchRazorpaySubscription(
+  subscriptionId: string,
+  keyId: string,
+  keySecret: string,
+): Promise<RazorpaySubscription> {
+  const auth = btoa(`${keyId}:${keySecret}`);
+  const res = await fetch(`https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    headers: { Authorization: `Basic ${auth}` },
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`razorpay_fetch_subscription_failed:${res.status}:${text.slice(0, 200)}`);
+  }
+  return (await res.json()) as RazorpaySubscription;
+}
+
+/** Fetch a payment to resolve its subscription_id when only payment.id is known. */
+export async function fetchRazorpayPayment(
   paymentId: string,
-  signature: string,
-): Promise<boolean> {
-  const secret = Deno.env.get("RAZORPAY_KEY_SECRET");
-  if (!secret) throw new HttpError(500, "Razorpay not configured", "razorpay_missing_keys");
-  const expected = await hmacHex(secret, `${orderId}|${paymentId}`);
-  return safeEqual(expected, signature);
-}
-
-/** Verify webhook signature (X-Razorpay-Signature) against raw body. */
-export async function verifyWebhookSignature(
-  rawBody: string,
-  signature: string,
-): Promise<boolean> {
-  const secret = Deno.env.get("RAZORPAY_WEBHOOK_SECRET");
-  if (!secret) throw new HttpError(500, "Razorpay webhook secret missing", "razorpay_webhook_secret_missing");
-  const expected = await hmacHex(secret, rawBody);
-  return safeEqual(expected, signature);
+  keyId: string,
+  keySecret: string,
+): Promise<{ id: string; order_id?: string; subscription_id?: string | null; [k: string]: unknown }> {
+  const auth = btoa(`${keyId}:${keySecret}`);
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+    headers: { Authorization: `Basic ${auth}` },
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`razorpay_fetch_payment_failed:${res.status}:${text.slice(0, 200)}`);
+  }
+  return await res.json();
 }
