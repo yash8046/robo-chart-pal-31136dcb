@@ -163,23 +163,41 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
         const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, src) : '—';
         const changePct = q?.changePct;
         const gain = (changePct ?? 0) >= 0;
+        const hasPrice = q?.price != null && Number.isFinite(q.price);
+        const showPct = changePct != null && Number.isFinite(changePct);
         return (
           <button
             key={c.symbol}
             onClick={() => navigate(`/stock/${encodeURIComponent(c.symbol)}`)}
             className={CARD_CLS}
           >
-            <div className="flex items-center gap-2">
-              <StockLogo symbol={c.symbol} name={c.name} size="sm" />
+            <div className="flex items-center gap-2.5">
+              <div className="shrink-0 h-9 w-9 rounded-full bg-background/60 border border-border/40 flex items-center justify-center overflow-hidden">
+                <StockLogo symbol={c.symbol} name={c.name} size="sm" />
+              </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-foreground truncate">{c.displaySymbol}</p>
-                <p className="text-[10px] text-muted-foreground/60 truncate">{c.name}</p>
+                <p className="text-[13px] font-semibold text-foreground truncate leading-tight tracking-tight">
+                  {c.displaySymbol}
+                </p>
+                <p className="text-[10.5px] text-muted-foreground/70 truncate leading-tight mt-0.5">
+                  {c.name}
+                </p>
               </div>
             </div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm font-mono font-bold text-foreground">{priceStr}</span>
-              <span className={`text-[11px] font-mono font-semibold ${gain ? 'text-gain' : 'text-loss'}`}>
-                {changePct == null ? '' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
+            <div className="flex flex-col gap-1">
+              <span className="text-[15px] font-mono font-bold text-foreground tabular-nums tracking-tight truncate">
+                {hasPrice ? priceStr : <span className="text-muted-foreground/50 text-xs font-sans font-normal">Updating…</span>}
+              </span>
+              <span
+                className={`self-start text-[10.5px] font-mono font-semibold px-1.5 py-0.5 rounded-md tabular-nums ${
+                  !showPct
+                    ? 'text-muted-foreground/60 bg-muted/30'
+                    : gain
+                    ? 'text-gain bg-gain/10'
+                    : 'text-loss bg-loss/10'
+                }`}
+              >
+                {!showPct ? '—' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
               </span>
             </div>
           </button>
