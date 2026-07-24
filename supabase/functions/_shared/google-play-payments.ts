@@ -315,6 +315,23 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   } else if (purchase) {
     console.log("payment duplicate detection", { purchaseToken, duplicate: true, ledger: "purchases", originalUserId: purchase.user_id, requestUserId: userId });
 
+    if (purchase.user_id !== userId) {
+      // Phase E: cross-user restore of the same purchase_token is a hard
+      // conflict. Surface it so the UI can prompt the user to sign in with
+      // the original account instead of silently double-crediting.
+      return structuredPaymentResult({
+        success: false,
+        status: "purchase_token_owned_by_other_user",
+        error: "This purchase is already linked to a different account. Please sign in with that account to restore it.",
+        alreadyProcessed: true,
+        duplicate: true,
+        subscriptionActive: false,
+        expiryDate: purchase.expiry_time ?? null,
+        payment_id: purchaseToken,
+        order_id: purchase.order_id ?? null,
+      });
+    }
+
     return structuredPaymentResult({
       success: true,
       status: "already_processed",
