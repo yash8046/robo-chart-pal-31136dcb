@@ -172,34 +172,40 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
             onClick={() => navigate(`/stock/${encodeURIComponent(c.symbol)}`)}
             className={CARD_CLS}
           >
-            <div className="flex items-center gap-2.5">
-              <div className="shrink-0 h-9 w-9 rounded-full bg-background/60 border border-border/40 flex items-center justify-center overflow-hidden">
+            {/* TOP: logo + ticker/name */}
+            <div className="flex items-start gap-2.5">
+              <div className="shrink-0 h-[38px] w-[38px] rounded-[11px] bg-background/70 border border-[hsl(var(--foreground)/0.08)] flex items-center justify-center overflow-hidden">
                 <StockLogo symbol={c.symbol} name={c.name} size="sm" />
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-foreground truncate leading-tight tracking-tight">
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p className="text-[14px] font-bold text-foreground leading-tight tracking-tight truncate">
                   {c.displaySymbol}
                 </p>
-                <p className="text-[10.5px] text-muted-foreground/70 truncate leading-tight mt-0.5">
+                <p className="text-[11px] text-muted-foreground/75 leading-tight mt-[3px] truncate">
                   {c.name}
                 </p>
               </div>
             </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-[15px] font-mono font-bold text-foreground tabular-nums tracking-tight truncate">
-                {hasPrice ? priceStr : <span className="text-muted-foreground/50 text-xs font-sans font-normal">Updating…</span>}
-              </span>
-              <span
-                className={`self-start text-[10.5px] font-mono font-semibold px-1.5 py-0.5 rounded-md tabular-nums ${
-                  !showPct
-                    ? 'text-muted-foreground/60 bg-muted/30'
-                    : gain
-                    ? 'text-gain bg-gain/10'
-                    : 'text-loss bg-loss/10'
-                }`}
-              >
-                {!showPct ? '—' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
-              </span>
+
+            {/* BOTTOM: price + change */}
+            <div>
+              <div className="text-[19px] font-bold text-foreground tabular-nums tracking-tight leading-none truncate">
+                {hasPrice ? priceStr : <span className="text-muted-foreground/60 text-[13px] font-medium">Updating…</span>}
+              </div>
+              <div className="mt-1.5 flex items-center gap-1.5">
+                <span
+                  className={`text-[12px] font-semibold tabular-nums ${
+                    !showPct ? 'text-muted-foreground/70' : gain ? 'text-gain' : 'text-loss'
+                  }`}
+                >
+                  {!showPct ? '—' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
+                </span>
+                {showPct && (
+                  <span className="text-[11px] text-muted-foreground/60 leading-none">
+                    {gain ? '↗' : '↘'} Today
+                  </span>
+                )}
+              </div>
             </div>
           </button>
         );
