@@ -43,6 +43,11 @@ import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/ch
 import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { getCachedUsdToInrRate } from '@/lib/exchangeRate';
+import { useCredits } from '@/hooks/useCredits';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import { toast } from '@/hooks/use-toast';
+
+const PATTERN_ANALYSIS_COST = 2;
 
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y', '5Y'];
