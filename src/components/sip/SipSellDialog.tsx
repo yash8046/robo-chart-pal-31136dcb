@@ -539,6 +539,24 @@ function Chip({
   );
 }
 
+function InfoCell({
+  label, value, valueClass,
+}: { label: string; value: string; valueClass?: string }) {
+  return (
+    <div className="min-w-0 rounded-xl bg-muted/30 px-3 py-2">
+      <div className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/80 font-semibold">
+        {label}
+      </div>
+      <div
+        className={`mt-0.5 text-[13px] font-semibold tabular-nums truncate ${valueClass ?? 'text-foreground'}`}
+        title={value}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
 function SummaryRow({
   label, value, loading,
 }: { label: string; value: React.ReactNode; loading?: boolean }) {
