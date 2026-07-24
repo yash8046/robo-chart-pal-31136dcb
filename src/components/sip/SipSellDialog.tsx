@@ -125,6 +125,11 @@ export default function SipSellDialog({
   const setPercent = (pct: number) => {
     haptics.selection();
     setActivePct(pct);
+    // 100% must use the EXACT sellable quantity (no float drift, never over).
+    if (pct === 100) {
+      setUnitsStr(String(sellableQty));
+      return;
+    }
     const q = (sellableQty * pct) / 100;
     setUnitsStr((Math.floor(q * 10000) / 10000).toString());
   };
@@ -197,13 +202,13 @@ export default function SipSellDialog({
             transition={{ duration: 0.18 }}
             className="pt-1 space-y-5"
           >
-            {/* Compact chip row */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
-              <Chip label="Market" value={formatINR(marketPriceInr)} />
-              <Chip label="Avg" value={formatINR(avgPrice)} />
-              <Chip
+            {/* Compact 3-column info strip — no horizontal scrolling. */}
+            <div className="grid grid-cols-3 gap-2">
+              <InfoCell label="Market" value={formatINR(marketPriceInr)} />
+              <InfoCell label="Avg Price" value={formatINR(avgPrice)} />
+              <InfoCell
                 label="P/L"
-                value={`${signed(unrealized)} (${unrealizedPct >= 0 ? '+' : ''}${unrealizedPct.toFixed(2)}%)`}
+                value={signed(unrealized)}
                 valueClass={pnlClass(unrealized)}
               />
             </div>
@@ -215,7 +220,7 @@ export default function SipSellDialog({
             ) : (
               <>
                 {/* Quantity */}
-                <div className="space-y-3">
+                <div className="space-y-3 min-w-0">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                     Quantity
                   </div>
@@ -230,7 +235,7 @@ export default function SipSellDialog({
                       setUnitsStr(v);
                       setActivePct(null);
                     }}
-                    className="w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground placeholder:text-muted-foreground/40 focus:outline-none tabular-nums"
+                    className="w-full bg-transparent text-[24px] font-semibold tracking-tight text-foreground placeholder:text-muted-foreground/40 focus:outline-none tabular-nums"
                     style={{ WebkitAppearance: 'none' }}
                   />
                   <div className="grid grid-cols-4 gap-2">
@@ -251,9 +256,9 @@ export default function SipSellDialog({
                               : 'hsl(var(--foreground))',
                           }}
                           transition={{ duration: 0.18 }}
-                          className="py-2.5 rounded-xl text-[12px] font-semibold"
+                          className="py-2.5 rounded-xl text-[12px] font-semibold w-full"
                         >
-                          {p === 100 ? 'Max' : `${p}%`}
+                          {`${p}%`}
                         </motion.button>
                       );
                     })}
@@ -298,7 +303,7 @@ export default function SipSellDialog({
                       />
                       <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                         <Clock className="w-3 h-3" />
-                        Fills when live price ≥ your price, 15 min after market open.
+                        Executes when the market reaches your price.
                       </div>
                     </>
                   )}
@@ -530,6 +535,24 @@ function Chip({
       <span className={`text-[12px] font-semibold tabular-nums ${valueClass ?? 'text-foreground'}`}>
         {value}
       </span>
+    </div>
+  );
+}
+
+function InfoCell({
+  label, value, valueClass,
+}: { label: string; value: string; valueClass?: string }) {
+  return (
+    <div className="min-w-0 rounded-xl bg-muted/30 px-3 py-2">
+      <div className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/80 font-semibold">
+        {label}
+      </div>
+      <div
+        className={`mt-0.5 text-[13px] font-semibold tabular-nums truncate ${valueClass ?? 'text-foreground'}`}
+        title={value}
+      >
+        {value}
+      </div>
     </div>
   );
 }
