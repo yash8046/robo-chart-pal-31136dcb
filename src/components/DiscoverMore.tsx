@@ -51,9 +51,12 @@ function useInView<T extends HTMLElement>(): [React.RefObject<T>, boolean] {
 }
 
 const RAIL_CLS =
-  'flex gap-2.5 overflow-x-auto scrollbar-none px-4 pb-1 snap-x snap-mandatory -mx-0';
+  'flex gap-3 overflow-x-auto scrollbar-none px-4 pb-2 snap-x snap-mandatory scroll-px-4 overscroll-x-contain';
 const CARD_CLS =
-  'snap-start shrink-0 w-[150px] rounded-2xl bg-card/50 border border-border/30 p-3 flex flex-col gap-2 active:scale-[0.97] transition-transform text-left';
+  'group relative snap-start shrink-0 w-[168px] rounded-2xl p-3.5 flex flex-col gap-3 text-left ' +
+  'bg-gradient-to-br from-card/80 via-card/60 to-card/40 backdrop-blur-xl ' +
+  'border border-border/40 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_8px_24px_-12px_hsl(var(--background)/0.6)] ' +
+  'transition-all duration-200 ease-out active:scale-[0.98] hover:border-border/70 hover:shadow-[0_1px_0_0_hsl(var(--foreground)/0.06)_inset,0_10px_28px_-10px_hsl(var(--primary)/0.25)]';
 
 // ────────────────────────────────────────────────────────────────
 // STOCKS
@@ -125,9 +128,9 @@ export const DiscoverMoreStocks = memo(function DiscoverMoreStocks({
 
   return (
     <section ref={wrapRef} className="pb-5">
-      <div className="flex items-baseline justify-between px-4 mb-2.5">
-        <h3 className="text-sm font-bold text-foreground/80 uppercase tracking-wider">Discover More</h3>
-        <span className="text-[10px] text-muted-foreground/50">Similar stocks</span>
+      <div className="flex items-baseline justify-between px-4 mb-3">
+        <h3 className="text-[11px] font-semibold text-foreground/70 uppercase tracking-[0.14em]">Discover More</h3>
+        <span className="text-[11px] text-muted-foreground/70">Similar stocks</span>
       </div>
       {inView ? <StockRail candidates={candidates} /> : <RailSkeleton count={6} />}
     </section>
@@ -160,23 +163,41 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
         const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, src) : '—';
         const changePct = q?.changePct;
         const gain = (changePct ?? 0) >= 0;
+        const hasPrice = q?.price != null && Number.isFinite(q.price);
+        const showPct = changePct != null && Number.isFinite(changePct);
         return (
           <button
             key={c.symbol}
             onClick={() => navigate(`/stock/${encodeURIComponent(c.symbol)}`)}
             className={CARD_CLS}
           >
-            <div className="flex items-center gap-2">
-              <StockLogo symbol={c.symbol} name={c.name} size="sm" />
+            <div className="flex items-center gap-2.5">
+              <div className="shrink-0 h-9 w-9 rounded-full bg-background/60 border border-border/40 flex items-center justify-center overflow-hidden">
+                <StockLogo symbol={c.symbol} name={c.name} size="sm" />
+              </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-foreground truncate">{c.displaySymbol}</p>
-                <p className="text-[10px] text-muted-foreground/60 truncate">{c.name}</p>
+                <p className="text-[13px] font-semibold text-foreground truncate leading-tight tracking-tight">
+                  {c.displaySymbol}
+                </p>
+                <p className="text-[10.5px] text-muted-foreground/70 truncate leading-tight mt-0.5">
+                  {c.name}
+                </p>
               </div>
             </div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm font-mono font-bold text-foreground">{priceStr}</span>
-              <span className={`text-[11px] font-mono font-semibold ${gain ? 'text-gain' : 'text-loss'}`}>
-                {changePct == null ? '' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
+            <div className="flex flex-col gap-1">
+              <span className="text-[15px] font-mono font-bold text-foreground tabular-nums tracking-tight truncate">
+                {hasPrice ? priceStr : <span className="text-muted-foreground/50 text-xs font-sans font-normal">Updating…</span>}
+              </span>
+              <span
+                className={`self-start text-[10.5px] font-mono font-semibold px-1.5 py-0.5 rounded-md tabular-nums ${
+                  !showPct
+                    ? 'text-muted-foreground/60 bg-muted/30'
+                    : gain
+                    ? 'text-gain bg-gain/10'
+                    : 'text-loss bg-loss/10'
+                }`}
+              >
+                {!showPct ? '—' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
               </span>
             </div>
           </button>
@@ -203,9 +224,9 @@ export const DiscoverMoreCrypto = memo(function DiscoverMoreCrypto({
 
   return (
     <section ref={wrapRef} className="pb-5">
-      <div className="flex items-baseline justify-between px-4 mb-2.5">
-        <h3 className="text-sm font-bold text-foreground/80 uppercase tracking-wider">Discover More</h3>
-        <span className="text-[10px] text-muted-foreground/50">Trending crypto</span>
+      <div className="flex items-baseline justify-between px-4 mb-3">
+        <h3 className="text-[11px] font-semibold text-foreground/70 uppercase tracking-[0.14em]">Discover More</h3>
+        <span className="text-[11px] text-muted-foreground/70">Trending crypto</span>
       </div>
       {inView ? <CryptoRail candidates={candidates} /> : <RailSkeleton count={6} />}
     </section>
@@ -224,23 +245,41 @@ function CryptoRail({ candidates }: { candidates: typeof CRYPTO_ASSETS }) {
         const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, 'USD') : '—';
         const changePct = q?.changePct;
         const gain = (changePct ?? 0) >= 0;
+        const hasPrice = q?.price != null && Number.isFinite(q.price);
+        const showPct = changePct != null && Number.isFinite(changePct);
         return (
           <button
             key={c.pair}
             onClick={() => navigate(`/crypto/${c.pair}`)}
             className={CARD_CLS}
           >
-            <div className="flex items-center gap-2">
-              <CryptoLogo baseAsset={c.symbol} size={28} />
+            <div className="flex items-center gap-2.5">
+              <div className="shrink-0 h-9 w-9 rounded-full bg-background/60 border border-border/40 flex items-center justify-center overflow-hidden">
+                <CryptoLogo baseAsset={c.symbol} size={28} />
+              </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-foreground truncate">{c.symbol}</p>
-                <p className="text-[10px] text-muted-foreground/60 truncate">{c.name}</p>
+                <p className="text-[13px] font-semibold text-foreground truncate leading-tight tracking-tight">
+                  {c.symbol}
+                </p>
+                <p className="text-[10.5px] text-muted-foreground/70 truncate leading-tight mt-0.5">
+                  {c.name}
+                </p>
               </div>
             </div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm font-mono font-bold text-foreground">{priceStr}</span>
-              <span className={`text-[11px] font-mono font-semibold ${gain ? 'text-gain' : 'text-loss'}`}>
-                {changePct == null ? '' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
+            <div className="flex flex-col gap-1">
+              <span className="text-[15px] font-mono font-bold text-foreground tabular-nums tracking-tight truncate">
+                {hasPrice ? priceStr : <span className="text-muted-foreground/50 text-xs font-sans font-normal">Updating…</span>}
+              </span>
+              <span
+                className={`self-start text-[10.5px] font-mono font-semibold px-1.5 py-0.5 rounded-md tabular-nums ${
+                  !showPct
+                    ? 'text-muted-foreground/60 bg-muted/30'
+                    : gain
+                    ? 'text-gain bg-gain/10'
+                    : 'text-loss bg-loss/10'
+                }`}
+              >
+                {!showPct ? '—' : `${gain ? '+' : ''}${changePct.toFixed(2)}%`}
               </span>
             </div>
           </button>
@@ -257,14 +296,17 @@ function RailSkeleton({ count }: { count: number }) {
     <div className={RAIL_CLS}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className={`${CARD_CLS} animate-pulse`}>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-muted/40" />
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-full bg-muted/40" />
             <div className="flex-1 space-y-1.5">
               <div className="h-3 w-14 bg-muted/40 rounded" />
               <div className="h-2 w-20 bg-muted/30 rounded" />
             </div>
           </div>
-          <div className="h-4 w-full bg-muted/30 rounded" />
+          <div className="space-y-1.5">
+            <div className="h-4 w-20 bg-muted/40 rounded" />
+            <div className="h-3 w-12 bg-muted/30 rounded" />
+          </div>
         </div>
       ))}
     </div>
