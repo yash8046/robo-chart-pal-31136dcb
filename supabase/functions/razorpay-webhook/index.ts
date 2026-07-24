@@ -1,29 +1,32 @@
 // Razorpay subscription webhook handler.
-// Verifies HMAC-SHA256 signature using RAZORPAY_WEBHOOK_SECRET.
-// Grants credits + extends billing_cycle_end on subscription.charged.
-// Stops auto-renewal on cancelled / completed / halted.
 //
-// Configure in Razorpay Dashboard -> Settings -> Webhooks
-//   URL:    https://<project>.supabase.co/functions/v1/razorpay-webhook
-//   Events: subscription.activated, subscription.charged, subscription.cancelled,
-//           subscription.completed, subscription.halted, subscription.paused, subscription.resumed
+// Phase D contract:
+//   1. Signature verified on the RAW body (HMAC-SHA256 with
+//      RAZORPAY_WEBHOOK_SECRET) BEFORE the payload is trusted.
+//   2. Every verified event is persisted to the durable inbox
+//      `billing_provider_events` (provider='razorpay') with the Razorpay
+//      event id as the natural key. Duplicate deliveries collapse via the
+//      UNIQUE index and are a no-op.
+//   3. Processing is attempted inline. If the local user mapping isn't
+//      committed yet (create-subscription race), the event is parked in
+//      `retry_pending` — the retry worker AND create-subscription's fast-
+//      recovery path will drain it. A valid event cannot silently vanish.
+//   4. Credit granting always flows through the shared processor, which
+//      uses the Phase-B cycle key `razorpay:<subId>:<currentStartIso>` for
+//      exactly-once credit application.
+//
+// This handler always returns 200 for a verified event we've stored — we
+// own retry, not Razorpay. Only signature failures return 401 and only
+// internal errors before storage return 500.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { notifyPaymentEvent, type PaymentEvent } from "../_shared/notify-payment.ts";
-import { razorpayCycleKey, resolveCycleStart } from "../_shared/payments/razorpay.ts";
+import { insertEvent, markProcessed, markRetryPending, markPermanent } from "../_shared/payments/eventInbox.ts";
+import { classifyError, nextRetryAt, processRazorpayEvent, resolveUserForSubscription } from "../_shared/payments/razorpayProcessor.ts";
+import type { RazorpaySubscription } from "../_shared/payments/razorpay.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, x-razorpay-signature",
+  "Access-Control-Allow-Headers": "content-type, x-razorpay-signature, x-razorpay-event-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
-const PLAN_BY_ENV: Record<string, { product: string; plan: string; monthly: number; daily: number }> = {
-  RAZORPAY_PLAN_99: { product: "algo_99", plan: "starter_plus", monthly: 20, daily: 5 },
-  RAZORPAY_PLAN_299: { product: "algo_299", plan: "trader", monthly: 100, daily: 5 },
-  RAZORPAY_PLAN_499: { product: "algo_499", plan: "pro", monthly: 250, daily: 5 },
-  RAZORPAY_PLAN_99_YEARLY: { product: "algo_99_yearly", plan: "starter_plus", monthly: 20, daily: 5 },
-  RAZORPAY_PLAN_299_YEARLY: { product: "algo_299_yearly", plan: "trader", monthly: 100, daily: 5 },
-  RAZORPAY_PLAN_499_YEARLY: { product: "algo_499_yearly", plan: "pro", monthly: 250, daily: 5 },
 };
 
 function json(body: unknown, status = 200) {
@@ -47,13 +50,6 @@ function timingSafeEqual(a: string, b: string) {
   return r === 0;
 }
 
-function planForRazorpayPlanId(razorpayPlanId: string) {
-  for (const envKey of Object.keys(PLAN_BY_ENV)) {
-    if (Deno.env.get(envKey) === razorpayPlanId) return PLAN_BY_ENV[envKey];
-  }
-  return null;
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -65,191 +61,127 @@ Deno.serve(async (req) => {
       return json({ error: "Webhook secret not configured" }, 500);
     }
 
+    // ---- STEP 1: signature verification on RAW body. ----
     const signature = req.headers.get("x-razorpay-signature") || "";
     const raw = await req.text();
     const expected = await hmacSha256Hex(secret, raw);
     if (!signature || !timingSafeEqual(expected, signature)) {
+      // Never log signature/secret material.
       console.warn("razorpay webhook signature mismatch");
       return json({ error: "Invalid signature" }, 401);
     }
 
-    const payload = JSON.parse(raw);
-    const event: string = payload?.event ?? "";
-    const subscription = payload?.payload?.subscription?.entity;
+    let payload: any;
+    try { payload = JSON.parse(raw); } catch {
+      return json({ error: "Invalid JSON body" }, 400);
+    }
+
+    const eventType: string = payload?.event ?? "";
+    const subscription: RazorpaySubscription | undefined = payload?.payload?.subscription?.entity;
     const payment = payload?.payload?.payment?.entity;
 
-    console.log("razorpay webhook", { event, subId: subscription?.id, payId: payment?.id });
-
-    if (!subscription?.id) {
-      // not a subscription event we care about
-      return json({ ok: true, ignored: true });
+    // Not a subscription event we handle. Accept + drop (avoids Razorpay retries).
+    if (!subscription?.id || !eventType.startsWith("subscription.")) {
+      return json({ ok: true, ignored: true, event: eventType });
     }
+
+    // Razorpay webhooks include a stable `id` on the outer object. Fall back
+    // to the delivery-scoped header if the payload shape ever changes.
+    const providerEventId: string | null =
+      (typeof payload?.id === "string" && payload.id) ||
+      req.headers.get("x-razorpay-event-id") ||
+      null;
+
+    console.log("razorpay webhook received", {
+      event: eventType, providerEventId, subId: subscription.id, payId: payment?.id,
+    });
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // Resolve user via subscription id mapping (set during create-subscription)
-    const { data: userSub } = await admin
-      .from("user_subscriptions")
-      .select("user_id")
-      .eq("razorpay_subscription_id", subscription.id)
-      .maybeSingle();
+    // ---- STEP 2: attempt user resolution (may be null on early race). ----
+    const { userId: resolvedUserId } = await resolveUserForSubscription(admin, subscription);
 
-    let userId = userSub?.user_id as string | undefined;
-    if (!userId) {
-      const noteUserId = subscription?.notes?.user_id;
-      if (typeof noteUserId === "string") userId = noteUserId;
-    }
-    if (!userId) {
-      console.warn("razorpay webhook: cannot resolve user", { subId: subscription.id });
-      return json({ ok: true, pending: true }, 202);
-    }
-
-    const planInfo = planForRazorpayPlanId(subscription.plan_id);
-    const status: string = subscription.status ?? "";
-
-    // Always sync status fields so frontend reflects current state immediately.
-    const baseUpdate: Record<string, unknown> = {
-      razorpay_subscription_id: subscription.id,
-      razorpay_subscription_status: status,
-      subscription_cancel_at_cycle_end: Boolean(
-        subscription.cancel_at_cycle_end ||
-        subscription.cancelled_at ||
-        ["cancelled", "completed", "halted", "expired"].includes(status),
-      ),
-    };
-
-    if (event === "subscription.charged") {
-      // A real payment happened — grant credits and extend cycle.
-      if (!planInfo) {
-        console.error("subscription.charged but plan not mapped", subscription.plan_id);
-        return json({ ok: true, ignored: true });
-      }
-
-      // Cycle-level idempotency: one credit grant per (subscription, cycle_start),
-      // regardless of how many payment.ids Razorpay produces for this cycle or
-      // how many times the webhook / verify-payment path fires.
-      const cycleStartEpoch = resolveCycleStart(subscription);
-      if (!cycleStartEpoch) {
-        console.error("subscription.charged missing cycle start", { subId: subscription.id });
-        return json({ error: "cycle_start_missing", retryable: true }, 500);
-      }
-      const cycleKey = razorpayCycleKey(subscription.id, cycleStartEpoch);
-
-      // current_end is the end of THIS billing cycle (epoch seconds)
-      const currentEnd = subscription.current_end
-        ? new Date(subscription.current_end * 1000).toISOString()
-        : new Date(cycleStartEpoch * 1000 + 30 * 24 * 60 * 60 * 1000).toISOString();
-      const currentStart = new Date(cycleStartEpoch * 1000).toISOString();
-
-      // payment.id and order_id retained separately for audit / provider history.
-      const paymentId = payment?.id ?? null;
-      const orderId = payment?.order_id ?? subscription.id;
-
-      const { data: grantResult, error } = await admin.rpc("process_google_play_payment", {
-        _user_id: userId,
-        _product_id: planInfo.product,
-        _verified_product_id: planInfo.product,
-        _product_type: "subs",
-        // Cycle key is the entitlement/credit-cycle identity.
-        _purchase_token: cycleKey,
-        _order_id: orderId,
-        _purchase_state: "PURCHASED",
-        _acknowledged: true,
-        _consumed: false,
-        _expires_at: currentEnd,
-        _credits: planInfo.monthly,
-        _plan: planInfo.plan,
-        _monthly_credits: planInfo.monthly,
-        _daily_credits: planInfo.daily,
-        _credit_type: "subscription",
-        _credit_bucket: "monthly",
-        _credit_source: "razorpay_subscription",
-        _credit_reference_id: cycleKey,
-        _raw_response: {
-          provider: "razorpay",
-          event,
-          subscription_id: subscription.id,
-          razorpay_payment_id: paymentId,
-          razorpay_order_id: payment?.order_id ?? null,
-          cycle_key: cycleKey,
-          cycle_start: currentStart,
-          cycle_end: currentEnd,
-          paid_count: subscription.paid_count ?? null,
-        },
-        _purchase_time: currentStart,
-        _quantity: 1,
-      });
-      if (error) {
-        console.error("process_google_play_payment failed", { subId: subscription.id, cycleKey, err: error.message });
-        return json({ error: "Crediting failed", details: error.message }, 500);
-      }
-
-      const alreadyProcessed = Boolean((grantResult as any)?.alreadyProcessed || (grantResult as any)?.duplicate);
-      const creditsAdded = Number((grantResult as any)?.creditsAdded ?? (grantResult as any)?.credits_added ?? 0);
-      if (alreadyProcessed) {
-        console.log("razorpay webhook idempotent no-op", {
-          subId: subscription.id,
-          cycleKey,
-          paymentId,
-          paidCount: subscription.paid_count ?? null,
-        });
-      }
-
-      // Re-apply status fields (process_google_play_payment owns billing_cycle_end)
-      await admin
-        .from("user_subscriptions")
-        .update(baseUpdate)
-        .eq("user_id", userId);
-
-      // P0: notify only when a real grant occurred; duplicates stay silent.
-      if (!alreadyProcessed && creditsAdded > 0) {
-        const isRenewal = (subscription.paid_count ?? 0) > 1;
-        await notifyPaymentEvent({
-          userId,
-          event: isRenewal ? "subscription_renewed" : "subscription_activated",
-          planLabel: planInfo.plan,
-          creditsAdded,
-          purchaseToken: cycleKey,
-          orderId,
-          provider: "razorpay",
-        });
-      }
-
-      return json({ ok: true, charged: true, cycleKey, alreadyProcessed, creditsAdded });
-    }
-
-    // For all non-charge events (activated, cancelled, halted, completed, paused, resumed),
-    // just sync status. We DO NOT extend the billing cycle without a real charge —
-    // expiry-based downgrade in sync_expired_google_play_entitlement handles the rest.
-    await admin
-      .from("user_subscriptions")
-      .update(baseUpdate)
-      .eq("user_id", userId);
-
-    // P0: emit lifecycle notification for state transitions users care about.
-    const lifecycleEvent: PaymentEvent | null =
-      event === "subscription.cancelled" ? "subscription_cancelled" :
-      event === "subscription.halted" ? "subscription_on_hold" :
-      event === "subscription.paused" ? "subscription_on_hold" :
-      event === "subscription.completed" ? "subscription_expired" :
-      null; // activated / resumed → next charge notification covers it
-    if (lifecycleEvent) {
-      await notifyPaymentEvent({
-        userId,
-        event: lifecycleEvent,
-        planLabel: planInfo?.plan ?? null,
-        purchaseToken: subscription.id,
-        orderId: subscription.id,
+    // ---- STEP 3: persist to durable inbox BEFORE any processing. ----
+    let inbox;
+    try {
+      inbox = await insertEvent(admin, {
         provider: "razorpay",
+        providerEventId,
+        eventType,
+        providerSubscriptionId: subscription.id,
+        providerPaymentId: payment?.id ?? null,
+        userId: resolvedUserId,
+        // Minimum payload needed for safe replay: full subscription + payment
+        // entity + event type. We do NOT store signatures or secrets.
+        payload: {
+          event: eventType,
+          subscription,
+          payment: payment ?? null,
+          created_at: payload?.created_at ?? null,
+        },
       });
+    } catch (err) {
+      // Insert failure is the ONLY thing we ask Razorpay to redeliver.
+      console.error("razorpay webhook inbox insert failed", err);
+      return json({ error: "inbox_insert_failed" }, 500);
     }
 
-    return json({ ok: true, event });
+    if (inbox.alreadyExists) {
+      // Duplicate provider event id → already stored. Idempotent no-op.
+      return json({ ok: true, duplicate: true, providerEventId });
+    }
+    const inboxId = inbox.row!.id;
+
+    // ---- STEP 4: try to process inline. ----
+    if (!resolvedUserId) {
+      // Mapping-not-committed race. Park for retry; create-subscription's
+      // fast-recovery path or the cron worker will drain it.
+      await markRetryPending(admin, inboxId, 1, "mapping_pending", "user_mapping_not_committed");
+      console.warn("razorpay webhook parked: mapping pending", {
+        subId: subscription.id, event: eventType, inboxId,
+      });
+      return json({ ok: true, parked: true, reason: "mapping_pending", inboxId });
+    }
+
+    const outcome = await processRazorpayEvent(admin, {
+      event: eventType,
+      subscription,
+      payment,
+      userId: resolvedUserId,
+      source: "webhook",
+    });
+
+    if (outcome.kind === "processed") {
+      await markProcessed(admin, inboxId);
+      return json({
+        ok: true, processed: true,
+        cycleKey: outcome.cycleKey,
+        alreadyProcessed: outcome.alreadyProcessed,
+        creditsAdded: outcome.creditsAdded,
+      });
+    }
+    if (outcome.kind === "permanent") {
+      await markPermanent(admin, inboxId, outcome.error);
+      console.error("razorpay webhook permanent failure", { inboxId, error: outcome.error });
+      // Still 200: we own state; nothing for Razorpay to do.
+      return json({ ok: true, failed: true, permanent: true, error: outcome.error });
+    }
+    // retry
+    await markRetryPending(admin, inboxId, 1, outcome.category, outcome.error);
+    console.warn("razorpay webhook parked for retry", { inboxId, category: outcome.category, error: outcome.error });
+    return json({ ok: true, parked: true, category: outcome.category });
   } catch (err) {
     console.error("razorpay-webhook error", err);
-    return json({ error: err instanceof Error ? err.message : "unknown error" }, 500);
+    const category = classifyError(err);
+    // Unexpected failure BEFORE the event landed in the inbox — return 500
+    // so Razorpay redelivers and we get another shot at storing it.
+    return json({
+      error: err instanceof Error ? err.message : "unknown error",
+      category,
+      nextRetryAt: nextRetryAt(1),
+    }, 500);
   }
 });
