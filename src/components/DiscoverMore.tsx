@@ -164,7 +164,7 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
   const live = useLiveStockPrices(entries);
 
   return (
-    <div className={RAIL_CLS}>
+    <div className={RAIL_CLS} data-no-pull-refresh style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}>
       {candidates.map((c) => {
         const q = live[c.symbol];
         const src: 'USD' | 'INR' = c.region === 'IN' ? 'INR' : 'USD';
