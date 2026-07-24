@@ -125,6 +125,11 @@ export default function SipSellDialog({
   const setPercent = (pct: number) => {
     haptics.selection();
     setActivePct(pct);
+    // 100% must use the EXACT sellable quantity (no float drift, never over).
+    if (pct === 100) {
+      setUnitsStr(String(sellableQty));
+      return;
+    }
     const q = (sellableQty * pct) / 100;
     setUnitsStr((Math.floor(q * 10000) / 10000).toString());
   };
