@@ -51,12 +51,13 @@ function useInView<T extends HTMLElement>(): [React.RefObject<T>, boolean] {
 }
 
 const RAIL_CLS =
-  'flex gap-3 overflow-x-auto scrollbar-none px-4 pb-2 snap-x snap-mandatory scroll-px-4 overscroll-x-contain';
+  'flex gap-3 overflow-x-auto scrollbar-none px-4 pb-1 snap-x snap-proximity scroll-px-4 overscroll-x-contain';
 const CARD_CLS =
-  'group relative snap-start shrink-0 w-[168px] rounded-2xl p-3.5 flex flex-col gap-3 text-left ' +
-  'bg-gradient-to-br from-card/80 via-card/60 to-card/40 backdrop-blur-xl ' +
-  'border border-border/40 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_8px_24px_-12px_hsl(var(--background)/0.6)] ' +
-  'transition-all duration-200 ease-out active:scale-[0.98] hover:border-border/70 hover:shadow-[0_1px_0_0_hsl(var(--foreground)/0.06)_inset,0_10px_28px_-10px_hsl(var(--primary)/0.25)]';
+  'group relative snap-start shrink-0 w-[170px] h-[150px] rounded-[18px] p-3.5 flex flex-col justify-between text-left ' +
+  'bg-[hsl(var(--card))]/70 backdrop-blur-xl ' +
+  'border border-[hsl(var(--foreground)/0.08)] ' +
+  'shadow-[inset_0_1px_0_hsl(var(--foreground)/0.05)] ' +
+  'transition-transform duration-150 ease-out active:scale-[0.98]';
 
 // ────────────────────────────────────────────────────────────────
 // STOCKS
