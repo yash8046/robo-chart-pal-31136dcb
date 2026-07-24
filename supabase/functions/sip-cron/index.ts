@@ -603,19 +603,25 @@ async function processQueuedSipSells(supabase: ReturnType<typeof createClient>) 
 
       filled++;
 
-      // Push notification to user
+      // Push notification to user. Currency comes from the instrument region
+      // (US stock → USD, else INR) — never hardcode ₹, otherwise US-account
+      // users see rupee amounts for AAPL/NVDA fills.
       try {
         const proceeds = Number((fill as { proceeds?: number }).proceeds || 0);
+        const sellCurrency: "USD" | "INR" = region === "US" ? "USD" : "INR";
+        const fmt = (n: number) => formatMoney(n, sellCurrency);
         await supabase.functions.invoke("send-push", {
           body: {
             user_ids: [order.user_id],
             title: `✅ SIP Sell Filled: ${order.symbol}`,
-            body: `${Number(order.quantity).toFixed(4)} units of ${order.symbol} sold @ ₹${livePrice.toFixed(2)} (proceeds ₹${proceeds.toFixed(2)})`,
+            body: `${Number(order.quantity).toFixed(4)} units of ${order.symbol} sold @ ${fmt(livePrice)} (proceeds ${fmt(proceeds)})`,
             category: "sip",
             ignore_daily_cap: true,
             data: {
               type: "sip_sell_filled",
               symbol: order.symbol,
+              currency: sellCurrency,
+              price: String(livePrice),
               dedupe_key: `sip_sell_fill:${order.id}`,
             },
           },
