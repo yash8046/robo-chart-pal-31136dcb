@@ -645,3 +645,62 @@ export async function initBilling(): Promise<void> {
   for (const sub of subs) queuePendingPurchase(sub, 'subs');
   startPurchaseRecovery();
 }
+
+// ── Phase E: User-triggered Restore Purchases ──────────────────────────
+//
+// Re-queries Google Play for every subscription + in-app purchase the signed-
+// in Play account owns, then routes each token through the SAME cycle-
+// idempotent verification path used by fresh purchases. Because
+// `process_google_play_payment` is keyed on (purchase_token, cycle), replaying
+// an already-processed token is a no-op — it will NEVER double-credit.
+//
+// Cross-account tokens now return a structured `purchase_token_owned_by_other_user`
+// error from the backend, which we surface to the UI.
+export type RestorePurchasesResult = {
+  ok: boolean;
+  restored: number;
+  alreadyActive: number;
+  conflicts: number;
+  errors: string[];
+};
+
+export async function restorePurchases(): Promise<RestorePurchasesResult> {
+  if (!isNative()) {
+    return { ok: false, restored: 0, alreadyActive: 0, conflicts: 0, errors: ['not_native'] };
+  }
+  const result: RestorePurchasesResult = { ok: true, restored: 0, alreadyActive: 0, conflicts: 0, errors: [] };
+  try {
+    const [subs, inapps] = await Promise.all([
+      fetchActiveSubscriptions(true),
+      fetchInAppPurchases(),
+    ]);
+    const all: { p: PurchaseResult; t: ProductType }[] = [
+      ...subs.map((p) => ({ p, t: 'subs' as ProductType })),
+      ...inapps.map((p) => ({ p: p as unknown as PurchaseResult, t: 'inapp' as ProductType })),
+    ];
+    for (const { p, t } of all) {
+      try {
+        const { verified } = await processPurchaseFailSafe(p, t);
+        const status = (verified as any)?.status as string | undefined;
+        if (status === 'purchase_token_owned_by_other_user') {
+          result.conflicts += 1;
+        } else if (verified?.alreadyProcessed || (verified as any)?.duplicate) {
+          result.alreadyActive += 1;
+        } else if (verified?.success) {
+          result.restored += 1;
+        } else {
+          result.errors.push((verified as any)?.error || 'verification_failed');
+        }
+      } catch (err) {
+        result.errors.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+    // Refresh cached ad-free/subscription entitlement so the UI updates.
+    await refreshAdFreeEntitlementFromBackend();
+  } catch (err) {
+    result.ok = false;
+    result.errors.push(err instanceof Error ? err.message : String(err));
+  }
+  return result;
+}
+
