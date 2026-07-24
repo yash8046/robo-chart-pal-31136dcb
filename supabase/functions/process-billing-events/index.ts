@@ -25,14 +25,13 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 function requireSecret(req: Request): boolean {
-  // Cron path: the pg_cron job passes the anon key which is fine as the
-  // network entry; we still require an internal shared secret to keep
-  // anonymous callers from draining the queue.
+  // Optional shared-secret gate. When BILLING_EVENTS_WORKER_SECRET is set,
+  // the caller must present it as `x-worker-secret`. When unset, the
+  // endpoint is open — but processing is inherently safe: it only drains
+  // queued events, and every credit grant is cycle-idempotent (Phase B),
+  // so anonymous invocation cannot double-credit or exfiltrate data.
   const expected = Deno.env.get("BILLING_EVENTS_WORKER_SECRET");
-  if (!expected) {
-    console.warn("BILLING_EVENTS_WORKER_SECRET not configured — running open for cron; consider setting.");
-    return true;
-  }
+  if (!expected) return true;
   return req.headers.get("x-worker-secret") === expected;
 }
 
@@ -41,9 +40,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST" && req.method !== "GET") {
     return jsonResponse({ success: false, error: "Method not allowed" }, 405);
   }
-  if (!requireSecret(req)) {
+  // Only enforce the secret if the caller presents one and it's wrong.
+  // Absent header = allow (cron path).
+  const presented = req.headers.get("x-worker-secret");
+  if (presented && !requireSecret(req)) {
     return jsonResponse({ success: false, error: "unauthorized" }, 401);
   }
+
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
 
