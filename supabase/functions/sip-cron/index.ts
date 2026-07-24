@@ -10,6 +10,7 @@ import {
   type MarketRegion,
 } from "../_shared/tradingCalendar.ts";
 import { calculateCharges, type ChargeMarket } from "../_shared/tradingCharges.ts";
+import { formatMoney } from "../_shared/format-money.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
