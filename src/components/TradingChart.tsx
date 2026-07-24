@@ -43,6 +43,11 @@ import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/ch
 import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { getCachedUsdToInrRate } from '@/lib/exchangeRate';
+import { useCredits } from '@/hooks/useCredits';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import { toast } from '@/hooks/use-toast';
+
+const PATTERN_ANALYSIS_COST = 2;
 
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y', '5Y'];
@@ -166,14 +171,66 @@ export default function TradingChart({
     });
   }, [trackFeatureUse]);
 
-  // Wrapped patterns toggle: track only when turning ON (counts as a pattern inspection)
+  // Pattern Analysis is a paid feature: 2 credits per new analysis for a
+  // given (symbol, timeframe) context in this session. Toggling off then
+  // back on for the same context does NOT recharge. Re-analysing a different
+  // symbol or timeframe does.
+  const { credits, deductCredits, hasEnoughCredits, fetchCredits } = useCredits();
+  const paidPatternKeysRef = useRef<Set<string>>(new Set());
+  const patternChargeInFlightRef = useRef(false);
+  const [patternConfirmOpen, setPatternConfirmOpen] = useState(false);
+  const patternContextKey = `${selectedSymbol}|${selectedTimeframe}`;
+
+  const enablePatternsPaid = useCallback(async () => {
+    if (patternChargeInFlightRef.current) return;
+    // Already paid for this context in this session — free re-enable.
+    if (paidPatternKeysRef.current.has(patternContextKey)) {
+      setShowPatterns(true);
+      trackFeatureUse('pattern_views').catch(() => {});
+      return;
+    }
+    if (!hasEnoughCredits(PATTERN_ANALYSIS_COST)) {
+      toast({
+        title: 'Not enough credits',
+        description: `Pattern Analysis requires ${PATTERN_ANALYSIS_COST} credits.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+    patternChargeInFlightRef.current = true;
+    const requestId = `pattern:${patternContextKey}:${Date.now()}`;
+    const ok = await deductCredits(PATTERN_ANALYSIS_COST, `Pattern Analysis · ${requestId}`);
+    patternChargeInFlightRef.current = false;
+    if (!ok) {
+      toast({ title: 'Could not start Pattern Analysis', description: 'Please try again.', variant: 'destructive' });
+      fetchCredits();
+      return;
+    }
+    paidPatternKeysRef.current.add(patternContextKey);
+    setShowPatterns(true);
+    trackFeatureUse('pattern_views').catch(() => {});
+  }, [patternContextKey, hasEnoughCredits, deductCredits, fetchCredits, trackFeatureUse]);
+
   const togglePatterns = useCallback(() => {
-    setShowPatterns(prev => {
-      const next = !prev;
-      if (next) trackFeatureUse('pattern_views').catch(() => {});
-      return next;
-    });
-  }, [trackFeatureUse]);
+    if (showPatterns) {
+      setShowPatterns(false);
+      return;
+    }
+    // Free re-enable for already-paid context; otherwise confirm the charge.
+    if (paidPatternKeysRef.current.has(patternContextKey)) {
+      enablePatternsPaid();
+      return;
+    }
+    if (!hasEnoughCredits(PATTERN_ANALYSIS_COST)) {
+      toast({
+        title: 'Not enough credits',
+        description: `Pattern Analysis requires ${PATTERN_ANALYSIS_COST} credits.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+    setPatternConfirmOpen(true);
+  }, [showPatterns, patternContextKey, hasEnoughCredits, enablePatternsPaid]);
 
   // Wrapped timeframe setter: track every change to a different value
   const handleSelectTimeframe = useCallback((tf: string) => {
@@ -1340,6 +1397,14 @@ export default function TradingChart({
         style={fullscreenSafeAreaStyle}
       >
         {chartContent}
+        <CreditConfirmPopup
+          open={patternConfirmOpen}
+          onClose={() => setPatternConfirmOpen(false)}
+          onConfirm={() => { setPatternConfirmOpen(false); enablePatternsPaid(); }}
+          credits={credits}
+          cost={PATTERN_ANALYSIS_COST}
+          featureName="Pattern Analysis"
+        />
       </div>
     );
   }
@@ -1347,6 +1412,14 @@ export default function TradingChart({
   return (
     <div className="flex flex-col h-full bg-card rounded-lg border border-border overflow-hidden">
       {chartContent}
+      <CreditConfirmPopup
+        open={patternConfirmOpen}
+        onClose={() => setPatternConfirmOpen(false)}
+        onConfirm={() => { setPatternConfirmOpen(false); enablePatternsPaid(); }}
+        credits={credits}
+        cost={PATTERN_ANALYSIS_COST}
+        featureName="Pattern Analysis"
+      />
     </div>
   );
 }
