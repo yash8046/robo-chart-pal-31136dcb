@@ -253,7 +253,7 @@ function CryptoRail({ candidates }: { candidates: typeof CRYPTO_ASSETS }) {
   const live = useLiveCryptoPrices(pairs);
 
   return (
-    <div className={RAIL_CLS}>
+    <div className={RAIL_CLS} data-no-pull-refresh style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}>
       {candidates.map((c) => {
         const q = live[c.pair.toUpperCase()];
         const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, 'USD') : '—';
