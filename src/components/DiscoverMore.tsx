@@ -50,10 +50,17 @@ function useInView<T extends HTMLElement>(): [React.RefObject<T>, boolean] {
   return [ref, inView];
 }
 
+// Horizontal rail styles.
+//   • `overflow-x-auto overflow-y-hidden` + inline touch-action:pan-x — the
+//     GlobalPullToRefresh listener elsewhere calls preventDefault() on
+//     touchmove, which was silently killing horizontal swipes here.
+//     `data-no-pull-refresh` tells it to skip this container.
+//   • `overscroll-x-contain` keeps the swipe from bubbling into page nav.
+//   • `snap-x snap-proximity` so cards align without trapping the user.
 const RAIL_CLS =
-  'flex gap-3 overflow-x-auto scrollbar-none px-4 pb-1 snap-x snap-proximity scroll-px-4 overscroll-x-contain';
+  'flex flex-nowrap gap-3 overflow-x-auto overflow-y-hidden scrollbar-none pl-4 pr-6 pb-1 snap-x snap-proximity scroll-px-4 overscroll-x-contain';
 const CARD_CLS =
-  'group relative snap-start shrink-0 w-[170px] h-[150px] rounded-[18px] p-3.5 flex flex-col justify-between text-left ' +
+  'group relative snap-start shrink-0 basis-[170px] w-[170px] h-[150px] rounded-[18px] p-3.5 flex flex-col justify-between text-left ' +
   'bg-[hsl(var(--card))]/70 backdrop-blur-xl ' +
   'border border-[hsl(var(--foreground)/0.08)] ' +
   'shadow-[inset_0_1px_0_hsl(var(--foreground)/0.05)] ' +
@@ -157,7 +164,7 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
   const live = useLiveStockPrices(entries);
 
   return (
-    <div className={RAIL_CLS}>
+    <div className={RAIL_CLS} data-no-pull-refresh style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}>
       {candidates.map((c) => {
         const q = live[c.symbol];
         const src: 'USD' | 'INR' = c.region === 'IN' ? 'INR' : 'USD';
@@ -246,7 +253,7 @@ function CryptoRail({ candidates }: { candidates: typeof CRYPTO_ASSETS }) {
   const live = useLiveCryptoPrices(pairs);
 
   return (
-    <div className={RAIL_CLS}>
+    <div className={RAIL_CLS} data-no-pull-refresh style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}>
       {candidates.map((c) => {
         const q = live[c.pair.toUpperCase()];
         const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, 'USD') : '—';

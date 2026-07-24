@@ -59,23 +59,33 @@ export default function GlobalPullToRefresh() {
   }, [commitPull]);
 
   useEffect(() => {
-    const start = (clientY: number, target: EventTarget | null, allowAnyY = false) => {
+    const startXRef = { current: 0 };
+    const start = (clientX: number, clientY: number, target: EventTarget | null, allowAnyY = false) => {
       if (refreshing || !canStartFrom(target)) return;
       if (!allowAnyY && clientY > 96) return;
       activeRef.current = true;
       armedRef.current = false;
       startYRef.current = clientY;
+      startXRef.current = clientX;
     };
 
-    const move = (clientY: number, event: Event) => {
+    const move = (clientX: number, clientY: number, event: Event) => {
       if (!activeRef.current || refreshing) return;
-      const delta = clientY - startYRef.current;
-      if (delta <= START_DELTA) {
+      const dy = clientY - startYRef.current;
+      const dx = clientX - startXRef.current;
+      // Horizontal-dominant gesture — user is swiping a carousel/rail.
+      // Bail so PTR never preventDefault()s their swipe.
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+        activeRef.current = false;
+        commitPull(0);
+        return;
+      }
+      if (dy <= START_DELTA) {
         commitPull(0);
         return;
       }
       document.documentElement.classList.add('ptr-active');
-      const pullDelta = delta - START_DELTA;
+      const pullDelta = dy - START_DELTA;
       const eased = Math.min(MAX_PULL, Math.pow(pullDelta, 0.88) * DAMPING + pullDelta * 0.18);
       commitPull(eased);
       if (!armedRef.current && eased >= THRESHOLD) {
@@ -88,13 +98,14 @@ export default function GlobalPullToRefresh() {
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      // Pinch / multi-touch (chart zoom) must never trigger pull-to-refresh
       if (e.touches.length > 1) { activeRef.current = false; commitPull(0); return; }
-      start(e.touches[0]?.clientY ?? 0, e.target, true);
+      const t = e.touches[0];
+      start(t?.clientX ?? 0, t?.clientY ?? 0, e.target, true);
     };
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 1) { activeRef.current = false; commitPull(0); return; }
-      move(e.touches[0]?.clientY ?? 0, e);
+      const t = e.touches[0];
+      move(t?.clientX ?? 0, t?.clientY ?? 0, e);
     };
     // NOTE: Pull-to-refresh is intentionally TOUCH-ONLY.
     // Previously we also listened on mousedown/mousemove/mouseup, but on
