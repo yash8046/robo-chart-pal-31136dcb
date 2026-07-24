@@ -296,14 +296,17 @@ function RailSkeleton({ count }: { count: number }) {
     <div className={RAIL_CLS}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className={`${CARD_CLS} animate-pulse`}>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-muted/40" />
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-full bg-muted/40" />
             <div className="flex-1 space-y-1.5">
               <div className="h-3 w-14 bg-muted/40 rounded" />
               <div className="h-2 w-20 bg-muted/30 rounded" />
             </div>
           </div>
-          <div className="h-4 w-full bg-muted/30 rounded" />
+          <div className="space-y-1.5">
+            <div className="h-4 w-20 bg-muted/40 rounded" />
+            <div className="h-3 w-12 bg-muted/30 rounded" />
+          </div>
         </div>
       ))}
     </div>
