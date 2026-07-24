@@ -70,7 +70,7 @@ export const corsHeaders = {
 
 const PACKAGE_NAME = "com.algo.insight";
 
-const PRODUCT_TO_PLAN: Record<string, { plan: string; monthly: number; daily: number }> = {
+export const PRODUCT_TO_PLAN: Record<string, { plan: string; monthly: number; daily: number }> = {
   algo_99: { plan: "starter_plus", monthly: 20, daily: 5 },
   algo_299: { plan: "trader", monthly: 100, daily: 5 },
   algo_499: { plan: "pro", monthly: 250, daily: 5 },
