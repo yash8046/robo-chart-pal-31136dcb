@@ -51,9 +51,12 @@ function useInView<T extends HTMLElement>(): [React.RefObject<T>, boolean] {
 }
 
 const RAIL_CLS =
-  'flex gap-2.5 overflow-x-auto scrollbar-none px-4 pb-1 snap-x snap-mandatory -mx-0';
+  'flex gap-3 overflow-x-auto scrollbar-none px-4 pb-2 snap-x snap-mandatory scroll-px-4 overscroll-x-contain';
 const CARD_CLS =
-  'snap-start shrink-0 w-[150px] rounded-2xl bg-card/50 border border-border/30 p-3 flex flex-col gap-2 active:scale-[0.97] transition-transform text-left';
+  'group relative snap-start shrink-0 w-[168px] rounded-2xl p-3.5 flex flex-col gap-3 text-left ' +
+  'bg-gradient-to-br from-card/80 via-card/60 to-card/40 backdrop-blur-xl ' +
+  'border border-border/40 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_8px_24px_-12px_hsl(var(--background)/0.6)] ' +
+  'transition-all duration-200 ease-out active:scale-[0.98] hover:border-border/70 hover:shadow-[0_1px_0_0_hsl(var(--foreground)/0.06)_inset,0_10px_28px_-10px_hsl(var(--primary)/0.25)]';
 
 // ────────────────────────────────────────────────────────────────
 // STOCKS
