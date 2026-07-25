@@ -259,10 +259,13 @@ serve(async (req) => {
       const payload = JSON.stringify(responseData);
       responseCache.set(cacheKey, { payload, expires: Date.now() + ttl });
       cachePrune();
-      // Write to L2 (shared DB cache) so other edge instances reuse it.
-      // Fire-and-forget — don't slow this request waiting for the upsert.
-      writeDbCache(cacheKey, payload, ttl);
+      // Write to L2 (shared DB cache) so other edge instances reuse it —
+      // but ONLY for the non-fresh path. A 5s TTL row is not worth an UPSERT.
+      if (!isFreshRequest) {
+        writeDbCache(cacheKey, payload, ttl);
+      }
       return payload;
+
 
     })();
 
