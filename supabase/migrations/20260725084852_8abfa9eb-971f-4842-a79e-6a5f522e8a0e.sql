@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS idx_paper_trades_user_market_created ON public.paper_trades (user_id, market, created_at DESC);
