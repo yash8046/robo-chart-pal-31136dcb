@@ -218,13 +218,13 @@ serve(async (req) => {
           const errData = JSON.parse(text);
           errorMsg = errData?.chart?.error?.description || errorMsg;
         } catch {}
-        // Cache transient errors in BOTH tiers so a bad symbol doesn't hammer Yahoo
-        // across the whole cluster.
+        // Cache transient errors in L1 only — writing 60s error rows to L2 was
+        // spamming stock_quotes_cache UPSERTs for bad/unavailable symbols.
         const payload = JSON.stringify({ error: errorMsg });
         responseCache.set(cacheKey, { payload, expires: Date.now() + 60_000 });
-        writeDbCache(cacheKey, payload, 60_000);
         return payload;
       }
+
 
       const data = await response.json();
       const result = data?.chart?.result?.[0];
