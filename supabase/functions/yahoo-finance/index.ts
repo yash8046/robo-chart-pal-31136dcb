@@ -180,15 +180,22 @@ serve(async (req) => {
       });
     }
 
-    // 3) L2 — shared DB cache. Hits here mean another edge instance already paid
-    //    the Yahoo cost recently; we reuse its payload for free.
-    const dbHit = await readDbCache(cacheKey);
-    if (dbHit) {
-      responseCache.set(cacheKey, { payload: dbHit, expires: now + Math.min(ttl, 60_000) });
-      return new Response(dbHit, {
-        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L2-HIT" },
-      });
+    // 3) L2 — shared DB cache. SKIP for `skipCache=true` (5s freshness) requests:
+    //    a DB round-trip is heavier than an occasional duplicate Yahoo hit,
+    //    and the fresh path is what generates the bulk of stock_quotes_cache
+    //    read/write volume. L1 + inflight coalescing still protect Yahoo.
+    if (!isFreshRequest) {
+      const dbHit = await readDbCache(cacheKey);
+      if (dbHit) {
+        // Promote to L1 for the FULL remaining TTL (capped at 5 min) so we
+        // don't hit the DB again while the L2 row is still valid.
+        responseCache.set(cacheKey, { payload: dbHit, expires: now + Math.min(ttl, 300_000) });
+        return new Response(dbHit, {
+          headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L2-HIT" },
+        });
+      }
     }
+
 
 
     const promise = (async () => {
