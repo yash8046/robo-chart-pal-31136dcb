@@ -6,7 +6,7 @@ import { trackUpdateEvent } from '@/lib/updateAnalytics';
 
 // Poll fallback (realtime is primary). Short enough that a missed event still
 // reaches the user quickly, long enough not to hammer the edge function.
-const POLL_MS = 2 * 60 * 1000; // 2 minutes
+const POLL_MS = 30 * 60 * 1000; // 30 minutes (realtime channel + visibilitychange handle fast paths)
 
 const SS_KEY = 'algoinsight.update.last_release';
 

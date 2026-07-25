@@ -134,14 +134,13 @@ const Index = () => {
   }, []);
 
   useEffect(() => {
-    const run = async () => {
-      await loadFromDB();
-      await checkLimitOrders();
-    };
-    run();
-    const interval = window.setInterval(run, 60_000);
-    return () => window.clearInterval(interval);
-  }, [loadFromDB, checkLimitOrders]);
+    // Initial hydrate only. Live updates come from:
+    //  - <LimitOrderWatcher /> (realtime `limit_orders` subscription + 30s fallback poll)
+    //  - Paper trade mutations already call loadFromDB() directly.
+    // A 60s polling loop here was duplicating both channels.
+    loadFromDB();
+  }, [loadFromDB]);
+
 
   // Lazy-load full master stock list (NSE + US, 751 rows) on first focus so US
   // tickers like AAPL/TSLA are searchable even when not in the user's watchlist.
