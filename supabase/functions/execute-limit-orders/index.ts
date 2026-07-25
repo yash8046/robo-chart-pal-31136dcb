@@ -301,6 +301,18 @@ Deno.serve(async (req) => {
   };
 
   try {
+    // Cheap early-exit: if there are literally zero actionable orders, skip
+    // creating an order_execution_runs row entirely. Previously every no-op
+    // cron tick wrote a run row (288/day of pure noise).
+    const { data: existsCheck } = await supabase
+      .from("limit_orders")
+      .select("id")
+      .in("status", ["pending", "open", "triggered"])
+      .limit(1);
+    if (!force && (!existsCheck || existsCheck.length === 0)) {
+      return jsonResponse({ message: "No pending orders (early exit)", run_id: null, results: [] });
+    }
+
     const { data: runRow } = await supabase
       .from("order_execution_runs")
       .insert({
@@ -315,6 +327,7 @@ Deno.serve(async (req) => {
     runId = runRow?.id ?? null;
 
     await trace({ stage: "cron_start", force, indian_market_open: indianOpen, us_market_open: usOpen });
+
 
     // NOTE: Runs 24/7 — uses last-hour OHLC band to fill orders that were
     // triggered intra-hour for stocks (when market was open) AND crypto (always live).
