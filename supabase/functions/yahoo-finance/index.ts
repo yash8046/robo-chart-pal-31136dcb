@@ -180,15 +180,22 @@ serve(async (req) => {
       });
     }
 
-    // 3) L2 — shared DB cache. Hits here mean another edge instance already paid
-    //    the Yahoo cost recently; we reuse its payload for free.
-    const dbHit = await readDbCache(cacheKey);
-    if (dbHit) {
-      responseCache.set(cacheKey, { payload: dbHit, expires: now + Math.min(ttl, 60_000) });
-      return new Response(dbHit, {
-        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L2-HIT" },
-      });
+    // 3) L2 — shared DB cache. SKIP for `skipCache=true` (5s freshness) requests:
+    //    a DB round-trip is heavier than an occasional duplicate Yahoo hit,
+    //    and the fresh path is what generates the bulk of stock_quotes_cache
+    //    read/write volume. L1 + inflight coalescing still protect Yahoo.
+    if (!isFreshRequest) {
+      const dbHit = await readDbCache(cacheKey);
+      if (dbHit) {
+        // Promote to L1 for the FULL remaining TTL (capped at 5 min) so we
+        // don't hit the DB again while the L2 row is still valid.
+        responseCache.set(cacheKey, { payload: dbHit, expires: now + Math.min(ttl, 300_000) });
+        return new Response(dbHit, {
+          headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L2-HIT" },
+        });
+      }
     }
+
 
 
     const promise = (async () => {
@@ -211,13 +218,13 @@ serve(async (req) => {
           const errData = JSON.parse(text);
           errorMsg = errData?.chart?.error?.description || errorMsg;
         } catch {}
-        // Cache transient errors in BOTH tiers so a bad symbol doesn't hammer Yahoo
-        // across the whole cluster.
+        // Cache transient errors in L1 only — writing 60s error rows to L2 was
+        // spamming stock_quotes_cache UPSERTs for bad/unavailable symbols.
         const payload = JSON.stringify({ error: errorMsg });
         responseCache.set(cacheKey, { payload, expires: Date.now() + 60_000 });
-        writeDbCache(cacheKey, payload, 60_000);
         return payload;
       }
+
 
       const data = await response.json();
       const result = data?.chart?.result?.[0];
@@ -252,10 +259,13 @@ serve(async (req) => {
       const payload = JSON.stringify(responseData);
       responseCache.set(cacheKey, { payload, expires: Date.now() + ttl });
       cachePrune();
-      // Write to L2 (shared DB cache) so other edge instances reuse it.
-      // Fire-and-forget — don't slow this request waiting for the upsert.
-      writeDbCache(cacheKey, payload, ttl);
+      // Write to L2 (shared DB cache) so other edge instances reuse it —
+      // but ONLY for the non-fresh path. A 5s TTL row is not worth an UPSERT.
+      if (!isFreshRequest) {
+        writeDbCache(cacheKey, payload, ttl);
+      }
       return payload;
+
 
     })();
 

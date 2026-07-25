@@ -1,114 +1,81 @@
-# Programmatic SEO (pSEO) Architecture for Algo Insight
+# DB Compute & Rollback Reduction Plan
 
-This is a very large build. I'll deliver it in phases so each ships working, indexable pages before moving on. **This plan covers scope, architecture, and Phase 1 implementation** — I'll ask before starting each subsequent phase.
+## Read this first — billing truth
 
-## Reality Check First
+The "Database server / Cloud compute micro" line is a **fixed hourly charge** for the always-on instance. Nothing in this plan reduces that number while you stay on `micro` — the only way to lower it is to pause the project or move down a tier (not available below `micro`). What this plan actually reduces:
 
-A few hard constraints on the current stack that shape the plan:
+- **Variable Cloud costs** — cloud-functions invocations, egress, cached-egress.
+- **Compute headroom** on the micro — lower memory %, fewer rollbacks, fewer connections. This delays the day you'd otherwise need to size *up* to `small` (which is billed higher). So the savings are "avoided future upgrade", not "cheaper micro".
+- **User-visible perf** — fewer 7s notification-query outliers, faster paper_trades / daily_missions reads.
 
-1. **Vite SPA + HashRouter** (per project memory, required for Capacitor WebView). Hash URLs (`/#/stocks/aapl`) are **invisible to Google**. To rank, SEO pages must use clean paths (`/stocks/aapl`) served as real HTML.
-2. **No SSR runtime** on Lovable hosting — it serves static files + SPA fallback. So "SSR" isn't available; we use **prerendering (SSG) at build time** + an on-demand HTML generator edge function for the long tail.
-3. **Capacitor app must keep HashRouter.** Solution: web build uses `BrowserRouter` for SEO paths; Capacitor build keeps `HashRouter`. Router is chosen at runtime via `Capacitor.isNativePlatform()`.
-4. **"Hundreds of thousands of pages"** cannot all be prerendered at build time (build would take hours). Strategy: prerender the top ~2–5k high-value pages; generate the rest on-demand via an edge function that returns cached HTML and stores it in Supabase Storage (acts like ISR).
-5. **Content quality gate.** Google penalises thin/duplicate pSEO. Every template must weave in *real* per-asset data (price history, indicators, fundamentals, AI summary) — no lorem-ipsum filler. Pages with insufficient data get `noindex` until data is available.
+I'll say this explicitly in the final report too, per your instruction.
 
-## Architecture
+---
 
-```text
-                    ┌─────────────────────────────────┐
-                    │  Supabase (source of truth)     │
-                    │  stocks, crypto, indices,       │
-                    │  indicators, strategies,        │
-                    │  seo_pages (registry)           │
-                    └────────────┬────────────────────┘
-                                 │
-        ┌────────────────────────┼────────────────────────┐
-        │                        │                        │
-┌───────▼────────┐      ┌────────▼─────────┐    ┌─────────▼──────────┐
-│ Build-time SSG │      │ On-demand HTML   │    │ Sitemap generator  │
-│ (top ~3k URLs) │      │ edge function    │    │ edge function      │
-│ vite-ssg       │      │ (long tail, ISR) │    │ (chunked, indexed) │
-└───────┬────────┘      └────────┬─────────┘    └─────────┬──────────┘
-        │                        │                        │
-        └────────────────────────┼────────────────────────┘
-                                 │
-                    ┌────────────▼─────────────┐
-                    │  Static HTML in /dist +  │
-                    │  Supabase Storage cache  │
-                    │  Served via SPA fallback │
-                    └──────────────────────────┘
-```
+## Phase 1 — Indexes (safe, ~5 min)
 
-### Route split (web only)
+Verify with `pg_indexes` that no equivalent composite already exists on `(user_id, created_at)` / `(user_id, mission_date)` / `(user_id, market, created_at)`. If any exist, skip that one. Migrate the missing ones with `CREATE INDEX IF NOT EXISTS` (not CONCURRENTLY — migrations run inside a transaction). Run `EXPLAIN` before/after on one representative query per index to confirm the planner picks it.
 
-| Path | Purpose | Rendering |
+## Phase 2 — Rollback root cause (investigate BEFORE fixing)
+
+Rollbacks come from: RLS denials, unique-constraint violations on UPSERT/INSERT, statement timeouts, deadlocks, and edge-function errors. Diagnostic steps I'll run:
+
+1. `pg_stat_database` for rollback rate per DB, `pg_stat_user_tables` for tables with highest n_tup_del + failed inserts.
+2. `supabase--analytics_query` on `postgres_logs` filtered by `error_severity in ('ERROR','FATAL')` last 24h, grouped by SQLSTATE.
+3. Cross-check top SQLSTATE with the source table (23505 dup key, 42501 RLS, 40P01 deadlock, 57014 timeout).
+
+Fix the top 1–2 sources only. Common suspects here given the schema:
+- `credit_ledger` unique(user_id, idempotency_key) — expected duplicates from idempotent replays; if these are the majority, wrap in `ON CONFLICT DO NOTHING` at the write site.
+- `stock_quotes_cache` UPSERT race — Phase 3 will kill this class.
+- `billing_provider_events` claim loop — check for benign advisory-lock skips.
+
+I'll report the actual distribution before touching anything.
+
+## Phase 3 — `stock_quotes_cache` dedupe
+
+Two problems: 420k reads, 130k writes, most for a small hot set of symbols. Fix in the edge layer (`supabase/functions/_shared/cache.ts` / the yahoo-finance / quote functions):
+
+- **In-memory L1 cache** per edge instance keyed by cache_key with a short TTL (30–60s for quotes). Hit L1 → return, no DB read.
+- **In-flight promise map** — concurrent misses on the same key await the same fetch promise. Only one DB read + one upstream fetch.
+- **Write-on-change / write-on-miss** — only UPSERT when (a) key missing in DB, (b) DB row expired, or (c) payload hash changed vs last write. Skip UPSERT on cache hits and on identical-payload refreshes.
+- **Do not** extend TTL on `stock_quotes_cache` for tradeable quotes beyond current bounds; only add L1 in front.
+
+Expected drop: SELECT 420k → ~50k, UPSERT 130k → ~20k.
+
+## Phase 4 — Cron trims (surgical)
+
+Audit each `*/5` and `* * * * *` job's average work-per-run via `cron.job_run_details`. Rules I'll apply:
+
+| Job | Change | Why safe |
 |---|---|---|
-| `/stocks/:ticker` | Stock asset page | Prerendered (top 500) + on-demand |
-| `/stocks/:ticker/:analysis` | RSI, MACD, price-prediction, etc. | On-demand |
-| `/crypto/:slug` | Coin page | Prerendered (top 200) + on-demand |
-| `/etf/:ticker`, `/indices/:slug` | Fund/index page | Prerendered |
-| `/compare/:a-vs-:b` | Comparison | On-demand |
-| `/strategy/:slug`, `/indicator/:slug` | Educational hubs | Prerendered (finite set) |
-| `/sector/:slug`, `/exchange/:slug`, `/market/:region` | Category hubs | Prerendered |
-| `/app/*` | Existing authed app (dashboard, watchlist, trade, settings, admin) | SPA (noindex) |
+| `process-billing-events` | 1m → 2m; keep 1m only if inbox depth avg > 0 | Razorpay/Play webhooks still land in inbox instantly; worker delay ≤ 2 min |
+| `retry-pending-purchases` | 5m → 15m | These are failure retries with backoff already |
+| `retry-push` | 5m → 15m | Same |
+| `notify-market-sessions` | 5m → run only at session boundaries via targeted schedule | Blindly-5m is wasteful |
+| `execute-limit-orders-hourly-24x7` | Keep 5m during market hours; 15m off-hours crypto-only | Correctness-sensitive |
 
-Existing routes move under `/app/*` so the root becomes the SEO surface. A redirect keeps old links working.
+Every touched worker gets a cheap early-exit `SELECT 1 FROM … WHERE pending LIMIT 1` before any heavy query.
 
-## Phase Breakdown
+## Phase 5 — Connections
 
-### Phase 1 — Foundation *(this delivery)*
+36/60 is fine but I'll check for: edge functions creating a fresh `createClient` per request without reuse, idle-in-txn from unfinished `await`s inside `.rpc`. Fix by hoisting the client to module scope where safe (service-role client). No pool-size changes.
 
-- Runtime router switch: `BrowserRouter` on web, `HashRouter` on Capacitor.
-- `HelmetProvider` + per-route `<Helmet>` with title, description, canonical, OG, JSON-LD.
-- New `seo_pages` table (slug, kind, title, description, last_generated_at, indexable) + RLS + grants.
-- Sitemap edge function `generate-sitemap` producing `sitemap.xml` + `sitemap-stocks.xml`, `sitemap-crypto.xml`, `sitemap-indicators.xml`, `sitemap-strategies.xml`. Served via SPA route + also written to Storage nightly by cron.
-- `robots.txt` updated: allow all, disallow `/app/admin`, `/app/settings`, `/api`, `/auth`.
-- One live template — **`/stocks/:ticker`** — wired to Yahoo Finance data, technicals, AI insight, FAQs, internal links, breadcrumbs, FinancialProduct + BreadcrumbList + FAQPage JSON-LD. 1000+ words assembled from real data (no filler).
-- Prerender pipeline: `scripts/prerender.ts` using `vite-ssg` to build top 100 tickers as a proof of pipeline (expand later).
-- Move existing app routes under `/app/*` with 301-style redirects from old paths.
+## Verification after each phase
 
-### Phase 2 — Coverage expansion
-- `/crypto/:slug`, `/etf/:ticker`, `/indices/:slug` templates.
-- Sub-analysis routes: `/stocks/:ticker/{rsi,macd,moving-average,support-resistance,bollinger-bands,fibonacci,price-prediction,paper-trading,backtest}`.
-- Expand prerender list to top 500 stocks + 200 crypto + all indices/ETFs/indicators/strategies.
+- Phase 1: `EXPLAIN` on affected queries.
+- Phase 2: re-query rollback SQLSTATE distribution.
+- Phase 3: re-check `pg_stat_statements` for the two cache queries after 30 min of traffic.
+- Phase 4: `cron.job_run_details` counts.
+- Phase 5: `pg_stat_activity` connection breakdown.
 
-### Phase 3 — Comparisons, sectors, exchanges, markets
-- `/compare/:a-vs-:b` (generated on-demand, cached).
-- `/sector/:slug`, `/exchange/:slug`, `/market/:region` hub pages with faceted lists and internal links.
+## Final report will include
 
-### Phase 4 — On-demand ISR + dynamic OG images
-- Edge function `render-seo-page` that returns HTML for any long-tail URL and caches to Storage with 24h TTL.
-- Edge function `og-image` generating branded 1200×630 PNG per asset (ticker, price, change, logo).
-- Wire hosting SPA fallback to check Storage cache before falling back to `index.html`.
+Before/after: two cache-query call counts, rollback rate, connection count, top-10 slow queries, cron exec/day, indexes created, dedupe hot spots found, cron/frontend loops discovered, RLS/constraint error breakdown, estimated workload drop %, and the honest billing statement from the top of this plan.
 
-### Phase 5 — AI-driven keyword expansion
-- Nightly job pulls Search Console impressions (via existing `google_search_console` connector) + trending assets, inserts new rows into `seo_pages` for high-value queries, and triggers regeneration.
+## Risk gates — I'll stop and confirm before
 
-## Technical details
+- Touching any billing/webhook cron interval.
+- Changing any UPSERT semantics on `credit_ledger`, `purchases`, `google_play_purchases`, `billing_provider_events`.
+- Any migration beyond the 3 indexes.
 
-- **Prerendering**: `vite-ssg` (works with our existing Vite 5 + React 18 stack). Only enabled for `bun run build:web`, not the Capacitor build.
-- **Router**: `src/App.tsx` picks router by `Capacitor.isNativePlatform()`. Single source of truth for routes.
-- **Head**: `react-helmet-async`. Each SEO page component owns its own tags; canonical always self-references `https://algoinsight.in{pathname}`.
-- **Content assembler**: `src/lib/seo/contentBuilder.ts` — takes asset data + technicals + AI insight and produces sections (overview, performance, technicals, financials, similar, FAQs, education). Word-count guard: pages under 900 words emit `<meta name="robots" content="noindex">` until data fills in.
-- **Sitemaps**: chunked at 40k URLs each; `sitemap.xml` is the index; per-type child sitemaps generated from `seo_pages` table.
-- **Internal linking**: `getRelatedAssets(symbol)` helper picks 6–8 links from same sector/exchange/market cap band; comparison links to top peers.
-- **Structured data**: shared `src/lib/seo/schema.ts` builders for `FinancialProduct`, `BreadcrumbList`, `FAQPage`, `Article`, `WebSite`+`SearchAction`, `Organization`.
-- **Compliance**: all AI text follows existing rules from project memory — BULLISH/BEARISH/NEUTRAL BIAS only, "AI Insight" labelling, no targets, no buy/sell recommendations. FAQ answers reviewed for the same.
-- **Perf**: charts lazy-loaded below the fold; hero content SSR'd inline; images `loading="lazy"` except LCP; responsive `<img srcset>`.
-
-## What I will NOT do without confirmation
-
-- Change existing authed routes' behaviour beyond mounting them under `/app/*` with redirects.
-- Publish AI copy that could read as advisory (kept observational per compliance memory).
-- Add a new hosting layer or migrate off Vite/SPA.
-- Prerender > 100 pages in Phase 1 (keeps build time sane; expanded in Phase 2 once pipeline proves out).
-
-## Ask before I start
-
-Confirm three things and I'll begin Phase 1:
-
-1. **OK to move existing pages under `/app/*`** (with redirects from old paths so no links break)? This is required so `/stocks/aapl` etc. can be the crawlable root surface.
-2. **OK to add `vite-ssg` and a separate `build:web` script** used by Lovable hosting, while `bun run build` for Capacitor stays untouched?
-3. **OK to prerender ~100 top tickers in Phase 1** (proof of pipeline), expanding to 500+ in Phase 2?
-
-Once you confirm, I'll ship Phase 1 end-to-end in one go.
+Ready to start Phase 1 on your go-ahead.
