@@ -134,14 +134,64 @@ export default function CryptoChart({
     });
   }, [trackFeatureUse]);
 
-  // Wrapped patterns toggle: track only when turning ON
+  // Pattern Analysis is a paid feature: 2 credits per new analysis for a
+  // given (pair, interval) context in this session. Toggling off then back on
+  // for the same context does NOT recharge.
+  const { credits, deductCredits, hasEnoughCredits, fetchCredits } = useCredits();
+  const paidPatternKeysRef = useRef<Set<string>>(new Set());
+  const patternChargeInFlightRef = useRef(false);
+  const [patternConfirmOpen, setPatternConfirmOpen] = useState(false);
+  const patternContextKey = `${selectedPair}|${selectedInterval}`;
+
+  const enablePatternsPaid = useCallback(async () => {
+    if (patternChargeInFlightRef.current) return;
+    if (paidPatternKeysRef.current.has(patternContextKey)) {
+      setShowPatterns(true);
+      trackFeatureUse('pattern_views').catch(() => {});
+      return;
+    }
+    if (!hasEnoughCredits(PATTERN_ANALYSIS_COST)) {
+      toast({
+        title: 'Not enough credits',
+        description: `Pattern Analysis requires ${PATTERN_ANALYSIS_COST} credits.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+    patternChargeInFlightRef.current = true;
+    const requestId = `pattern:${patternContextKey}:${Date.now()}`;
+    const ok = await deductCredits(PATTERN_ANALYSIS_COST, `Pattern Analysis · ${requestId}`);
+    patternChargeInFlightRef.current = false;
+    if (!ok) {
+      toast({ title: 'Could not start Pattern Analysis', description: 'Please try again.', variant: 'destructive' });
+      fetchCredits();
+      return;
+    }
+    paidPatternKeysRef.current.add(patternContextKey);
+    setShowPatterns(true);
+    trackFeatureUse('pattern_views').catch(() => {});
+  }, [patternContextKey, hasEnoughCredits, deductCredits, fetchCredits, trackFeatureUse]);
+
   const togglePatterns = useCallback(() => {
-    setShowPatterns(prev => {
-      const next = !prev;
-      if (next) trackFeatureUse('pattern_views').catch(() => {});
-      return next;
-    });
-  }, [trackFeatureUse]);
+    if (showPatterns) {
+      setShowPatterns(false);
+      return;
+    }
+    if (paidPatternKeysRef.current.has(patternContextKey)) {
+      enablePatternsPaid();
+      return;
+    }
+    if (!hasEnoughCredits(PATTERN_ANALYSIS_COST)) {
+      toast({
+        title: 'Not enough credits',
+        description: `Pattern Analysis requires ${PATTERN_ANALYSIS_COST} credits.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+    setPatternConfirmOpen(true);
+  }, [showPatterns, patternContextKey, hasEnoughCredits, enablePatternsPaid]);
+
 
   // Wrapped interval setter: track every change to a different value
   const handleSelectInterval = useCallback((value: string) => {
