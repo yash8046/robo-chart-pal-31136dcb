@@ -181,16 +181,25 @@ export async function verifySubscription(accessToken: string, purchaseToken: str
  * so an orphaned purchase can be self-healed instead of being lost.
  * Returns null for legacy purchases that carry no account identifier.
  */
-export async function resolvePlayAccountId(
+/** Raw Play purchase state, used for orphan recovery + unattributed revenue. */
+export async function fetchPlayPurchaseSnapshot(
   accessToken: string,
   input: { productType: "subs" | "inapp"; productId: string; purchaseToken: string },
-): Promise<string | null> {
+): Promise<Record<string, unknown>> {
   const url = input.productType === "subs"
     ? `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/subscriptionsv2/tokens/${encodeURIComponent(input.purchaseToken)}`
     : `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(input.productId)}/tokens/${encodeURIComponent(input.purchaseToken)}`;
   const resp = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-  if (!resp.ok) throw new Error(`Play account lookup failed: ${resp.status} ${await resp.text()}`);
-  const data = await resp.json();
+  if (!resp.ok) throw new Error(`Play purchase lookup failed: ${resp.status} ${await resp.text()}`);
+  return await resp.json();
+}
+
+export async function resolvePlayAccountId(
+  accessToken: string,
+  input: { productType: "subs" | "inapp"; productId: string; purchaseToken: string },
+  snapshot?: Record<string, unknown>,
+): Promise<string | null> {
+  const data = (snapshot ?? await fetchPlayPurchaseSnapshot(accessToken, input)) as any;
   const raw = input.productType === "subs"
     ? data?.externalAccountIdentifiers?.obfuscatedExternalAccountId
     : data?.obfuscatedExternalAccountId;
