@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
-import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar, Clock, Smartphone, ShieldCheck, FlaskConical } from 'lucide-react';
+import { AlertTriangle, TrendingUp, DollarSign, ShoppingBag, Users, Calendar, Clock, Smartphone, ShieldCheck, FlaskConical } from 'lucide-react';
 
 type Summary = {
   include_test?: boolean;
