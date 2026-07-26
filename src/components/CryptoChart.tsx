@@ -14,6 +14,12 @@ import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
+import { useChartPatterns } from '@/hooks/useChartPatterns';
+import { PolylinePrimitive } from '@/lib/chartPrimitives/polylinePrimitive';
+import { useCredits } from '@/hooks/useCredits';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import { toast } from '@/hooks/use-toast';
+
 import BottomToolDock from '@/components/BottomToolDock';
 import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
 import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
@@ -37,6 +43,8 @@ import { useNavigate } from 'react-router-dom';
 import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
 
+
+const PATTERN_ANALYSIS_COST = 2;
 
 const INTERVALS = [
   { label: '1m',  value: '1m'  },
@@ -111,6 +119,7 @@ export default function CryptoChart({
   };
   const cleanupRef = useRef<(() => void) | null>(null);
   const markersRef = useRef<any>(null);
+  const chartPatternPrimitiveRef = useRef<PolylinePrimitive | null>(null);
   const formattedCandlesRef = useRef<any[]>([]);
   // Parent wrapper of the chart canvas — toggled with data-interacting during
   // pan/zoom so overlays drop their backdrop-blur/shadows (Android WebView win).
@@ -128,14 +137,64 @@ export default function CryptoChart({
     });
   }, [trackFeatureUse]);
 
-  // Wrapped patterns toggle: track only when turning ON
+  // Pattern Analysis is a paid feature: 2 credits per new analysis for a
+  // given (pair, interval) context in this session. Toggling off then back on
+  // for the same context does NOT recharge.
+  const { credits, deductCredits, hasEnoughCredits, fetchCredits } = useCredits();
+  const paidPatternKeysRef = useRef<Set<string>>(new Set());
+  const patternChargeInFlightRef = useRef(false);
+  const [patternConfirmOpen, setPatternConfirmOpen] = useState(false);
+  const patternContextKey = `${selectedPair}|${selectedInterval}`;
+
+  const enablePatternsPaid = useCallback(async () => {
+    if (patternChargeInFlightRef.current) return;
+    if (paidPatternKeysRef.current.has(patternContextKey)) {
+      setShowPatterns(true);
+      trackFeatureUse('pattern_views').catch(() => {});
+      return;
+    }
+    if (!hasEnoughCredits(PATTERN_ANALYSIS_COST)) {
+      toast({
+        title: 'Not enough credits',
+        description: `Pattern Analysis requires ${PATTERN_ANALYSIS_COST} credits.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+    patternChargeInFlightRef.current = true;
+    const requestId = `pattern:${patternContextKey}:${Date.now()}`;
+    const ok = await deductCredits(PATTERN_ANALYSIS_COST, `Pattern Analysis · ${requestId}`);
+    patternChargeInFlightRef.current = false;
+    if (!ok) {
+      toast({ title: 'Could not start Pattern Analysis', description: 'Please try again.', variant: 'destructive' });
+      fetchCredits();
+      return;
+    }
+    paidPatternKeysRef.current.add(patternContextKey);
+    setShowPatterns(true);
+    trackFeatureUse('pattern_views').catch(() => {});
+  }, [patternContextKey, hasEnoughCredits, deductCredits, fetchCredits, trackFeatureUse]);
+
   const togglePatterns = useCallback(() => {
-    setShowPatterns(prev => {
-      const next = !prev;
-      if (next) trackFeatureUse('pattern_views').catch(() => {});
-      return next;
-    });
-  }, [trackFeatureUse]);
+    if (showPatterns) {
+      setShowPatterns(false);
+      return;
+    }
+    if (paidPatternKeysRef.current.has(patternContextKey)) {
+      enablePatternsPaid();
+      return;
+    }
+    if (!hasEnoughCredits(PATTERN_ANALYSIS_COST)) {
+      toast({
+        title: 'Not enough credits',
+        description: `Pattern Analysis requires ${PATTERN_ANALYSIS_COST} credits.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+    setPatternConfirmOpen(true);
+  }, [showPatterns, patternContextKey, hasEnoughCredits, enablePatternsPaid]);
+
 
   // Wrapped interval setter: track every change to a different value
   const handleSelectInterval = useCallback((value: string) => {
@@ -522,6 +581,71 @@ export default function CryptoChart({
       try { chartApi.timeScale().scrollToRealTime(); } catch {}
     }
   }, [candles, usdToInr, showPatterns, chartApi, chartType, replay.enabled, replay.index, replay.playing]);
+
+  // ─── Chart Pattern Engine (H&S, triangles, wedges, flags, doubles…) ─────
+  const patternCandles = useMemo(
+    () => candles.map((c) => ({
+      time: c.time as any,
+      open: c.open * usdToInr, high: c.high * usdToInr,
+      low: c.low * usdToInr, close: c.close * usdToInr,
+    })),
+    [candles, usdToInr],
+  );
+  const chartPatterns = useChartPatterns({
+    enabled: showPatterns && !isScalarChartType(chartType),
+    candles: patternCandles as any,
+    symbol: selectedPair,
+    timeframe: selectedInterval,
+    candleVersion: patternCandles.length,
+    throttleMs: 400,
+  });
+  useEffect(() => {
+    if (!seriesApi) {
+      chartPatternPrimitiveRef.current = null;
+      return;
+    }
+    if (!chartPatternPrimitiveRef.current) {
+      try {
+        const prim = new PolylinePrimitive();
+        seriesApi.attachPrimitive(prim);
+        chartPatternPrimitiveRef.current = prim;
+      } catch (err) {
+        console.warn('[ChartPatterns] attach error', err);
+        return;
+      }
+    }
+    const prim = chartPatternPrimitiveRef.current;
+    if (!prim) return;
+    const active = showPatterns && !isScalarChartType(chartType) && chartPatterns.length > 0;
+    if (!active) {
+      prim.setDrawings([]);
+      return;
+    }
+    prim.setDrawings(chartPatterns.map((p) => {
+      const bull = p.bias === 'bullish';
+      const last = p.anchors[p.anchors.length - 1];
+      const labelBits = [p.name, `${p.confidence}%`];
+      if (p.breakoutConfirmed) labelBits.push('✓ break');
+      return {
+        id: p.id,
+        segments: p.segments,
+        label: labelBits.join(' · '),
+        labelAt: last ? { time: last.time, price: last.price } : undefined,
+        color: bull ? 'hsl(142 71% 45%)' : 'hsl(0 72% 55%)',
+        mutedColor: bull ? 'hsl(142 40% 45% / 0.55)' : 'hsl(0 45% 55% / 0.55)',
+        labelBg: isDarkTheme ? 'rgba(10,10,10,0.82)' : 'rgba(255,255,255,0.92)',
+        labelFg: isDarkTheme ? '#fff' : '#111',
+      };
+    }));
+  }, [chartPatterns, showPatterns, seriesApi, chartType, isDarkTheme]);
+  useEffect(() => () => {
+    if (chartPatternPrimitiveRef.current && seriesApi) {
+      try { seriesApi.detachPrimitive?.(chartPatternPrimitiveRef.current); } catch {}
+      chartPatternPrimitiveRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesApi]);
+
 
   // Smart drawings sync — uses INR-converted bars to match displayed prices.
   useEffect(() => {
@@ -1058,6 +1182,14 @@ export default function CryptoChart({
         style={fullscreenSafeAreaStyle}
       >
         {chartContent}
+        <CreditConfirmPopup
+          open={patternConfirmOpen}
+          onClose={() => setPatternConfirmOpen(false)}
+          onConfirm={() => { setPatternConfirmOpen(false); enablePatternsPaid(); }}
+          credits={credits}
+          cost={PATTERN_ANALYSIS_COST}
+          featureName="Pattern Analysis"
+        />
       </div>
     );
   }
@@ -1065,6 +1197,14 @@ export default function CryptoChart({
   return (
     <div className="flex flex-col h-full bg-card rounded-lg border border-border overflow-hidden">
       {chartContent}
+        <CreditConfirmPopup
+          open={patternConfirmOpen}
+          onClose={() => setPatternConfirmOpen(false)}
+          onConfirm={() => { setPatternConfirmOpen(false); enablePatternsPaid(); }}
+          credits={credits}
+          cost={PATTERN_ANALYSIS_COST}
+          featureName="Pattern Analysis"
+        />
     </div>
   );
 }

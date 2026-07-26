@@ -36,7 +36,7 @@ let interactionListenersAttached = false;
 const TICK_MS = 5_000;
 const IDLE_MS = 2 * 60 * 1000; // 2 minutes of no interaction → slow down
 const IDLE_MULTIPLIER = 3;
-const OFF_HOURS_MIN_MS = 5 * 60 * 1000; // 5 min when the market is closed
+const OFF_HOURS_MIN_MS = 15 * 60 * 1000; // 15 min when the market is closed
 
 function noteInteraction() {
   lastInteractionAt = Date.now();
@@ -116,20 +116,19 @@ async function stockTick() {
     // Base cadence: min across subs. Bump when idle or market closed.
     let effective = getStockRefreshMs(sub) * idleBoost;
     if (!marketOpen) effective = Math.max(effective, OFF_HOURS_MIN_MS);
-    // Indian off-hours: nothing to gain from polling at all.
-    if (isIndian && !marketOpen) {
-      // Push nextDueAt far out so we don't spin.
-      useLiveMarketStore.getState().markStockNextDue(key, now + OFF_HOURS_MIN_MS);
-      continue;
-    }
 
-    if (sub.nextDueAt > now) continue;
+    // A symbol we have never priced must be fetched even when its market is
+    // closed — otherwise watchlists render ₹0 all weekend. Once we hold a
+    // quote, closed markets fall back to the slow off-hours cadence.
+    const hasQuote = !!useLiveMarketStore.getState().stockPrices[key];
+    if (hasQuote && sub.nextDueAt > now) continue;
 
     due.push(key);
     // Reserve the next-due slot immediately so we don't double-schedule if
     // the fetch takes longer than one tick.
     useLiveMarketStore.getState().markStockNextDue(key, now + effective);
   }
+
 
   if (due.length === 0) return;
 
