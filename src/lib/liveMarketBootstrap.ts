@@ -36,7 +36,7 @@ let interactionListenersAttached = false;
 const TICK_MS = 5_000;
 const IDLE_MS = 2 * 60 * 1000; // 2 minutes of no interaction → slow down
 const IDLE_MULTIPLIER = 3;
-const OFF_HOURS_MIN_MS = 5 * 60 * 1000; // 5 min when the market is closed
+const OFF_HOURS_MIN_MS = 15 * 60 * 1000; // 15 min when the market is closed
 
 function noteInteraction() {
   lastInteractionAt = Date.now();
