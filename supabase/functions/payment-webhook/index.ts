@@ -251,7 +251,7 @@ Deno.serve(async (req) => {
       try {
         const accessToken = await getGoogleAccessToken();
         playSnapshot = await fetchPlayPurchaseSnapshot(accessToken, { productType, productId, purchaseToken });
-        const resolved = await resolvePlayAccountId(accessToken, { productType, productId, purchaseToken });
+        const resolved = await resolvePlayAccountId(accessToken, { productType, productId, purchaseToken }, playSnapshot);
         if (resolved) {
           const { data: profile } = await admin
             .from("profiles").select("id").eq("id", resolved).maybeSingle();
