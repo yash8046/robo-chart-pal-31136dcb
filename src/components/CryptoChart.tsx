@@ -14,6 +14,12 @@ import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
+import { useChartPatterns } from '@/hooks/useChartPatterns';
+import { PolylinePrimitive } from '@/lib/chartPrimitives/polylinePrimitive';
+import { useCredits } from '@/hooks/useCredits';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import { toast } from '@/hooks/use-toast';
+
 import BottomToolDock from '@/components/BottomToolDock';
 import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
 import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
