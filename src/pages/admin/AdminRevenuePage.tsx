@@ -56,9 +56,20 @@ function EnvBadge({ p }: { p: Purchase }) {
   return <Badge className="h-5 bg-emerald-500/15 px-1.5 text-[10px] text-emerald-400 hover:bg-emerald-500/20">PRODUCTION</Badge>;
 }
 
+type OrphanItem = {
+  purchase_token: string; product_id: string; order_id: string | null;
+  estimated_amount: number | null; currency_code: string | null;
+  purchase_time: string | null; play_state: string | null; claimed_by: string | null;
+};
+type OrphanSummary = {
+  unattributed_orders: number; unattributed_revenue: number; recovered_orders: number;
+  items: OrphanItem[];
+};
+
 export default function AdminRevenuePage() {
   const [s, setS] = useState<Summary | null>(null);
   const [recent, setRecent] = useState<Purchase[]>([]);
+  const [orphans, setOrphans] = useState<OrphanSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [includeTest, setIncludeTest] = useState(false);
   const [filter, setFilter] = useState<string>('all');
@@ -66,14 +77,16 @@ export default function AdminRevenuePage() {
 
   const load = async () => {
     setLoading(true);
-    const [sum, rec] = await Promise.all([
+    const [sum, rec, orp] = await Promise.all([
       (supabase as any).rpc('admin_revenue_summary', { _include_test: includeTest }),
       (supabase as any).rpc('admin_recent_purchases', { _limit: 100, _include_test: includeTest, _filter: filter }),
+      (supabase as any).rpc('admin_orphan_revenue'),
     ]);
     if (sum.error) toast({ title: 'Failed to load', description: sum.error.message, variant: 'destructive' });
     else setS(sum.data);
     if (rec.error) toast({ title: 'Failed to load purchases', description: rec.error.message, variant: 'destructive' });
     else setRecent(rec.data || []);
+    if (!orp.error) setOrphans(orp.data);
     setLoading(false);
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [includeTest, filter]);
