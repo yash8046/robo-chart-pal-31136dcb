@@ -1182,6 +1182,14 @@ export default function CryptoChart({
         style={fullscreenSafeAreaStyle}
       >
         {chartContent}
+        <CreditConfirmPopup
+          open={patternConfirmOpen}
+          onClose={() => setPatternConfirmOpen(false)}
+          onConfirm={() => { setPatternConfirmOpen(false); enablePatternsPaid(); }}
+          credits={credits}
+          cost={PATTERN_ANALYSIS_COST}
+          featureName="Pattern Analysis"
+        />
       </div>
     );
   }
@@ -1189,6 +1197,14 @@ export default function CryptoChart({
   return (
     <div className="flex flex-col h-full bg-card rounded-lg border border-border overflow-hidden">
       {chartContent}
+        <CreditConfirmPopup
+          open={patternConfirmOpen}
+          onClose={() => setPatternConfirmOpen(false)}
+          onConfirm={() => { setPatternConfirmOpen(false); enablePatternsPaid(); }}
+          credits={credits}
+          cost={PATTERN_ANALYSIS_COST}
+          featureName="Pattern Analysis"
+        />
     </div>
   );
 }
