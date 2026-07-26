@@ -44,6 +44,8 @@ import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
 
 
+const PATTERN_ANALYSIS_COST = 2;
+
 const INTERVALS = [
   { label: '1m',  value: '1m'  },
   { label: '3m',  value: '3m'  },
