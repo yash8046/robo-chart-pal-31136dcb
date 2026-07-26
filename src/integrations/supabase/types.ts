@@ -3805,6 +3805,10 @@ export type Database = {
       }
       admin_orphan_revenue: { Args: never; Returns: Json }
       admin_plan_breakdown: { Args: never; Returns: Json }
+      admin_product_revenue_amount: {
+        Args: { _product_id: string }
+        Returns: number
+      }
       admin_recent_ai_usage: {
         Args: { _function?: string; _limit?: number }
         Returns: {
@@ -3839,6 +3843,10 @@ export type Database = {
             Args: { _id: string; _notes?: string; _status: string }
             Returns: undefined
           }
+      admin_revenue_order_key: {
+        Args: { _order_id: string; _purchase_token: string }
+        Returns: string
+      }
       admin_revenue_summary:
         | { Args: never; Returns: Json }
         | { Args: { _include_test?: boolean }; Returns: Json }
