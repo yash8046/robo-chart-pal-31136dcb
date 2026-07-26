@@ -383,7 +383,13 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
       language: p?.preferred_language || null,
       gender: p?.gender || null,
       interests: Array.isArray(p?.notification_markets) ? p.notification_markets : [],
-      plan: (sub?.status === 'active' && sub?.plan) ? sub.plan : 'free',
+      plan: (() => {
+        const planName = sub?.plan;
+        if (!planName || planName === 'free') return 'free';
+        const cycleEnd = sub?.billing_cycle_end ? new Date(sub.billing_cycle_end).getTime() : null;
+        if (cycleEnd && cycleEnd < Date.now()) return 'free';
+        return planName;
+      })(),
       accountAgeDays,
       joinedAt,
     };
