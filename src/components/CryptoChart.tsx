@@ -581,6 +581,71 @@ export default function CryptoChart({
     }
   }, [candles, usdToInr, showPatterns, chartApi, chartType, replay.enabled, replay.index, replay.playing]);
 
+  // ─── Chart Pattern Engine (H&S, triangles, wedges, flags, doubles…) ─────
+  const patternCandles = useMemo(
+    () => candles.map((c) => ({
+      time: c.time as any,
+      open: c.open * usdToInr, high: c.high * usdToInr,
+      low: c.low * usdToInr, close: c.close * usdToInr,
+    })),
+    [candles, usdToInr],
+  );
+  const chartPatterns = useChartPatterns({
+    enabled: showPatterns && !isScalarChartType(chartType),
+    candles: patternCandles as any,
+    symbol: selectedPair,
+    timeframe: selectedInterval,
+    candleVersion: patternCandles.length,
+    throttleMs: 400,
+  });
+  useEffect(() => {
+    if (!seriesApi) {
+      chartPatternPrimitiveRef.current = null;
+      return;
+    }
+    if (!chartPatternPrimitiveRef.current) {
+      try {
+        const prim = new PolylinePrimitive();
+        seriesApi.attachPrimitive(prim);
+        chartPatternPrimitiveRef.current = prim;
+      } catch (err) {
+        console.warn('[ChartPatterns] attach error', err);
+        return;
+      }
+    }
+    const prim = chartPatternPrimitiveRef.current;
+    if (!prim) return;
+    const active = showPatterns && !isScalarChartType(chartType) && chartPatterns.length > 0;
+    if (!active) {
+      prim.setDrawings([]);
+      return;
+    }
+    prim.setDrawings(chartPatterns.map((p) => {
+      const bull = p.bias === 'bullish';
+      const last = p.anchors[p.anchors.length - 1];
+      const labelBits = [p.name, `${p.confidence}%`];
+      if (p.breakoutConfirmed) labelBits.push('✓ break');
+      return {
+        id: p.id,
+        segments: p.segments,
+        label: labelBits.join(' · '),
+        labelAt: last ? { time: last.time, price: last.price } : undefined,
+        color: bull ? 'hsl(142 71% 45%)' : 'hsl(0 72% 55%)',
+        mutedColor: bull ? 'hsl(142 40% 45% / 0.55)' : 'hsl(0 45% 55% / 0.55)',
+        labelBg: isDarkTheme ? 'rgba(10,10,10,0.82)' : 'rgba(255,255,255,0.92)',
+        labelFg: isDarkTheme ? '#fff' : '#111',
+      };
+    }));
+  }, [chartPatterns, showPatterns, seriesApi, chartType, isDarkTheme]);
+  useEffect(() => () => {
+    if (chartPatternPrimitiveRef.current && seriesApi) {
+      try { seriesApi.detachPrimitive?.(chartPatternPrimitiveRef.current); } catch {}
+      chartPatternPrimitiveRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesApi]);
+
+
   // Smart drawings sync — uses INR-converted bars to match displayed prices.
   useEffect(() => {
     if (!chartApi) return;
