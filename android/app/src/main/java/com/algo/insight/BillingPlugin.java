@@ -32,11 +32,21 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         int quantity = Math.max(1, pendingQuantity);
         AccountIdentifiers identifiers = purchase.getAccountIdentifiers();
         if (identifiers != null) {
-            String accountId = identifiers.getObfuscatedAccountId();
-            if (accountId != null && accountId.startsWith("qty_")) {
+            // Quantity now travels in obfuscatedProfileId; obfuscatedAccountId
+            // carries the app user id so orphaned purchases stay mappable.
+            // Legacy purchases still encode quantity in obfuscatedAccountId.
+            String qtyTag = identifiers.getObfuscatedProfileId();
+            if (qtyTag == null || !qtyTag.startsWith("qty_")) {
+                qtyTag = identifiers.getObfuscatedAccountId();
+            }
+            if (qtyTag != null && qtyTag.startsWith("qty_")) {
                 try {
-                    quantity = Math.max(1, Math.min(100, Integer.parseInt(accountId.replace("qty_", ""))));
+                    quantity = Math.max(1, Math.min(100, Integer.parseInt(qtyTag.replace("qty_", ""))));
                 } catch (NumberFormatException ignored) {}
+            }
+            String buyerAccountId = identifiers.getObfuscatedAccountId();
+            if (buyerAccountId != null && !buyerAccountId.startsWith("qty_")) {
+                ret.put("accountId", buyerAccountId);
             }
         }
         ret.put("productId", purchase.getProducts().isEmpty() ? "" : purchase.getProducts().get(0));
