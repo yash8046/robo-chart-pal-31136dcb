@@ -119,6 +119,7 @@ export default function CryptoChart({
   };
   const cleanupRef = useRef<(() => void) | null>(null);
   const markersRef = useRef<any>(null);
+  const chartPatternPrimitiveRef = useRef<PolylinePrimitive | null>(null);
   const formattedCandlesRef = useRef<any[]>([]);
   // Parent wrapper of the chart canvas — toggled with data-interacting during
   // pan/zoom so overlays drop their backdrop-blur/shadows (Android WebView win).
