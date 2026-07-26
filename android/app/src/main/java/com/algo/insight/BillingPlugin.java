@@ -256,9 +256,12 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                         pendingPurchaseCall = call;
                         pendingProductType = BillingClient.ProductType.SUBS;
 
-                        BillingFlowParams flowParams = BillingFlowParams.newBuilder()
-                                .setProductDetailsParamsList(params)
-                                .build();
+                        BillingFlowParams.Builder flowBuilder = BillingFlowParams.newBuilder()
+                                .setProductDetailsParamsList(params);
+                        if (accountId != null && !accountId.isEmpty()) {
+                            flowBuilder.setObfuscatedAccountId(accountId);
+                        }
+                        BillingFlowParams flowParams = flowBuilder.build();
 
                         BillingResult flowResult = billingClient.launchBillingFlow(getActivity(), flowParams);
                         logBillingResult("Launch subscription flow " + productId, flowResult);
