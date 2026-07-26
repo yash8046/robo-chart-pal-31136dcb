@@ -355,7 +355,7 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
   try {
     const [profileRes, subRes, sipPlansRes, sipHoldingsRes] = await Promise.all([
       (supabase as any).from('profiles').select('*').eq('id', userId).maybeSingle(),
-      (supabase as any).from('user_subscriptions').select('plan,status').eq('user_id', userId).maybeSingle(),
+      (supabase as any).from('user_subscriptions').select('plan,billing_cycle_end,razorpay_subscription_status').eq('user_id', userId).maybeSingle(),
       (supabase as any).from('sip_plans').select('symbol,asset_type,status,monthly_budget,strategy').eq('user_id', userId),
       (supabase as any).from('sip_holdings').select('symbol,asset_type,total_qty,total_invested,avg_price').eq('user_id', userId),
     ]);
@@ -383,7 +383,13 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
       language: p?.preferred_language || null,
       gender: p?.gender || null,
       interests: Array.isArray(p?.notification_markets) ? p.notification_markets : [],
-      plan: (sub?.status === 'active' && sub?.plan) ? sub.plan : 'free',
+      plan: (() => {
+        const planName = sub?.plan;
+        if (!planName || planName === 'free') return 'free';
+        const cycleEnd = sub?.billing_cycle_end ? new Date(sub.billing_cycle_end).getTime() : null;
+        if (cycleEnd && cycleEnd < Date.now()) return 'free';
+        return planName;
+      })(),
       accountAgeDays,
       joinedAt,
     };
