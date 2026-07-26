@@ -340,10 +340,15 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                         pendingProductType = BillingClient.ProductType.INAPP;
                         pendingQuantity = quantity;
 
-                        BillingFlowParams flowParams = BillingFlowParams.newBuilder()
+                        BillingFlowParams.Builder flowBuilder = BillingFlowParams.newBuilder()
                                 .setProductDetailsParamsList(params)
-                                .setObfuscatedAccountId("qty_" + quantity)
-                                .build();
+                                .setObfuscatedProfileId("qty_" + quantity);
+                        if (accountId != null && !accountId.isEmpty()) {
+                            flowBuilder.setObfuscatedAccountId(accountId);
+                        } else {
+                            flowBuilder.setObfuscatedAccountId("qty_" + quantity);
+                        }
+                        BillingFlowParams flowParams = flowBuilder.build();
 
                         BillingResult flowResult = billingClient.launchBillingFlow(getActivity(), flowParams);
                         logBillingResult("Launch in-app flow " + productId, flowResult);
