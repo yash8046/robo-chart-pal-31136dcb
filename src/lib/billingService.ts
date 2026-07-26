@@ -11,8 +11,8 @@ import { supabase } from '@/integrations/supabase/client';
 interface PlayBillingPlugin {
   getActiveSubscriptions(): Promise<{ subscriptions: string }>;
   getInAppPurchases(): Promise<{ purchases: string }>;
-  purchaseSubscription(opts: { productId: string; offerToken?: string }): Promise<PurchaseResult>;
-  purchaseInApp(opts: { productId: string; quantity?: number; totalAmount?: number }): Promise<PurchaseResult>;
+  purchaseSubscription(opts: { productId: string; offerToken?: string; accountId?: string }): Promise<PurchaseResult>;
+  purchaseInApp(opts: { productId: string; quantity?: number; totalAmount?: number; accountId?: string }): Promise<PurchaseResult>;
   consumePurchase(opts: { purchaseToken: string }): Promise<{ consumed: boolean }>;
   queryProductPrices(opts: { products: { productId: string; type: 'subs' | 'inapp' }[] }): Promise<{ prices: string }>;
 }
