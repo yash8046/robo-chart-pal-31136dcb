@@ -283,13 +283,29 @@ export function isAdFreeCached(): boolean {
 }
 
 /**
+ * Resolve the signed-in user id that MUST be attached to every Play purchase
+ * as `obfuscatedAccountId`. Without it, a purchase whose client-side
+ * verification never reaches the backend becomes an orphan that cannot be
+ * mapped back to an account (see incident: GPA.3317-8296-4800-89633).
+ */
+async function requirePurchaseAccountId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user?.id;
+  if (!userId) {
+    throw new Error('Please sign in before purchasing so we can link the purchase to your account.');
+  }
+  return userId;
+}
+
+/**
  * Launch subscription purchase flow.
  */
 export async function purchaseSubscription(productId: string, offerToken?: string): Promise<PurchaseResult | null> {
   if (!isNative()) return null;
+  const accountId = await requirePurchaseAccountId();
 
   try {
-    const result = await PlayBilling.purchaseSubscription({ productId, offerToken });
+    const result = await PlayBilling.purchaseSubscription({ productId, offerToken, accountId });
     // Google Play Purchase.PurchaseState: 1=PURCHASED, 2=PENDING, 0=UNSPECIFIED
     if (result?.state === 2) {
       purchaseLog('purchase_pending_queued', { productId, purchaseToken: result.purchaseToken });
@@ -311,10 +327,11 @@ export async function purchaseSubscription(productId: string, offerToken?: strin
 export async function purchaseInApp(productId: string, quantity = 1, totalAmount?: number): Promise<PurchaseResult | null> {
   if (!isNative()) return null;
   const safeQuantity = Math.max(1, Math.min(100, Math.floor(Number(quantity) || 1)));
+  const accountId = await requirePurchaseAccountId();
 
   try {
     console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId, quantity: safeQuantity, totalAmount });
-    const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount });
+    const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount, accountId });
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned', result);
     if (result?.state === 2) {
       purchaseLog('purchase_pending_queued', { productId, purchaseToken: result.purchaseToken });
@@ -331,7 +348,7 @@ export async function purchaseInApp(productId: string, quantity = 1, totalAmount
           const consumed = await consumePurchase(pending.purchaseToken);
           console.log('SECOND PURCHASE DEBUG: consumed stale owned purchase before retry', { productId, purchaseToken: pending.purchaseToken, consumed });
         if (consumed) {
-            const retryResult = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount });
+            const retryResult = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount, accountId });
             console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned after stale-token consume', retryResult);
             return { ...retryResult, quantity: safeQuantity, totalAmount };
         }
