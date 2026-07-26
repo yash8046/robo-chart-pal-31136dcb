@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
-import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar, Clock, Smartphone, ShieldCheck, FlaskConical } from 'lucide-react';
+import { AlertTriangle, TrendingUp, DollarSign, ShoppingBag, Users, Calendar, Clock, Smartphone, ShieldCheck, FlaskConical } from 'lucide-react';
 
 type Summary = {
   include_test?: boolean;
@@ -56,9 +56,20 @@ function EnvBadge({ p }: { p: Purchase }) {
   return <Badge className="h-5 bg-emerald-500/15 px-1.5 text-[10px] text-emerald-400 hover:bg-emerald-500/20">PRODUCTION</Badge>;
 }
 
+type OrphanItem = {
+  purchase_token: string; product_id: string; order_id: string | null;
+  estimated_amount: number | null; currency_code: string | null;
+  purchase_time: string | null; play_state: string | null; claimed_by: string | null;
+};
+type OrphanSummary = {
+  unattributed_orders: number; unattributed_revenue: number; recovered_orders: number;
+  items: OrphanItem[];
+};
+
 export default function AdminRevenuePage() {
   const [s, setS] = useState<Summary | null>(null);
   const [recent, setRecent] = useState<Purchase[]>([]);
+  const [orphans, setOrphans] = useState<OrphanSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [includeTest, setIncludeTest] = useState(false);
   const [filter, setFilter] = useState<string>('all');
@@ -66,14 +77,16 @@ export default function AdminRevenuePage() {
 
   const load = async () => {
     setLoading(true);
-    const [sum, rec] = await Promise.all([
+    const [sum, rec, orp] = await Promise.all([
       (supabase as any).rpc('admin_revenue_summary', { _include_test: includeTest }),
       (supabase as any).rpc('admin_recent_purchases', { _limit: 100, _include_test: includeTest, _filter: filter }),
+      (supabase as any).rpc('admin_orphan_revenue'),
     ]);
     if (sum.error) toast({ title: 'Failed to load', description: sum.error.message, variant: 'destructive' });
     else setS(sum.data);
     if (rec.error) toast({ title: 'Failed to load purchases', description: rec.error.message, variant: 'destructive' });
     else setRecent(rec.data || []);
+    if (!orp.error) setOrphans(orp.data);
     setLoading(false);
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [includeTest, filter]);
@@ -123,6 +136,38 @@ export default function AdminRevenuePage() {
         {includeTest && <Stat icon={FlaskConical} label="Test Transactions" value={s?.test_orders ?? '—'} />}
         {includeTest && <Stat icon={FlaskConical} label="Test Revenue (excluded)" value={inr(s?.test_revenue)} />}
       </div>
+
+      {(orphans?.unattributed_orders ?? 0) > 0 && (
+        <Card className="border-amber-500/30 bg-amber-500/5 p-4">
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-amber-400">
+            <AlertTriangle className="h-4 w-4" /> Unattributed Play revenue
+          </div>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Real Google Play purchases that could not be linked to an app account (older builds sent no account id).
+            They are excluded from the totals above and self-heal when the buyer opens the app or taps Restore Purchases.
+          </p>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <Stat icon={DollarSign} label="Unattributed revenue" value={inr(orphans!.unattributed_revenue)} />
+            <Stat icon={ShoppingBag} label="Unlinked orders" value={orphans!.unattributed_orders} />
+            <Stat icon={ShieldCheck} label="Recovered" value={orphans!.recovered_orders} />
+          </div>
+          <div className="mt-3 space-y-1.5">
+            {orphans!.items.filter(i => !i.claimed_by).slice(0, 10).map((i) => (
+              <div key={i.purchase_token} className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-medium">{i.product_id}</div>
+                  <div className="truncate text-muted-foreground">{i.order_id || i.purchase_token.slice(0, 24)}</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-semibold">{inr(i.estimated_amount)}</div>
+                  <div className="text-muted-foreground">{i.play_state || '—'}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
 
       {(s?.by_provider || []).length > 0 && (
         <Card className="border-border/50 bg-card/40 p-4">

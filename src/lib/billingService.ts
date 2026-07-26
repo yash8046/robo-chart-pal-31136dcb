@@ -661,6 +661,25 @@ export async function initBilling(): Promise<void> {
   const subs = await fetchActiveSubscriptions(true);
   for (const sub of subs) queuePendingPurchase(sub, 'subs');
   startPurchaseRecovery();
+  // Existing users whose purchase was never verified server-side (app killed
+  // mid-checkout on an older build) are silently healed here: we replay every
+  // Play-owned token through the idempotent verify path at most once a day.
+  silentRestoreOnce().catch(() => {});
+}
+
+const SILENT_RESTORE_KEY = 'billing_silent_restore_at';
+
+async function silentRestoreOnce(): Promise<void> {
+  if (!isNative()) return;
+  const { data } = await supabase.auth.getSession();
+  if (!data.session?.user?.id) return;
+  const last = Number(localStorage.getItem(SILENT_RESTORE_KEY) || 0);
+  if (Date.now() - last < 24 * 60 * 60 * 1000) return;
+  localStorage.setItem(SILENT_RESTORE_KEY, String(Date.now()));
+  const res = await restorePurchases();
+  if (res.restored > 0) {
+    purchaseLog('silent_restore_healed', { restored: res.restored });
+  }
 }
 
 // ── Phase E: User-triggered Restore Purchases ──────────────────────────

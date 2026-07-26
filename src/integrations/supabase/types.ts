@@ -1779,6 +1779,66 @@ export type Database = {
         }
         Relationships: []
       }
+      orphan_play_purchases: {
+        Row: {
+          claimed_at: string | null
+          claimed_by: string | null
+          currency_code: string | null
+          estimated_amount: number | null
+          expiry_time: string | null
+          first_seen_at: string
+          id: string
+          last_seen_at: string
+          notification_type: number | null
+          order_id: string | null
+          play_state: string | null
+          product_id: string
+          product_type: string
+          purchase_time: string | null
+          purchase_token: string
+          raw: Json
+          region_code: string | null
+        }
+        Insert: {
+          claimed_at?: string | null
+          claimed_by?: string | null
+          currency_code?: string | null
+          estimated_amount?: number | null
+          expiry_time?: string | null
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          notification_type?: number | null
+          order_id?: string | null
+          play_state?: string | null
+          product_id: string
+          product_type?: string
+          purchase_time?: string | null
+          purchase_token: string
+          raw?: Json
+          region_code?: string | null
+        }
+        Update: {
+          claimed_at?: string | null
+          claimed_by?: string | null
+          currency_code?: string | null
+          estimated_amount?: number | null
+          expiry_time?: string | null
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          notification_type?: number | null
+          order_id?: string | null
+          play_state?: string | null
+          product_id?: string
+          product_type?: string
+          purchase_time?: string | null
+          purchase_token?: string
+          raw?: Json
+          region_code?: string | null
+        }
+        Relationships: []
+      }
       paper_positions: {
         Row: {
           created_at: string
@@ -3743,6 +3803,7 @@ export type Database = {
         Args: { _limit?: number; _offset?: number; _search?: string }
         Returns: Json
       }
+      admin_orphan_revenue: { Args: never; Returns: Json }
       admin_plan_breakdown: { Args: never; Returns: Json }
       admin_recent_ai_usage: {
         Args: { _function?: string; _limit?: number }
@@ -3904,6 +3965,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_orphan_play_purchase: {
+        Args: { _purchase_token: string; _user_id: string }
+        Returns: undefined
       }
       cleanup_ai_rate_limits: { Args: never; Returns: number }
       cleanup_cron_job_run_details: { Args: never; Returns: undefined }
@@ -4345,6 +4410,21 @@ export type Database = {
           _user_id: string
         }
         Returns: Json
+      }
+      record_orphan_play_purchase: {
+        Args: {
+          _expiry_time?: string
+          _notification_type?: number
+          _order_id?: string
+          _play_state?: string
+          _product_id: string
+          _product_type?: string
+          _purchase_time?: string
+          _purchase_token: string
+          _raw?: Json
+          _region_code?: string
+        }
+        Returns: undefined
       }
       register_device_token: {
         Args: {
