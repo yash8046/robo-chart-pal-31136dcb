@@ -50,11 +50,12 @@ interface MasterStock {
 // Module-scoped cache so the master list (751 stocks) is fetched only once per session.
 let masterStocksCache: MasterStock[] | null = null;
 
+// Watchlist is rendered inside the Explore tab, so it no longer needs its own tab.
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
-  { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
+
 
 const DESKTOP_TABS = TABS;
 
