@@ -32,11 +32,21 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         int quantity = Math.max(1, pendingQuantity);
         AccountIdentifiers identifiers = purchase.getAccountIdentifiers();
         if (identifiers != null) {
-            String accountId = identifiers.getObfuscatedAccountId();
-            if (accountId != null && accountId.startsWith("qty_")) {
+            // Quantity now travels in obfuscatedProfileId; obfuscatedAccountId
+            // carries the app user id so orphaned purchases stay mappable.
+            // Legacy purchases still encode quantity in obfuscatedAccountId.
+            String qtyTag = identifiers.getObfuscatedProfileId();
+            if (qtyTag == null || !qtyTag.startsWith("qty_")) {
+                qtyTag = identifiers.getObfuscatedAccountId();
+            }
+            if (qtyTag != null && qtyTag.startsWith("qty_")) {
                 try {
-                    quantity = Math.max(1, Math.min(100, Integer.parseInt(accountId.replace("qty_", ""))));
+                    quantity = Math.max(1, Math.min(100, Integer.parseInt(qtyTag.replace("qty_", ""))));
                 } catch (NumberFormatException ignored) {}
+            }
+            String buyerAccountId = identifiers.getObfuscatedAccountId();
+            if (buyerAccountId != null && !buyerAccountId.startsWith("qty_")) {
+                ret.put("accountId", buyerAccountId);
             }
         }
         ret.put("productId", purchase.getProducts().isEmpty() ? "" : purchase.getProducts().get(0));
@@ -183,15 +193,21 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
     /**
      * Launch a subscription purchase flow.
-     * Expects: { productId: string, offerToken: string }
+     * Expects: { productId: string, offerToken: string, accountId: string }
+     *
+     * `accountId` is the app user id and is attached to the Play purchase as
+     * obfuscatedAccountId, so the backend can always map an orphaned purchase
+     * back to an account even if client-side verification never runs.
      */
     @PluginMethod
     public void purchaseSubscription(PluginCall call) {
         String productId = call.getString("productId");
+        final String accountId = call.getString("accountId");
         if (productId == null) {
             call.reject("productId is required");
             return;
         }
+
 
         ensureConnected(() -> {
             List<QueryProductDetailsParams.Product> products = new ArrayList<>();
@@ -250,9 +266,12 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                         pendingPurchaseCall = call;
                         pendingProductType = BillingClient.ProductType.SUBS;
 
-                        BillingFlowParams flowParams = BillingFlowParams.newBuilder()
-                                .setProductDetailsParamsList(params)
-                                .build();
+                        BillingFlowParams.Builder flowBuilder = BillingFlowParams.newBuilder()
+                                .setProductDetailsParamsList(params);
+                        if (accountId != null && !accountId.isEmpty()) {
+                            flowBuilder.setObfuscatedAccountId(accountId);
+                        }
+                        BillingFlowParams flowParams = flowBuilder.build();
 
                         BillingResult flowResult = billingClient.launchBillingFlow(getActivity(), flowParams);
                         logBillingResult("Launch subscription flow " + productId, flowResult);
@@ -262,11 +281,12 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
     /**
      * Launch a one-time (INAPP) purchase flow.
-     * Expects: { productId: string }
+     * Expects: { productId: string, quantity?: number, accountId: string }
      */
     @PluginMethod
     public void purchaseInApp(PluginCall call) {
         String productId = call.getString("productId");
+        final String accountId = call.getString("accountId");
         Integer requestedQuantity = call.getInt("quantity");
         int quantity = Math.max(1, Math.min(100, requestedQuantity == null ? 1 : requestedQuantity));
         if (productId == null) {
@@ -320,10 +340,15 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                         pendingProductType = BillingClient.ProductType.INAPP;
                         pendingQuantity = quantity;
 
-                        BillingFlowParams flowParams = BillingFlowParams.newBuilder()
+                        BillingFlowParams.Builder flowBuilder = BillingFlowParams.newBuilder()
                                 .setProductDetailsParamsList(params)
-                                .setObfuscatedAccountId("qty_" + quantity)
-                                .build();
+                                .setObfuscatedProfileId("qty_" + quantity);
+                        if (accountId != null && !accountId.isEmpty()) {
+                            flowBuilder.setObfuscatedAccountId(accountId);
+                        } else {
+                            flowBuilder.setObfuscatedAccountId("qty_" + quantity);
+                        }
+                        BillingFlowParams flowParams = flowBuilder.build();
 
                         BillingResult flowResult = billingClient.launchBillingFlow(getActivity(), flowParams);
                         logBillingResult("Launch in-app flow " + productId, flowResult);

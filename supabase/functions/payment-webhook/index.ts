@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { corsHeaders, jsonResponse, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
+import { corsHeaders, getGoogleAccessToken, jsonResponse, resolvePlayAccountId, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
 import { reconcileGooglePlaySubscription } from "../_shared/payments/reconcileGooglePlay.ts";
+import { insertEvent } from "../_shared/payments/eventInbox.ts";
 import { notifyPaymentEvent, type PaymentEvent } from "../_shared/notify-payment.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -236,10 +237,51 @@ Deno.serve(async (req) => {
       .eq("purchase_token", purchaseToken)
       .maybeSingle();
 
-    const userId = existing?.user_id as string | undefined;
+    let userId = existing?.user_id as string | undefined;
+
+    // ---- Orphan recovery -------------------------------------------------
+    // A purchase can exist on Google Play with NO local mapping when the
+    // client-side verify call never reached us (app killed, offline, crash).
+    // Previously the notification was dropped and the money was silently
+    // unattributed. Now: ask Google who bought it (obfuscatedAccountId that
+    // the app attaches to every billing flow), self-heal the mapping, and if
+    // that is impossible, park the event durably instead of losing it.
     if (!userId) {
-      console.warn("RTDN pending: no user mapping for purchase token", { productId, purchaseToken, notificationType });
-      // Park the notification for the next client-side verification to pick it up
+      try {
+        const accessToken = await getGoogleAccessToken();
+        const resolved = await resolvePlayAccountId(accessToken, { productType, productId, purchaseToken });
+        if (resolved) {
+          const { data: profile } = await admin
+            .from("profiles").select("id").eq("id", resolved).maybeSingle();
+          if (profile?.id) {
+            userId = profile.id as string;
+            console.log("RTDN orphan self-healed via obfuscatedAccountId", { purchaseToken, productId, userId });
+          }
+        }
+      } catch (err) {
+        console.warn("RTDN orphan account lookup failed", {
+          purchaseToken, err: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    if (!userId) {
+      console.error("RTDN ORPHAN: no user mapping and no account identifier", {
+        productId, purchaseToken, notificationType,
+      });
+      // Durably record the orphan so it is recoverable by support / restore
+      // purchases instead of vanishing from every ledger.
+      try {
+        await insertEvent(admin, {
+          provider: "google_play",
+          providerEventId: `orphan:${purchaseToken}:${notificationType}`,
+          eventType: `rtdn_${notificationType}`,
+          providerSubscriptionId: productId,
+          payload: { productType, productId, purchaseToken, notificationType, reason: "unmapped_purchase" },
+        });
+      } catch (err) {
+        console.warn("orphan inbox insert failed", err instanceof Error ? err.message : String(err));
+      }
       return jsonResponse({ success: false, credits_added: 0, error: "Awaiting app verification to map user", retryable: true }, 202);
     }
 

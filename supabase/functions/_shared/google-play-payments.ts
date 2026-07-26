@@ -174,6 +174,32 @@ export async function verifySubscription(accessToken: string, purchaseToken: str
   return verified;
 }
 
+/**
+ * Resolve the app user id that the client attached to the Play purchase as
+ * `obfuscatedAccountId`. This is the recovery path for purchases whose
+ * client-side verification never reached us: Google still knows who bought,
+ * so an orphaned purchase can be self-healed instead of being lost.
+ * Returns null for legacy purchases that carry no account identifier.
+ */
+export async function resolvePlayAccountId(
+  accessToken: string,
+  input: { productType: "subs" | "inapp"; productId: string; purchaseToken: string },
+): Promise<string | null> {
+  const url = input.productType === "subs"
+    ? `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/subscriptionsv2/tokens/${encodeURIComponent(input.purchaseToken)}`
+    : `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(input.productId)}/tokens/${encodeURIComponent(input.purchaseToken)}`;
+  const resp = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!resp.ok) throw new Error(`Play account lookup failed: ${resp.status} ${await resp.text()}`);
+  const data = await resp.json();
+  const raw = input.productType === "subs"
+    ? data?.externalAccountIdentifiers?.obfuscatedExternalAccountId
+    : data?.obfuscatedExternalAccountId;
+  if (typeof raw !== "string") return null;
+  // Legacy in-app purchases encoded quantity here — never a user id.
+  if (raw.startsWith("qty_")) return null;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw : null;
+}
+
 async function verifyProduct(accessToken: string, productId: string, purchaseToken: string) {
   const resp = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
