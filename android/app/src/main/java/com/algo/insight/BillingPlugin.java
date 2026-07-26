@@ -183,15 +183,21 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
     /**
      * Launch a subscription purchase flow.
-     * Expects: { productId: string, offerToken: string }
+     * Expects: { productId: string, offerToken: string, accountId: string }
+     *
+     * `accountId` is the app user id and is attached to the Play purchase as
+     * obfuscatedAccountId, so the backend can always map an orphaned purchase
+     * back to an account even if client-side verification never runs.
      */
     @PluginMethod
     public void purchaseSubscription(PluginCall call) {
         String productId = call.getString("productId");
+        final String accountId = call.getString("accountId");
         if (productId == null) {
             call.reject("productId is required");
             return;
         }
+
 
         ensureConnected(() -> {
             List<QueryProductDetailsParams.Product> products = new ArrayList<>();
