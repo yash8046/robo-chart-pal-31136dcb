@@ -553,67 +553,22 @@ function DesktopExploreTab() {
       <RecentlyViewedStocks />
       <RecommendedForYou />
       <ExploreStocks />
+      <div className="xl:hidden" data-tour="watchlist"><Watchlist /></div>
     </div>
   );
 }
 
 function ExploreTab() {
-  const navigate = useNavigate();
-  const { watchlist } = useTradingStore();
-
-  const withPrices = watchlist.filter(w => w.price > 0);
-  const topWatchlist = withPrices.slice(0, 3);
-
   return (
     <div className="space-y-6">
       <RecentlyViewedStocks />
       <RecommendedForYou />
       <ExploreStocks />
       <TopPerformers />
-
-      {topWatchlist.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1.5">
-              <Star className="w-3.5 h-3.5 text-primary/60" />
-              <span className="text-[13px] font-semibold text-foreground/80">Your Watchlist</span>
-            </div>
-            <button className="text-[11px] text-primary/70 font-semibold flex items-center gap-0.5">
-              View All <ChevronRight className="w-3 h-3" />
-            </button>
-          </div>
-          <div className="space-y-2">
-            {topWatchlist.map(item => (
-              <button
-                key={item.symbol}
-                onClick={() => navigate(`/stock/${item.symbol}`)}
-                className="w-full flex items-center gap-3 p-3.5 rounded-2xl glass-surface card-interactive hover:bg-card/50"
-              >
-                <StockLogo symbol={item.symbol} name={item.name} size="md" />
-                <div className="flex-1 min-w-0 text-left">
-                  <p className="text-sm font-semibold text-foreground truncate">{displayStockSymbol(item.symbol)}</p>
-                  <p className="text-[10px] text-muted-foreground/40 truncate">{item.name}</p>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <p className="text-sm font-mono font-bold text-foreground">
-                    {formatPrice(item.price, 'INR', { decimals: 1 })}
-                  </p>
-                  <div className={`flex items-center justify-end gap-0.5 text-[11px] font-mono font-semibold ${
-                    item.changePercent >= 0 ? 'text-gain' : 'text-loss'
-                  }`}>
-                    {item.changePercent >= 0
-                      ? <ArrowUpRight className="w-3 h-3" />
-                      : <ArrowDownRight className="w-3 h-3" />}
-                    {item.changePercent >= 0 ? '+' : ''}{item.changePercent.toFixed(2)}%
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <div data-tour="watchlist"><Watchlist /></div>
     </div>
   );
 }
+
 
 export default Index;
