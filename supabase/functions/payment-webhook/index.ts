@@ -246,9 +246,11 @@ Deno.serve(async (req) => {
     // unattributed. Now: ask Google who bought it (obfuscatedAccountId that
     // the app attaches to every billing flow), self-heal the mapping, and if
     // that is impossible, park the event durably instead of losing it.
+    let playSnapshot: Record<string, unknown> | null = null;
     if (!userId) {
       try {
         const accessToken = await getGoogleAccessToken();
+        playSnapshot = await fetchPlayPurchaseSnapshot(accessToken, { productType, productId, purchaseToken });
         const resolved = await resolvePlayAccountId(accessToken, { productType, productId, purchaseToken });
         if (resolved) {
           const { data: profile } = await admin
@@ -269,8 +271,9 @@ Deno.serve(async (req) => {
       console.error("RTDN ORPHAN: no user mapping and no account identifier", {
         productId, purchaseToken, notificationType,
       });
-      // Durably record the orphan so it is recoverable by support / restore
-      // purchases instead of vanishing from every ledger.
+      const snap = (playSnapshot ?? {}) as any;
+      const lineItem = Array.isArray(snap.lineItems) ? snap.lineItems[0] : undefined;
+      // 1) Durably record the orphan so it is recoverable by support / restore.
       try {
         await insertEvent(admin, {
           provider: "google_play",
@@ -282,8 +285,27 @@ Deno.serve(async (req) => {
       } catch (err) {
         console.warn("orphan inbox insert failed", err instanceof Error ? err.message : String(err));
       }
+      // 2) Book the money as UNATTRIBUTED revenue so the admin panel shows it
+      //    instead of silently under-reporting real Play income.
+      try {
+        await admin.rpc("record_orphan_play_purchase", {
+          _purchase_token: purchaseToken,
+          _product_id: productId,
+          _product_type: productType,
+          _order_id: snap.latestOrderId ?? snap.orderId ?? null,
+          _notification_type: notificationType,
+          _region_code: snap.regionCode ?? null,
+          _purchase_time: snap.startTime ?? (snap.purchaseTimeMillis ? new Date(Number(snap.purchaseTimeMillis)).toISOString() : null),
+          _expiry_time: lineItem?.expiryTime ?? null,
+          _play_state: snap.subscriptionState ?? null,
+          _raw: snap,
+        });
+      } catch (err) {
+        console.warn("orphan revenue record failed", err instanceof Error ? err.message : String(err));
+      }
       return jsonResponse({ success: false, credits_added: 0, error: "Awaiting app verification to map user", retryable: true }, 202);
     }
+
 
     if (productType === "subs") {
       const result = await handleSubscriptionLifecycle(admin, {
