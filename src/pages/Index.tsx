@@ -511,7 +511,7 @@ const Index = () => {
       <div data-scroll-container className="flex-1 min-h-0 overflow-y-auto">
         <div className="px-4 pt-4 pb-36 space-y-5">
           {activeTab === 'explore' && <ExploreTab />}
-          {activeTab === 'watchlist' && <div data-tour="watchlist"><Watchlist /></div>}
+          
           {activeTab === 'holdings' && (
             <div className="space-y-5">
               <PortfolioSummary />
