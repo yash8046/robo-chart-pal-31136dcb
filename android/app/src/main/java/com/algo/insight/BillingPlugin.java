@@ -218,10 +218,11 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
-                    (result, productDetailsList) -> {
+                    (result, queryResult) -> {
                         logBillingResult("Query subscription product " + productId, result);
-                        List<ProductDetails> detailsList = productDetailsList == null ? new ArrayList<>() : productDetailsList;
-                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
+                        List<ProductDetails> detailsList = (queryResult == null || queryResult.getProductDetailsList() == null)
+                                ? new ArrayList<>() : queryResult.getProductDetailsList();
+                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList.isEmpty()) {
                             call.reject("Subscription unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
                         }
@@ -322,10 +323,11 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
-                    (result, productDetailsList) -> {
+                    (result, queryResult) -> {
                         logBillingResult("Query in-app product " + productId, result);
-                        List<ProductDetails> detailsList = productDetailsList == null ? new ArrayList<>() : productDetailsList;
-                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
+                        List<ProductDetails> detailsList = (queryResult == null || queryResult.getProductDetailsList() == null)
+                                ? new ArrayList<>() : queryResult.getProductDetailsList();
+                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList.isEmpty()) {
                             call.reject("Credit pack unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
                         }
@@ -416,10 +418,12 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             if (!inappList.isEmpty()) {
                 billingClient.queryProductDetailsAsync(
                         QueryProductDetailsParams.newBuilder().setProductList(inappList).build(),
-                        (result, list) -> {
+                        (result, queryResult) -> {
                             logBillingResult("Query inapp prices", result);
                             try {
-                                if (list != null) {
+                                List<ProductDetails> list = (queryResult == null || queryResult.getProductDetailsList() == null)
+                                        ? new ArrayList<ProductDetails>() : queryResult.getProductDetailsList();
+                                {
                                     for (ProductDetails d : list) {
                                         ProductDetails.OneTimePurchaseOfferDetails one = d.getOneTimePurchaseOfferDetails();
                                         if (one == null) continue;
@@ -442,10 +446,12 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             if (!subsList.isEmpty()) {
                 billingClient.queryProductDetailsAsync(
                         QueryProductDetailsParams.newBuilder().setProductList(subsList).build(),
-                        (result, list) -> {
+                        (result, queryResult) -> {
                             logBillingResult("Query subs prices", result);
                             try {
-                                if (list != null) {
+                                List<ProductDetails> list = (queryResult == null || queryResult.getProductDetailsList() == null)
+                                        ? new ArrayList<ProductDetails>() : queryResult.getProductDetailsList();
+                                {
                                     for (ProductDetails d : list) {
                                         List<ProductDetails.SubscriptionOfferDetails> offers = d.getSubscriptionOfferDetails();
                                         if (offers == null || offers.isEmpty()) continue;
