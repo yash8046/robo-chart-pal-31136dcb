@@ -418,10 +418,12 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             if (!inappList.isEmpty()) {
                 billingClient.queryProductDetailsAsync(
                         QueryProductDetailsParams.newBuilder().setProductList(inappList).build(),
-                        (result, list) -> {
+                        (result, queryResult) -> {
                             logBillingResult("Query inapp prices", result);
                             try {
-                                if (list != null) {
+                                List<ProductDetails> list = (queryResult == null || queryResult.getProductDetailsList() == null)
+                                        ? new ArrayList<ProductDetails>() : queryResult.getProductDetailsList();
+                                {
                                     for (ProductDetails d : list) {
                                         ProductDetails.OneTimePurchaseOfferDetails one = d.getOneTimePurchaseOfferDetails();
                                         if (one == null) continue;
