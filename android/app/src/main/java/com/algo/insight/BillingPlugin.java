@@ -446,10 +446,12 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             if (!subsList.isEmpty()) {
                 billingClient.queryProductDetailsAsync(
                         QueryProductDetailsParams.newBuilder().setProductList(subsList).build(),
-                        (result, list) -> {
+                        (result, queryResult) -> {
                             logBillingResult("Query subs prices", result);
                             try {
-                                if (list != null) {
+                                List<ProductDetails> list = (queryResult == null || queryResult.getProductDetailsList() == null)
+                                        ? new ArrayList<ProductDetails>() : queryResult.getProductDetailsList();
+                                {
                                     for (ProductDetails d : list) {
                                         List<ProductDetails.SubscriptionOfferDetails> offers = d.getSubscriptionOfferDetails();
                                         if (offers == null || offers.isEmpty()) continue;
