@@ -218,10 +218,11 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
-                    (result, productDetailsList) -> {
+                    (result, queryResult) -> {
                         logBillingResult("Query subscription product " + productId, result);
-                        List<ProductDetails> detailsList = productDetailsList == null ? new ArrayList<>() : productDetailsList;
-                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
+                        List<ProductDetails> detailsList = (queryResult == null || queryResult.getProductDetailsList() == null)
+                                ? new ArrayList<>() : queryResult.getProductDetailsList();
+                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList.isEmpty()) {
                             call.reject("Subscription unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
                         }
