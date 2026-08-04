@@ -3,9 +3,30 @@ import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "@/lib/utils";
 
-const Drawer = ({ shouldScaleBackground = true, ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
-  <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
-);
+/**
+ * `shouldScaleBackground` defaults to FALSE on purpose.
+ *
+ * vaul's scale-background effect forces `document.body.style.background = 'black'`
+ * (so the scaled-down page sits on black) and only restores it when the close
+ * transition finishes. If the drawer unmounts, the route changes, or the
+ * transition is interrupted mid-close, the black body background sticks around
+ * and the whole app renders as a black screen. This app has no
+ * `[vaul-drawer-wrapper]` element, so the effect provides no visual benefit —
+ * only the failure mode.
+ */
+const Drawer = ({ shouldScaleBackground = false, ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) => {
+  React.useEffect(() => {
+    // Safety net: clear any leftover black body background from a previous
+    // interrupted drawer close (or a drawer that opted back into scaling).
+    return () => {
+      if (document.body.style.backgroundColor === "black") {
+        document.body.style.backgroundColor = "";
+      }
+    };
+  }, []);
+
+  return <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />;
+};
 Drawer.displayName = "Drawer";
 
 const DrawerTrigger = DrawerPrimitive.Trigger;
