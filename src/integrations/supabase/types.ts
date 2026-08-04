@@ -3918,6 +3918,7 @@ export type Database = {
         Returns: Json
       }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
+      billing_period_key: { Args: { _cycle_start: string }; Returns: string }
       cancel_limit_order: {
         Args: { _order_id: string; _user_id: string }
         Returns: Json
