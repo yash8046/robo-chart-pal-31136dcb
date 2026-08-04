@@ -11,6 +11,13 @@ export default function DailyMissionsButton() {
 
   useEffect(() => {
     if (!user || missions.length === 0) return;
+    // Auto-open is a mobile-only nicety. On desktop web the bottom drawer's
+    // full-screen dim reads as a "blacked out" home page, so only the explicit
+    // button opens it there.
+    const isCompact =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(max-width: 767px)').matches;
+    if (!isCompact) return;
     const today = new Date().toISOString().slice(0, 10);
     const key = `missions_popup_shown:${user.id}:${today}`;
     if (localStorage.getItem(key)) return;
@@ -20,6 +27,7 @@ export default function DailyMissionsButton() {
     }, 1200);
     return () => clearTimeout(t);
   }, [user, missions.length]);
+
 
   if (!user) return null;
 
