@@ -11,10 +11,22 @@
 // Deliberately does NOT use a blacklist. Any future obvious pattern that fits
 // these algorithmic rules is also rejected.
 
-export function isPlausiblePhone(input: string): boolean {
+// Minimum digit length is country-aware: India mandates 10-digit mobile
+// numbers, while many other countries issue shorter national numbers
+// (e.g. 8 digits in Norway/Singapore, 7 in some island nations).
+function isIndia(country?: string | null): boolean {
+  const c = String(country ?? '').trim().toLowerCase();
+  return c === 'india' || c === 'in' || c === 'ind';
+}
+
+export function minPhoneDigits(country?: string | null): number {
+  return isIndia(country) ? 10 : 7;
+}
+
+export function isPlausiblePhone(input: string, country?: string | null): boolean {
   const d = String(input ?? '').replace(/\D/g, '');
   const n = d.length;
-  if (n < 10 || n > 15) return false;
+  if (n < minPhoneDigits(country) || n > 15) return false;
 
   const unique = new Set<string>();
   for (const c of d) unique.add(c);
