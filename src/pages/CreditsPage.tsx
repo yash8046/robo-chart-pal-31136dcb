@@ -28,10 +28,34 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 
-const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
-  starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
-  trader: ['100 Monthly Credits', '5 Daily Credits', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIPs', 'Ad-Free'],
-  pro: ['250 Monthly Credits', '5 Daily Credits', 'Advanced AI Reports', 'Priority Analysis', 'Unlimited SIPs', 'Ad-Free'],
+type PlanFeature = { label: string; ok?: boolean };
+
+const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', PlanFeature[]> = {
+  starter_plus: [
+    { label: '20 Monthly Credits' },
+    { label: '5 Daily Credits' },
+    { label: 'Basic AI Reports' },
+    { label: 'Trade History' },
+    { label: '10 SIP Limit' },
+    { label: 'Advance AI Analysis', ok: false },
+    { label: 'Ads Free', ok: false },
+  ],
+  trader: [
+    { label: '100 Monthly Credits' },
+    { label: '5 Daily Credits' },
+    { label: 'Advance AI Analysis' },
+    { label: 'Priority Analysis' },
+    { label: 'Unlimited SIPs' },
+    { label: 'Ad-Free' },
+  ],
+  pro: [
+    { label: '250 Monthly Credits' },
+    { label: '5 Daily Credits' },
+    { label: 'Advance AI Analysis' },
+    { label: 'Priority Analysis' },
+    { label: 'Unlimited SIPs' },
+    { label: 'Ad-Free' },
+  ],
 };
 
 type PlanCard = {
