@@ -50,14 +50,16 @@ interface MasterStock {
 // Module-scoped cache so the master list (751 stocks) is fetched only once per session.
 let masterStocksCache: MasterStock[] | null = null;
 
-const TABS = [
+const MOBILE_TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
   { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
 
-
-const DESKTOP_TABS = TABS;
+const DESKTOP_TABS = [
+  { key: 'explore', label: 'Explore', icon: Compass },
+  { key: 'holdings', label: 'Holdings', icon: Briefcase },
+] as const;
 
 const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
