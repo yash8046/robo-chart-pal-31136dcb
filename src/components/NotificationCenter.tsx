@@ -54,6 +54,7 @@ const CATEGORY_META: Record<string, { icon: any; color: string; label: string; g
   trending: { icon: Flame, color: 'text-warning', label: 'Trending', glow: 'bg-warning/10 border-warning/25' },
   insight: { icon: Brain, color: 'text-primary', label: 'Insight', glow: 'bg-primary/10 border-primary/25' },
   summary: { icon: Newspaper, color: 'text-info', label: 'Summary', glow: 'bg-info/10 border-info/25' },
+  ai_analysis: { icon: Brain, color: 'text-primary', label: 'AI Analysis', glow: 'bg-primary/10 border-primary/25' },
 };
 
 function timeAgo(iso: string) {
