@@ -100,6 +100,19 @@ export async function failJob(jobId: string, message: string) {
   if (error) console.warn('[ai-jobs] failJob failed', error.message);
 }
 
+/**
+ * Releases a job that produced no persistable result (cache hit, or the caller
+ * supplied no expiry). Without this the row stays 'processing' forever and the
+ * UI wedges on "Analysis in progress".
+ */
+export async function releaseJob(jobId: string, reason?: string) {
+  const { error } = await db.rpc('ai_analysis_release_job', {
+    _job_id: jobId,
+    _reason: reason ?? null,
+  });
+  if (error) console.warn('[ai-jobs] releaseJob failed', error.message);
+}
+
 export async function fetchLatestJob(assetKey: string): Promise<AiAnalysisJobRow | null> {
   const { data, error } = await db.rpc('ai_analysis_latest', { _asset_key: assetKey });
   if (error) {
