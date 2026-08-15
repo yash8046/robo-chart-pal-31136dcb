@@ -27,6 +27,7 @@ import {
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { useLiveStockPrices, useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { formatPrice } from '@/lib/exchangeRate';
+import { mergeWithCache, writeCachedQuotes } from '@/lib/discoverCache';
 
 const isIndianSymbol = (yahooSymbol?: string): boolean => {
   if (!yahooSymbol) return false;
@@ -43,7 +44,7 @@ function useInView<T extends HTMLElement>(): [React.RefObject<T>, boolean] {
     if (!el || typeof IntersectionObserver === 'undefined') { setInView(true); return; }
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting) { setInView(true); io.disconnect(); break; }
-    }, { rootMargin: '200px' });
+    }, { rootMargin: '600px' });
     io.observe(el);
     return () => io.disconnect();
   }, [inView]);
@@ -163,10 +164,16 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
   );
   const live = useLiveStockPrices(entries);
 
+  // Stale-while-revalidate: paint the last known snapshot instantly, then let
+  // the live tick silently overwrite it (and refresh the cache).
+  const keys = useMemo(() => candidates.map((c) => c.symbol), [candidates]);
+  const quotes = useMemo(() => mergeWithCache(keys, live as any), [keys, live]);
+  useEffect(() => { writeCachedQuotes(live as any); }, [live]);
+
   return (
     <div className={RAIL_CLS} data-no-pull-refresh style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}>
       {candidates.map((c) => {
-        const q = live[c.symbol];
+        const q = quotes[c.symbol];
         const src: 'USD' | 'INR' = c.region === 'IN' ? 'INR' : 'USD';
         const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, src) : '—';
         const changePct = q?.changePct;
@@ -252,10 +259,14 @@ function CryptoRail({ candidates }: { candidates: typeof CRYPTO_ASSETS }) {
   const pairs = useMemo(() => candidates.map((c) => c.pair), [candidates]);
   const live = useLiveCryptoPrices(pairs);
 
+  const keys = useMemo(() => candidates.map((c) => c.pair.toUpperCase()), [candidates]);
+  const quotes = useMemo(() => mergeWithCache(keys, live as any), [keys, live]);
+  useEffect(() => { writeCachedQuotes(live as any); }, [live]);
+
   return (
     <div className={RAIL_CLS} data-no-pull-refresh style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}>
       {candidates.map((c) => {
-        const q = live[c.pair.toUpperCase()];
+        const q = quotes[c.pair.toUpperCase()];
         const priceStr = q?.price != null && Number.isFinite(q.price) ? formatPrice(q.price, 'USD') : '—';
         const changePct = q?.changePct;
         const gain = (changePct ?? 0) >= 0;
