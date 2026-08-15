@@ -50,14 +50,16 @@ interface MasterStock {
 // Module-scoped cache so the master list (751 stocks) is fetched only once per session.
 let masterStocksCache: MasterStock[] | null = null;
 
-const TABS = [
+const MOBILE_TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
   { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
 
-
-const DESKTOP_TABS = TABS;
+const DESKTOP_TABS = [
+  { key: 'explore', label: 'Explore', icon: Compass },
+  { key: 'holdings', label: 'Holdings', icon: Briefcase },
+] as const;
 
 const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
@@ -67,7 +69,7 @@ const getHomeTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `rela
     : 'text-muted-foreground hover:text-foreground'
 }`;
 
-type TabKey = typeof TABS[number]['key'];
+type TabKey = typeof MOBILE_TABS[number]['key'];
 
 function useIsLandscape() {
   const [landscape, setLandscape] = useState(
@@ -141,6 +143,13 @@ const Index = () => {
     // A 60s polling loop here was duplicating both channels.
     loadFromDB();
   }, [loadFromDB]);
+
+  useEffect(() => {
+    // Watchlist tab is mobile-only; on desktop/iPad it lives in the sticky sidebar.
+    if (!isMobile && activeTab === 'watchlist') {
+      setActiveTab('explore');
+    }
+  }, [isMobile, activeTab]);
 
 
   // Lazy-load full master stock list (NSE + US, 751 rows) on first focus so US
@@ -284,7 +293,7 @@ const Index = () => {
           {/* ── Tabs (below NIFTY 50 header, like mobile) ── */}
           <div className="flex-shrink-0 px-8 pt-3 pb-1 flex justify-center">
             <div data-tour="home-tabs" className="inline-flex w-fit max-w-full p-1 rounded-full glass-surface border border-border/40">
-              {TABS.map(tab => {
+              {DESKTOP_TABS.map(tab => {
                 const isActive = activeTab === tab.key;
                 return (
                   <button
@@ -483,7 +492,7 @@ const Index = () => {
 
           <div className="mt-3 pb-0.5">
             <div data-tour="home-tabs" className="relative inline-flex p-1 rounded-full glass-surface border border-border/40">
-              {TABS.map(tab => {
+              {MOBILE_TABS.map(tab => {
                 const isActive = activeTab === tab.key;
                 return (
                   <button
