@@ -120,9 +120,24 @@ function AnalysisFreshnessImpl({
           Expires in {formatCountdown(remaining)}
         </span>
       </div>
+      <div className="mt-1 text-[10.5px] text-muted-foreground/80">
+        Fresh for {formatLifetime(generatedAt, expiresAt)} from generation
+      </div>
       {state === 'expiring' && (
-        <div className="mt-1.5 text-[11px] text-warning/90">
-          Approaching expiry — consider generating a fresh analysis.
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <span className="text-[11px] text-warning/90">
+            Approaching expiry — consider generating a fresh analysis.
+          </span>
+          {onRegenerate && (
+            <button
+              onClick={onRegenerate}
+              disabled={regenerating}
+              className="inline-flex items-center gap-1 rounded-lg border border-warning/40 px-2 py-1 text-[10.5px] font-semibold text-warning transition-transform active:scale-[0.97] disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3 h-3 ${regenerating ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          )}
         </div>
       )}
       <div className="mt-1.5 flex items-start gap-1.5 text-[10.5px] leading-relaxed text-muted-foreground/70">
