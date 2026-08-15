@@ -459,7 +459,7 @@ export default function CryptoAISignals() {
       </div>
 
       {loading && !result && <AnalysisSkeleton variant="insight" />}
-      {loading && <AnalysisInProgressBadge symbol={selectedPair.replace(/USDT$/, '')} />}
+      {loading && !result && <AnalysisInProgressBadge symbol={selectedPair.replace(/USDT$/, '')} />}
 
       {error && (
         <GlassCard className="p-3 flex items-center gap-2" glow="hsl(38 92% 50%)">

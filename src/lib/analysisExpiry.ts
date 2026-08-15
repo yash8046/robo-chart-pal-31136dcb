@@ -188,13 +188,21 @@ export function freshnessState(generatedAt: number, expiresAt: number, now = Dat
 }
 
 export function formatCountdown(ms: number): string {
-  if (ms <= 0) return '0m';
-  const totalMin = Math.floor(ms / MIN);
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
+  if (ms <= 0) return '0s';
+  const totalSec = Math.floor(ms / 1000);
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (d > 0) return h ? `${d}d ${h}h` : `${d}d`;
   if (h > 0) return `${h}h ${m}m`;
-  if (totalMin > 0) return `${totalMin}m`;
-  return `${Math.max(1, Math.ceil(ms / 1000))}s`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+/** "Fresh for 2h 10m" — the total lifetime of an analysis. */
+export function formatLifetime(generatedAt: number, expiresAt: number): string {
+  return formatCountdown(Math.max(0, expiresAt - generatedAt));
 }
 
 export function formatClockTime(ms: number): string {

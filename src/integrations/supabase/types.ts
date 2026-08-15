@@ -4091,6 +4091,44 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      ai_analysis_reap_stale: {
+        Args: { _asset_key: string; _uid: string }
+        Returns: undefined
+      }
+      ai_analysis_release_job: {
+        Args: { _job_id: string; _reason?: string }
+        Returns: {
+          asset_key: string
+          asset_type: string
+          completed_at: string | null
+          created_at: string
+          data_timestamp: string | null
+          display_symbol: string | null
+          error: string | null
+          expiration_reason: string | null
+          expires_at: string | null
+          failed_at: string | null
+          generated_at: string | null
+          id: string
+          market_session: string | null
+          market_state: string | null
+          notified_at: string | null
+          progress: number
+          result: Json | null
+          started_at: string | null
+          status: string
+          symbol: string
+          timeframe: string | null
+          user_id: string
+          volatility_snapshot: Json | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "ai_analysis_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       ai_analysis_start_job: {
         Args: {
           _asset_key: string

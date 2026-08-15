@@ -507,7 +507,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
       </div>
 
       {tourLoading && !tourResult && <AnalysisSkeleton variant="insight" />}
-      {tourLoading && <AnalysisInProgressBadge symbol={displayStockSymbol(analysisSymbol)} />}
+      {tourLoading && !tourResult && <AnalysisInProgressBadge symbol={displayStockSymbol(analysisSymbol)} />}
 
       {tourError && (
         <GlassCard className="p-3 flex items-center gap-2" glow="hsl(38 92% 50%)">
