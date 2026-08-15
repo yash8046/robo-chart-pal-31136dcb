@@ -155,6 +155,84 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_analysis_jobs: {
+        Row: {
+          asset_key: string
+          asset_type: string
+          completed_at: string | null
+          created_at: string
+          data_timestamp: string | null
+          display_symbol: string | null
+          error: string | null
+          expiration_reason: string | null
+          expires_at: string | null
+          failed_at: string | null
+          generated_at: string | null
+          id: string
+          market_session: string | null
+          market_state: string | null
+          notified_at: string | null
+          progress: number
+          result: Json | null
+          started_at: string | null
+          status: string
+          symbol: string
+          timeframe: string | null
+          user_id: string
+          volatility_snapshot: Json | null
+        }
+        Insert: {
+          asset_key: string
+          asset_type: string
+          completed_at?: string | null
+          created_at?: string
+          data_timestamp?: string | null
+          display_symbol?: string | null
+          error?: string | null
+          expiration_reason?: string | null
+          expires_at?: string | null
+          failed_at?: string | null
+          generated_at?: string | null
+          id?: string
+          market_session?: string | null
+          market_state?: string | null
+          notified_at?: string | null
+          progress?: number
+          result?: Json | null
+          started_at?: string | null
+          status?: string
+          symbol: string
+          timeframe?: string | null
+          user_id: string
+          volatility_snapshot?: Json | null
+        }
+        Update: {
+          asset_key?: string
+          asset_type?: string
+          completed_at?: string | null
+          created_at?: string
+          data_timestamp?: string | null
+          display_symbol?: string | null
+          error?: string | null
+          expiration_reason?: string | null
+          expires_at?: string | null
+          failed_at?: string | null
+          generated_at?: string | null
+          id?: string
+          market_session?: string | null
+          market_state?: string | null
+          notified_at?: string | null
+          progress?: number
+          result?: Json | null
+          started_at?: string | null
+          status?: string
+          symbol?: string
+          timeframe?: string | null
+          user_id?: string
+          volatility_snapshot?: Json | null
+        }
+        Relationships: []
+      }
       ai_daily_quotas: {
         Row: {
           day: string
@@ -3901,6 +3979,158 @@ export type Database = {
       admin_upsert_experiment: { Args: { _payload: Json }; Returns: Json }
       admin_user_detail: { Args: { _user_id: string }; Returns: Json }
       admin_user_region_stats: { Args: never; Returns: Json }
+      ai_analysis_complete_job: {
+        Args: {
+          _data_timestamp?: string
+          _expiration_reason: string
+          _expires_at: string
+          _job_id: string
+          _market_session?: string
+          _market_state?: string
+          _notify?: boolean
+          _result: Json
+          _volatility_snapshot?: Json
+        }
+        Returns: {
+          asset_key: string
+          asset_type: string
+          completed_at: string | null
+          created_at: string
+          data_timestamp: string | null
+          display_symbol: string | null
+          error: string | null
+          expiration_reason: string | null
+          expires_at: string | null
+          failed_at: string | null
+          generated_at: string | null
+          id: string
+          market_session: string | null
+          market_state: string | null
+          notified_at: string | null
+          progress: number
+          result: Json | null
+          started_at: string | null
+          status: string
+          symbol: string
+          timeframe: string | null
+          user_id: string
+          volatility_snapshot: Json | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "ai_analysis_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      ai_analysis_fail_job: {
+        Args: { _error: string; _job_id: string }
+        Returns: {
+          asset_key: string
+          asset_type: string
+          completed_at: string | null
+          created_at: string
+          data_timestamp: string | null
+          display_symbol: string | null
+          error: string | null
+          expiration_reason: string | null
+          expires_at: string | null
+          failed_at: string | null
+          generated_at: string | null
+          id: string
+          market_session: string | null
+          market_state: string | null
+          notified_at: string | null
+          progress: number
+          result: Json | null
+          started_at: string | null
+          status: string
+          symbol: string
+          timeframe: string | null
+          user_id: string
+          volatility_snapshot: Json | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "ai_analysis_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      ai_analysis_latest: {
+        Args: { _asset_key: string }
+        Returns: {
+          asset_key: string
+          asset_type: string
+          completed_at: string | null
+          created_at: string
+          data_timestamp: string | null
+          display_symbol: string | null
+          error: string | null
+          expiration_reason: string | null
+          expires_at: string | null
+          failed_at: string | null
+          generated_at: string | null
+          id: string
+          market_session: string | null
+          market_state: string | null
+          notified_at: string | null
+          progress: number
+          result: Json | null
+          started_at: string | null
+          status: string
+          symbol: string
+          timeframe: string | null
+          user_id: string
+          volatility_snapshot: Json | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "ai_analysis_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      ai_analysis_start_job: {
+        Args: {
+          _asset_key: string
+          _asset_type: string
+          _display_symbol?: string
+          _symbol: string
+          _timeframe?: string
+        }
+        Returns: {
+          asset_key: string
+          asset_type: string
+          completed_at: string | null
+          created_at: string
+          data_timestamp: string | null
+          display_symbol: string | null
+          error: string | null
+          expiration_reason: string | null
+          expires_at: string | null
+          failed_at: string | null
+          generated_at: string | null
+          id: string
+          market_session: string | null
+          market_state: string | null
+          notified_at: string | null
+          progress: number
+          result: Json | null
+          started_at: string | null
+          status: string
+          symbol: string
+          timeframe: string | null
+          user_id: string
+          volatility_snapshot: Json | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "ai_analysis_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       allocate_daily_subscription_credits: {
         Args: { _user_id: string }
         Returns: Json
