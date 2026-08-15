@@ -19,7 +19,7 @@ import {
 import { requestPushPermission } from '@/lib/pushNotifications';
 import { COUNTRIES_193 } from '@/lib/countries';
 import { haptics } from '@/lib/haptics';
-import { isPlausiblePhone } from '@/lib/phoneValidation';
+import { isPlausiblePhone, minPhoneDigits } from '@/lib/phoneValidation';
 
 const COUNTRIES = COUNTRIES_193;
 
@@ -157,7 +157,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     // Refuse to persist an implausible phone. The server trigger now rejects
     // these on every write, so writing anyway would just surface a generic
     // check_violation. Fail fast client-side with a clear message.
-    if (cleanedPhone && !isPlausiblePhone(cleanedPhone)) {
+    if (cleanedPhone && !isPlausiblePhone(cleanedPhone, next.country)) {
       toast.error('That phone number looks invalid. Please enter a real mobile number.');
       return false;
     }
@@ -231,7 +231,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       // we must NOT mark onboarding complete with a blank profile.
       const parsedAge = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
       const ageOk = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 120;
-      const phoneOk = isPlausiblePhone(profile.contact_number);
+      const phoneOk = isPlausiblePhone(profile.contact_number, profile.country);
       const countryOk = (profile.country ?? '').trim().length >= 2;
       const profileComplete =
         profile.full_name.trim().length >= 2 &&
@@ -308,7 +308,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   const goBack = () => { haptics.medium(); setStep(s => Math.max(s - 1, 0)); };
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
-  const phoneValid = isPlausiblePhone(phoneDigits);
+  const phoneValid = isPlausiblePhone(phoneDigits, profile.country);
   const ageNum = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
   const ageValid = Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120;
   const canAdvance = (() => {
@@ -737,7 +737,7 @@ function StepProfile({
             placeholder="+91 98765 43210"
             className="onb-input"
           />
-          {profile.contact_number.replace(/\D/g, '').length >= 10 && !phoneValid && (
+          {profile.contact_number.replace(/\D/g, '').length >= minPhoneDigits(profile.country) && !phoneValid && (
             <p className="mt-1 text-[11px] text-red-400">
               That doesn't look like a real number. Please enter your actual phone number.
             </p>
