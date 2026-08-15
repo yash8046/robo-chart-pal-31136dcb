@@ -144,6 +144,13 @@ const Index = () => {
     loadFromDB();
   }, [loadFromDB]);
 
+  useEffect(() => {
+    // Watchlist tab is mobile-only; on desktop/iPad it lives in the sticky sidebar.
+    if (!isMobile && activeTab === 'watchlist') {
+      setActiveTab('explore');
+    }
+  }, [isMobile, activeTab]);
+
 
   // Lazy-load full master stock list (NSE + US, 751 rows) on first focus so US
   // tickers like AAPL/TSLA are searchable even when not in the user's watchlist.
