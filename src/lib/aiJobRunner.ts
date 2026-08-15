@@ -15,7 +15,7 @@
  *      fired if the user isn't already looking at that AI tab.
  */
 import { AssetType, notifyAiReady } from './localAiNotifications';
-import { completeJob, failJob, startJob, type AiAnalysisJobRow } from './aiAnalysisJobs';
+import { completeJob, failJob, releaseJob, startJob, type AiAnalysisJobRow } from './aiAnalysisJobs';
 import type { ExpiryResult } from './analysisExpiry';
 
 type Job<T> = { promise: Promise<T>; startedAt: number; jobId: string | null };
@@ -81,24 +81,36 @@ export function runAiJob<T>(
     try {
       const result = await task();
       // If the task returned literal true it means "served from cache" — do
-      // not persist or notify; the user hasn't waited for anything.
-      if ((result as any) !== true) {
-        if (serverJobId && options.computeExpiry) {
-          try {
-            const expiry = options.computeExpiry(result);
-            const row = await completeJob(serverJobId, result, expiry);
-            if (row) options.onPersisted?.(row);
-          } catch (e) {
-            console.warn('[ai-jobs] persist failed', e);
-          }
-        }
-        notifyAiReady({
-          jobId: localId,
-          assetType: meta.assetType,
-          symbol: meta.symbol,
-          displaySymbol: meta.displaySymbol,
-        }).catch(() => {});
+      // not persist or notify; the user hasn't waited for anything. The server
+      // job must still be released, otherwise the row stays 'processing'.
+      if ((result as any) === true) {
+        if (serverJobId) await releaseJob(serverJobId, 'Served from cache').catch(() => {});
+        return result;
       }
+
+      let persisted = false;
+      if (serverJobId && options.computeExpiry) {
+        try {
+          const expiry = options.computeExpiry(result);
+          const row = await completeJob(serverJobId, result, expiry);
+          if (row) {
+            persisted = true;
+            options.onPersisted?.(row);
+          }
+        } catch (e) {
+          console.warn('[ai-jobs] persist failed', e);
+        }
+      }
+      // Never abandon a registered job: release it so the UI can recover.
+      if (serverJobId && !persisted) {
+        await releaseJob(serverJobId, 'Completed without a stored result').catch(() => {});
+      }
+      notifyAiReady({
+        jobId: localId,
+        assetType: meta.assetType,
+        symbol: meta.symbol,
+        displaySymbol: meta.displaySymbol,
+      }).catch(() => {});
       return result;
     } catch (e: any) {
       if (serverJobId) {

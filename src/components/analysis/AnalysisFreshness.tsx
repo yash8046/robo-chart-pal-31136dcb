@@ -10,6 +10,7 @@ import { Clock, AlertTriangle, RefreshCw, Info } from 'lucide-react';
 import {
   formatClockTime,
   formatCountdown,
+  formatLifetime,
   freshnessState,
   type FreshnessState,
 } from '@/lib/analysisExpiry';
