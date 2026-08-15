@@ -5,7 +5,6 @@ import metalSilverImg from '@/assets/metal-silver.jpg';
 import metalPalladiumImg from '@/assets/metal-palladium.jpg';
 import metalPlatinumImg from '@/assets/metal-platinum.jpg';
 import nestleAsset from '@/assets/logo-nestle.png.asset.json';
-import asianPaintsAsset from '@/assets/logo-asianpaints.png.asset.json';
 import { US_DOMAIN_MAP } from '@/data/usStockUniverse';
 
 /**
