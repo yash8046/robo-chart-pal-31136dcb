@@ -988,19 +988,19 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
-  // ---- Asian Paints (official brand logo) ----
+  // ---- Asian Paints ----
+  // Rendered as inline vector art: the previously used uploaded PNG asset URL
+  // is not resolvable in every runtime (dev preview / Capacitor WebView) and
+  // silently fell back to a blank white tile.
   if (kind === 'asianpaint') {
     return (
-      <div className="h-full w-full rounded-[14px] bg-white flex items-center justify-center overflow-hidden">
-        <img
-          src={asianPaintsAsset.url}
-          alt="Asian Paints"
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          className="h-[88%] w-[88%] object-contain"
-        />
-      </div>
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <rect x="0.5" y="0.5" width="63" height="63" rx="13.5" fill="none" stroke="#E5E7EB" />
+        <path d="M32 12c7.2 6.6 12 12.6 12 18.6C44 38.2 38.6 44 32 44s-12-5.8-12-13.4C20 24.6 24.8 18.6 32 12z" fill="#E4002B" />
+        <path d="M32 12c7.2 6.6 12 12.6 12 18.6C44 38.2 38.6 44 32 44V12z" fill="#B8001F" />
+        <text x="32" y="55" textAnchor="middle" fill="#1A1A1A" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="900" letterSpacing="-0.4">AP</text>
+      </svg>
     );
   }
 
