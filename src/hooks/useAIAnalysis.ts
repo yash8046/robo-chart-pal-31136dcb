@@ -103,6 +103,8 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
   const [analysis, setAnalysis] = useState<AIAnalysisResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [meta, setMeta] = useState<AnalysisMeta | null>(null);
+  const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
   const [, setStaleTick] = useState(0);
 
   // Re-attach to a running job (or hydrate cache) whenever pair/timeframe
@@ -110,30 +112,58 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
   // animation instead of resetting to the Generate button.
   const lang = getCurrentLang();
   const resumeKey = resumePair && resumeTimeframe ? `${resumePair}-${resumeTimeframe}-${lang}` : null;
+  const resumeAssetKey = resumePair && resumeTimeframe
+    ? buildAssetKey({ assetType: 'crypto', symbol: resumePair, timeframe: resumeTimeframe })
+    : null;
   useEffect(() => {
     if (!resumeKey) return;
+    let cancelled = false;
+
     const cached = readCache(resumeKey);
     if (cached) {
       setAnalysis(cached.result);
       setError(null);
       setLoading(false);
-      return;
+    } else {
+      const inflight = getAiJobPromise<AIAnalysisResult>(resumeKey);
+      if (inflight) {
+        setLoading(true);
+        setJobStatus('processing');
+        setError(null);
+        inflight
+          .then(res => { if (!cancelled && res) setAnalysis(res as AIAnalysisResult); })
+          .catch((e: any) => { if (!cancelled) setError(e?.message || 'AI analysis failed'); })
+          .finally(() => { if (!cancelled) { setLoading(false); setJobStatus(null); } });
+      } else {
+        // No cache, no inflight: reset so caller can offer a fresh Generate button.
+        setAnalysis(null);
+        setMeta(null);
+        setLoading(false);
+      }
     }
-    const inflight = getAiJobPromise<AIAnalysisResult>(resumeKey);
-    if (inflight) {
-      setLoading(true);
-      setError(null);
-      let cancelled = false;
-      inflight
-        .then(res => { if (!cancelled && res) setAnalysis(res as AIAnalysisResult); })
-        .catch((e: any) => { if (!cancelled) setError(e?.message || 'AI analysis failed'); })
-        .finally(() => { if (!cancelled) setLoading(false); });
-      return () => { cancelled = true; };
+
+    if (resumeAssetKey) {
+      fetchLatestJob(resumeAssetKey).then(job => {
+        if (cancelled || !job) return;
+        setJobStatus(job.status);
+        if (job.status === 'queued' || job.status === 'processing') {
+          if (!getAiJobPromise(resumeKey)) setLoading(true);
+          return;
+        }
+        if (job.status === 'completed' && job.result) {
+          setMeta(jobMeta(job));
+          if (!getAiJobPromise(resumeKey)) {
+            setAnalysis(job.result as AIAnalysisResult);
+            setLoading(false);
+          }
+        }
+        if (job.status === 'failed') setLoading(false);
+      });
     }
-    // No cache, no inflight: reset so caller can offer a fresh Generate button.
-    setAnalysis(null);
-    setLoading(false);
-  }, [resumeKey]);
+
+    return () => { cancelled = true; };
+  }, [resumeKey, resumeAssetKey]);
+
 
   // 30s tick so `isStale` recomputes on its own.
   useEffect(() => {
