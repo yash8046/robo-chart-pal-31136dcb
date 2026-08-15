@@ -559,7 +559,7 @@ function DesktopExploreTab() {
       <RecentlyViewedStocks />
       <RecommendedForYou />
       <ExploreStocks />
-      <div className="xl:hidden" data-tour="watchlist"><Watchlist /></div>
+      
     </div>
   );
 }
@@ -571,7 +571,6 @@ function ExploreTab() {
       <RecommendedForYou />
       <ExploreStocks />
       <TopPerformers />
-      <div data-tour="watchlist"><Watchlist /></div>
     </div>
   );
 }
