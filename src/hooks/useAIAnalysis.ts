@@ -6,6 +6,8 @@ import { getCurrentLang } from '@/i18n';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
 import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
+import { buildAssetKey, fetchLatestJob, jobMeta, type AnalysisMeta, type JobStatus } from '@/lib/aiAnalysisJobs';
+import { calculateAnalysisExpiry, freshnessState } from '@/lib/analysisExpiry';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
