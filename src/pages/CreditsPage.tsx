@@ -719,11 +719,7 @@ export default function CreditsPage() {
         ok: true,
       },
       {
-        label: l.detailedReports
-          ? l.insightDepth === 'advanced'
-            ? 'Advanced AI Reports'
-            : 'Detailed AI Reports'
-          : 'No Detailed AI Reports',
+        label: l.detailedReports ? 'Advance AI Analysis' : 'No Advance AI Analysis',
         ok: l.detailedReports,
       },
       {
