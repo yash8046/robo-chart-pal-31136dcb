@@ -183,7 +183,7 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
         return (
           <button
             key={c.symbol}
-            onClick={() => navigate(`/stock/${encodeURIComponent(c.symbol)}`)}
+            onClick={() => navigate(`/stock/${encodeURIComponent(c.displaySymbol)}`)}
             className={CARD_CLS}
           >
             {/* TOP: logo + ticker/name */}
