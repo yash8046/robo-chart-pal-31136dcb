@@ -9,6 +9,8 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
 import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
+import { buildAssetKey, fetchLatestJob, jobMeta, type AnalysisMeta, type JobStatus } from '@/lib/aiAnalysisJobs';
+import { calculateAnalysisExpiry, freshnessState } from '@/lib/analysisExpiry';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 export interface StockAIResult {
@@ -116,10 +118,13 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
   const [result, setResult] = useState<StockAIResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [meta, setMeta] = useState<AnalysisMeta | null>(null);
+  const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
   // Ticks every 30s so `isStale` recomputes without a manual refresh.
   const [, setStaleTick] = useState(0);
 
   const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
+  const assetKey = buildAssetKey({ assetType: 'stock', symbol, timeframe, marketRegion });
 
   // Hydrate from cache OR re-attach to an in-flight job whenever the key
   // changes. This is what makes "generate → go back → return" keep showing
@@ -128,39 +133,54 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
   useEffect(() => {
     const changed = cacheKey !== lastKey.current;
     lastKey.current = cacheKey;
+    let cancelled = false;
 
     const cached = readCache(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       setResult(cached.result);
       setError(null);
       setLoading(false);
-      return;
+    } else if (changed) {
+      setResult(null);
+      setMeta(null);
+      setError(null);
+      setLoading(false);
     }
 
     const inflight = getAiJobPromise<StockAIResult | void>(cacheKey);
     if (inflight) {
       setLoading(true);
+      setJobStatus('processing');
       setError(null);
       if (changed) setResult(null);
-      let cancelled = false;
       inflight
-        .then(res => {
-          if (cancelled) return;
-          if (res) setResult(res as StockAIResult);
-        })
-        .catch((e: any) => {
-          if (!cancelled) setError(e?.message || 'AI analysis failed');
-        })
-        .finally(() => { if (!cancelled) setLoading(false); });
-      return () => { cancelled = true; };
+        .then(res => { if (!cancelled && res) setResult(res as StockAIResult); })
+        .catch((e: any) => { if (!cancelled) setError(e?.message || 'AI analysis failed'); })
+        .finally(() => { if (!cancelled) { setLoading(false); setJobStatus(null); } });
     }
 
-    if (changed) {
-      setResult(null);
-      setError(null);
-      setLoading(false);
-    }
-  }, [cacheKey]);
+    // Server-persisted state: a completed analysis (possibly generated on
+    // another device / before a reload) or a job still processing.
+    fetchLatestJob(assetKey).then(job => {
+      if (cancelled || !job) return;
+      setJobStatus(job.status);
+      if (job.status === 'processing' || job.status === 'queued') {
+        if (!getAiJobPromise(cacheKey)) setLoading(true);
+        return;
+      }
+      if (job.status === 'completed' && job.result) {
+        setMeta(jobMeta(job));
+        if (!getAiJobPromise(cacheKey)) {
+          setResult(job.result as StockAIResult);
+          setLoading(false);
+        }
+      }
+      if (job.status === 'failed') setLoading(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [cacheKey, assetKey]);
+
 
   // 30s tick so `isStale` (below) flips without user action.
   useEffect(() => {
@@ -368,14 +388,32 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     };
 
     try {
+      setJobStatus('processing');
       const outcome = await runAiJob<StockAIResult | void>(
         cacheKey,
-        { assetType: 'stock', symbol, displaySymbol: displayStockSymbol(symbol) },
+        {
+          assetType: 'stock',
+          symbol,
+          displaySymbol: displayStockSymbol(symbol),
+          assetKey: buildAssetKey({ assetType: 'stock', symbol, timeframe, marketRegion }),
+          timeframe,
+        },
         runOnce,
+        {
+          computeExpiry: (res) => calculateAnalysisExpiry({
+            assetClass: 'stock',
+            marketRegion,
+            volatilityRegime: (res as StockAIResult)?.deterministic?.diagnostics?.volatilityRegime,
+            dataTimestamp: (res as StockAIResult)?.timestamp,
+          }),
+          onPersisted: (row) => { const m = jobMeta(row); if (m) setMeta(m); },
+        },
       );
       if (outcome) setResult(outcome);
+      setJobStatus('completed');
     } catch (e: any) {
       setError(e?.message || 'Failed to analyze stock data');
+      setJobStatus('failed');
     } finally {
       setLoading(false);
     }
@@ -386,5 +424,9 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
   const staleAfterMs = getSmartTTL('stock');
   const isStale = !!result && (Date.now() - result.timestamp) > staleAfterMs;
 
-  return { result, loading, error, refresh: analyze, isStale, staleAfterMs };
+  const freshness = meta ? freshnessState(meta.generatedAt, meta.expiresAt) : null;
+  const isExpired = freshness === 'expired';
+
+  return { result, loading, error, refresh: analyze, isStale, staleAfterMs, meta, jobStatus, freshness, isExpired };
 }
+

@@ -19,6 +19,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import FactorBreakdown from '@/components/analysis/FactorBreakdown';
+import AnalysisFreshness, { AnalysisInProgressBadge } from '@/components/analysis/AnalysisFreshness';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, subscribeToRate, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
@@ -423,7 +424,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
   const analysisTimeframe = timeframe || selectedTimeframe;
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
   const displaySymbol = displayStockSymbol(analysisSymbol);
-  const { result, loading, error, refresh, isStale } = useStockAIAnalysis(analysisSymbol, analysisTimeframe, effectiveRegion, yahooSymbol);
+  const { result, loading, error, refresh, isStale, meta, jobStatus } = useStockAIAnalysis(analysisSymbol, analysisTimeframe, effectiveRegion, yahooSymbol);
   const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
   const showMultiTimeframe = useFeatureEnabled('multi_timeframe_analysis');
 
@@ -506,15 +507,30 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
       </div>
 
       {tourLoading && !tourResult && <AnalysisSkeleton variant="insight" />}
+      {tourLoading && <AnalysisInProgressBadge symbol={displayStockSymbol(analysisSymbol)} />}
 
       {tourError && (
         <GlassCard className="p-3 flex items-center gap-2" glow="hsl(38 92% 50%)">
           <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />
-          <span className="text-[10px] text-warning">{tourError}</span>
+          <span className="text-[10px] text-warning">
+            {jobStatus === 'failed'
+              ? "AI Analysis couldn't be completed. Please try again."
+              : tourError}
+          </span>
         </GlassCard>
       )}
 
-      {tourResult && isStale && !tourLoading && (
+      {tourResult && meta && !tourLoading && (
+        <AnalysisFreshness
+          generatedAt={meta.generatedAt}
+          expiresAt={meta.expiresAt}
+          expirationReason={meta.expirationReason}
+          onRegenerate={() => gateWithAd(refresh)}
+          regenerating={tourLoading}
+        />
+      )}
+
+      {tourResult && !meta && isStale && !tourLoading && (
         <button
           onClick={() => gateWithAd(refresh)}
           className="flex items-center gap-2 px-3 py-2 rounded-xl text-left active:scale-[0.98] transition-transform"
