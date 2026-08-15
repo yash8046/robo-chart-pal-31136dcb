@@ -58,6 +58,95 @@ const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', PlanFeature[]>
   ],
 };
 
+/**
+ * Plan progression model for the pricing cards.
+ * Every claim below maps 1:1 to an entitlement that already exists in
+ * PLAN_LIMITS / COMPACT_FEATURES — no invented differentiators.
+ */
+type PlanDetail = {
+  tagline: string;
+  badge?: string;
+  credits: number;
+  creditDelta?: string;
+  core: { label: string; sub?: string }[];
+  upgradeTitle?: string;
+  upgrade?: string[];
+  missingTitle?: string;
+  missing?: { label: string; sub: string }[];
+  nextHint?: string;
+};
+
+const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
+  starter_plus: {
+    tagline: 'For casual users',
+    credits: 20,
+    core: [
+      { label: '20 Monthly Credits' },
+      { label: '5 Daily Credits', sub: 'Refreshed every day' },
+      { label: 'Basic AI Reports' },
+      { label: 'Trade History', sub: 'Full history, same as all plans' },
+      { label: '10 SIP Limit', sub: 'Up to 10 active SIPs' },
+    ],
+    missingTitle: "You're missing",
+    missing: [
+      { label: 'Advance AI Analysis', sub: 'Basic includes Basic AI Reports only' },
+      { label: 'Priority Analysis', sub: 'Analysis runs in the standard queue' },
+      { label: 'Unlimited SIPs', sub: 'Basic is limited to 10 SIPs' },
+      { label: 'Ad-Free', sub: 'Ads remain enabled on Basic' },
+      { label: '80 monthly credits vs Pro', sub: 'Pro gives 100 monthly credits' },
+    ],
+    nextHint: 'Upgrade to Pro →',
+  },
+  trader: {
+    tagline: 'For regular users',
+    badge: 'Best value',
+    credits: 100,
+    creditDelta: '+80 vs Basic',
+    core: [
+      { label: '5 Daily Credits', sub: 'Refreshed every day' },
+      { label: 'Advance AI Analysis', sub: 'Deeper analysis than Basic AI Reports' },
+      { label: 'Trade History' },
+      { label: 'Priority Analysis', sub: 'Priority access to analysis processing' },
+      { label: 'Unlimited SIPs', sub: 'No 10-SIP limit' },
+      { label: 'Ad-Free', sub: 'Use the app without advertisements' },
+    ],
+    upgradeTitle: 'Everything in Basic, plus',
+    upgrade: [
+      '80 additional monthly credits',
+      'Advance AI Analysis',
+      'Priority Analysis',
+      'Unlimited SIPs',
+      'Ad-Free experience',
+    ],
+    missingTitle: 'Compared with Elite',
+    missing: [
+      { label: '150 more monthly credits', sub: 'Elite totals 250 monthly credits' },
+      { label: 'Higher monthly AI usage', sub: 'Elite suits heavier AI usage' },
+    ],
+    nextHint: 'Upgrade to Elite →',
+  },
+  pro: {
+    tagline: 'For power users',
+    badge: 'Premium',
+    credits: 250,
+    creditDelta: '+150 vs Pro',
+    core: [
+      { label: '5 Daily Credits', sub: 'Refreshed every day' },
+      { label: 'Advance AI Analysis' },
+      { label: 'Trade History' },
+      { label: 'Priority Analysis' },
+      { label: 'Unlimited SIPs' },
+      { label: 'Ad-Free' },
+    ],
+    upgradeTitle: 'Everything in Pro, plus',
+    upgrade: [
+      '150 additional monthly credits',
+      '250 monthly credits in total',
+      '2.5× the monthly credits of Pro',
+    ],
+  },
+};
+
 type PlanCard = {
   id: PlanType;
   name: string;
