@@ -1404,6 +1404,9 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
     'shop','sq','abnb','dash','rblx','zm','ddog','roku','snap','pins','lyft','net','crwd','mdb',
     // Tata group wordmarks
     'tatasteel','tatainvest',
+    // Brands whose favicon/storage logos resolve to blank white tiles
+    'asianpaint',
+
     // Precious metals — always use the bundled premium artwork, never storage favicons
     'gold','silver','palladium','platinum',
   ]);
