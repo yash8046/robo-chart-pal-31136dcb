@@ -312,14 +312,31 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
     };
 
     try {
+      setJobStatus('processing');
       const result = await runAiJob<AIAnalysisResult>(
         cacheKey,
-        { assetType: 'crypto', symbol: pair, displaySymbol: pair.replace(/USDT$/, '') },
+        {
+          assetType: 'crypto',
+          symbol: pair,
+          displaySymbol: pair.replace(/USDT$/, ''),
+          assetKey: buildAssetKey({ assetType: 'crypto', symbol: pair, timeframe }),
+          timeframe,
+        },
         runOnce,
+        {
+          computeExpiry: (res) => calculateAnalysisExpiry({
+            assetClass: 'crypto',
+            volatilityRegime: res?.deterministic?.diagnostics?.volatilityRegime,
+            dataTimestamp: res?.timestamp,
+          }),
+          onPersisted: (row) => { const m = jobMeta(row); if (m) setMeta(m); },
+        },
       );
       setAnalysis(result);
+      setJobStatus('completed');
     } catch (e: any) {
       setError(e?.message || 'AI analysis failed');
+      setJobStatus('failed');
     } finally {
       setLoading(false);
     }
@@ -327,6 +344,12 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
 
   const staleAfterMs = CACHE_TTL;
   const isStale = !!analysis && (Date.now() - analysis.timestamp) > staleAfterMs;
+  const freshness = meta ? freshnessState(meta.generatedAt, meta.expiresAt) : null;
+  const isExpired = freshness === 'expired';
+
+  return { analysis, loading, error, analyze, isStale, staleAfterMs, meta, jobStatus, freshness, isExpired };
+}
+
 
   return { analysis, loading, error, analyze, isStale, staleAfterMs };
 }
