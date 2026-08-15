@@ -6,18 +6,19 @@
  *      away, presses Back, or backgrounds the app (Capacitor WebView survives).
  *   2. Concurrent callers for the same key share the same in-flight promise —
  *      no duplicate AI calls, no wasted credits.
- *   3. When a job completes, the result is written to the shared cache and,
- *      if the user isn't looking at the corresponding AI Insights tab, a
- *      local notification fires.
- *
- * NOTE: on true app-kill (process torn down mid-flight) the runner cannot
- * survive — that would require a server-side job queue. The runner covers
- * every in-session and background-app case, which is what causes the vast
- * majority of "AI analysis was lost" reports.
+ *   3. The job lifecycle is persisted server-side in `public.ai_analysis_jobs`
+ *      (queued/processing → completed/failed) together with the analysis
+ *      result and its dynamically-calculated expiry, so returning to the asset
+ *      later loads the analysis instantly without re-generating it.
+ *   4. When a job completes, the server creates an in-app notification
+ *      ("AI Analysis Ready") and — on native — a local device notification is
+ *      fired if the user isn't already looking at that AI tab.
  */
 import { AssetType, notifyAiReady } from './localAiNotifications';
+import { completeJob, failJob, startJob, type AiAnalysisJobRow } from './aiAnalysisJobs';
+import type { ExpiryResult } from './analysisExpiry';
 
-type Job<T> = { promise: Promise<T>; startedAt: number };
+type Job<T> = { promise: Promise<T>; startedAt: number; jobId: string | null };
 
 const inflight = new Map<string, Job<any>>();
 
@@ -31,6 +32,16 @@ export interface AiJobMeta {
   assetType: AssetType;
   symbol: string;
   displaySymbol?: string;
+  /** Stable server-side key (see buildAssetKey). Enables persistence. */
+  assetKey?: string;
+  timeframe?: string;
+}
+
+export interface AiJobOptions<T> {
+  /** Computes the dynamic expiry for the produced analysis. */
+  computeExpiry?: (result: T) => ExpiryResult;
+  /** Called with the persisted job row once the result is stored. */
+  onPersisted?: (row: AiAnalysisJobRow) => void;
 }
 
 /**
@@ -42,25 +53,58 @@ export function runAiJob<T>(
   key: string,
   meta: AiJobMeta,
   task: () => Promise<T>,
+  options: AiJobOptions<T> = {},
 ): Promise<T> {
   const existing = inflight.get(key);
   if (existing) return existing.promise;
 
-  const jobId = nextJobId();
+  const localId = nextJobId();
   const promise = (async () => {
+    // Register the job server-side first so other devices/sessions and a page
+    // reload can see "Analysis in progress" instead of starting a duplicate.
+    let serverJobId: string | null = null;
+    if (meta.assetKey) {
+      const row = await startJob({
+        assetKey: meta.assetKey,
+        assetType: meta.assetType,
+        symbol: meta.symbol,
+        displaySymbol: meta.displaySymbol,
+        timeframe: meta.timeframe,
+      });
+      if (row) {
+        serverJobId = row.id;
+        const rec = inflight.get(key);
+        if (rec) rec.jobId = row.id;
+      }
+    }
+
     try {
       const result = await task();
       // If the task returned literal true it means "served from cache" — do
-      // not fire a notification; the user hasn't waited for anything.
+      // not persist or notify; the user hasn't waited for anything.
       if ((result as any) !== true) {
+        if (serverJobId && options.computeExpiry) {
+          try {
+            const expiry = options.computeExpiry(result);
+            const row = await completeJob(serverJobId, result, expiry);
+            if (row) options.onPersisted?.(row);
+          } catch (e) {
+            console.warn('[ai-jobs] persist failed', e);
+          }
+        }
         notifyAiReady({
-          jobId,
+          jobId: localId,
           assetType: meta.assetType,
           symbol: meta.symbol,
           displaySymbol: meta.displaySymbol,
         }).catch(() => {});
       }
       return result;
+    } catch (e: any) {
+      if (serverJobId) {
+        await failJob(serverJobId, e?.message || 'AI analysis failed').catch(() => {});
+      }
+      throw e;
     } finally {
       // Small delay before releasing so a re-mount within the same tick
       // still deduplicates.
@@ -70,7 +114,7 @@ export function runAiJob<T>(
     }
   })();
 
-  inflight.set(key, { promise, startedAt: Date.now() });
+  inflight.set(key, { promise, startedAt: Date.now(), jobId: null });
   return promise;
 }
 
