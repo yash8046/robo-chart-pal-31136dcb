@@ -388,14 +388,32 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     };
 
     try {
+      setJobStatus('processing');
       const outcome = await runAiJob<StockAIResult | void>(
         cacheKey,
-        { assetType: 'stock', symbol, displaySymbol: displayStockSymbol(symbol) },
+        {
+          assetType: 'stock',
+          symbol,
+          displaySymbol: displayStockSymbol(symbol),
+          assetKey: buildAssetKey({ assetType: 'stock', symbol, timeframe, marketRegion }),
+          timeframe,
+        },
         runOnce,
+        {
+          computeExpiry: (res) => calculateAnalysisExpiry({
+            assetClass: 'stock',
+            marketRegion,
+            volatilityRegime: (res as StockAIResult)?.deterministic?.diagnostics?.volatilityRegime,
+            dataTimestamp: (res as StockAIResult)?.timestamp,
+          }),
+          onPersisted: (row) => { const m = jobMeta(row); if (m) setMeta(m); },
+        },
       );
       if (outcome) setResult(outcome);
+      setJobStatus('completed');
     } catch (e: any) {
       setError(e?.message || 'Failed to analyze stock data');
+      setJobStatus('failed');
     } finally {
       setLoading(false);
     }
@@ -406,5 +424,9 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
   const staleAfterMs = getSmartTTL('stock');
   const isStale = !!result && (Date.now() - result.timestamp) > staleAfterMs;
 
-  return { result, loading, error, refresh: analyze, isStale, staleAfterMs };
+  const freshness = meta ? freshnessState(meta.generatedAt, meta.expiresAt) : null;
+  const isExpired = freshness === 'expired';
+
+  return { result, loading, error, refresh: analyze, isStale, staleAfterMs, meta, jobStatus, freshness, isExpired };
 }
+
