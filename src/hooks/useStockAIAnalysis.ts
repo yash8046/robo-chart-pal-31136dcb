@@ -9,6 +9,8 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
 import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
+import { buildAssetKey, fetchLatestJob, jobMeta, type AnalysisMeta, type JobStatus } from '@/lib/aiAnalysisJobs';
+import { calculateAnalysisExpiry, freshnessState } from '@/lib/analysisExpiry';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 export interface StockAIResult {
