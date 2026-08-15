@@ -15,6 +15,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import ConfidenceGauge from '@/components/ConfidenceGauge';
 import CryptoMultiTimeframeAnalysis from '@/components/CryptoMultiTimeframeAnalysis';
 import FactorBreakdown from '@/components/analysis/FactorBreakdown';
+import AnalysisFreshness, { AnalysisInProgressBadge } from '@/components/analysis/AnalysisFreshness';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
@@ -377,7 +378,7 @@ export default function CryptoAISignals() {
   const { selectedPair, selectedInterval } = useCryptoStore();
 
   const { candles } = useCryptoData(selectedPair, selectedInterval);
-  const { analysis, loading, error, analyze, isStale } = useAIAnalysis(selectedPair, selectedInterval);
+  const { analysis, loading, error, analyze, isStale, meta, jobStatus } = useAIAnalysis(selectedPair, selectedInterval);
   // timeAgo formatter (lightweight inline to avoid new import cycles).
   const staleAgo = analysis ? Math.floor((Date.now() - analysis.timestamp) / 60000) : 0;
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
