@@ -434,6 +434,7 @@ export default function CreditsPage() {
         icon: meta.icon,
         tone: meta.tone,
         features: COMPACT_FEATURES[meta.featuresKey],
+        detailKey: meta.featuresKey,
         ctaLabel: bestOffer?.hasFreeTrial ? 'Start Free Trial' : meta.ctaLabel,
         offerBadge: bestOffer?.badge ?? null,
         offerToken: bestOffer?.offer.offerToken,
