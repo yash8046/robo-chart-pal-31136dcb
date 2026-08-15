@@ -156,6 +156,7 @@ type PlanCard = {
   icon: typeof Zap;
   tone: 'starter' | 'trader' | 'pro';
   features: PlanFeature[];
+  detailKey: 'starter_plus' | 'trader' | 'pro';
   ctaLabel: string;
   offerBadge?: string | null;
   offerToken?: string;
