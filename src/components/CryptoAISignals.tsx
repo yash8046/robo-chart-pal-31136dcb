@@ -458,15 +458,30 @@ export default function CryptoAISignals() {
       </div>
 
       {loading && !result && <AnalysisSkeleton variant="insight" />}
+      {loading && <AnalysisInProgressBadge symbol={selectedPair.replace(/USDT$/, '')} />}
 
       {error && (
         <GlassCard className="p-3 flex items-center gap-2" glow="hsl(38 92% 50%)">
           <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />
-          <span className="text-[10px] text-warning">{error}</span>
+          <span className="text-[10px] text-warning">
+            {jobStatus === 'failed'
+              ? "AI Analysis couldn't be completed. Please try again."
+              : error}
+          </span>
         </GlassCard>
       )}
 
-      {result && isStale && !loading && (
+      {result && meta && !loading && (
+        <AnalysisFreshness
+          generatedAt={meta.generatedAt}
+          expiresAt={meta.expiresAt}
+          expirationReason={meta.expirationReason}
+          onRegenerate={handlePredict}
+          regenerating={loading}
+        />
+      )}
+
+      {result && !meta && isStale && !loading && (
         <button
           onClick={handlePredict}
           className="flex items-center gap-2 px-3 py-2 rounded-xl text-left active:scale-[0.98] transition-transform"
@@ -483,6 +498,7 @@ export default function CryptoAISignals() {
           <RefreshCw className="w-3.5 h-3.5 text-warning flex-shrink-0" />
         </button>
       )}
+
 
       {result && ensemble && (
         <div className="space-y-3 animate-in fade-in duration-500">
