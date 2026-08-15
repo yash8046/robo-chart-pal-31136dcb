@@ -4428,7 +4428,9 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
-      is_plausible_phone: { Args: { _phone: string }; Returns: boolean }
+      is_plausible_phone:
+        | { Args: { _phone: string }; Returns: boolean }
+        | { Args: { _country: string; _phone: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       log_user_ip: {
         Args: {
