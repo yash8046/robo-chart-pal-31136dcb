@@ -66,7 +66,7 @@ type PlanCard = {
   period: string;
   icon: typeof Zap;
   tone: 'starter' | 'trader' | 'pro';
-  features: string[];
+  features: PlanFeature[];
   ctaLabel: string;
   offerBadge?: string | null;
   offerToken?: string;
@@ -1104,22 +1104,30 @@ export default function CreditsPage() {
 
                         {/* Features */}
                         <ul className="flex flex-1 flex-col gap-1.5 sm:gap-3">
-                          {p.features.map((feature) => (
-                            <li key={feature} className="flex items-start gap-1.5 sm:gap-2.5">
+                          {p.features.map((feature) => {
+                            const excluded = feature.ok === false;
+                            return (
+                            <li key={feature.label} className="flex items-start gap-1.5 sm:gap-2.5">
                               <span
                                 className="mt-[3px] grid h-3 w-3 shrink-0 place-items-center rounded-full sm:h-4 sm:w-4"
                                 style={{
-                                  background: isPopular ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--gain) / 0.15)',
+                                  background: excluded
+                                    ? 'hsl(var(--muted-foreground) / 0.15)'
+                                    : isPopular ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--gain) / 0.15)',
                                 }}
                               >
-                                <Check
-                                  className={cn('h-2 w-2 sm:h-2.5 sm:w-2.5', isPopular ? 'text-primary' : 'text-gain')}
-                                  strokeWidth={3.5}
-                                />
+                                {excluded ? (
+                                  <X className="h-2 w-2 text-muted-foreground sm:h-2.5 sm:w-2.5" strokeWidth={3.5} />
+                                ) : (
+                                  <Check
+                                    className={cn('h-2 w-2 sm:h-2.5 sm:w-2.5', isPopular ? 'text-primary' : 'text-gain')}
+                                    strokeWidth={3.5}
+                                  />
+                                )}
                               </span>
-                              <span className="min-w-0 text-[11.5px] font-medium leading-[1.25] text-foreground/85 sm:text-[13px]">{feature}</span>
+                              <span className={cn('min-w-0 text-[11.5px] font-medium leading-[1.25] sm:text-[13px]', excluded ? 'text-muted-foreground/70 line-through' : 'text-foreground/85')}>{feature.label}</span>
                             </li>
-                          ))}
+                          );})}
                         </ul>
 
                         {/* CTA — auto-grows vertically so "Start Free Trial" (or any longer label
