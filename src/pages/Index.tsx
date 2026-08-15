@@ -50,9 +50,9 @@ interface MasterStock {
 // Module-scoped cache so the master list (751 stocks) is fetched only once per session.
 let masterStocksCache: MasterStock[] | null = null;
 
-// Watchlist is rendered inside the Explore tab, so it no longer needs its own tab.
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
+  { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
 
@@ -313,6 +313,7 @@ const Index = () => {
             {/* Left: active tab content */}
             <div className="flex-1 min-w-0 overflow-y-auto scrollbar-thin pr-2">
               {activeTab === 'explore' && <DesktopExploreTab />}
+              {activeTab === 'watchlist' && <div data-tour="watchlist"><Watchlist /></div>}
               {activeTab === 'holdings' && (
                 <div className="space-y-6">
                   <PortfolioSummary />
@@ -511,6 +512,11 @@ const Index = () => {
       <div data-scroll-container className="flex-1 min-h-0 overflow-y-auto">
         <div className="px-4 pt-4 pb-36 space-y-5">
           {activeTab === 'explore' && <ExploreTab />}
+
+          {activeTab === 'watchlist' && (
+            <div data-tour="watchlist"><Watchlist /></div>
+          )}
+
           
           {activeTab === 'holdings' && (
             <div className="space-y-5">
