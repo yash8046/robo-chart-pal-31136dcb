@@ -57,6 +57,8 @@ export async function startJob(input: {
   symbol: string;
   displaySymbol?: string;
   timeframe?: string;
+  /** Force a brand-new job row even if a still-valid analysis exists. */
+  force?: boolean;
 }): Promise<AiAnalysisJobRow | null> {
   const { data, error } = await db.rpc('ai_analysis_start_job', {
     _asset_key: input.assetKey,
@@ -64,6 +66,7 @@ export async function startJob(input: {
     _symbol: input.symbol,
     _display_symbol: input.displaySymbol ?? null,
     _timeframe: input.timeframe ?? null,
+    _force: input.force ?? false,
   });
   if (error) {
     console.warn('[ai-jobs] startJob failed', error.message);
