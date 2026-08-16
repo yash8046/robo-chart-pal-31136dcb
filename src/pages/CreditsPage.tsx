@@ -1168,6 +1168,56 @@ export default function CreditsPage() {
                         ))}
                       </ul>
 
+                      {/* Upgrade highlights (Pro / Elite) */}
+                      {d.upgrade && d.upgrade.length > 0 && (
+                        <div
+                          className="mt-3.5 rounded-xl px-3 py-2.5"
+                          style={{ background: 'hsl(var(--muted) / 0.28)', border: '1px solid hsl(var(--border) / 0.45)' }}
+                        >
+                          <p className="text-[9.5px] font-black uppercase tracking-[0.12em] text-muted-foreground">
+                            {d.upgradeTitle}
+                          </p>
+                          <ul className="mt-2 flex flex-col gap-1.5">
+                            {d.upgrade.map((u) => (
+                              <li key={u} className="flex items-center gap-2">
+                                {isElite ? (
+                                  <Crown className="h-3 w-3 shrink-0 text-foreground/60" />
+                                ) : (
+                                  <Star className="h-3 w-3 shrink-0 text-foreground/60" />
+                                )}
+                                <span className="min-w-0 text-[12px] font-medium leading-[1.3] text-foreground/85">{u}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {/* Missing / compared-with card */}
+                      {d.missing && d.missing.length > 0 && (
+                        <div
+                          className="mt-3 rounded-xl px-3 py-2.5"
+                          style={{ background: 'hsl(var(--muted) / 0.18)', border: '1px dashed hsl(var(--border) / 0.55)' }}
+                        >
+                          <p className="text-[9.5px] font-black uppercase tracking-[0.12em] text-muted-foreground">
+                            {d.missingTitle}
+                          </p>
+                          <ul className="mt-2 flex flex-col gap-2">
+                            {d.missing.map((m) => (
+                              <li key={m.label} className="flex items-start gap-2">
+                                <X className="mt-[2px] h-3 w-3 shrink-0 text-muted-foreground" strokeWidth={3} />
+                                <span className="min-w-0">
+                                  <span className="block text-[12px] font-semibold leading-[1.3] text-foreground/80">{m.label}</span>
+                                  <span className="block text-[10.5px] font-medium leading-[1.3] text-muted-foreground">{m.sub}</span>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                          {d.nextHint && (
+                            <p className="mt-2.5 text-[11px] font-bold text-foreground/70">{d.nextHint}</p>
+                          )}
+                        </div>
+                      )}
+
                       <div className="flex-1" />
 
                       {/* CTA */}
