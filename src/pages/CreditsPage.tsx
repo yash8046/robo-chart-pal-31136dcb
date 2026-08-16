@@ -975,42 +975,103 @@ export default function CreditsPage() {
             <GlassSection className="p-0 shadow-2xl">
               <div className="relative overflow-hidden p-5" style={{ background: 'linear-gradient(145deg, hsl(var(--card) / 0.74), hsl(var(--primary) / 0.14), hsl(var(--gain) / 0.10), hsl(190 90% 72% / 0.08))' }}>
                 <div className="pointer-events-none absolute -right-10 -top-14 h-32 w-32 rounded-full blur-3xl" style={{ background: 'hsl(var(--primary) / 0.24)' }} />
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="flex items-center gap-2 text-xl font-black tracking-normal text-foreground">
-                      <span className="grid h-10 w-10 place-items-center rounded-2xl" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--gain) / 0.16))', boxShadow: '0 0 24px hsl(var(--primary) / 0.16)' }}>
-                        <Gift className="h-4 w-4 text-gain" />
-                      </span>
-                      Daily Rewards
-                    </h2>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {displayStreak > 0 && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--warning) / 0.24)' }}>
-                          <Flame className="h-3.5 w-3.5 text-warning" /> {displayStreak} Day Streak
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
-                        <Gift className="h-3.5 w-3.5 text-primary" /> Next Reward: +{DAILY_REWARD_AMOUNTS[streakDay]}
-                      </span>
-                    </div>
+
+                {/* Title + subtitle */}
+                <div className="relative z-10 text-center">
+                  <h2 className="text-xl font-black tracking-tight text-foreground">Daily Rewards</h2>
+                  <p className="mt-1 text-[12px] font-medium text-muted-foreground">
+                    Day {streakDay + 1} of 7 · {canClaimDaily ? "Claim today's credits" : `Next reward in ${countdown}`}
+                  </p>
+                </div>
+
+                {/* Minimal milestone bridge */}
+                <div className="relative z-10 mt-6 px-1">
+                  <div className="flex items-center justify-between">
+                    {DAILY_REWARD_AMOUNTS.map((reward, i) => {
+                      const isToday = i === streakDay;
+                      const isClaimed = i < streakDay || claimedDay === i || (isToday && !canClaimDaily);
+                      const isLocked = i > streakDay;
+                      return (
+                        <div key={i} className="flex flex-1 items-center last:flex-initial">
+                          <div className="relative flex flex-col items-center">
+                            <div
+                              className={cn(
+                                'grid place-items-center rounded-full border text-[10px] font-bold transition-all duration-300',
+                                isToday
+                                  ? 'h-10 w-10 -translate-y-2 text-primary-foreground'
+                                  : 'h-6 w-6',
+                                isClaimed && !isToday && 'text-gain',
+                                isLocked && 'text-muted-foreground/60'
+                              )}
+                              style={{
+                                background: isToday
+                                  ? 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))'
+                                  : isClaimed
+                                    ? 'hsl(var(--gain) / 0.12)'
+                                    : 'hsl(var(--background) / 0.35)',
+                                borderColor: isToday
+                                  ? 'hsl(190 84% 62% / 0.85)'
+                                  : isClaimed
+                                    ? 'hsl(var(--gain) / 0.35)'
+                                    : 'hsl(var(--border) / 0.4)',
+                                boxShadow: isToday ? '0 8px 22px hsl(var(--primary) / 0.38)' : undefined,
+                              }}
+                            >
+                              {isClaimed && !isToday ? <Check className="h-3 w-3" /> : i + 1}
+                            </div>
+                            <span
+                              className={cn(
+                                'mt-1.5 text-[9px] font-semibold tabular-nums transition-colors',
+                                isToday ? '-translate-y-1 text-primary' : isClaimed ? 'text-gain/70' : 'text-muted-foreground/50'
+                              )}
+                            >
+                              {reward}
+                            </span>
+                          </div>
+                          {i < 6 && (
+                            <div
+                              className="mx-1 h-px flex-1 self-start rounded-full"
+                              style={{
+                                marginTop: '12px',
+                                background: i < streakDay ? 'hsl(var(--gain) / 0.45)' : 'hsl(var(--border) / 0.4)',
+                              }}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                  <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
                 </div>
 
-                <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaimDaily} claiming={claiming} />
-
-                <div className="mt-4">
-                  <WeeklyProgressTimeline currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} />
+                {/* Current-day reward + claim button */}
+                <div className="relative z-10 mt-6 text-center">
+                  <div className="mb-3 text-[13px] font-bold text-foreground">
+                    {canClaimDaily ? (
+                      <span className="inline-flex items-center gap-1.5 text-primary">
+                        <Zap className="h-4 w-4" />
+                        +{DAILY_REWARD_AMOUNTS[streakDay]} credits today
+                      </span>
+                    ) : claimedDay === streakDay ? (
+                      <span className="inline-flex items-center gap-1.5 text-gain">
+                        <Check className="h-4 w-4" />
+                        Claimed +{DAILY_REWARD_AMOUNTS[streakDay]} credits
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Timer className="h-4 w-4" />
+                        Come back tomorrow for +{DAILY_REWARD_AMOUNTS[streakDay]} credits
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    onClick={handleClaimDaily}
+                    disabled={!canClaimDaily || claiming}
+                    className="reward-claim-button flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
+                  >
+                    {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : canClaimDaily ? <Zap className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+                    {claiming ? 'Claiming…' : canClaimDaily ? `Claim +${DAILY_REWARD_AMOUNTS[streakDay]} Credits` : claimedDay === streakDay ? 'Claimed!' : `Next reward in ${countdown}`}
+                  </button>
                 </div>
-
-                <button
-                  onClick={handleClaimDaily}
-                  disabled={!canClaimDaily || claiming}
-                  className="reward-claim-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
-                >
-                  {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : canClaimDaily ? <Gift className="h-4 w-4" /> : <CalendarCheck className="h-4 w-4" />}
-                  {claiming ? 'Claiming…' : canClaimDaily ? 'Claim Reward' : `Next reward in ${countdown}`}
-                </button>
               </div>
             </GlassSection>
 
