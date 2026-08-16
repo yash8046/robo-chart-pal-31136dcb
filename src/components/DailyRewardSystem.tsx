@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Coins, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from 'lucide-react';
+import { Check, Coins, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from "lucide-react";
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
