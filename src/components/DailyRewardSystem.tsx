@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarCheck, Check, Coins, Flame, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from 'lucide-react';
+import { Check, Coins, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from "lucide-react";
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -351,11 +351,11 @@ export function DailyRewardPopup() {
       <div className="relative flex min-h-full items-center justify-center px-4 py-6" style={{ zIndex: 2, pointerEvents: 'none' }}>
         {spark && <div className="pointer-events-none absolute inset-0 reward-confetti" />}
         <section
-          className="reward-popup relative w-full max-w-[430px] overflow-hidden rounded-[28px] border p-5 text-foreground"
+          className="reward-popup relative w-full max-w-[400px] overflow-hidden rounded-[26px] border px-6 pb-6 pt-7 text-foreground backdrop-blur-xl"
           style={{
-            background: 'linear-gradient(160deg, hsl(var(--gain) / 0.22), hsl(var(--primary) / 0.18) 38%, hsl(190 90% 72% / 0.24) 72%, hsl(var(--card) / 0.94)), hsl(var(--card))',
-            borderColor: 'hsl(var(--primary) / 0.28)',
-            boxShadow: '0 22px 56px hsl(var(--foreground) / 0.16), inset 0 1px 0 hsl(var(--background) / 0.55)',
+            background: 'linear-gradient(165deg, hsl(190 84% 62% / 0.10), hsl(var(--card) / 0.96)), hsl(var(--card))',
+            borderColor: 'hsl(var(--primary) / 0.18)',
+            boxShadow: '0 24px 60px hsl(var(--foreground) / 0.14)',
             pointerEvents: 'auto',
           }}
           onClick={(event) => event.stopPropagation()}
@@ -372,53 +372,81 @@ export function DailyRewardPopup() {
             </button>
           )}
 
-          <div className="pointer-events-none absolute -right-20 -top-16 h-48 w-48 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.42)' }} />
-          <div className="pointer-events-none absolute -bottom-20 left-0 h-48 w-48 rounded-full blur-3xl" style={{ background: 'hsl(var(--gain) / 0.30)' }} />
+          <div className="pointer-events-none absolute -right-24 -top-24 h-48 w-48 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.20)' }} />
 
-          <div className="relative z-10 text-center">
-            <div
-              className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[22px]"
-              style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))', boxShadow: '0 0 34px hsl(var(--primary) / 0.35)' }}
-            >
-              <Gift className="h-8 w-8 text-primary-foreground" />
+          <div className="relative z-10 pt-1 text-center">
+            <h2 className="text-[22px] font-bold leading-none tracking-tight text-foreground">Daily Rewards</h2>
+            <p className="mt-2 text-[12px] font-medium text-muted-foreground">
+              Day {currentDayIndex + 1} of 7 · {displayStreak} day streak
+            </p>
+          </div>
+
+          {/* Minimal milestone bridge — the current day hovers above the line. */}
+          <div className="relative z-10 mt-7 px-1 pb-1 pt-6">
+            <div className="flex items-end justify-between">
+              {DAILY_REWARD_AMOUNTS.map((reward, i) => {
+                const isToday = i === currentDayIndex;
+                const isCurrent = isToday && canClaimDaily && claimedDay !== i;
+                const isDone = i < currentDayIndex || claimedDay === i || (isToday && !canClaimDaily);
+                return (
+                  <div key={i} className="flex flex-1 items-center last:flex-initial">
+                    <div className="relative flex flex-col items-center">
+                      <div
+                        className={cn(
+                          'grid place-items-center rounded-full border text-[10px] font-semibold transition-all duration-300',
+                          isCurrent
+                            ? 'h-9 w-9 -translate-y-2 text-primary-foreground'
+                            : 'h-6 w-6',
+                          isDone && !isCurrent && 'text-gain',
+                          !isDone && !isCurrent && 'text-muted-foreground/70',
+                        )}
+                        style={{
+                          background: isCurrent
+                            ? 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))'
+                            : isDone
+                              ? 'hsl(var(--gain) / 0.12)'
+                              : 'hsl(var(--background) / 0.35)',
+                          borderColor: isCurrent
+                            ? 'hsl(190 84% 62% / 0.85)'
+                            : isDone
+                              ? 'hsl(var(--gain) / 0.35)'
+                              : 'hsl(var(--border) / 0.4)',
+                          boxShadow: isCurrent ? '0 8px 22px hsl(var(--primary) / 0.38)' : undefined,
+                        }}
+                      >
+                        {isDone && !isCurrent ? <Check className="h-3 w-3" /> : i + 1}
+                      </div>
+                      <span
+                        className={cn(
+                          'mt-1.5 text-[9px] font-semibold tabular-nums transition-colors',
+                          isCurrent ? '-translate-y-1 text-primary' : isDone ? 'text-gain/70' : 'text-muted-foreground/50',
+                        )}
+                      >
+                        {reward}
+                      </span>
+                    </div>
+                    {i < 6 && (
+                      <div
+                        className="mx-1 h-px flex-1 self-start rounded-full"
+                        style={{
+                          marginTop: '12px',
+                          background: i < currentDayIndex ? 'hsl(var(--gain) / 0.45)' : 'hsl(var(--border) / 0.4)',
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            <h2 className="text-[28px] font-black leading-none tracking-tight text-foreground">Daily Rewards</h2>
-            <p className="mt-1.5 text-[12px] font-semibold text-muted-foreground">Build your streak. Unlock bigger drops.</p>
-
-            <div className="mx-auto mt-3.5 flex flex-wrap items-center justify-center gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-black text-foreground"
-                style={{
-                  background: 'linear-gradient(135deg, hsl(var(--warning) / 0.18), hsl(var(--card) / 0.72))',
-                  borderColor: 'hsl(var(--warning) / 0.35)',
-                  boxShadow: '0 0 22px hsl(var(--warning) / 0.18)',
-                }}
-              >
-                <Flame className="h-4 w-4 text-warning" />
-                {displayStreak} Day Streak
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
-                <Gift className="h-4 w-4 text-primary" />
-                Next +{DAILY_REWARD_AMOUNTS[currentDayIndex]}
-              </span>
-            </div>
           </div>
 
-          <div className="relative z-10 mt-5">
-            <RewardStreakCards currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaim} claiming={claiming} />
-          </div>
-
-          <div className="relative z-10 mt-5">
-            <WeeklyProgressTimeline currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} />
-          </div>
-
-          <div className="relative z-10 mt-5">
+          <div className="relative z-10 mt-6">
             <button
               type="button"
               onClick={handleClaim}
               disabled={!canClaimDaily || claiming || claimedDay === currentDayIndex}
               className={cn(
-                'reward-claim-button relative flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-[18px] px-5 text-base font-black text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-90',
+                'reward-claim-button relative flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-[18px] px-5 text-base font-bold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-90',
                 claimedDay === currentDayIndex && 'morphed',
               )}
             >
@@ -460,6 +488,7 @@ export function DailyRewardPopup() {
                     : 'Next reward tomorrow'}
             </button>
           </div>
+
 
           {IS_NATIVE_APP && (
             <button
