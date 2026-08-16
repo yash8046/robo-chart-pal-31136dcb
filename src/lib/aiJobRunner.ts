@@ -70,6 +70,10 @@ export function runAiJob<T>(
         symbol: meta.symbol,
         displaySymbol: meta.displaySymbol,
         timeframe: meta.timeframe,
+        // The caller already decided to generate (and pay for) a fresh
+        // analysis, so never reuse a still-valid completed row — otherwise
+        // the freshness strip would keep the previous run's countdown.
+        force: true,
       });
       if (row) {
         serverJobId = row.id;
