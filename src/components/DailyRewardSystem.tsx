@@ -351,11 +351,11 @@ export function DailyRewardPopup() {
       <div className="relative flex min-h-full items-center justify-center px-4 py-6" style={{ zIndex: 2, pointerEvents: 'none' }}>
         {spark && <div className="pointer-events-none absolute inset-0 reward-confetti" />}
         <section
-          className="reward-popup relative w-full max-w-[430px] overflow-hidden rounded-[28px] border p-5 text-foreground"
+          className="reward-popup relative w-full max-w-[400px] overflow-hidden rounded-[26px] border px-6 pb-6 pt-7 text-foreground backdrop-blur-xl"
           style={{
-            background: 'linear-gradient(160deg, hsl(var(--gain) / 0.22), hsl(var(--primary) / 0.18) 38%, hsl(190 90% 72% / 0.24) 72%, hsl(var(--card) / 0.94)), hsl(var(--card))',
-            borderColor: 'hsl(var(--primary) / 0.28)',
-            boxShadow: '0 22px 56px hsl(var(--foreground) / 0.16), inset 0 1px 0 hsl(var(--background) / 0.55)',
+            background: 'linear-gradient(165deg, hsl(190 84% 62% / 0.10), hsl(var(--card) / 0.96)), hsl(var(--card))',
+            borderColor: 'hsl(var(--primary) / 0.18)',
+            boxShadow: '0 24px 60px hsl(var(--foreground) / 0.14)',
             pointerEvents: 'auto',
           }}
           onClick={(event) => event.stopPropagation()}
