@@ -1080,7 +1080,7 @@ export default function CreditsPage() {
 
               {/* Cards — stacked on phones so the plan progression reads top-to-bottom,
                   3-up from tablet onwards. */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
+              <div className="grid grid-cols-1 gap-4 pb-20 sm:grid-cols-3 sm:gap-5 sm:pb-0">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
