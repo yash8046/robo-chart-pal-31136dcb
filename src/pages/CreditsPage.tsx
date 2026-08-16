@@ -1091,240 +1091,107 @@ export default function CreditsPage() {
                     ? getYearlyProductId(p.id as keyof typeof PLAY_PRODUCT_IDS.yearly, isNative)
                     : PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
                   const loadingThis = billingLoading === productId;
-                  const accent = isPopular
-                    ? 'hsl(var(--primary))'
-                    : isElite ? 'hsl(42 78% 62%)' : 'hsl(var(--muted-foreground))';
+                  const tierBadge = isPopular ? 'Best Value' : isElite ? 'Premium' : null;
 
                   return (
                     <article
                       key={p.id}
-                      className={cn(
-                        'group relative flex min-w-0 flex-col rounded-2xl backdrop-blur-xl transition-all duration-300 ease-material',
-                        isPopular ? 'sm:z-10 sm:-my-2 sm:scale-[1.03]' : ''
-                      )}
+                      className="relative flex min-w-0 flex-col rounded-2xl border p-4 backdrop-blur-xl transition-all duration-300 ease-material sm:p-5"
                       style={{
-                        background: isPopular
-                          ? 'linear-gradient(165deg, hsl(var(--card) / 0.95) 0%, hsl(var(--primary) / 0.14) 55%, hsl(190 90% 55% / 0.10) 100%)'
-                          : isElite
-                            ? 'linear-gradient(165deg, hsl(222 45% 12% / 0.96) 0%, hsl(226 40% 9% / 0.96) 60%, hsl(42 60% 30% / 0.22) 100%)'
-                            : 'linear-gradient(160deg, hsl(var(--card) / 0.70), hsl(var(--card) / 0.45))',
-                        border: '1px solid',
-                        borderColor: isPopular
-                          ? 'hsl(var(--primary) / 0.35)'
-                          : isElite ? 'hsl(42 70% 60% / 0.30)' : 'hsl(var(--foreground) / 0.08)',
-                        boxShadow: isPopular
-                          ? '0 10px 28px -10px hsl(var(--primary) / 0.35)'
-                          : isElite
-                            ? '0 14px 34px -14px hsl(42 70% 45% / 0.35)'
-                            : '0 4px 16px -8px hsl(var(--background) / 0.8)',
+                        background: 'hsl(var(--card) / 0.72)',
+                        borderColor: isCurrent ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--border) / 0.55)',
+                        boxShadow: '0 4px 18px -12px hsl(var(--foreground) / 0.30)',
                       }}
                     >
-                      {/* Top accent line */}
-                      {(isPopular || isElite) && (
-                        <span
-                          aria-hidden
-                          className="pointer-events-none absolute inset-x-0 top-0 h-px rounded-t-2xl"
-                          style={{ background: `linear-gradient(90deg, transparent, ${accent} , transparent)` }}
-                        />
-                      )}
-
-                      {/* Tier badge */}
-                      {(isPopular || isElite) && (
-                        <div className="absolute -top-2.5 left-1/2 w-[calc(100%-12px)] -translate-x-1/2 flex justify-center">
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[9px] font-black uppercase tracking-[0.12em] sm:py-1 sm:text-[10px] whitespace-nowrap"
-                            style={
-                              isPopular
-                                ? {
-                                    background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
-                                    color: 'hsl(var(--primary-foreground))',
-                                    boxShadow: '0 4px 14px -2px hsl(var(--primary) / 0.55), 0 0 0 3px hsl(var(--background))',
-                                  }
-                                : {
-                                    background: 'linear-gradient(135deg, hsl(42 78% 62%), hsl(36 70% 48%))',
-                                    color: 'hsl(226 40% 9%)',
-                                    boxShadow: '0 4px 14px -2px hsl(42 70% 50% / 0.5), 0 0 0 3px hsl(var(--background))',
-                                  }
-                            }
-                          >
-                            {isPopular ? <Sparkles className="h-2.5 w-2.5" /> : <Crown className="h-2.5 w-2.5" />}
-                            {d.badge}
-                          </span>
+                      {/* Header row: icon + name + badge */}
+                      <div className="flex items-start gap-3">
+                        <div
+                          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                          style={{ background: 'hsl(var(--muted) / 0.45)' }}
+                        >
+                          <Icon className="h-5 w-5 text-foreground/80" />
                         </div>
-                      )}
-
-                      {/* Offer badge */}
-                      {p.offerBadge && !isPopular && !isElite && (
-                        <div className="absolute -top-2.5 left-1/2 w-[calc(100%-8px)] -translate-x-1/2 flex justify-center pointer-events-none">
-                          <span
-                            className="inline-block max-w-full text-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase leading-[1.15] tracking-[0.08em] break-words sm:px-2.5 sm:py-1 sm:text-[10px]"
-                            style={{
-                              background: 'hsl(var(--gain))',
-                              color: 'hsl(var(--background))',
-                              boxShadow: '0 4px 14px -2px hsl(var(--gain) / 0.55), 0 0 0 3px hsl(var(--background))',
-                            }}
-                          >
-                            {p.offerBadge}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className={cn('flex min-w-0 flex-1 flex-col p-4 pt-6 sm:p-6', isElite && 'text-[hsl(210_40%_96%)]')}>
-                        {/* Header */}
-                        <div className="flex flex-col items-center text-center">
-                          <div
-                            className="mb-2 grid h-10 w-10 place-items-center rounded-xl sm:mb-3 sm:h-12 sm:w-12 sm:rounded-2xl"
-                            style={{
-                              background: isPopular
-                                ? 'linear-gradient(135deg, hsl(var(--primary) / 0.30), hsl(190 90% 55% / 0.18))'
-                                : isElite
-                                  ? 'linear-gradient(135deg, hsl(42 78% 62% / 0.26), hsl(36 70% 48% / 0.14))'
-                                  : 'hsl(var(--background) / 0.55)',
-                              boxShadow: isPopular
-                                ? '0 0 16px hsl(var(--primary) / 0.30)'
-                                : isElite ? '0 0 18px hsl(42 70% 55% / 0.25)' : 'none',
-                            }}
-                          >
-                            <Icon className="h-5 w-5 sm:h-6 sm:w-6" style={{ color: accent }} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-[16px] font-bold leading-none tracking-tight text-foreground">{p.name}</h3>
+                            {tierBadge && (
+                              <span
+                                className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em] text-muted-foreground"
+                                style={{ background: 'hsl(var(--muted) / 0.5)' }}
+                              >
+                                {tierBadge}
+                              </span>
+                            )}
+                            {p.offerBadge && (
+                              <span
+                                className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em] text-muted-foreground"
+                                style={{ background: 'hsl(var(--muted) / 0.5)' }}
+                              >
+                                {p.offerBadge}
+                              </span>
+                            )}
                           </div>
-                          <h3 className={cn('text-[16px] font-bold leading-none tracking-tight sm:text-[17px]', isElite ? '' : 'text-foreground')}>{p.name}</h3>
-                          <p className={cn('mt-1 text-[10.5px] font-medium uppercase tracking-[0.1em]', isElite ? 'text-[hsl(210_20%_72%)]' : 'text-muted-foreground')}>
+                          <p className="mt-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
                             {d.tagline}
                           </p>
                         </div>
-
-                        {/* Price */}
-                        <div className="mt-3 flex flex-col items-center justify-center text-center sm:mt-4">
-                          <span className={cn('font-black leading-none tracking-tight whitespace-nowrap', isPopular ? 'text-[26px] sm:text-[32px]' : 'text-[24px] sm:text-[28px]', isElite ? '' : 'text-foreground')}>
-                            {p.price}
-                          </span>
-                          <span className={cn('mt-1 text-[11px] font-medium leading-none sm:text-xs', isElite ? 'text-[hsl(210_20%_72%)]' : 'text-muted-foreground')}>
-                            {p.period}
-                          </span>
+                        <div className="shrink-0 text-right">
+                          <div className="text-[20px] font-black leading-none tracking-tight text-foreground">{p.price}</div>
+                          <div className="mt-1 text-[10.5px] font-medium leading-none text-muted-foreground">{p.period}</div>
                         </div>
-
-                        {/* Credit highlight */}
-                        <div
-                          className="mt-4 rounded-xl px-3 py-3 text-center"
-                          style={{
-                            background: isElite ? 'hsl(42 78% 62% / 0.10)' : isPopular ? 'hsl(var(--primary) / 0.10)' : 'hsl(var(--muted) / 0.35)',
-                            border: `1px solid ${isElite ? 'hsl(42 70% 60% / 0.25)' : isPopular ? 'hsl(var(--primary) / 0.22)' : 'hsl(var(--border) / 0.6)'}`,
-                          }}
-                        >
-                          <div className="text-[28px] font-black leading-none tracking-tight sm:text-[32px]" style={{ color: accent }}>
-                            {d.credits}
-                          </div>
-                          <div className={cn('mt-1 text-[11px] font-semibold', isElite ? 'text-[hsl(210_20%_78%)]' : 'text-foreground/80')}>
-                            Monthly Credits
-                          </div>
-                          {d.creditDelta && (
-                            <div className="mt-1 text-[10.5px] font-bold" style={{ color: accent }}>{d.creditDelta}</div>
-                          )}
-                        </div>
-
-                        {/* Core benefits */}
-                        <ul className="mt-4 flex flex-col gap-2">
-                          {d.core.map((f) => (
-                            <li key={f.label} className="flex items-start gap-2">
-                              <span
-                                className="mt-[3px] grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full"
-                                style={{ background: isElite ? 'hsl(42 78% 62% / 0.18)' : isPopular ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--gain) / 0.15)' }}
-                              >
-                                <Check className="h-2 w-2" strokeWidth={3.5} style={{ color: isElite ? accent : isPopular ? 'hsl(var(--primary))' : 'hsl(var(--gain))' }} />
-                              </span>
-                              <span className="min-w-0">
-                                <span className={cn('block text-[12.5px] font-semibold leading-[1.25]', isElite ? '' : 'text-foreground/90')}>{f.label}</span>
-                                {f.sub && (
-                                  <span className={cn('block text-[10.5px] leading-[1.3]', isElite ? 'text-[hsl(210_18%_68%)]' : 'text-muted-foreground')}>{f.sub}</span>
-                                )}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-
-                        {/* Upgrade value */}
-                        {d.upgrade && (
-                          <div
-                            className="mt-4 rounded-xl p-3"
-                            style={{
-                              background: isElite ? 'hsl(42 78% 62% / 0.07)' : 'hsl(var(--primary) / 0.07)',
-                              border: `1px dashed ${isElite ? 'hsl(42 70% 60% / 0.28)' : 'hsl(var(--primary) / 0.25)'}`,
-                            }}
-                          >
-                            <div className="text-[10.5px] font-black uppercase tracking-[0.08em]" style={{ color: accent }}>
-                              {d.upgradeTitle}
-                            </div>
-                            <ul className="mt-1.5 flex flex-col gap-1">
-                              {d.upgrade.map((u) => (
-                                <li key={u} className={cn('flex items-start gap-1.5 text-[11.5px] font-medium leading-[1.3]', isElite ? 'text-[hsl(210_25%_86%)]' : 'text-foreground/85')}>
-                                  <span style={{ color: accent }}>{isElite ? '👑' : '⭐'}</span>
-                                  {u}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {/* What you're missing / compared with */}
-                        {d.missing && (
-                          <div
-                            className="mt-3 rounded-xl p-3"
-                            style={{ background: 'hsl(var(--muted) / 0.30)', border: '1px solid hsl(var(--border) / 0.55)' }}
-                          >
-                            <div className={cn('text-[10.5px] font-black uppercase tracking-[0.08em]', isElite ? 'text-[hsl(210_18%_70%)]' : 'text-muted-foreground')}>
-                              {d.missingTitle}
-                            </div>
-                            <ul className="mt-1.5 flex flex-col gap-1.5">
-                              {d.missing.map((m) => (
-                                <li key={m.label} className="flex items-start gap-1.5">
-                                  <X className="mt-[3px] h-2.5 w-2.5 shrink-0 text-muted-foreground" strokeWidth={3.5} />
-                                  <span className="min-w-0">
-                                    <span className={cn('block text-[11.5px] font-semibold leading-[1.25]', isElite ? 'text-[hsl(210_20%_80%)]' : 'text-foreground/75')}>{m.label}</span>
-                                    <span className="block text-[10.5px] leading-[1.3] text-muted-foreground">{m.sub}</span>
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                            {d.nextHint && (
-                              <div className="mt-2 text-[11px] font-bold" style={{ color: isElite ? accent : 'hsl(var(--primary))' }}>{d.nextHint}</div>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="flex-1" />
-
-                        {/* CTA */}
-                        <button
-                          onClick={() => handleUpgrade(p.id, p.offerToken)}
-                          disabled={isCurrent || loadingThis}
-                          className={cn(
-                            'mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[12.5px] font-bold leading-tight tracking-tight transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 text-center sm:mt-6 sm:text-[13px]',
-                            isPopular ? 'text-primary-foreground' : isCurrent ? 'text-muted-foreground' : isElite ? '' : 'border text-foreground'
-                          )}
-                          style={
-                            isPopular
-                              ? { background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))' }
-                              : isCurrent
-                                ? { background: 'hsl(var(--muted) / 0.4)' }
-                                : isElite
-                                  ? {
-                                      background: 'linear-gradient(135deg, hsl(42 78% 62%), hsl(36 70% 48%))',
-                                      color: 'hsl(226 40% 9%)',
-                                      boxShadow: '0 8px 22px -10px hsl(42 70% 50% / 0.7)',
-                                    }
-                                  : { background: 'hsl(var(--background) / 0.55)', borderColor: 'hsl(var(--border) / 0.7)' }
-                          }
-                        >
-                          {loadingThis ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin sm:h-4 sm:w-4" />
-                          ) : isCurrent ? (
-                            'Active'
-                          ) : (
-                            <span className="block break-words">{p.ctaLabel}</span>
-                          )}
-                        </button>
-
                       </div>
+
+                      {/* Credits box — identical style across plans */}
+                      <div
+                        className="mt-4 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5"
+                        style={{
+                          background: 'hsl(var(--muted) / 0.35)',
+                          border: '1px solid hsl(var(--border) / 0.5)',
+                        }}
+                      >
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-[22px] font-black leading-none tracking-tight text-foreground">{d.credits}</span>
+                          <span className="text-[11px] font-semibold text-foreground/70">Monthly Credits</span>
+                        </div>
+                        {d.creditDelta && (
+                          <span className="text-[10.5px] font-bold text-muted-foreground">{d.creditDelta}</span>
+                        )}
+                      </div>
+
+                      {/* Concise feature list */}
+                      <ul className="mt-3.5 flex flex-col gap-1.5">
+                        {d.core.map((f) => (
+                          <li key={f.label} className="flex items-center gap-2">
+                            <Check className="h-3 w-3 shrink-0 text-foreground/55" strokeWidth={3.5} />
+                            <span className="min-w-0 text-[12.5px] font-medium leading-[1.3] text-foreground/85">{f.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="flex-1" />
+
+                      {/* CTA */}
+                      <button
+                        onClick={() => handleUpgrade(p.id, p.offerToken)}
+                        disabled={isCurrent || loadingThis}
+                        className={cn(
+                          'mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border px-2 text-[13px] font-bold tracking-tight transition-all duration-200 ease-material active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70',
+                          isCurrent ? 'text-muted-foreground' : 'text-primary-foreground'
+                        )}
+                        style={
+                          isCurrent
+                            ? { background: 'hsl(var(--muted) / 0.45)', borderColor: 'hsl(var(--border) / 0.6)' }
+                            : { background: 'hsl(var(--primary))', borderColor: 'hsl(var(--primary))' }
+                        }
+                      >
+                        {loadingThis ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : isCurrent ? (
+                          'Active'
+                        ) : (
+                          `Choose ${p.name}`
+                        )}
+                      </button>
                     </article>
                   );
                 })}
