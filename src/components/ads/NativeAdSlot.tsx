@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { showNativeAd, type NativeAdHandle } from '@/lib/nativeAdService';
+import { showNativeAd, type NativeAdHandle, type NativeAdRect } from '@/lib/nativeAdService';
 import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
@@ -12,26 +12,22 @@ const TEST_NATIVE_AD_UNIT_ID = 'ca-app-pub-3940256099942544/2247696110';
 
 const AD_HEIGHT_DP = 280;
 
-// Park position when the slot is scrolled fully off-screen — well outside any
-// device viewport so the native overlay never intercepts touches elsewhere.
-const OFFSCREEN_X = -100000;
-const OFFSCREEN_Y = -100000;
-
 /**
  * Reserves vertical space and asks the native side to overlay a Google
  * AdMob Native Ad exactly on top of this element.
  *
- * Behavior:
- * - Web / non-native → renders nothing.
- * - Ad-free / kill-switch → renders nothing.
- * - Lazy-loads: only requests an ad when the slot enters the viewport
- *   (IntersectionObserver) so it never blocks initial page render.
- * - Only parks the overlay off-screen when the slot has scrolled fully
- *   out of the viewport. Floating buttons (AlgoBot FAB, Buy/Sell/SIP bar)
- *   are rendered natively/HTML above the WebView layer and are expected to
- *   be placed outside the ad's reserved space — we no longer auto-hide the
- *   ad on overlap because that made the ad blink out.
- * - Load failure / no-fill after 3 retries (native side) → collapses.
+ * Positioning contract:
+ * - The reserved <div> always occupies AD_HEIGHT_DP in normal document flow,
+ *   before AND after the ad loads, so nothing shifts.
+ * - The native overlay is mirrored onto that rect every animation frame while
+ *   the slot is on screen (no scroll listeners, no timeouts). Because the
+ *   mirror runs per-frame, the overlay tracks the scroll instead of lagging
+ *   behind and appearing to "hover".
+ * - The overlay is CLIPPED (native side) to the region between the viewport
+ *   top and the top edge of any fixed bottom chrome marked with
+ *   `data-ad-safe-zone` (the Buy / Sell / SIP action bar), so it can never
+ *   paint over or intercept taps on those controls.
+ * - Web / non-native, ad-free, kill-switch, or load failure → renders nothing.
  */
 export default function NativeAdSlot({
   placement,
@@ -64,49 +60,64 @@ export default function NativeAdSlot({
     const el = ref.current;
     if (!el) return;
 
-    // Rect of the slot as-is in the viewport.
-    const rawRect = () => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left, y: r.top, width: r.width, height: r.height };
-    };
-
-    // Only park off-screen when the slot itself is fully outside the viewport.
-    // We intentionally do NOT hide on overlap with fixed buttons anymore —
-    // that behavior caused ads to disappear whenever the AlgoBot FAB or the
-    // Buy/Sell/SIP action bar happened to sit in front of the ad card.
-    const visibleRect = () => {
-      const r = rawRect();
-      const vh = window.innerHeight;
-      const offscreen = r.y + r.height <= 0 || r.y >= vh;
-      if (offscreen) {
-        return { x: OFFSCREEN_X, y: OFFSCREEN_Y, width: r.width, height: r.height };
-      }
-      return r;
-    };
-
-    let raf = 0;
-    const reposition = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const h = handleRef.current;
-        if (!h) return;
-        h.updateRect(visibleRect());
+    // Lower boundary the overlay may occupy: viewport bottom, or the top edge
+    // of any fixed safe zone (Buy/Sell/SIP bar) that horizontally overlaps.
+    const bottomBoundary = (left: number, right: number) => {
+      let boundary = window.innerHeight;
+      const zones = document.querySelectorAll<HTMLElement>('[data-ad-safe-zone]');
+      zones.forEach((z) => {
+        const r = z.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        if (r.right <= left || r.left >= right) return;
+        if (r.top < boundary) boundary = r.top;
       });
+      return boundary;
+    };
+
+    const measure = (): NativeAdRect => {
+      const r = el.getBoundingClientRect();
+      const bottom = bottomBoundary(r.left, r.right);
+      return {
+        x: r.left,
+        y: r.top,
+        width: r.width,
+        height: r.height,
+        clipTop: Math.max(0, 0 - r.top),
+        clipBottom: Math.max(0, r.bottom - bottom),
+      };
+    };
+
+    const same = (a: NativeAdRect | null, b: NativeAdRect) =>
+      !!a &&
+      Math.abs(a.x - b.x) < 0.5 &&
+      Math.abs(a.y - b.y) < 0.5 &&
+      Math.abs(a.width - b.width) < 0.5 &&
+      Math.abs(a.height - b.height) < 0.5 &&
+      Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.5 &&
+      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5;
+
+    let lastSent: NativeAdRect | null = null;
+    let frame = 0;
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      const h = handleRef.current;
+      if (!h) return;
+      const rect = measure();
+      if (same(lastSent, rect)) return;
+      lastSent = rect;
+      h.updateRect(rect);
     };
 
     let loadStarted = false;
     const startLoad = async () => {
       if (loadStarted || cancelled) return;
       loadStarted = true;
-      // Let layout settle so first measurement is stable.
-      await new Promise((r) => requestAnimationFrame(() => r(null)));
-      if (cancelled) return;
+      // Measure at the moment of attach so the overlay appears already in place.
       const handle = await showNativeAd(
         PRODUCTION_NATIVE_AD_UNIT_ID,
         TEST_NATIVE_AD_UNIT_ID,
         placement,
-        visibleRect(),
+        measure(),
       );
       if (cancelled) {
         handle?.destroy();
@@ -117,12 +128,13 @@ export default function NativeAdSlot({
         return;
       }
       handleRef.current = handle;
+      lastSent = null;
       setLoaded(true);
+      // Sync against the rect as of the frame the overlay actually attached.
+      handle.updateRect(measure());
     };
 
     // Lazy-load: request the ad only once the slot is near the viewport.
-    // This is what keeps stock/crypto detail pages fast — we no longer fire
-    // 3 native ad requests up-front.
     let io: IntersectionObserver | null = null;
     if ('IntersectionObserver' in window) {
       io = new IntersectionObserver(
@@ -143,18 +155,12 @@ export default function NativeAdSlot({
       startLoad();
     }
 
-    window.addEventListener('scroll', reposition, { capture: true, passive: true });
-    window.addEventListener('resize', reposition, { passive: true });
-    const ro = 'ResizeObserver' in window ? new ResizeObserver(reposition) : null;
-    ro?.observe(el);
+    frame = requestAnimationFrame(tick);
 
     return () => {
       cancelled = true;
       io?.disconnect();
-      window.removeEventListener('scroll', reposition, { capture: true } as any);
-      window.removeEventListener('resize', reposition);
-      ro?.disconnect();
-      if (raf) cancelAnimationFrame(raf);
+      cancelAnimationFrame(frame);
       const h = handleRef.current;
       handleRef.current = null;
       h?.destroy();

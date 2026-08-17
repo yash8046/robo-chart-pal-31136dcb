@@ -101,6 +101,8 @@ public class NativeAdPlugin extends Plugin {
         Double y = call.getDouble("y", 0.0);
         Double w = call.getDouble("width", 320.0);
         Double h = call.getDouble("height", 250.0);
+        Double clipTop = call.getDouble("clipTop", 0.0);
+        Double clipBottom = call.getDouble("clipBottom", 0.0);
 
         Activity act = getActivity();
         act.runOnUiThread(() -> {
@@ -115,15 +117,19 @@ public class NativeAdPlugin extends Plugin {
                 }
 
                 float density = act.getResources().getDisplayMetrics().density;
-                int px = Math.round(x.floatValue() * density);
-                int py = Math.round(y.floatValue() * density);
                 int pw = Math.round(w.floatValue() * density);
                 int ph = Math.round(h.floatValue() * density);
 
+                // Position via translation (setX/setY) instead of layout margins so
+                // scroll repositioning never triggers a relayout pass — that relayout
+                // was the source of the visible lag/"hovering" while scrolling.
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
-                lp.leftMargin = px;
-                lp.topMargin = py;
+                lp.leftMargin = 0;
+                lp.topMargin = 0;
                 adView.setLayoutParams(lp);
+                adView.setX(x.floatValue() * density);
+                adView.setY(y.floatValue() * density);
+                applyClip(adView, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density);
 
                 // Attach to the Activity content root. Capacitor's WebView parent is not
                 // guaranteed to be a FrameLayout on every Android/Capacitor version; using
@@ -132,7 +138,7 @@ public class NativeAdPlugin extends Plugin {
                 if (root == null) { call.reject("no Android content root"); return; }
                 root.addView(adView, lp);
                 mountedViews.put(token, adView);
-                Log.d(TAG, "shown token=" + token + " rect=" + px + "," + py + " " + pw + "x" + ph);
+                Log.d(TAG, "shown token=" + token + " rect=" + x + "," + y + " " + pw + "x" + ph);
                 notifyListeners("nativeAdShown", new JSObject().put("token", token));
                 call.resolve(new JSObject().put("shown", true));
             } catch (Throwable t) {
@@ -140,6 +146,24 @@ public class NativeAdPlugin extends Plugin {
                 call.reject("show failed: " + t.getMessage());
             }
         });
+    }
+
+    /**
+     * Crop the overlay so it can never paint over fixed WebView chrome
+     * (Buy / Sell / SIP action bar, headers). Fully cropped → hidden, so it
+     * also stops intercepting touches on those controls.
+     */
+    private void applyClip(NativeAdView v, int pw, int ph, float clipTopPx, float clipBottomPx) {
+        int top = Math.max(0, Math.round(clipTopPx));
+        int bottom = Math.min(ph, ph - Math.round(clipBottomPx));
+        if (bottom <= top || pw <= 0) {
+            v.setVisibility(View.INVISIBLE);
+            v.setClipBounds(new android.graphics.Rect(0, 0, 0, 0));
+            return;
+        }
+        v.setVisibility(View.VISIBLE);
+        if (top == 0 && bottom == ph) v.setClipBounds(null);
+        else v.setClipBounds(new android.graphics.Rect(0, top, pw, bottom));
     }
 
     @PluginMethod
@@ -150,20 +174,27 @@ public class NativeAdPlugin extends Plugin {
         Double y = call.getDouble("y", 0.0);
         Double w = call.getDouble("width", 320.0);
         Double h = call.getDouble("height", 250.0);
+        Double clipTop = call.getDouble("clipTop", 0.0);
+        Double clipBottom = call.getDouble("clipBottom", 0.0);
         Activity act = getActivity();
         act.runOnUiThread(() -> {
             NativeAdView v = mountedViews.get(token);
             if (v == null) { call.resolve(); return; }
             float density = act.getResources().getDisplayMetrics().density;
+            int pw = Math.round(w.floatValue() * density);
+            int ph = Math.round(h.floatValue() * density);
             ViewGroup.LayoutParams base = v.getLayoutParams();
-            if (base instanceof FrameLayout.LayoutParams) {
+            if (base instanceof FrameLayout.LayoutParams && (base.width != pw || base.height != ph)) {
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) base;
-                lp.leftMargin = Math.round(x.floatValue() * density);
-                lp.topMargin = Math.round(y.floatValue() * density);
-                lp.width = Math.round(w.floatValue() * density);
-                lp.height = Math.round(h.floatValue() * density);
+                lp.leftMargin = 0;
+                lp.topMargin = 0;
+                lp.width = pw;
+                lp.height = ph;
                 v.setLayoutParams(lp);
             }
+            v.setX(x.floatValue() * density);
+            v.setY(y.floatValue() * density);
+            applyClip(v, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density);
             call.resolve();
         });
     }
