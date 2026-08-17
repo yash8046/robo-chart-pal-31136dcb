@@ -16,10 +16,21 @@ import { logEvent } from '@/lib/analytics';
 interface NativeAdPlugin {
   preloadNative(opts: { adUnitId: string; testAdUnitId?: string; placement: string }): Promise<void>;
   loadNative(opts: { adUnitId: string; testAdUnitId?: string; placement: string }): Promise<{ loaded: boolean; token?: string; reason?: string }>;
-  showNative(opts: { token: string; x: number; y: number; width: number; height: number }): Promise<{ shown: boolean }>;
-  updateRect(opts: { token: string; x: number; y: number; width: number; height: number }): Promise<void>;
+  showNative(opts: NativeAdRect & { token: string }): Promise<{ shown: boolean }>;
+  updateRect(opts: NativeAdRect & { token: string }): Promise<void>;
   destroyNative(opts: { token: string }): Promise<void>;
   addListener(eventName: string, cb: (data: any) => void): Promise<PluginListenerHandle>;
+}
+
+export interface NativeAdRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** px cropped from the top of the ad (e.g. hidden behind a fixed header). */
+  clipTop?: number;
+  /** px cropped from the bottom (e.g. behind the Buy/Sell/SIP action bar). */
+  clipBottom?: number;
 }
 
 const NativeAd = registerPlugin<NativeAdPlugin>('NativeAd');
@@ -45,7 +56,7 @@ function hookAnalyticsOnce() {
 export interface NativeAdHandle {
   token: string;
   destroy(): Promise<void>;
-  updateRect(rect: DOMRect | { x: number; y: number; width: number; height: number }): Promise<void>;
+  updateRect(rect: NativeAdRect): Promise<void>;
 }
 
 export async function preloadNativeAd(adUnitId: string, placement: string, testAdUnitId?: string): Promise<void> {
@@ -62,7 +73,7 @@ export async function showNativeAd(
   adUnitId: string,
   testAdUnitId: string | undefined,
   placement: string,
-  rect: { x: number; y: number; width: number; height: number },
+  rect: NativeAdRect,
 ): Promise<NativeAdHandle | null> {
   if (!isNative()) return null;
   hookAnalyticsOnce();
@@ -73,19 +84,13 @@ export async function showNativeAd(
       return null;
     }
     const token = res.token;
-    await NativeAd.showNative({ token, x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+    await NativeAd.showNative({ token, ...rect });
     return {
       token,
       async destroy() { try { await NativeAd.destroyNative({ token }); } catch {} },
       async updateRect(next) {
         try {
-          await NativeAd.updateRect({
-            token,
-            x: (next as any).x ?? (next as DOMRect).left,
-            y: (next as any).y ?? (next as DOMRect).top,
-            width: next.width,
-            height: next.height,
-          });
+          await NativeAd.updateRect({ token, ...next });
         } catch {}
       },
     };
