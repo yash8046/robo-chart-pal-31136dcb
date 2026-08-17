@@ -548,7 +548,7 @@ export default function CryptoDetailPage() {
       </div>
 
       {/* Sticky Bottom Actions — z-30 so Drawer popups (z-50) overlay this */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
+      <div data-ad-safe-zone className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
         <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
           <button
             onClick={() => setSipOpen(true)}

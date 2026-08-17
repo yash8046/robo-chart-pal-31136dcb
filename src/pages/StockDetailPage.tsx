@@ -958,7 +958,7 @@ export default function StockDetailPage() {
           </div>
         </div>
         {/* Sticky Bottom Actions placeholder — visible while loading */}
-        <div className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
+        <div data-ad-safe-zone className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
           <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
             <div className="h-[52px] w-[88px] rounded-2xl bg-muted/20 animate-pulse" />
             <div className="flex-1 h-[52px] rounded-2xl bg-muted/20 animate-pulse" />
@@ -1308,7 +1308,7 @@ export default function StockDetailPage() {
 
       {/* Sticky Bottom Actions — hidden for untradeable assets (indices, metals) */}
       {!isUntradeable(data.symbol, data.yahooSymbol) && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
+        <div data-ad-safe-zone className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
           <div className="grid grid-cols-[0.72fr_1fr_1fr] gap-2.5 p-3.5 max-w-md mx-auto lg:grid-cols-3 lg:max-w-none lg:mx-0 lg:px-4">
             <button
               onClick={() => setSipOpen(true)}
