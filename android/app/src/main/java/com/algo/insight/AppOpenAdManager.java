@@ -5,6 +5,8 @@ import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -20,188 +22,353 @@ import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.appopen.AppOpenAd;
 
 /**
- * Manages App Open Ads lifecycle.
- * Preloads ads and only shows them when explicitly requested by JS. Automatic
- * process-lifecycle display is intentionally disabled because Android can emit
- * rapid onStart/onStop transitions around fullscreen ad activities, which looked
- * like repeated app restarts on some devices.
+ * Single, native-lifecycle-driven App Open Ad manager.
+ *
+ * Architecture (Google's official App Open Ads guidance):
+ *   Application.onCreate -> new AppOpenAdManager (registers lifecycle observers)
+ *   MobileAds init completes -> onAdsSdkReady() -> loadAd()
+ *   ProcessLifecycleOwner ON_START -> show if a valid ad is available
+ *   Cold start -> if the ad arrives inside the cold-start window, show it;
+ *                 after that window a late ad is never slammed over content.
+ *   Dismiss/fail-to-show -> clear + immediately preload the next ad.
+ *
+ * Only ONE instance may exist; it is owned by AlgoInsightApp.
  */
 public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks, DefaultLifecycleObserver {
 
-    private static final String TAG = "AppOpenAdManager";
+    /** Unique Logcat tag requested for diagnostics. */
+    public static final String TAG = "AlgoInsightAdMob";
 
-    // Test ad unit — replace with production ID for release
-    private static final String TEST_AD_UNIT_ID = "ca-app-pub-3940256099942544/9257395921";
+    // ─── Central ad-unit configuration (single source of truth) ───
+    /** Production App Open ad unit. */
     private static final String PROD_AD_UNIT_ID = "ca-app-pub-8367984144739081/6340113106";
+    /** Google's official App Open test unit — DEBUG builds only. */
+    private static final String TEST_AD_UNIT_ID = "ca-app-pub-3940256099942544/9257395921";
+    /** Flip to false to force production units even in debug builds. */
+    private static final boolean USE_TEST_ADS_IN_DEBUG = true;
 
-    // Test ads enabled for release validation
-    private static final boolean USE_TEST_ADS = false;
+    private static String adUnitId() {
+        return (BuildConfig.DEBUG && USE_TEST_ADS_IN_DEBUG) ? TEST_AD_UNIT_ID : PROD_AD_UNIT_ID;
+    }
 
-    private static final long BACKGROUND_THRESHOLD_MS = 30_000; // 30 seconds
-    private static final long AD_EXPIRY_MS = 4 * 60 * 60 * 1000; // 4 hours
-
-    private final Application application;
-    private AppOpenAd appOpenAd = null;
-    private boolean isLoadingAd = false;
-    private boolean isShowingAd = false;
-    private long loadTime = 0;
-    private Activity currentActivity = null;
-    private boolean adFree = false;
+    // ─── Timings ───
+    /** Google: App Open Ads expire 4 hours after load. */
+    private static final long AD_EXPIRY_MS = 4 * 60 * 60 * 1000L;
+    /** Cold start: how long after process start a late-arriving ad may still show. */
+    private static final long COLD_START_WINDOW_MS = 12_000L;
+    /** Minimum time in background before a resume ad is allowed. */
+    private static final long MIN_BACKGROUND_MS = 30_000L;
+    /** Minimum gap between two App Open shows. */
+    private static final long MIN_SHOW_INTERVAL_MS = 60_000L;
+    /** Retry backoff after a failed load (no tight loops). */
+    private static final long[] RETRY_BACKOFF_MS = { 15_000L, 60_000L, 300_000L };
 
     private static final String PREFS_NAME = "admob_prefs";
     private static final String KEY_AD_FREE = "ad_free";
 
+    private final Application application;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    private AppOpenAd appOpenAd = null;
+    private boolean isLoadingAd = false;
+    private boolean isShowingAd = false;
+    private long loadTime = 0L;
+    private Activity currentActivity = null;
+
+    private boolean adsSdkReady = false;
+    private boolean adFree = false;
+    /** Set by JS while another fullscreen ad (interstitial/rewarded) is on screen. */
+    private boolean suppressed = false;
+
+    private final long processStartTime = System.currentTimeMillis();
+    private boolean coldStartHandled = false;
+    private boolean foreground = false;
+    private long backgroundedAt = 0L;
+    private long lastShownAt = 0L;
+    private int retryAttempt = 0;
+    private boolean retryScheduled = false;
+
     public AppOpenAdManager(Application application) {
         this.application = application;
-        // Read cached ad-free flag synchronously so cold-start ads are
-        // suppressed for Pro users even before JS bridge boots.
         SharedPreferences prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         this.adFree = prefs.getBoolean(KEY_AD_FREE, false);
         application.registerActivityLifecycleCallbacks(this);
         ProcessLifecycleOwner.get().getLifecycle().addObserver(this);
+        Log.d(TAG, "AppOpenAdManager created (adFree=" + adFree + ", unit=" + adUnitId() + ")");
     }
 
-    /** Persist + apply ad-free flag. Called from JS via AppOpenAdPlugin. */
+    // ─── External control ───
+
+    /** Called once MobileAds.initialize() has completed. */
+    public void onAdsSdkReady() {
+        if (adsSdkReady) return;
+        adsSdkReady = true;
+        Log.d(TAG, "ADMOB_INIT_COMPLETED");
+        loadAd();
+    }
+
+    /** Persist + apply ad-free flag (Pro users / admin kill switch). */
     public void setAdFree(boolean value) {
         this.adFree = value;
         application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_AD_FREE, value).apply();
         if (value) {
-            appOpenAd = null; // drop any preloaded ad
+            appOpenAd = null;
+            loadTime = 0L;
         }
     }
 
-    /**
-     * Release any preloaded ad to free native memory. Called by the
-     * Application's onTrimMemory/onLowMemory hooks so the process survives
-     * backgrounding on low-RAM devices. The ad is transparently reloaded
-     * the next time the app comes to the foreground.
-     */
+    /** JS marks another fullscreen ad as active so App Open never overlaps it. */
+    public void setSuppressed(boolean value) {
+        this.suppressed = value;
+    }
+
+    public boolean isShowingAd() {
+        return isShowingAd;
+    }
+
+    /** Drop the cached ad under memory pressure. */
     public void releasePreloadedAd() {
         if (!isShowingAd) {
             appOpenAd = null;
-            loadTime = 0;
+            loadTime = 0L;
         }
     }
 
-    /** Load an app open ad. Safe to call multiple times — prevents duplicates. */
+    // ─── Loading ───
+
     public void loadAd() {
         if (adFree) return;
-        if (isLoadingAd || isAdAvailable()) {
+        if (!adsSdkReady) {
+            Log.d(TAG, "APP_OPEN_PRELOAD_STARTED deferred — SDK not ready");
             return;
         }
+        if (isLoadingAd || isAdAvailable()) return;
 
         isLoadingAd = true;
-        String adUnitId = USE_TEST_ADS ? TEST_AD_UNIT_ID : PROD_AD_UNIT_ID;
-        AdRequest request = new AdRequest.Builder().build();
+        final String unit = adUnitId();
+        Log.d(TAG, "APP_OPEN_LOAD_STARTED unit=" + unit);
 
-        Log.d(TAG, "Loading App Open Ad...");
+        AppOpenAd.load(application, unit, new AdRequest.Builder().build(),
+            new AppOpenAd.AppOpenAdLoadCallback() {
+                @Override
+                public void onAdLoaded(@NonNull AppOpenAd ad) {
+                    appOpenAd = ad;
+                    isLoadingAd = false;
+                    loadTime = System.currentTimeMillis();
+                    retryAttempt = 0;
+                    Log.d(TAG, "APP_OPEN_LOAD_SUCCESS unit=" + unit
+                        + " responseInfo=" + ad.getResponseInfo());
+                    Log.d(TAG, "APP_OPEN_PRELOAD_COMPLETED");
+                    maybeShowOnColdStart();
+                }
 
-        AppOpenAd.load(application, adUnitId, request, new AppOpenAd.AppOpenAdLoadCallback() {
-            @Override
-            public void onAdLoaded(@NonNull AppOpenAd ad) {
-                appOpenAd = ad;
-                isLoadingAd = false;
-                loadTime = System.currentTimeMillis();
-                Log.d(TAG, "App Open Ad loaded successfully");
-            }
-
-            @Override
-            public void onAdFailedToLoad(@NonNull LoadAdError loadAdError) {
-                isLoadingAd = false;
-                Log.e(TAG, "App Open Ad failed to load: " + loadAdError.getMessage());
-            }
-        });
+                @Override
+                public void onAdFailedToLoad(@NonNull LoadAdError error) {
+                    isLoadingAd = false;
+                    Log.e(TAG, "APP_OPEN_LOAD_FAILED " + error.toString());
+                    Log.e(TAG, "APP_OPEN_LOAD_ERROR_CODE " + error.getCode()
+                        + " domain=" + error.getDomain());
+                    Log.e(TAG, "APP_OPEN_LOAD_ERROR_MESSAGE " + error.getMessage()
+                        + " responseInfo=" + error.getResponseInfo());
+                    scheduleRetry();
+                }
+            });
     }
 
-    /** Check if a valid (non-expired) ad is available */
-    private boolean isAdAvailable() {
-        return appOpenAd != null && !isAdExpired();
+    private void scheduleRetry() {
+        if (retryScheduled || adFree) return;
+        long delay = RETRY_BACKOFF_MS[Math.min(retryAttempt, RETRY_BACKOFF_MS.length - 1)];
+        retryAttempt++;
+        retryScheduled = true;
+        main.postDelayed(() -> {
+            retryScheduled = false;
+            loadAd();
+        }, delay);
     }
 
     private boolean isAdExpired() {
         return (System.currentTimeMillis() - loadTime) > AD_EXPIRY_MS;
     }
 
-    /** Show ad if available. Returns true if shown, false otherwise. */
+    private boolean isAdAvailable() {
+        if (appOpenAd == null) return false;
+        if (isAdExpired()) {
+            Log.d(TAG, "APP_OPEN_EXPIRED — dropping cached ad");
+            appOpenAd = null;
+            loadTime = 0L;
+            return false;
+        }
+        return true;
+    }
+
+    // ─── Showing ───
+
+    /**
+     * Show the ad when everything is valid. Returns true if show() was invoked.
+     * Safe to call from JS or from native lifecycle — all guards live here.
+     */
     public boolean showAdIfAvailable() {
+        Log.d(TAG, "APP_OPEN_SHOW_ATTEMPT");
+
         if (adFree) {
-            Log.d(TAG, "Ad-free user — skipping App Open Ad");
+            Log.d(TAG, "APP_OPEN_NOT_AVAILABLE reason=ad-free");
+            return false;
+        }
+        if (suppressed) {
+            Log.d(TAG, "APP_OPEN_NOT_AVAILABLE reason=other-fullscreen-ad");
             return false;
         }
         if (isShowingAd) {
-            Log.d(TAG, "Already showing an ad");
+            Log.d(TAG, "APP_OPEN_ALREADY_SHOWING");
             return false;
         }
-
+        if (System.currentTimeMillis() - lastShownAt < MIN_SHOW_INTERVAL_MS) {
+            Log.d(TAG, "APP_OPEN_NOT_AVAILABLE reason=min-interval");
+            return false;
+        }
         if (!isAdAvailable()) {
-            Log.d(TAG, "No ad available, loading one");
+            Log.d(TAG, "APP_OPEN_NOT_AVAILABLE reason=no-cached-ad");
             loadAd();
             return false;
         }
 
-        if (currentActivity == null) {
-            Log.d(TAG, "No current activity to show ad on");
+        final Activity activity = currentActivity;
+        if (activity == null) {
+            Log.d(TAG, "APP_OPEN_ACTIVITY_NULL");
+            return false;
+        }
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            Log.d(TAG, "APP_OPEN_ACTIVITY_INVALID " + activity.getClass().getName());
             return false;
         }
 
-        Log.d(TAG, "Showing App Open Ad");
+        final AppOpenAd ad = appOpenAd;
         isShowingAd = true;
+        appOpenAd = null; // consume immediately: no double show
 
-        appOpenAd.setFullScreenContentCallback(new FullScreenContentCallback() {
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override
+            public void onAdShowedFullScreenContent() {
+                isShowingAd = true;
+                lastShownAt = System.currentTimeMillis();
+                Log.d(TAG, "APP_OPEN_SHOW_SUCCESS activity=" + activity.getClass().getName());
+            }
+
+            @Override
+            public void onAdImpression() {
+                Log.d(TAG, "APP_OPEN_IMPRESSION");
+            }
+
+            @Override
+            public void onAdClicked() {
+                Log.d(TAG, "APP_OPEN_CLICKED");
+            }
+
             @Override
             public void onAdDismissedFullScreenContent() {
-                Log.d(TAG, "App Open Ad dismissed");
-                appOpenAd = null;
                 isShowingAd = false;
+                loadTime = 0L;
+                Log.d(TAG, "APP_OPEN_DISMISSED");
                 loadAd();
             }
 
             @Override
             public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
-                Log.e(TAG, "App Open Ad failed to show: " + adError.getMessage());
-                appOpenAd = null;
                 isShowingAd = false;
+                loadTime = 0L;
+                Log.e(TAG, "APP_OPEN_SHOW_FAILED code=" + adError.getCode()
+                    + " domain=" + adError.getDomain() + " message=" + adError.getMessage());
                 loadAd();
-            }
-
-            @Override
-            public void onAdShowedFullScreenContent() {
-                Log.d(TAG, "App Open Ad shown");
             }
         });
 
-        appOpenAd.show(currentActivity);
-        return true;
+        try {
+            ad.show(activity);
+            return true;
+        } catch (Throwable t) {
+            isShowingAd = false;
+            Log.e(TAG, "APP_OPEN_SHOW_FAILED exception=" + t);
+            loadAd();
+            return false;
+        }
     }
 
-    // ─── DefaultLifecycleObserver (process lifecycle) ───
+    /**
+     * Cold start: only show a freshly loaded ad if we are still inside the
+     * cold-start window and the user hasn't been interacting for long.
+     */
+    private void maybeShowOnColdStart() {
+        if (coldStartHandled) return;
+        if (!foreground) return;
+        if (System.currentTimeMillis() - processStartTime > COLD_START_WINDOW_MS) {
+            coldStartHandled = true;
+            Log.d(TAG, "APP_OPEN_NOT_AVAILABLE reason=cold-start-window-elapsed");
+            return;
+        }
+        coldStartHandled = true;
+        main.post(this::showAdIfAvailable);
+    }
+
+    // ─── Process lifecycle (foreground detection) ───
 
     @Override
     public void onStart(@NonNull LifecycleOwner owner) {
-        // App came to foreground. Keep the ad warm, but do not show it
-        // automatically from native lifecycle callbacks.
-        loadAd();
+        foreground = true;
+
+        if (isShowingAd) return; // returning from our own ad activity
+
+        boolean isColdStart = backgroundedAt == 0L;
+        if (isColdStart) {
+            if (isAdAvailable()) {
+                coldStartHandled = true;
+                main.post(this::showAdIfAvailable);
+            } else {
+                loadAd(); // maybeShowOnColdStart() fires when it lands in time
+            }
+            return;
+        }
+
+        long away = System.currentTimeMillis() - backgroundedAt;
+        if (away < MIN_BACKGROUND_MS) {
+            Log.d(TAG, "APP_OPEN_NOT_AVAILABLE reason=quick-switch away=" + away + "ms");
+            loadAd();
+            return;
+        }
+
+        if (isAdAvailable()) {
+            main.post(this::showAdIfAvailable);
+        } else {
+            Log.d(TAG, "APP_OPEN_NOT_AVAILABLE reason=no-ad-on-resume");
+            loadAd();
+        }
     }
 
     @Override
     public void onStop(@NonNull LifecycleOwner owner) {
-        // App went to background. No-op; JS owns resume ad decisions.
+        foreground = false;
+        if (!isShowingAd) {
+            backgroundedAt = System.currentTimeMillis();
+        }
+        // Keep an ad warm for the next foreground.
+        loadAd();
     }
 
-    // ─── ActivityLifecycleCallbacks (track current activity) ───
+    // ─── Activity lifecycle (current activity tracking) ───
 
     @Override
-    public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {}
+    public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {
+        currentActivity = activity;
+    }
 
     @Override
     public void onActivityStarted(@NonNull Activity activity) {
-        currentActivity = activity;
+        if (!isShowingAd) currentActivity = activity;
     }
 
     @Override
     public void onActivityResumed(@NonNull Activity activity) {
-        currentActivity = activity;
+        if (!isShowingAd) currentActivity = activity;
     }
 
     @Override
