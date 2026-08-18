@@ -381,64 +381,19 @@ export function DailyRewardPopup() {
             </p>
           </div>
 
-          {/* Minimal milestone bridge — the current day hovers above the line. */}
-          <div className="relative z-10 mt-7 px-1 pb-1 pt-6">
-            <div className="flex items-end justify-between">
-              {DAILY_REWARD_AMOUNTS.map((reward, i) => {
-                const isToday = i === currentDayIndex;
-                const isCurrent = isToday && canClaimDaily && claimedDay !== i;
-                const isDone = i < currentDayIndex || claimedDay === i || (isToday && !canClaimDaily);
-                return (
-                  <div key={i} className="flex flex-1 items-center last:flex-initial">
-                    <div className="relative flex flex-col items-center">
-                      <div
-                        className={cn(
-                          'grid place-items-center rounded-full border text-[10px] font-semibold transition-all duration-300',
-                          isCurrent
-                            ? 'h-9 w-9 -translate-y-2 text-primary-foreground'
-                            : 'h-6 w-6',
-                          isDone && !isCurrent && 'text-gain',
-                          !isDone && !isCurrent && 'text-muted-foreground/70',
-                        )}
-                        style={{
-                          background: isCurrent
-                            ? 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))'
-                            : isDone
-                              ? 'hsl(var(--gain) / 0.12)'
-                              : 'hsl(var(--background) / 0.35)',
-                          borderColor: isCurrent
-                            ? 'hsl(190 84% 62% / 0.85)'
-                            : isDone
-                              ? 'hsl(var(--gain) / 0.35)'
-                              : 'hsl(var(--border) / 0.4)',
-                          boxShadow: isCurrent ? '0 8px 22px hsl(var(--primary) / 0.38)' : undefined,
-                        }}
-                      >
-                        {isDone && !isCurrent ? <Check className="h-3 w-3" /> : i + 1}
-                      </div>
-                      <span
-                        className={cn(
-                          'mt-1.5 text-[9px] font-semibold tabular-nums transition-colors',
-                          isCurrent ? '-translate-y-1 text-primary' : isDone ? 'text-gain/70' : 'text-muted-foreground/50',
-                        )}
-                      >
-                        {reward}
-                      </span>
-                    </div>
-                    {i < 6 && (
-                      <div
-                        className="mx-1 h-px flex-1 self-start rounded-full"
-                        style={{
-                          marginTop: '12px',
-                          background: i < currentDayIndex ? 'hsl(var(--gain) / 0.45)' : 'hsl(var(--border) / 0.4)',
-                        }}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+          {/* Full 7-day reward cards */}
+          <div className="relative z-10 mt-5">
+            <RewardStreakCards
+              currentDayIndex={currentDayIndex}
+              canClaimDaily={canClaimDaily && claimedDay !== currentDayIndex}
+              claimedDay={claimedDay}
+              layout="popup"
+              compact
+              onClaim={handleClaim}
+              claiming={claiming}
+            />
           </div>
+
 
           <div className="relative z-10 mt-6">
             <button
