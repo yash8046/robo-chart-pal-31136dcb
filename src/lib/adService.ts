@@ -24,6 +24,7 @@ interface AppOpenAdPlugin {
   preloadAd(): Promise<{ loaded: boolean }>;
   showAdIfAvailable(): Promise<{ shown: boolean }>;
   setAdFree(opts: { adFree: boolean }): Promise<{ adFree: boolean }>;
+  setSuppressed(opts: { suppressed: boolean }): Promise<{ suppressed: boolean }>;
 }
 const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
@@ -39,6 +40,15 @@ function shouldSuppressNativeAppOpenForRoute(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Tell the native App Open manager that another fullscreen ad
+ * (interstitial/rewarded) is on screen, so it never overlaps it.
+ */
+export async function setNativeAppOpenSuppressed(suppressed: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try { await AppOpenAd.setSuppressed({ suppressed }); } catch {}
 }
 
 /** Sync ad-free flag down to the native App Open Ad manager (persists in SharedPreferences). */
@@ -287,11 +297,13 @@ function registerListeners() {
   });
   AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
     interstitialLoaded = false;
+    setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     setTimeout(() => loadInterstitialAd().catch(() => {}), 1200);
   });
   AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => {
     interstitialLoaded = false;
+    setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     setTimeout(() => loadInterstitialAd().catch(() => {}), 1200);
   });
@@ -308,11 +320,13 @@ function registerListeners() {
   });
   AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
     rewardedAdLoaded = false;
+    setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     setTimeout(() => loadRewardedAd().catch(() => {}), 1200);
   });
   AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
     rewardedAdLoaded = false;
+    setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     setTimeout(() => loadRewardedAd().catch(() => {}), 1200);
   });
@@ -438,12 +452,18 @@ export async function showInterstitialAd(placement: AdPlacement = 'pre_action'):
     }
 
     isAnyAdShowing = true;
-    await AdMob.showInterstitial();
+    await setNativeAppOpenSuppressed(true);
+    try {
+      await AdMob.showInterstitial();
+    } finally {
+      await setNativeAppOpenSuppressed(false);
+    }
     interstitialLoaded = false;
     engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
     interstitialLoaded = false;
+    setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     console.warn('Interstitial show failed:', err?.message);
     loadInterstitialAd().catch(() => {});
@@ -483,12 +503,18 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
     }
 
     isAnyAdShowing = true;
-    await AdMob.showRewardVideoAd();
+    await setNativeAppOpenSuppressed(true);
+    try {
+      await AdMob.showRewardVideoAd();
+    } finally {
+      await setNativeAppOpenSuppressed(false);
+    }
     rewardedAdLoaded = false;
     engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
     rewardedAdLoaded = false;
+    setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     console.warn('Rewarded ad show failed:', err?.message);
     loadRewardedAd().catch(() => {});
@@ -787,12 +813,18 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
     }
 
     isAnyAdShowing = true;
-    await AdMob.showInterstitial();
+    await setNativeAppOpenSuppressed(true);
+    try {
+      await AdMob.showInterstitial();
+    } finally {
+      await setNativeAppOpenSuppressed(false);
+    }
     interstitialLoaded = false;
     engineRecord('navigation');
     return { granted: true, adShown: true };
   } catch (err: any) {
     interstitialLoaded = false;
+    setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     console.warn('Navigation interstitial show failed:', err?.message);
     loadInterstitialAd().catch(() => {});
@@ -833,7 +865,12 @@ export async function trackStockDetailOpenForAd(symbol?: string): Promise<void> 
         if (!ready) return;
       }
       isAnyAdShowing = true;
-      await AdMob.showInterstitial();
+      await setNativeAppOpenSuppressed(true);
+      try {
+        await AdMob.showInterstitial();
+      } finally {
+        await setNativeAppOpenSuppressed(false);
+      }
       interstitialLoaded = false;
       engineRecord('stock_detail_open');
     } catch (err: any) {

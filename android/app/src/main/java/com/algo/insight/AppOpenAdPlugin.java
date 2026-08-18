@@ -44,6 +44,18 @@ public class AppOpenAdPlugin extends Plugin {
         }
     }
 
+    /** JS marks another fullscreen ad (interstitial/rewarded) as active. */
+    @PluginMethod()
+    public void setSuppressed(PluginCall call) {
+        boolean value = call.getBoolean("suppressed", false);
+        Application app = getActivity().getApplication();
+        if (app instanceof AlgoInsightApp) {
+            AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
+            if (manager != null) manager.setSuppressed(value);
+        }
+        call.resolve(new JSObject().put("suppressed", value));
+    }
+
     @PluginMethod()
     public void setAdFree(PluginCall call) {
         boolean value = call.getBoolean("adFree", false);

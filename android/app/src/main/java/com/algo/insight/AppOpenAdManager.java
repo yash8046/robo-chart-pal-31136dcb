@@ -47,8 +47,18 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     /** Flip to false to force production units even in debug builds. */
     private static final boolean USE_TEST_ADS_IN_DEBUG = true;
 
-    private static String adUnitId() {
-        return (BuildConfig.DEBUG && USE_TEST_ADS_IN_DEBUG) ? TEST_AD_UNIT_ID : PROD_AD_UNIT_ID;
+    /** True only for debuggable (non-release) builds — no BuildConfig dependency. */
+    private static boolean isDebuggable(Context context) {
+        try {
+            return (context.getApplicationInfo().flags
+                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private String adUnitId() {
+        return (USE_TEST_ADS_IN_DEBUG && isDebuggable(application)) ? TEST_AD_UNIT_ID : PROD_AD_UNIT_ID;
     }
 
     // ─── Timings ───
