@@ -66,24 +66,10 @@ repositories {
     }
 }
 
-// AndroidX Lifecycle version alignment.
-// androidx.credentials:1.6.0 (Credential Manager / Firebase auth) pulls lifecycle 2.9.x
-// while androidx.activity:1.10.1 + lifecycle-process:2.8.7 pull lifecycle 2.8.x.
-// Mixing the two resolves both the KMP `lifecycle-viewmodel` and `lifecycle-viewmodel-android`
-// artifacts, each generating `androidx.lifecycle.lifecycle.viewmodel.anchor.R`, which breaks
-// :app:mergeProjectDexDebug with "defined multiple times".
-// Forcing a single lifecycle version (2.9.4 — the release where the anchor R clash is fixed)
-// keeps every lifecycle library present, just at one consistent version.
-configurations.configureEach {
-    resolutionStrategy {
-        eachDependency { details ->
-            if (details.requested.group == 'androidx.lifecycle') {
-                details.useVersion '2.9.4'
-                details.because 'Align AndroidX Lifecycle to one version to avoid duplicate viewmodel anchor R class'
-            }
-        }
-    }
-}
+// NOTE: AndroidX Lifecycle version alignment is applied once for every module in
+// android/build.gradle (allprojects { ... resolutionStrategy }).
+
+
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
