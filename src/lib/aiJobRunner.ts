@@ -115,6 +115,25 @@ export function runAiJob<T>(
         symbol: meta.symbol,
         displaySymbol: meta.displaySymbol,
       }).catch(() => {});
+      // Small in-app toast so the user gets feedback even when the analysis
+      // finished while they were on another screen.
+      if (!isUserViewingAi(meta.assetType, meta.symbol)) {
+        const label = meta.displaySymbol || meta.symbol;
+        toast.success('AI analysis ready', {
+          description: `${label} insights have been generated.`,
+          duration: 5000,
+          action: {
+            label: 'View',
+            onClick: () => {
+              const route = meta.assetType === 'crypto' ? 'crypto' : 'stock';
+              try {
+                window.location.hash = `#/${route}/${encodeURIComponent(meta.symbol)}?tab=ai`;
+              } catch {}
+            },
+          },
+        });
+      }
+
       return result;
     } catch (e: any) {
       if (serverJobId) {
