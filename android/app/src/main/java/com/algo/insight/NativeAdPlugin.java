@@ -270,4 +270,3 @@ public class NativeAdPlugin extends Plugin {
         }
     }
 }
-}
