@@ -99,6 +99,10 @@ if (Capacitor.isNativePlatform()) {
         await initBilling();
         await initAdMob();
         await initAdConfigRemote();
+        // Cold-start App Open ad (native only shows when JS asks).
+        const { showStartupAppOpenAd, preloadAppOpenAd } = await import("./lib/adService");
+        await preloadAppOpenAd();
+        setTimeout(() => { showStartupAppOpenAd().catch(() => {}); }, 1500);
       } catch (e) {
         console.warn('Monetization init error (ignored):', e);
       }
@@ -142,6 +146,8 @@ if (Capacitor.isNativePlatform()) {
               )
                 .then(() => import("./lib/adService"))
                 .then(({ syncNativeAppOpenSuppression }) => syncNativeAppOpenSuppression())
+                .then(() => import("./lib/adService"))
+                .then(({ showResumeAppOpenAd }) => showResumeAppOpenAd())
                 .catch(() => {});
             } else {
               recordAppBackgrounded();
