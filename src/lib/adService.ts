@@ -669,6 +669,71 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
   return showInterstitialAd('resume');
 }
 
+// ─── Native App Open Ads ───
+// The Android AppOpenAdManager only preloads; it never shows on its own
+// (native lifecycle auto-show was disabled). JS owns the decision to show.
+
+export async function preloadAppOpenAd(): Promise<void> {
+  if (!isNative()) return;
+  if (isEffectivelyAdFree()) return;
+  try { await AppOpenAd.preloadAd(); } catch {}
+}
+
+async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult> {
+  if (!isNative()) return { granted: true, adShown: false, message: 'disabled' };
+  if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+  if (Date.now() - lastFullscreenAdEndedAt < RESUME_SUPPRESSION_MS) {
+    return { granted: true, adShown: false, message: 'recent-ad-suppressed' };
+  }
+
+  try {
+    const adFree = await isAdFreeUser();
+    if (adFree) return { granted: true, adShown: false, message: 'pro-user' };
+  } catch {}
+  if (isEffectivelyAdFree()) return { granted: true, adShown: false, message: 'ad-free' };
+
+  const decision = placement === 'startup'
+    ? engineShouldShowStartupAd({ isAdFree: isAdFreeCached() })
+    : engineShouldShowResumeAd({ isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  // Make sure native has the latest entitlement flag before it decides.
+  await syncEffectiveAdFree();
+
+  try {
+    isAnyAdShowing = true;
+    const res = await AppOpenAd.showAdIfAvailable();
+    if (res?.shown) {
+      engineRecord(placement);
+      lastAdShownAt = Date.now();
+      sessionAdCount += 1;
+      return { granted: true, adShown: true };
+    }
+    return { granted: true, adShown: false, message: 'not-available' };
+  } catch {
+    return { granted: true, adShown: false, message: 'error' };
+  } finally {
+    isAnyAdShowing = false;
+    lastFullscreenAdEndedAt = Date.now();
+  }
+}
+
+/** Cold-start App Open ad. Falls back silently when no ad is cached yet. */
+export async function showStartupAppOpenAd(): Promise<AdResult> {
+  return showAppOpenAd('startup');
+}
+
+/**
+ * Resume App Open ad. Only fires when the app was actually away long enough
+ * (same quick-switch guard used by the resume interstitial).
+ */
+export async function showResumeAppOpenAd(): Promise<AdResult> {
+  if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < cfg().resumeMinAwayMs) {
+    return { granted: true, adShown: false, message: 'quick-switch-suppressed' };
+  }
+  return showAppOpenAd('resume');
+}
+
 export function isAdReady(): boolean {
   return interstitialLoaded || rewardedAdLoaded;
 }
