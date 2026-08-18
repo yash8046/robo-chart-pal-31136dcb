@@ -297,11 +297,13 @@ function registerListeners() {
   });
   AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
     interstitialLoaded = false;
+    await setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     setTimeout(() => loadInterstitialAd().catch(() => {}), 1200);
   });
   AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => {
     interstitialLoaded = false;
+    await setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     setTimeout(() => loadInterstitialAd().catch(() => {}), 1200);
   });
@@ -318,11 +320,13 @@ function registerListeners() {
   });
   AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
     rewardedAdLoaded = false;
+    await setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     setTimeout(() => loadRewardedAd().catch(() => {}), 1200);
   });
   AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
     rewardedAdLoaded = false;
+    await setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     setTimeout(() => loadRewardedAd().catch(() => {}), 1200);
   });
@@ -448,12 +452,18 @@ export async function showInterstitialAd(placement: AdPlacement = 'pre_action'):
     }
 
     isAnyAdShowing = true;
-    await AdMob.showInterstitial();
+    await setNativeAppOpenSuppressed(true);
+    try {
+      await AdMob.showInterstitial();
+    } finally {
+      await setNativeAppOpenSuppressed(false);
+    }
     interstitialLoaded = false;
     engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
     interstitialLoaded = false;
+    await setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     console.warn('Interstitial show failed:', err?.message);
     loadInterstitialAd().catch(() => {});
@@ -493,12 +503,18 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
     }
 
     isAnyAdShowing = true;
-    await AdMob.showRewardVideoAd();
+    await setNativeAppOpenSuppressed(true);
+    try {
+      await AdMob.showRewardVideoAd();
+    } finally {
+      await setNativeAppOpenSuppressed(false);
+    }
     rewardedAdLoaded = false;
     engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
     rewardedAdLoaded = false;
+    await setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     console.warn('Rewarded ad show failed:', err?.message);
     loadRewardedAd().catch(() => {});
@@ -797,12 +813,18 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
     }
 
     isAnyAdShowing = true;
-    await AdMob.showInterstitial();
+    await setNativeAppOpenSuppressed(true);
+    try {
+      await AdMob.showInterstitial();
+    } finally {
+      await setNativeAppOpenSuppressed(false);
+    }
     interstitialLoaded = false;
     engineRecord('navigation');
     return { granted: true, adShown: true };
   } catch (err: any) {
     interstitialLoaded = false;
+    await setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     console.warn('Navigation interstitial show failed:', err?.message);
     loadInterstitialAd().catch(() => {});
@@ -843,7 +865,12 @@ export async function trackStockDetailOpenForAd(symbol?: string): Promise<void> 
         if (!ready) return;
       }
       isAnyAdShowing = true;
-      await AdMob.showInterstitial();
+      await setNativeAppOpenSuppressed(true);
+      try {
+        await AdMob.showInterstitial();
+      } finally {
+        await setNativeAppOpenSuppressed(false);
+      }
       interstitialLoaded = false;
       engineRecord('stock_detail_open');
     } catch (err: any) {

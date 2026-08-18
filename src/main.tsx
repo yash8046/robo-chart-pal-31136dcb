@@ -100,9 +100,11 @@ if (Capacitor.isNativePlatform()) {
         await initAdMob();
         await initAdConfigRemote();
         // Cold-start App Open ad (native only shows when JS asks).
-        const { showStartupAppOpenAd, preloadAppOpenAd } = await import("./lib/adService");
+        // Cold start + resume App Open ads are owned by the native
+        // AppOpenAdManager (ProcessLifecycleOwner). JS only warms the cache
+        // and pushes ad-free/suppression state.
+        const { preloadAppOpenAd } = await import("./lib/adService");
         await preloadAppOpenAd();
-        setTimeout(() => { showStartupAppOpenAd().catch(() => {}); }, 1500);
       } catch (e) {
         console.warn('Monetization init error (ignored):', e);
       }
@@ -147,7 +149,6 @@ if (Capacitor.isNativePlatform()) {
                 .then(() => import("./lib/adService"))
                 .then(({ syncNativeAppOpenSuppression }) => syncNativeAppOpenSuppression())
                 .then(() => import("./lib/adService"))
-                .then(({ showResumeAppOpenAd }) => showResumeAppOpenAd())
                 .catch(() => {});
             } else {
               recordAppBackgrounded();
