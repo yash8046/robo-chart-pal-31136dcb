@@ -14,7 +14,8 @@
  *      ("AI Analysis Ready") and — on native — a local device notification is
  *      fired if the user isn't already looking at that AI tab.
  */
-import { AssetType, notifyAiReady } from './localAiNotifications';
+import { toast } from 'sonner';
+import { AssetType, notifyAiReady, isUserViewingAi } from './localAiNotifications';
 import { completeJob, failJob, releaseJob, startJob, type AiAnalysisJobRow } from './aiAnalysisJobs';
 import type { ExpiryResult } from './analysisExpiry';
 
