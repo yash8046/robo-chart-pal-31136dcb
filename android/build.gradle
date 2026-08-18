@@ -17,16 +17,17 @@ allprojects {
         mavenCentral()
     }
 
-    // lifecycle-viewmodel is a KMP anchor AAR whose only Android content is an
-    // empty manifest using the namespace
-    // androidx.lifecycle.lifecycle.viewmodel.anchor. Some Capacitor project
-    // configurations resolve that anchor as well as its Android target, causing
-    // AGP to generate the anchor R class twice in project_dex_archive.
-    // Resolve the KMP coordinate directly to the real Android implementation.
-    // This preserves ViewModel APIs and avoids excluding Lifecycle classes.
+    // Keep every AndroidX Lifecycle artifact on ONE version. Mixing 2.8.x
+    // (activity/capacitor) with 2.9.x (androidx.credentials, lifecycle-process)
+    // is what produced the duplicate
+    // androidx.lifecycle.lifecycle.viewmodel.anchor.R class at dex time.
+    // Use the plain coordinates only; Gradle picks the correct KMP variant.
     configurations.configureEach {
-        resolutionStrategy.dependencySubstitution {
-            substitute module('androidx.lifecycle:lifecycle-viewmodel') using module('androidx.lifecycle:lifecycle-viewmodel-android:2.9.4') because 'Use the Android target instead of packaging the KMP anchor AAR'
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'androidx.lifecycle') {
+                details.useVersion '2.9.4'
+                details.because 'Align all AndroidX Lifecycle artifacts on a single version'
+            }
         }
     }
 }
