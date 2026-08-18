@@ -35,7 +35,7 @@ public class NativeAdPlugin extends Plugin {
 
     private static final String TAG = "NativeAdPlugin";
     private NativeAdManager manager;
-    private final Map<String, NativeAdView> mountedViews = new HashMap<>();
+    private final Map<String, ClipTouchHost> mountedViews = new HashMap<>();
 
     @Override
     public void load() {
@@ -111,14 +111,24 @@ public class NativeAdPlugin extends Plugin {
                 if (adView == null) { call.reject("no such token"); return; }
 
                 // Detach if this token was already mounted (edge case: re-show)
-                NativeAdView prev = mountedViews.remove(token);
+                ClipTouchHost prev = mountedViews.remove(token);
                 if (prev != null && prev.getParent() != null) {
                     ((ViewGroup) prev.getParent()).removeView(prev);
+                }
+                if (adView.getParent() != null) {
+                    ((ViewGroup) adView.getParent()).removeView(adView);
                 }
 
                 float density = act.getResources().getDisplayMetrics().density;
                 int pw = Math.round(w.floatValue() * density);
                 int ph = Math.round(h.floatValue() * density);
+
+                // Host container: clips BOTH drawing and touch dispatch to the visible
+                // band. setClipBounds alone only affects drawing, so the ad could still
+                // swallow taps on the fixed Buy/Sell/SIP bar underneath.
+                ClipTouchHost host = new ClipTouchHost(act);
+                host.addView(adView, new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
                 // Position via translation (setX/setY) instead of layout margins so
                 // scroll repositioning never triggers a relayout pass — that relayout
@@ -126,18 +136,18 @@ public class NativeAdPlugin extends Plugin {
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
                 lp.leftMargin = 0;
                 lp.topMargin = 0;
-                adView.setLayoutParams(lp);
-                adView.setX(x.floatValue() * density);
-                adView.setY(y.floatValue() * density);
-                applyClip(adView, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density);
+                host.setLayoutParams(lp);
+                host.setX(x.floatValue() * density);
+                host.setY(y.floatValue() * density);
+                applyClip(host, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density);
 
                 // Attach to the Activity content root. Capacitor's WebView parent is not
                 // guaranteed to be a FrameLayout on every Android/Capacitor version; using
                 // android.R.id.content avoids silently attaching to the wrong container.
                 FrameLayout root = act.findViewById(android.R.id.content);
                 if (root == null) { call.reject("no Android content root"); return; }
-                root.addView(adView, lp);
-                mountedViews.put(token, adView);
+                root.addView(host, lp);
+                mountedViews.put(token, host);
                 Log.d(TAG, "shown token=" + token + " rect=" + x + "," + y + " " + pw + "x" + ph);
                 notifyListeners("nativeAdShown", new JSObject().put("token", token));
                 call.resolve(new JSObject().put("shown", true));
@@ -149,19 +159,46 @@ public class NativeAdPlugin extends Plugin {
     }
 
     /**
-     * Crop the overlay so it can never paint over fixed WebView chrome
-     * (Buy / Sell / SIP action bar, headers). Fully cropped → hidden, so it
-     * also stops intercepting touches on those controls.
+     * FrameLayout that only draws AND only receives touches inside the visible
+     * band [visibleTop, visibleBottom). Touches outside the band return false
+     * from dispatchTouchEvent, so the root FrameLayout keeps walking down the
+     * Z order and the WebView (Buy / Sell / SIP bar) gets the event.
      */
-    private void applyClip(NativeAdView v, int pw, int ph, float clipTopPx, float clipBottomPx) {
+    private static class ClipTouchHost extends FrameLayout {
+        private int visibleTop = 0;
+        private int visibleBottom = Integer.MAX_VALUE;
+
+        ClipTouchHost(android.content.Context ctx) { super(ctx); }
+
+        void setVisibleBand(int top, int bottom) {
+            this.visibleTop = top;
+            this.visibleBottom = bottom;
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+            if (getVisibility() != View.VISIBLE) return false;
+            float y = ev.getY();
+            if (y < visibleTop || y >= visibleBottom) return false;
+            return super.dispatchTouchEvent(ev);
+        }
+    }
+
+    /**
+     * Crop the overlay so it can never paint over — or steal taps from — fixed
+     * WebView chrome (Buy / Sell / SIP action bar, headers).
+     */
+    private void applyClip(ClipTouchHost v, int pw, int ph, float clipTopPx, float clipBottomPx) {
         int top = Math.max(0, Math.round(clipTopPx));
         int bottom = Math.min(ph, ph - Math.round(clipBottomPx));
         if (bottom <= top || pw <= 0) {
             v.setVisibility(View.INVISIBLE);
+            v.setVisibleBand(0, 0);
             v.setClipBounds(new android.graphics.Rect(0, 0, 0, 0));
             return;
         }
         v.setVisibility(View.VISIBLE);
+        v.setVisibleBand(top, bottom);
         if (top == 0 && bottom == ph) v.setClipBounds(null);
         else v.setClipBounds(new android.graphics.Rect(0, top, pw, bottom));
     }
@@ -178,7 +215,7 @@ public class NativeAdPlugin extends Plugin {
         Double clipBottom = call.getDouble("clipBottom", 0.0);
         Activity act = getActivity();
         act.runOnUiThread(() -> {
-            NativeAdView v = mountedViews.get(token);
+            ClipTouchHost v = mountedViews.get(token);
             if (v == null) { call.resolve(); return; }
             float density = act.getResources().getDisplayMetrics().density;
             int pw = Math.round(w.floatValue() * density);
@@ -205,9 +242,10 @@ public class NativeAdPlugin extends Plugin {
         if (token == null) { call.resolve(); return; }
         Activity act = getActivity();
         act.runOnUiThread(() -> {
-            NativeAdView v = mountedViews.remove(token);
-            if (v != null && v.getParent() != null) {
-                ((ViewGroup) v.getParent()).removeView(v);
+            ClipTouchHost v = mountedViews.remove(token);
+            if (v != null) {
+                v.removeAllViews();
+                if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
             }
             manager.destroyIssued(token);
             call.resolve();
@@ -220,9 +258,10 @@ public class NativeAdPlugin extends Plugin {
         Activity act = getActivity();
         if (act != null) {
             act.runOnUiThread(() -> {
-                for (NativeAdView v : mountedViews.values()) {
-                    if (v != null && v.getParent() != null) {
-                        ((ViewGroup) v.getParent()).removeView(v);
+                for (ClipTouchHost v : mountedViews.values()) {
+                    if (v != null) {
+                        v.removeAllViews();
+                        if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
                     }
                 }
                 mountedViews.clear();
@@ -230,4 +269,5 @@ public class NativeAdPlugin extends Plugin {
             });
         }
     }
+}
 }
