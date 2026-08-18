@@ -17,30 +17,16 @@ allprojects {
         mavenCentral()
     }
 
-    // ---------------------------------------------------------------------
-    // AndroidX Lifecycle version alignment.
-    //
-    // androidx.credentials:1.6.0 / firebase-auth request androidx.lifecycle 2.9.x,
-    // while androidx.activity:1.10.1, androidx.fragment:1.8.8 and the previously
-    // pinned lifecycle-process:2.8.7 request 2.8.x.
-    //
-    // Since 2.9.x the lifecycle modules are KMP artifacts: `lifecycle-viewmodel`
-    // redirects through Gradle module metadata to the `-android` "anchor" AAR whose
-    // namespace is `androidx.lifecycle.lifecycle.viewmodel.anchor`. When a 2.8.x
-    // request and a 2.9.x request end up on the same runtime classpath, both the
-    // plain and the anchor variant are packaged, so the generated
-    // `androidx.lifecycle.lifecycle.viewmodel.anchor.R` class exists in two JARs and
-    // D8 fails in :app:mergeProjectDexDebug with "defined multiple times".
-    //
-    // Fix: resolve every androidx.lifecycle artifact to one version (2.9.4). No
-    // lifecycle library is excluded or removed — only the version is unified.
-    // ---------------------------------------------------------------------
+    // lifecycle-viewmodel is a KMP anchor AAR whose only Android content is an
+    // empty manifest using the namespace
+    // androidx.lifecycle.lifecycle.viewmodel.anchor. Some Capacitor project
+    // configurations resolve that anchor as well as its Android target, causing
+    // AGP to generate the anchor R class twice in project_dex_archive.
+    // Resolve the KMP coordinate directly to the real Android implementation.
+    // This preserves ViewModel APIs and avoids excluding Lifecycle classes.
     configurations.configureEach {
-        resolutionStrategy.eachDependency { details ->
-            if (details.requested.group == 'androidx.lifecycle') {
-                details.useVersion '2.9.4'
-                details.because 'Align AndroidX Lifecycle to a single version (duplicate viewmodel anchor R class)'
-            }
+        resolutionStrategy.dependencySubstitution {
+            substitute module('androidx.lifecycle:lifecycle-viewmodel') using module('androidx.lifecycle:lifecycle-viewmodel-android:2.9.4') because 'Use the Android target instead of packaging the KMP anchor AAR'
         }
     }
 }
