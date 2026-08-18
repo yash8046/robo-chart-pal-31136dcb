@@ -32,19 +32,24 @@ public class AlgoInsightApp extends Application implements ComponentCallbacks2 {
     public void onCreate() {
         super.onCreate();
 
+        // Create the single App Open Ad manager IMMEDIATELY so it observes the
+        // very first process/activity lifecycle events (cold start). It only
+        // starts requesting ads once the SDK reports ready.
+        appOpenAdManager = new AppOpenAdManager(this);
+
         adsThread = new HandlerThread("ads-init");
         adsThread.start();
         new Handler(adsThread.getLooper()).post(() -> {
             try {
+                Log.d(AppOpenAdManager.TAG, "ADMOB_INIT_STARTED");
                 MobileAds.initialize(this, initializationStatus -> {
                     Log.d(TAG, "MobileAds SDK initialized (deferred)");
                     new Handler(Looper.getMainLooper()).post(() -> {
-                        appOpenAdManager = new AppOpenAdManager(AlgoInsightApp.this);
-                        appOpenAdManager.loadAd();
+                        if (appOpenAdManager != null) appOpenAdManager.onAdsSdkReady();
                     });
                 });
             } catch (Throwable t) {
-                Log.e(TAG, "MobileAds init failed", t);
+                Log.e(AppOpenAdManager.TAG, "ADMOB_INIT_FAILED " + t);
             }
         });
     }
