@@ -42,6 +42,15 @@ function shouldSuppressNativeAppOpenForRoute(): boolean {
   }
 }
 
+/**
+ * Tell the native App Open manager that another fullscreen ad
+ * (interstitial/rewarded) is on screen, so it never overlaps it.
+ */
+export async function setNativeAppOpenSuppressed(suppressed: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try { await AppOpenAd.setSuppressed({ suppressed }); } catch {}
+}
+
 /** Sync ad-free flag down to the native App Open Ad manager (persists in SharedPreferences). */
 export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
