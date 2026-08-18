@@ -526,23 +526,23 @@ export default function Portfolio() {
                     </div>
                     <Link to="/sip" className="text-[10px] text-primary/80 font-medium px-2 py-1 rounded-lg bg-primary/10">Manage</Link>
                   </div>
-                  <div className="flex gap-1 bg-background/60 rounded-lg p-0.5 border border-border/40 backdrop-blur-md">
+                  <div className="flex gap-1 bg-card/75 rounded-xl p-1 border border-border/50 backdrop-blur-md">
                     <button
                       onClick={() => setSipView('value')}
-                      className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
+                      className={`flex-1 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
                        sipView === 'value'
-                          ? 'bg-primary/80 text-foreground backdrop-blur-md border border-primary/90 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.16)]'
-                          : 'text-muted-foreground/60'
+                          ? 'bg-primary/15 text-primary ring-1 ring-primary/25'
+                          : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
                       Units & Value
                     </button>
                     <button
                       onClick={() => setSipView('profit')}
-                      className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
+                      className={`flex-1 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
                         sipView === 'profit'
-                          ? 'bg-primary/80 text-foreground backdrop-blur-md border border-primary/90 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.16)]'
-                          : 'text-muted-foreground/60'
+                          ? 'bg-primary/15 text-primary ring-1 ring-primary/25'
+                          : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
                       Profit / Loss
@@ -622,7 +622,7 @@ export default function Portfolio() {
                                 setStockTrade({ side: 'buy', symbol: holding.symbol, price: holding.currentPrice });
                               }
                             }}
-                            className="min-h-10 rounded-xl bg-gain/50 backdrop-blur-md border border-gain/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
+                            className="min-h-10 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
                           >
                             Buy more
                           </button>
