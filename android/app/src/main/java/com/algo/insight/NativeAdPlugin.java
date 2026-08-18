@@ -35,7 +35,7 @@ public class NativeAdPlugin extends Plugin {
 
     private static final String TAG = "NativeAdPlugin";
     private NativeAdManager manager;
-    private final Map<String, NativeAdView> mountedViews = new HashMap<>();
+    private final Map<String, ClipTouchHost> mountedViews = new HashMap<>();
 
     @Override
     public void load() {
