@@ -24,6 +24,7 @@ interface AppOpenAdPlugin {
   preloadAd(): Promise<{ loaded: boolean }>;
   showAdIfAvailable(): Promise<{ shown: boolean }>;
   setAdFree(opts: { adFree: boolean }): Promise<{ adFree: boolean }>;
+  setSuppressed(opts: { suppressed: boolean }): Promise<{ suppressed: boolean }>;
 }
 const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
