@@ -266,10 +266,21 @@ async function processSip(
       const nowMs = Date.now();
       const marketOpenNow = isStockMarketOpenAt(nowMs, sipMarket);
       if (!marketOpenNow) {
-        // Roll forward to the next trading day at 09:30 local.
-        const nextTradingMs = getNextTradingDay(nowMs, sipMarket);
-        const ymd = ymdLocal(nextTradingMs, sipMarket);
-        const retryAt = targetDateToRunAt(ymd, "stock", sipMarket);
+        // Roll forward to the next trading SESSION at 09:30 local.
+        // NOTE: getNextTradingDay() returns TODAY when today is a trading day,
+        // even after the close. That produced a retry timestamp in the past,
+        // so the plan stayed permanently "due" and every cron tick re-flagged
+        // it as market_closed. Always land on a FUTURE session.
+        let cursorMs = nowMs;
+        let retryAt = targetDateToRunAt(ymdLocal(getNextTradingDay(cursorMs, sipMarket), sipMarket), "stock", sipMarket);
+        let guard = 0;
+        while (new Date(retryAt).getTime() <= nowMs && guard < 10) {
+          cursorMs = getNextTradingDay(cursorMs, sipMarket) + 86_400_000; // day after that session
+          retryAt = targetDateToRunAt(ymdLocal(getNextTradingDay(cursorMs, sipMarket), sipMarket), "stock", sipMarket);
+          guard++;
+        }
+        const ymd = ymdLocal(new Date(retryAt).getTime(), sipMarket);
+
 
         // If this is the very first cycle (never executed, no transactions yet),
         // re-anchor the SIP to the actual first-deduction day so the user sees
