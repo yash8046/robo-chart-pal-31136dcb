@@ -112,7 +112,7 @@ dependencies {
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
 
     // ProcessLifecycleOwner for App Open Ads
-    implementation 'androidx.lifecycle:lifecycle-process:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-process:2.9.4'
 
 
 
