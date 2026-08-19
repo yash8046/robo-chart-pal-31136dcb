@@ -1220,20 +1220,31 @@ export default function CreditsPage() {
 
                       <div className="flex-1" />
 
-                      {/* CTA */}
+                      {/* CTA — glassmorphic */}
                       <button
                         onClick={() => handleUpgrade(p.id, p.offerToken)}
                         disabled={isCurrent || loadingThis}
                         className={cn(
-                          'mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border px-2 text-[13px] font-bold tracking-tight transition-all duration-200 ease-material active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70',
-                          isCurrent ? 'text-muted-foreground' : 'text-primary-foreground'
+                          'group/cta mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl border px-2 text-[13px] font-bold tracking-tight backdrop-blur-xl transition-all duration-200 ease-material hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
+                          isCurrent ? 'text-muted-foreground' : 'text-foreground'
                         )}
                         style={
                           isCurrent
-                            ? { background: 'hsl(var(--muted) / 0.45)', borderColor: 'hsl(var(--border) / 0.6)' }
-                            : { background: 'hsl(var(--primary))', borderColor: 'hsl(var(--primary))' }
+                            ? {
+                                background: 'hsl(var(--muted) / 0.20)',
+                                borderColor: 'hsl(var(--border) / 0.45)',
+                                boxShadow: 'inset 0 1px 0 hsl(var(--background) / 0.45)',
+                              }
+                            : {
+                                background:
+                                  'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.10))',
+                                borderColor: 'hsl(var(--primary) / 0.35)',
+                                boxShadow:
+                                  '0 6px 20px hsl(var(--primary) / 0.18), inset 0 1px 0 hsl(var(--background) / 0.40)',
+                              }
                         }
                       >
+
                         {loadingThis ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : isCurrent ? (
