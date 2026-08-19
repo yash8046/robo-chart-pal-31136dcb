@@ -68,28 +68,45 @@ export default function NativeAdSlot({
     // of fixed edge chrome (Buy/Sell/SIP bar) that horizontally overlaps.
     // Floating safe zones such as AlgoBot are precise rectangular cut-outs;
     // they must not crop a full-width strip out of the native ad.
+    // Safe-zone element lookups are CACHED. querySelectorAll on every scroll
+    // frame was forcing style/layout work inside the scroll handler.
+    let chromeZones: HTMLElement[] = [];
+    let botZones: HTMLElement[] = [];
+    const refreshZones = () => {
+      chromeZones = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[data-ad-safe-zone]:not([data-ad-safe-zone="algobot"]):not([data-ad-safe-zone="algobot-greeting"])',
+        ),
+      );
+      botZones = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[data-ad-safe-zone="algobot"], [data-ad-safe-zone="algobot-greeting"]',
+        ),
+      );
+    };
+    refreshZones();
+    const zoneRefreshTimer = window.setInterval(refreshZones, 1500);
+
     const bottomBoundary = (left: number, right: number) => {
       let boundary = window.innerHeight;
-      const zones = document.querySelectorAll<HTMLElement>('[data-ad-safe-zone]:not([data-ad-safe-zone="algobot"]):not([data-ad-safe-zone="algobot-greeting"])');
-      zones.forEach((z) => {
+      for (const z of chromeZones) {
         const r = z.getBoundingClientRect();
-        if (r.width <= 0 || r.height <= 0) return;
-        if (r.right <= left || r.left >= right) return;
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (r.right <= left || r.left >= right) continue;
         if (r.top < boundary) boundary = r.top;
-      });
+      }
       return boundary;
     };
 
     const exclusionRects = (adRect: DOMRect): NativeAdExclusionRect[] => {
       const exclusions: NativeAdExclusionRect[] = [];
-      const zones = document.querySelectorAll<HTMLElement>('[data-ad-safe-zone="algobot"], [data-ad-safe-zone="algobot-greeting"]');
-      zones.forEach((zone) => {
+      for (const zone of botZones) {
         const r = zone.getBoundingClientRect();
         const left = Math.max(adRect.left, r.left);
         const top = Math.max(adRect.top, r.top);
         const right = Math.min(adRect.right, r.right);
         const bottom = Math.min(adRect.bottom, r.bottom);
-        if (right <= left || bottom <= top) return;
+        if (right <= left || bottom <= top) continue;
         exclusions.push({
           left: Math.round(left - adRect.left),
           top: Math.round(top - adRect.top),
@@ -99,7 +116,7 @@ export default function NativeAdSlot({
             ? Math.round(Math.min(right - left, bottom - top) / 2)
             : Math.round(parseFloat(getComputedStyle(zone).borderRadius) || 0),
         });
-      });
+      }
       return exclusions;
     };
 
@@ -135,10 +152,18 @@ export default function NativeAdSlot({
     let lastSent: NativeAdRect | null = null;
     let revision = 0;
     let frame = 0;
+    let offscreen = false;
     const syncPosition = () => {
       frame = 0;
       const h = handleRef.current;
       if (!h) return;
+      if (document.hidden) return; // never drive native views while backgrounded
+      const raw = el.getBoundingClientRect();
+      // Fully outside the viewport: the native overlay is already clipped to
+      // nothing, so stop sending bridge traffic entirely until it comes back.
+      const nowOffscreen = raw.bottom <= 0 || raw.top >= window.innerHeight;
+      if (nowOffscreen && offscreen) return;
+      offscreen = nowOffscreen;
       const rect = measure();
       if (same(lastSent, rect)) return;
       lastSent = rect;
@@ -203,6 +228,7 @@ export default function NativeAdSlot({
     window.addEventListener('scroll', schedulePositionSync, { capture: true, passive: true });
     window.addEventListener('resize', schedulePositionSync, { passive: true });
     window.visualViewport?.addEventListener('resize', schedulePositionSync, { passive: true });
+    document.addEventListener('visibilitychange', schedulePositionSync);
     const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedulePositionSync) : null;
     resizeObserver?.observe(el);
 
@@ -213,6 +239,8 @@ export default function NativeAdSlot({
       window.removeEventListener('resize', schedulePositionSync);
       window.visualViewport?.removeEventListener('resize', schedulePositionSync);
       resizeObserver?.disconnect();
+      window.clearInterval(zoneRefreshTimer);
+      document.removeEventListener('visibilitychange', schedulePositionSync);
       if (frame) cancelAnimationFrame(frame);
       const h = handleRef.current;
       handleRef.current = null;
