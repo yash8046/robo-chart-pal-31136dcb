@@ -33,6 +33,8 @@ export interface NativeAdRect {
   clipBottom?: number;
   /** Rectangles, relative to the ad, where the WebView must remain visible/tappable. */
   exclusions?: NativeAdExclusionRect[];
+  /** Monotonic geometry revision; Android ignores older bridge deliveries. */
+  revision?: number;
 }
 
 export interface NativeAdExclusionRect {
@@ -40,6 +42,8 @@ export interface NativeAdExclusionRect {
   top: number;
   right: number;
   bottom: number;
+  /** Corner radius in CSS pixels. Half the width/height produces a circle. */
+  radius?: number;
 }
 
 const NativeAd = registerPlugin<NativeAdPlugin>('NativeAd');

@@ -94,7 +94,8 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
      * an ad on its own — JS drives it through showAdIfAvailable() so the Admin
      * Panel ad-format configuration is always honoured.
      */
-    private boolean autoShowEnabled = true;
+    private boolean startupAutoShowEnabled = false;
+    private boolean resumeAutoShowEnabled = false;
 
     private final long processStartTime = System.currentTimeMillis();
     private boolean coldStartHandled = false;
@@ -140,8 +141,15 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     }
 
     /** JS enables/disables native lifecycle auto-show (admin config driven). */
-    public void setAutoShow(boolean value) {
-        this.autoShowEnabled = value;
+    public void setAutoShow(boolean startup, boolean resume) {
+        this.startupAutoShowEnabled = startup;
+        this.resumeAutoShowEnabled = resume;
+        // Admin config arrives from the WebView after ProcessLifecycleOwner's
+        // first ON_START. If a cold-start ad is already cached, apply the newly
+        // hydrated policy immediately instead of waiting for another lifecycle.
+        if (startup && foreground && !coldStartHandled) {
+            main.post(this::maybeShowOnColdStart);
+        }
     }
 
     public boolean isShowingAd() {
@@ -321,7 +329,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
      */
     private void maybeShowOnColdStart() {
         if (coldStartHandled) return;
-        if (!autoShowEnabled) return;
+        if (!startupAutoShowEnabled) return;
         if (!foreground) return;
         if (System.currentTimeMillis() - processStartTime > COLD_START_WINDOW_MS) {
             coldStartHandled = true;
@@ -340,15 +348,12 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
         if (isShowingAd) return; // returning from our own ad activity
 
-        if (!autoShowEnabled) {
-            // JS owns the show decision — just keep the cache warm.
-            if (!isAdAvailable()) loadAd();
-            if (backgroundedAt == 0L) coldStartHandled = true;
-            return;
-        }
-
         boolean isColdStart = backgroundedAt == 0L;
         if (isColdStart) {
+            if (!startupAutoShowEnabled) {
+                if (!isAdAvailable()) loadAd();
+                return;
+            }
             if (isAdAvailable()) {
                 coldStartHandled = true;
                 main.post(this::showAdIfAvailable);
@@ -359,6 +364,10 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         }
 
         long away = System.currentTimeMillis() - backgroundedAt;
+        if (!resumeAutoShowEnabled) {
+            if (!isAdAvailable()) loadAd();
+            return;
+        }
         if (away < MIN_BACKGROUND_MS) {
             Log.d(TAG, "APP_OPEN_NOT_AVAILABLE reason=quick-switch away=" + away + "ms");
             loadAd();

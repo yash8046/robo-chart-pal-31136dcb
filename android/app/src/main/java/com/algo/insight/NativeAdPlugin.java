@@ -43,6 +43,7 @@ public class NativeAdPlugin extends Plugin {
     private static final String TAG = "NativeAdPlugin";
     private NativeAdManager manager;
     private final Map<String, ClipTouchHost> mountedViews = new HashMap<>();
+    private final Map<String, Long> geometryRevisions = new HashMap<>();
 
     @Override
     public void load() {
@@ -111,6 +112,7 @@ public class NativeAdPlugin extends Plugin {
         Double clipTop = call.getDouble("clipTop", 0.0);
         Double clipBottom = call.getDouble("clipBottom", 0.0);
         JSArray exclusions = call.getArray("exclusions");
+        Long revision = call.getLong("revision", 0L);
 
         Activity act = getActivity();
         act.runOnUiThread(() -> {
@@ -145,21 +147,24 @@ public class NativeAdPlugin extends Plugin {
                 // assignments, never accumulated translations or scroll deltas. The
                 // JS bridge coalesces updates so an old scroll coordinate cannot be
                 // applied after a newer one and produce visible trailing/drift.
+                FrameLayout root = act.findViewById(android.R.id.content);
+                if (root == null) { call.reject("no Android content root"); return; }
+                int[] webLocation = new int[2];
+                int[] rootLocation = new int[2];
+                getBridge().getWebView().getLocationInWindow(webLocation);
+                root.getLocationInWindow(rootLocation);
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
-                lp.leftMargin = 0;
-                lp.topMargin = 0;
+                lp.leftMargin = webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density);
+                lp.topMargin = webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density);
                 host.setLayoutParams(lp);
-                host.setX(x.floatValue() * density);
-                host.setY(y.floatValue() * density);
                 applyClip(host, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
 
                 // Attach to the Activity content root. Capacitor's WebView parent is not
                 // guaranteed to be a FrameLayout on every Android/Capacitor version; using
                 // android.R.id.content avoids silently attaching to the wrong container.
-                FrameLayout root = act.findViewById(android.R.id.content);
-                if (root == null) { call.reject("no Android content root"); return; }
                 root.addView(host, lp);
                 mountedViews.put(token, host);
+                geometryRevisions.put(token, revision);
                 Log.d(TAG, "shown token=" + token + " rect=" + x + "," + y + " " + pw + "x" + ph);
                 notifyListeners("nativeAdShown", new JSObject().put("token", token));
                 call.resolve(new JSObject().put("shown", true));
@@ -194,7 +199,13 @@ public class NativeAdPlugin extends Plugin {
         private final int slop;
         private android.view.MotionEvent bufferedDown;
         private View scrollTarget;
-        private final List<RectF> exclusions = new ArrayList<>();
+        private final List<Exclusion> exclusions = new ArrayList<>();
+
+        private static class Exclusion {
+            final RectF rect;
+            final float radius;
+            Exclusion(RectF rect, float radius) { this.rect = rect; this.radius = radius; }
+        }
 
         ClipTouchHost(android.content.Context ctx) {
             super(ctx);
@@ -208,15 +219,24 @@ public class NativeAdPlugin extends Plugin {
             this.visibleBottom = bottom;
         }
 
-        void setExclusions(List<RectF> next) {
+        void setExclusions(List<Exclusion> next) {
             exclusions.clear();
             exclusions.addAll(next);
             invalidate();
         }
 
         private boolean isExcluded(float x, float y) {
-            for (RectF rect : exclusions) {
-                if (rect.contains(x, y)) return true;
+            for (Exclusion exclusion : exclusions) {
+                RectF rect = exclusion.rect;
+                if (!rect.contains(x, y)) continue;
+                if (exclusion.radius <= 0) return true;
+                float cx = rect.centerX();
+                float cy = rect.centerY();
+                float rx = Math.max(1f, rect.width() / 2f);
+                float ry = Math.max(1f, rect.height() / 2f);
+                float nx = (x - cx) / rx;
+                float ny = (y - cy) / ry;
+                if (nx * nx + ny * ny <= 1f) return true;
             }
             return false;
         }
@@ -228,7 +248,14 @@ public class NativeAdPlugin extends Plugin {
                 Path visible = new Path();
                 visible.setFillType(Path.FillType.EVEN_ODD);
                 visible.addRect(0, visibleTop, getWidth(), visibleBottom, Path.Direction.CW);
-                for (RectF rect : exclusions) visible.addRect(rect, Path.Direction.CW);
+                for (Exclusion exclusion : exclusions) {
+                    RectF rect = exclusion.rect;
+                    if (exclusion.radius > 0) {
+                        visible.addRoundRect(rect, exclusion.radius, exclusion.radius, Path.Direction.CW);
+                    } else {
+                        visible.addRect(rect, Path.Direction.CW);
+                    }
+                }
                 canvas.clipPath(visible);
             }
             super.dispatchDraw(canvas);
@@ -343,7 +370,7 @@ public class NativeAdPlugin extends Plugin {
         }
         v.setVisibility(View.VISIBLE);
         v.setVisibleBand(top, bottom);
-        List<RectF> exclusions = new ArrayList<>();
+        List<ClipTouchHost.Exclusion> exclusions = new ArrayList<>();
         if (rawExclusions != null) {
             for (int i = 0; i < rawExclusions.length(); i++) {
                 try {
@@ -352,7 +379,10 @@ public class NativeAdPlugin extends Plugin {
                     float exTop = (float) item.optDouble("top", 0) * density;
                     float right = (float) item.optDouble("right", 0) * density;
                     float exBottom = (float) item.optDouble("bottom", 0) * density;
-                    if (right > left && exBottom > exTop) exclusions.add(new RectF(left, exTop, right, exBottom));
+                    float radius = (float) item.optDouble("radius", 0) * density;
+                    if (right > left && exBottom > exTop) {
+                        exclusions.add(new ClipTouchHost.Exclusion(new RectF(left, exTop, right, exBottom), radius));
+                    }
                 } catch (Throwable ignored) {}
             }
         }
@@ -372,27 +402,35 @@ public class NativeAdPlugin extends Plugin {
         Double clipTop = call.getDouble("clipTop", 0.0);
         Double clipBottom = call.getDouble("clipBottom", 0.0);
         JSArray exclusions = call.getArray("exclusions");
+        Long revision = call.getLong("revision", 0L);
         Activity act = getActivity();
         act.runOnUiThread(() -> {
             ClipTouchHost v = mountedViews.get(token);
             if (v == null) { call.resolve(); return; }
+            long appliedRevision = geometryRevisions.containsKey(token) ? geometryRevisions.get(token) : 0L;
+            if (revision < appliedRevision) { call.resolve(); return; }
             float density = act.getResources().getDisplayMetrics().density;
             int pw = Math.round(w.floatValue() * density);
             int ph = Math.round(h.floatValue() * density);
             ViewGroup.LayoutParams base = v.getLayoutParams();
-            if (base instanceof FrameLayout.LayoutParams && (base.width != pw || base.height != ph)) {
+            FrameLayout root = act.findViewById(android.R.id.content);
+            if (root == null) { call.resolve(); return; }
+            int[] webLocation = new int[2];
+            int[] rootLocation = new int[2];
+            getBridge().getWebView().getLocationInWindow(webLocation);
+            root.getLocationInWindow(rootLocation);
+            int absoluteLeft = webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density);
+            int absoluteTop = webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density);
+            if (base instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) base;
-                lp.leftMargin = 0;
-                lp.topMargin = 0;
+                lp.leftMargin = absoluteLeft;
+                lp.topMargin = absoluteTop;
                 lp.width = pw;
                 lp.height = ph;
                 v.setLayoutParams(lp);
             }
-            // Absolute coordinates only. Never add scrollY, a previous position,
-            // or a translation delta; the latest DOM anchor is authoritative.
-            v.setX(x.floatValue() * density);
-            v.setY(y.floatValue() * density);
             applyClip(v, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
+            geometryRevisions.put(token, revision);
             call.resolve();
         });
     }
@@ -404,6 +442,7 @@ public class NativeAdPlugin extends Plugin {
         Activity act = getActivity();
         act.runOnUiThread(() -> {
             ClipTouchHost v = mountedViews.remove(token);
+            geometryRevisions.remove(token);
             if (v != null) {
                 v.removeAllViews();
                 if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
@@ -426,6 +465,7 @@ public class NativeAdPlugin extends Plugin {
                     }
                 }
                 mountedViews.clear();
+                geometryRevisions.clear();
                 if (manager != null) manager.destroyAll();
             });
         }

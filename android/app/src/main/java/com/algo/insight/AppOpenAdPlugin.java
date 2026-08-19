@@ -59,13 +59,14 @@ public class AppOpenAdPlugin extends Plugin {
     /** JS toggles native lifecycle auto-show (Admin Panel format routing). */
     @PluginMethod()
     public void setAutoShow(PluginCall call) {
-        boolean value = call.getBoolean("autoShow", true);
+        boolean startup = call.getBoolean("startup", false);
+        boolean resume = call.getBoolean("resume", false);
         Application app = getActivity().getApplication();
         if (app instanceof AlgoInsightApp) {
             AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
-            if (manager != null) manager.setAutoShow(value);
+            if (manager != null) manager.setAutoShow(startup, resume);
         }
-        call.resolve(new JSObject().put("autoShow", value));
+        call.resolve(new JSObject().put("startup", startup).put("resume", resume));
     }
 
     @PluginMethod()

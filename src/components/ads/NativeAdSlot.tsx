@@ -95,6 +95,9 @@ export default function NativeAdSlot({
           top: Math.round(top - adRect.top),
           right: Math.round(right - adRect.left),
           bottom: Math.round(bottom - adRect.top),
+          radius: zone.dataset.adSafeZone === 'algobot'
+            ? Math.round(Math.min(right - left, bottom - top) / 2)
+            : Math.round(parseFloat(getComputedStyle(zone).borderRadius) || 0),
         });
       });
       return exclusions;
@@ -130,6 +133,7 @@ export default function NativeAdSlot({
       JSON.stringify(a.exclusions ?? []) === JSON.stringify(b.exclusions ?? []);
 
     let lastSent: NativeAdRect | null = null;
+    let revision = 0;
     let frame = 0;
     const syncPosition = () => {
       frame = 0;
@@ -138,7 +142,7 @@ export default function NativeAdSlot({
       const rect = measure();
       if (same(lastSent, rect)) return;
       lastSent = rect;
-      void h.updateRect(rect);
+      void h.updateRect({ ...rect, revision: ++revision });
     };
 
     const schedulePositionSync = () => {
@@ -155,7 +159,7 @@ export default function NativeAdSlot({
         PRODUCTION_NATIVE_AD_UNIT_ID,
         TEST_NATIVE_AD_UNIT_ID,
         placement,
-        measure(),
+        { ...measure(), revision: ++revision },
       );
       if (cancelled) {
         handle?.destroy();
@@ -169,7 +173,7 @@ export default function NativeAdSlot({
       lastSent = null;
       setLoaded(true);
       // Sync against the rect as of the frame the overlay actually attached.
-      void handle.updateRect(measure());
+      void handle.updateRect({ ...measure(), revision: ++revision });
     };
 
     // Lazy-load: request the ad only once the slot is near the viewport.
