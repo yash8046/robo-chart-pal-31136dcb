@@ -97,6 +97,11 @@ export default function AlgoBotBubble() {
               : 'calc(env(safe-area-inset-bottom, 0px) + 120px)',
           }}
           aria-label="Open Algo Bot"
+          // Native AdMob Native Ads render in an Android overlay ABOVE the
+          // WebView, so no CSS z-index can beat them. Tagging the bubble as an
+          // ad safe zone makes the native overlay clip itself (visually AND for
+          // touch) around this element, so the bot stays visible + clickable.
+          data-ad-safe-zone="algobot"
         >
           {/* Pulse ring */}
           {!onChartsPage && <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2.4s' }} />}
@@ -128,6 +133,7 @@ export default function AlgoBotBubble() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+            data-ad-safe-zone="algobot-greeting"
             className={`fixed ${onChartsPage ? 'z-[131]' : 'z-[171]'} max-w-[230px]`}
             style={{
               right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
