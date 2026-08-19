@@ -383,6 +383,8 @@ export async function initAdMob(): Promise<void> {
   try {
     useAdSystem.subscribe((state, prev) => {
       syncEffectiveAdFree();
+      syncNativeAppOpenAutoShow();
+
       const flagsChanged = state.flags !== prev.flags;
       const globalChanged = state.global !== prev.global;
       const presetChanged = state.preset !== prev.preset;
