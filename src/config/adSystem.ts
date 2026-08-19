@@ -28,7 +28,13 @@ export type AdPlacement =
   | 'reward_credits';
 
 
-export type AdType = 'interstitial' | 'rewarded' | 'rewarded_interstitial';
+/**
+ * Ad formats a placement can use.
+ *  - `app_open`  → Google App Open Ad (native AppOpenAdManager)
+ *  - `interstitial` → AdMob interstitial
+ *  - `none` → placement resolves to no ad (same as disabled, but keeps history)
+ */
+export type AdType = 'interstitial' | 'rewarded' | 'rewarded_interstitial' | 'app_open' | 'none';
 
 export interface PlacementConfig {
   enabled: boolean;
@@ -114,7 +120,7 @@ const DEFAULT_FLAGS: FeatureFlags = {
 const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
   startup: {
     enabled: true,
-    adType: 'interstitial',
+    adType: 'app_open',
     cooldownSeconds: 0,
     probability: 1,
     delayMs: 1500,
@@ -125,7 +131,7 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
 
   resume: {
     enabled: true,
-    adType: 'interstitial',
+    adType: 'app_open',
     cooldownSeconds: 60,
     probability: 1,
     suppressDuringAuth: true,
