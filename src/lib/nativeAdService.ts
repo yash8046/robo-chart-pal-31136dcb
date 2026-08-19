@@ -31,6 +31,15 @@ export interface NativeAdRect {
   clipTop?: number;
   /** px cropped from the bottom (e.g. behind the Buy/Sell/SIP action bar). */
   clipBottom?: number;
+  /** Rectangles, relative to the ad, where the WebView must remain visible/tappable. */
+  exclusions?: NativeAdExclusionRect[];
+}
+
+export interface NativeAdExclusionRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 const NativeAd = registerPlugin<NativeAdPlugin>('NativeAd');
@@ -85,13 +94,37 @@ export async function showNativeAd(
     }
     const token = res.token;
     await NativeAd.showNative({ token, ...rect });
+    let destroyed = false;
+    let updateInFlight = false;
+    let pendingRect: NativeAdRect | null = null;
+
+    // Capacitor bridge calls are asynchronous. Sending one update per animation
+    // frame used to queue stale positions faster than Android could apply them,
+    // so the overlay kept drifting after the WebView had stopped scrolling.
+    // Keep at most one native update in flight and always replace the pending
+    // value with the newest absolute DOM rect. No position is accumulated.
+    const flushLatestRect = async () => {
+      if (destroyed || updateInFlight || !pendingRect) return;
+      updateInFlight = true;
+      const next = pendingRect;
+      pendingRect = null;
+      try {
+        await NativeAd.updateRect({ token, ...next });
+      } catch {}
+      updateInFlight = false;
+      if (pendingRect && !destroyed) void flushLatestRect();
+    };
+
     return {
       token,
-      async destroy() { try { await NativeAd.destroyNative({ token }); } catch {} },
+      async destroy() {
+        destroyed = true;
+        pendingRect = null;
+        try { await NativeAd.destroyNative({ token }); } catch {}
+      },
       async updateRect(next) {
-        try {
-          await NativeAd.updateRect({ token, ...next });
-        } catch {}
+        pendingRect = next;
+        await flushLatestRect();
       },
     };
   } catch (err) {
