@@ -1,4 +1,5 @@
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
+import { bumpCounter } from '@/lib/trackCounter';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, Shield, Target, AlertTriangle, Brain } from 'lucide-react';
@@ -347,6 +348,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
        // Limit order (buy only)
        if (orderType === 'limit' && isBuy) {
+         bumpCounter('limit_orders_placed');
          const placed = await placeLimitBuyOrder(symbol, resolvedYahoo, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
          if (!placed) {
            toast.error('Limit order was not placed. Please check balance or price.');

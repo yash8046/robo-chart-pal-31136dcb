@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Loader2, Check, X, AlertTriangle, Gem, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw, Timer, Gift, Flame, CalendarCheck } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Loader2, Check, X, AlertTriangle, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw, Timer, Gift, Flame, CalendarCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -1023,7 +1023,7 @@ export default function CreditsPage() {
                     className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
                     style={{ background: 'hsl(var(--background) / 0.5)', borderColor: 'hsl(var(--border) / 0.6)' }}
                   >
-                    <Gem className="h-2.5 w-2.5 text-primary" /> Pricing
+                    <Zap className="h-2.5 w-2.5 text-primary" /> Pricing
                   </span>
                   <h2 className="text-[22px] font-black leading-tight tracking-tight text-foreground">
                     Choose the plan that matches<br />your investing journey
@@ -1096,11 +1096,18 @@ export default function CreditsPage() {
                   return (
                     <article
                       key={p.id}
-                      className="relative flex min-w-0 flex-col rounded-2xl border p-4 backdrop-blur-xl transition-all duration-300 ease-material sm:p-5"
+                      id={`plan-card-${p.id}`}
+                      className={cn(
+                        'relative flex min-w-0 scroll-mt-24 flex-col rounded-2xl border p-4 backdrop-blur-xl transition-all duration-300 ease-material sm:p-5',
+                        // Mobile: surface the Best Value (₹299) plan first.
+                        isPopular && 'order-first sm:order-none'
+                      )}
                       style={{
                         background: 'hsl(var(--card) / 0.72)',
-                        borderColor: isCurrent ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--border) / 0.55)',
-                        boxShadow: '0 4px 18px -12px hsl(var(--foreground) / 0.30)',
+                        borderColor: isCurrent || isPopular ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--border) / 0.55)',
+                        boxShadow: isPopular
+                          ? '0 8px 28px -14px hsl(var(--primary) / 0.55)'
+                          : '0 4px 18px -12px hsl(var(--foreground) / 0.30)',
                       }}
                     >
                       {/* Header row: icon + name + badge */}
@@ -1116,8 +1123,16 @@ export default function CreditsPage() {
                             <h3 className="text-[16px] font-bold leading-none tracking-tight text-foreground">{p.name}</h3>
                             {tierBadge && (
                               <span
-                                className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em] text-muted-foreground"
-                                style={{ background: 'hsl(var(--muted) / 0.5)' }}
+                                className={cn(
+                                  'rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em]',
+                                  isPopular ? 'text-primary' : 'text-muted-foreground'
+                                )}
+                                style={{
+                                  background: isPopular
+                                    ? 'hsl(var(--primary) / 0.14)'
+                                    : 'hsl(var(--muted) / 0.5)',
+                                  border: isPopular ? '1px solid hsl(var(--primary) / 0.35)' : undefined,
+                                }}
                               >
                                 {tierBadge}
                               </span>
@@ -1213,7 +1228,18 @@ export default function CreditsPage() {
                             ))}
                           </ul>
                           {d.nextHint && (
-                            <p className="mt-2.5 text-[11px] font-bold text-foreground/70">{d.nextHint}</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const targetId = p.id === 'trader' ? 'pro' : 'trader';
+                                document
+                                  .getElementById(`plan-card-${targetId}`)
+                                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              }}
+                              className="mt-2.5 text-[11px] font-bold text-primary underline-offset-2 transition-opacity hover:underline active:opacity-70"
+                            >
+                              {d.nextHint}
+                            </button>
                           )}
                         </div>
                       )}

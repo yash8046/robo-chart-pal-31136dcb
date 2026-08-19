@@ -209,7 +209,7 @@ export default function CryptoDetailPage() {
   const [interval, setInterval] = useState('1m');
   const [sipOpen, setSipOpen] = useState(false);
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
-  const { awardXP: awardPageXP } = useGamificationContext();
+  const { awardXP: awardPageXP, trackFeatureUse } = useGamificationContext();
   const viewTrackedRef = useRef(false);
   const fundamentalsRef = useRef<HTMLDivElement>(null);
 
@@ -256,6 +256,7 @@ export default function CryptoDetailPage() {
     if (pair && !viewTrackedRef.current) {
       viewTrackedRef.current = true;
       awardPageXP('VIEW_STOCK_DETAIL').catch(() => {});
+      trackFeatureUse('crypto_views').catch(() => {});
       trackCryptoView({
         symbol: pair,
         name: pairInfo?.label || pair,
@@ -263,7 +264,7 @@ export default function CryptoDetailPage() {
       });
     }
     return () => { viewTrackedRef.current = false; };
-  }, [pair, pairInfo, awardPageXP]);
+  }, [pair, pairInfo, awardPageXP, trackFeatureUse]);
 
   // Live price + 24h stats: single subscription to the centralized live
   // market store (fed by the ONE Binance WebSocket in liveMarketBootstrap).
