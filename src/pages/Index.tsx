@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { bumpCounter } from '@/lib/trackCounter';
 import { formatPrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Link, useNavigate } from 'react-router-dom';
@@ -114,6 +115,20 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Count a "search use" once per settled query (debounced), not per keystroke.
+  const lastCountedSearchRef = useRef('');
+  useEffect(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return;
+    const t = setTimeout(() => {
+      if (lastCountedSearchRef.current === q) return;
+      lastCountedSearchRef.current = q;
+      bumpCounter('search_uses');
+    }, 800);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>(masterStocksCache || []);
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
