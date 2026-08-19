@@ -1220,7 +1220,18 @@ export default function CreditsPage() {
                             ))}
                           </ul>
                           {d.nextHint && (
-                            <p className="mt-2.5 text-[11px] font-bold text-foreground/70">{d.nextHint}</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const targetId = p.id === 'trader' ? 'pro' : 'trader';
+                                document
+                                  .getElementById(`plan-card-${targetId}`)
+                                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              }}
+                              className="mt-2.5 text-[11px] font-bold text-primary underline-offset-2 transition-opacity hover:underline active:opacity-70"
+                            >
+                              {d.nextHint}
+                            </button>
                           )}
                         </div>
                       )}
