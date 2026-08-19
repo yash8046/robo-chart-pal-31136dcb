@@ -776,6 +776,8 @@ async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult>
       engineRecord(placement);
       lastAdShownAt = Date.now();
       sessionAdCount += 1;
+      lastFullscreenAdEndedAt = Date.now();
+
       return { granted: true, adShown: true };
     }
     return { granted: true, adShown: false, message: 'not-available' };
