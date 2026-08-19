@@ -208,6 +208,9 @@ public class NativeAdPlugin extends Plugin {
         private android.view.MotionEvent bufferedDown;
         private View scrollTarget;
         private final List<Exclusion> exclusions = new ArrayList<>();
+        private final Path clipPath = new Path();
+        private boolean clipDirty = true;
+        private int clipWidth = -1;
 
         private static class Exclusion {
             final RectF rect;
@@ -223,14 +226,33 @@ public class NativeAdPlugin extends Plugin {
         void setScrollTarget(View v) { this.scrollTarget = v; }
 
         void setVisibleBand(int top, int bottom) {
+            if (this.visibleTop == top && this.visibleBottom == bottom) return;
             this.visibleTop = top;
             this.visibleBottom = bottom;
+            clipDirty = true;
+            invalidate();
         }
 
+        /**
+         * Diffed: identical geometry is a no-op, so a scroll that does not move
+         * the AlgoBot cut-out never invalidates or rebuilds the clip Path.
+         */
         void setExclusions(List<Exclusion> next) {
+            if (sameExclusions(next)) return;
             exclusions.clear();
             exclusions.addAll(next);
+            clipDirty = true;
             invalidate();
+        }
+
+        private boolean sameExclusions(List<Exclusion> next) {
+            if (next.size() != exclusions.size()) return false;
+            for (int i = 0; i < next.size(); i++) {
+                Exclusion a = exclusions.get(i);
+                Exclusion b = next.get(i);
+                if (a.radius != b.radius || !a.rect.equals(b.rect)) return false;
+            }
+            return true;
         }
 
         private boolean isExcluded(float x, float y) {
@@ -251,21 +273,30 @@ public class NativeAdPlugin extends Plugin {
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            int save = canvas.save();
-            if (!exclusions.isEmpty()) {
-                Path visible = new Path();
-                visible.setFillType(Path.FillType.EVEN_ODD);
-                visible.addRect(0, visibleTop, getWidth(), visibleBottom, Path.Direction.CW);
+            if (exclusions.isEmpty()) {
+                // Nothing to cut out — plain draw, no clipPath, no allocation.
+                super.dispatchDraw(canvas);
+                return;
+            }
+            // The Path is rebuilt ONLY when the band or cut-outs actually change,
+            // never once per scroll frame (that was pure GPU/CPU churn).
+            if (clipDirty || clipWidth != getWidth()) {
+                clipWidth = getWidth();
+                clipDirty = false;
+                clipPath.reset();
+                clipPath.setFillType(Path.FillType.EVEN_ODD);
+                clipPath.addRect(0, visibleTop, clipWidth, visibleBottom, Path.Direction.CW);
                 for (Exclusion exclusion : exclusions) {
                     RectF rect = exclusion.rect;
                     if (exclusion.radius > 0) {
-                        visible.addRoundRect(rect, exclusion.radius, exclusion.radius, Path.Direction.CW);
+                        clipPath.addRoundRect(rect, exclusion.radius, exclusion.radius, Path.Direction.CW);
                     } else {
-                        visible.addRect(rect, Path.Direction.CW);
+                        clipPath.addRect(rect, Path.Direction.CW);
                     }
                 }
-                canvas.clipPath(visible);
             }
+            int save = canvas.save();
+            canvas.clipPath(clipPath);
             super.dispatchDraw(canvas);
             canvas.restoreToCount(save);
         }
@@ -370,13 +401,14 @@ public class NativeAdPlugin extends Plugin {
         int top = Math.max(0, Math.round(clipTopPx));
         int bottom = Math.min(ph, ph - Math.round(clipBottomPx));
         if (bottom <= top || pw <= 0) {
+            if (v.getVisibility() == View.INVISIBLE) return; // already hidden, nothing to do
             v.setVisibility(View.INVISIBLE);
             v.setVisibleBand(0, 0);
             v.setExclusions(new ArrayList<>());
             v.setClipBounds(new android.graphics.Rect(0, 0, 0, 0));
             return;
         }
-        v.setVisibility(View.VISIBLE);
+        if (v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
         v.setVisibleBand(top, bottom);
         List<ClipTouchHost.Exclusion> exclusions = new ArrayList<>();
         if (rawExclusions != null) {
@@ -395,8 +427,12 @@ public class NativeAdPlugin extends Plugin {
             }
         }
         v.setExclusions(exclusions);
-        if (top == 0 && bottom == ph) v.setClipBounds(null);
-        else v.setClipBounds(new android.graphics.Rect(0, top, pw, bottom));
+        android.graphics.Rect nextBounds = (top == 0 && bottom == ph)
+            ? null : new android.graphics.Rect(0, top, pw, bottom);
+        android.graphics.Rect currentBounds = v.getClipBounds();
+        boolean changed = (nextBounds == null) != (currentBounds == null)
+            || (nextBounds != null && !nextBounds.equals(currentBounds));
+        if (changed) v.setClipBounds(nextBounds);
     }
 
     @PluginMethod
