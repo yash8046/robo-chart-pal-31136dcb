@@ -19,7 +19,6 @@ import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.gms.ads.nativead.NativeAdOptions;
 import com.google.android.gms.ads.nativead.NativeAdView;
@@ -53,9 +52,8 @@ public class NativeAdManager {
     private final Map<String, LoadCallback> pending = new HashMap<>();
     private final AtomicInteger tokenSeq = new AtomicInteger(1);
     private final Map<String, NativeAd> issued = new HashMap<>();
-    private final List<Runnable> afterMobileAdsInit = new ArrayList<>();
-    private boolean mobileAdsInitStarted = false;
-    private boolean mobileAdsInitialized = false;
+    /** Diagnostics: how many NativeAd objects this process currently holds. */
+    public int activeAdCount() { return issued.size() + cache.size(); }
 
     public interface LoadCallback {
         void onLoaded(String token);
@@ -66,9 +64,17 @@ public class NativeAdManager {
         this.appContext = context.getApplicationContext();
     }
 
+    /**
+     * Hard ceiling on simultaneously live NativeAd objects. Google explicitly
+     * warns that cached native ads have a large memory footprint; unbounded
+     * caching across rapid stock-page navigation was the leak path.
+     */
+    private static final int MAX_LIVE_ADS = 3;
+
     /** Preload without consuming; used to warm cache. */
     public void preload(String adUnitId, String placement) {
         if (cache.containsKey(placement)) return;
+        if (activeAdCount() >= MAX_LIVE_ADS) return;
         if (Boolean.TRUE.equals(loading.get(placement))) return;
         loadInternal(adUnitId, placement, 0, null);
     }
@@ -83,8 +89,8 @@ public class NativeAdManager {
             String token = "na_" + tokenSeq.incrementAndGet();
             issued.put(token, cached);
             cb.onLoaded(token);
-            // Refill cache in background — one-deep pipeline.
-            loadInternal(adUnitId, placement, 0, null);
+            // Refill cache in background — one-deep pipeline, memory capped.
+            if (activeAdCount() < MAX_LIVE_ADS) loadInternal(adUnitId, placement, 0, null);
             return;
         }
         if (Boolean.TRUE.equals(loading.get(placement))) {
@@ -111,6 +117,10 @@ public class NativeAdManager {
                             String token = "na_" + tokenSeq.incrementAndGet();
                             issued.put(token, nativeAd);
                             try { pcb.onLoaded(token); } catch (Throwable ignored) {}
+                        } else if (issued.size() + cache.size() >= MAX_LIVE_ADS) {
+                            // Nobody is waiting and we are at the memory ceiling:
+                            // destroy immediately rather than hoard native memory.
+                            try { nativeAd.destroy(); } catch (Throwable ignored) {}
                         } else {
                             // No waiter — cache it for the next request.
                             NativeAd old = cache.put(placement, nativeAd);
@@ -142,34 +152,14 @@ public class NativeAdManager {
         }));
     }
 
+    /**
+     * Native ads must never trigger their own MobileAds.initialize(): that was a
+     * SECOND concurrent SDK initialization racing the one in AlgoInsightApp and
+     * blocking on the SDK's internal lock. Everything now funnels through the
+     * single AdsInitializer path.
+     */
     private void runAfterMobileAdsInit(@NonNull Runnable action) {
-        if (mobileAdsInitialized) {
-            action.run();
-            return;
-        }
-        afterMobileAdsInit.add(action);
-        if (mobileAdsInitStarted) return;
-        mobileAdsInitStarted = true;
-        Log.d(TAG, "MobileAds initialize requested for native ads");
-        try {
-            MobileAds.initialize(appContext, initializationStatus -> main.post(() -> {
-                mobileAdsInitialized = true;
-                Log.d(TAG, "MobileAds initialized for native ads");
-                List<Runnable> queued = new ArrayList<>(afterMobileAdsInit);
-                afterMobileAdsInit.clear();
-                for (Runnable queuedAction : queued) {
-                    try { queuedAction.run(); } catch (Throwable t) { Log.e(TAG, "queued native ad action failed", t); }
-                }
-            }));
-        } catch (Throwable t) {
-            Log.e(TAG, "MobileAds init failed for native ads", t);
-            mobileAdsInitStarted = false;
-            List<Runnable> queued = new ArrayList<>(afterMobileAdsInit);
-            afterMobileAdsInit.clear();
-            for (Runnable queuedAction : queued) {
-                try { queuedAction.run(); } catch (Throwable ignored) {}
-            }
-        }
+        AdsInitializer.whenReady(appContext, action);
     }
 
     private void failPlacement(String placement, String reason) {
