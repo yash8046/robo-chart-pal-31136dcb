@@ -870,11 +870,16 @@ export async function showStartupAd(options: StartupAdOptions = {}): Promise<AdR
       if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
       // Make sure an ad is cached before asking the native manager to show it.
       await preloadAppOpenAd();
-      return await showStartupAppOpenAd();
+      const res = await showStartupAppOpenAd();
+      // Nothing shown (no fill / native already handled it) → don't burn the
+      // startup slot, a later trigger may still legitimately show one.
+      if (!res.adShown) startupAdConsumed = false;
+      return res;
     }
     return await showStartupInterstitialAd(options);
   } finally {
     fullscreenAdInFlight = false;
+
   }
 }
 
