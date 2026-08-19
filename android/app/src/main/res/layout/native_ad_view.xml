@@ -47,7 +47,7 @@
                     android:ellipsize="end"
                     android:textStyle="bold"
                     android:textSize="14sp"
-                    android:textColor="#FFFFFFFF" />
+                    android:textColor="@color/native_ad_text" />
 
                 <TextView
                     android:id="@+id/ad_advertiser"
@@ -56,7 +56,7 @@
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textSize="11sp"
-                    android:textColor="#B3FFFFFF" />
+                    android:textColor="@color/native_ad_text_dim" />
             </LinearLayout>
 
             <TextView
@@ -81,7 +81,7 @@
             android:maxLines="2"
             android:ellipsize="end"
             android:textSize="12sp"
-            android:textColor="#CCFFFFFF" />
+            android:textColor="@color/native_ad_text_dim" />
 
         <com.google.android.gms.ads.nativead.MediaView
             android:id="@+id/ad_media"
