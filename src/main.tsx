@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import "./i18n"; // Initialise translations (auto-detects from localStorage / navigator).
-import { initAdMob, showResumeInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
+import { initAdMob, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { initAdConfigRemote } from "./services/adConfigRemote";
 import { installFetchInterceptor } from "./lib/fetchInterceptor";
@@ -149,6 +149,10 @@ if (Capacitor.isNativePlatform()) {
                 .then(() => import("./lib/adService"))
                 .then(({ syncNativeAppOpenSuppression }) => syncNativeAppOpenSuppression())
                 .then(() => import("./lib/adService"))
+                // Background → foreground: run the configured resume ad
+                // (App Open or interstitial, per Admin Panel). The router
+                // de-dupes rapid lifecycle callbacks internally.
+                .then(({ showResumeAd }) => showResumeAd())
                 .catch(() => {});
             } else {
               recordAppBackgrounded();
