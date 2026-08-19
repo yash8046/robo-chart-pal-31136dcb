@@ -512,6 +512,9 @@ const makeGuidedTourSeed = (routeSymbol: string): { data: StockFundamentals; can
 export default function StockDetailPage() {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
+  // Similar Stocks / related lists must use the SAME open-stock flow as the
+  // rest of the app (recently viewed + configured ad logic + navigation).
+  const openStockFlow = useOpenStock();
   const location = useLocation();
   const isMobile = useIsMobile();
   const isGuidedTourStep = (location.state as { guidedTourStep?: number } | null)?.guidedTourStep === 3;
