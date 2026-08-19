@@ -1,5 +1,6 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { useEffect, useState } from 'react'; // rebuild
+import { bumpCounter } from '@/lib/trackCounter';
+import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate } from 'react-router-dom';
 import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin, BarChart3, ChevronRight } from 'lucide-react';
@@ -167,6 +168,20 @@ export default function CryptoPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Count a "search use" once per settled query (debounced), not per keystroke.
+  const lastCountedSearchRef = useRef('');
+  useEffect(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return;
+    const t = setTimeout(() => {
+      if (lastCountedSearchRef.current === q) return;
+      lastCountedSearchRef.current = q;
+      bumpCounter('search_uses');
+    }, 800);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
   const [searchTickers, setSearchTickers] = useState<Map<string, { price: number; changePercent: number }>>(new Map());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();

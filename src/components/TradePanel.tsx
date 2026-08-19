@@ -1,4 +1,5 @@
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
+import { bumpCounter } from '@/lib/trackCounter';
 import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
@@ -132,6 +133,7 @@ export default function TradePanel() {
 
     // Limit order (buy only)
     if (orderType === 'limit' && side === 'buy') {
+      bumpCounter('limit_orders_placed');
       if (!canBuy) {
         toast.error(total > balance ? 'Insufficient available balance' : 'Enter a valid limit price');
         return;

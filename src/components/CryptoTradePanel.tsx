@@ -1,4 +1,5 @@
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
+import { bumpCounter } from '@/lib/trackCounter';
 import { useEffect, useMemo, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
@@ -101,6 +102,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
     }
     // BUY limit
     else if (side === 'buy' && orderType === 'limit') {
+      bumpCounter('limit_orders_placed');
       if (!canBuyLimit) { toast.error('Insufficient balance or invalid limit'); return; }
       try {
         const ok = await placeLimitOrder(selectedPair, limitUsd, qtyNum, undefined, 'buy');

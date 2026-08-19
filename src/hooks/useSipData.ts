@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { syncCounterMax } from '@/lib/trackCounter';
 import { useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -118,6 +119,8 @@ export function useSipTransactions(sipId?: string) {
       if (sipId) q = q.eq('sip_id', sipId);
       const { data, error } = await q;
       if (error) throw error;
+      // Keep the achievement counter in sync with real executed SIP buys.
+      if (!sipId) syncCounterMax('sip_executed_count', (data ?? []).length);
       return data as SipTransaction[];
     },
   });
