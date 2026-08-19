@@ -82,14 +82,31 @@ export async function syncNativeAppOpenSuppression(): Promise<void> {
 }
 
 /**
- * Native lifecycle auto-show is OFF: JS owns every App Open show decision so
- * the Admin Panel's per-placement format/enabled/cooldown config is always
- * applied (native only knows about ad-free + suppression).
+ * Sync native lifecycle auto-show with the Admin Panel format.
+ *
+ * When the startup OR resume placement is configured as `app_open`, the native
+ * AppOpenAdManager is allowed to show on its own — it is the only layer that
+ * exists early enough during a cold start (JS boots seconds later, by which
+ * time the cold-start window can already be gone). Native has its own
+ * min-interval + suppression guards, so a later JS-driven show is a no-op.
+ * When neither placement uses App Open, auto-show stays OFF.
  */
-export async function disableNativeAppOpenAutoShow(): Promise<void> {
+export async function syncNativeAppOpenAutoShow(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
-  try { await AppOpenAd.setAutoShow({ autoShow: false }); } catch {}
+  let autoShow = false;
+  try {
+    const p = getAdConfig().placements;
+    const usesAppOpen = (k: 'startup' | 'resume') => !!p[k]?.enabled && p[k]?.adType === 'app_open';
+    autoShow = (usesAppOpen('startup') || usesAppOpen('resume')) && !isEffectivelyAdFree();
+  } catch {}
+  try { await AppOpenAd.setAutoShow({ autoShow }); } catch {}
 }
+
+/** @deprecated kept for compatibility — now delegates to the config-driven sync. */
+export async function disableNativeAppOpenAutoShow(): Promise<void> {
+  await syncNativeAppOpenAutoShow();
+}
+
 
 export interface AdResult {
   granted: boolean;
