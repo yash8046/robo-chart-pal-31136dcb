@@ -25,6 +25,7 @@ interface AppOpenAdPlugin {
   showAdIfAvailable(): Promise<{ shown: boolean }>;
   setAdFree(opts: { adFree: boolean }): Promise<{ adFree: boolean }>;
   setSuppressed(opts: { suppressed: boolean }): Promise<{ suppressed: boolean }>;
+  setAutoShow(opts: { autoShow: boolean }): Promise<{ autoShow: boolean }>;
 }
 const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
@@ -78,6 +79,16 @@ async function syncEffectiveAdFree(): Promise<void> {
 
 export async function syncNativeAppOpenSuppression(): Promise<void> {
   await syncEffectiveAdFree();
+}
+
+/**
+ * Native lifecycle auto-show is OFF: JS owns every App Open show decision so
+ * the Admin Panel's per-placement format/enabled/cooldown config is always
+ * applied (native only knows about ad-free + suppression).
+ */
+export async function disableNativeAppOpenAutoShow(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try { await AppOpenAd.setAutoShow({ autoShow: false }); } catch {}
 }
 
 export interface AdResult {
@@ -345,6 +356,7 @@ export async function initAdMob(): Promise<void> {
   // then re-sync after backend resolves (authoritative). Includes the admin Master Ads
   // toggle and the remote `ads_global_kill` flag.
   syncEffectiveAdFree();
+  disableNativeAppOpenAutoShow();
   isAdFreeUser().then(() => syncEffectiveAdFree()).catch(() => {});
 
   // Re-sync whenever the admin toggles the Master Ads (or any ad-config) switch.
