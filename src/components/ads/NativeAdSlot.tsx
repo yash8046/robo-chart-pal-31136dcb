@@ -180,18 +180,25 @@ export default function NativeAdSlot({
       ref={ref}
       className={className}
       style={{
+        position: 'relative',
         width: '100%',
         height: AD_HEIGHT_DP,
+        minHeight: AD_HEIGHT_DP,
+        overflow: 'hidden',
+        background: 'transparent',
+        border: 'none',
+        boxShadow: 'none',
         ...style,
       }}
       aria-hidden
     >
       {!loaded && (
         <div
-          className="w-full h-full rounded-2xl border border-border/20 bg-card/40 animate-pulse"
+          className="w-full h-full rounded-2xl bg-muted/10 animate-pulse"
           style={{ minHeight: AD_HEIGHT_DP }}
         />
       )}
     </div>
+
   );
 }
