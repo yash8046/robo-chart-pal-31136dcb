@@ -1096,11 +1096,18 @@ export default function CreditsPage() {
                   return (
                     <article
                       key={p.id}
-                      className="relative flex min-w-0 flex-col rounded-2xl border p-4 backdrop-blur-xl transition-all duration-300 ease-material sm:p-5"
+                      id={`plan-card-${p.id}`}
+                      className={cn(
+                        'relative flex min-w-0 scroll-mt-24 flex-col rounded-2xl border p-4 backdrop-blur-xl transition-all duration-300 ease-material sm:p-5',
+                        // Mobile: surface the Best Value (₹299) plan first.
+                        isPopular && 'order-first sm:order-none'
+                      )}
                       style={{
                         background: 'hsl(var(--card) / 0.72)',
-                        borderColor: isCurrent ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--border) / 0.55)',
-                        boxShadow: '0 4px 18px -12px hsl(var(--foreground) / 0.30)',
+                        borderColor: isCurrent || isPopular ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--border) / 0.55)',
+                        boxShadow: isPopular
+                          ? '0 8px 28px -14px hsl(var(--primary) / 0.55)'
+                          : '0 4px 18px -12px hsl(var(--foreground) / 0.30)',
                       }}
                     >
                       {/* Header row: icon + name + badge */}
