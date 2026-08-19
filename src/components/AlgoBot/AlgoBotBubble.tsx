@@ -28,6 +28,15 @@ export default function AlgoBotBubble() {
   const [showGreeting, setShowGreeting] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const location = useLocation();
+  // Continuous CSS animations keep the compositor (and on Adreno devices the
+  // GPU) busy even when the app is not on screen. Pause every looping effect
+  // while the document is hidden.
+  const [pageVisible, setPageVisible] = useState(!document.hidden);
+  useEffect(() => {
+    const onVis = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
   const { user, isGuest } = useAuth();
   const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
@@ -104,7 +113,12 @@ export default function AlgoBotBubble() {
           data-ad-safe-zone="algobot"
         >
           {/* Pulse ring */}
-          {!onChartsPage && <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2.4s' }} />}
+          {!onChartsPage && pageVisible && (
+            <span
+              className="absolute inset-0 rounded-full bg-primary/30 animate-ping"
+              style={{ animationDuration: '2.4s' }}
+            />
+          )}
           {/* Tap burst ring — expands & fades on every press */}
           <motion.span
             key="tap-burst"
@@ -114,11 +128,11 @@ export default function AlgoBotBubble() {
           />
           {/* Main bubble — pointer-events-none so the parent button receives the click on touch devices */}
           <span
-            className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset] pointer-events-none"
+            className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset] pointer-events-none"
           >
             <span className="text-primary-foreground"><AlgoBotFace size={32} /></span>
             {hasUnread && (
-              <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-background animate-pulse" />
+              <span className={`absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-background ${pageVisible ? 'animate-pulse' : ''}`} />
             )}
           </span>
         </motion.button>
