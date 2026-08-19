@@ -2,12 +2,17 @@ package com.algo.insight;
 
 import android.app.Activity;
 import android.content.pm.ApplicationInfo;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.getcapacitor.JSObject;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -15,6 +20,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.gms.ads.nativead.NativeAdView;
 
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -24,7 +31,7 @@ import java.util.Map;
  * Flow:
  *   1. JS: loadNative({adUnitId, placement})    → returns { token }
  *   2. JS: showNative({token, x, y, w, h})      → attach NativeAdView on top of WebView
- *   3. JS: updateRect({token, x, y, w, h})      → reposition on scroll
+ *   3. JS: updateRect({token, x, y, w, h})      → latest absolute anchor rect
  *   4. JS: destroyNative({token})               → detach + free
  *
  * All coordinates are in CSS pixels (JS DOMRect). The plugin converts using
@@ -103,6 +110,7 @@ public class NativeAdPlugin extends Plugin {
         Double h = call.getDouble("height", 250.0);
         Double clipTop = call.getDouble("clipTop", 0.0);
         Double clipBottom = call.getDouble("clipBottom", 0.0);
+        JSArray exclusions = call.getArray("exclusions");
 
         Activity act = getActivity();
         act.runOnUiThread(() -> {
@@ -127,6 +135,7 @@ public class NativeAdPlugin extends Plugin {
                 // band. setClipBounds alone only affects drawing, so the ad could still
                 // swallow taps on the fixed Buy/Sell/SIP bar underneath.
                 ClipTouchHost host = new ClipTouchHost(act);
+                host.setBackgroundColor(Color.TRANSPARENT);
                 try { host.setScrollTarget(getBridge().getWebView()); } catch (Throwable ignored) {}
                 host.addView(adView, new FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -141,7 +150,7 @@ public class NativeAdPlugin extends Plugin {
                 host.setLayoutParams(lp);
                 host.setX(x.floatValue() * density);
                 host.setY(y.floatValue() * density);
-                applyClip(host, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density);
+                applyClip(host, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
 
                 // Attach to the Activity content root. Capacitor's WebView parent is not
                 // guaranteed to be a FrameLayout on every Android/Capacitor version; using
@@ -184,6 +193,7 @@ public class NativeAdPlugin extends Plugin {
         private final int slop;
         private android.view.MotionEvent bufferedDown;
         private View scrollTarget;
+        private final List<RectF> exclusions = new ArrayList<>();
 
         ClipTouchHost(android.content.Context ctx) {
             super(ctx);
@@ -195,6 +205,33 @@ public class NativeAdPlugin extends Plugin {
         void setVisibleBand(int top, int bottom) {
             this.visibleTop = top;
             this.visibleBottom = bottom;
+        }
+
+        void setExclusions(List<RectF> next) {
+            exclusions.clear();
+            exclusions.addAll(next);
+            invalidate();
+        }
+
+        private boolean isExcluded(float x, float y) {
+            for (RectF rect : exclusions) {
+                if (rect.contains(x, y)) return true;
+            }
+            return false;
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            int save = canvas.save();
+            if (!exclusions.isEmpty()) {
+                Path visible = new Path();
+                visible.setFillType(Path.FillType.EVEN_ODD);
+                visible.addRect(0, visibleTop, getWidth(), visibleBottom, Path.Direction.CW);
+                for (RectF rect : exclusions) visible.addRect(rect, Path.Direction.CW);
+                canvas.clipPath(visible);
+            }
+            super.dispatchDraw(canvas);
+            canvas.restoreToCount(save);
         }
 
         private void recycleBuffered() {
@@ -223,6 +260,7 @@ public class NativeAdPlugin extends Plugin {
             if (action == android.view.MotionEvent.ACTION_DOWN) {
                 float y = ev.getY();
                 if (y < visibleTop || y >= visibleBottom) return false;
+                if (isExcluded(ev.getX(), y)) return false;
                 recycleBuffered();
                 mode = MODE_UNDECIDED;
                 downX = ev.getX();
@@ -292,17 +330,32 @@ public class NativeAdPlugin extends Plugin {
      * Crop the overlay so it can never paint over — or steal taps from — fixed
      * WebView chrome (Buy / Sell / SIP action bar, headers).
      */
-    private void applyClip(ClipTouchHost v, int pw, int ph, float clipTopPx, float clipBottomPx) {
+    private void applyClip(ClipTouchHost v, int pw, int ph, float clipTopPx, float clipBottomPx, JSArray rawExclusions, float density) {
         int top = Math.max(0, Math.round(clipTopPx));
         int bottom = Math.min(ph, ph - Math.round(clipBottomPx));
         if (bottom <= top || pw <= 0) {
             v.setVisibility(View.INVISIBLE);
             v.setVisibleBand(0, 0);
+            v.setExclusions(new ArrayList<>());
             v.setClipBounds(new android.graphics.Rect(0, 0, 0, 0));
             return;
         }
         v.setVisibility(View.VISIBLE);
         v.setVisibleBand(top, bottom);
+        List<RectF> exclusions = new ArrayList<>();
+        if (rawExclusions != null) {
+            for (int i = 0; i < rawExclusions.length(); i++) {
+                try {
+                    org.json.JSONObject item = rawExclusions.getJSONObject(i);
+                    float left = (float) item.optDouble("left", 0) * density;
+                    float exTop = (float) item.optDouble("top", 0) * density;
+                    float right = (float) item.optDouble("right", 0) * density;
+                    float exBottom = (float) item.optDouble("bottom", 0) * density;
+                    if (right > left && exBottom > exTop) exclusions.add(new RectF(left, exTop, right, exBottom));
+                } catch (Throwable ignored) {}
+            }
+        }
+        v.setExclusions(exclusions);
         if (top == 0 && bottom == ph) v.setClipBounds(null);
         else v.setClipBounds(new android.graphics.Rect(0, top, pw, bottom));
     }
@@ -317,6 +370,7 @@ public class NativeAdPlugin extends Plugin {
         Double h = call.getDouble("height", 250.0);
         Double clipTop = call.getDouble("clipTop", 0.0);
         Double clipBottom = call.getDouble("clipBottom", 0.0);
+        JSArray exclusions = call.getArray("exclusions");
         Activity act = getActivity();
         act.runOnUiThread(() -> {
             ClipTouchHost v = mountedViews.get(token);
@@ -333,9 +387,11 @@ public class NativeAdPlugin extends Plugin {
                 lp.height = ph;
                 v.setLayoutParams(lp);
             }
+            // Absolute coordinates only. Never add scrollY, a previous position,
+            // or a translation delta; the latest DOM anchor is authoritative.
             v.setX(x.floatValue() * density);
             v.setY(y.floatValue() * density);
-            applyClip(v, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density);
+            applyClip(v, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
             call.resolve();
         });
     }

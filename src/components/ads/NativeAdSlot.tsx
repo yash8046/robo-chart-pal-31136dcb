@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { showNativeAd, type NativeAdHandle, type NativeAdRect } from '@/lib/nativeAdService';
+import {
+  showNativeAd,
+  type NativeAdExclusionRect,
+  type NativeAdHandle,
+  type NativeAdRect,
+} from '@/lib/nativeAdService';
 import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
@@ -19,10 +24,9 @@ const AD_HEIGHT_DP = 280;
  * Positioning contract:
  * - The reserved <div> always occupies AD_HEIGHT_DP in normal document flow,
  *   before AND after the ad loads, so nothing shifts.
- * - The native overlay is mirrored onto that rect every animation frame while
- *   the slot is on screen (no scroll listeners, no timeouts). Because the
- *   mirror runs per-frame, the overlay tracks the scroll instead of lagging
- *   behind and appearing to "hover".
+ * - The native overlay is mirrored from one authoritative absolute DOMRect.
+ *   Scroll/layout events schedule at most one measurement per paint, while the
+ *   native bridge coalesces updates so stale coordinates can never accumulate.
  * - The overlay is CLIPPED (native side) to the region between the viewport
  *   top and the top edge of any fixed bottom chrome marked with
  *   `data-ad-safe-zone` (the Buy / Sell / SIP action bar), so it can never
@@ -61,10 +65,12 @@ export default function NativeAdSlot({
     if (!el) return;
 
     // Lower boundary the overlay may occupy: viewport bottom, or the top edge
-    // of any fixed safe zone (Buy/Sell/SIP bar) that horizontally overlaps.
+    // of fixed edge chrome (Buy/Sell/SIP bar) that horizontally overlaps.
+    // Floating safe zones such as AlgoBot are precise rectangular cut-outs;
+    // they must not crop a full-width strip out of the native ad.
     const bottomBoundary = (left: number, right: number) => {
       let boundary = window.innerHeight;
-      const zones = document.querySelectorAll<HTMLElement>('[data-ad-safe-zone]');
+      const zones = document.querySelectorAll<HTMLElement>('[data-ad-safe-zone]:not([data-ad-safe-zone="algobot"]):not([data-ad-safe-zone="algobot-greeting"])');
       zones.forEach((z) => {
         const r = z.getBoundingClientRect();
         if (r.width <= 0 || r.height <= 0) return;
@@ -72,6 +78,26 @@ export default function NativeAdSlot({
         if (r.top < boundary) boundary = r.top;
       });
       return boundary;
+    };
+
+    const exclusionRects = (adRect: DOMRect): NativeAdExclusionRect[] => {
+      const exclusions: NativeAdExclusionRect[] = [];
+      const zones = document.querySelectorAll<HTMLElement>('[data-ad-safe-zone="algobot"], [data-ad-safe-zone="algobot-greeting"]');
+      zones.forEach((zone) => {
+        const r = zone.getBoundingClientRect();
+        const left = Math.max(adRect.left, r.left);
+        const top = Math.max(adRect.top, r.top);
+        const right = Math.min(adRect.right, r.right);
+        const bottom = Math.min(adRect.bottom, r.bottom);
+        if (right <= left || bottom <= top) return;
+        exclusions.push({
+          left: Math.round(left - adRect.left),
+          top: Math.round(top - adRect.top),
+          right: Math.round(right - adRect.left),
+          bottom: Math.round(bottom - adRect.top),
+        });
+      });
+      return exclusions;
     };
 
     const measure = (): NativeAdRect => {
@@ -88,6 +114,7 @@ export default function NativeAdSlot({
         height: Math.round(r.height),
         clipTop: Math.max(0, 0 - top),
         clipBottom: Math.max(0, top + Math.round(r.height) - Math.round(bottom)),
+        exclusions: exclusionRects(r),
       };
     };
 
@@ -99,18 +126,24 @@ export default function NativeAdSlot({
       Math.abs(a.width - b.width) < 0.5 &&
       Math.abs(a.height - b.height) < 0.5 &&
       Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.5 &&
-      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5;
+      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5 &&
+      JSON.stringify(a.exclusions ?? []) === JSON.stringify(b.exclusions ?? []);
 
     let lastSent: NativeAdRect | null = null;
     let frame = 0;
-    const tick = () => {
-      frame = requestAnimationFrame(tick);
+    const syncPosition = () => {
+      frame = 0;
       const h = handleRef.current;
       if (!h) return;
       const rect = measure();
       if (same(lastSent, rect)) return;
       lastSent = rect;
-      h.updateRect(rect);
+      void h.updateRect(rect);
+    };
+
+    const schedulePositionSync = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(syncPosition);
     };
 
     let loadStarted = false;
@@ -136,7 +169,7 @@ export default function NativeAdSlot({
       lastSent = null;
       setLoaded(true);
       // Sync against the rect as of the frame the overlay actually attached.
-      handle.updateRect(measure());
+      void handle.updateRect(measure());
     };
 
     // Lazy-load: request the ad only once the slot is near the viewport.
@@ -160,12 +193,23 @@ export default function NativeAdSlot({
       startLoad();
     }
 
-    frame = requestAnimationFrame(tick);
+    // The stock/crypto pages scroll inside nested overflow containers, so use
+    // capture to observe the actual scroller. This does not accumulate deltas:
+    // every sync derives a fresh absolute viewport rect from the DOM anchor.
+    window.addEventListener('scroll', schedulePositionSync, { capture: true, passive: true });
+    window.addEventListener('resize', schedulePositionSync, { passive: true });
+    window.visualViewport?.addEventListener('resize', schedulePositionSync, { passive: true });
+    const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedulePositionSync) : null;
+    resizeObserver?.observe(el);
 
     return () => {
       cancelled = true;
       io?.disconnect();
-      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedulePositionSync, { capture: true });
+      window.removeEventListener('resize', schedulePositionSync);
+      window.visualViewport?.removeEventListener('resize', schedulePositionSync);
+      resizeObserver?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
       const h = handleRef.current;
       handleRef.current = null;
       h?.destroy();
