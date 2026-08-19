@@ -25,7 +25,7 @@ interface AppOpenAdPlugin {
   showAdIfAvailable(): Promise<{ shown: boolean }>;
   setAdFree(opts: { adFree: boolean }): Promise<{ adFree: boolean }>;
   setSuppressed(opts: { suppressed: boolean }): Promise<{ suppressed: boolean }>;
-  setAutoShow(opts: { autoShow: boolean }): Promise<{ autoShow: boolean }>;
+  setAutoShow(opts: { startup: boolean; resume: boolean }): Promise<{ startup: boolean; resume: boolean }>;
 }
 const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
@@ -93,13 +93,17 @@ export async function syncNativeAppOpenSuppression(): Promise<void> {
  */
 export async function syncNativeAppOpenAutoShow(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
-  let autoShow = false;
+  let startup = false;
+  let resume = false;
   try {
     const p = getAdConfig().placements;
-    const usesAppOpen = (k: 'startup' | 'resume') => !!p[k]?.enabled && p[k]?.adType === 'app_open';
-    autoShow = (usesAppOpen('startup') || usesAppOpen('resume')) && !isEffectivelyAdFree();
+    const allowed = !isEffectivelyAdFree();
+    startup = allowed && !!p.startup?.enabled && p.startup?.adType === 'app_open'
+      && getAdConfig().flags.startupAdsEnabled;
+    resume = allowed && !!p.resume?.enabled && p.resume?.adType === 'app_open'
+      && getAdConfig().flags.resumeAdsEnabled;
   } catch {}
-  try { await AppOpenAd.setAutoShow({ autoShow }); } catch {}
+  try { await AppOpenAd.setAutoShow({ startup, resume }); } catch {}
 }
 
 /** @deprecated kept for compatibility — now delegates to the config-driven sync. */

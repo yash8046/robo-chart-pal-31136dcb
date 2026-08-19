@@ -97,8 +97,10 @@ if (Capacitor.isNativePlatform()) {
     (async () => {
       try {
         await initBilling();
-        await initAdMob();
+        // Hydrate the Admin Panel config before enabling any native lifecycle
+        // auto-show. This prevents stale defaults from choosing the wrong ad type.
         await initAdConfigRemote();
+        await initAdMob();
         // Cold-start App Open ad (native only shows when JS asks).
         // Cold start + resume App Open ads are owned by the native
         // AppOpenAdManager (ProcessLifecycleOwner). JS only warms the cache
