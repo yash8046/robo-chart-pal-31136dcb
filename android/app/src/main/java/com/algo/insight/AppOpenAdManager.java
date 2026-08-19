@@ -352,7 +352,6 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         if (isColdStart) {
             if (!startupAutoShowEnabled) {
                 if (!isAdAvailable()) loadAd();
-                coldStartHandled = true;
                 return;
             }
             if (isAdAvailable()) {

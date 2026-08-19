@@ -465,6 +465,7 @@ public class NativeAdPlugin extends Plugin {
                     }
                 }
                 mountedViews.clear();
+                geometryRevisions.clear();
                 if (manager != null) manager.destroyAll();
             });
         }
