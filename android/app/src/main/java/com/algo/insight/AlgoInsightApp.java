@@ -3,13 +3,7 @@ package com.algo.insight;
 import android.app.Application;
 import android.content.ComponentCallbacks2;
 import android.content.res.Configuration;
-import android.os.Handler;
-import android.os.HandlerThread;
-import android.os.Looper;
-import android.util.Log;
 import android.webkit.WebView;
-
-import com.google.android.gms.ads.MobileAds;
 
 /**
  * Custom Application class.
@@ -24,9 +18,7 @@ import com.google.android.gms.ads.MobileAds;
  */
 public class AlgoInsightApp extends Application implements ComponentCallbacks2 {
 
-    private static final String TAG = "AlgoInsightApp";
     private AppOpenAdManager appOpenAdManager;
-    private HandlerThread adsThread;
 
     @Override
     public void onCreate() {
@@ -37,20 +29,10 @@ public class AlgoInsightApp extends Application implements ComponentCallbacks2 {
         // starts requesting ads once the SDK reports ready.
         appOpenAdManager = new AppOpenAdManager(this);
 
-        adsThread = new HandlerThread("ads-init");
-        adsThread.start();
-        new Handler(adsThread.getLooper()).post(() -> {
-            try {
-                Log.d(AppOpenAdManager.TAG, "ADMOB_INIT_STARTED");
-                MobileAds.initialize(this, initializationStatus -> {
-                    Log.d(TAG, "MobileAds SDK initialized (deferred)");
-                    new Handler(Looper.getMainLooper()).post(() -> {
-                        if (appOpenAdManager != null) appOpenAdManager.onAdsSdkReady();
-                    });
-                });
-            } catch (Throwable t) {
-                Log.e(AppOpenAdManager.TAG, "ADMOB_INIT_FAILED " + t);
-            }
+        // ONE initialization path for the whole process (see AdsInitializer).
+        // Runs off the UI thread; the callback lands back on the main thread.
+        AdsInitializer.whenReady(this, () -> {
+            if (appOpenAdManager != null) appOpenAdManager.onAdsSdkReady();
         });
     }
 
