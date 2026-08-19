@@ -56,6 +56,18 @@ public class AppOpenAdPlugin extends Plugin {
         call.resolve(new JSObject().put("suppressed", value));
     }
 
+    /** JS toggles native lifecycle auto-show (Admin Panel format routing). */
+    @PluginMethod()
+    public void setAutoShow(PluginCall call) {
+        boolean value = call.getBoolean("autoShow", true);
+        Application app = getActivity().getApplication();
+        if (app instanceof AlgoInsightApp) {
+            AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
+            if (manager != null) manager.setAutoShow(value);
+        }
+        call.resolve(new JSObject().put("autoShow", value));
+    }
+
     @PluginMethod()
     public void setAdFree(PluginCall call) {
         boolean value = call.getBoolean("adFree", false);

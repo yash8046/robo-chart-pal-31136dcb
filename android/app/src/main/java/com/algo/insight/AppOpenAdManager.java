@@ -89,6 +89,12 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     private boolean adFree = false;
     /** Set by JS while another fullscreen ad (interstitial/rewarded) is on screen. */
     private boolean suppressed = false;
+    /**
+     * When false, the native lifecycle (cold start / ON_START resume) never shows
+     * an ad on its own — JS drives it through showAdIfAvailable() so the Admin
+     * Panel ad-format configuration is always honoured.
+     */
+    private boolean autoShowEnabled = true;
 
     private final long processStartTime = System.currentTimeMillis();
     private boolean coldStartHandled = false;
@@ -131,6 +137,11 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     /** JS marks another fullscreen ad as active so App Open never overlaps it. */
     public void setSuppressed(boolean value) {
         this.suppressed = value;
+    }
+
+    /** JS enables/disables native lifecycle auto-show (admin config driven). */
+    public void setAutoShow(boolean value) {
+        this.autoShowEnabled = value;
     }
 
     public boolean isShowingAd() {
@@ -310,6 +321,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
      */
     private void maybeShowOnColdStart() {
         if (coldStartHandled) return;
+        if (!autoShowEnabled) return;
         if (!foreground) return;
         if (System.currentTimeMillis() - processStartTime > COLD_START_WINDOW_MS) {
             coldStartHandled = true;
@@ -327,6 +339,13 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         foreground = true;
 
         if (isShowingAd) return; // returning from our own ad activity
+
+        if (!autoShowEnabled) {
+            // JS owns the show decision — just keep the cache warm.
+            if (!isAdAvailable()) loadAd();
+            if (backgroundedAt == 0L) coldStartHandled = true;
+            return;
+        }
 
         boolean isColdStart = backgroundedAt == 0L;
         if (isColdStart) {
