@@ -163,26 +163,128 @@ public class NativeAdPlugin extends Plugin {
      * band [visibleTop, visibleBottom). Touches outside the band return false
      * from dispatchTouchEvent, so the root FrameLayout keeps walking down the
      * Z order and the WebView (Buy / Sell / SIP bar) gets the event.
+     *
+     * Gesture arbitration: a touch that starts on the ad is BUFFERED until we
+     * know whether it is a tap (→ the ad handles it, click attribution intact)
+     * or a drag (→ the whole gesture is replayed onto the WebView so the page
+     * scrolls normally). Without this the ad area behaves as a scroll dead zone.
      */
     private static class ClipTouchHost extends FrameLayout {
         private int visibleTop = 0;
         private int visibleBottom = Integer.MAX_VALUE;
 
-        ClipTouchHost(android.content.Context ctx) { super(ctx); }
+        private static final int MODE_UNDECIDED = 0;
+        private static final int MODE_AD = 1;
+        private static final int MODE_SCROLL = 2;
+
+        private int mode = MODE_UNDECIDED;
+        private float downX, downY;
+        private final int slop;
+        private android.view.MotionEvent bufferedDown;
+        private View scrollTarget;
+
+        ClipTouchHost(android.content.Context ctx) {
+            super(ctx);
+            slop = android.view.ViewConfiguration.get(ctx).getScaledTouchSlop();
+        }
+
+        void setScrollTarget(View v) { this.scrollTarget = v; }
 
         void setVisibleBand(int top, int bottom) {
             this.visibleTop = top;
             this.visibleBottom = bottom;
         }
 
+        private void recycleBuffered() {
+            if (bufferedDown != null) { bufferedDown.recycle(); bufferedDown = null; }
+        }
+
+        /** Replay an event onto the WebView in ITS coordinate space. */
+        private void forwardToScrollTarget(android.view.MotionEvent ev) {
+            View target = scrollTarget;
+            if (target == null) return;
+            int[] mine = new int[2];
+            int[] theirs = new int[2];
+            getLocationOnScreen(mine);
+            target.getLocationOnScreen(theirs);
+            android.view.MotionEvent copy = android.view.MotionEvent.obtain(ev);
+            copy.offsetLocation(mine[0] - theirs[0], mine[1] - theirs[1]);
+            try { target.dispatchTouchEvent(copy); } catch (Throwable ignored) {}
+            copy.recycle();
+        }
+
         @Override
         public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
             if (getVisibility() != View.VISIBLE) return false;
-            float y = ev.getY();
-            if (y < visibleTop || y >= visibleBottom) return false;
-            return super.dispatchTouchEvent(ev);
+            int action = ev.getActionMasked();
+
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                float y = ev.getY();
+                if (y < visibleTop || y >= visibleBottom) return false;
+                recycleBuffered();
+                mode = MODE_UNDECIDED;
+                downX = ev.getX();
+                downY = ev.getY();
+                bufferedDown = android.view.MotionEvent.obtain(ev);
+                return true; // claim the stream; decide on the first MOVE
+            }
+
+            if (mode == MODE_AD) {
+                boolean handled = super.dispatchTouchEvent(ev);
+                if (action == android.view.MotionEvent.ACTION_UP
+                        || action == android.view.MotionEvent.ACTION_CANCEL) {
+                    mode = MODE_UNDECIDED;
+                    recycleBuffered();
+                }
+                return handled;
+            }
+
+            if (mode == MODE_SCROLL) {
+                forwardToScrollTarget(ev);
+                if (action == android.view.MotionEvent.ACTION_UP
+                        || action == android.view.MotionEvent.ACTION_CANCEL) {
+                    mode = MODE_UNDECIDED;
+                }
+                return true;
+            }
+
+            // UNDECIDED
+            if (action == android.view.MotionEvent.ACTION_MOVE) {
+                float dx = Math.abs(ev.getX() - downX);
+                float dy = Math.abs(ev.getY() - downY);
+                if (dy > slop || dx > slop) {
+                    mode = MODE_SCROLL;
+                    if (bufferedDown != null) {
+                        forwardToScrollTarget(bufferedDown);
+                        recycleBuffered();
+                    }
+                    forwardToScrollTarget(ev);
+                }
+                return true;
+            }
+
+            if (action == android.view.MotionEvent.ACTION_UP) {
+                // Tap → replay DOWN + UP into the ad so AdMob registers the click.
+                mode = MODE_AD;
+                if (bufferedDown != null) {
+                    super.dispatchTouchEvent(bufferedDown);
+                    recycleBuffered();
+                }
+                boolean handled = super.dispatchTouchEvent(ev);
+                mode = MODE_UNDECIDED;
+                return handled;
+            }
+
+            if (action == android.view.MotionEvent.ACTION_CANCEL) {
+                mode = MODE_UNDECIDED;
+                recycleBuffered();
+                return true;
+            }
+
+            return true;
         }
     }
+
 
     /**
      * Crop the overlay so it can never paint over — or steal taps from — fixed
