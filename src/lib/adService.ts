@@ -760,8 +760,19 @@ async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult>
 
   try {
     isAnyAdShowing = true;
-    const res = await AppOpenAd.showAdIfAvailable();
-    if (res?.shown) {
+    // The native manager loads asynchronously; on a cold start the cache is
+    // frequently still empty when JS asks. Retry for a few seconds instead of
+    // silently giving up (each attempt also kicks a native loadAd()).
+    const deadline = Date.now() + 8_000;
+    let shown = false;
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const res = await AppOpenAd.showAdIfAvailable();
+      if (res?.shown) { shown = true; break; }
+      if (Date.now() >= deadline) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    if (shown) {
       engineRecord(placement);
       lastAdShownAt = Date.now();
       sessionAdCount += 1;
@@ -775,6 +786,7 @@ async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult>
     lastFullscreenAdEndedAt = Date.now();
   }
 }
+
 
 /** Cold-start App Open ad. Falls back silently when no ad is cached yet. */
 export async function showStartupAppOpenAd(): Promise<AdResult> {
