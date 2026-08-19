@@ -1,4 +1,5 @@
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
+import { bumpCounter } from '@/lib/trackCounter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Brain, Shield, Target, Info } from 'lucide-react';
 
@@ -297,6 +298,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
       }
 
       if (orderType === 'limit') {
+        bumpCounter('limit_orders_placed');
         if (!(limitPriceUsd > 0)) {
           toast.error('Enter a valid limit price');
           setProcessing(false);

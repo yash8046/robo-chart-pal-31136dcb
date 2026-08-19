@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { bumpCounter } from '@/lib/trackCounter';
 import { ChevronDown } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useFeatureEnabled } from '@/lib/featureFlags';
@@ -64,6 +65,7 @@ export default function MarketRegionToggle() {
             <button
               key={m.value}
               onClick={() => {
+                if (m.value !== marketRegion) bumpCounter('region_switched');
                 setMarketRegion(m.value, { convertBalance: true });
                 // For guests, also flip the display currency so prices, watchlist,
                 // holdings and trade sheets render in the chosen market's native
