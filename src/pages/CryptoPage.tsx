@@ -1,6 +1,6 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { bumpCounter } from '@/lib/trackCounter';
-import { useEffect, useState } from 'react'; // rebuild
+import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate } from 'react-router-dom';
 import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin, BarChart3, ChevronRight } from 'lucide-react';
