@@ -82,14 +82,31 @@ export async function syncNativeAppOpenSuppression(): Promise<void> {
 }
 
 /**
- * Native lifecycle auto-show is OFF: JS owns every App Open show decision so
- * the Admin Panel's per-placement format/enabled/cooldown config is always
- * applied (native only knows about ad-free + suppression).
+ * Sync native lifecycle auto-show with the Admin Panel format.
+ *
+ * When the startup OR resume placement is configured as `app_open`, the native
+ * AppOpenAdManager is allowed to show on its own — it is the only layer that
+ * exists early enough during a cold start (JS boots seconds later, by which
+ * time the cold-start window can already be gone). Native has its own
+ * min-interval + suppression guards, so a later JS-driven show is a no-op.
+ * When neither placement uses App Open, auto-show stays OFF.
  */
-export async function disableNativeAppOpenAutoShow(): Promise<void> {
+export async function syncNativeAppOpenAutoShow(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
-  try { await AppOpenAd.setAutoShow({ autoShow: false }); } catch {}
+  let autoShow = false;
+  try {
+    const p = getAdConfig().placements;
+    const usesAppOpen = (k: 'startup' | 'resume') => !!p[k]?.enabled && p[k]?.adType === 'app_open';
+    autoShow = (usesAppOpen('startup') || usesAppOpen('resume')) && !isEffectivelyAdFree();
+  } catch {}
+  try { await AppOpenAd.setAutoShow({ autoShow }); } catch {}
 }
+
+/** @deprecated kept for compatibility — now delegates to the config-driven sync. */
+export async function disableNativeAppOpenAutoShow(): Promise<void> {
+  await syncNativeAppOpenAutoShow();
+}
+
 
 export interface AdResult {
   granted: boolean;
@@ -356,7 +373,8 @@ export async function initAdMob(): Promise<void> {
   // then re-sync after backend resolves (authoritative). Includes the admin Master Ads
   // toggle and the remote `ads_global_kill` flag.
   syncEffectiveAdFree();
-  disableNativeAppOpenAutoShow();
+  syncNativeAppOpenAutoShow();
+
   isAdFreeUser().then(() => syncEffectiveAdFree()).catch(() => {});
 
   // Re-sync whenever the admin toggles the Master Ads (or any ad-config) switch.
@@ -365,6 +383,8 @@ export async function initAdMob(): Promise<void> {
   try {
     useAdSystem.subscribe((state, prev) => {
       syncEffectiveAdFree();
+      syncNativeAppOpenAutoShow();
+
       const flagsChanged = state.flags !== prev.flags;
       const globalChanged = state.global !== prev.global;
       const presetChanged = state.preset !== prev.preset;
@@ -740,11 +760,24 @@ async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult>
 
   try {
     isAnyAdShowing = true;
-    const res = await AppOpenAd.showAdIfAvailable();
-    if (res?.shown) {
+    // The native manager loads asynchronously; on a cold start the cache is
+    // frequently still empty when JS asks. Retry for a few seconds instead of
+    // silently giving up (each attempt also kicks a native loadAd()).
+    const deadline = Date.now() + 8_000;
+    let shown = false;
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const res = await AppOpenAd.showAdIfAvailable();
+      if (res?.shown) { shown = true; break; }
+      if (Date.now() >= deadline) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    if (shown) {
       engineRecord(placement);
       lastAdShownAt = Date.now();
       sessionAdCount += 1;
+      lastFullscreenAdEndedAt = Date.now();
+
       return { granted: true, adShown: true };
     }
     return { granted: true, adShown: false, message: 'not-available' };
@@ -752,9 +785,10 @@ async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult>
     return { granted: true, adShown: false, message: 'error' };
   } finally {
     isAnyAdShowing = false;
-    lastFullscreenAdEndedAt = Date.now();
   }
+
 }
+
 
 /** Cold-start App Open ad. Falls back silently when no ad is cached yet. */
 export async function showStartupAppOpenAd(): Promise<AdResult> {
@@ -836,11 +870,16 @@ export async function showStartupAd(options: StartupAdOptions = {}): Promise<AdR
       if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
       // Make sure an ad is cached before asking the native manager to show it.
       await preloadAppOpenAd();
-      return await showStartupAppOpenAd();
+      const res = await showStartupAppOpenAd();
+      // Nothing shown (no fill / native already handled it) → don't burn the
+      // startup slot, a later trigger may still legitimately show one.
+      if (!res.adShown) startupAdConsumed = false;
+      return res;
     }
     return await showStartupInterstitialAd(options);
   } finally {
     fullscreenAdInFlight = false;
+
   }
 }
 
