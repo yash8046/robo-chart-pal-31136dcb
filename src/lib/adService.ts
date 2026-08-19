@@ -732,8 +732,8 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
 }
 
 // ─── Native App Open Ads ───
-// The Android AppOpenAdManager only preloads; it never shows on its own
-// (native lifecycle auto-show was disabled). JS owns the decision to show.
+// Android ProcessLifecycleOwner owns App Open display timing. JS hydrates the
+// Admin policy and keeps the native cache warm, but never races a second show.
 
 export async function preloadAppOpenAd(): Promise<void> {
   if (!isNative()) return;
@@ -864,21 +864,12 @@ export async function showStartupAd(options: StartupAdOptions = {}): Promise<AdR
   fullscreenAdInFlight = true;
   try {
     if (format === 'app_open') {
-      // Respect the configured startup delay so the first frame is never blocked.
-      const delay = getAdConfig().placements.startup?.delayMs ?? 1500;
-      await new Promise((r) => setTimeout(r, delay));
-      if (options.ignoreTimedSuppression) {
-        adSuppressedUntil = 0;
-        skipStartupAdsUntil = 0;
-      }
-      if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
-      // Make sure an ad is cached before asking the native manager to show it.
+      // ProcessLifecycleOwner is the sole display owner. Re-applying the policy
+      // lets native show a cached cold-start ad even if ON_START happened before
+      // the remote Admin config finished hydrating.
+      await syncNativeAppOpenAutoShow();
       await preloadAppOpenAd();
-      const res = await showStartupAppOpenAd();
-      // Nothing shown (no fill / native already handled it) → don't burn the
-      // startup slot, a later trigger may still legitimately show one.
-      if (!res.adShown) startupAdConsumed = false;
-      return res;
+      return { granted: true, adShown: false, message: 'native-lifecycle-owned' };
     }
     return await showStartupInterstitialAd(options);
   } finally {
@@ -906,11 +897,9 @@ export async function showResumeAd(): Promise<AdResult> {
   fullscreenAdInFlight = true;
   try {
     if (format === 'app_open') {
-      const res = await showResumeAppOpenAd();
-      // Nothing cached yet → warm the cache for the next resume. Never fall
-      // back to an interstitial (that would violate the configured format).
-      if (!res.adShown) preloadAppOpenAd().catch(() => {});
-      return res;
+      await syncNativeAppOpenAutoShow();
+      preloadAppOpenAd().catch(() => {});
+      return { granted: true, adShown: false, message: 'native-lifecycle-owned' };
     }
     return await showResumeInterstitialAd();
   } finally {

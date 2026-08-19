@@ -144,6 +144,12 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     public void setAutoShow(boolean startup, boolean resume) {
         this.startupAutoShowEnabled = startup;
         this.resumeAutoShowEnabled = resume;
+        // Admin config arrives from the WebView after ProcessLifecycleOwner's
+        // first ON_START. If a cold-start ad is already cached, apply the newly
+        // hydrated policy immediately instead of waiting for another lifecycle.
+        if (startup && foreground && !coldStartHandled) {
+            main.post(this::maybeShowOnColdStart);
+        }
     }
 
     public boolean isShowingAd() {
