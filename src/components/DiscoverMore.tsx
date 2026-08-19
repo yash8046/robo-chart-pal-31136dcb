@@ -18,6 +18,7 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useOpenStock } from '@/hooks/useOpenStock';
 import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
 import {
@@ -147,7 +148,7 @@ export const DiscoverMoreStocks = memo(function DiscoverMoreStocks({
 });
 
 function StockRail({ candidates }: { candidates: StockCandidate[] }) {
-  const navigate = useNavigate();
+  const openStockFlow = useOpenStock();
   const entries = useMemo(
     () =>
       candidates.map((c) => ({
@@ -183,7 +184,14 @@ function StockRail({ candidates }: { candidates: StockCandidate[] }) {
         return (
           <button
             key={c.symbol}
-            onClick={() => navigate(`/stock/${encodeURIComponent(c.displaySymbol)}`)}
+            onClick={() =>
+              openStockFlow({
+                symbol: c.displaySymbol,
+                name: c.name,
+                price: q?.price,
+                changePercent: changePct,
+              })
+            }
             className={CARD_CLS}
           >
             {/* TOP: logo + ticker/name */}

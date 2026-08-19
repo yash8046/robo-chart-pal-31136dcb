@@ -36,7 +36,7 @@ import AuthGatePrompt from "@/components/AuthGatePrompt";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
 import { initLocalAiNotifications } from "@/lib/localAiNotifications";
-import { refreshAdsForCurrentUser, showStartupInterstitialAd, trackNavigationForAd, syncNativeAppOpenSuppression } from "@/lib/adService";
+import { refreshAdsForCurrentUser, showStartupAd, trackNavigationForAd, syncNativeAppOpenSuppression } from "@/lib/adService";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
@@ -288,7 +288,7 @@ function StatusBarGuard() {
     startupAdScheduledForUserRef.current = user.id;
 
     refreshAdsForCurrentUser()
-      .then(() => showStartupInterstitialAd({ ignoreTimedSuppression: true }))
+      .then(() => showStartupAd({ ignoreTimedSuppression: true }))
       .catch(() => {});
   }, [loading, location.pathname, user]);
 

@@ -10,6 +10,7 @@ import {
   type PresetMode,
   type FeatureFlags,
   type AdPlacement,
+  type AdType,
   type GlobalSettings,
   estimateMonetizationIntensity,
 } from '@/config/adSystem';
@@ -361,6 +362,59 @@ export default function AdModeSettings() {
         <Toggle on={flags.tradeAdsEnabled}           onChange={(v) => updateFeatureFlag('tradeAdsEnabled', v)}           label="Trade ad"             info={FLAG_INFO.tradeAdsEnabled} />
         <Toggle on={flags.preActionAdsEnabled}       onChange={(v) => updateFeatureFlag('preActionAdsEnabled', v)}       label="Pre-action ad"        info={FLAG_INFO.preActionAdsEnabled} />
         <Toggle on={flags.aiFeatureRewardAdsEnabled} onChange={(v) => updateFeatureFlag('aiFeatureRewardAdsEnabled', v)} label="AI rewarded gates"    info={FLAG_INFO.aiFeatureRewardAdsEnabled} />
+      </Card>
+
+      {/* Startup / Resume ad FORMAT — explicit routing (App Open vs Interstitial) */}
+      <Card title="Startup & Resume format" icon={<PlayCircle className="w-4 h-4 text-primary" />}>
+        <p className="text-[10px] text-muted-foreground/70 mb-2 leading-snug">
+          Chooses which ad implementation runs. The app routes each format explicitly — an
+          App Open placement can never fall back to an interstitial.
+        </p>
+        {(['startup', 'resume'] as const).map((key) => {
+          const current = (placements[key]?.enabled === false ? 'none' : placements[key]?.adType) as AdType | 'none';
+          const options: { id: 'app_open' | 'interstitial' | 'none'; label: string }[] = [
+            { id: 'app_open', label: 'App Open' },
+            { id: 'interstitial', label: 'Interstitial' },
+            { id: 'none', label: 'None' },
+          ];
+          return (
+            <div key={key} className="py-2">
+              <div className="flex items-center gap-2 mb-1.5">
+                <p className="text-[12px] font-semibold text-foreground flex-1">
+                  {key === 'startup' ? 'Startup ad' : 'Resume ad'}
+                </p>
+                <InfoButton
+                  title={key === 'startup' ? 'Startup ad format' : 'Resume ad format'}
+                  where={key === 'startup'
+                    ? 'Format shown on cold start once the dashboard has loaded.'
+                    : 'Format shown when the app returns from background to foreground.'}
+                />
+              </div>
+              <div className="flex gap-1.5">
+                {options.map((o) => {
+                  const active = current === o.id || (o.id === 'none' && placements[key]?.enabled === false);
+                  return (
+                    <button
+                      key={o.id}
+                      onClick={() => {
+                        if (o.id === 'none') updatePlacement(key, { enabled: false, adType: 'none' });
+                        else updatePlacement(key, { enabled: true, adType: o.id });
+                      }}
+                      className="flex-1 rounded-lg py-2 text-[11px] font-semibold transition-colors"
+                      style={{
+                        background: active ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--muted) / 0.4)',
+                        color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
+                        border: active ? '1px solid hsl(var(--primary) / 0.4)' : '1px solid hsl(var(--border) / 0.4)',
+                      }}
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </Card>
 
       {/* Action-counter cadence */}

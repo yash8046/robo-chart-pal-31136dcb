@@ -93,6 +93,11 @@ function effectiveFlag(key: keyof FeatureFlags, local: boolean): boolean {
 function flagForPlacement(placement: AdPlacement, flags: FeatureFlags, cfg: PlacementConfig): boolean {
   if (!effectiveFlag('adsEnabled', flags.adsEnabled)) return false;
 
+  // `none` → explicitly configured off for this placement.
+  if (cfg.adType === 'none') return false;
+
+  // App Open ads are their own format — they are NOT gated by the
+  // interstitial master flag (that mismatch used to silently swap formats).
   // Master type flags
   if (cfg.adType === 'interstitial' && !effectiveFlag('interstitialsEnabled', flags.interstitialsEnabled)) return false;
   if (cfg.adType === 'rewarded' && !effectiveFlag('rewardedAdsEnabled', flags.rewardedAdsEnabled)) return false;

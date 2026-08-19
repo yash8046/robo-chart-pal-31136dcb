@@ -33,6 +33,7 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
+import { useOpenStock } from '@/hooks/useOpenStock';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { useFeatureEnabled } from '@/lib/featureFlags';
@@ -511,6 +512,9 @@ const makeGuidedTourSeed = (routeSymbol: string): { data: StockFundamentals; can
 export default function StockDetailPage() {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
+  // Similar Stocks / related lists must use the SAME open-stock flow as the
+  // rest of the app (recently viewed + configured ad logic + navigation).
+  const openStockFlow = useOpenStock();
   const location = useLocation();
   const isMobile = useIsMobile();
   const isGuidedTourStep = (location.state as { guidedTourStep?: number } | null)?.guidedTourStep === 3;
@@ -1212,7 +1216,7 @@ export default function StockDetailPage() {
               {niftyConstituents.map((stock) => (
                 <button
                   key={stock.symbol}
-                  onClick={() => navigate(`/stock/${encodeURIComponent(stock.symbol)}`)}
+                  onClick={() => openStockFlow({ symbol: stock.symbol, name: stock.name })}
                   className="min-h-14 rounded-2xl bg-card/40 p-3 text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
                 >
                   <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />

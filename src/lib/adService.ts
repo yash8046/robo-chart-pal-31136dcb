@@ -25,6 +25,7 @@ interface AppOpenAdPlugin {
   showAdIfAvailable(): Promise<{ shown: boolean }>;
   setAdFree(opts: { adFree: boolean }): Promise<{ adFree: boolean }>;
   setSuppressed(opts: { suppressed: boolean }): Promise<{ suppressed: boolean }>;
+  setAutoShow(opts: { autoShow: boolean }): Promise<{ autoShow: boolean }>;
 }
 const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
@@ -78,6 +79,16 @@ async function syncEffectiveAdFree(): Promise<void> {
 
 export async function syncNativeAppOpenSuppression(): Promise<void> {
   await syncEffectiveAdFree();
+}
+
+/**
+ * Native lifecycle auto-show is OFF: JS owns every App Open show decision so
+ * the Admin Panel's per-placement format/enabled/cooldown config is always
+ * applied (native only knows about ad-free + suppression).
+ */
+export async function disableNativeAppOpenAutoShow(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try { await AppOpenAd.setAutoShow({ autoShow: false }); } catch {}
 }
 
 export interface AdResult {
@@ -345,6 +356,7 @@ export async function initAdMob(): Promise<void> {
   // then re-sync after backend resolves (authoritative). Includes the admin Master Ads
   // toggle and the remote `ads_global_kill` flag.
   syncEffectiveAdFree();
+  disableNativeAppOpenAutoShow();
   isAdFreeUser().then(() => syncEffectiveAdFree()).catch(() => {});
 
   // Re-sync whenever the admin toggles the Master Ads (or any ad-config) switch.
@@ -758,6 +770,109 @@ export async function showResumeAppOpenAd(): Promise<AdResult> {
     return { granted: true, adShown: false, message: 'quick-switch-suppressed' };
   }
   return showAppOpenAd('resume');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Central startup / resume ad ROUTERS
+//
+// The Admin Panel stores the ad FORMAT per placement (`placements.startup.adType`
+// and `placements.resume.adType`). These routers explicitly dispatch to the
+// matching implementation — an App Open placement can never fall through to the
+// interstitial implementation (and vice-versa).
+//
+//   adType 'app_open'     → native AppOpenAdManager
+//   adType 'interstitial' → AdMob interstitial
+//   adType 'none' / disabled placement → no ad at all
+//
+// A single in-flight guard (`fullscreenAdInFlight`) makes sure a startup ad and
+// a resume ad triggered by near-simultaneous lifecycle callbacks can never
+// stack into two fullscreen ads.
+// ─────────────────────────────────────────────────────────────────────────────
+
+let fullscreenAdInFlight = false;
+let startupAdConsumed = false;
+const RESUME_ROUTER_MIN_GAP_MS = 5_000;
+let lastResumeAdAttemptAt = 0;
+
+function placementFormat(placement: 'startup' | 'resume'): 'app_open' | 'interstitial' | 'none' {
+  try {
+    const p = getAdConfig().placements[placement];
+    if (!p || !p.enabled) return 'none';
+    if (p.adType === 'none') return 'none';
+    if (p.adType === 'app_open') return 'app_open';
+    return 'interstitial';
+  } catch {
+    return 'none';
+  }
+}
+
+/** Format currently configured for the startup ad (admin panel is source of truth). */
+export function getStartupAdFormat() { return placementFormat('startup'); }
+export function getResumeAdFormat() { return placementFormat('resume'); }
+
+/**
+ * Cold-start ad. Routes to the format configured in the Admin Panel.
+ * Runs at most once per app session.
+ */
+export async function showStartupAd(options: StartupAdOptions = {}): Promise<AdResult> {
+  if (!isNative()) return { granted: true, adShown: false, message: 'disabled' };
+  if (startupAdConsumed) return { granted: true, adShown: false, message: 'startup-already-consumed' };
+  if (fullscreenAdInFlight) return { granted: true, adShown: false, message: 'ad-in-flight' };
+
+  const format = placementFormat('startup');
+  if (format === 'none') return { granted: true, adShown: false, message: 'startup-none' };
+
+  startupAdConsumed = true;
+  fullscreenAdInFlight = true;
+  try {
+    if (format === 'app_open') {
+      // Respect the configured startup delay so the first frame is never blocked.
+      const delay = getAdConfig().placements.startup?.delayMs ?? 1500;
+      await new Promise((r) => setTimeout(r, delay));
+      if (options.ignoreTimedSuppression) {
+        adSuppressedUntil = 0;
+        skipStartupAdsUntil = 0;
+      }
+      if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
+      // Make sure an ad is cached before asking the native manager to show it.
+      await preloadAppOpenAd();
+      return await showStartupAppOpenAd();
+    }
+    return await showStartupInterstitialAd(options);
+  } finally {
+    fullscreenAdInFlight = false;
+  }
+}
+
+/**
+ * Foreground/resume ad. Routes to the configured format and de-duplicates
+ * rapid background→foreground lifecycle callbacks.
+ */
+export async function showResumeAd(): Promise<AdResult> {
+  if (!isNative()) return { granted: true, adShown: false, message: 'disabled' };
+  if (fullscreenAdInFlight) return { granted: true, adShown: false, message: 'ad-in-flight' };
+  if (Date.now() - lastResumeAdAttemptAt < RESUME_ROUTER_MIN_GAP_MS) {
+    return { granted: true, adShown: false, message: 'duplicate-resume-callback' };
+  }
+  lastResumeAdAttemptAt = Date.now();
+
+  const format = placementFormat('resume');
+  if (format === 'none') return { granted: true, adShown: false, message: 'resume-none' };
+  if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
+
+  fullscreenAdInFlight = true;
+  try {
+    if (format === 'app_open') {
+      const res = await showResumeAppOpenAd();
+      // Nothing cached yet → warm the cache for the next resume. Never fall
+      // back to an interstitial (that would violate the configured format).
+      if (!res.adShown) preloadAppOpenAd().catch(() => {});
+      return res;
+    }
+    return await showResumeInterstitialAd();
+  } finally {
+    fullscreenAdInFlight = false;
+  }
 }
 
 export function isAdReady(): boolean {
