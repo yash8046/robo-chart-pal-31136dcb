@@ -783,8 +783,8 @@ async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult>
     return { granted: true, adShown: false, message: 'error' };
   } finally {
     isAnyAdShowing = false;
-    lastFullscreenAdEndedAt = Date.now();
   }
+
 }
 
 
