@@ -127,8 +127,10 @@ public class NativeAdPlugin extends Plugin {
                 // band. setClipBounds alone only affects drawing, so the ad could still
                 // swallow taps on the fixed Buy/Sell/SIP bar underneath.
                 ClipTouchHost host = new ClipTouchHost(act);
+                try { host.setScrollTarget(getBridge().getWebView()); } catch (Throwable ignored) {}
                 host.addView(adView, new FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
 
                 // Position via translation (setX/setY) instead of layout margins so
                 // scroll repositioning never triggers a relayout pass — that relayout
