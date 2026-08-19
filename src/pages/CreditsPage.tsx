@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Loader2, Check, X, AlertTriangle, Gem, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw, Timer, Gift, Flame, CalendarCheck } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Loader2, Check, X, AlertTriangle, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw, Timer, Gift, Flame, CalendarCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -1023,7 +1023,7 @@ export default function CreditsPage() {
                     className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
                     style={{ background: 'hsl(var(--background) / 0.5)', borderColor: 'hsl(var(--border) / 0.6)' }}
                   >
-                    <Gem className="h-2.5 w-2.5 text-primary" /> Pricing
+                    <Zap className="h-2.5 w-2.5 text-primary" /> Pricing
                   </span>
                   <h2 className="text-[22px] font-black leading-tight tracking-tight text-foreground">
                     Choose the plan that matches<br />your investing journey
