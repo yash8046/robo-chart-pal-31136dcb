@@ -256,6 +256,7 @@ export default function CryptoDetailPage() {
     if (pair && !viewTrackedRef.current) {
       viewTrackedRef.current = true;
       awardPageXP('VIEW_STOCK_DETAIL').catch(() => {});
+      trackCryptoViewCounter();
       trackCryptoView({
         symbol: pair,
         name: pairInfo?.label || pair,

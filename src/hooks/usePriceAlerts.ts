@@ -67,6 +67,7 @@ export function usePriceAlerts() {
           (alert.condition === 'below' && currentPrice <= alert.price);
         if (triggered) {
           changed = true;
+          trackFeatureUse('price_alert_triggered').catch(() => {});
           // Haptic feedback
           haptics.success();
 
