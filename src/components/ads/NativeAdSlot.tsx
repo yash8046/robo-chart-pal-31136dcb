@@ -77,15 +77,20 @@ export default function NativeAdSlot({
     const measure = (): NativeAdRect => {
       const r = el.getBoundingClientRect();
       const bottom = bottomBoundary(r.left, r.right);
+      // Snap to whole CSS pixels: sub-pixel deltas during momentum scrolling
+      // were making the overlay appear to wobble against the page content.
+      const top = Math.round(r.top);
+      const left = Math.round(r.left);
       return {
-        x: r.left,
-        y: r.top,
-        width: r.width,
-        height: r.height,
-        clipTop: Math.max(0, 0 - r.top),
-        clipBottom: Math.max(0, r.bottom - bottom),
+        x: left,
+        y: top,
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+        clipTop: Math.max(0, 0 - top),
+        clipBottom: Math.max(0, top + Math.round(r.height) - Math.round(bottom)),
       };
     };
+
 
     const same = (a: NativeAdRect | null, b: NativeAdRect) =>
       !!a &&
@@ -175,18 +180,25 @@ export default function NativeAdSlot({
       ref={ref}
       className={className}
       style={{
+        position: 'relative',
         width: '100%',
         height: AD_HEIGHT_DP,
+        minHeight: AD_HEIGHT_DP,
+        overflow: 'hidden',
+        background: 'transparent',
+        border: 'none',
+        boxShadow: 'none',
         ...style,
       }}
       aria-hidden
     >
       {!loaded && (
         <div
-          className="w-full h-full rounded-2xl border border-border/20 bg-card/40 animate-pulse"
+          className="w-full h-full rounded-2xl bg-muted/10 animate-pulse"
           style={{ minHeight: AD_HEIGHT_DP }}
         />
       )}
     </div>
+
   );
 }
