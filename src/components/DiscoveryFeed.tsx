@@ -1,5 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore';
-import { trackMoverTap } from '@/lib/moverTapTracking';
+import { bumpCounter } from '@/lib/trackCounter';
 import { useNavigate } from 'react-router-dom';
 import { TrendingUp, TrendingDown, Activity, BarChart3, Zap, BookOpen, Star, ChevronRight, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import StockLogo from '@/components/StockLogo';
@@ -55,7 +55,7 @@ function HorizontalSection({
         {items.map(s => (
           <button
             key={s.symbol}
-            onClick={() => { trackMoverTap(); navigate(`/stock/${s.symbol}`); }}
+            onClick={() => { bumpCounter('mover_taps'); navigate(`/stock/${s.symbol}`); }}
             className="flex-shrink-0 glass-surface rounded-2xl p-3 min-w-[130px] max-w-[150px] text-left card-interactive hover:bg-card/50 space-y-1.5"
           >
             <div className="flex items-center gap-2">

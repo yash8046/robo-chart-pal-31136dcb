@@ -1,5 +1,5 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
-import { useGamificationContext } from '@/contexts/GamificationContext';
+import { bumpCounter } from '@/lib/trackCounter';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
@@ -104,7 +104,7 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
   const losers = [...sortedAll].reverse().filter(t => t.changePercent < 0).slice(0, 4);
 
   const handleClick = (sym: string) => {
-    trackFeatureUse('mover_taps').catch(() => {});
+    bumpCounter('mover_taps');
     setSelectedPair(sym);
     onSelect?.(sym);
   };
