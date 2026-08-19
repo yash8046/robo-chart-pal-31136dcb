@@ -1123,8 +1123,16 @@ export default function CreditsPage() {
                             <h3 className="text-[16px] font-bold leading-none tracking-tight text-foreground">{p.name}</h3>
                             {tierBadge && (
                               <span
-                                className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em] text-muted-foreground"
-                                style={{ background: 'hsl(var(--muted) / 0.5)' }}
+                                className={cn(
+                                  'rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em]',
+                                  isPopular ? 'text-primary' : 'text-muted-foreground'
+                                )}
+                                style={{
+                                  background: isPopular
+                                    ? 'hsl(var(--primary) / 0.14)'
+                                    : 'hsl(var(--muted) / 0.5)',
+                                  border: isPopular ? '1px solid hsl(var(--primary) / 0.35)' : undefined,
+                                }}
                               >
                                 {tierBadge}
                               </span>
