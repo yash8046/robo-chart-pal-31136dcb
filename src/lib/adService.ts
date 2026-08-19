@@ -373,7 +373,8 @@ export async function initAdMob(): Promise<void> {
   // then re-sync after backend resolves (authoritative). Includes the admin Master Ads
   // toggle and the remote `ads_global_kill` flag.
   syncEffectiveAdFree();
-  disableNativeAppOpenAutoShow();
+  syncNativeAppOpenAutoShow();
+
   isAdFreeUser().then(() => syncEffectiveAdFree()).catch(() => {});
 
   // Re-sync whenever the admin toggles the Master Ads (or any ad-config) switch.
