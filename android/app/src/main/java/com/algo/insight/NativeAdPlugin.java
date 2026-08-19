@@ -141,9 +141,10 @@ public class NativeAdPlugin extends Plugin {
                         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
 
-                // Position via translation (setX/setY) instead of layout margins so
-                // scroll repositioning never triggers a relayout pass — that relayout
-                // was the source of the visible lag/"hovering" while scrolling.
+                // Position from the latest absolute WebView DOM rect. setX/setY are
+                // assignments, never accumulated translations or scroll deltas. The
+                // JS bridge coalesces updates so an old scroll coordinate cannot be
+                // applied after a newer one and produce visible trailing/drift.
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
                 lp.leftMargin = 0;
                 lp.topMargin = 0;
