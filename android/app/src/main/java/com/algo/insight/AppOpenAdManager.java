@@ -65,7 +65,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     /** Google: App Open Ads expire 4 hours after load. */
     private static final long AD_EXPIRY_MS = 4 * 60 * 60 * 1000L;
     /** Cold start: how long after process start a late-arriving ad may still show. */
-    private static final long COLD_START_WINDOW_MS = 12_000L;
+    private static final long COLD_START_WINDOW_MS = 30_000L;
     /** Minimum time in background before a resume ad is allowed. */
     private static final long MIN_BACKGROUND_MS = 30_000L;
     /** Minimum gap between two App Open shows. */
@@ -94,8 +94,8 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
      * an ad on its own — JS drives it through showAdIfAvailable() so the Admin
      * Panel ad-format configuration is always honoured.
      */
-    private boolean startupAutoShowEnabled = false;
-    private boolean resumeAutoShowEnabled = false;
+    private boolean startupAutoShowEnabled = true;
+    private boolean resumeAutoShowEnabled = true;
 
     private final long processStartTime = System.currentTimeMillis();
     private boolean coldStartHandled = false;
@@ -149,6 +149,11 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         // hydrated policy immediately instead of waiting for another lifecycle.
         if (startup && foreground && !coldStartHandled) {
             main.post(this::maybeShowOnColdStart);
+        }
+        // Policy says "no App Open here" — drop the pending cold-start attempt so a
+        // late-loading ad can never slam over content after the admin disabled it.
+        if (!startup) {
+            coldStartHandled = true;
         }
     }
 
