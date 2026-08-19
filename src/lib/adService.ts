@@ -367,8 +367,18 @@ function registerListeners() {
   });
 }
 
+let initAdMobInFlight: Promise<void> | null = null;
+
 export async function initAdMob(): Promise<void> {
   if (!isNative() || isInitialized) return;
+  // Re-entrancy guard: two concurrent callers used to run the whole init body
+  // (and AdMob.initialize) twice before `isInitialized` was ever set.
+  if (initAdMobInFlight) return initAdMobInFlight;
+  initAdMobInFlight = initAdMobInternal().finally(() => { initAdMobInFlight = null; });
+  return initAdMobInFlight;
+}
+
+async function initAdMobInternal(): Promise<void> {
   // Don't gate init on ad-free status — always initialise so ads work
   // immediately when a non-pro user signs in after a pro user.
   // Per-show checks in canUseAds() still respect ad-free entitlement.
@@ -405,6 +415,12 @@ export async function initAdMob(): Promise<void> {
 
 
   try {
+    // Wait for the native single-path SDK init to finish first. The community
+    // plugin calls MobileAds.initialize() on the UI thread; entering it while
+    // our background init still holds the SDK lock blocks the main thread
+    // (__futex_wait_ex → ANR).
+    const { waitForAdsSdkReady } = await import('@/lib/nativeAdService');
+    await waitForAdsSdkReady();
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
     isInitialized = true;
     registerListeners();

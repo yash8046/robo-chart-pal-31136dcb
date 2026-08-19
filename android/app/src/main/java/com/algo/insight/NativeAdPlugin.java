@@ -44,6 +44,9 @@ public class NativeAdPlugin extends Plugin {
     private NativeAdManager manager;
     private final Map<String, ClipTouchHost> mountedViews = new HashMap<>();
     private final Map<String, Long> geometryRevisions = new HashMap<>();
+    /** Diagnostics: must NOT keep climbing once scrolling stops. */
+    private long positionUpdateCount = 0L;
+    private long layoutPassCount = 0L;
 
     @Override
     public void load() {
@@ -153,10 +156,15 @@ public class NativeAdPlugin extends Plugin {
                 int[] rootLocation = new int[2];
                 getBridge().getWebView().getLocationInWindow(webLocation);
                 root.getLocationInWindow(rootLocation);
+                // The host is laid out ONCE at the container origin with a fixed
+                // size. All movement afterwards is setX/setY (a translation on the
+                // render node) which costs a redraw only — never requestLayout().
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
-                lp.leftMargin = webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density);
-                lp.topMargin = webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density);
+                lp.leftMargin = 0;
+                lp.topMargin = 0;
                 host.setLayoutParams(lp);
+                host.setX(webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density));
+                host.setY(webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density));
                 applyClip(host, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
 
                 // Attach to the Activity content root. Capacitor's WebView parent is not
@@ -200,6 +208,9 @@ public class NativeAdPlugin extends Plugin {
         private android.view.MotionEvent bufferedDown;
         private View scrollTarget;
         private final List<Exclusion> exclusions = new ArrayList<>();
+        private final Path clipPath = new Path();
+        private boolean clipDirty = true;
+        private int clipWidth = -1;
 
         private static class Exclusion {
             final RectF rect;
@@ -215,14 +226,33 @@ public class NativeAdPlugin extends Plugin {
         void setScrollTarget(View v) { this.scrollTarget = v; }
 
         void setVisibleBand(int top, int bottom) {
+            if (this.visibleTop == top && this.visibleBottom == bottom) return;
             this.visibleTop = top;
             this.visibleBottom = bottom;
+            clipDirty = true;
+            invalidate();
         }
 
+        /**
+         * Diffed: identical geometry is a no-op, so a scroll that does not move
+         * the AlgoBot cut-out never invalidates or rebuilds the clip Path.
+         */
         void setExclusions(List<Exclusion> next) {
+            if (sameExclusions(next)) return;
             exclusions.clear();
             exclusions.addAll(next);
+            clipDirty = true;
             invalidate();
+        }
+
+        private boolean sameExclusions(List<Exclusion> next) {
+            if (next.size() != exclusions.size()) return false;
+            for (int i = 0; i < next.size(); i++) {
+                Exclusion a = exclusions.get(i);
+                Exclusion b = next.get(i);
+                if (a.radius != b.radius || !a.rect.equals(b.rect)) return false;
+            }
+            return true;
         }
 
         private boolean isExcluded(float x, float y) {
@@ -243,21 +273,30 @@ public class NativeAdPlugin extends Plugin {
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            int save = canvas.save();
-            if (!exclusions.isEmpty()) {
-                Path visible = new Path();
-                visible.setFillType(Path.FillType.EVEN_ODD);
-                visible.addRect(0, visibleTop, getWidth(), visibleBottom, Path.Direction.CW);
+            if (exclusions.isEmpty()) {
+                // Nothing to cut out — plain draw, no clipPath, no allocation.
+                super.dispatchDraw(canvas);
+                return;
+            }
+            // The Path is rebuilt ONLY when the band or cut-outs actually change,
+            // never once per scroll frame (that was pure GPU/CPU churn).
+            if (clipDirty || clipWidth != getWidth()) {
+                clipWidth = getWidth();
+                clipDirty = false;
+                clipPath.reset();
+                clipPath.setFillType(Path.FillType.EVEN_ODD);
+                clipPath.addRect(0, visibleTop, clipWidth, visibleBottom, Path.Direction.CW);
                 for (Exclusion exclusion : exclusions) {
                     RectF rect = exclusion.rect;
                     if (exclusion.radius > 0) {
-                        visible.addRoundRect(rect, exclusion.radius, exclusion.radius, Path.Direction.CW);
+                        clipPath.addRoundRect(rect, exclusion.radius, exclusion.radius, Path.Direction.CW);
                     } else {
-                        visible.addRect(rect, Path.Direction.CW);
+                        clipPath.addRect(rect, Path.Direction.CW);
                     }
                 }
-                canvas.clipPath(visible);
             }
+            int save = canvas.save();
+            canvas.clipPath(clipPath);
             super.dispatchDraw(canvas);
             canvas.restoreToCount(save);
         }
@@ -362,13 +401,14 @@ public class NativeAdPlugin extends Plugin {
         int top = Math.max(0, Math.round(clipTopPx));
         int bottom = Math.min(ph, ph - Math.round(clipBottomPx));
         if (bottom <= top || pw <= 0) {
+            if (v.getVisibility() == View.INVISIBLE) return; // already hidden, nothing to do
             v.setVisibility(View.INVISIBLE);
             v.setVisibleBand(0, 0);
             v.setExclusions(new ArrayList<>());
             v.setClipBounds(new android.graphics.Rect(0, 0, 0, 0));
             return;
         }
-        v.setVisibility(View.VISIBLE);
+        if (v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
         v.setVisibleBand(top, bottom);
         List<ClipTouchHost.Exclusion> exclusions = new ArrayList<>();
         if (rawExclusions != null) {
@@ -387,8 +427,12 @@ public class NativeAdPlugin extends Plugin {
             }
         }
         v.setExclusions(exclusions);
-        if (top == 0 && bottom == ph) v.setClipBounds(null);
-        else v.setClipBounds(new android.graphics.Rect(0, top, pw, bottom));
+        android.graphics.Rect nextBounds = (top == 0 && bottom == ph)
+            ? null : new android.graphics.Rect(0, top, pw, bottom);
+        android.graphics.Rect currentBounds = v.getClipBounds();
+        boolean changed = (nextBounds == null) != (currentBounds == null)
+            || (nextBounds != null && !nextBounds.equals(currentBounds));
+        if (changed) v.setClipBounds(nextBounds);
     }
 
     @PluginMethod
@@ -403,36 +447,80 @@ public class NativeAdPlugin extends Plugin {
         Double clipBottom = call.getDouble("clipBottom", 0.0);
         JSArray exclusions = call.getArray("exclusions");
         Long revision = call.getLong("revision", 0L);
+        // Resolve the call immediately: JS only needs back-pressure, not the
+        // result. Keeping the bridge callback off the UI-thread critical path
+        // stops the WebView from waiting on native layout while scrolling.
+        call.resolve();
+
         Activity act = getActivity();
+        if (act == null) return;
         act.runOnUiThread(() -> {
             ClipTouchHost v = mountedViews.get(token);
-            if (v == null) { call.resolve(); return; }
+            if (v == null) return;
             long appliedRevision = geometryRevisions.containsKey(token) ? geometryRevisions.get(token) : 0L;
-            if (revision < appliedRevision) { call.resolve(); return; }
+            if (revision < appliedRevision) return; // stale delivery, never applied
+            geometryRevisions.put(token, revision);
+
+            positionUpdateCount++;
+
             float density = act.getResources().getDisplayMetrics().density;
             int pw = Math.round(w.floatValue() * density);
             int ph = Math.round(h.floatValue() * density);
-            ViewGroup.LayoutParams base = v.getLayoutParams();
+
             FrameLayout root = act.findViewById(android.R.id.content);
-            if (root == null) { call.resolve(); return; }
+            if (root == null) return;
             int[] webLocation = new int[2];
             int[] rootLocation = new int[2];
-            getBridge().getWebView().getLocationInWindow(webLocation);
+            View webView = getBridge().getWebView();
+            if (webView == null) return;
+            webView.getLocationInWindow(webLocation);
             root.getLocationInWindow(rootLocation);
             int absoluteLeft = webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density);
             int absoluteTop = webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density);
-            if (base instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) base;
-                lp.leftMargin = absoluteLeft;
-                lp.topMargin = absoluteTop;
-                lp.width = pw;
-                lp.height = ph;
-                v.setLayoutParams(lp);
+
+            // SIZE changes are the only thing that may trigger a layout pass, and
+            // they happen on rotation/resize only — not while scrolling.
+            ViewGroup.LayoutParams base = v.getLayoutParams();
+            if (base != null && (base.width != pw || base.height != ph)) {
+                base.width = pw;
+                base.height = ph;
+                v.setLayoutParams(base);
+                layoutPassCount++;
             }
+
+            // POSITION is an absolute assignment derived from the DOM anchor.
+            // setX/setY write translation on the render node: no measure, no
+            // layout, no accumulated deltas, so no drift.
+            if (v.getX() != absoluteLeft) v.setX(absoluteLeft);
+            if (v.getY() != absoluteTop) v.setY(absoluteTop);
+
             applyClip(v, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
-            geometryRevisions.put(token, revision);
-            call.resolve();
         });
+    }
+
+    /**
+     * Resolves once the Mobile Ads SDK has finished initializing on the single
+     * AdsInitializer path. JS awaits this BEFORE calling the community AdMob
+     * plugin's initialize(), which runs MobileAds.initialize() on the UI thread
+     * and would otherwise block there on the SDK's internal init lock.
+     */
+    @PluginMethod
+    public void whenAdsReady(PluginCall call) {
+        AdsInitializer.whenReady(getContext(), () -> call.resolve(
+            new JSObject().put("ready", true).put("initMs", AdsInitializer.initDurationMs())));
+    }
+
+    /** Lightweight production diagnostics (no user data). */
+    @PluginMethod
+    public void getDiagnostics(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("nativeAdPositionUpdateCount", positionUpdateCount);
+        ret.put("nativeAdLayoutPassCount", layoutPassCount);
+        ret.put("mountedAdViews", mountedViews.size());
+        ret.put("activeNativeAds", manager != null ? manager.activeAdCount() : 0);
+        ret.put("adsSdkReady", AdsInitializer.isReady());
+        ret.put("adsSdkInitMs", AdsInitializer.initDurationMs());
+        call.resolve(ret);
     }
 
     @PluginMethod

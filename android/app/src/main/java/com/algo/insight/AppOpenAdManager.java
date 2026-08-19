@@ -84,6 +84,16 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     private boolean isShowingAd = false;
     private long loadTime = 0L;
     private Activity currentActivity = null;
+    /**
+     * True only between onActivityResumed and onActivityPaused. Showing a
+     * fullscreen ad while the Activity is merely STARTED (ProcessLifecycleOwner
+     * ON_START fires before onResume) leaves the window manager mid-transition
+     * with no focused window — the exact "Input dispatching timed out (No
+     * focused window)" ANR seen in Play Console.
+     */
+    private boolean activityResumed = false;
+    /** Set when a show was requested before the Activity finished resuming. */
+    private boolean showPendingOnResume = false;
 
     private boolean adsSdkReady = false;
     private boolean adFree = false;
@@ -276,6 +286,12 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
             Log.d(TAG, "APP_OPEN_ACTIVITY_INVALID " + activity.getClass().getName());
             return false;
         }
+        if (!activityResumed) {
+            // Never start a fullscreen ad during an Activity/window transition.
+            Log.d(TAG, "APP_OPEN_DEFERRED reason=activity-not-resumed");
+            showPendingOnResume = true;
+            return false;
+        }
 
         final AppOpenAd ad = appOpenAd;
         isShowingAd = true;
@@ -412,10 +428,18 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     @Override
     public void onActivityResumed(@NonNull Activity activity) {
         if (!isShowingAd) currentActivity = activity;
+        activityResumed = true;
+        if (showPendingOnResume && !isShowingAd) {
+            showPendingOnResume = false;
+            // Post so the resume transition (and window focus) completes first.
+            main.post(this::showAdIfAvailable);
+        }
     }
 
     @Override
-    public void onActivityPaused(@NonNull Activity activity) {}
+    public void onActivityPaused(@NonNull Activity activity) {
+        if (currentActivity == activity) activityResumed = false;
+    }
 
     @Override
     public void onActivityStopped(@NonNull Activity activity) {}
@@ -427,6 +451,8 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     public void onActivityDestroyed(@NonNull Activity activity) {
         if (currentActivity == activity) {
             currentActivity = null;
+            activityResumed = false;
+            showPendingOnResume = false;
         }
     }
 }

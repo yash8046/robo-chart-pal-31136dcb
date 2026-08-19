@@ -19,6 +19,8 @@ interface NativeAdPlugin {
   showNative(opts: NativeAdRect & { token: string }): Promise<{ shown: boolean }>;
   updateRect(opts: NativeAdRect & { token: string }): Promise<void>;
   destroyNative(opts: { token: string }): Promise<void>;
+  whenAdsReady(): Promise<{ ready: boolean; initMs: number }>;
+  getDiagnostics(): Promise<Record<string, number | boolean>>;
   addListener(eventName: string, cb: (data: any) => void): Promise<PluginListenerHandle>;
 }
 
@@ -64,6 +66,26 @@ function hookAnalyticsOnce() {
       try { logEvent(evt, data || {}); } catch {}
     }).catch(() => {});
   });
+}
+
+/**
+ * Resolves once the Mobile Ads SDK finished initializing natively (single
+ * init path). No-op resolve on web / older builds.
+ */
+export async function waitForAdsSdkReady(timeoutMs = 8000): Promise<void> {
+  if (!isNative()) return;
+  try {
+    await Promise.race([
+      NativeAd.whenAdsReady(),
+      new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+    ]);
+  } catch {}
+}
+
+/** Production diagnostics: nativeAdPositionUpdateCount, live ad counts, init ms. */
+export async function getNativeAdDiagnostics(): Promise<Record<string, number | boolean> | null> {
+  if (!isNative()) return null;
+  try { return await NativeAd.getDiagnostics(); } catch { return null; }
 }
 
 export interface NativeAdHandle {
