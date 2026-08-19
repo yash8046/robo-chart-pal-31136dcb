@@ -109,7 +109,7 @@ export function RewardStreakCards({
         const isClaimed = i < currentDayIndex || claimedDay === i || (isToday && !canClaimDaily);
         const isLocked = i > currentDayIndex;
         const isBonus = i === 6;
-        const Icon = isBonus ? Trophy : isLocked ? Gift : isClaimed && !isCurrent ? Check : i % 2 === 0 ? Zap : Gem;
+        const Icon = isBonus ? Trophy : isLocked ? Gift : isClaimed && !isCurrent ? Check : Zap;
 
         return (
           <button
@@ -131,18 +131,6 @@ export function RewardStreakCards({
             )}
           >
             {isCurrent && <span className="absolute inset-0 -z-10 animate-reward-shimmer" />}
-            {isCurrent && (
-              <span
-                className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-primary-foreground reward-halo-float"
-                style={{
-                  background: 'linear-gradient(135deg, hsl(var(--gain)), hsl(var(--primary)))',
-                  borderColor: 'hsl(var(--gain) / 0.6)',
-                  boxShadow: '0 0 18px hsl(var(--gain) / 0.6)',
-                }}
-              >
-                Today
-              </span>
-            )}
             {isBonus && (
               <span className="absolute right-1 top-1 rounded-full border px-1.5 py-0.5 text-[7px] font-black uppercase text-warning" style={{ background: 'hsl(var(--warning) / 0.14)', borderColor: 'hsl(var(--warning) / 0.32)' }}>
                 Bonus
