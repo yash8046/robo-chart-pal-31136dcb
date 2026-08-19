@@ -498,6 +498,18 @@ public class NativeAdPlugin extends Plugin {
         });
     }
 
+    /**
+     * Resolves once the Mobile Ads SDK has finished initializing on the single
+     * AdsInitializer path. JS awaits this BEFORE calling the community AdMob
+     * plugin's initialize(), which runs MobileAds.initialize() on the UI thread
+     * and would otherwise block there on the SDK's internal init lock.
+     */
+    @PluginMethod
+    public void whenAdsReady(PluginCall call) {
+        AdsInitializer.whenReady(getContext(), () -> call.resolve(
+            new JSObject().put("ready", true).put("initMs", AdsInitializer.initDurationMs())));
+    }
+
     /** Lightweight production diagnostics (no user data). */
     @PluginMethod
     public void getDiagnostics(PluginCall call) {
