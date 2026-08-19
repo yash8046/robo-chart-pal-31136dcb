@@ -77,15 +77,20 @@ export default function NativeAdSlot({
     const measure = (): NativeAdRect => {
       const r = el.getBoundingClientRect();
       const bottom = bottomBoundary(r.left, r.right);
+      // Snap to whole CSS pixels: sub-pixel deltas during momentum scrolling
+      // were making the overlay appear to wobble against the page content.
+      const top = Math.round(r.top);
+      const left = Math.round(r.left);
       return {
-        x: r.left,
-        y: r.top,
-        width: r.width,
-        height: r.height,
-        clipTop: Math.max(0, 0 - r.top),
-        clipBottom: Math.max(0, r.bottom - bottom),
+        x: left,
+        y: top,
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+        clipTop: Math.max(0, 0 - top),
+        clipBottom: Math.max(0, top + Math.round(r.height) - Math.round(bottom)),
       };
     };
+
 
     const same = (a: NativeAdRect | null, b: NativeAdRect) =>
       !!a &&
