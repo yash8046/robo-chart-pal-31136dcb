@@ -44,6 +44,9 @@ public class NativeAdPlugin extends Plugin {
     private NativeAdManager manager;
     private final Map<String, ClipTouchHost> mountedViews = new HashMap<>();
     private final Map<String, Long> geometryRevisions = new HashMap<>();
+    /** Diagnostics: must NOT keep climbing once scrolling stops. */
+    private long positionUpdateCount = 0L;
+    private long layoutPassCount = 0L;
 
     @Override
     public void load() {
@@ -153,10 +156,15 @@ public class NativeAdPlugin extends Plugin {
                 int[] rootLocation = new int[2];
                 getBridge().getWebView().getLocationInWindow(webLocation);
                 root.getLocationInWindow(rootLocation);
+                // The host is laid out ONCE at the container origin with a fixed
+                // size. All movement afterwards is setX/setY (a translation on the
+                // render node) which costs a redraw only — never requestLayout().
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
-                lp.leftMargin = webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density);
-                lp.topMargin = webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density);
+                lp.leftMargin = 0;
+                lp.topMargin = 0;
                 host.setLayoutParams(lp);
+                host.setX(webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density));
+                host.setY(webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density));
                 applyClip(host, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
 
                 // Attach to the Activity content root. Capacitor's WebView parent is not
@@ -403,36 +411,68 @@ public class NativeAdPlugin extends Plugin {
         Double clipBottom = call.getDouble("clipBottom", 0.0);
         JSArray exclusions = call.getArray("exclusions");
         Long revision = call.getLong("revision", 0L);
+        // Resolve the call immediately: JS only needs back-pressure, not the
+        // result. Keeping the bridge callback off the UI-thread critical path
+        // stops the WebView from waiting on native layout while scrolling.
+        call.resolve();
+
         Activity act = getActivity();
+        if (act == null) return;
         act.runOnUiThread(() -> {
             ClipTouchHost v = mountedViews.get(token);
-            if (v == null) { call.resolve(); return; }
+            if (v == null) return;
             long appliedRevision = geometryRevisions.containsKey(token) ? geometryRevisions.get(token) : 0L;
-            if (revision < appliedRevision) { call.resolve(); return; }
+            if (revision < appliedRevision) return; // stale delivery, never applied
+            geometryRevisions.put(token, revision);
+
+            positionUpdateCount++;
+
             float density = act.getResources().getDisplayMetrics().density;
             int pw = Math.round(w.floatValue() * density);
             int ph = Math.round(h.floatValue() * density);
-            ViewGroup.LayoutParams base = v.getLayoutParams();
+
             FrameLayout root = act.findViewById(android.R.id.content);
-            if (root == null) { call.resolve(); return; }
+            if (root == null) return;
             int[] webLocation = new int[2];
             int[] rootLocation = new int[2];
-            getBridge().getWebView().getLocationInWindow(webLocation);
+            View webView = getBridge().getWebView();
+            if (webView == null) return;
+            webView.getLocationInWindow(webLocation);
             root.getLocationInWindow(rootLocation);
             int absoluteLeft = webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density);
             int absoluteTop = webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density);
-            if (base instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) base;
-                lp.leftMargin = absoluteLeft;
-                lp.topMargin = absoluteTop;
-                lp.width = pw;
-                lp.height = ph;
-                v.setLayoutParams(lp);
+
+            // SIZE changes are the only thing that may trigger a layout pass, and
+            // they happen on rotation/resize only — not while scrolling.
+            ViewGroup.LayoutParams base = v.getLayoutParams();
+            if (base != null && (base.width != pw || base.height != ph)) {
+                base.width = pw;
+                base.height = ph;
+                v.setLayoutParams(base);
+                layoutPassCount++;
             }
+
+            // POSITION is an absolute assignment derived from the DOM anchor.
+            // setX/setY write translation on the render node: no measure, no
+            // layout, no accumulated deltas, so no drift.
+            if (v.getX() != absoluteLeft) v.setX(absoluteLeft);
+            if (v.getY() != absoluteTop) v.setY(absoluteTop);
+
             applyClip(v, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
-            geometryRevisions.put(token, revision);
-            call.resolve();
         });
+    }
+
+    /** Lightweight production diagnostics (no user data). */
+    @PluginMethod
+    public void getDiagnostics(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("nativeAdPositionUpdateCount", positionUpdateCount);
+        ret.put("nativeAdLayoutPassCount", layoutPassCount);
+        ret.put("mountedAdViews", mountedViews.size());
+        ret.put("activeNativeAds", manager != null ? manager.activeAdCount() : 0);
+        ret.put("adsSdkReady", AdsInitializer.isReady());
+        ret.put("adsSdkInitMs", AdsInitializer.initDurationMs());
+        call.resolve(ret);
     }
 
     @PluginMethod
