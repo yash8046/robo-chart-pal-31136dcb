@@ -91,8 +91,13 @@ public class MainActivity extends BridgeActivity {
             s.setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
             s.setLoadsImagesAutomatically(true);
             wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-            // Hardware-accelerated layer: cheaper compositing on Adreno/Mali low-end.
-            wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            // NOTE: do NOT call setLayerType(LAYER_TYPE_HARDWARE) on the WebView.
+            // The WebView is already hardware accelerated and composites its own
+            // tiles; forcing an extra full-screen offscreen layer makes the GPU
+            // allocate + re-render a whole-window texture on every frame. On
+            // Adreno devices that is a direct cause of "Unresponsive GPU",
+            // libgsl.so SIGSEGV and libadreno_app_profiles.so SIGABRT.
+            wv.setLayerType(View.LAYER_TYPE_NONE, null);
         } catch (Throwable ignored) {}
     }
 
