@@ -5,4 +5,6 @@
          pitch-black instead of the light brand surface. MainActivity still
          swaps to the user's persisted in-app theme inside onCreate. -->
     <color name="splash_background">#000000</color>
+    <color name="native_ad_text">#FFFFFFFF</color>
+    <color name="native_ad_text_dim">#B3FFFFFF</color>
 </resources>
