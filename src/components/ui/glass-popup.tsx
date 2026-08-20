@@ -134,6 +134,7 @@ export default function GlassPopup({
     <>
       {/* Backdrop */}
       <div
+        data-native-ad-blocker
         className="fixed inset-0"
         style={{
           zIndex,

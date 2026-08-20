@@ -8,6 +8,8 @@ import {
 } from '@capacitor-community/admob';
 import { isAdFreeCached, isAdFreeUser } from '@/lib/billingService';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { isAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
+
 import {
   canShowAd as engineCanShowAd,
   recordImpression as engineRecord,
@@ -760,9 +762,12 @@ export async function preloadAppOpenAd(): Promise<void> {
 async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult> {
   if (!isNative()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+  // Never cover a confirmation / payment / auth dialog.
+  if (isAdOverlayHidden()) return { granted: true, adShown: false, message: 'modal-open' };
   if (Date.now() - lastFullscreenAdEndedAt < RESUME_SUPPRESSION_MS) {
     return { granted: true, adShown: false, message: 'recent-ad-suppressed' };
   }
+
 
   try {
     const adFree = await isAdFreeUser();

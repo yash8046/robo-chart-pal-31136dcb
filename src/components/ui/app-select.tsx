@@ -201,7 +201,7 @@ export function AppSelect({
       </button>
 
       {open && useSheet && createPortal(
-        <div className="fixed inset-0 z-[10000] flex items-end" role="dialog" aria-modal="true">
+        <div data-native-ad-blocker className="fixed inset-0 z-[10000] flex items-end" role="dialog" aria-modal="true">
           <button
             type="button"
             className="absolute inset-0 bg-background/60 backdrop-blur-sm"

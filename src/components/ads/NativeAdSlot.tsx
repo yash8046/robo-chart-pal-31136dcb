@@ -64,13 +64,17 @@ export default function NativeAdSlot({
   // A native AdMob view lives ABOVE the WebView in the Android view hierarchy,
   // so no CSS can raise a modal over it. While any dialog / sheet /
   // confirmation is open the overlay is hidden natively (ad stays loaded).
+  const resyncRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (gated) return;
     return subscribeAdOverlayHidden((hidden) => {
       overlayHiddenRef.current = hidden;
       void handleRef.current?.setHidden(hidden);
+      // Re-measure after the modal closes: the page may have scrolled underneath.
+      if (!hidden) resyncRef.current?.();
     });
   }, [gated]);
+
 
 
   useEffect(() => {
@@ -253,9 +257,14 @@ export default function NativeAdSlot({
     document.addEventListener('visibilitychange', schedulePositionSync);
     const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedulePositionSync) : null;
     resizeObserver?.observe(el);
+    resyncRef.current = () => {
+      lastSent = null;
+      schedulePositionSync();
+    };
 
     return () => {
       cancelled = true;
+      resyncRef.current = null;
       io?.disconnect();
       window.removeEventListener('scroll', schedulePositionSync, { capture: true });
       window.removeEventListener('resize', schedulePositionSync);
@@ -271,7 +280,12 @@ export default function NativeAdSlot({
   }, [gated, placement]);
 
   if (gated) return null;
-  if (failed) return null;
+
+  // The container reserves its full height from first paint and never resizes
+  // when the ad arrives — the native overlay is drawn on top of exactly this
+  // box, so nothing in the page moves on load. On no-fill/failure it collapses
+  // to zero height instead of leaving a blank block.
+  const reservedHeight = failed ? 0 : AD_HEIGHT_DP;
 
   return (
     <div
@@ -280,23 +294,26 @@ export default function NativeAdSlot({
       style={{
         position: 'relative',
         width: '100%',
-        height: AD_HEIGHT_DP,
-        minHeight: AD_HEIGHT_DP,
+        maxWidth: '100%',
+        height: reservedHeight,
+        minHeight: reservedHeight,
         overflow: 'hidden',
+        contain: 'layout paint',
         background: 'transparent',
         border: 'none',
         boxShadow: 'none',
+        pointerEvents: 'none',
         ...style,
       }}
       aria-hidden
     >
-      {!loaded && (
+      {!loaded && !failed && (
         <div
           className="w-full h-full rounded-2xl bg-muted/10 animate-pulse"
           style={{ minHeight: AD_HEIGHT_DP }}
         />
       )}
     </div>
-
   );
+
 }
