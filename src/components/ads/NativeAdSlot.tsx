@@ -173,6 +173,7 @@ export default function NativeAdSlot({
       const h = handleRef.current;
       if (!h) return;
       if (document.hidden) return; // never drive native views while backgrounded
+      if (overlayHiddenRef.current) return; // modal open: overlay is GONE natively
       const raw = el.getBoundingClientRect();
       // Fully outside the viewport: the native overlay is already clipped to
       // nothing, so stop sending bridge traffic entirely until it comes back.
@@ -212,9 +213,15 @@ export default function NativeAdSlot({
       handleRef.current = handle;
       lastSent = null;
       setLoaded(true);
+      // A modal may have opened while the ad was in flight.
+      if (overlayHiddenRef.current) {
+        void handle.setHidden(true);
+        return;
+      }
       // Sync against the rect as of the frame the overlay actually attached.
       void handle.updateRect({ ...measure(), revision: ++revision });
     };
+
 
     // Lazy-load: request the ad only once the slot is near the viewport.
     let io: IntersectionObserver | null = null;
