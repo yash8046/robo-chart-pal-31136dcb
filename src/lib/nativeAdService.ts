@@ -95,7 +95,10 @@ export interface NativeAdHandle {
   token: string;
   destroy(): Promise<void>;
   updateRect(rect: NativeAdRect): Promise<void>;
+  /** Toggle Android view visibility; the loaded ad is kept alive. */
+  setHidden(hidden: boolean): Promise<void>;
 }
+
 
 export async function preloadNativeAd(adUnitId: string, placement: string, testAdUnitId?: string): Promise<void> {
   if (!isNative()) return;
