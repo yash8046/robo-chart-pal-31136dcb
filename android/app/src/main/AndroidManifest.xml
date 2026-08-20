@@ -19,6 +19,20 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="@string/admob_app_id" />
 
+        <!--
+          Startup safety: without these flags the Mobile Ads SDK does part of
+          its initialization and ad-request setup eagerly on the main thread
+          during process start (MobileAdsInitProvider), competing with
+          Capacitor/WebView startup. Both are Google's recommended flags.
+        -->
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
+            android:value="true" />
+
+
         <activity
             android:name=".MainActivity"
             android:alwaysRetainTaskState="true"
