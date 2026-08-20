@@ -18,11 +18,14 @@ interface NativeAdPlugin {
   loadNative(opts: { adUnitId: string; testAdUnitId?: string; placement: string }): Promise<{ loaded: boolean; token?: string; reason?: string }>;
   showNative(opts: NativeAdRect & { token: string }): Promise<{ shown: boolean }>;
   updateRect(opts: NativeAdRect & { token: string }): Promise<void>;
+  /** Hide/show the Android overlay WITHOUT destroying the loaded ad. */
+  setHidden(opts: { token?: string; hidden: boolean }): Promise<void>;
   destroyNative(opts: { token: string }): Promise<void>;
   whenAdsReady(): Promise<{ ready: boolean; initMs: number }>;
   getDiagnostics(): Promise<Record<string, number | boolean>>;
   addListener(eventName: string, cb: (data: any) => void): Promise<PluginListenerHandle>;
 }
+
 
 export interface NativeAdRect {
   x: number;
