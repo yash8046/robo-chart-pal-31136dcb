@@ -46,6 +46,7 @@ export default function NativeAdSlot({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const handleRef = useRef<NativeAdHandle | null>(null);
+  const overlayHiddenRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -59,6 +60,18 @@ export default function NativeAdSlot({
     } catch {}
     return false;
   })();
+
+  // A native AdMob view lives ABOVE the WebView in the Android view hierarchy,
+  // so no CSS can raise a modal over it. While any dialog / sheet /
+  // confirmation is open the overlay is hidden natively (ad stays loaded).
+  useEffect(() => {
+    if (gated) return;
+    return subscribeAdOverlayHidden((hidden) => {
+      overlayHiddenRef.current = hidden;
+      void handleRef.current?.setHidden(hidden);
+    });
+  }, [gated]);
+
 
   useEffect(() => {
     if (gated) return;
