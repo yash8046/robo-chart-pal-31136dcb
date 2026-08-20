@@ -6,6 +6,7 @@ import {
   type NativeAdHandle,
   type NativeAdRect,
 } from '@/lib/nativeAdService';
+import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
@@ -16,6 +17,7 @@ const PRODUCTION_NATIVE_AD_UNIT_ID = 'ca-app-pub-8367984144739081/6950227741';
 const TEST_NATIVE_AD_UNIT_ID = 'ca-app-pub-3940256099942544/2247696110';
 
 const AD_HEIGHT_DP = 280;
+
 
 /**
  * Reserves vertical space and asks the native side to overlay a Google
