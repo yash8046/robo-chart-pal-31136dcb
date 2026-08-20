@@ -158,6 +158,11 @@ export async function showNativeAd(
         pendingRect = next;
         await flushLatestRect();
       },
+      async setHidden(hidden) {
+        if (destroyed) return;
+        try { await NativeAd.setHidden({ token, hidden }); } catch {}
+      },
+
     };
   } catch (err) {
     console.warn('[NativeAd] bridge error', { placement, error: err });
