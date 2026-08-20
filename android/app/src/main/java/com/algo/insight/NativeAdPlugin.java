@@ -178,6 +178,7 @@ public class NativeAdPlugin extends Plugin {
                 root.addView(host, lp);
                 mountedViews.put(token, host);
                 geometryRevisions.put(token, revision);
+                if (isHidden(token)) applyHidden(host, true);
                 Log.d(TAG, "shown token=" + token + " rect=" + x + "," + y + " " + pw + "x" + ph);
                 notifyListeners("nativeAdShown", new JSObject().put("token", token));
                 call.resolve(new JSObject().put("shown", true));
@@ -201,6 +202,8 @@ public class NativeAdPlugin extends Plugin {
      */
     private static class ClipTouchHost extends FrameLayout {
         private int visibleTop = 0;
+        /** Set while a modal is open: clip logic must not re-show the view. */
+        boolean forcedHidden = false;
         private int visibleBottom = Integer.MAX_VALUE;
 
         private static final int MODE_UNDECIDED = 0;
@@ -406,14 +409,14 @@ public class NativeAdPlugin extends Plugin {
         int top = Math.max(0, Math.round(clipTopPx));
         int bottom = Math.min(ph, ph - Math.round(clipBottomPx));
         if (bottom <= top || pw <= 0) {
-            if (v.getVisibility() == View.INVISIBLE) return; // already hidden, nothing to do
+            if (v.getVisibility() != View.VISIBLE) return; // already hidden, nothing to do
             v.setVisibility(View.INVISIBLE);
             v.setVisibleBand(0, 0);
             v.setExclusions(new ArrayList<>());
             v.setClipBounds(new android.graphics.Rect(0, 0, 0, 0));
             return;
         }
-        if (v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
+        if (!v.forcedHidden && v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
         v.setVisibleBand(top, bottom);
         List<ClipTouchHost.Exclusion> exclusions = new ArrayList<>();
         if (rawExclusions != null) {
@@ -471,6 +474,7 @@ public class NativeAdPlugin extends Plugin {
 
     private void applyHidden(ClipTouchHost v, boolean hidden) {
         if (v == null) return;
+        v.forcedHidden = hidden;
         int target = hidden ? View.GONE : View.VISIBLE;
         if (v.getVisibility() != target) v.setVisibility(target);
     }
