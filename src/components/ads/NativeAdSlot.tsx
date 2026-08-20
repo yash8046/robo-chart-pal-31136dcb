@@ -257,9 +257,14 @@ export default function NativeAdSlot({
     document.addEventListener('visibilitychange', schedulePositionSync);
     const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedulePositionSync) : null;
     resizeObserver?.observe(el);
+    resyncRef.current = () => {
+      lastSent = null;
+      schedulePositionSync();
+    };
 
     return () => {
       cancelled = true;
+      resyncRef.current = null;
       io?.disconnect();
       window.removeEventListener('scroll', schedulePositionSync, { capture: true });
       window.removeEventListener('resize', schedulePositionSync);
@@ -275,7 +280,12 @@ export default function NativeAdSlot({
   }, [gated, placement]);
 
   if (gated) return null;
-  if (failed) return null;
+
+  // The container reserves its full height from first paint and never resizes
+  // when the ad arrives — the native overlay is drawn on top of exactly this
+  // box, so nothing in the page moves on load. On no-fill/failure it collapses
+  // to zero height instead of leaving a blank block.
+  const reservedHeight = failed ? 0 : AD_HEIGHT_DP;
 
   return (
     <div
@@ -284,23 +294,26 @@ export default function NativeAdSlot({
       style={{
         position: 'relative',
         width: '100%',
-        height: AD_HEIGHT_DP,
-        minHeight: AD_HEIGHT_DP,
+        maxWidth: '100%',
+        height: reservedHeight,
+        minHeight: reservedHeight,
         overflow: 'hidden',
+        contain: 'layout paint',
         background: 'transparent',
         border: 'none',
         boxShadow: 'none',
+        pointerEvents: 'none',
         ...style,
       }}
       aria-hidden
     >
-      {!loaded && (
+      {!loaded && !failed && (
         <div
           className="w-full h-full rounded-2xl bg-muted/10 animate-pulse"
           style={{ minHeight: AD_HEIGHT_DP }}
         />
       )}
     </div>
-
   );
+
 }
