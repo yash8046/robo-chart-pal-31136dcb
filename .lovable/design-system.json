@@ -1,0 +1,3967 @@
+{
+  "meta": {
+    "name": "Algo Insight",
+    "package": "@ws-workspace-01kknsygpmebdr3a156k7094s6/a7e49e9c-df92-462b-b2eb-f8503170d316",
+    "version": "1.0.0",
+    "framework": "react",
+    "css_framework": "tailwind",
+    "starter_template": "custom_design_system_tailwind",
+    "theme_files": [
+      "src/index.css"
+    ],
+    "source_type": "local",
+    "source_manifest": {
+      "#enrichment": "ece68ca9b3773329e5c473533bd9468e6cf96a22f85a16673e832ca917a44446",
+      ".gitignore": "d9566700e8535935d03c1583474d790c",
+      ".lovable/edge-consolidation-audit.md": "a61e90592099ee70bee47e518a2ff72d",
+      ".lovable/memory/analytics/firebase-analytics.md": "be2a21d008ce2ffb470104755df11d72",
+      ".lovable/memory/architecture/trading-engine-audit.md": "ff51aed58c255a401c16e0683527602a",
+      ".lovable/memory/auth/capacitor-oauth-flow.md": "b34953ad751b3f26ad2ab338bf3c5fe3",
+      ".lovable/memory/features/gamification-system.md": "f084c4d4650af0162f7d70f7b91be9b1",
+      ".lovable/memory/monetization/credit-system.md": "21bd68c5afdc82d1b65125a57df4637c",
+      ".lovable/phase-a-billing-audit.md": "164757808c9d960bbdd446703b7ce936",
+      ".lovable/plan.md": "0ef82f5d74f15d1eb68c8adc9ad2a763",
+      ".tmp-assets/V.svg": "3763fafd1d16ec89b404bce41a70a8ae",
+      "README.md": "9505c3e719c22ddf255b4e94a0733b54",
+      "android/.gradle/8.14.4/checksums/checksums.lock": "0223b43bf25b26107eeda5d39b58ac38",
+      "android/.gradle/8.14.4/checksums/md5-checksums.bin": "07268accd111994de68d0a11f6baa5af",
+      "android/.gradle/8.14.4/checksums/sha1-checksums.bin": "56e59e0f60803aff63b38ec3c9a6ddff",
+      "android/.gradle/8.14.4/fileChanges/last-build.bin": "93b885adfe0da089cdf634904fd59f71",
+      "android/.gradle/8.14.4/fileHashes/fileHashes.lock": "a59987c348ed8d1e0d999235aaebea06",
+      "android/.gradle/8.14.4/gc.properties": "d41d8cd98f00b204e9800998ecf8427e",
+      "android/.gradle/buildOutputCleanup/buildOutputCleanup.lock": "5f69d754fa8ab2f0dc6a44f1cc7b7d0a",
+      "android/.gradle/buildOutputCleanup/cache.properties": "cd674232926724829485709c62f751ed",
+      "android/.gradle/vcs-1/gc.properties": "d41d8cd98f00b204e9800998ecf8427e",
+      "android/app/build.gradle": "4f7285742ac7bcd911f7fd152ca871bf",
+      "android/app/capacitor.build.gradle": "eeb5d417ac13fec8e93bddd9f3df1746",
+      "android/app/google-services.json": "67037a31f39f036336360beaf9012b34",
+      "android/app/proguard-rules.pro": "890e3b88e84dccf3431e57a9d94a8bd0",
+      "android/app/src/main/AndroidManifest.xml": "44a612bd42f30865df80048076056688",
+      "android/app/src/main/assets/capacitor.config.json": "8375ae9c3201e097c419ee55d778564d",
+      "android/app/src/main/assets/capacitor.plugins.json": "26f0e3b79eec889d2182a6c3f44c5fc5",
+      "android/app/src/main/assets/public/app-icon.png": "5dbfb9588cc0966d7f6c19a823aa5f17",
+      "android/app/src/main/assets/public/assets/AdminAIModelsPage-DAoX8U4M.js": "2f5d041adcd52c5a12d23b52cac7eddc",
+      "android/app/src/main/assets/public/assets/AdminAIPage-Cz3z7j6h.js": "86427102ca07f8bef20136a43fa4c1d6",
+      "android/app/src/main/assets/public/assets/AdminAdsPage-CdN14ghD.js": "a2a381ba97db9f7caf6be443a7963dd2",
+      "android/app/src/main/assets/public/assets/AdminAnalyticsPage-n5J3LE2N.js": "3ce45a306b82b083700871d34669ff42",
+      "android/app/src/main/assets/public/assets/AdminApiKeysPage-Bk92jiME.js": "2ab2110adb7fcef50ef37974cc9424ba",
+      "android/app/src/main/assets/public/assets/AdminBroadcastsPage-DaTUX2za.js": "c4dc53bf63ea087c9361f2309fe87449",
+      "android/app/src/main/assets/public/assets/AdminCreditsPage-992nLAbx.js": "ce21c726e2057b7289aa7e51deb77309",
+      "android/app/src/main/assets/public/assets/AdminDashboardPage-DFLlcLWY.js": "d549d22508ae43729d08f0f2e301d910",
+      "android/app/src/main/assets/public/assets/AdminDiagnosticsPage-bhgI07_n.js": "44f1981e6c75727e78192c336d1926ab",
+      "android/app/src/main/assets/public/assets/AdminExperimentsPage-jPmS7l9S.js": "2249de32b98d456d1c15ec5338cd6104",
+      "android/app/src/main/assets/public/assets/AdminFlagsPage-BZAaFzcC.js": "19330cd2f1066f0294500497efa0fd59",
+      "android/app/src/main/assets/public/assets/AdminGuard-DA6f2Nhf.js": "38cb5bb69aa546bd1c1bbc7df476914d",
+      "android/app/src/main/assets/public/assets/AdminHealthPage-Q-UDPSti.js": "f1fee12c681d11fa33ecc92e1998ac62",
+      "android/app/src/main/assets/public/assets/AdminLayout-Dyha25DF.js": "add5a086578c4fb2b3de5658c8c3bdcd",
+      "android/app/src/main/assets/public/assets/AdminNotificationsPage-COrtEBLJ.js": "0ea16ea40949e3d4544d34d0e960e334",
+      "android/app/src/main/assets/public/assets/AdminPlaceholderPage-DbR7Um_2.js": "508f3c627116cb945c1c9956548cf894",
+      "android/app/src/main/assets/public/assets/AdminPricingPage-5biV6Ip3.js": "6a2c4d951ec57d6229240be4c18b1f6e",
+      "android/app/src/main/assets/public/assets/AdminPromosPage-Bj7XTVhZ.js": "4241e6874a8a9e90a6698b0ac9cab94f",
+      "android/app/src/main/assets/public/assets/AdminRevenuePage-BsRCwqZC.js": "0af558fabf1713bba1c6242a30bd6331",
+      "android/app/src/main/assets/public/assets/AdminSecurityPage-CTScK1mf.js": "4ad292af91f93fe4b7b715c9fa3f5fa5",
+      "android/app/src/main/assets/public/assets/AdminStatisticsPage-CRDhOLS0.js": "6f4d2e8b17ba1ab86a7904cf3c5fc1bc",
+      "android/app/src/main/assets/public/assets/AdminUpdatesPage-DyEvSbZ_.js": "50b09883130a198fdbd8007c4e347c79",
+      "android/app/src/main/assets/public/assets/AdminUsersPage-CgYkWu2d.js": "8f21e9fc09c7ea40193b7e70cf9ef870",
+      "android/app/src/main/assets/public/assets/AiTierBadge-By9Dahqe.js": "70e74e0ab5b0b9f2b9ac1b6d96d86f31",
+      "android/app/src/main/assets/public/assets/AlgoBotPanel-ECc-9guo.js": "783fca5a5aaaff6938ff67ca480a832c",
+      "android/app/src/main/assets/public/assets/AnalysisSkeleton-HBLDfpJP.js": "81d81b1f0642ae9af0d7379bdccc1213",
+      "android/app/src/main/assets/public/assets/AreaChart-CkpJc0ug.js": "225ea1af6dc22732ae6fb5c2bba6606c",
+      "android/app/src/main/assets/public/assets/AuthCallbackPage-BLSPAqci.js": "e0d1dd32c7abc9e62d84eae8be053f48",
+      "android/app/src/main/assets/public/assets/BacktestPage-Bo3hNL_r.js": "1a1ba3560e0cbd9844162f3b92a2b2f4",
+      "android/app/src/main/assets/public/assets/BannedPage-CCysx-4F.js": "e9a73f94c1016b277b81276c0c3b9292",
+      "android/app/src/main/assets/public/assets/ChartsPage-Dxmf3LIs.js": "12a2e5a131a3a5ef4d5b823eff63c600",
+      "android/app/src/main/assets/public/assets/CreditConfirmPopup-DEE-U1FA.js": "8db77183c31bfe594db2c293e0692aaa",
+      "android/app/src/main/assets/public/assets/CreditsPage-C8wWLPS7.js": "1996bf187d47d49f010675f49b9f619e",
+      "android/app/src/main/assets/public/assets/CryptoDetailPage-BNZZpMHA.js": "bdf54f087d6f0cd0f6cebaeebf6803aa",
+      "android/app/src/main/assets/public/assets/CryptoListPage-CzNEkDBi.js": "c9cf9ba997bfae5fbbcd44d95bb8960b",
+      "android/app/src/main/assets/public/assets/CryptoLogo--bEU7h5C.js": "13bb2980ad61e75fcd361b43f98d1291",
+      "android/app/src/main/assets/public/assets/CryptoOpenOrders-D52_UJEb.js": "3b1f5e59c45106e441fa1822b9fd4847",
+      "android/app/src/main/assets/public/assets/CryptoPage-2eYy1rbj.js": "dd63eb3c551d5bacde764c4944d9b3bf",
+      "android/app/src/main/assets/public/assets/CryptoPerformancePage-CP9ZeCDD.js": "c314ace8fb2d422a7dda89ca156aac67",
+      "android/app/src/main/assets/public/assets/CryptoTradeBottomSheet-BHRmNu-0.js": "a9d3a62084136aca6ac45a40b4378fe6",
+      "android/app/src/main/assets/public/assets/Index-DpvKzJHa.js": "96982d797260e563c05af9cecdbf7bd9",
+      "android/app/src/main/assets/public/assets/LowCreditsPopup-xW7yKBf7.js": "63e51297dced42e27edb7d39ffcdbe2a",
+      "android/app/src/main/assets/public/assets/NativeAdSlot-D-H06YC6.js": "c6a9993e674b90c7c57b3e71a0cb3a22",
+      "android/app/src/main/assets/public/assets/NativeAuthRelay-CkDuFGWj.js": "8eb0e7672e349b15d8d6735252fbab5c",
+      "android/app/src/main/assets/public/assets/NotFound-kAFnLAIu.js": "73f922eff56a2d90cfc304121bdf1bac",
+      "android/app/src/main/assets/public/assets/OnboardingFlow-E1rTPFOA.js": "9f63fb3e4d49909b1886e238446d5e54",
+      "android/app/src/main/assets/public/assets/OpenOrders-DWr1qhVu.js": "cec5a04fd208b06c4444ec7cc58d8555",
+      "android/app/src/main/assets/public/assets/Portfolio-B2pKqhdV.js": "6f14ee2b58e62eddd951220614b89196",
+      "android/app/src/main/assets/public/assets/PortfolioPerformancePage-C4XzDw_3.js": "036d946ffc6174e3965f0802c95fcc1e",
+      "android/app/src/main/assets/public/assets/PortfolioPerformanceSection-Cw1zchak.js": "c03aff2b1c15c9c2e1c60e698e551206",
+      "android/app/src/main/assets/public/assets/ProfilePage-BZNdnBds.js": "da83b0a2596f32930d7dee7cf0ec342c",
+      "android/app/src/main/assets/public/assets/ProfileSettingsSection-CYqMdEvW.js": "a2b7ced1ca7d61d7efbbcf61ee5e4dde",
+      "android/app/src/main/assets/public/assets/ResetPasswordPage-7tHyscfu.js": "6c8b51b920ad1c9b6d68dca62855b3e2",
+      "android/app/src/main/assets/public/assets/SettingsPage-rtjf1kXu.js": "64c724e22e871c0d1a22ad2eb8409b40",
+      "android/app/src/main/assets/public/assets/ShareRedirectPage-CDkjZOmZ.js": "374e7d8c7bd58d93e78c53fcea907801",
+      "android/app/src/main/assets/public/assets/SipCreateModal-BPyyndsO.js": "191558be139dab32d5f657f6f8f8f104",
+      "android/app/src/main/assets/public/assets/SipPage-DpLivh06.js": "65e76a8c5fa5b00da6473bff3c4746ea",
+      "android/app/src/main/assets/public/assets/SipSellInlineButton-36B43PPN.js": "a783a3c7123553c74779513db8bf70d9",
+      "android/app/src/main/assets/public/assets/StockDetailPage-2UAVxC1A.js": "6a347ec41a888b2083db50b8f400755f",
+      "android/app/src/main/assets/public/assets/StockDetailTabBar-Dc-7jU3h.js": "13bc92e09aead7fd3a2b5ebf0e774591",
+      "android/app/src/main/assets/public/assets/StockListPage-DuVAXn7T.js": "236de74e69653f25b5fa40c4fbcdf23f",
+      "android/app/src/main/assets/public/assets/StockLogo-BL0rtJCy.js": "ccd2302dbb4d1378e21bea5878dd6a1f",
+      "android/app/src/main/assets/public/assets/StockPerformancePage-xyC-vHFo.js": "ad31c78c9ed672a3d815dbb28269c665",
+      "android/app/src/main/assets/public/assets/TradeBottomSheet-Dl7ANTeI.js": "fb623520e9745a99a95c69adf1729119",
+      "android/app/src/main/assets/public/assets/UnsubscribePage-Bep2AbMQ.js": "31f8099dd222c331ce1a67953aa4edb5",
+      "android/app/src/main/assets/public/assets/UpcomingSips-DU_nHGXw.js": "86f22b8a54fbf0ffae16f85f0742aa8c",
+      "android/app/src/main/assets/public/assets/alert-dialog-D7OtJbBU.js": "2421d0cabee172d3122c1ea1d37f29be",
+      "android/app/src/main/assets/public/assets/analytics-BVZiFott.js": "211106bfadb0e4a7292cdfcb47f8b143",
+      "android/app/src/main/assets/public/assets/backtest.worker-BE-kd0Id.js": "0c7641285555e49ff4df77138c974a99",
+      "android/app/src/main/assets/public/assets/badge-DGT-BKdg.js": "85f2b45938c7b6c72cf9c733e1074b32",
+      "android/app/src/main/assets/public/assets/bracketOrder-qkI3M_9B.js": "3b37dfebfd7e73b3b3bbfb2735d86ff2",
+      "android/app/src/main/assets/public/assets/card-CpyW0VQX.js": "268f101223011d38665214e512e60c3d",
+      "android/app/src/main/assets/public/assets/chartTime-DL2Jx6l_.js": "31f95a17caf07e1be3c7d33ab2190efc",
+      "android/app/src/main/assets/public/assets/csvExport-CsrAeUDF.js": "247ea5c52d19462a1a8f31f6f2002d62",
+      "android/app/src/main/assets/public/assets/firebaseClient-C16-ajNt.js": "db6720e045103974f5d6559350b357f8",
+      "android/app/src/main/assets/public/assets/formatDistanceToNow-aDLjEcHe.js": "fabd0052a1738e825c35d169918cd7ab",
+      "android/app/src/main/assets/public/assets/generateCategoricalChart-B6t0G8eg.js": "f38eb5e4781cadaade18b4b4fc561990",
+      "android/app/src/main/assets/public/assets/index-1Sb9f2Nr.js": "2908c941bec504457e59f8345c483337",
+      "android/app/src/main/assets/public/assets/index-2aGijgbr.js": "9319c184c58302377b8f611271661675",
+      "android/app/src/main/assets/public/assets/index-BUxWp-nr.js": "7470d4a90b08e60d1b532a5f2533fa37",
+      "android/app/src/main/assets/public/assets/index-BV4E1Hzj.js": "467b50dd8c5f435df1bb6d23903c107c",
+      "android/app/src/main/assets/public/assets/index-BqdD5VA1.js": "20caacccc1d3181957b279c00173757d",
+      "android/app/src/main/assets/public/assets/index-DHOxbY5w.js": "f67f0afba5e4536e60f271048a22e97e",
+      "android/app/src/main/assets/public/assets/index-DNB2IGuB.js": "8f22eca0d1ee2a3a792a1c615c936405",
+      "android/app/src/main/assets/public/assets/index-GMC-DUul.css": "1350a216e779fc9dfc963d2302da0a53",
+      "android/app/src/main/assets/public/assets/index-KwH6Rv9P.js": "490f01337b64e183569ee143b24722be",
+      "android/app/src/main/assets/public/assets/index-XPNT7azB.js": "8f9727a3aec5c0fd7d210b89bbedbd19",
+      "android/app/src/main/assets/public/assets/index.esm-D2OeXtQC.js": "6e311a7bc64a1490388d51f2a3e04cf8",
+      "android/app/src/main/assets/public/assets/input-BDRiA6K-.js": "3ff776f4f272a77886eafb22f4f0326f",
+      "android/app/src/main/assets/public/assets/label-C-bK_3-B.js": "bac6c93fec462dd10d0448ba9a827e69",
+      "android/app/src/main/assets/public/assets/lightweight-charts.production-BspeWQU7.js": "e70bca74c1305657acd6ea78fddc68d9",
+      "android/app/src/main/assets/public/assets/marketHours-DsXpIz3O.js": "a445579008eef7aebca7d34846114494",
+      "android/app/src/main/assets/public/assets/metal-gold-CESloTzg.jpg": "e5ff15ad2a3d34af3b08652b0ee936be",
+      "android/app/src/main/assets/public/assets/metal-palladium-3iPDy1tU.jpg": "293374f39039e4c6bddae2941fac0af9",
+      "android/app/src/main/assets/public/assets/metal-platinum-BvkGg4gh.jpg": "42dbe406b35b5d683c51b935e5dd2eb3",
+      "android/app/src/main/assets/public/assets/metal-silver-BEKXCLl6.jpg": "720e8526be36a91e6939e858454456e9",
+      "android/app/src/main/assets/public/assets/popover-CYPFhQae.js": "e99a2006bb55bcab2e2be2d03d9329fc",
+      "android/app/src/main/assets/public/assets/portfolioMath-arm5zCKW.js": "6723bb2f0571d8c4c43010e89c3ec55c",
+      "android/app/src/main/assets/public/assets/postAdPromo-B5PM8Dmj.js": "3fcf2ef2c2c21726fcfe13288a5c14f0",
+      "android/app/src/main/assets/public/assets/pushNotifications-m5CLOUBA.js": "1b221c37e428d1f26de90074a3e3cfdd",
+      "android/app/src/main/assets/public/assets/rateUsPrompt-CvbNQpxj.js": "58647ded2ed7b39a205d3ae6163d4ad8",
+      "android/app/src/main/assets/public/assets/recentlyViewedCrypto-BuOWEIR2.js": "f76b722f62a647a9761a35ad1104de16",
+      "android/app/src/main/assets/public/assets/recentlyViewedStocks-zb3Ihn5I.js": "235339e1b4b10eabdeafb809c2426581",
+      "android/app/src/main/assets/public/assets/select-BPZhozdl.js": "8010522f1f1e28247dfcd62591429a07",
+      "android/app/src/main/assets/public/assets/slider-B07qBk-N.js": "4e4ba2b1757eca77fea9a70c17d12325",
+      "android/app/src/main/assets/public/assets/switch-Chv0uVI9.js": "04300ec88618ffdb7581398d042c5a82",
+      "android/app/src/main/assets/public/assets/tabs-Bt5maQYH.js": "175b6833b9ac99491577b9dca28e769a",
+      "android/app/src/main/assets/public/assets/textarea-DO3z2Yq-.js": "6745165681e1f5153752244b95adec63",
+      "android/app/src/main/assets/public/assets/tradingCalendar-x8GT4ope.js": "590d723bafaee93b95c080f2d0839c28",
+      "android/app/src/main/assets/public/assets/useCryptoData-Bfp3S8_L.js": "09dfc5dfd8d49b5aa5eddb462581b7a8",
+      "android/app/src/main/assets/public/assets/useCryptoPersonalization-DUQiIXc8.js": "25b6a6d840eb39c1a208313ee0451401",
+      "android/app/src/main/assets/public/assets/useLivePrice-JcGks4Fc.js": "04dee5859f5a131db1feb93c4e8f7a30",
+      "android/app/src/main/assets/public/assets/usePersonalization-Dkf9ELhM.js": "86288968470a875454ff12b4a7ad884c",
+      "android/app/src/main/assets/public/assets/useUserRegion-BvDh3yjD.js": "889cdc226ab62d6d910bc21852428e8b",
+      "android/app/src/main/assets/public/assets/web-B4e1jLpo.js": "11937df974c504a8d276957bf039f3ec",
+      "android/app/src/main/assets/public/assets/web-BVsbUILn.js": "cf7a4c0095e7345eb3a5043bcdc29e47",
+      "android/app/src/main/assets/public/assets/web-BbiLiBnm.js": "2e537a0db77291636c503536a590d4fa",
+      "android/app/src/main/assets/public/assets/web-BoHzvoGC.js": "b2a1d0ba3ea472befd35b7881429cdf2",
+      "android/app/src/main/assets/public/assets/web-BsrXK2af.js": "fc5205c1bd219060960227f07719ffeb",
+      "android/app/src/main/assets/public/assets/web-Bywdcmjs.js": "79fc37a7aa8cf04d9bf4cbdf0dd50108",
+      "android/app/src/main/assets/public/assets/web-Cx6pawjW.js": "d1d38a2ffa678c759c46b209e944b7c6",
+      "android/app/src/main/assets/public/assets/web-D5iJ6R97.js": "af731af78d4018fa4c57750b2f40c416",
+      "android/app/src/main/assets/public/assets/web-DXUt32sL.js": "e373156920dae0b5d243fe84c61341ee",
+      "android/app/src/main/assets/public/assets/web-O35qwky-.js": "d14ebce01b60f451767e1a8baf544e3d",
+      "android/app/src/main/assets/public/assets/web-g4NnHZzi.js": "0428a247220fc46b664e38da9a061983",
+      "android/app/src/main/assets/public/assets/web-sEyF9Ecs.js": "43ecd51e38a833d4ce41ca84f2690fcc",
+      "android/app/src/main/assets/public/cordova.js": "d41d8cd98f00b204e9800998ecf8427e",
+      "android/app/src/main/assets/public/cordova_plugins.js": "d41d8cd98f00b204e9800998ecf8427e",
+      "android/app/src/main/assets/public/favicon.png": "5dbfb9588cc0966d7f6c19a823aa5f17",
+      "android/app/src/main/assets/public/firebase-messaging-sw.js": "547a93c9f8532ebc4bbb58e6ff67adc7",
+      "android/app/src/main/assets/public/index.html": "dc070b6465db55573b20d5edba2e85a6",
+      "android/app/src/main/assets/public/llms.txt": "393573be694687920c33b968b23db651",
+      "android/app/src/main/assets/public/og-image.jpg": "499d1f77ca4df3ae9293805037a7c29a",
+      "android/app/src/main/assets/public/placeholder.svg": "b501d7dff3280ac829c321fe854d99d0",
+      "android/app/src/main/assets/public/robots.txt": "f4175488967cac25646567614aa2954e",
+      "android/app/src/main/assets/public/sitemap.xml": "e6e1717e9d381ef8ff9c10b6034f43d4",
+      "android/app/src/main/assets/public/stock-logos/BAJFINANCE.svg": "f8fa4181bacb5c208dcd52bf4936daf4",
+      "android/app/src/main/assets/public/stock-logos/META.svg": "8e22cae44fdd03bc0d38eb5f7ef386a0",
+      "android/app/src/main/assets/public/stock-logos/MU.svg": "d8b370beb32e874fdd67179000929927",
+      "android/app/src/main/assets/public/stock-logos/M_M.svg": "9e68047c642ebce4a681f672edb82fd0",
+      "android/app/src/main/assets/public/stock-logos/TATAINVEST.png": "29dbd5c091b93e6a038b8a9429765939",
+      "android/app/src/main/assets/public/stock-logos/TATASTEEL.png": "80c0d8c9090c862372e733e2a9c9786c",
+      "android/app/src/main/assets/public/stock-logos/V.svg": "3763fafd1d16ec89b404bce41a70a8ae",
+      "android/app/src/main/java/com/algo/insight/AdsInitializer.java": "76cb817efe4641cf5526c175e1f67b39",
+      "android/app/src/main/java/com/algo/insight/AlgoInsightApp.java": "9957b16d3bc7a84288f3135953b33027",
+      "android/app/src/main/java/com/algo/insight/AppOpenAdManager.java": "6f6261db9bf8b72ae3f34062024d8fd6",
+      "android/app/src/main/java/com/algo/insight/AppOpenAdPlugin.java": "a1d1687796d46c468a59c90e6ff34f3f",
+      "android/app/src/main/java/com/algo/insight/BillingPlugin.java": "7291131074fbccf1d91585ce32696d34",
+      "android/app/src/main/java/com/algo/insight/GoogleAuthPlugin.java": "ff311c86c010960266c3a7b7905a6bed",
+      "android/app/src/main/java/com/algo/insight/MainActivity.java": "f76663d31151ba49157e860be249c7fb",
+      "android/app/src/main/java/com/algo/insight/NativeAdManager.java": "a5c52a6530014ce7e3ab9a0335d5e773",
+      "android/app/src/main/java/com/algo/insight/NativeAdPlugin.java": "32b16292dcb6a21e38f63a6a42d9ce74",
+      "android/app/src/main/java/com/algo/insight/StartupTrace.java": "68f2e0ef92f2eb815aa59ba03db32457",
+      "android/app/src/main/java/com/algo/insight/StartupTracePlugin.java": "6188c5233effa29e9558c6fd63828f59",
+      "android/app/src/main/java/com/algo/insight/ThemePrefsPlugin.java": "db2f1d5b11c15354b87224948d6b9147",
+      "android/app/src/main/res/drawable/launch_background.xml": "3900c13139e8836f2002af04d08c9d8d",
+      "android/app/src/main/res/drawable/native_ad_bg.xml": "234e76a08657cccdba5b6142e015d7b5",
+      "android/app/src/main/res/drawable/native_ad_cta_bg.xml": "75bbcbb3b100e760f58c0eff941d489d",
+      "android/app/src/main/res/drawable/splash.png": "01947eed8acb6298fbb9c34b7b400ff8",
+      "android/app/src/main/res/drawable/splash_foreground.png": "7ee0240fba70752122eb8585edb525ea",
+      "android/app/src/main/res/drawable/splash_icon_transparent.xml": "76e13e1708f006d478e3ee9fc983aabf",
+      "android/app/src/main/res/layout/native_ad_view.xml": "0056b3c64e6a914ddbf125f2c376d800",
+      "android/app/src/main/res/values-night-v31/styles.xml": "3dcd2ea2ae4e051a318727643cc09028",
+      "android/app/src/main/res/values-night/colors.xml": "9f203a4e1e17c3be130845a7245a942d",
+      "android/app/src/main/res/values-night/styles.xml": "1e7020f8f362e59ed7850abcd1be9c64",
+      "android/app/src/main/res/values-v31/styles.xml": "3438d5abeb92835836930b1fe07c1a18",
+      "android/app/src/main/res/values/colors.xml": "9ae42f1df3b575425199352c41644af9",
+      "android/app/src/main/res/values/strings.xml": "b3a8442f552d4628c4e6a53b763c126b",
+      "android/app/src/main/res/values/styles.xml": "763e0e13098d42b169191854f37f0633",
+      "android/app/src/main/res/xml/config.xml": "ec72d9bfef4584efc28998a0075e6799",
+      "android/build.gradle": "e1c5ee1374921f21136939021b1f8488",
+      "android/build/reports/problems/problems-report.html": "5d8a91aca0d25d8e7f81ccf4dae77ce2",
+      "android/capacitor-cordova-android-plugins/build.gradle": "2af61653d70c95d20802c8b5c433ba90",
+      "android/capacitor-cordova-android-plugins/cordova.variables.gradle": "d2372a0ae9aa60abb8d03e7f06bf9194",
+      "android/capacitor-cordova-android-plugins/src/main/AndroidManifest.xml": "2b19f034114933f743294245f3ef79b6",
+      "android/capacitor-cordova-android-plugins/src/main/java/.gitkeep": "d41d8cd98f00b204e9800998ecf8427e",
+      "android/capacitor-cordova-android-plugins/src/main/res/.gitkeep": "68b329da9893e34099c7d8ad5cb9c940",
+      "android/capacitor.settings.gradle": "71a303578abe434d816823d4a5d1b451",
+      "android/gradle.properties": "2f9301964a07e27a93c1e882ce761037",
+      "android/settings.gradle": "cf1d338aaf972fc62da95fcecc2c54c3",
+      "android/variables.gradle": "458f689a366217e2a09965763b5ab493",
+      "capacitor.config.ts": "df1e1cd77825c603e8642800cea008ea",
+      "components.json": "a547944ace00dc5d5373aaca70a40bc4",
+      "eslint.config.js": "31c0881fdd8500aa4d0aa963079713ae",
+      "index.html": "8c3afeef377722f60c6f3aba96f58525",
+      "package.json": "605bb13c1ee6b088629b6d8965e38883",
+      "playwright-fixture.ts": "c6b1bf0400f214c8a880d32f4c2a31f8",
+      "playwright.config.ts": "98660afe9a3781e2b1e7a0d576915935",
+      "postcss.config.js": "c735540bb63936a123bc867d950c9f69",
+      "public/app-icon.png": "5dbfb9588cc0966d7f6c19a823aa5f17",
+      "public/favicon.png": "5dbfb9588cc0966d7f6c19a823aa5f17",
+      "public/firebase-messaging-sw.js": "547a93c9f8532ebc4bbb58e6ff67adc7",
+      "public/llms.txt": "393573be694687920c33b968b23db651",
+      "public/og-image.jpg": "499d1f77ca4df3ae9293805037a7c29a",
+      "public/placeholder.svg": "b501d7dff3280ac829c321fe854d99d0",
+      "public/robots.txt": "f4175488967cac25646567614aa2954e",
+      "public/sitemap.xml": "43d325f87f7ab0c226a642419a0ecd9a",
+      "public/stock-logos/BAJFINANCE.svg": "f8fa4181bacb5c208dcd52bf4936daf4",
+      "public/stock-logos/META.svg": "8e22cae44fdd03bc0d38eb5f7ef386a0",
+      "public/stock-logos/MU.svg": "d8b370beb32e874fdd67179000929927",
+      "public/stock-logos/M_M.svg": "9e68047c642ebce4a681f672edb82fd0",
+      "public/stock-logos/TATAINVEST.png": "29dbd5c091b93e6a038b8a9429765939",
+      "public/stock-logos/TATASTEEL.png": "80c0d8c9090c862372e733e2a9c9786c",
+      "public/stock-logos/V.svg": "3763fafd1d16ec89b404bce41a70a8ae",
+      "scripts/ensure-admob-android.mjs": "b1895b39b74b1d83f1a9a172ff72cfba",
+      "scripts/generate-sitemap.ts": "0dab3c940ae76094617f0b2af2e78072",
+      "src/App.css": "3061aee6b63300763d91be8ff5432a42",
+      "src/App.tsx": "7a7f2738139cd9ff7b0b4fa28ccb793b",
+      "src/assets/airtel_logo.png": "83d463d870a333a0fccf1f715b86ba88",
+      "src/assets/amazon_logo.png": "c4d559b8ffb3c5ae771fac4230ac7e5c",
+      "src/assets/infosys_logo.png": "a043485725943b612e7a5bb997400214",
+      "src/assets/kotak_logo.png": "7feab3e0f4737714628a34dcfbc06a3c",
+      "src/assets/landing-screen-ai.jpg": "ad4a37a390becd846b61a9d34a162193",
+      "src/assets/landing-screen-ai.png": "a8592b68f505ab1306571a7019a78717",
+      "src/assets/landing-screen-chart.jpg": "107a6aad96811b77bba48bfb700c27ca",
+      "src/assets/landing-screen-chart.png": "5af868f81c38597c38f197ba11b9faba",
+      "src/assets/landing-screen-portfolio.jpg": "2f5f2201bcf2464cb4a5e662e36c1b1c",
+      "src/assets/landing-screen-portfolio.png": "5e35eba2be22dc42ffa7f556534a657c",
+      "src/assets/logo-asianpaints.png.asset.json": "0badb193a31c301f480916d98971cfad",
+      "src/assets/logo-nestle.png.asset.json": "91fed6ec83a4bafcd07bda6e8037883e",
+      "src/assets/logos/abcapital.png": "4aa489b37438c4848a908f80ffd9b6f7",
+      "src/assets/logos/axisbank.png": "4506b6e0c1230b46e930856dc865dd6a",
+      "src/assets/logos/bosch.png": "4c7ec574996eaaa629fcea454c4752df",
+      "src/assets/logos/icicibank.png": "3545f995ece7500472bbf4363f729702",
+      "src/assets/logos/irmenergy.png": "f4a06311d6841fc9547fc0ea6850e9c9",
+      "src/assets/logos/lt.png": "bffb79b3f89316d7e875ac99e773a7cb",
+      "src/assets/logos/olaelec.png": "599ca24a44cc21ce108a84b138414907",
+      "src/assets/logos/sylph.png": "a26de6f2c53030d808b5f79d944f062e",
+      "src/assets/logos/tatacomm.png": "8897f3f5aa51209e5411a5314a142900",
+      "src/assets/logos/tvselect.png": "3f5a9c3e5cba05fe58a80721666e0628",
+      "src/assets/logos/waareeener.png": "4215bda1407353f2490db0149928501c",
+      "src/assets/metal-gold.jpg": "e5ff15ad2a3d34af3b08652b0ee936be",
+      "src/assets/metal-palladium.jpg": "293374f39039e4c6bddae2941fac0af9",
+      "src/assets/metal-platinum.jpg": "42dbe406b35b5d683c51b935e5dd2eb3",
+      "src/assets/metal-silver.jpg": "720e8526be36a91e6939e858454456e9",
+      "src/assets/ntpc_logo.png": "bc8f8b12293d08ca1a3714e25264db34",
+      "src/assets/nvidia_logo.png": "4cdfbe9f53ac788d1b201dd7d6deb302",
+      "src/assets/reliance_logo.png": "15d749323d5b27199dd6a02c28ed785e",
+      "src/assets/splash_foreground.png": "0bad6a895d2e14cdc1e81c657cee8eb9",
+      "src/assets/tatamotors_logo.png": "7bc46faec3a00ea3660ca993c41906c6",
+      "src/assets/tcs_logo.png": "994d9ae7f15a6df00e5d851bc45c72a9",
+      "src/assets/titan_logo.png": "42942700a35b089a9fe23a10dd0ba9ba",
+      "src/components/AISignals.tsx": "2c1b0a1418e8cc5f743387f29960bb9a",
+      "src/components/AchievementIcon.tsx": "0145496bd5a25a925eb9959701868ab6",
+      "src/components/AdModeSettings.tsx": "4efe4d31c9e5603d6aa320e870f957a9",
+      "src/components/AiTierBadge.tsx": "60f0657eccad9f5496fd3448fa202293",
+      "src/components/AlgoBot/AlgoBotBubble.tsx": "861c52ce2d30359bb5eb55f4ee8cddc6",
+      "src/components/AlgoBot/AlgoBotFace.tsx": "85cb3e32d0bf43e8230972058cd52c53",
+      "src/components/AlgoBot/AlgoBotPanel.tsx": "c44ffd9c4215784a2041a1fd606e8d1b",
+      "src/components/AlgoBot/AlgoReportRenderer.tsx": "91e1701ec83f08b7636256e758f2334d",
+      "src/components/AlgoBot/ForensicStatus.tsx": "3ea6fa4dff85c40e8e30e296f360deed",
+      "src/components/AlgoBot/ForensicSymbolPicker.tsx": "063a17e888db5ee61e81f9f46235b133",
+      "src/components/AlgoBot/MessageBubble.tsx": "6d89e31990977422f759c9a2ae8ae2f2",
+      "src/components/AlgoBot/QuickActions.tsx": "e49d4824ec0a2960deed9ccf99c19a3a",
+      "src/components/AlgoBot/cards/PortfolioHealthCard.tsx": "754bc0350a7ea2a4318860fe158e23d5",
+      "src/components/AlgoBot/cards/RedFlagCard.tsx": "428f500f1620419db55851082be864a9",
+      "src/components/AnalysisSkeleton.tsx": "dbcbbf7218964f107491e8d86b3b3f20",
+      "src/components/AnchoredVwapSheet.tsx": "ddfe787b9801aa25fb8e577f8c343df4",
+      "src/components/AnimatedNumber.tsx": "f1714319c6b331c4c433cabaa9ba53e7",
+      "src/components/AppSkeleton.tsx": "eec5ec9112917e1203e5c26349523662",
+      "src/components/AuthGatePrompt.tsx": "9cea3bf70805bb2d21e7feda9687efe5",
+      "src/components/AvatarPicker.tsx": "fddf4e88135bf01d23d924f95002162e",
+      "src/components/BackButtonExitGuard.tsx": "db0d47126ebf43c6c2c3e614c3977c0d",
+      "src/components/BottomToolDock.tsx": "fde73cd8c908c43875fb5b895eb3c19e",
+      "src/components/CelebrationModal.tsx": "2fc0971a9abefb12eb3e947e5cb98ae4",
+      "src/components/ChartDrawingTools.tsx": "f012a376b0cd53084c982cdcd54f0019",
+      "src/components/ChartIndicatorOverlay.tsx": "e9e3fae2c735fea424f8c887ca1ae4d4",
+      "src/components/ChartOverlay.tsx": "b2fb3362fb27e3e8cca84e3a5df00a09",
+      "src/components/ChartSmartPanel.tsx": "a3367de1b86d4e5f5146bf158ba2d94b",
+      "src/components/ChartTypeMenu.tsx": "40b85d2b0332d80ea72de6a7fe4cb47e",
+      "src/components/CompareAnalysisModal.tsx": "51778f345bad9d724336db7b1b2bb481",
+      "src/components/ConfidenceGauge.tsx": "6266a0ee3fa97ac57b194e2bd17465f7",
+      "src/components/CreditConfirmPopup.tsx": "d069a9bb0124a84a6b278ddbe1b6a4c4",
+      "src/components/CryptoAISignals.tsx": "52674e8ba7dcaf414c50e6b66a13dc9e",
+      "src/components/CryptoChart.tsx": "e3a06d695f39067a137c27c814a870c7",
+      "src/components/CryptoDetailFundamentals.tsx": "f07d2904ad0faf12be236573dd79c64a",
+      "src/components/CryptoDetailTechnicals.tsx": "4f7b85d4cbcbd77e59a2519d766debf4",
+      "src/components/CryptoFavoritesStrip.tsx": "eac4b3f572b0f3a63e82b0a4ad48e7c1",
+      "src/components/CryptoFundamentals.tsx": "a8c8bde4eed1dfbe6c355032796db1f1",
+      "src/components/CryptoLimitOrderWatcher.tsx": "4364f1dfa3333ea1ec6072f55d3cb25c",
+      "src/components/CryptoLogo.tsx": "af2ae153ea4885176fa3c6acbc523c43",
+      "src/components/CryptoMultiTimeframeAnalysis.tsx": "edd4a2cc4c34e227b5e03d74a14b4af6",
+      "src/components/CryptoOpenOrders.tsx": "194b4fae6e3e89039f4770c240dc0753",
+      "src/components/CryptoPositions.tsx": "dd03c0072d4675fbea4d26b80eaecd2e",
+      "src/components/CryptoRecommendedForYou.tsx": "51792ce2b96cab9dd1f8faee16ed9865",
+      "src/components/CryptoTopMovers.tsx": "7bd5c9fc7f1c62eb9d8914cf53990cf8",
+      "src/components/CryptoTopPerformers.tsx": "1183019927c98d5c98b659da10ef2e1e",
+      "src/components/CryptoTradeBottomSheet.tsx": "c89e88f194b2dfeb44ade5c0f31fc6f5",
+      "src/components/CryptoTradeHistory.tsx": "b71f1067dab4bbab8ac94bb16681bab6",
+      "src/components/CryptoTradePanel.tsx": "9c998eaa2565ee980eb2a205dd9a4f8f",
+      "src/components/CryptoWatchlist.tsx": "c2bcb27faa4a4d7302a06f0ce3bd0686",
+      "src/components/DailyMissionsButton.tsx": "57a909ec4ce3ac73004c90d8f043aa0f",
+      "src/components/DailyMissionsCard.tsx": "71034e3ba2cc764f79b0224ca7e29a80",
+      "src/components/DailyMissionsPopup.tsx": "6830ddedf92a4a85864fa026d3472ea8",
+      "src/components/DailyRewardSystem.tsx": "a4549149b77a7df5da3aaffeb1fbd176",
+      "src/components/DartboardIcon.tsx": "277845f705d94e7e753dc65c341a2b96",
+      "src/components/DesktopLayout.tsx": "8c2478ab4a3991f15927356e3e8fa4d1",
+      "src/components/DesktopSidebar.tsx": "e69128ffec47c8bd81486b760d140355",
+      "src/components/DisclaimerBanner.tsx": "856f86f06999f21ccbceed8968abc5e0",
+      "src/components/DiscoverMore.tsx": "817a1c4650b3b5683405e52d819618b5",
+      "src/components/DiscoveryFeed.tsx": "60825e668f6960779acc21b7576d8666",
+      "src/components/DrawingToolbar.tsx": "f6ac770e9784ea046509218a6cf60510",
+      "src/components/DrawingToolsSheet.tsx": "f8ffb3c21b9c4091945e40b01580f6a4",
+      "src/components/ExplainChartButton.tsx": "51a53db2b94da2803af02e4adec4c8a1",
+      "src/components/ExplainChartChooser.tsx": "fb86a286648a928e0225501a214d6b66",
+      "src/components/ExplainTradeButton.tsx": "b90cde12004ea3f0bc150115b67fc52d",
+      "src/components/ExploreStocks.tsx": "d3038019b0e5b0da7a0f05ccad9fe9c2",
+      "src/components/ForceUpdateGate.tsx": "20e0c265df1cd7ee9c2c167308b2a23d",
+      "src/components/GlobalPullToRefresh.tsx": "5615b038406ed49364c1a3416f835792",
+      "src/components/GuestRegionPicker.tsx": "f68f43c5c5dd805244cb295b0aa6d0ac",
+      "src/components/GuidedTour.tsx": "bf9ecb5cf823cbd5a71f7283107b5040",
+      "src/components/IndicatorManagerModal.tsx": "a84e84b083daf89045891ea34ac2a849",
+      "src/components/InfoButton.tsx": "27d991c97b00fff59be638db0dc21274",
+      "src/components/IntroAnimation.tsx": "2ce154c0561ed4e56d9d19bfb383f741",
+      "src/components/LearningProgress.tsx": "456788516d55a88af4db37f0087b1d95",
+      "src/components/LimitOrderWatcher.tsx": "ee7afc77071cbe513d81f26913483191",
+      "src/components/LowCreditsPopup.tsx": "d14d4a669c5fa67230b5847517629d9d",
+      "src/components/MarketClosedBanner.tsx": "bfdc22fb6780d60a2b7c98ad099f507c",
+      "src/components/MarketIndices.tsx": "3e2b252975d1454bfda1c97389f68138",
+      "src/components/MarketRegionToggle.tsx": "69e673f22748a470f2b79a021d741bb1",
+      "src/components/MobileBottomNav.tsx": "28290de12b0aca7ba3cf8351dde71895",
+      "src/components/MultiTimeframeAnalysis.tsx": "a9ba40ccf575ce2422f30f16dfae6507",
+      "src/components/NativeThemeSync.tsx": "849a2a51eda7214306508016f67634e9",
+      "src/components/NavLink.tsx": "8f7c178b4776787e58e1011855ca28f6",
+      "src/components/NoInternetOverlay.tsx": "fc26e610cd203951606f24ca0c9c1737",
+      "src/components/NotificationCenter.tsx": "e3c368986e5df27fd324f5317a5d4b24",
+      "src/components/NotificationSettings.tsx": "6c04480306e1696b6e5ba6844a0420ef",
+      "src/components/OHLCLegendPill.tsx": "680229fed6e328feab90ac390dc6ecb6",
+      "src/components/OpenOrders.tsx": "bc980ef29fce37a907e108c22ada9886",
+      "src/components/PageTransition.tsx": "e70cd82b7ce125bda5885a5501e6d53e",
+      "src/components/PinnedQuickToolbar.tsx": "ab1bbec3852d212cc87f624f95975af8",
+      "src/components/PortfolioPerformanceSection.tsx": "552a6a9defbd3697a217d5d6ebf4417c",
+      "src/components/PortfolioSummary.tsx": "6f966486fb3b0a9069da73656f13fa20",
+      "src/components/Positions.tsx": "fd35e422f28c089d63464d6da64ac94a",
+      "src/components/PriceAlertPanel.tsx": "e722ff01f65b4c0d538c2a1f2f4e493b",
+      "src/components/ProfileSidebar.tsx": "d9923eced9f0a5ce5b55e2927d892e43",
+      "src/components/PromoPopup.tsx": "89acb2499446c835158b8f37588f7890",
+      "src/components/ProtectedRoute.tsx": "f9f5ea899f738ee594c568ba01ff1d87",
+      "src/components/PullToRefresh.tsx": "e9717be2a50207fe8ae6e13fed5163ac",
+      "src/components/RateUsPopup.tsx": "adc05d1eec338df103ee199b5e9be102",
+      "src/components/RecentlyViewedCrypto.tsx": "2425318a6573f1e944d4e8e446d4c21c",
+      "src/components/RecentlyViewedStocks.tsx": "72ccf6b1811db0fc38672730bbbe89bb",
+      "src/components/RecommendedForYou.tsx": "6c7e9c21f8258d38b456a567cef55a04",
+      "src/components/RootErrorBoundary.tsx": "424a3bfc7c8e5f786f5de14e2f246a8f",
+      "src/components/SipCreateModal.tsx": "6862e1faef48e50531257924a2769d22",
+      "src/components/SipReturnCalculator.tsx": "364979165bdc59a765ceed04757abc71",
+      "src/components/SipSellInlineButton.tsx": "a40a331f8624c9b90b018623cb46be38",
+      "src/components/SlTpChartLines.tsx": "1f288a7c3dec7b88e1da87ee33493229",
+      "src/components/Sparkline.tsx": "8947f5dfa0d8a6f0a66dff1ef9a89935",
+      "src/components/SplashOverlay.tsx": "40408c26c46637d42b8b39c076e96d2c",
+      "src/components/StockDetailTabBar.tsx": "5b6fe253fb5a85813c0b79106d7aba5c",
+      "src/components/StockDetailTechnicals.tsx": "d256e52d66c5956e0e2eaf45d5b626e1",
+      "src/components/StockGridSection.tsx": "660cb713176ad6033f8ff4422f37600d",
+      "src/components/StockLogo.tsx": "a89e106581d60dec9f9d7df013657be4",
+      "src/components/SwipeToClose.tsx": "ea53dc1f156b39a4c1673bb1d65d0a32",
+      "src/components/SwipeableNotification.tsx": "014e260401e00dec275adb7719d0bcd5",
+      "src/components/TapScale.tsx": "96e041bc876a2a59f445139781dc1c1e",
+      "src/components/TechnicalSummary.tsx": "86ebb246180693651a272a617cd4e136",
+      "src/components/TechnicalSummaryPanel.tsx": "3ad257158a4b88a33d25c0aba3353dae",
+      "src/components/ToolBottomSheet.tsx": "7f22ccd8ca9ff1113d175c8008275d34",
+      "src/components/TopBar.tsx": "8328c74cf60386ea3579732f918cfa6e",
+      "src/components/TopPerformers.tsx": "838af7c4cd3fd8a5d6c8a10c86398aa4",
+      "src/components/TradeBottomSheet.tsx": "d1f9705814fa4f33c3af327e1a643e35",
+      "src/components/TradeHistory.tsx": "6bc091a1341b8abca195f9768cc28e86",
+      "src/components/TradePanel.tsx": "2f5c02e17a6ff17efb2b86c0ec036c0e",
+      "src/components/TradingChart.tsx": "ca77bcd5b34943dc4a050c8e757b8b6a",
+      "src/components/UpcomingSips.tsx": "5e446569b95b64150616e0a9e7bb2a06",
+      "src/components/UpdateGate.tsx": "cc775bacfdbd3637a57ed92ff78bf17a",
+      "src/components/VolumeProfileSheet.tsx": "93889ca4da48731cc9dec44d4f54c5c5",
+      "src/components/Watchlist.tsx": "36082dcdcd5afabb320aba665ca5a2f6",
+      "src/components/XPFloatingToast.tsx": "72d6647d0307102ab9d67bdafd8e65ef",
+      "src/components/admin/AchievementProfitAdminSection.tsx": "4a29f23bfae14217e898916d60229bb1",
+      "src/components/admin/AdminGuard.tsx": "05dd50f0738a60d52efa4b71b59682be",
+      "src/components/admin/AdminLayout.tsx": "28fd9bfc72349a196662a9fe2ef7d87d",
+      "src/components/ads/NativeAdSlot.tsx": "6f076ca87be0e7d209db5d4ab89742dd",
+      "src/components/analysis/AnalysisFreshness.tsx": "1065c774e37a810eeff4dfbc14afbf1f",
+      "src/components/analysis/FactorBreakdown.tsx": "a27beb82a7a0989d6d076743933e58d2",
+      "src/components/onboarding/OnboardingFlow.tsx": "ffc5808ccdf8cc558c25051b0cdbe80f",
+      "src/components/onboarding/OnboardingGate.tsx": "9a0dba401d797653e6414eabdfc9a502",
+      "src/components/onboarding/RegionInfoCard.tsx": "621fcd74e69c65f1cc835a9cc8cd7061",
+      "src/components/settings/NotificationsMarketsSection.tsx": "d4984b00e0b73f4615e1e7ae8d7d5b40",
+      "src/components/settings/ProfileSettingsSection.tsx": "ecdbfc62339771e3c750fb15133ef6c5",
+      "src/components/sip/SipSellDialog.tsx": "5de2cb744521c0045e9a620ed9e43b70",
+      "src/components/smc/SmcBottomSheet.tsx": "f156bed56d686525bdec8587d8bd0812",
+      "src/components/smc/SmcSettingsSheet.tsx": "e5dd9b530243bb8596038d6d725e3cdf",
+      "src/components/ui/ConfirmDialog.tsx": "c696909789c2d25697495e0b571f6f51",
+      "src/components/ui/accordion.tsx": "f9ebb6ee913b44e5f3e06fe1d9679784",
+      "src/components/ui/alert-dialog.tsx": "2ee6c5e5e070315114319bc060d17a52",
+      "src/components/ui/alert.tsx": "354d0206f924d48bcebbb023c3940a6b",
+      "src/components/ui/app-select.tsx": "25d4e0317346a55491f50c99964baed8",
+      "src/components/ui/aspect-ratio.tsx": "c5c364545e1b25a94e9e752cd67ad048",
+      "src/components/ui/avatar.tsx": "53921dca0903c74cd72fada89388d9f8",
+      "src/components/ui/badge.tsx": "8db4e6d330f88f4041f81e7cde43782b",
+      "src/components/ui/breadcrumb.tsx": "c200fc41e9b214ebb6ccd19a300c42c5",
+      "src/components/ui/button.tsx": "8fb9b1551d99cce8da9cdcb99ecef3ad",
+      "src/components/ui/calendar.tsx": "1da7a387f28cdb11722da319c0295a6c",
+      "src/components/ui/card.tsx": "202402023747c80d975f48b906e6eb1b",
+      "src/components/ui/carousel.tsx": "63a7442a3088b58113c8a8cfc1defe26",
+      "src/components/ui/chart.tsx": "29cfd7470f3197deccd58b2b4f00fbae",
+      "src/components/ui/checkbox.tsx": "cb12d2f3410761f7a678add95c90ac5d",
+      "src/components/ui/collapsible.tsx": "934b00582dae08af749fb55469081de6",
+      "src/components/ui/command.tsx": "e911f182b4136a63c601c3fc48b2e9c7",
+      "src/components/ui/context-menu.tsx": "9b8e8efdf0456cd542e32d341b071cac",
+      "src/components/ui/dialog.tsx": "fc3a9626ba52435552c93ac3a74374ec",
+      "src/components/ui/drawer.tsx": "7d250b5c419f93eebe6c6796335ce8ef",
+      "src/components/ui/dropdown-menu.tsx": "f308eb98a2e21bf8bd1e30dbcb741dc0",
+      "src/components/ui/form.tsx": "4bb820d59aad3ee5bc78097596298ace",
+      "src/components/ui/glass-popup.tsx": "f8a889cbe6f3b466fa2eec158f8975a5",
+      "src/components/ui/hover-card.tsx": "f77f80ed64ff8f3549e5d7e9d837e08e",
+      "src/components/ui/input-otp.tsx": "3fb5994635434d5168bee869689fc2aa",
+      "src/components/ui/input.tsx": "4c87e92fd59dbc020d4a9d0a9772c9ed",
+      "src/components/ui/label.tsx": "cd2b2255bbe519cb0865dfeaa6615797",
+      "src/components/ui/menubar.tsx": "163c3fa58a2b4ea2caa00166f4d862c7",
+      "src/components/ui/navigation-menu.tsx": "77e94b0c299d10c3763d2755bf556916",
+      "src/components/ui/pagination.tsx": "a3ced9f9b19826b467d788b1bf01746f",
+      "src/components/ui/popover.tsx": "c056d22288a642b756b77c7691ad4532",
+      "src/components/ui/progress.tsx": "9a8b05beca19e008a562a10e489f5968",
+      "src/components/ui/radio-group.tsx": "3773798b5b2f334a5db0dc9c8d06f1b8",
+      "src/components/ui/resizable.tsx": "ec681e92cbe705b5571ded11b5227a2a",
+      "src/components/ui/scroll-area.tsx": "cfbc224001af0e6daba676de225a2a47",
+      "src/components/ui/select.tsx": "25de64d0126624cbd8efa50cfb64bd21",
+      "src/components/ui/separator.tsx": "ed1101f185e9dc801712593e3330a75d",
+      "src/components/ui/sheet.tsx": "8b3bf0339c3564bba915ce83c92d90e2",
+      "src/components/ui/sidebar.tsx": "9eab1256b1ffe3f1336eebfd07b319c9",
+      "src/components/ui/skeleton.tsx": "c55f76f4faa1d6e888dbc51d41eaa586",
+      "src/components/ui/slider.tsx": "e3bf7b6116ddbdbe8c7b3597d07daee0",
+      "src/components/ui/sonner.tsx": "88644703cc00886c56e0e3b7df0e21d8",
+      "src/components/ui/switch.tsx": "eccd8c41c46e782eaaa1f8be0111e089",
+      "src/components/ui/table.tsx": "d0ff87c4734c23839337811378ad07df",
+      "src/components/ui/tabs.tsx": "962817d6e8de963386490a2b4fbaeb1d",
+      "src/components/ui/textarea.tsx": "29ab470ee59e9da5070d4fba251bce81",
+      "src/components/ui/toast.tsx": "7c08b5cb6026058514672a4ebc53847e",
+      "src/components/ui/toaster.tsx": "1903846ab268620de6356ef667e3fa21",
+      "src/components/ui/toggle-group.tsx": "e82bf234e3877ad708ea3d1dba614def",
+      "src/components/ui/toggle.tsx": "ff7a7deebff23c3488e79ad72ee47e4b",
+      "src/components/ui/tooltip.tsx": "d7e923341b9e91d77db45ba5f2fa0cf9",
+      "src/components/ui/use-toast.ts": "4f094014a1315ca1081cbdc7f78d55cc",
+      "src/config/adSystem.ts": "af3807364c9e7e1960b8499d77383a2c",
+      "src/contexts/AuthContext.tsx": "f13e57f7bafc47e6517053c87a155d53",
+      "src/contexts/ConnectivityContext.tsx": "6461b68f9775be6d660c4653160f4314",
+      "src/contexts/GamificationContext.tsx": "c04bff2d68d0ebae0b9d0846918d8c54",
+      "src/data/usStockUniverse.ts": "611090cd1c0e5c6d62bcc913a5ea85fe",
+      "src/hooks/use-mobile.tsx": "33e4016e3deb7c5dbc314d03ca75388f",
+      "src/hooks/use-toast.ts": "e706bc004c87e17db559a113637eddea",
+      "src/hooks/useAIAnalysis.ts": "f24b5b04b51beda4bec805965d9ba15d",
+      "src/hooks/useAchievementMigration.ts": "c4a9b74d49c9aedb2ee872e0d0c43aaf",
+      "src/hooks/useAchievementProfit.ts": "7b50b8140b36dded4eeef1d7405fbad0",
+      "src/hooks/useActiveCurrency.ts": "9b41d638b7078a288250d2d3ec5727e7",
+      "src/hooks/useAdminRole.ts": "db26d770ce76c1cc836b987248fbf096",
+      "src/hooks/useAlgoBot.ts": "82c8b48a9ae7fb255d8c77c26d40a0c0",
+      "src/hooks/useAnalyticsPageViews.ts": "c449f6d8d573cb13036cb00497e46cba",
+      "src/hooks/useAnchoredVwap.ts": "f841d3e7dd8831c149b29dfd2899735d",
+      "src/hooks/useAndroidStatusBar.ts": "d6a1a6a26355a98acfa9fdab54726478",
+      "src/hooks/useChartDrawings.ts": "9aeeab19ad16a62709cd3069beb77ef3",
+      "src/hooks/useChartIndicators.ts": "283f7f12f09aa5b1d91129b74731e02b",
+      "src/hooks/useChartInteractionFlag.ts": "b212572aac51f02471a8eb293410bd9b",
+      "src/hooks/useChartPatterns.ts": "f7605d38dd59f6d361e33be6c0cd9a20",
+      "src/hooks/useCredits.ts": "757d2165306bdde2c691db2b4938eb40",
+      "src/hooks/useCryptoData.ts": "647a252c0a5a03be33bfd17d9d6c1918",
+      "src/hooks/useCryptoPersonalization.ts": "7036175d6c367da4bac9482db449618a",
+      "src/hooks/useDailyMissions.ts": "e72bf41fe17cc9444bb6f8f68e39b29d",
+      "src/hooks/useDailyXPCap.ts": "3d9ebec63fda22520fadf433884c1951",
+      "src/hooks/useDockOrder.ts": "c432d692c06cba5f96c09043bb0fc827",
+      "src/hooks/useGamification.ts": "9538d0ec224c3f28f34b8349c7da5471",
+      "src/hooks/useIndicatorTemplates.ts": "3d84d3babd430771be4ddc9dc4098415",
+      "src/hooks/useLivePrice.ts": "c83f7fd484e7e7c3cd0900ecd158bd23",
+      "src/hooks/useNotifications.ts": "ac4e61a355b1e1a63afbd7356873ddc8",
+      "src/hooks/useOnboardingStatus.ts": "9f2f51cbbfa400833baa9effb9dd034c",
+      "src/hooks/useOpenStock.ts": "a649f14d07a489c3d4862ff0b4f5f815",
+      "src/hooks/usePersonalization.ts": "aca379bb7781f6915338373cb0354a8e",
+      "src/hooks/usePinnedTools.ts": "0bea41fc2fe86958abe2e80fb6bd0062",
+      "src/hooks/usePlayBillingPrices.ts": "acc607c97732958b9f3338d79c764aec",
+      "src/hooks/usePositionPriceRefresh.ts": "6ed8b114c41ae3df25c7d686fd03b8f7",
+      "src/hooks/usePriceAlerts.ts": "6f5b1507247b13be9a39f64de26e6299",
+      "src/hooks/usePricing.ts": "c78903c6fb5d5c61ebf03acf52566371",
+      "src/hooks/useReorderDrag.ts": "7e113f3541ca804a34f60ddb91bf21ed",
+      "src/hooks/useRewardState.ts": "e9ca9be3b7edfd71e82c04daaa735deb",
+      "src/hooks/useRewardedAd.ts": "82b95137eb0f9519c56d9b6ed3f6a3e7",
+      "src/hooks/useSipData.ts": "8573f485792fde35e39fa0731141a816",
+      "src/hooks/useSipLivePrices.ts": "5408cdb161b6c8aa3cd77073d8713a99",
+      "src/hooks/useSmcAnalysis.ts": "78eb7f643a1642a2ce8c929487a3c495",
+      "src/hooks/useStockAIAnalysis.ts": "5f5d23b132d9d2c84532bf5c24480207",
+      "src/hooks/useStreak.ts": "eed201e866773b4624d349e7a256bae2",
+      "src/hooks/useSubscription.ts": "64f2af9578fbba0e15e6a0fd53103fc9",
+      "src/hooks/useTechnicalSummary.ts": "aaa2a63caf98a770bf5b6cacf186b13b",
+      "src/hooks/useUpdateCheck.ts": "a51b825d4bdd7006b0b7aedf9b710d03",
+      "src/hooks/useUserRegion.ts": "3257b4820f7830d0fd30e8783a790b88",
+      "src/hooks/useVolumeProfile.ts": "20185ef1dafa19e7348e82c52585387e",
+      "src/i18n/index.ts": "1b79ac908ed7c8c4b8ad6313dff890ee",
+      "src/i18n/translations.ts": "09e31b4c5af5b4936c383c1dfd1214c7",
+      "src/index.css": "71923fb59d27d37daa94a14d3fa206ce",
+      "src/integrations/lovable/index.ts": "bc495eec8797a536ae949bc7ceb672e6",
+      "src/integrations/supabase/client.ts": "f699d6047d16b2838b95d1a496861f53",
+      "src/integrations/supabase/types.ts": "8c8d90e45b5c96a26210b16311530172",
+      "src/lib/achievementProgress.ts": "be9e0a4586b4d8e300330ad18a0a8f73",
+      "src/lib/achievementStatsBuilder.ts": "99c03197ede75ccf4743ddff8aa2a9cb",
+      "src/lib/adService.ts": "4b591830ff2215909bf163306ea645a6",
+      "src/lib/aiAnalysisJobs.ts": "dc656639231f072e66a312261f2da4f1",
+      "src/lib/aiJobRunner.ts": "02f32c74ee3de1c83fc2d676d9eedd77",
+      "src/lib/algoBotClassifier.ts": "7fa8ca4b491cf5a8aa782d41c786127e",
+      "src/lib/algoBotContext.ts": "f6bef948ac76ffdd999b0a4786c5345a",
+      "src/lib/analysis/confidenceEngine.ts": "f12079ecd2e476cbbba6c3b0ee16d227",
+      "src/lib/analysis/marketRegimeClassifier.ts": "9465ac778db7e9c91fb3aca159696d20",
+      "src/lib/analysis/types.ts": "32e3d34f24d002f7a573444b9f3c0a63",
+      "src/lib/analysisExpiry.ts": "3f79149ccadbd0c5dea289864e8a777c",
+      "src/lib/analytics.ts": "8b281b2ffe7a66b969c852e4bc4624c5",
+      "src/lib/anchoredVwap.ts": "c652f968d0e8f6ff80de366fbc7de1d1",
+      "src/lib/anchoredVwapRenderer.ts": "7a5093098ba00b0f585dbe7f6d19fa5b",
+      "src/lib/appVersion.ts": "d8cd0a53ebe535ebc4e558f02b0476de",
+      "src/lib/assetClassPacks.ts": "aeb4a264c18874ebc56544e745df120e",
+      "src/lib/backtestDateRange.ts": "de6e9d82d01e0c5118651eac3d76cd41",
+      "src/lib/backtestWorkerClient.ts": "d22e68fedd9033c7f2b93ddc8647315f",
+      "src/lib/billingService.ts": "b080425de96a6186ed34efbbece06202",
+      "src/lib/binanceApi.ts": "3d894dc03f68390aad5da6d2b15933dd",
+      "src/lib/bracketOrder.ts": "80271d4f8f7a4f39bff0f1cd82eed692",
+      "src/lib/cacheUtils.ts": "9df131fab900a04dee7a3fe7eb40ca33",
+      "src/lib/candlePatternFollowThrough.ts": "a95edc39f48c392e8d3f1714d12e1a24",
+      "src/lib/candlestickPatterns.ts": "84c1b6b574d7146e5945997fc3b4e289",
+      "src/lib/capacitorAuth.ts": "dfcb31fce9320e8c2b2a549030deb992",
+      "src/lib/chartIndicatorRenderer.ts": "3839a1e2cfcf684e4234f8945393301c",
+      "src/lib/chartPatterns.ts": "169eae532a739803557d36edf9aba001",
+      "src/lib/chartPrimitives/polylinePrimitive.ts": "28b271191cd10016a1e996dfa1f3dc2d",
+      "src/lib/chartPrimitives/rectanglePrimitive.ts": "2106ea63a26047d3fb94c938fdfd7a59",
+      "src/lib/chartPrimitives/volumeProfilePrimitive.ts": "cdb5364a8b996de2e9eda4156ac0f8b5",
+      "src/lib/chartTime.ts": "05e9675f51d7231d7c201756dd7433be",
+      "src/lib/chartTypes.ts": "dba36737f72ac5a1525ce726e871f14a",
+      "src/lib/chartUiPrefsSync.ts": "e1c3e8ffb542a0f97de9fdb3d85ec695",
+      "src/lib/countries.ts": "3ec5908a2bc885df1c637803d3330ea8",
+      "src/lib/csvExport.ts": "318b52ebfcc555b9a15ddfcad81dbb7e",
+      "src/lib/currentAvatar.ts": "9be01c6f701ab75705bd901589810061",
+      "src/lib/discoverCache.ts": "cc0bfab8adf698ebfae7fd8faee16c7c",
+      "src/lib/displaySymbols.ts": "d399e274223892dd8ec67474dbdb54ec",
+      "src/lib/exchangeRate.ts": "5bb57d0aa480f91724aed900dc56b9bd",
+      "src/lib/experiments.ts": "ce82bbb14653076168754f1a0379bc1f",
+      "src/lib/extendedIndicators.ts": "5b52996391c5ce78ce8901af1b7124aa",
+      "src/lib/featureFlags.ts": "24c977e7922d9e253128f0f5254d7c5d",
+      "src/lib/fetchInterceptor.ts": "d7256a8666618250013237ddb19631a3",
+      "src/lib/firebaseClient.ts": "f78580d9dd4d2321f4ea969fc144c7b9",
+      "src/lib/gamificationEngine.ts": "bcb7fbf6b116e2891aaadefd77830f6d",
+      "src/lib/guestMode.ts": "9be5c892dd25deb3e73592d3725ac112",
+      "src/lib/haptics.ts": "c48208296d108bc3da7676a3204def5b",
+      "src/lib/indicatorLibrary.ts": "9135be2b1b7735fff2db4134e2afd2d9",
+      "src/lib/indicatorPack100.ts": "3dc2a793dc02191674d761c304592a97",
+      "src/lib/indicatorPack200.ts": "108795ffd4a5bfe643d65e34354c8dbb",
+      "src/lib/indicatorPack300.ts": "d3e2a10798cac30dd8781da0dd7e80ea",
+      "src/lib/indicatorPack400.ts": "86425adb9d0d923017934812d5a49159",
+      "src/lib/indicatorPack500.ts": "e7e67febd23d69fcf860df78c8c968b3",
+      "src/lib/isNative.ts": "850d35c85ff61f31bd2d27e691ff1b9e",
+      "src/lib/lastPriceCache.ts": "b46c99762c9209cbd3e24e892e38998d",
+      "src/lib/liquiditySweepDetector.ts": "2df3e98c3defdffa39fc4f69b22a75c2",
+      "src/lib/liveMarketBootstrap.ts": "43f1474a2a00e22ab894839d135de801",
+      "src/lib/localAiNotifications.ts": "91fe798d93d4b1d69076c2d85dd679fa",
+      "src/lib/localizeMoneyText.ts": "18503824aab253303af58e1c7306f2a3",
+      "src/lib/marketHolidayCheck.ts": "eff89cf742de0766df550bba60d888fc",
+      "src/lib/marketHours.ts": "fcd4574270654ebc6ed98a57eea585e0",
+      "src/lib/mockData.ts": "b057d1dc3454fd9d1005bca36607c278",
+      "src/lib/nativeAdService.ts": "e5702c089c674fc809023232465fd0f9",
+      "src/lib/nativeTheme.ts": "fa803d03ed265492835b5b06dbdc29cf",
+      "src/lib/phoneValidation.ts": "7af70ce5545a9cf92aff78dce7dbe094",
+      "src/lib/playOffers.ts": "696b2f2a949ea99c2cd13319d3eb1d8d",
+      "src/lib/portfolioMath.ts": "c088a7fd603ff39ca2e60ca221f983d7",
+      "src/lib/postAdPromo.ts": "5c53bc6e59af9a30943d4713c0f8561a",
+      "src/lib/presetStrategies.ts": "62b82bf0b49f219403ace3ecae58704d",
+      "src/lib/productAnalytics.ts": "2fa2fbba83d1b46adb8382d1527f866d",
+      "src/lib/pushNotifications.ts": "4788595c3e5742208a6739efaef1b8ce",
+      "src/lib/rateUsPrompt.ts": "5a5d8bf0f7a620e3ed4818f8bc58006b",
+      "src/lib/razorpayService.ts": "375b7a43d55f77a44f2300172172273f",
+      "src/lib/recentlyViewedCrypto.ts": "674c7dff8d49988feb7e0d8a4febaae2",
+      "src/lib/recentlyViewedStocks.ts": "62436fb7d1e2f671761445e8571935ea",
+      "src/lib/redFlagDetector.ts": "bf20f09629f2d2764ba9ef0ffd431c5d",
+      "src/lib/regionalPricing.ts": "5f4a9da7dbd9d7d919d516171ebc00d8",
+      "src/lib/seo/assetCatalog.ts": "aa5a0fca751c8e089d4297812b77d7a1",
+      "src/lib/seo/contentBuilder.ts": "da4018da1bbc0071ad0d56d9b6584028",
+      "src/lib/seo/fetchSeoQuote.ts": "9e7b35751f162809374b2e494bcced68",
+      "src/lib/seo/relatedLinks.ts": "268884fddc73021fcdb9733a29e8eb59",
+      "src/lib/seo/schema.ts": "df50159211085ba7a89fa45facd1b72c",
+      "src/lib/seo/seoConfig.ts": "4c6dddc71d2b14a64607a1f81762e34a",
+      "src/lib/shareAsset.ts": "c6c6657d771727db0f1243ea4f1d2730",
+      "src/lib/sipEngine.ts": "65994fc526400f50b8e753bb734cb045",
+      "src/lib/sipSchedule.ts": "a83995f14eb8b96e74d58b2718ebb6a7",
+      "src/lib/smartDrawings.ts": "51158746b6195ba680a451834a30867f",
+      "src/lib/smartDrawingsRenderer.ts": "0e09e83d7d136fe8f3b0cac530e86d07",
+      "src/lib/smcAlertDispatcher.ts": "e8af433f7afab50dcd2eb4d589262aad",
+      "src/lib/smcDetector.ts": "edf8b1e9e1e8268021c05a48f235232f",
+      "src/lib/smcPresets.ts": "2bfaebee42f67b3f34f5a1d750cbf218",
+      "src/lib/smcRenderer.ts": "45e7d5c8e20f0115f929d285cb0c2a0a",
+      "src/lib/smcStorage.ts": "a251c540ab7457f63e9c1e3f342a06c0",
+      "src/lib/smcSweepPipeline.ts": "ebf5c4ea8c2e6381a4f477cb69589a57",
+      "src/lib/smcTypes.ts": "b01b16d42e2364369b16c956123d7c8d",
+      "src/lib/statusBarHelper.ts": "a66559ee01fe2f9891e9a92dd5d73d2a",
+      "src/lib/strategyCloudSync.ts": "3063dd01dae76d7458e7d4d6a617faf8",
+      "src/lib/strategyEngine.ts": "b31df0a9392caf81990165ea8d574808",
+      "src/lib/strategyFilters.ts": "dc9a05cd488c8eb0c95dd9dca98c5fc9",
+      "src/lib/strategyOptimizer.ts": "2a174bfd93f8605358776813f5f01773",
+      "src/lib/strategyRegime.ts": "40ae46cad526becb6c6a9df54a40d8f4",
+      "src/lib/tearsheet.ts": "68fdf717045a4ff391cc5002ef066d35",
+      "src/lib/technicalIndicators.ts": "94725ab10a4784cbaf1a4635684268b7",
+      "src/lib/technicalSummaryEngine.ts": "e63e95ae0c03d68efb6f626e6de50d73",
+      "src/lib/trackCounter.ts": "67158e6f59c29dfbd6362d0df7042502",
+      "src/lib/tradePriceSafety.ts": "c73b9587e22c8b9128c55a3d737b50f4",
+      "src/lib/tradingCalendar.ts": "ad5767d46ddff9b58936fe84ba26b0d6",
+      "src/lib/tradingCharges.ts": "850db696eadf3d90018693ded53fe420",
+      "src/lib/tradingEducation.ts": "a14dfe49092a7f5a9adb4e9f5557d7c2",
+      "src/lib/tradingProfit.ts": "924c5d6566da03f2ae585b49a051babc",
+      "src/lib/updateAnalytics.ts": "6f387a8d6f3939fbccf419e5bfea4337",
+      "src/lib/userCurrency.ts": "2c49015286c26218d383614406324b4e",
+      "src/lib/userLocalStorage.ts": "35dc94ebb8cba7ec16e92fa9fa0ebf2a",
+      "src/lib/utils.ts": "d9837f38cc05303254571985e3164050",
+      "src/lib/volumeProfile.ts": "64822a17e3ede07dcba5ef8022de38bc",
+      "src/lib/yahooFinance.ts": "8ce40d369ecb73101edfcc167be16c8a",
+      "src/main.tsx": "93fd02a6e170d888544fa6edc57b731c",
+      "src/pages/AdminDiagnosticsPage.tsx": "b384595acb541d0397dbdcc12d164366",
+      "src/pages/AuthCallbackPage.tsx": "600358ffda596eba56948246da3cee6d",
+      "src/pages/AuthPage.tsx": "b24cec50bef4e60eed98e704656e24e3",
+      "src/pages/BacktestPage.tsx": "a46bf1206d3a1b6f4d47b7f816bdf019",
+      "src/pages/BannedPage.tsx": "2264675fe61ccf9c89342525529fa3b0",
+      "src/pages/ChartsPage.tsx": "2f3bcbd3d620ad64de651ada569cd94c",
+      "src/pages/CreditsPage.tsx": "6ea9812c8c4b3f4e959586cd8f47a104",
+      "src/pages/CryptoDetailPage.tsx": "344eab9d1c4aa4a70351c9cb9edcfb9f",
+      "src/pages/CryptoListPage.tsx": "9a261250f5f35854fe235d20139d735d",
+      "src/pages/CryptoPage.tsx": "aa923e43227979ea0b7620824336fcb2",
+      "src/pages/CryptoPerformancePage.tsx": "c7eb5a301ab9308eba54c454a8b69ff8",
+      "src/pages/DisclaimerPage.tsx": "e18f10a69267cfc5d250caf02e1d85ff",
+      "src/pages/Index.tsx": "c945d42521ad59d5e4f04933559da104",
+      "src/pages/LandingPage.tsx": "648c6d4da955cf7bdca55945cb454d80",
+      "src/pages/NativeAuthRelay.tsx": "bd3f455406912443c205681797b57fb0",
+      "src/pages/NotFound.tsx": "233617e24ded7876ea905f003f0f2889",
+      "src/pages/Portfolio.tsx": "29e981f51662dffbb000932a62b3760c",
+      "src/pages/PortfolioPerformancePage.tsx": "e47407784f37b775c5da82050d33d77f",
+      "src/pages/PrivacyPolicy.tsx": "bda79371a9b678d4b16134e2cd264af4",
+      "src/pages/ProfilePage.tsx": "a88c9079e6e7561d96fd2545b7f19b9d",
+      "src/pages/ResetPasswordPage.tsx": "7164c5ff65ffb1949c8532efe9ff065b",
+      "src/pages/SettingsPage.tsx": "8d844928754a0acc5082e7cc4a38ab2d",
+      "src/pages/ShareRedirectPage.tsx": "b304c6af07c32f8003a1796e7c8b2fdb",
+      "src/pages/SipPage.tsx": "f71685c5f7a30662d06aaceb70546859",
+      "src/pages/StockDetailPage.tsx": "db4ac13bfbeed69310fbef6c025fe0db",
+      "src/pages/StockListPage.tsx": "5174ec67c13ed3ad0bfac52217b3ade3",
+      "src/pages/StockPerformancePage.tsx": "5eb70096cb718b15e1b5381a0bde9187",
+      "src/pages/StrategyBuilderPage.tsx": "8e0fe7bf0595f1377ee640acb4790a67",
+      "src/pages/TermsOfService.tsx": "ed45922bcee7112f85ac367d22c46594",
+      "src/pages/UnsubscribePage.tsx": "3cae827242093cdf5c0e2eacf501e43d",
+      "src/pages/admin/AdminAIModelsPage.tsx": "718b45b28ccf63e0504fb9a87181c341",
+      "src/pages/admin/AdminAIPage.tsx": "2d3545623d4791954698c24dab4da04c",
+      "src/pages/admin/AdminAdsPage.tsx": "5c1165ddec66740a4c1d5b7375514db4",
+      "src/pages/admin/AdminAnalyticsPage.tsx": "b0a72cb72e6ea9bb1facc515b9fd41df",
+      "src/pages/admin/AdminApiKeysPage.tsx": "a19fea9dd8fea1125d6196ea8e842609",
+      "src/pages/admin/AdminBroadcastsPage.tsx": "791f81b6ae0a2ff1e03c16da5d61b85f",
+      "src/pages/admin/AdminCreditsPage.tsx": "674fd86a37763d366aa6a52c99764833",
+      "src/pages/admin/AdminDashboardPage.tsx": "295ab97100f21cfac3e557328d590e06",
+      "src/pages/admin/AdminExperimentsPage.tsx": "9e02019b4afa0d4e138cbf7a8e0ebfaf",
+      "src/pages/admin/AdminFlagsPage.tsx": "c1c8d4c853fc3e8c266d17a125c7edc4",
+      "src/pages/admin/AdminHealthPage.tsx": "5a4f0be3720ffb1e5cafbba76b21bda5",
+      "src/pages/admin/AdminNotificationsPage.tsx": "7bd18c93b95d49747303efa2ec5fb09d",
+      "src/pages/admin/AdminPlaceholderPage.tsx": "cf98196877dc69fdbb506cf341561f3b",
+      "src/pages/admin/AdminPricingPage.tsx": "f112c2697630ba03e28ce78d1e5dbc39",
+      "src/pages/admin/AdminPromosPage.tsx": "dde12b4e68740f8edb143d6ddfc25c3a",
+      "src/pages/admin/AdminRevenuePage.tsx": "c241bb26358617828fb0eb014cd9bc6d",
+      "src/pages/admin/AdminSecurityPage.tsx": "63089b3baa96370ef743bbdefca7fa6c",
+      "src/pages/admin/AdminStatisticsPage.tsx": "f29fbd26b26cb828c0ea122991feeae8",
+      "src/pages/admin/AdminUpdatesPage.tsx": "20064db49c27b677dd17882655619f1d",
+      "src/pages/admin/AdminUsersPage.tsx": "56f1188f1370958ba9846b3730a64087",
+      "src/pages/seo/CryptoSeoPage.tsx": "7ea668ed4022f7c40df55f99cf987e73",
+      "src/pages/seo/EducationalSeoPages.tsx": "7ddd4d0bb654d93956c48a70a6c3cb00",
+      "src/pages/seo/HubSeoPages.tsx": "0dbf22766a0bcbb3a2c4bddb2b058c4a",
+      "src/pages/seo/IndexAndEtfSeoPage.tsx": "16ac87c574adce3110095d79bdfc6329",
+      "src/pages/seo/SeoHead.tsx": "39badb16a6b4f83d60149a850e1a8eff",
+      "src/pages/seo/SeoHomePage.tsx": "6d215743ff2c67e68aaa0064046e7a1f",
+      "src/pages/seo/SeoLayout.tsx": "94e23384f6ae6019fe95529c92343a77",
+      "src/pages/seo/SeoRouter.tsx": "3b513531d40a61da01ff2812df2a73b3",
+      "src/pages/seo/SeoShellApp.tsx": "91277ef1efc5f21329c3694667862171",
+      "src/pages/seo/StockSeoPage.tsx": "4ce799b2c6f2a5f4a56de814e4cf15e1",
+      "src/pages/seo/StockSubAnalysisPage.tsx": "593f31aca6a542ee6a8190abb83fe832",
+      "src/pages/seo/seoPrimitives.tsx": "9f1caa47689c8d72f615e240f4d4dbe1",
+      "src/services/adConfigRemote.ts": "517f7c48f64ae2d0be331b4f98767640",
+      "src/services/adDecisionEngine.ts": "bf97ee1b054ad3e9c9152cbd07790924",
+      "src/stores/cryptoStore.ts": "29626b992e41bde831b7bfb84c3c23d9",
+      "src/stores/liveMarketStore.ts": "a28f9a035b50bc4dd1792feb5b57955a",
+      "src/stores/tradingStore.ts": "6630bd5f8e441c35b8f97103a911b828",
+      "src/stores/updateStore.ts": "d7a65def45476c2713260cca22296240",
+      "src/test/bracketOrder.test.ts": "8632a1617b9d618aa4e308fdb4a8356c",
+      "src/test/confidenceEngine.test.ts": "62391f939252ac76e2cba41eafa6c30d",
+      "src/test/example.test.ts": "f7aec10728902324d57cf05ee8a8e57e",
+      "src/test/layout-fixed-header.test.ts": "e76c8ebde948dd1165f8b31807062bc4",
+      "src/test/setup.ts": "3ed816a7adf0e76610ce76bd32744ea0",
+      "src/test/smcStructure.test.ts": "58687d8770528636dad9ec42f7cfcd03",
+      "src/test/tradingCharges.test.ts": "d24dbfadb764696eadb5bcfa76410615",
+      "src/test/volumeProfile.test.ts": "509c46333124c00086efe1f78c290b92",
+      "src/vite-env.d.ts": "0352474ba2918efe13895edbc3780d94",
+      "src/workers/backtest.worker.ts": "b67ab82940374c7349b72f34849914cc",
+      "supabase/config.toml": "fff0073837f8dd1a826686f004aea974",
+      "supabase/functions/_shared/README.md": "98dd1b4edda16dfeaf81074738d58c6c",
+      "supabase/functions/_shared/ai/aiClient.ts": "caf4b8acb7bb45f1e2f0618ceff71bf6",
+      "supabase/functions/_shared/aiCredits.ts": "8fbf74e3271136c02e1d9bd8ff12b632",
+      "supabase/functions/_shared/aiTier.ts": "15021090b16f469b115aef263f661762",
+      "supabase/functions/_shared/aiUsageLogger.ts": "6490ef81c319034263e753bf9a0ac7d7",
+      "supabase/functions/_shared/apiSettings.ts": "b5c623e4f8526d6291c5d23e23d5151b",
+      "supabase/functions/_shared/auth/authGuard.ts": "73c0bfc7a46594ddb990319f813b7db1",
+      "supabase/functions/_shared/cache/cache.ts": "b8dca816591ff2173312daf2a1192765",
+      "supabase/functions/_shared/db/db.ts": "21b7cbdd08bbb1b14d2dc94d40235cd5",
+      "supabase/functions/_shared/edgeGuard.ts": "b58596763c3e353b7bba441a183bddcb",
+      "supabase/functions/_shared/email-templates/email-change.tsx": "53921a0d60fcd410bc4806bef3950ef7",
+      "supabase/functions/_shared/email-templates/invite.tsx": "f8b46db0086bc82adb54ec1d63cbc7a8",
+      "supabase/functions/_shared/email-templates/magic-link.tsx": "eedb4c3dc6b7170339fa69aab2865221",
+      "supabase/functions/_shared/email-templates/reauthentication.tsx": "0e46c6a4322da78e4e3f13dfe1744a0a",
+      "supabase/functions/_shared/email-templates/recovery.tsx": "0fae61bf181dc0eef937615137a32679",
+      "supabase/functions/_shared/email-templates/signup.tsx": "dde3243865973ea94f783fc124b6e046",
+      "supabase/functions/_shared/format-money.ts": "d00fb61c2a6460082d2b9098d26dfd15",
+      "supabase/functions/_shared/google-play-payments.ts": "a1ed67fd5d4086e47ec4dae3c400e382",
+      "supabase/functions/_shared/http/cors.ts": "3e65a40c12a05a5a1c88a5d9556a05eb",
+      "supabase/functions/_shared/http/errors.ts": "d5faf8111c1471e7ac82cc3fbeb0ffa8",
+      "supabase/functions/_shared/http/response.ts": "66af86362914fdf2baf49578e7a18a9f",
+      "supabase/functions/_shared/idempotency.ts": "1a5f1bd40e193cb856b1c2d278a64f8b",
+      "supabase/functions/_shared/market/yahoo.ts": "6ff3a784e93053699a57b21d34263ffe",
+      "supabase/functions/_shared/notificationCopy.ts": "437807fd21a357e4a8dbceaafcfd194d",
+      "supabase/functions/_shared/notifications/notifications.ts": "fa9d4c7e638ef4f878bb4c8c3c771708",
+      "supabase/functions/_shared/notify-payment.ts": "e7b26b10ef2779d592d27ccb9a39190a",
+      "supabase/functions/_shared/payments/eventInbox.ts": "b180ff5f28f63ee7c91d92c12c072dcd",
+      "supabase/functions/_shared/payments/googlePlay.ts": "07bffd9c104b3dbe015466d7345a5105",
+      "supabase/functions/_shared/payments/idempotency.ts": "36390fc3419c8415864ffc122bbcf308",
+      "supabase/functions/_shared/payments/razorpay.ts": "6d788ee0c76fe64a914cda279f5893a2",
+      "supabase/functions/_shared/payments/razorpayProcessor.ts": "df79feeeb8d1366bd1f3c584dcb9e611",
+      "supabase/functions/_shared/payments/reconcileGooglePlay.ts": "851948d3099833d1d6ef5940ef227b2f",
+      "supabase/functions/_shared/regionalPricing.ts": "3f3cc21e034aa7950f438391de8e9fec",
+      "supabase/functions/_shared/telemetry/logger.ts": "09168951b68418124bb7d0b3e4127399",
+      "supabase/functions/_shared/telemetry/metrics.ts": "c85293e493dbdf60aa922adcfa0e4836",
+      "supabase/functions/_shared/tradingCalendar.ts": "756ae0340454690d60cb23fc00f73cd4",
+      "supabase/functions/_shared/tradingCharges.ts": "95b7c77dc3f38a0b10b016ac95f433cc",
+      "supabase/functions/_shared/transactional-email-templates/admin-auto-ban-alert.tsx": "3dab31e703a31e0ff88bf436b3772b23",
+      "supabase/functions/_shared/transactional-email-templates/registry.ts": "0b760ae986c54b80568346be3c1081ef",
+      "supabase/functions/_shared/transactional-email-templates/sip-confirmation.tsx": "330a3f5cff2ca4369de60f6cecaef326",
+      "supabase/functions/_shared/transactional-email-templates/sip-execution.tsx": "583cb1c11eeb687a2a1ffc23fbd5422e",
+      "supabase/functions/_shared/transactional-email-templates/sip-failure.tsx": "ec7f2562e8c1169ec4238f6db67de99a",
+      "supabase/functions/_shared/transactional-email-templates/welcome.tsx": "888e97a16ba94e458bd47bf4d7403866",
+      "supabase/functions/_shared/usStockUniverse.ts": "ce756b87d74fdcd15208103f4f2be6b2",
+      "supabase/functions/_shared/versionGate.ts": "76318afd78f8067b05fcd11e91d172cf",
+      "supabase/functions/admin-api-health/index.ts": "4b658b801e464209075a527ad37c4b0d",
+      "supabase/functions/admin-api-settings-env/index.ts": "e318306f78156c431f0259f7d39723f0",
+      "supabase/functions/admin-reset-password/index.ts": "acf0208daaf68bee6071c08568b268d0",
+      "supabase/functions/admin-user-ban/index.ts": "9627ea0ecd2bc5249041cedc6638cb5e",
+      "supabase/functions/admin-user-delete/index.ts": "5a2b1b2ad48b1385f25815f9ae289862",
+      "supabase/functions/ai-analysis/index.ts": "4c6fe8bb56fc6e55760f6d6ed2538a4d",
+      "supabase/functions/ai-explanation/index.ts": "12d84e5baf5d99cd3c304668f116f509",
+      "supabase/functions/algo-bot/index.ts": "d531eba3d38452a0b6bccb68f56f583b",
+      "supabase/functions/auth-email-hook/deno.json": "49c76feeb30a2d17f086296c45c282d4",
+      "supabase/functions/auth-email-hook/index.ts": "ab985267778a726f7d35c8d9d847243b",
+      "supabase/functions/backfill-stock-fundamentals/index.ts": "3d653bc4a3ea9469f245a7e03b9da98c",
+      "supabase/functions/claim-daily-credits/index.ts": "6bfd08a9c689eccf6e998501fe79853b",
+      "supabase/functions/compare-charts/index.ts": "e4333b4faaf5c8d32b5cb9a5f517a00d",
+      "supabase/functions/detect-country/index.ts": "458c43dac5b688ed6db240f0de2db29d",
+      "supabase/functions/execute-limit-orders/index.ts": "0e124927245f72319df379079b6a658b",
+      "supabase/functions/explain-chart/index.ts": "9740c324c83a416213ab9148901cc352",
+      "supabase/functions/explain-trade/index.ts": "7065c8a46f4eca0e8f6d3f0d22bf4c01",
+      "supabase/functions/fetch-stock-logos/index.ts": "27cebfb1caff0d8689f75cab396d7d9b",
+      "supabase/functions/finalize-google-play-purchase/index.ts": "f16f7daad1c0dd0313117103f2bf090c",
+      "supabase/functions/get-pricing/index.ts": "c552bdb885e65faaa3c3724d96a6cd60",
+      "supabase/functions/handle-email-suppression/deno.json": "99914b932bd37a50b983c5e7c90ae93b",
+      "supabase/functions/handle-email-suppression/index.ts": "c081b1fde057dca57dba0509e80264c8",
+      "supabase/functions/handle-email-unsubscribe/deno.json": "99914b932bd37a50b983c5e7c90ae93b",
+      "supabase/functions/handle-email-unsubscribe/index.ts": "c3a0ffda1cd5b645a83445faea12a473",
+      "supabase/functions/landing-contact/index.ts": "62a2f95ee94bcc5b9db3aff6bedc30a9",
+      "supabase/functions/manage-credits/index.ts": "1a11fc39f7f4318cfb053105f91b6a28",
+      "supabase/functions/market-movers/index.ts": "f26ae934dc6d92c8b0898f7fb81d5265",
+      "supabase/functions/nl-to-strategy/index.ts": "c7f7a8c7e9eaa179ec2e21620083f0f5",
+      "supabase/functions/notify-crypto-movers/index.ts": "47882c522cce1a6a3d5a728a3e0c9d01",
+      "supabase/functions/notify-education/index.ts": "b6b9e31d2fcecff2bed230eb497d8430",
+      "supabase/functions/notify-market-sessions/index.ts": "d3aae228a97bcb74023dec34ed3f4a1d",
+      "supabase/functions/notify-milestones/index.ts": "2103e1251fa88b1401b9a7d2417afa71",
+      "supabase/functions/notify-plan-expiry/index.ts": "c51f6f219258d25e3c8ca80035a47f17",
+      "supabase/functions/notify-portfolio-movers/index.ts": "f57878322865637cd16f9e323e5befac",
+      "supabase/functions/notify-top-gainers/index.ts": "de8aa28a9abfd9837edea26a2b8ae404",
+      "supabase/functions/notify-watchlist-movers/index.ts": "7ef7ceabfe3721c92642b524629353eb",
+      "supabase/functions/og-image/index.ts": "55d08c462cce03c57cda10ca11e3ff44",
+      "supabase/functions/payment-webhook/index.ts": "cb3f835980c449b37c205f00cf9d37e1",
+      "supabase/functions/preview-transactional-email/deno.json": "49c76feeb30a2d17f086296c45c282d4",
+      "supabase/functions/preview-transactional-email/index.ts": "e00f62f7b1c6fcd72c6be716fc6f25b9",
+      "supabase/functions/process-billing-events/index.ts": "d8e3867c1076bc741b3b476b900fc34f",
+      "supabase/functions/process-email-queue/deno.json": "99914b932bd37a50b983c5e7c90ae93b",
+      "supabase/functions/process-email-queue/index.ts": "1f2115aa26489a9c710ffbf4df720dfb",
+      "supabase/functions/razorpay-cancel-subscription/index.ts": "b0672960781adf4302794c26e3492334",
+      "supabase/functions/razorpay-create-order/index.ts": "3e8d8ae413b8fb7486354fe61a7e5b64",
+      "supabase/functions/razorpay-create-subscription/index.ts": "be679472c23ee26d658b432e7256ebcc",
+      "supabase/functions/razorpay-verify-payment/index.ts": "777a5649e6976632ce15abf645723f35",
+      "supabase/functions/razorpay-webhook/index.ts": "4b1bb7a487584a654d25619e5d47bc5e",
+      "supabase/functions/reconcile-play-subscriptions/index.ts": "f09ebfb16ba636a0fc9eb49e7d07d8cf",
+      "supabase/functions/reconcile-razorpay-subscriptions/index.ts": "b21d2b6e3e7a9bbdc3f56b1dc182cf6d",
+      "supabase/functions/refresh-paper-position-prices/index.ts": "7391a648821673928efa2dcf49d4747f",
+      "supabase/functions/render-seo-page/index.ts": "8b81a2e136b2c8a1bb32cede1c380052",
+      "supabase/functions/retry-pending-purchases/index.ts": "74402f204123f0cc19701ec6bf5238fd",
+      "supabase/functions/seed-logo/index.ts": "2981511612e9bf3d58af9b7bd6797aea",
+      "supabase/functions/send-push/index.ts": "916f7391a218e94e5772491751e205ed",
+      "supabase/functions/send-sip-confirmation/index.ts": "89b087174d2bb0b32fc7171c5e9935a8",
+      "supabase/functions/send-sip-execution/index.ts": "eec3f63225c751dc5eea9fe24d14ebd3",
+      "supabase/functions/send-sip-failure/index.ts": "600edaec74ed4516edb93a1a8a3f69df",
+      "supabase/functions/send-transactional-email/deno.json": "49c76feeb30a2d17f086296c45c282d4",
+      "supabase/functions/send-transactional-email/index.ts": "c0d408111fe05cad41851989dcb029fa",
+      "supabase/functions/seo-keyword-expansion/index.ts": "e37f0ce382e674d17b854f9bf2a86d87",
+      "supabase/functions/share-preview/index.ts": "30e7f927bbb5be08b3e222fae8a6d36a",
+      "supabase/functions/sip-cron/index.ts": "f75d3e28b08af35ebbaeb15938cbfcd4",
+      "supabase/functions/validate-stock-fundamentals/index.ts": "54991289a592b8a0fd208aa4c1e7610a",
+      "supabase/functions/verify-payment/index.ts": "411cbb65cd8fddb28e317fea78898af5",
+      "supabase/functions/version-check/index.ts": "0c5f97770d6064a4e61340738fa1be7b",
+      "supabase/functions/yahoo-finance-fundamentals/index.ts": "b97c32e072ae999cb521a2b739f873ba",
+      "supabase/functions/yahoo-finance/index.ts": "880a5aa7685d22e8bbf070aab020d814",
+      "supabase/migrations/20260320035913_45f86161-5f99-4648-837c-71d8735fa22b.sql": "60d46ccb351648b02d0ddafc63574037",
+      "supabase/migrations/20260320044431_a1ac5e1d-7d7a-4e9b-8a0c-a3fc52d847a6.sql": "49a56b91f499ec0e6db9beff96e9506c",
+      "supabase/migrations/20260320162622_789a7947-03c0-4425-93d7-3bf0c4fac386.sql": "5159f91395968ba6a18825448ded930e",
+      "supabase/migrations/20260320175701_5ca042f7-0cd9-4e14-85a8-3529786a9b6c.sql": "c8468f9b5bf16c06a9ff4d2ba9731386",
+      "supabase/migrations/20260322051310_7b5c5220-1b6a-4737-9d9f-2e4fa8e2fa0e.sql": "974a531a7e787d3134548cfe8244f16d",
+      "supabase/migrations/20260402070626_bf315a27-c41f-4d58-a444-31fe8e360b54.sql": "82e4dccf846c747f8d29d7b000cf17d7",
+      "supabase/migrations/20260402072313_a8afca95-bd97-4a18-9bb8-0c18998dc904.sql": "0a6369a2bc4b93297f35c5a8f7505d23",
+      "supabase/migrations/20260402073804_0a2c9464-d09e-4a02-ad8d-83396f94e1a5.sql": "92af274d45501199c3cfa9f99f44e5c2",
+      "supabase/migrations/20260402173511_0a12c9a7-0dd9-4824-8a1f-f68385849f32.sql": "6d8ff41312785660818396c7ae1c19b8",
+      "supabase/migrations/20260403045400_c0c2134d-9e5a-41ea-995b-2337ce829737.sql": "965d5ce031abee67816dd66c7680cc07",
+      "supabase/migrations/20260414184349_0392dc67-d428-42e5-ac97-5c9da737d850.sql": "c36f97f5884a0bfcbeadf8fe4bf7e7fe",
+      "supabase/migrations/20260415070105_7e2a6d9d-64b7-4342-8c95-47044ffc372c.sql": "b26fb92a8d8da46f2eab9904cf0f4493",
+      "supabase/migrations/20260415071144_27fe26c4-a13e-45a4-8431-637c6e7456d2.sql": "b36dabd93a457b80e4018f596d281f16",
+      "supabase/migrations/20260415085806_de55b8f6-6247-4e3c-8fe1-5304db79e995.sql": "16cfbf0446e28bf061ccb0d46f0c4870",
+      "supabase/migrations/20260415172042_2e8df54c-8f1c-4b15-aea1-afbda1e94bcf.sql": "b26412c5df888bc4c179bc15d845dec6",
+      "supabase/migrations/20260415174554_email_infra.sql": "dd8aec2dcdba5beafdc2c4e27ccd3e63",
+      "supabase/migrations/20260416165032_6c35253a-c9d8-4266-85e8-f71d1bb1a00b.sql": "5254bed61542479e6b8415c28fd2d186",
+      "supabase/migrations/20260418020226_2dad87ee-b132-455b-ba70-bf7620110057.sql": "3332fb979ab20f6b076c5cfac1810b59",
+      "supabase/migrations/20260418031814_e608abab-4576-4c8b-ac7d-ff1bb6402534.sql": "ac222827834711e299ee13f9a40385fd",
+      "supabase/migrations/20260418181835_44d6433a-224e-4db0-b5fa-de8fda9ded80.sql": "0571c6c8fb62bee943e3677d36e33eda",
+      "supabase/migrations/20260418185144_77ed8d9d-531d-47d5-b390-d5356e45b12c.sql": "2ba2e6b065cd063a0f906e3e51ca4327",
+      "supabase/migrations/20260419024504_ee58bc5b-a1b4-40e3-8435-f40aa751c183.sql": "b9193ef6efeb333778107746b9fd74a0",
+      "supabase/migrations/20260419031704_d2002220-5a03-471f-b2ea-da5aecce1d02.sql": "0fb218af2c741c7e63e5f5d8228230da",
+      "supabase/migrations/20260419201245_ebb9b0fb-f434-40f4-96a4-cc5dfa822a17.sql": "893d7f75b47d68a7c407186a03f1407d",
+      "supabase/migrations/20260420120654_3a77c77e-3e3e-4350-9811-4e3993bf0612.sql": "8cd90afe37c5a6aff136825262cc08cc",
+      "supabase/migrations/20260421193052_2a620b19-6085-46ad-b79a-42e24b27715b.sql": "7430215bd57c48085fd23a847cc22682",
+      "supabase/migrations/20260423095617_52791eb3-691a-4bb4-bc50-b089cbfbc6fb.sql": "7972c81b13e8eaf9272b675eb72e4d2c",
+      "supabase/migrations/20260423100322_bbca7de1-a3ff-4d75-88df-ef9ff13920bb.sql": "6011309b673b3bb209ffe73cbce85fc8",
+      "supabase/migrations/20260423100359_44ebcb90-1000-4065-bbcc-fcb388d99da3.sql": "b0199450e271e76f20472e38b64886e3",
+      "supabase/migrations/20260423142436_fbf0bc6f-7322-4ce8-95c2-d2f14b8c1064.sql": "12dbeced7e66970cf5d3b533e0b0b3ab",
+      "supabase/migrations/20260423145033_16248958-52f0-4abb-8b2d-869de3432fde.sql": "997fff1baccd9b01cb5a9f1dbef84211",
+      "supabase/migrations/20260424215505_f8415020-0ef4-4994-b1da-3cbbb3de5c53.sql": "9afba3dde0c3496c1c29358db303e78f",
+      "supabase/migrations/20260424222309_ab81f671-4cad-4a24-b860-2452a04fae3a.sql": "264cca94b7e6fe9c6760733cb48b5ff4",
+      "supabase/migrations/20260424231626_bec908bc-c3c0-461b-b14e-4233204d2588.sql": "533d5abcba5713d338e116031cad7cff",
+      "supabase/migrations/20260424232057_2266eecd-812d-477d-9aa3-a301b0120c63.sql": "d25f869da22731192d23d33eba82f97b",
+      "supabase/migrations/20260424232746_62eb9d43-1353-424f-91ab-60c230bf3818.sql": "f9ed0bd3af5f532b840ba275c4ba7fb3",
+      "supabase/migrations/20260424233745_5bdffb99-5f65-4ab2-8602-ba21f088c0b7.sql": "a145582dc99bdebc878aa4bbd009b9df",
+      "supabase/migrations/20260424233825_82698f33-3916-4e86-a8d6-dc555e782b17.sql": "e6c625d70282f427494de52d08f5c1c1",
+      "supabase/migrations/20260426074007_059bc380-545b-4b7b-828d-04db4ac47e62.sql": "fcb66e6ffaa3ce1f34765a8d9bffe823",
+      "supabase/migrations/20260426074501_1a4abfa8-d2cd-41c2-922e-27182bc82192.sql": "107ffc194c9f1fd47c4cc9243fa694f3",
+      "supabase/migrations/20260426074618_e9902030-10f1-4940-9af8-68b5c00252b7.sql": "9fd37423d74e18751f9aa417ef5c21d4",
+      "supabase/migrations/20260426115008_0167c59b-94ca-4a5a-b814-7dab64fdbe8b.sql": "147678e3951eb93603a5fb27321224b5",
+      "supabase/migrations/20260427065340_40433ae9-4387-45c9-b25e-b2bfd8cfae73.sql": "26921ea0a3eae4b88c3cb9836f973f15",
+      "supabase/migrations/20260427065412_03dddf67-e0f2-4794-8a78-8236f92c8281.sql": "9ff8f991d6f7b934868abaa64c5b47a9",
+      "supabase/migrations/20260427104500_c6b5ba13-cf01-4869-a010-29673abb5f29.sql": "45957b2ff98769ce97b4decb4e85f605",
+      "supabase/migrations/20260427104558_a5d335c5-2553-4b9a-be09-8e0fc92a8357.sql": "69b2bb7ecc76036c3e3b09784e98ab4f",
+      "supabase/migrations/20260427125451_ce424100-e662-42dc-a80b-1494baf19eca.sql": "71f0895fda582c72b8513a5215cd13f3",
+      "supabase/migrations/20260427134802_d720ca3e-a800-450d-ad8b-7e93a8b1f9f0.sql": "ab1648bb9e495f6dadc8746580446005",
+      "supabase/migrations/20260427134834_42292874-f71f-485c-8629-8bf3e5580881.sql": "fd8271f775afe31b01ccff6648cd46a6",
+      "supabase/migrations/20260427135253_f547de1a-fd8d-42d0-8cfe-8204b300ffb1.sql": "eac7042d576032f98ea8553ba1277af2",
+      "supabase/migrations/20260427135821_df0fd7af-79dd-4668-a141-d786aa478a2c.sql": "7fd39e79582163f7e1262d59cd5ea079",
+      "supabase/migrations/20260427135842_424de33e-bca8-4b81-9d98-e99513844414.sql": "77a389c640124245d03fcfe928d2de8b",
+      "supabase/migrations/20260427180956_7da72474-aaa0-4455-bb67-a4744a16d115.sql": "3708035902b806b147f9a48717c07fa2",
+      "supabase/migrations/20260428075130_e2b0444d-d3b0-4f5c-a224-8813137a2c6a.sql": "8bab0b54cfdc97c3a05516de2014e22c",
+      "supabase/migrations/20260428075221_c5357aeb-479c-4d3c-8d40-3262890452bc.sql": "54a81974202028d93df585eb7f85d335",
+      "supabase/migrations/20260428075513_70910f22-7af7-4e1e-aacc-565e47bde552.sql": "98b0d74a1455a19d7b396e6e9693c81a",
+      "supabase/migrations/20260428082646_feec122a-a356-4708-9aa7-b6b88ec743da.sql": "07ee51482de8472b0807f9cdfacac6fa",
+      "supabase/migrations/20260428083638_723bdedb-cdaf-4b87-bba6-363f502c69cc.sql": "9d3e0848cec47031c21634ca389de8bd",
+      "supabase/migrations/20260428084021_ac0193b0-fbbf-4a1c-a16b-a690d3102ba8.sql": "961b838c35480135c90a7d390ada0e0e",
+      "supabase/migrations/20260428105451_77383bfc-2139-4ad7-8ce2-7f930b22ac67.sql": "fde51d9c891e6af51f976b5b22ace2be",
+      "supabase/migrations/20260428105751_30d5c5fd-3811-4057-a5ef-c15bea0e5abe.sql": "9e528e3820898e7ac9a87b19f2bbedc0",
+      "supabase/migrations/20260429051935_3ba42416-c746-467a-bda7-517253f6e4da.sql": "b5ca86ba5dfebbd21fae5afad55c54d8",
+      "supabase/migrations/20260429053130_a8ac9ab3-0e22-482b-9fc3-d703764483bc.sql": "4a7fabdcc75c83c9c8bcb53c50c13c9d",
+      "supabase/migrations/20260429055230_b521979f-9ea2-4530-9b91-2ac3aa71ae68.sql": "3c5a37e702874efa950b2cb400c8fabc",
+      "supabase/migrations/20260429080909_c3b548cf-b0ad-4229-b04d-46f2f93265b3.sql": "cb5650e94e185d092b9d17a0c748d38e",
+      "supabase/migrations/20260429080945_a673f671-9342-436e-8ad1-97e163ff6ef0.sql": "3392acf3bda1eb1657ea1d3c886f5d48",
+      "supabase/migrations/20260429081445_8fc733a6-a979-4d9e-a685-3dedb2873cc2.sql": "ec86adacd8f723672cc10eace78c6a3c",
+      "supabase/migrations/20260430060915_8b25b6a8-b615-4a40-8bdd-c1f38bbcea1f.sql": "3519499437192428558f252aa3c20f5a",
+      "supabase/migrations/20260430060941_e93d2339-549d-47f3-b254-3c38e9458642.sql": "4e044d7ba52d1c2775ae8276bfbb63d5",
+      "supabase/migrations/20260430123527_42b935e8-c7f4-4241-a8f5-33f4e9cf2f56.sql": "722f8b74081dedb7e51f8e1f7c31225c",
+      "supabase/migrations/20260430133922_0de05651-461c-40c6-80aa-652a6d40b0c8.sql": "836161cc9ff6ca016648439c4f79bf70",
+      "supabase/migrations/20260430144033_ee3922a5-768d-4ce9-84b0-3a6c8058e8df.sql": "bdd9694c47171d0c5a64473df2712486",
+      "supabase/migrations/20260501062322_328eebc3-fd6e-4ff5-9d6c-5b1514feccf3.sql": "a0535e7290fc122b57b1ffcaf7056b8d",
+      "supabase/migrations/20260501065703_108448ce-ea7f-4f38-91f4-ebebc926fd00.sql": "ab7b19733b65d7dd66717007cdea5555",
+      "supabase/migrations/20260501134349_3626cfcb-e4ac-4e3d-88a8-d8d526de925d.sql": "c18da0ff14b49e1dac16f1edaeaac6c6",
+      "supabase/migrations/20260501140222_05f2dc3c-a058-43f6-8422-c4fcfef29079.sql": "2ba130bef4ac2d254f3106a5c903c37c",
+      "supabase/migrations/20260502181538_0d68717b-d732-418b-8ebf-8d97307d1f5b.sql": "cdca499d86a7f6219253e627ce2de5bf",
+      "supabase/migrations/20260502184008_afa9fe75-a048-4606-a9ee-cf448f7ee9ff.sql": "f9b0d67a776da3d89dfb30881c8eff60",
+      "supabase/migrations/20260505050634_1ab04075-9ea5-4d09-b917-c3d05f85e527.sql": "7527e31f853d30600e08dc09495c0530",
+      "supabase/migrations/20260505051035_b85e8c8a-fdc6-4d57-a741-f240949a461e.sql": "0ad98f745ff17e3928ea8c92d11620d7",
+      "supabase/migrations/20260505051057_7aea1e17-d7e4-401e-bb86-47367b1dfe95.sql": "b4d2c3dd3b1fbaf9e4ca26370ff2a09a",
+      "supabase/migrations/20260505060254_9691928c-deac-4a47-b80a-93f7e4669620.sql": "6e2bd1594bd83b3a3a0b21a021014d39",
+      "supabase/migrations/20260505152417_2826f8fa-bd37-4850-bff4-f703a941e50c.sql": "ff46899eefb12c894c9b48caa085cd07",
+      "supabase/migrations/20260505175532_5ba0f7a3-8bf0-41b4-8c83-c18af8094e2e.sql": "d0f8639448c8fba6e7d4dc604f681a3e",
+      "supabase/migrations/20260506040441_d27bb27b-ad86-4093-a114-3d5a3305f347.sql": "1d9cc4214dd42b7e3b173900e4223dc7",
+      "supabase/migrations/20260506040637_d7d4364d-ded7-406b-a0cf-e9d3c30f3eb5.sql": "b00570b7fa0b754d1e2f081b99ef4886",
+      "supabase/migrations/20260506041904_79546daf-4d3b-42af-8d31-cb995ae7c839.sql": "1cf5f93c8b4e2c4d19ad0af064055952",
+      "supabase/migrations/20260506042127_0c62fc0e-ed3e-433a-a694-662debb9a87e.sql": "c8a4995a1ba5a51d78aebd36750f43ac",
+      "supabase/migrations/20260506052323_b4696597-025a-4930-b413-b97d17969c0d.sql": "eb31140fefd9a45df303e8da681b741c",
+      "supabase/migrations/20260507081922_7754c6b5-c3a7-4162-b44c-44027bd57598.sql": "208efbcaecaa9af6a6e7d05b0410a795",
+      "supabase/migrations/20260507114100_4df6a2cf-3dc7-4183-b5c7-7fc7a6157a98.sql": "e62132c16e00197e52dca684b1a6773b",
+      "supabase/migrations/20260507114129_3956286a-252c-4b5d-b5d6-86c963ec4349.sql": "0a86d41a65d23e602ae8873794b664c3",
+      "supabase/migrations/20260507114936_2f569ae0-55d9-4bef-ad08-f32c4f63ac55.sql": "57aba5e2bfddf6f3423f2aba661c76c5",
+      "supabase/migrations/20260507115144_cb4972a1-7c0c-4406-93cd-bf2c5890a65f.sql": "f2020df331f0fc674f985dfb9341ed17",
+      "supabase/migrations/20260509160130_4a5aea48-6dde-4787-9f0d-8dc17b6b355f.sql": "efc54a0af942cb2827e6d4c400d63876",
+      "supabase/migrations/20260512103539_158c5aea-2e7a-4cbd-bd1d-ce684f7f7e94.sql": "337cadb4fbc120b300a699be8bdd97eb",
+      "supabase/migrations/20260512104151_db5430e5-2a37-463b-8a30-5abd4f5ae424.sql": "caad0751f24cbd98d2cfa1a357b45d05",
+      "supabase/migrations/20260512113011_08b447d5-3491-4a16-b33b-ae08a339b052.sql": "ce30f30ab476f377577284f12ac8c133",
+      "supabase/migrations/20260512113040_e0dcd352-3f2a-42ba-919a-6109c535cbf3.sql": "8bb5fd2c6d001e387b4fa6bd8ae10a5c",
+      "supabase/migrations/20260512114521_5c2cda3b-10b8-4699-b3c5-06c978e56d02.sql": "139143e9d33d6f53451ac3b6f0cdb8b5",
+      "supabase/migrations/20260512114956_bf52fbec-7f53-44b3-8fae-6b10f6a181cc.sql": "de63bb9aa9167b8390e40fb3be423ca2",
+      "supabase/migrations/20260512115700_17df1d1a-5f17-4340-9b61-9a24babf0e63.sql": "b57e535ed7787ad667bc1460adaa753d",
+      "supabase/migrations/20260512235334_2e8f9579-1163-4fd6-885a-c78c88d17373.sql": "3c7fd50487001a0b398a65dde83a0352",
+      "supabase/migrations/20260513000416_f0059b35-d95d-4193-83bc-c911d77a9fb4.sql": "7ccbd0035b131eedddda01fb72d77c58",
+      "supabase/migrations/20260513005434_ecec916a-404e-429e-817a-59cb1166b329.sql": "5383976452635982a0faad17d2f6109a",
+      "supabase/migrations/20260513115133_229e6408-01e0-4fcc-8517-5fe55536ebe0.sql": "329da06ffdcaae4514565ee8196c7e22",
+      "supabase/migrations/20260513120400_ae1b7e15-feee-4a57-b054-50441ea1e68a.sql": "1f81ed577033f8d4fa98c18cd0fef1af",
+      "supabase/migrations/20260513120653_14de4c7b-22d3-4908-bb95-e4cc7e0a98c5.sql": "d05aa826856e8cbdb3ac4169cfefc5f8",
+      "supabase/migrations/20260513121215_79915f8b-1b23-41ec-986a-ebaef4bd2bc1.sql": "8bbf60ac410301767afb9b20090a7038",
+      "supabase/migrations/20260513123806_3beca7d2-043e-4094-8d97-34f2f6f82f7c.sql": "a42d37a10eeb721512eb9ad2b833c498",
+      "supabase/migrations/20260513144613_92049517-ae0b-49b8-89cf-9c6e8a85c6f1.sql": "ac77f7bec7f5fc2775b3b54293a34cf3",
+      "supabase/migrations/20260514050334_236fadf5-e744-4776-b2ed-199ad9d432ae.sql": "6b2e679f5aae8140de518c118ad20b5d",
+      "supabase/migrations/20260514051307_c2f1af2d-e6cd-42a7-a492-32c942121a44.sql": "2aa92b6c75dc28bc10013db396e16d59",
+      "supabase/migrations/20260514052435_e9ac6bba-61cd-4d1b-a52c-f04a4e02db83.sql": "d4cee091383a9999d820cac38859d252",
+      "supabase/migrations/20260514063229_c0f8263f-3d7b-4c11-ade6-7671bdde3f92.sql": "19052b318072712347f7a9bac5dcd1c8",
+      "supabase/migrations/20260514064149_a5c9e661-ef01-4c5e-afc7-f2dad355a463.sql": "0a1fd915076adc132123aefdad5c6f50",
+      "supabase/migrations/20260514070019_a8a73325-5c55-4d83-b4f1-6c3e507a1303.sql": "5157674e36db1ab546001165a6268ce3",
+      "supabase/migrations/20260514091944_ec4902f7-bac8-402a-a70e-2809bfb8c96b.sql": "f5503a032a373dadea1331c8518bfc57",
+      "supabase/migrations/20260514112818_e5f268b7-af30-4be5-8691-35c6a1527fa8.sql": "8b4b197be938070bb39fd71c11593e56",
+      "supabase/migrations/20260514114508_26e671e1-c11a-4cd1-bc27-4b28db0dcc3c.sql": "6a531dd06382f6ecac5e889a81a72c5c",
+      "supabase/migrations/20260514115434_3f456e4f-8b0f-41d9-9e85-102b28581b52.sql": "7d24f33d8de05851a491918606cd783e",
+      "supabase/migrations/20260514150155_c1f33ffc-4d26-47b1-b2d4-552e4eac08cf.sql": "a83d026e5d79e4403a6a3f725a12826a",
+      "supabase/migrations/20260514151815_d746cacf-348c-4e50-82ef-a2e5a801c174.sql": "56c64d8e4db79fadab6837b6e9238f12",
+      "supabase/migrations/20260515151008_2d25645b-d735-4b08-8673-96784c0970f0.sql": "05330e0ebb31bbafd79a158200c4a4bf",
+      "supabase/migrations/20260515152013_df017fae-8811-42c6-a9fd-7eda1c33020a.sql": "4479058a57477994363ea1a326b8dbdd",
+      "supabase/migrations/20260515152549_3cee8419-1b2f-4878-a08a-7add2976d93b.sql": "7985ba29f405c945e380c42d29b8483f",
+      "supabase/migrations/20260515152642_6bf597bf-b30f-415f-ba6e-acdde33c3ecc.sql": "6e4181d1209f98f1fc29d4307c21e075",
+      "supabase/migrations/20260515152734_820860f2-bf36-4a27-8976-4b750eb82c82.sql": "2b74f87a512d9993ae90c92a8c83a4f9",
+      "supabase/migrations/20260515153532_02a728e9-3b92-4d77-b6ac-b4652ca8f019.sql": "8835cb74f36be49c46d18392de8d3dcb",
+      "supabase/migrations/20260515154016_55b84c5f-2654-454c-9a30-9ea511491106.sql": "615a2a96ddacf855da5e6ea52a9e4e39",
+      "supabase/migrations/20260515155151_6b94e499-f456-430d-a204-c0f0a272b7e5.sql": "bd9e2a6ac3cd62b590b433810da4911c",
+      "supabase/migrations/20260515155229_79cdd077-1b60-4d15-b086-bbb1d5fa73fa.sql": "a74624b0d7548059880b30e4f077aebb",
+      "supabase/migrations/20260515155424_15d4775e-a28c-4cb2-b939-5074e50a7a0c.sql": "cd8d8833745047720c046c5e107366d2",
+      "supabase/migrations/20260515160018_1effbf74-c67b-4ed7-b9ec-9ee099ac6c46.sql": "81015e1e81395d8535cadd84be66cd63",
+      "supabase/migrations/20260515160404_1fa8f6b1-e722-490e-af5d-c433e7915989.sql": "cf3fe42e77d02265a7bad1d34123e559",
+      "supabase/migrations/20260515161113_a6e3a0dc-cba4-4f7e-bfa6-8081a92fdb51.sql": "e6f82247244d3be1a1f8994ce47201cd",
+      "supabase/migrations/20260515170040_d74eec7b-3c3c-4bcf-a95a-f99b57011542.sql": "6bd0f75dc488a6f36fb115da5f730e07",
+      "supabase/migrations/20260516141952_b46b51c4-4dbc-44bb-95ca-98cadea9d9e6.sql": "4fbe72bb72e58ddfc209382b251a83de",
+      "supabase/migrations/20260516142345_e74f0367-62f4-4248-8c20-92d0a8aed6e5.sql": "9cb3c07ad81b7aebce5ddea4b20dbba6",
+      "supabase/migrations/20260516142709_18be2908-a240-4748-a152-a9ea893b6272.sql": "89234750602aaf8360701d32591b429e",
+      "supabase/migrations/20260519150449_a3294982-3944-4309-9b60-bc4cea09e5cf.sql": "559a0415aed086818fef37db9421637c",
+      "supabase/migrations/20260519150900_d65f3cb2-d9a8-41a0-850a-d267b8896bb5.sql": "72482c0f26fbddd201e776668633f6d1",
+      "supabase/migrations/20260519154609_a7a716f5-a571-4343-86dd-c94baf3d8c0e.sql": "d6d698e2c9fd3afa5e61b6cad6c92238",
+      "supabase/migrations/20260520163112_cc566b2b-36ab-4f99-ba30-f37d37778a28.sql": "e6ff6922818cf8130968caccf164d3da",
+      "supabase/migrations/20260520180518_16c46b53-9a99-40f4-be9b-144b95e33d79.sql": "8bbe63f2711481a5834d399ffc28af2d",
+      "supabase/migrations/20260521191048_537ea60b-fcb3-4a00-a22b-a08c0cf5be83.sql": "d55081ab2d80b06ef447bb027a575fd7",
+      "supabase/migrations/20260521191725_7f72b04f-9b86-4738-8b9c-0ac12b7315e1.sql": "c4810b3e81af3223746b9ae5ff28c0a0",
+      "supabase/migrations/20260521192217_bc78e936-a940-4c34-ab6f-db5cc111238d.sql": "02d1c66c51834b81a3fa62c14398bf73",
+      "supabase/migrations/20260521194901_2a70b078-4328-4f0e-b43a-d960c818fe00.sql": "2f0810399e1f626126e9b207d6c61423",
+      "supabase/migrations/20260521225637_ee1e32d4-0fcc-4f04-8edd-adc0ed0e47e3.sql": "3a6f2b4a81d53203327b75562020e80c",
+      "supabase/migrations/20260521225925_6842dbaa-5865-41bc-ab18-880e8f948c01.sql": "974265d73fda14202920e45a83f65219",
+      "supabase/migrations/20260522122002_cc503c39-42ea-4961-8817-843662aebc23.sql": "b6d100cd4c4c51eeb310dd10cce21cba",
+      "supabase/migrations/20260522155526_568ff687-f87e-43dd-9a34-270f7b49441b.sql": "07f92ab1de24e67737856fd6c4900851",
+      "supabase/migrations/20260523083356_769f129f-bb63-48db-9a3c-4103f35e6278.sql": "9077364023c9d1f2c0558cfe816e5e43",
+      "supabase/migrations/20260523104513_ac032a17-7979-432b-aa61-0a77368bed78.sql": "9c33dea6100fd8582688075840cc2cb5",
+      "supabase/migrations/20260523115625_72511967-6a84-4f50-96ee-a538c223f202.sql": "848b1ddadae0f66f613cc2a931052c88",
+      "supabase/migrations/20260525072554_715abe52-1d05-4d49-8bbe-7c67c4f36540.sql": "c614ae7f9fb34121eff61c07bc74b887",
+      "supabase/migrations/20260525075334_f7bef719-6870-4541-ad38-8eefe7fd10f2.sql": "7ea95c42cda02bb380000221a528652c",
+      "supabase/migrations/20260525075653_6e0e10b3-518f-449b-8fed-7763dbf3aa88.sql": "5eddf1337ff5023233f138d4b728ae54",
+      "supabase/migrations/20260525081639_fc003092-a9a9-453b-ace0-5c4288f63ec4.sql": "23d7e0c2ba66a216446aa79bb3b004b1",
+      "supabase/migrations/20260525091443_a5f85a69-bc80-449f-858c-51855f83ab32.sql": "229ccc7a576de05a362c336d069cdf67",
+      "supabase/migrations/20260525091758_a51cd3f0-a260-47bc-9e82-0ae10834f228.sql": "29223543f20064e823a209e339f04abb",
+      "supabase/migrations/20260525095421_b6462cf6-fc64-450e-ac69-e093fa2f63ff.sql": "e46f015d19385867230284458d580cd0",
+      "supabase/migrations/20260529173117_c77a9aa1-8269-4a3f-84bc-f715d72f1e61.sql": "73cce5f398cbdf6d03de9dfcc4d88ca5",
+      "supabase/migrations/20260530165633_207bd26e-5f00-4681-8a54-29697380b28e.sql": "bd22223aad5b977486e4a37e82c8a469",
+      "supabase/migrations/20260531204338_f2f136b5-5f3d-4471-b87f-8d70f3fd5ce9.sql": "94aa967e0597418713d30d528b187c43",
+      "supabase/migrations/20260531212213_7ba308af-bcda-46a6-852a-bace365e5111.sql": "5d8201fd146552dba2f63e98cab62ec4",
+      "supabase/migrations/20260601000015_112b23d0-9511-4ef9-9cea-3d3d7cd5aef0.sql": "30fbfc9b8e88a958edd7c0de03afa92d",
+      "supabase/migrations/20260601002020_c9ff5db8-10b6-47d5-9ee0-8896291e063e.sql": "1289631db5430c5b35d899a35bbf0836",
+      "supabase/migrations/20260601011223_b7e20fda-0a33-4623-a5fb-40965bd9ad88.sql": "373ece58b0a06dc4700aae19a5e0885c",
+      "supabase/migrations/20260601011819_e4210d54-e13e-45a4-98f1-a08212fc8d71.sql": "b374d689a0a7c347468c165cb08c9c45",
+      "supabase/migrations/20260601012600_ee5afa8b-00ae-44df-b0ef-ceef83d7c1c8.sql": "ab39b8a1f0f0e422dc421d87b746ae7f",
+      "supabase/migrations/20260601072737_debed5c7-51ef-455a-bea1-b2bd0809b62a.sql": "83432e799f14fc7439225d6ebd3c736b",
+      "supabase/migrations/20260602085417_a9b74d76-c126-4701-8517-c7c0e029e5c7.sql": "d72b90c7b531d4f17c3fc12b350f329b",
+      "supabase/migrations/20260602090837_01b507b8-a3d5-49b9-80da-d12e4cfc3693.sql": "2c74541c6af4dcdd4348849871694957",
+      "supabase/migrations/20260602092634_62a7ef26-3cc7-4d1b-8617-75cadead5e19.sql": "c30b5b5fdfd55e1bef3dc5f8e3872d95",
+      "supabase/migrations/20260602095323_57bdc0be-33b4-4520-b553-682a36ff3ec1.sql": "7da2aeeb0f1be6f1530f3ed549a85b5b",
+      "supabase/migrations/20260602095941_ca866688-858d-4dff-ba27-e62449173707.sql": "28c0a159bd236b988f7fc8d2d683d810",
+      "supabase/migrations/20260602103501_1f4f0cfc-85a4-4a4a-be34-0507e94d83a2.sql": "be43bf19c0dc1f497f3aff8d6e6f96a0",
+      "supabase/migrations/20260604141141_2b6b866c-28a3-4b8f-a265-13b277147ce4.sql": "f2badfc0c9556a7b399f4c5fca49e701",
+      "supabase/migrations/20260611090653_1846f2a3-cf02-483b-9a4f-8da238b56d44.sql": "c54e50c063cddcb250df42538ad45276",
+      "supabase/migrations/20260612034435_efafb22a-6626-4353-bacd-d4e10210ac13.sql": "b8be5bf962121cacd5301088cd5f2e6e",
+      "supabase/migrations/20260612052056_8b5e0080-9b28-4c04-be28-66022327b124.sql": "3efc920c28de9e2185102c284526bf18",
+      "supabase/migrations/20260612052723_b53ac2c5-d101-4009-8042-7dc54ada68d2.sql": "a5d5e6fe27f3110fac578d9b5e3deaf7",
+      "supabase/migrations/20260612065733_6c50bdc6-ed59-412e-8420-9c3bb33aff1d.sql": "e033977171159d31e2607727f72cb3a3",
+      "supabase/migrations/20260612104452_f68db8d4-623e-4514-942a-d5b2c97a1e8f.sql": "f5e81ec9cd0d79663f5fbc2591510243",
+      "supabase/migrations/20260612104537_e50edea2-89c9-463f-b697-40c36fc1f63b.sql": "26404d12e1a5f9ba539d4a7510f20b8d",
+      "supabase/migrations/20260612141323_56cff076-d55b-4fce-863b-8d3fbecce345.sql": "26d04a6e707762189bd374e0db3ce78e",
+      "supabase/migrations/20260612141937_18d92d19-d7ba-448d-9b92-804998cc4595.sql": "691de44b6078cf5290396756f83ead62",
+      "supabase/migrations/20260612143229_e0bf079a-6ead-4066-afc6-69361a0aef64.sql": "9b5a015783dfab0d57ae70ae9cfcdeec",
+      "supabase/migrations/20260612144153_e157b0b6-e04a-42ae-940a-bbfb720e2069.sql": "0340bc96daee1e1fc044125d6bd1afd2",
+      "supabase/migrations/20260613095821_515a9e02-aa67-45da-b5f7-85de63b1177d.sql": "6a12cd9761e799b17bad802287bfb468",
+      "supabase/migrations/20260613102313_4eefd4a7-144f-4c3f-9c1b-26bac3d9571a.sql": "9c481a9ab11891d837ed6a4bacdeb0b2",
+      "supabase/migrations/20260613124418_33bf6afe-8ede-4b6b-9b3d-484b80a1c2cc.sql": "a66a8b13c042034b943c770925c0486a",
+      "supabase/migrations/20260613160911_4607966f-59d4-4c6b-bfcc-abfea62f3d9e.sql": "39d18d58b78746cb68bbc6f9633e5dfd",
+      "supabase/migrations/20260613233531_411478f9-1525-4e37-9015-8db1efb1bf4e.sql": "f77f762ef7d7984c31b2bff9b63d43dd",
+      "supabase/migrations/20260614125555_3777a8de-793a-4a4d-b008-c9de40535837.sql": "4d5465a86594f4d93f7117f90115cf13",
+      "supabase/migrations/20260614132229_05449de6-ee22-499f-a470-5f0ef0db0536.sql": "a74aa7277e3a77cf3ac246a7bcf21c88",
+      "supabase/migrations/20260614220411_6d35a56d-5307-44fc-9587-d08f101f181a.sql": "bb4c8447fe0364fcf89e86b62b9ccb5a",
+      "supabase/migrations/20260614220826_9fe5208b-98c2-455f-b2f7-d19c1344dc65.sql": "8bb386823d366a0b8854d02a2e385a69",
+      "supabase/migrations/20260614223201_6128b82e-c3f2-46f4-a7d4-f864fbce134f.sql": "35e651680993fb459f9acda433af13e3",
+      "supabase/migrations/20260614223445_2aa16646-f8c9-477a-a726-659387525e38.sql": "1998329f6c27e898cdb787397ab52162",
+      "supabase/migrations/20260614223917_a41b8fca-d121-4fc4-b5bc-79c9a548f815.sql": "91b86220b27ababbdb52aa46ae23a5e4",
+      "supabase/migrations/20260614235326_2a10d5f9-1eb9-41e5-9038-f0622a9d7d1a.sql": "cc33cb73fbea3a7fd8e047822d4ff5ed",
+      "supabase/migrations/20260615212253_3a7bf4ec-e7f8-48f8-834d-593b2fa9f70a.sql": "50c9912cfbacb6cfda2ff6c316c4724c",
+      "supabase/migrations/20260615235923_e61f599f-a6fa-45eb-9aa6-897b9eb33f85.sql": "1fb6e99c9daca83a3552eef81da37bca",
+      "supabase/migrations/20260616000410_9de1a68a-2273-4210-89a9-0b700bbf3a32.sql": "fdf5eddbdde43cd086609a992678826c",
+      "supabase/migrations/20260616003436_512d1dc1-ec2e-4b88-8b48-4ea507edcaef.sql": "8d0a16037eec6d2c2498eca4e20a72ca",
+      "supabase/migrations/20260616040516_031ac8a8-0a23-49f5-9225-58f07c1ee85b.sql": "5939e1f264f66f6d06369eac20c40a3f",
+      "supabase/migrations/20260616040619_bfd8ed53-4710-416b-8bc5-9fbd26744bee.sql": "cbd932cb2cfc146ccd280438c8432884",
+      "supabase/migrations/20260616042156_eda2714b-6690-4d07-b2e5-320f8dd12df9.sql": "24c2266c73bd1a1818bcc61a1aeaeaea",
+      "supabase/migrations/20260616054332_05f48adb-cfe3-44d6-9def-def58ea47869.sql": "69de4edcc0ddd65ea91c18a40ddd0d21",
+      "supabase/migrations/20260616185004_6623df56-fd93-4b41-828f-02479e16125a.sql": "ed6af8189724b5bd7f7762a2514c414b",
+      "supabase/migrations/20260616185146_749de978-68ce-4cbd-ae70-9119c2386506.sql": "02116b8a631f14815d488331053df6e2",
+      "supabase/migrations/20260616194935_cef315b3-6b94-4a6d-b967-2fb7b85eca70.sql": "bb41c2a317ad7b2c58dd2029cd0e3ac5",
+      "supabase/migrations/20260617113602_449dd7d0-bae1-43cc-b167-93ffd7077768.sql": "408a99881667d1c193e339119fbc5bbc",
+      "supabase/migrations/20260618132442_85b5a76f-cb40-4492-8772-78862052ec46.sql": "6e47e4b1cd1d8c93b7fb28ff2a01191b",
+      "supabase/migrations/20260618133026_3f447eda-83b4-4132-844f-3a2805a08fcd.sql": "91a51efbdd41742f9190ee202245407a",
+      "supabase/migrations/20260618141012_e232e3a1-a314-49c8-bc68-bd3e83c0ef7c.sql": "e059653f8c88e6ca50e02760c82f688a",
+      "supabase/migrations/20260618141349_559324bd-700c-40ff-98c0-5be4c5f554b8.sql": "74b0b3564a57ec73044768c628104060",
+      "supabase/migrations/20260618142800_ee6abe92-9135-4504-964a-5b435a25cc36.sql": "93e7b97ad29155c24890ef158f7b45ad",
+      "supabase/migrations/20260619200935_3cca365f-f45f-4b62-b6f0-d989df111926.sql": "64fccaa59b88077598d1d02a8eff7488",
+      "supabase/migrations/20260621001522_83ca5eaf-41bf-4960-819e-169899344f40.sql": "7d2f523ab02718aa32041c6c0c9f69d4",
+      "supabase/migrations/20260621011052_036feebb-e71e-494d-b914-febaca421b31.sql": "441b571998872842ff83a0fe43a9568f",
+      "supabase/migrations/20260624000359_77f1d8c3-d819-424d-97f6-4b5fd7d18d92.sql": "cea9724b45d014c5d56d9af9aad166ca",
+      "supabase/migrations/20260624000956_9dcf47b0-dc79-4af5-b5c4-3ba91396781d.sql": "deecedd5b98965b3a0e448657806909a",
+      "supabase/migrations/20260624001222_1f8e7b92-772f-4c05-890c-9c36dcde3430.sql": "1af062b7d7199207c2997b9dac9a1544",
+      "supabase/migrations/20260624001731_b787ca0b-dc32-4f25-b485-663ba4bc647e.sql": "ecd4056476248525d5ac5319b7b80620",
+      "supabase/migrations/20260624004714_6c63d4b3-421a-474e-988a-fd43b2e70c10.sql": "c06c8efe62cca3fc35a20fd41072d186",
+      "supabase/migrations/20260624004806_15140c82-14ff-4ac3-9931-2ee77b382553.sql": "75fb3370a4eb3b31b3b6b6259d89ec29",
+      "supabase/migrations/20260624020223_ebfed969-a473-4a25-8036-c8f4563f10c8.sql": "11823882e4093d632b4af7cf2b07147a",
+      "supabase/migrations/20260624020245_fdf984fc-66cd-4537-9f15-a456809934ef.sql": "d82f17b5735a359cce681be92560e80b",
+      "supabase/migrations/20260625114725_61a93d02-4901-4feb-8fbc-d9a453c3fd6c.sql": "70fa6e4101ac5a4b2bb91409d5067799",
+      "supabase/migrations/20260626210539_a82ae95e-351a-4faa-817b-bddc85dd732b.sql": "ad9c2d877319a7eb46451c243c817b8a",
+      "supabase/migrations/20260626221152_4fbb3d73-1e8a-4859-ba44-c6f59d338021.sql": "0d889cdba21dc97add72f77d31e1d12e",
+      "supabase/migrations/20260626222003_84b3fdd6-275d-4da3-aebb-80d22e960c8f.sql": "7720870b44d414c594508b20848f7562",
+      "supabase/migrations/20260626223007_59194005-6c17-4568-b59b-820a375d98d7.sql": "94db45e89c3d9321fa654cceeedf48ab",
+      "supabase/migrations/20260626223520_cca754c2-39f2-4edc-93d6-e4bbe14ab86b.sql": "e3d2c9f3e2f5213dc7bb7cf6b9cf62fa",
+      "supabase/migrations/20260627182031_23c00893-2a32-40b9-a78e-12d2f82a2fb5.sql": "f5298e4702e8004aa152c3c9ab6dea1b",
+      "supabase/migrations/20260702033558_e3c6881f-7d41-4f89-9266-f0d403ea7fbd.sql": "9d282705111218671549ffb444b8684f",
+      "supabase/migrations/20260702033640_22677190-d5b2-4b9f-b381-d860c00e9e38.sql": "49616650044de6d452125a300f03b336",
+      "supabase/migrations/20260702042956_9cc7da14-c841-413e-a5f4-ab2dc9c67d53.sql": "d2765a9c2e07272e9c22fd5a0d20138e",
+      "supabase/migrations/20260702052123_017eb635-8072-4b47-84df-b94312781414.sql": "9688b238260121db58f75e25189cb9d0",
+      "supabase/migrations/20260702173855_b5c520b4-c81b-46c8-9e45-ca7bfcd701af.sql": "65f5b5902b804cb69778f4e96ff285c0",
+      "supabase/migrations/20260702174740_3514a52e-1ba1-4b3d-bcf0-38cbdec8f0de.sql": "522af7fccc9bf3d44980f930b03a706f",
+      "supabase/migrations/20260702175038_da01bbb3-ba51-4be3-a30d-1d643dc53c4e.sql": "c886a0ac286bcb3009b35b9e92957509",
+      "supabase/migrations/20260702175525_e2b71a2f-1732-49ca-969d-3d95f94140cc.sql": "16bc6ce67a09ac27ee3742171cac175e",
+      "supabase/migrations/20260702192515_fcaa1d8d-6a50-4539-8405-081cf19ecc7d.sql": "0677edad107493657431741d944e3f0b",
+      "supabase/migrations/20260704075420_274782b0-6c7d-4157-b223-f1076f257828.sql": "8cd16bc5eb42df868f490622c0b9fd21",
+      "supabase/migrations/20260704080006_ac455ac8-2555-4376-a88b-9cf461c00fe7.sql": "c8ba8dce2fa7dd7637441ca5236b0f6e",
+      "supabase/migrations/20260704080922_f09de47b-5422-44b9-811d-38c7c5fde483.sql": "349f79316b5fccebd7ec2e32cd5d32ad",
+      "supabase/migrations/20260704082251_bcec78ed-25a7-44b7-814a-1eb755cc78be.sql": "c677078fb59e4d900c15e11573c8f0a9",
+      "supabase/migrations/20260706032917_f9834a98-f2dd-4bc9-a7fb-7502c37e72f9.sql": "e8a46c25a3856ce0af816152e5eb82b8",
+      "supabase/migrations/20260706034122_a6b5bc0c-0bb3-40ff-926e-27c23f6dba80.sql": "b0a9f033a32e09369329a4770664fd19",
+      "supabase/migrations/20260706040645_e03de439-874c-456e-b2b4-cbef76a6c505.sql": "94018e21c904cded0aa836b38c1a4416",
+      "supabase/migrations/20260706091514_d98fa248-0d3a-490c-93b5-dc59fd7919e5.sql": "1368bb811c7ef0c82c19501e388b5b65",
+      "supabase/migrations/20260706091816_58ec8aaf-cd89-4918-93cc-76f419be7d11.sql": "60b1e9af38c6c4580e9199933ede7d6f",
+      "supabase/migrations/20260708002000_77d272ff-86d6-4151-915f-969aee0a88ec.sql": "646538f51158ba416c04a2d890078ba2",
+      "supabase/migrations/20260718063010_0f0995c7-19a1-47f1-9bb4-883c8ed80009.sql": "6f831e88e71d9b78e3742e15928f0c42",
+      "supabase/migrations/20260718063447_a5f8d134-40fb-4b0b-9e88-2923f9265d46.sql": "e147a1feecf9beb7117f75397bae38bd",
+      "supabase/migrations/20260718064202_f5aaeaa7-8544-4093-9a4a-593ec28df4e6.sql": "efff8cb53a066c9f2c7e6f37e7fd44f9",
+      "supabase/migrations/20260718070721_285a9084-4703-4756-af3e-8debf140a1e3.sql": "82395db002b62a909f84ba3bfb4c8fa3",
+      "supabase/migrations/20260718071220_e9f02d7d-f863-4cbf-82dd-221a1427d51c.sql": "5180d180c894e4b4f7de5941ed5355ab",
+      "supabase/migrations/20260718224650_292c0f38-843b-4bc6-9230-d92acca65ab6.sql": "cecda45bb88ff543754d596e7aa76660",
+      "supabase/migrations/20260724061808_88f07130-e8bb-4940-aeca-19a4986c058a.sql": "7f38e8180f4d1d3b4d0d197b54b09e2d",
+      "supabase/migrations/20260724062616_c4e75eeb-384b-4587-b748-32bcd1d961f6.sql": "2a8d2f188f6572ed2120a0caf6ca3103",
+      "supabase/migrations/20260725084852_8abfa9eb-971f-4842-a79e-6a5f522e8a0e.sql": "1afc37ee40894d633500001d51f2d6c7",
+      "supabase/migrations/20260726190024_9ae855e0-4445-4b06-bcc1-a17fce62fc33.sql": "ed6ac5118427fadbb9c2f7f0ba0f9d3b",
+      "supabase/migrations/20260726190147_8871114c-bb70-431c-904b-dd562f8fe8b8.sql": "ea1bf61906e65ada9963960702deb85e",
+      "supabase/migrations/20260726190709_51eecbfd-9e03-416f-b52b-dc80f550107d.sql": "c7bd6824b04113640be522d630e59acb",
+      "supabase/migrations/20260726191059_ecfb28af-f5df-4fd8-88be-81965a1e77e7.sql": "a64dd715b4ea430fda5c8851d44b7ebb",
+      "supabase/migrations/20260726191516_c3050397-cf38-4d0f-b011-03318f8f218a.sql": "5ca71333d9ff4e22f268b75a69e6988c",
+      "supabase/migrations/20260804061925_77246396-ff0d-41a5-a6b4-78c754db0289.sql": "27c2d8a8f0cbb50414fcd0dfffb5e5ee",
+      "supabase/migrations/20260804062649_e6db7828-6800-4504-a549-2ec896302742.sql": "8254ad96669a5ff98100a7052b7f5f70",
+      "supabase/migrations/20260815162154_941b2d85-356b-4ad4-901b-bb8b8c99f7a7.sql": "47eef4b01e4824946bb537ba70e7ce4d",
+      "supabase/migrations/20260815170421_fd9b8ab1-eb12-42b3-b658-07a119d98d9f.sql": "e19fbdd9e004a183510e34025adf9079",
+      "supabase/migrations/20260815171047_da2a15a9-eb07-4b63-b040-2fbd2449dce1.sql": "b4cb47bbb704ba6da992e873da1764be",
+      "supabase/migrations/20260815173321_e6417c29-611a-4e5a-9bc6-133ae6d9ad24.sql": "6bac48190010faefa3eee3fb88798b14",
+      "supabase/migrations/20260816154936_4d1298e8-d9a5-490f-ae51-ff8bfbe06ba3.sql": "6fbdbec6dff88981e637725b05177a6d",
+      "supabase/migrations/20260817163959_9f90afcc-739b-4441-b62a-8d8b1d0a5a36.sql": "ebf52aa9223032db5955c5f6b8c5278b",
+      "supabase/migrations/20260817164059_f953c02a-7c0d-4165-a7ac-31572ac3a687.sql": "f9f303b33feb6d614f71aff7479e4aec",
+      "tailwind.config.ts": "7bf708e9689c27003c41e3a999d8e0f8",
+      "tsconfig.app.json": "9036c95ea413f9a07f9aa5c7650861a6",
+      "tsconfig.json": "bb72695c901d34a52a46196ba258371d",
+      "tsconfig.node.json": "1417fb05378a1d1102f085e60b20db0e",
+      "vite.config.ts": "4c7573e9c8d66d7abebb599fd8123f8f",
+      "vitest.config.ts": "9285ab80c07d5cd1a71aa20c1687352a"
+    },
+    "pipeline_version": 8
+  },
+  "tokens": {
+    "color": [
+      {
+        "name": "--background",
+        "raw": "210 40% 98%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--foreground",
+        "raw": "222 35% 12%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--bg-primary",
+        "raw": "210 40% 98%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--bg-secondary",
+        "raw": "210 30% 94%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--card-bg",
+        "raw": "0 0% 100%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--border-color",
+        "raw": "220 16% 88%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--primary",
+        "raw": "172 66% 34%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--primary-foreground",
+        "raw": "0 0% 100%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--secondary",
+        "raw": "210 32% 92%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--secondary-foreground",
+        "raw": "222 35% 16%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--accent",
+        "raw": "190 42% 90%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--destructive",
+        "raw": "0 72% 46%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--destructive-foreground",
+        "raw": "0 0% 100%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--gain",
+        "raw": "142 65% 34%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--gain-foreground",
+        "raw": "142 65% 18%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--loss",
+        "raw": "0 72% 46%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--loss-foreground",
+        "raw": "0 72% 24%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--warning",
+        "raw": "38 92% 42%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--chart-bg",
+        "raw": "210 35% 97%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--panel-header",
+        "raw": "210 28% 92%",
+        "source": "src/index.css"
+      }
+    ],
+    "spacing": [
+      {
+        "name": "--app-safe-area-inset-top",
+        "raw": "env(safe-area-inset-top, 0px)",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--app-safe-area-inset-right",
+        "raw": "env(safe-area-inset-right, 0px)",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--app-safe-area-inset-bottom",
+        "raw": "env(safe-area-inset-bottom, 0px)",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--app-safe-area-inset-left",
+        "raw": "env(safe-area-inset-left, 0px)",
+        "source": "src/index.css"
+      }
+    ],
+    "typography": [
+      {
+        "name": "--text-primary",
+        "raw": "222 35% 12%",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--text-secondary",
+        "raw": "222 16% 38%",
+        "source": "src/index.css"
+      }
+    ],
+    "radius": [
+      {
+        "name": "--radius",
+        "raw": "0.5rem",
+        "source": "src/index.css"
+      }
+    ],
+    "other": [
+      {
+        "name": "--ease-material",
+        "raw": "cubic-bezier(0.4, 0.0, 0.2, 1)",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--ease-material-decel",
+        "raw": "cubic-bezier(0.0, 0.0, 0.2, 1)",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--ease-material-accel",
+        "raw": "cubic-bezier(0.4, 0.0, 1, 1)",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--ease-out-soft",
+        "raw": "cubic-bezier(0.22, 0.61, 0.36, 1)",
+        "source": "src/index.css"
+      },
+      {
+        "name": "--ease-out-snap",
+        "raw": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "source": "src/index.css"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "AISignals",
+      "file": "src/components/AISignals",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "AchievementIcon",
+      "file": "src/components/AchievementIcon",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "AdModeSettings",
+      "file": "src/components/AdModeSettings",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "AiTierBadge",
+      "file": "src/components/AiTierBadge",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "tier",
+          "type": "enum",
+          "values": [
+            "free",
+            "standard",
+            "advanced"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": [
+            "sm",
+            "md"
+          ],
+          "default": "sm"
+        },
+        {
+          "name": "showFreeHint",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "className",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "AlgoBotBubble",
+      "file": "src/components/AlgoBot/AlgoBotBubble",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "AlgoBotFace",
+      "file": "src/components/AlgoBot/AlgoBotFace",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "AlgoBotPanel",
+      "file": "src/components/AlgoBot/AlgoBotPanel",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "ForensicStatus",
+      "file": "src/components/AlgoBot/ForensicStatus",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "ForensicSymbolPicker",
+      "file": "src/components/AlgoBot/ForensicSymbolPicker",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "QuickActions",
+      "file": "src/components/AlgoBot/QuickActions",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "PortfolioHealthCard",
+      "file": "src/components/AlgoBot/cards/PortfolioHealthCard",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "RedFlagCard",
+      "file": "src/components/AlgoBot/cards/RedFlagCard",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "AnalysisSkeleton",
+      "file": "src/components/AnalysisSkeleton",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": [
+            "compact",
+            "insight"
+          ],
+          "default": "compact"
+        }
+      ]
+    },
+    {
+      "name": "AnchoredVwapSheet",
+      "file": "src/components/AnchoredVwapSheet",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "candles",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "anchors",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "settings",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onAdd",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onRemove",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onClearAll",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onSettingsChange",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "region",
+          "type": "enum",
+          "values": [
+            "IN",
+            "US",
+            "CRYPTO"
+          ],
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "AnimatedNumber",
+      "file": "src/components/AnimatedNumber",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "format",
+          "type": "function"
+        },
+        {
+          "name": "duration",
+          "type": "number",
+          "default": "400"
+        },
+        {
+          "name": "className",
+          "type": "string"
+        },
+        {
+          "name": "cacheKey",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "AppSkeleton",
+      "file": "src/components/AppSkeleton",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "AuthGatePrompt",
+      "file": "src/components/AuthGatePrompt",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "AvatarPicker",
+      "file": "src/components/AvatarPicker",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "BackButtonExitGuard",
+      "file": "src/components/BackButtonExitGuard",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "BottomToolDock",
+      "file": "src/components/BottomToolDock",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "drawingMode",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "setDrawingMode",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "drawings",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onClearAll",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onUndo",
+          "type": "function"
+        },
+        {
+          "name": "onRedo",
+          "type": "function"
+        },
+        {
+          "name": "canUndo",
+          "type": "boolean"
+        },
+        {
+          "name": "canRedo",
+          "type": "boolean"
+        },
+        {
+          "name": "indicatorsCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "onOpenIndicators",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "alertsCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "onOpenAlerts",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "magnetMode",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onToggleMagnet",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "showPatterns",
+          "type": "boolean"
+        },
+        {
+          "name": "onTogglePatterns",
+          "type": "function"
+        },
+        {
+          "name": "chartType",
+          "type": "any"
+        },
+        {
+          "name": "onChartTypeChange",
+          "type": "function"
+        },
+        {
+          "name": "onOpenSmart",
+          "type": "function"
+        },
+        {
+          "name": "smartActive",
+          "type": "boolean"
+        },
+        {
+          "name": "onOpenSmc",
+          "type": "function"
+        },
+        {
+          "name": "smcActive",
+          "type": "boolean"
+        },
+        {
+          "name": "onOpenAvwap",
+          "type": "function"
+        },
+        {
+          "name": "avwapActive",
+          "type": "boolean"
+        },
+        {
+          "name": "onOpenVolProfile",
+          "type": "function"
+        },
+        {
+          "name": "volProfileActive",
+          "type": "boolean"
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": "0"
+        },
+        {
+          "name": "railInline",
+          "type": "boolean",
+          "default": "false"
+        }
+      ]
+    },
+    {
+      "name": "CelebrationModal",
+      "file": "src/components/CelebrationModal",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "ChartDrawingTools",
+      "file": "src/components/ChartDrawingTools",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "activeMode",
+          "type": "enum",
+          "values": [
+            "none"
+          ],
+          "required": true
+        },
+        {
+          "name": "onModeChange",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "drawings",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onClearAll",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onUndo",
+          "type": "function"
+        },
+        {
+          "name": "onRedo",
+          "type": "function"
+        },
+        {
+          "name": "canUndo",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "canRedo",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "showPatterns",
+          "type": "boolean"
+        },
+        {
+          "name": "onTogglePatterns",
+          "type": "function"
+        },
+        {
+          "name": "onPinTool",
+          "type": "function"
+        },
+        {
+          "name": "isPinned",
+          "type": "function"
+        }
+      ]
+    },
+    {
+      "name": "ChartIndicatorOverlay",
+      "file": "src/components/ChartIndicatorOverlay",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "indicators",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onToggle",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onRemove",
+          "type": "function",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ChartOverlay",
+      "file": "src/components/ChartOverlay",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "chart",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "series",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "drawingMode",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "drawingModeRef",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "drawings",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onAddDrawing",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onFinishDrawing",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onRemoveDrawing",
+          "type": "function"
+        },
+        {
+          "name": "onUpdateDrawing",
+          "type": "function"
+        },
+        {
+          "name": "onCommitDragUndo",
+          "type": "function"
+        },
+        {
+          "name": "magnetMode",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "candleData",
+          "type": "object"
+        }
+      ]
+    },
+    {
+      "name": "ChartSmartPanel",
+      "file": "src/components/ChartSmartPanel",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "toggles",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onToggle",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "replay",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onReplayChange",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "targetSymbol",
+          "type": "string"
+        },
+        {
+          "name": "paneLabel",
+          "type": "any"
+        }
+      ]
+    },
+    {
+      "name": "ChartTypeMenu",
+      "file": "src/components/ChartTypeMenu",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "chartType",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onChange",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": [
+            "pill",
+            "dock"
+          ],
+          "default": "pill"
+        },
+        {
+          "name": "className",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "CompareAnalysisModal",
+      "file": "src/components/CompareAnalysisModal",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "a",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "b",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "timeframe",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "ConfidenceGauge",
+      "file": "src/components/ConfidenceGauge",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Indicator Agreement"
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "default": "130"
+        },
+        {
+          "name": "bias",
+          "type": "enum",
+          "values": [
+            "bullish",
+            "bearish",
+            "neutral"
+          ]
+        },
+        {
+          "name": "modelConfidence",
+          "type": "number"
+        },
+        {
+          "name": "directionLabel",
+          "type": "string"
+        },
+        {
+          "name": "confidenceLevel",
+          "type": "string"
+        },
+        {
+          "name": "tradingStance",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "CreditConfirmPopup",
+      "file": "src/components/CreditConfirmPopup",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onConfirm",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "credits",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "cost",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "featureName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "CryptoAISignals",
+      "file": "src/components/CryptoAISignals",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoChart",
+      "file": "src/components/CryptoChart",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoFavoritesStrip",
+      "file": "src/components/CryptoFavoritesStrip",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoFundamentals",
+      "file": "src/components/CryptoFundamentals",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoLimitOrderWatcher",
+      "file": "src/components/CryptoLimitOrderWatcher",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoMultiTimeframeAnalysis",
+      "file": "src/components/CryptoMultiTimeframeAnalysis",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoOpenOrders",
+      "file": "src/components/CryptoOpenOrders",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoPositions",
+      "file": "src/components/CryptoPositions",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoRecommendedForYou",
+      "file": "src/components/CryptoRecommendedForYou",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoTopMovers",
+      "file": "src/components/CryptoTopMovers",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoTopPerformers",
+      "file": "src/components/CryptoTopPerformers",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoTradeBottomSheet",
+      "file": "src/components/CryptoTradeBottomSheet",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "side",
+          "type": "enum",
+          "values": [
+            "buy",
+            "sell"
+          ],
+          "required": true
+        },
+        {
+          "name": "pair",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "priceUsd",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "cryptoName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "baseAsset",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "CryptoTradeHistory",
+      "file": "src/components/CryptoTradeHistory",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "CryptoTradePanel",
+      "file": "src/components/CryptoTradePanel",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "forcedSide",
+          "type": "enum",
+          "values": [
+            "buy",
+            "sell"
+          ]
+        },
+        {
+          "name": "hideHeader",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "CryptoWatchlist",
+      "file": "src/components/CryptoWatchlist",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "DailyMissionsButton",
+      "file": "src/components/DailyMissionsButton",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "DailyMissionsCard",
+      "file": "src/components/DailyMissionsCard",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "missions",
+          "type": "any",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DailyMissionsPopup",
+      "file": "src/components/DailyMissionsPopup",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onOpenChange",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "missions",
+          "type": "any",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DartboardIcon",
+      "file": "src/components/DartboardIcon",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "DesktopLayout",
+      "file": "src/components/DesktopLayout",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "children",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "hideSidebar",
+          "type": "boolean"
+        },
+        {
+          "name": "hideBackButton",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "DesktopSidebar",
+      "file": "src/components/DesktopSidebar",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "DiscoveryFeed",
+      "file": "src/components/DiscoveryFeed",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "gainers",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "losers",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DrawingToolbar",
+      "file": "src/components/DrawingToolbar",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "color",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "lineWidth",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "opacity",
+          "type": "number",
+          "default": "1"
+        },
+        {
+          "name": "locked",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "visible",
+          "type": "boolean",
+          "default": "true"
+        },
+        {
+          "name": "onUpdate",
+          "type": "function"
+        },
+        {
+          "name": "onColorChange",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onLineWidthChange",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onDelete",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onClone",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "style",
+          "type": "any"
+        }
+      ]
+    },
+    {
+      "name": "DrawingToolsSheet",
+      "file": "src/components/DrawingToolsSheet",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "drawingMode",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "setDrawingMode",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onUndo",
+          "type": "function"
+        },
+        {
+          "name": "onRedo",
+          "type": "function"
+        },
+        {
+          "name": "canUndo",
+          "type": "boolean"
+        },
+        {
+          "name": "canRedo",
+          "type": "boolean"
+        },
+        {
+          "name": "isPinned",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "togglePin",
+          "type": "function",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ExplainChartButton",
+      "file": "src/components/ExplainChartButton",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "symbol",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "mode",
+          "type": "enum",
+          "values": [
+            "stocks",
+            "crypto"
+          ],
+          "required": true
+        },
+        {
+          "name": "indicators",
+          "type": "object"
+        },
+        {
+          "name": "timeframe",
+          "type": "string"
+        },
+        {
+          "name": "isDrawing",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "compact",
+          "type": "boolean",
+          "default": "false"
+        }
+      ]
+    },
+    {
+      "name": "ExplainChartChooser",
+      "file": "src/components/ExplainChartChooser",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "pane1",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "pane2",
+          "type": "any",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ExplainTradeButton",
+      "file": "src/components/ExplainTradeButton",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "symbol",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "mode",
+          "type": "enum",
+          "values": [
+            "stocks",
+            "crypto"
+          ],
+          "required": true
+        },
+        {
+          "name": "timeframe",
+          "type": "string"
+        },
+        {
+          "name": "strategy",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "trade",
+          "type": "any",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ExploreStocks",
+      "file": "src/components/ExploreStocks",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "ForceUpdateGate",
+      "file": "src/components/ForceUpdateGate",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "GlobalPullToRefresh",
+      "file": "src/components/GlobalPullToRefresh",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "GuestRegionPicker",
+      "file": "src/components/GuestRegionPicker",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "GuidedTour",
+      "file": "src/components/GuidedTour",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "IndicatorManagerModal",
+      "file": "src/components/IndicatorManagerModal",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "indicators",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "favorites",
+          "type": "any"
+        },
+        {
+          "name": "recent",
+          "type": "any"
+        },
+        {
+          "name": "onAdd",
+          "type": "function"
+        },
+        {
+          "name": "onUpdateParams",
+          "type": "function"
+        },
+        {
+          "name": "onToggleFavorite",
+          "type": "function"
+        },
+        {
+          "name": "onToggle",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onRemove",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "templates",
+          "type": "any"
+        },
+        {
+          "name": "onSaveTemplate",
+          "type": "function"
+        },
+        {
+          "name": "onApplyTemplate",
+          "type": "function"
+        },
+        {
+          "name": "onDeleteTemplate",
+          "type": "function"
+        }
+      ]
+    },
+    {
+      "name": "InfoButton",
+      "file": "src/components/InfoButton",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "term",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "default": "12"
+        },
+        {
+          "name": "className",
+          "type": "string"
+        },
+        {
+          "name": "showLearningHint",
+          "type": "boolean",
+          "default": "true"
+        }
+      ]
+    },
+    {
+      "name": "IntroAnimation",
+      "file": "src/components/IntroAnimation",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "LearningProgress",
+      "file": "src/components/LearningProgress",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "LimitOrderWatcher",
+      "file": "src/components/LimitOrderWatcher",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "LowCreditsPopup",
+      "file": "src/components/LowCreditsPopup",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onWatchAd",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "credits",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "needed",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "MarketClosedBanner",
+      "file": "src/components/MarketClosedBanner",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "MarketTicker",
+      "file": "src/components/MarketIndices",
+      "import_path": ""
+    },
+    {
+      "name": "MarketIndices",
+      "file": "src/components/MarketIndices",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "MarketRegionToggle",
+      "file": "src/components/MarketRegionToggle",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "MobileBottomNav",
+      "file": "src/components/MobileBottomNav",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "MultiTimeframeAnalysis",
+      "file": "src/components/MultiTimeframeAnalysis",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "NativeThemeSync",
+      "file": "src/components/NativeThemeSync",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "NoInternetOverlay",
+      "file": "src/components/NoInternetOverlay",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "NotificationCenter",
+      "file": "src/components/NotificationCenter",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "NotificationSettings",
+      "file": "src/components/NotificationSettings",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "OHLCLegendPill",
+      "file": "src/components/OHLCLegendPill",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "chart",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "series",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "symbol",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "currencySymbol",
+          "type": "string",
+          "default": "₹"
+        },
+        {
+          "name": "compact",
+          "type": "boolean",
+          "default": "false"
+        }
+      ]
+    },
+    {
+      "name": "OpenOrders",
+      "file": "src/components/OpenOrders",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "PageTransition",
+      "file": "src/components/PageTransition",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "PinnedQuickToolbar",
+      "file": "src/components/PinnedQuickToolbar",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "pinnedTools",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "activeMode",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onSelect",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onUnpin",
+          "type": "function"
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": "12"
+        }
+      ]
+    },
+    {
+      "name": "PortfolioPerformanceSection",
+      "file": "src/components/PortfolioPerformanceSection",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "default": "Performance"
+        },
+        {
+          "name": "subtitle",
+          "type": "string"
+        },
+        {
+          "name": "currentValue",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "investedAmount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "empty",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "emptyText",
+          "type": "string",
+          "default": "No active holdings yet. Start a simulated investment to see performance."
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "values": [
+            "INR",
+            "USD"
+          ],
+          "default": "INR"
+        },
+        {
+          "name": "mode",
+          "type": "enum",
+          "values": [
+            "stock",
+            "crypto",
+            "portfolio"
+          ],
+          "default": "portfolio"
+        },
+        {
+          "name": "seed",
+          "type": "string",
+          "default": "algo-insight"
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "default": "rounded-2xl border border-border/60 bg-card/60 p-3 backdrop-blur-sm"
+        },
+        {
+          "name": "breakdown",
+          "type": "any"
+        }
+      ]
+    },
+    {
+      "name": "PortfolioSummary",
+      "file": "src/components/PortfolioSummary",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "Positions",
+      "file": "src/components/Positions",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "PriceAlertPanel",
+      "file": "src/components/PriceAlertPanel",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "alerts",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "activeAlerts",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "triggeredAlerts",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "currentSymbol",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "currentPrice",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "onAdd",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onRemove",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onClearTriggered",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onRequestPermission",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "open",
+          "type": "boolean"
+        },
+        {
+          "name": "onOpenChange",
+          "type": "function"
+        },
+        {
+          "name": "triggerless",
+          "type": "boolean",
+          "default": "false"
+        }
+      ]
+    },
+    {
+      "name": "ProfileSidebar",
+      "file": "src/components/ProfileSidebar",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "PromoPopup",
+      "file": "src/components/PromoPopup",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "ProtectedRoute",
+      "file": "src/components/ProtectedRoute",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "PullToRefresh",
+      "file": "src/components/PullToRefresh",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "onRefresh",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "children",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "className",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "RateUsPopup",
+      "file": "src/components/RateUsPopup",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "RecentlyViewedCrypto",
+      "file": "src/components/RecentlyViewedCrypto",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "RecentlyViewedItem",
+      "file": "src/components/RecentlyViewedStocks",
+      "import_path": ""
+    },
+    {
+      "name": "RecentlyViewedStocks",
+      "file": "src/components/RecentlyViewedStocks",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "RecommendedForYou",
+      "file": "src/components/RecommendedForYou",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "RootErrorBoundary",
+      "file": "src/components/RootErrorBoundary",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "SipCreateModal",
+      "file": "src/components/SipCreateModal",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "defaultAssetType",
+          "type": "enum",
+          "values": [
+            "stock",
+            "crypto"
+          ],
+          "default": "stock"
+        },
+        {
+          "name": "defaultSymbol",
+          "type": "string"
+        },
+        {
+          "name": "allowSymbolInput",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "defaultMarketRegion",
+          "type": "any"
+        }
+      ]
+    },
+    {
+      "name": "SipReturnCalculator",
+      "file": "src/components/SipReturnCalculator",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "SipSellInlineButton",
+      "file": "src/components/SipSellInlineButton",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "holdingId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "hasUnits",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "symbol",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "assetType",
+          "type": "enum",
+          "values": [
+            "stock",
+            "crypto"
+          ],
+          "required": true
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": [
+            "compact",
+            "cta"
+          ],
+          "default": "compact"
+        },
+        {
+          "name": "className",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "SlTpChartLines",
+      "file": "src/components/SlTpChartLines",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "series",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "symbol",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "SplashOverlay",
+      "file": "src/components/SplashOverlay",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "StockCard",
+      "file": "src/components/StockGridSection",
+      "import_path": ""
+    },
+    {
+      "name": "StockGridSection",
+      "file": "src/components/StockGridSection",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "subtitle",
+          "type": "string"
+        },
+        {
+          "name": "stocks",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onStockClick",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onViewMore",
+          "type": "function",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "SwipeToClose",
+      "file": "src/components/SwipeToClose",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "children",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "actionLabel",
+          "type": "string",
+          "default": "Sell"
+        }
+      ]
+    },
+    {
+      "name": "SwipeableNotification",
+      "file": "src/components/SwipeableNotification",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "onDelete",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "children",
+          "type": "any",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "TechnicalSummary",
+      "file": "src/components/TechnicalSummary",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "candles",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "symbol",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "TechnicalSummaryPanel",
+      "file": "src/components/TechnicalSummaryPanel",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "ToolBottomSheet",
+      "file": "src/components/ToolBottomSheet",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": "56"
+        },
+        {
+          "name": "heightPct",
+          "type": "number",
+          "default": "55"
+        },
+        {
+          "name": "children",
+          "type": "any",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "TopBar",
+      "file": "src/components/TopBar",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "TopPerformers",
+      "file": "src/components/TopPerformers",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "TradeBottomSheet",
+      "file": "src/components/TradeBottomSheet",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "side",
+          "type": "enum",
+          "values": [
+            "buy",
+            "sell"
+          ],
+          "required": true
+        },
+        {
+          "name": "symbol",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "yahooSymbol",
+          "type": "string"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "stockName",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "TradeHistory",
+      "file": "src/components/TradeHistory",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "TradePanel",
+      "file": "src/components/TradePanel",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "TradingChart",
+      "file": "src/components/TradingChart",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "UpcomingSips",
+      "file": "src/components/UpcomingSips",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "UpdateGate",
+      "file": "src/components/UpdateGate",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "VolumeProfileSheet",
+      "file": "src/components/VolumeProfileSheet",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "configs",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "results",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "onAdd",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onUpdate",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onRemove",
+          "type": "function",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "Watchlist",
+      "file": "src/components/Watchlist",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "XPFloatingToast",
+      "file": "src/components/XPFloatingToast",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "event",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onDismiss",
+          "type": "function",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "AdminGuard",
+      "file": "src/components/admin/AdminGuard",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "AdminLayout",
+      "file": "src/components/admin/AdminLayout",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "NativeAdSlot",
+      "file": "src/components/ads/NativeAdSlot",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "OnboardingFlow",
+      "file": "src/components/onboarding/OnboardingFlow",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "OnboardingGate",
+      "file": "src/components/onboarding/OnboardingGate",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "RegionInfoCard",
+      "file": "src/components/onboarding/RegionInfoCard",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "NotificationsMarketsSection",
+      "file": "src/components/settings/NotificationsMarketsSection",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "ProfileSettingsSection",
+      "file": "src/components/settings/ProfileSettingsSection",
+      "import_path": "",
+      "is_default": true
+    },
+    {
+      "name": "SipSellDialog",
+      "file": "src/components/sip/SipSellDialog",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "holdingId",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "symbol",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "assetType",
+          "type": "enum",
+          "values": [
+            "stock",
+            "crypto"
+          ],
+          "required": true
+        },
+        {
+          "name": "marketPriceInr",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalQty",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "avgPrice",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "totalInvested",
+          "type": "number",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "SmcBottomSheet",
+      "file": "src/components/smc/SmcBottomSheet",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "settings",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onChange",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "signalCount",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "hasEnoughData",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "SmcSettingsSheet",
+      "file": "src/components/smc/SmcSettingsSheet",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "settings",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "onChange",
+          "type": "function",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ConfirmDialog",
+      "file": "src/components/ui/ConfirmDialog",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "onConfirm",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "any"
+        },
+        {
+          "name": "icon",
+          "type": "any"
+        },
+        {
+          "name": "confirmLabel",
+          "type": "string",
+          "default": "Confirm"
+        },
+        {
+          "name": "cancelLabel",
+          "type": "string",
+          "default": "Cancel"
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": [
+            "primary",
+            "danger",
+            "success",
+            "warning"
+          ],
+          "default": "primary"
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "highlight",
+          "type": "any"
+        }
+      ]
+    },
+    {
+      "name": "GlassButton",
+      "file": "src/components/ui/glass-popup",
+      "import_path": ""
+    },
+    {
+      "name": "CreditsPill",
+      "file": "src/components/ui/glass-popup",
+      "import_path": ""
+    },
+    {
+      "name": "GlassPopup",
+      "file": "src/components/ui/glass-popup",
+      "import_path": "",
+      "is_default": true,
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "function",
+          "required": true
+        },
+        {
+          "name": "children",
+          "type": "any",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "subtitle",
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "type": "any"
+        },
+        {
+          "name": "showClose",
+          "type": "boolean",
+          "default": "true"
+        },
+        {
+          "name": "maxWidth",
+          "type": "number",
+          "default": "360"
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": "72"
+        },
+        {
+          "name": "zIndex",
+          "type": "number",
+          "default": "8000"
+        },
+        {
+          "name": "centered",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "className",
+          "type": "string"
+        },
+        {
+          "name": "closeOnBackdrop",
+          "type": "boolean",
+          "default": "true"
+        },
+        {
+          "name": "swipeToClose",
+          "type": "boolean",
+          "default": "true"
+        },
+        {
+          "name": "creditsBadge",
+          "type": "any"
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "file": "src/assets/airtel_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/amazon_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/infosys_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/kotak_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/landing-screen-ai.jpg",
+      "kind": "image",
+      "format": "jpg"
+    },
+    {
+      "file": "src/assets/landing-screen-ai.png",
+      "kind": "image",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/landing-screen-chart.jpg",
+      "kind": "image",
+      "format": "jpg"
+    },
+    {
+      "file": "src/assets/landing-screen-chart.png",
+      "kind": "image",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/landing-screen-portfolio.jpg",
+      "kind": "image",
+      "format": "jpg"
+    },
+    {
+      "file": "src/assets/landing-screen-portfolio.png",
+      "kind": "image",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logo-asianpaints.png.asset.json",
+      "kind": "logo",
+      "format": "png",
+      "pointer": true
+    },
+    {
+      "file": "src/assets/logo-nestle.png.asset.json",
+      "kind": "logo",
+      "format": "png",
+      "pointer": true
+    },
+    {
+      "file": "src/assets/logos/abcapital.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/axisbank.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/bosch.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/icicibank.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/irmenergy.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/lt.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/olaelec.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/sylph.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/tatacomm.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/tvselect.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/logos/waareeener.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/metal-gold.jpg",
+      "kind": "image",
+      "format": "jpg"
+    },
+    {
+      "file": "src/assets/metal-palladium.jpg",
+      "kind": "image",
+      "format": "jpg"
+    },
+    {
+      "file": "src/assets/metal-platinum.jpg",
+      "kind": "image",
+      "format": "jpg"
+    },
+    {
+      "file": "src/assets/metal-silver.jpg",
+      "kind": "image",
+      "format": "jpg"
+    },
+    {
+      "file": "src/assets/ntpc_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/nvidia_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/reliance_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/splash_foreground.png",
+      "kind": "image",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/tatamotors_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/tcs_logo.png",
+      "kind": "logo",
+      "format": "png"
+    },
+    {
+      "file": "src/assets/titan_logo.png",
+      "kind": "logo",
+      "format": "png"
+    }
+  ]
+}
