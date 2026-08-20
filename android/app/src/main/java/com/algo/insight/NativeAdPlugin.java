@@ -580,6 +580,7 @@ public class NativeAdPlugin extends Plugin {
         act.runOnUiThread(() -> {
             ClipTouchHost v = mountedViews.remove(token);
             geometryRevisions.remove(token);
+            hiddenTokens.remove(token);
             if (v != null) {
                 v.removeAllViews();
                 if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
@@ -603,6 +604,7 @@ public class NativeAdPlugin extends Plugin {
                 }
                 mountedViews.clear();
                 geometryRevisions.clear();
+                hiddenTokens.clear();
                 if (manager != null) manager.destroyAll();
             });
         }
