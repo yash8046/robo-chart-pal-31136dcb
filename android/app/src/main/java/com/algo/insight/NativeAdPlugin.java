@@ -44,6 +44,11 @@ public class NativeAdPlugin extends Plugin {
     private NativeAdManager manager;
     private final Map<String, ClipTouchHost> mountedViews = new HashMap<>();
     private final Map<String, Long> geometryRevisions = new HashMap<>();
+    /** Tokens explicitly hidden by JS (modal open). Ads stay loaded. */
+    private final java.util.Set<String> hiddenTokens = new java.util.HashSet<>();
+    /** Global suppression (no token) — hides every mounted overlay. */
+    private boolean suppressed = false;
+
     /** Diagnostics: must NOT keep climbing once scrolling stops. */
     private long positionUpdateCount = 0L;
     private long layoutPassCount = 0L;
