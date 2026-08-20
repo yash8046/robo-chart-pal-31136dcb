@@ -6,6 +6,7 @@ import {
   type NativeAdHandle,
   type NativeAdRect,
 } from '@/lib/nativeAdService';
+import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
@@ -16,6 +17,7 @@ const PRODUCTION_NATIVE_AD_UNIT_ID = 'ca-app-pub-8367984144739081/6950227741';
 const TEST_NATIVE_AD_UNIT_ID = 'ca-app-pub-3940256099942544/2247696110';
 
 const AD_HEIGHT_DP = 280;
+
 
 /**
  * Reserves vertical space and asks the native side to overlay a Google
@@ -44,6 +46,7 @@ export default function NativeAdSlot({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const handleRef = useRef<NativeAdHandle | null>(null);
+  const overlayHiddenRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -57,6 +60,18 @@ export default function NativeAdSlot({
     } catch {}
     return false;
   })();
+
+  // A native AdMob view lives ABOVE the WebView in the Android view hierarchy,
+  // so no CSS can raise a modal over it. While any dialog / sheet /
+  // confirmation is open the overlay is hidden natively (ad stays loaded).
+  useEffect(() => {
+    if (gated) return;
+    return subscribeAdOverlayHidden((hidden) => {
+      overlayHiddenRef.current = hidden;
+      void handleRef.current?.setHidden(hidden);
+    });
+  }, [gated]);
+
 
   useEffect(() => {
     if (gated) return;
@@ -158,6 +173,7 @@ export default function NativeAdSlot({
       const h = handleRef.current;
       if (!h) return;
       if (document.hidden) return; // never drive native views while backgrounded
+      if (overlayHiddenRef.current) return; // modal open: overlay is GONE natively
       const raw = el.getBoundingClientRect();
       // Fully outside the viewport: the native overlay is already clipped to
       // nothing, so stop sending bridge traffic entirely until it comes back.
@@ -197,9 +213,15 @@ export default function NativeAdSlot({
       handleRef.current = handle;
       lastSent = null;
       setLoaded(true);
+      // A modal may have opened while the ad was in flight.
+      if (overlayHiddenRef.current) {
+        void handle.setHidden(true);
+        return;
+      }
       // Sync against the rect as of the frame the overlay actually attached.
       void handle.updateRect({ ...measure(), revision: ++revision });
     };
+
 
     // Lazy-load: request the ad only once the slot is near the viewport.
     let io: IntersectionObserver | null = null;

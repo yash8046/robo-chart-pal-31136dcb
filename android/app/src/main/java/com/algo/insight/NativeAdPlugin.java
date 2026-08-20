@@ -44,6 +44,11 @@ public class NativeAdPlugin extends Plugin {
     private NativeAdManager manager;
     private final Map<String, ClipTouchHost> mountedViews = new HashMap<>();
     private final Map<String, Long> geometryRevisions = new HashMap<>();
+    /** Tokens explicitly hidden by JS (modal open). Ads stay loaded. */
+    private final java.util.Set<String> hiddenTokens = new java.util.HashSet<>();
+    /** Global suppression (no token) — hides every mounted overlay. */
+    private boolean suppressed = false;
+
     /** Diagnostics: must NOT keep climbing once scrolling stops. */
     private long positionUpdateCount = 0L;
     private long layoutPassCount = 0L;
@@ -173,6 +178,7 @@ public class NativeAdPlugin extends Plugin {
                 root.addView(host, lp);
                 mountedViews.put(token, host);
                 geometryRevisions.put(token, revision);
+                if (isHidden(token)) applyHidden(host, true);
                 Log.d(TAG, "shown token=" + token + " rect=" + x + "," + y + " " + pw + "x" + ph);
                 notifyListeners("nativeAdShown", new JSObject().put("token", token));
                 call.resolve(new JSObject().put("shown", true));
@@ -196,6 +202,8 @@ public class NativeAdPlugin extends Plugin {
      */
     private static class ClipTouchHost extends FrameLayout {
         private int visibleTop = 0;
+        /** Set while a modal is open: clip logic must not re-show the view. */
+        boolean forcedHidden = false;
         private int visibleBottom = Integer.MAX_VALUE;
 
         private static final int MODE_UNDECIDED = 0;
@@ -401,14 +409,14 @@ public class NativeAdPlugin extends Plugin {
         int top = Math.max(0, Math.round(clipTopPx));
         int bottom = Math.min(ph, ph - Math.round(clipBottomPx));
         if (bottom <= top || pw <= 0) {
-            if (v.getVisibility() == View.INVISIBLE) return; // already hidden, nothing to do
+            if (v.getVisibility() != View.VISIBLE) return; // already hidden, nothing to do
             v.setVisibility(View.INVISIBLE);
             v.setVisibleBand(0, 0);
             v.setExclusions(new ArrayList<>());
             v.setClipBounds(new android.graphics.Rect(0, 0, 0, 0));
             return;
         }
-        if (v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
+        if (!v.forcedHidden && v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
         v.setVisibleBand(top, bottom);
         List<ClipTouchHost.Exclusion> exclusions = new ArrayList<>();
         if (rawExclusions != null) {
@@ -435,7 +443,48 @@ public class NativeAdPlugin extends Plugin {
         if (changed) v.setClipBounds(nextBounds);
     }
 
+    /**
+     * Hide / show the Android overlay without destroying the loaded ad.
+     *
+     * Native Ads are Android Views layered ABOVE the Capacitor WebView, so a
+     * WebView-rendered modal can never be raised over them with CSS. JS calls
+     * this whenever a modal / dialog / bottom sheet / confirmation is open.
+     * The NativeAd object itself is untouched — no reload, no new request.
+     */
     @PluginMethod
+    public void setHidden(PluginCall call) {
+        final boolean hidden = Boolean.TRUE.equals(call.getBoolean("hidden", false));
+        final String token = call.getString("token");
+        call.resolve();
+        Activity act = getActivity();
+        if (act == null) return;
+        act.runOnUiThread(() -> {
+            try {
+                if (token == null) {
+                    suppressed = hidden;
+                    for (ClipTouchHost v : mountedViews.values()) applyHidden(v, hidden);
+                    return;
+                }
+                if (hidden) hiddenTokens.add(token); else hiddenTokens.remove(token);
+                ClipTouchHost v = mountedViews.get(token);
+                if (v != null) applyHidden(v, hidden || suppressed);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void applyHidden(ClipTouchHost v, boolean hidden) {
+        if (v == null) return;
+        v.forcedHidden = hidden;
+        int target = hidden ? View.GONE : View.VISIBLE;
+        if (v.getVisibility() != target) v.setVisibility(target);
+    }
+
+    private boolean isHidden(String token) {
+        return suppressed || (token != null && hiddenTokens.contains(token));
+    }
+
+    @PluginMethod
+
     public void updateRect(PluginCall call) {
         String token = call.getString("token");
         if (token == null) { call.reject("token required"); return; }
@@ -531,6 +580,7 @@ public class NativeAdPlugin extends Plugin {
         act.runOnUiThread(() -> {
             ClipTouchHost v = mountedViews.remove(token);
             geometryRevisions.remove(token);
+            hiddenTokens.remove(token);
             if (v != null) {
                 v.removeAllViews();
                 if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
@@ -554,6 +604,7 @@ public class NativeAdPlugin extends Plugin {
                 }
                 mountedViews.clear();
                 geometryRevisions.clear();
+                hiddenTokens.clear();
                 if (manager != null) manager.destroyAll();
             });
         }

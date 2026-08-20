@@ -18,11 +18,14 @@ interface NativeAdPlugin {
   loadNative(opts: { adUnitId: string; testAdUnitId?: string; placement: string }): Promise<{ loaded: boolean; token?: string; reason?: string }>;
   showNative(opts: NativeAdRect & { token: string }): Promise<{ shown: boolean }>;
   updateRect(opts: NativeAdRect & { token: string }): Promise<void>;
+  /** Hide/show the Android overlay WITHOUT destroying the loaded ad. */
+  setHidden(opts: { token?: string; hidden: boolean }): Promise<void>;
   destroyNative(opts: { token: string }): Promise<void>;
   whenAdsReady(): Promise<{ ready: boolean; initMs: number }>;
   getDiagnostics(): Promise<Record<string, number | boolean>>;
   addListener(eventName: string, cb: (data: any) => void): Promise<PluginListenerHandle>;
 }
+
 
 export interface NativeAdRect {
   x: number;
@@ -92,7 +95,10 @@ export interface NativeAdHandle {
   token: string;
   destroy(): Promise<void>;
   updateRect(rect: NativeAdRect): Promise<void>;
+  /** Toggle Android view visibility; the loaded ad is kept alive. */
+  setHidden(hidden: boolean): Promise<void>;
 }
+
 
 export async function preloadNativeAd(adUnitId: string, placement: string, testAdUnitId?: string): Promise<void> {
   if (!isNative()) return;
@@ -152,6 +158,11 @@ export async function showNativeAd(
         pendingRect = next;
         await flushLatestRect();
       },
+      async setHidden(hidden) {
+        if (destroyed) return;
+        try { await NativeAd.setHidden({ token, hidden }); } catch {}
+      },
+
     };
   } catch (err) {
     console.warn('[NativeAd] bridge error', { placement, error: err });
