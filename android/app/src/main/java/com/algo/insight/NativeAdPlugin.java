@@ -484,8 +484,8 @@ public class NativeAdPlugin extends Plugin {
     }
 
     @PluginMethod
-
     public void updateRect(PluginCall call) {
+
         String token = call.getString("token");
         if (token == null) { call.reject("token required"); return; }
         Double x = call.getDouble("x", 0.0);
