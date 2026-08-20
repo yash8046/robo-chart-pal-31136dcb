@@ -8,6 +8,8 @@ import {
 } from '@capacitor-community/admob';
 import { isAdFreeCached, isAdFreeUser } from '@/lib/billingService';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { isAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
+
 import {
   canShowAd as engineCanShowAd,
   recordImpression as engineRecord,
