@@ -1,5 +1,6 @@
 package com.algo.insight;
 
+import android.app.Activity;
 import android.app.Application;
 
 import com.getcapacitor.JSObject;
@@ -10,75 +11,98 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
  * Capacitor bridge plugin exposing App Open Ad controls to JS.
+ *
+ * Capacitor invokes plugin methods on a worker thread. Every Google Mobile Ads
+ * API must be called from the main thread, so this class does nothing except
+ * resolve the manager safely and hand work to it — AppOpenAdManager confines
+ * itself to the main looper internally.
+ *
+ * No method here ever rejects in a way that could surface as an unhandled JS
+ * rejection during startup: an unavailable ad subsystem simply resolves with
+ * a negative result.
  */
 @CapacitorPlugin(name = "AppOpenAd")
 public class AppOpenAdPlugin extends Plugin {
 
-    @PluginMethod()
-    public void preloadAd(PluginCall call) {
-        Application app = getActivity().getApplication();
-        if (app instanceof AlgoInsightApp) {
-            AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
-            if (manager == null) {
-                call.resolve(new JSObject().put("loaded", false));
-                return;
-            }
-            manager.loadAd();
-            call.resolve(new JSObject().put("loaded", true));
-        } else {
-            call.reject("App not initialized");
+    /** Null when the Activity is gone or the ad subsystem failed to construct. */
+    private AppOpenAdManager manager() {
+        try {
+            Activity activity = getActivity();
+            if (activity == null) return null;
+            Application app = activity.getApplication();
+            if (!(app instanceof AlgoInsightApp)) return null;
+            return ((AlgoInsightApp) app).getAppOpenAdManager();
+        } catch (Throwable t) {
+            return null;
         }
     }
 
-    @PluginMethod()
+    @PluginMethod
+    public void preloadAd(PluginCall call) {
+        AppOpenAdManager m = manager();
+        if (m != null) m.loadAd(); // posts to main internally
+        call.resolve(new JSObject().put("loaded", m != null));
+    }
+
+    @PluginMethod
     public void showAdIfAvailable(PluginCall call) {
-        Application app = getActivity().getApplication();
-        if (app instanceof AlgoInsightApp) {
-            getActivity().runOnUiThread(() -> {
-                AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
-                boolean shown = manager != null && manager.showAdIfAvailable();
-                call.resolve(new JSObject().put("shown", shown));
-            });
-        } else {
-            call.reject("App not initialized");
+        final AppOpenAdManager m = manager();
+        if (m == null) {
+            call.resolve(new JSObject().put("shown", false));
+            return;
         }
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve(new JSObject().put("shown", false));
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            boolean shown;
+            try {
+                shown = m.showAdIfAvailable();
+            } catch (Throwable t) {
+                shown = false;
+            }
+            call.resolve(new JSObject().put("shown", shown));
+        });
     }
 
     /** JS marks another fullscreen ad (interstitial/rewarded) as active. */
-    @PluginMethod()
+    @PluginMethod
     public void setSuppressed(PluginCall call) {
-        boolean value = call.getBoolean("suppressed", false);
-        Application app = getActivity().getApplication();
-        if (app instanceof AlgoInsightApp) {
-            AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
-            if (manager != null) manager.setSuppressed(value);
-        }
+        boolean value = Boolean.TRUE.equals(call.getBoolean("suppressed", false));
+        AppOpenAdManager m = manager();
+        if (m != null) m.setSuppressed(value);
         call.resolve(new JSObject().put("suppressed", value));
     }
 
     /** JS toggles native lifecycle auto-show (Admin Panel format routing). */
-    @PluginMethod()
+    @PluginMethod
     public void setAutoShow(PluginCall call) {
-        boolean startup = call.getBoolean("startup", false);
-        boolean resume = call.getBoolean("resume", false);
-        Application app = getActivity().getApplication();
-        if (app instanceof AlgoInsightApp) {
-            AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
-            if (manager != null) manager.setAutoShow(startup, resume);
-        }
+        boolean startup = Boolean.TRUE.equals(call.getBoolean("startup", false));
+        boolean resume = Boolean.TRUE.equals(call.getBoolean("resume", false));
+        AppOpenAdManager m = manager();
+        if (m != null) m.setAutoShow(startup, resume);
         call.resolve(new JSObject().put("startup", startup).put("resume", resume));
     }
 
-    @PluginMethod()
+    @PluginMethod
     public void setAdFree(PluginCall call) {
-        boolean value = call.getBoolean("adFree", false);
-        Application app = getActivity().getApplication();
-        if (app instanceof AlgoInsightApp) {
-            AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
-            if (manager != null) manager.setAdFree(value);
-            call.resolve(new JSObject().put("adFree", value));
-        } else {
-            call.reject("App not initialized");
-        }
+        boolean value = Boolean.TRUE.equals(call.getBoolean("adFree", false));
+        AppOpenAdManager m = manager();
+        if (m != null) m.setAdFree(value);
+        call.resolve(new JSObject().put("adFree", value));
+    }
+
+    /** Safe diagnostics for the startup-ad state machine (no user data). */
+    @PluginMethod
+    public void getState(PluginCall call) {
+        AppOpenAdManager m = manager();
+        call.resolve(new JSObject()
+            .put("available", m != null)
+            .put("state", m != null ? m.stateName() : "UNAVAILABLE")
+            .put("sdkReady", AdsInitializer.isReady())
+            .put("sdkTimedOut", AdsInitializer.didTimeOut())
+            .put("sdkInitMs", AdsInitializer.initDurationMs()));
     }
 }

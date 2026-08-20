@@ -21,25 +21,32 @@ import java.util.List;
  * initialize() does heavy work (disk IO, config fetch, mediation adapter
  * discovery) behind an internal lock — two concurrent callers meant the second
  * one blocked on that lock, and when the second caller was the UI thread the
- * result was exactly the `__futex_wait_ex` / `ConditionVariable::WaitHoldingLocks`
- * main-thread stall reported by Play Console.
+ * result was a main-thread stall / ANR.
  *
  * Contract:
- *  - initialize() may be called from anywhere, any number of times.
+ *  - initialize() may be called from anywhere, any number of times (idempotent).
  *  - The actual SDK call happens exactly once, on a dedicated background thread.
- *  - Callbacks are delivered on the main thread once the SDK is ready.
- *  - Nothing ever blocks the caller.
+ *  - Completion is guaranteed: if the SDK never calls back (no network, broken
+ *    Play Services, airplane mode) a watchdog releases every waiter after
+ *    {@link #INIT_TIMEOUT_MS} so nothing downstream waits forever.
+ *  - Callbacks are delivered on the main thread and are individually isolated.
+ *  - Nothing ever blocks the caller. No latch, no join, no future.get().
  */
 public final class AdsInitializer {
 
-    private static final String TAG = "AlgoInsightAdMob";
+    private static final String TAG = "STARTUP_AD";
+
+    /** Hard ceiling on how long anything may consider initialization "pending". */
+    private static final long INIT_TIMEOUT_MS = 10_000L;
 
     private static final Object LOCK = new Object();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final List<Runnable> WAITERS = new ArrayList<>();
 
     private static boolean started = false;
+    private static boolean completed = false;      // guarded by LOCK
     private static volatile boolean ready = false;
+    private static volatile boolean timedOut = false;
     private static long initStartedAt = 0L;
     private static long initDurationMs = -1L;
 
@@ -49,6 +56,10 @@ public final class AdsInitializer {
         return ready;
     }
 
+    public static boolean didTimeOut() {
+        return timedOut;
+    }
+
     /** Milliseconds the SDK took to initialize, or -1 while still pending. */
     public static long initDurationMs() {
         return initDurationMs;
@@ -56,15 +67,19 @@ public final class AdsInitializer {
 
     /**
      * Ensure the SDK is initializing, and run {@code onReady} on the MAIN thread
-     * once it is. Never blocks.
+     * once it is (or once the watchdog fires). Never blocks.
      */
     public static void whenReady(@NonNull Context context, @NonNull Runnable onReady) {
         if (ready) {
-            MAIN.post(onReady);
+            MAIN.post(() -> safeRun(onReady));
             return;
         }
         boolean startNow;
         synchronized (LOCK) {
+            if (completed) {
+                MAIN.post(() -> safeRun(onReady));
+                return;
+            }
             WAITERS.add(onReady);
             startNow = !started;
             started = true;
@@ -85,37 +100,69 @@ public final class AdsInitializer {
 
     private static void startInternal(final Context appContext) {
         initStartedAt = System.currentTimeMillis();
+
+        // Watchdog: guarantees waiters are released even if the SDK callback
+        // never arrives. Runs on the main looper, costs nothing.
+        MAIN.postDelayed(() -> {
+            if (!ready) {
+                timedOut = true;
+                Log.w(TAG, "initialization timed out — continuing without ads");
+                complete(null);
+            }
+        }, INIT_TIMEOUT_MS);
+
         // Dedicated short-lived thread: MobileAds.initialize() must never run on
         // the UI thread, and must never be entered twice concurrently.
         final HandlerThread thread = new HandlerThread("admob-init");
-        thread.start();
+        try {
+            thread.start();
+        } catch (Throwable t) {
+            Log.e(TAG, "initialization failed safely: " + t);
+            complete(null);
+            return;
+        }
         new Handler(thread.getLooper()).post(() -> {
             try {
-                Log.d(TAG, "ADMOB_INIT_STARTED");
-                MobileAds.initialize(appContext, status -> onInitComplete(thread));
+                MobileAds.initialize(appContext, status -> complete(thread));
             } catch (Throwable t) {
-                Log.e(TAG, "ADMOB_INIT_FAILED " + t);
-                // Unblock waiters so the UI never sits behind a dead init.
-                onInitComplete(thread);
+                // Missing Play Services, malformed APPLICATION_ID metadata,
+                // NoClassDefFoundError under R8 — none may kill this thread.
+                Log.e(TAG, "initialization failed safely: " + t);
+                complete(thread);
             }
         });
     }
 
-    private static void onInitComplete(final HandlerThread thread) {
-        initDurationMs = System.currentTimeMillis() - initStartedAt;
-        ready = true;
-        Log.d(TAG, "ADMOB_INIT_COMPLETED durationMs=" + initDurationMs);
+    /** Idempotent completion: safe if the watchdog and the SDK both fire. */
+    private static void complete(final HandlerThread thread) {
         final List<Runnable> queued;
         synchronized (LOCK) {
+            if (completed) {
+                quit(thread);
+                return;
+            }
+            completed = true;
             queued = new ArrayList<>(WAITERS);
             WAITERS.clear();
         }
+        initDurationMs = System.currentTimeMillis() - initStartedAt;
+        ready = true;
+        Log.d(TAG, "initialization completed in " + initDurationMs + "ms"
+            + (timedOut ? " (timeout)" : ""));
+
         MAIN.post(() -> {
-            for (Runnable r : queued) {
-                try { r.run(); } catch (Throwable t) { Log.e(TAG, "ads init waiter failed", t); }
-            }
+            for (Runnable r : queued) safeRun(r);
         });
-        // Release the one-shot init thread; leaving it alive leaked a looper.
+        quit(thread);
+    }
+
+    private static void quit(HandlerThread thread) {
+        // Release the one-shot init thread; leaving it alive leaks a looper.
+        if (thread == null) return;
         try { thread.quitSafely(); } catch (Throwable ignored) {}
+    }
+
+    private static void safeRun(Runnable r) {
+        try { r.run(); } catch (Throwable t) { Log.e(TAG, "ads init waiter failed safely: " + t); }
     }
 }
