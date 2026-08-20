@@ -435,7 +435,47 @@ public class NativeAdPlugin extends Plugin {
         if (changed) v.setClipBounds(nextBounds);
     }
 
+    /**
+     * Hide / show the Android overlay without destroying the loaded ad.
+     *
+     * Native Ads are Android Views layered ABOVE the Capacitor WebView, so a
+     * WebView-rendered modal can never be raised over them with CSS. JS calls
+     * this whenever a modal / dialog / bottom sheet / confirmation is open.
+     * The NativeAd object itself is untouched — no reload, no new request.
+     */
     @PluginMethod
+    public void setHidden(PluginCall call) {
+        final boolean hidden = Boolean.TRUE.equals(call.getBoolean("hidden", false));
+        final String token = call.getString("token");
+        call.resolve();
+        Activity act = getActivity();
+        if (act == null) return;
+        act.runOnUiThread(() -> {
+            try {
+                if (token == null) {
+                    suppressed = hidden;
+                    for (ClipTouchHost v : mountedViews.values()) applyHidden(v, hidden);
+                    return;
+                }
+                if (hidden) hiddenTokens.add(token); else hiddenTokens.remove(token);
+                ClipTouchHost v = mountedViews.get(token);
+                if (v != null) applyHidden(v, hidden || suppressed);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void applyHidden(ClipTouchHost v, boolean hidden) {
+        if (v == null) return;
+        int target = hidden ? View.GONE : View.VISIBLE;
+        if (v.getVisibility() != target) v.setVisibility(target);
+    }
+
+    private boolean isHidden(String token) {
+        return suppressed || (token != null && hiddenTokens.contains(token));
+    }
+
+    @PluginMethod
+
     public void updateRect(PluginCall call) {
         String token = call.getString("token");
         if (token == null) { call.reject("token required"); return; }
