@@ -404,7 +404,9 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     : [Math.floor(heldQty * 0.25), Math.floor(heldQty * 0.5), Math.floor(heldQty * 0.75), heldQty].filter(v => v > 0);
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end justify-center">
+    // `data-native-ad-blocker` hides any native AdMob overlay (which lives
+    // ABOVE the WebView and cannot be covered by CSS) while this sheet is open.
+    <div data-native-ad-blocker className="fixed inset-0 z-[200] flex items-end justify-center">
       <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-md rounded-t-3xl bg-card border-t border-border/30 safe-area-bottom animate-in slide-in-from-bottom-4 duration-300 overflow-hidden max-h-[90dvh] overflow-y-auto">
         {/* Confetti */}
