@@ -100,12 +100,8 @@ export default function AdminAnalyticsPage() {
     'Reward Claims': d.reward_claimers ?? 0,
   })), [data]);
 
-  const ageGroups = useMemo(() => {
-    const rows = data?.age_groups || [];
-    const total = rows.reduce((s, r) => s + (r.users || 0), 0) || 0;
-    return rows.map((r) => ({ ...r, pct: total ? r.users / total : 0 }));
-  }, [data]);
-  const ageTotal = useMemo(() => ageGroups.reduce((s, r) => s + r.users, 0), [ageGroups]);
+
+
 
 
   return (
