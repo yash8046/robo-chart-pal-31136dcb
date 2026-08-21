@@ -1840,10 +1840,11 @@ export default function BacktestPage() {
               <button
                 onClick={() => gatePresetBacktest(runPresetTest)}
                 disabled={presetRunning}
-                className="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-[14px] font-semibold rounded-xl text-primary-foreground transition-all min-h-[52px] active:scale-[0.985] disabled:opacity-60"
+                className="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-[14px] font-semibold rounded-xl text-primary transition-all min-h-[52px] active:scale-[0.985] disabled:opacity-60 backdrop-blur-xl"
                 style={{
-                  background: 'linear-gradient(180deg, hsl(var(--primary)), hsl(var(--primary) / 0.88))',
-                  boxShadow: '0 1px 0 hsl(0 0% 100% / 0.18) inset, 0 -1px 0 hsl(0 0% 0% / 0.18) inset, 0 6px 18px hsl(var(--primary) / 0.22), 0 2px 4px hsl(0 0% 0% / 0.2)',
+                  background: 'linear-gradient(180deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.1))',
+                  border: '1px solid hsl(var(--primary) / 0.32)',
+                  boxShadow: '0 1px 0 hsl(0 0% 100% / 0.12) inset, 0 6px 18px hsl(var(--primary) / 0.16)',
                 }}
               >
                 {presetRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
