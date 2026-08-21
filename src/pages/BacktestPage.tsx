@@ -1188,7 +1188,21 @@ export default function BacktestPage() {
               ))}
             </div>
           )}
+          {/* Save current strategy — labelled, glassmorphic */}
+          <button
+            onClick={saveStrategy}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-[12.5px] font-semibold rounded-xl text-foreground min-h-[44px] transition-all active:scale-[0.985] backdrop-blur-xl"
+            style={{
+              background: 'linear-gradient(180deg, hsl(var(--card) / 0.55), hsl(var(--card) / 0.3))',
+              border: '1px solid hsl(var(--border) / 0.35)',
+              boxShadow: '0 1px 0 hsl(var(--foreground) / 0.04) inset, 0 4px 14px hsl(0 0% 0% / 0.12)',
+            }}
+          >
+            <Save className="w-3.5 h-3.5 text-primary" />
+            Save Custom Strategy
+          </button>
         </section>
+
 
         {/* Market & Asset */}
         <section className="space-y-3">
@@ -1463,26 +1477,17 @@ export default function BacktestPage() {
         <button
           onClick={() => gateCustomBacktest(runCustomTest)}
           disabled={customRunning || strategy.entryConditions.length === 0}
-          className="flex-1 flex items-center justify-center gap-2 px-3 py-3 text-[14px] font-semibold rounded-xl text-primary-foreground min-h-[52px] transition-all active:scale-[0.985] disabled:opacity-60"
+          className="flex-1 flex items-center justify-center gap-2 px-3 py-3 text-[14px] font-semibold rounded-xl text-primary min-h-[52px] transition-all active:scale-[0.985] disabled:opacity-60 backdrop-blur-xl"
           style={{
-            background: 'linear-gradient(180deg, hsl(var(--primary)), hsl(var(--primary) / 0.88))',
-            boxShadow: '0 1px 0 hsl(0 0% 100% / 0.18) inset, 0 -1px 0 hsl(0 0% 0% / 0.18) inset, 0 6px 18px hsl(var(--primary) / 0.22), 0 2px 4px hsl(0 0% 0% / 0.2)',
+            background: 'linear-gradient(180deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.1))',
+            border: '1px solid hsl(var(--primary) / 0.32)',
+            boxShadow: '0 1px 0 hsl(0 0% 100% / 0.12) inset, 0 6px 18px hsl(var(--primary) / 0.16)',
           }}
         >
           {customRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
           {customRunning ? 'Running backtest…' : 'Run Backtest'}
         </button>
-        <button
-          onClick={saveStrategy}
-          className="px-3.5 rounded-xl text-foreground min-h-[52px] transition-colors"
-          style={{
-            background: 'hsl(var(--card) / 0.7)',
-            border: '1px solid hsl(var(--border) / 0.4)',
-          }}
-          title="Save strategy"
-        >
-          <Save className="w-4 h-4" />
-        </button>
+
       </div>
     </div>
   );
