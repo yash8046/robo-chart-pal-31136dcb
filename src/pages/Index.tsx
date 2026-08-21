@@ -185,15 +185,26 @@ const Index = () => {
     })();
   }, [searchFocused]);
 
-  const searchResults = searchQuery
-    ? masterStocks
-        .filter(s => usMarketEnabled || !isUSStockRow(s))
-        .filter(s =>
-          s.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          s.name.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-        .slice(0, 10)
+  // Commodities (metals) are always searchable regardless of region toggle.
+  const commodityMatches = searchQuery
+    ? COMMODITY_SEARCH_ROWS.filter(row => {
+        const q = searchQuery.toLowerCase().replace(/[^a-z0-9]/g, '');
+        return row.keywords.some(k => k.replace(/[^a-z0-9]/g, '').includes(q));
+      }).map(({ keywords, ...row }) => row)
     : [];
+
+  const searchResults = searchQuery
+    ? [
+        ...commodityMatches,
+        ...masterStocks
+          .filter(s => usMarketEnabled || !isUSStockRow(s))
+          .filter(s =>
+            s.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            s.name.toLowerCase().includes(searchQuery.toLowerCase())
+          ),
+      ].slice(0, 10)
+    : [];
+
 
   const watchlistMap = new Map(watchlist.map(w => [w.symbol, w]));
 
