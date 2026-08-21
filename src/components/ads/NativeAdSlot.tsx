@@ -84,59 +84,46 @@ export default function NativeAdSlot({
     if (!el) return;
 
     // Lower boundary the overlay may occupy: viewport bottom, or the top edge
-    // of fixed edge chrome (Buy/Sell/SIP bar) that horizontally overlaps.
-    // Floating safe zones such as AlgoBot are precise rectangular cut-outs;
-    // they must not crop a full-width strip out of the native ad.
-    // Safe-zone element lookups are CACHED. querySelectorAll on every scroll
-    // frame was forcing style/layout work inside the scroll handler.
-    let chromeZones: HTMLElement[] = [];
-    let botZones: HTMLElement[] = [];
+    // of ANY registered safe zone (fixed Buy/Sell/SIP bar, AlgoBot bubble,
+    // AlgoBot greeting) that horizontally overlaps this slot.
+    //
+    // AlgoBot used to be sent down as a rounded EXCLUSION cut-out in the native
+    // clip Path. That is unreliable: the AdMob MediaView can be backed by a
+    // Surface, which Canvas.clipPath cannot punch a hole in — the result was the
+    // black circle behind the bubble. Cropping the overlay's bottom edge above
+    // the bubble is a pure geometry operation on the host view and therefore
+    // always correct on every device.
+    //
+    // Safe-zone lookups are CACHED and refreshed by a MutationObserver (no
+    // polling timer): querySelectorAll per scroll frame forced style+layout.
+    let safeZones: HTMLElement[] = [];
     const refreshZones = () => {
-      chromeZones = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '[data-ad-safe-zone]:not([data-ad-safe-zone="algobot"]):not([data-ad-safe-zone="algobot-greeting"])',
-        ),
-      );
-      botZones = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '[data-ad-safe-zone="algobot"], [data-ad-safe-zone="algobot-greeting"]',
-        ),
-      );
+      safeZones = Array.from(document.querySelectorAll<HTMLElement>('[data-ad-safe-zone]'));
     };
     refreshZones();
-    const zoneRefreshTimer = window.setInterval(refreshZones, 1500);
+    const zoneObserver =
+      'MutationObserver' in window
+        ? new MutationObserver(() => {
+            refreshZones();
+            schedulePositionSync();
+          })
+        : null;
+    zoneObserver?.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-ad-safe-zone'],
+    });
 
     const bottomBoundary = (left: number, right: number) => {
       let boundary = window.innerHeight;
-      for (const z of chromeZones) {
+      for (const z of safeZones) {
         const r = z.getBoundingClientRect();
         if (r.width <= 0 || r.height <= 0) continue;
         if (r.right <= left || r.left >= right) continue;
         if (r.top < boundary) boundary = r.top;
       }
       return boundary;
-    };
-
-    const exclusionRects = (adRect: DOMRect): NativeAdExclusionRect[] => {
-      const exclusions: NativeAdExclusionRect[] = [];
-      for (const zone of botZones) {
-        const r = zone.getBoundingClientRect();
-        const left = Math.max(adRect.left, r.left);
-        const top = Math.max(adRect.top, r.top);
-        const right = Math.min(adRect.right, r.right);
-        const bottom = Math.min(adRect.bottom, r.bottom);
-        if (right <= left || bottom <= top) continue;
-        exclusions.push({
-          left: Math.round(left - adRect.left),
-          top: Math.round(top - adRect.top),
-          right: Math.round(right - adRect.left),
-          bottom: Math.round(bottom - adRect.top),
-          radius: zone.dataset.adSafeZone === 'algobot'
-            ? Math.round(Math.min(right - left, bottom - top) / 2)
-            : Math.round(parseFloat(getComputedStyle(zone).borderRadius) || 0),
-        });
-      }
-      return exclusions;
     };
 
     const measure = (): NativeAdRect => {
@@ -153,7 +140,7 @@ export default function NativeAdSlot({
         height: Math.round(r.height),
         clipTop: Math.max(0, 0 - top),
         clipBottom: Math.max(0, top + Math.round(r.height) - Math.round(bottom)),
-        exclusions: exclusionRects(r),
+        exclusions: [],
       };
     };
 
@@ -165,8 +152,8 @@ export default function NativeAdSlot({
       Math.abs(a.width - b.width) < 0.5 &&
       Math.abs(a.height - b.height) < 0.5 &&
       Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.5 &&
-      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5 &&
-      JSON.stringify(a.exclusions ?? []) === JSON.stringify(b.exclusions ?? []);
+      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5;
+
 
     let lastSent: NativeAdRect | null = null;
     let revision = 0;
@@ -241,7 +228,7 @@ export default function NativeAdSlot({
             }
           }
         },
-        { rootMargin: '200px 0px' },
+        { rootMargin: '600px 0px' },
       );
       io.observe(el);
     } else {
@@ -257,6 +244,10 @@ export default function NativeAdSlot({
     document.addEventListener('visibilitychange', schedulePositionSync);
     const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedulePositionSync) : null;
     resizeObserver?.observe(el);
+    // Content ABOVE the slot (async price cards, charts, AI panels) changes the
+    // slot's absolute Y without any scroll event. Observing the document body
+    // keeps the native overlay glued to the placeholder in those cases.
+    resizeObserver?.observe(document.body);
     resyncRef.current = () => {
       lastSent = null;
       schedulePositionSync();
@@ -270,7 +261,7 @@ export default function NativeAdSlot({
       window.removeEventListener('resize', schedulePositionSync);
       window.visualViewport?.removeEventListener('resize', schedulePositionSync);
       resizeObserver?.disconnect();
-      window.clearInterval(zoneRefreshTimer);
+      zoneObserver?.disconnect();
       document.removeEventListener('visibilitychange', schedulePositionSync);
       if (frame) cancelAnimationFrame(frame);
       const h = handleRef.current;
