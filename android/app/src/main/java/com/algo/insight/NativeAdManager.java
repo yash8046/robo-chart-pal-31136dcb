@@ -90,6 +90,16 @@ public class NativeAdManager {
      */
     public void loadOrConsume(String adUnitId, String placement, @NonNull LoadCallback cb) {
         NativeAd cached = cache.remove(placement);
+        if (cached == null) {
+            // Every placement uses the SAME ad unit, so a warm ad cached for a
+            // different placement is a perfectly valid fill. Reusing it removes
+            // the 3–5s blank skeleton the first time a new screen is opened.
+            java.util.Iterator<Map.Entry<String, NativeAd>> it = cache.entrySet().iterator();
+            if (it.hasNext()) {
+                cached = it.next().getValue();
+                it.remove();
+            }
+        }
         if (cached != null) {
             String token = "na_" + tokenSeq.incrementAndGet();
             issued.put(token, cached);
@@ -98,6 +108,7 @@ public class NativeAdManager {
             if (activeAdCount() < MAX_LIVE_ADS) loadInternal(adUnitId, placement, 0, null);
             return;
         }
+
         if (Boolean.TRUE.equals(loading.get(placement))) {
             // Coalesce concurrent requests for the same placement.
             addPending(placement, cb);
