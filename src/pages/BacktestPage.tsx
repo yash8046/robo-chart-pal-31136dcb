@@ -949,7 +949,7 @@ export default function BacktestPage() {
       unlockAchievement('used_backtest').catch(() => {});
       return true;
     } catch (e: any) { setCustomError(e.message || 'Backtest failed'); return false; }
-    finally { setCustomRunning(false); if (isMobile) setSidebarOpen(false); }
+    finally { setCustomRunning(false); setSidebarOpen(false); }
   };
 
   // ---- Optimizer handlers (Phase E) ----
@@ -2086,8 +2086,8 @@ export default function BacktestPage() {
             </button>
           )}
 
-          {/* Main Content */}
-          <div className="flex-1 flex flex-col overflow-auto pb-20 md:pb-0">
+          {/* Main Content — on mobile it takes the full page when settings are collapsed */}
+          <div className={`${isMobile && sidebarOpen ? 'hidden' : 'flex'} flex-1 flex-col overflow-auto pb-20 md:pb-0`}>
             {!isMobile && (
               <div className="flex items-center gap-2.5 px-4 py-2.5 border-b border-border/20 glass-card-strong">
                 <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1.5 rounded-lg hover:bg-accent/30 text-muted-foreground/50 transition-colors">
