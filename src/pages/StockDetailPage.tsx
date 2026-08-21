@@ -1313,14 +1313,16 @@ export default function StockDetailPage() {
       {/* Sticky Bottom Actions — hidden for untradeable assets (indices, metals) */}
       {!isUntradeable(data.symbol, data.yahooSymbol) && (
         <div data-ad-safe-zone className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
-          <div className="grid grid-cols-[0.72fr_1fr_1fr] gap-2.5 p-3.5 max-w-md mx-auto lg:grid-cols-3 lg:max-w-none lg:mx-0 lg:px-4">
-            <button
-              onClick={() => setSipOpen(true)}
-              className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
-            >
-              <Repeat className="w-4 h-4" />
-              SIP
-            </button>
+          <div className={`grid gap-2.5 p-3.5 max-w-md mx-auto lg:max-w-none lg:mx-0 lg:px-4 ${METAL_SYMBOLS.has((data.yahooSymbol || '').toUpperCase()) ? 'grid-cols-2 lg:grid-cols-2' : 'grid-cols-[0.72fr_1fr_1fr] lg:grid-cols-3'}`}>
+            {!METAL_SYMBOLS.has((data.yahooSymbol || '').toUpperCase()) && (
+              <button
+                onClick={() => setSipOpen(true)}
+                className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
+              >
+                <Repeat className="w-4 h-4" />
+                SIP
+              </button>
+            )}
             <button
               onClick={() => setTradeSheet({ open: true, side: 'sell' })}
               className="h-[52px] lg:h-14 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-loss to-rose-500 text-white shadow-lg shadow-loss/20 active:scale-[0.97] transition-transform"
