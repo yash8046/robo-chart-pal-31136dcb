@@ -100,12 +100,8 @@ export default function AdminAnalyticsPage() {
     'Reward Claims': d.reward_claimers ?? 0,
   })), [data]);
 
-  const ageGroups = useMemo(() => {
-    const rows = data?.age_groups || [];
-    const total = rows.reduce((s, r) => s + (r.users || 0), 0) || 0;
-    return rows.map((r) => ({ ...r, pct: total ? r.users / total : 0 }));
-  }, [data]);
-  const ageTotal = useMemo(() => ageGroups.reduce((s, r) => s + r.users, 0), [ageGroups]);
+
+
 
 
   return (
@@ -176,14 +172,8 @@ export default function AdminAnalyticsPage() {
             <KpiCard icon={Repeat} label="D7 Retention" value={fmtPct(data.retention.d7)} sub="Users active after 7 days" accent="text-gain" />
           </div>
 
-          {/* Age groups */}
-          <Card className="p-4 bg-card/60 backdrop-blur border-border">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Users className="w-4 h-4 text-primary" /> Users by age group
-              </h2>
-              <Badge variant="outline" className="text-[10px]">{fmtNum(ageTotal)} profiles</Badge>
-            </div>
+
+
 
 
 
