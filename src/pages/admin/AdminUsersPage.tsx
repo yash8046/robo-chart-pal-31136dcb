@@ -78,7 +78,9 @@ const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader
 const PAID_PLANS = ['starter_plus', 'trader', 'pro'];
 
 const normalizePlan = (plan: string | null | undefined) => (plan === 'free' || !plan ? 'starter' : plan);
-const planLabel = (plan: string | null | undefined) => normalizePlan(plan).replace(/_/g, ' ');
+// Display names come from the single source of truth (Free / Basic / Pro / Elite),
+// never from the raw legacy DB key.
+const planLabel = planLabelShared;
 
 export default function AdminUsersPage() {
   const [search, setSearch] = useState('');
