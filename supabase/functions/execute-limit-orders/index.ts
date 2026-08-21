@@ -413,7 +413,7 @@ Deno.serve(async (req) => {
     await trace({ stage: "fx_rate", symbol: "USDINR=X", current_price: usdToInr });
 
     const now = Date.now();
-    const bandCache = new Map<string, { high: number | null; low: number | null; last: number | null; error?: string }>();
+    const bandCache = new Map<string, Band>();
     const getBand = async (symbol: string) => {
       if (bandCache.has(symbol)) return bandCache.get(symbol)!;
       const band = await fetchYahooBand(symbol);
