@@ -38,7 +38,7 @@ function RewardStreakBadge() {
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
-import { useAchievementProfit } from '@/hooks/useAchievementProfit';
+import { countAllTrades } from '@/lib/tradeCounting';
 import AchievementIcon from '@/components/AchievementIcon';
 
 interface ProfileSidebarProps {
@@ -63,7 +63,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const [signingOut, setSigningOut] = useState(false);
 
   const isLowCredits = credits !== null && credits <= 4;
-  const totalTrades = trades.length + cryptoTrades.length + sipTransactions.length;
+  // Every executed order across stocks, crypto and SIP (buys + sells).
+  const totalTrades = countAllTrades({ stockTrades: trades, cryptoTrades, sipTransactions });
   const winningTrades =
     trades.filter(t => (t.pnl || 0) > 0).length +
     cryptoTrades.filter(t => (t.pnl || 0) > 0).length;

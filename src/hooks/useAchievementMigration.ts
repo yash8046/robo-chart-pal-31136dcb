@@ -134,7 +134,7 @@ export function useAchievementMigration({
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user, level, trackingVersion, profitWatermark.highest]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.longestStreak, user, level, trackingVersion, profitWatermark.highest]);
 
   // Push live profit up to the server watermark when it exceeds it.
   // Throttled inside the hook to once every 30s.
