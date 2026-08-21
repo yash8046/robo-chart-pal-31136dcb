@@ -9,6 +9,8 @@ import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import { useAchievementProfit } from '@/hooks/useAchievementProfit';
+import { useSipTransactions } from '@/hooks/useSipData';
+import { buildAllTrades } from '@/lib/tradeCounting';
 import type { TrackingKey } from '@/lib/userLocalStorage';
 
 interface AchievementMigrationArgs {
@@ -40,15 +42,19 @@ export function useAchievementMigration({
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const profitWatermark = useAchievementProfit();
+  const { data: sipTransactions = [] } = useSipTransactions();
   const syncingRef = useRef(false);
   const lastAttemptRef = useRef('');
 
   const stats: AchievementStats = useMemo(() => {
     const gc = (key: TrackingKey) => user ? getUserCounter(user.id, key) : 0;
-    const combinedTrades = [
-      ...trades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
-      ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
-    ].sort((a, b) => a.timestamp - b.timestamp);
+    // Trade milestones count every executed order: stocks, crypto AND SIP
+    // (buys + sells, both asset classes) — see src/lib/tradeCounting.ts.
+    const combinedTrades = buildAllTrades({
+      stockTrades: trades,
+      cryptoTrades,
+      sipTransactions,
+    });
 
     // Build a symbol → market map from the watchlist (covers active + previous entries).
     // A symbol is "US" when its yahoo symbol has no Indian suffix and is not an index.
@@ -128,7 +134,7 @@ export function useAchievementMigration({
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user, level, trackingVersion, profitWatermark.highest]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.longestStreak, user, level, trackingVersion, profitWatermark.highest]);
 
   // Push live profit up to the server watermark when it exceeds it.
   // Throttled inside the hook to once every 30s.

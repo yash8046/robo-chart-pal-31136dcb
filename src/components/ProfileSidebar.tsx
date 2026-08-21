@@ -38,7 +38,7 @@ function RewardStreakBadge() {
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
-import { useAchievementProfit } from '@/hooks/useAchievementProfit';
+import { countAllTrades } from '@/lib/tradeCounting';
 import AchievementIcon from '@/components/AchievementIcon';
 
 interface ProfileSidebarProps {
@@ -63,7 +63,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const [signingOut, setSigningOut] = useState(false);
 
   const isLowCredits = credits !== null && credits <= 4;
-  const totalTrades = trades.length + cryptoTrades.length + sipTransactions.length;
+  // Every executed order across stocks, crypto and SIP (buys + sells).
+  const totalTrades = countAllTrades({ stockTrades: trades, cryptoTrades, sipTransactions });
   const winningTrades =
     trades.filter(t => (t.pnl || 0) > 0).length +
     cryptoTrades.filter(t => (t.pnl || 0) > 0).length;
@@ -75,13 +76,11 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
     currentPrice: p.currentPrice,
     quantity: p.quantity,
   })));
-  // Sidebar shows the HIGHEST realized profit ever achieved (matches the
-  // achievement high-water mark from `profiles.highest_achievement_profit`).
-  // Unrealized/SIP PnL fluctuates with price ticks so it can't drive the
-  // achievement or lifetime-profit display.
-  const profitWatermark = useAchievementProfit();
-  const liveRealized = stockProfit.realizedProfit + cryptoProfit.realizedProfit;
-  const totalPnl = Math.max(profitWatermark.highest ?? 0, liveRealized);
+  // Sidebar shows the CURRENT live P&L across every book: stocks (realized +
+  // unrealized), crypto (realized + unrealized) and SIP holdings. This is a
+  // live figure — it can go down. Achievement watermarks stay separate.
+  const totalPnl =
+    stockProfit.totalProfit + cryptoProfit.totalProfit + (sipTotals?.pnl || 0);
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userEmail = user?.email || '';
