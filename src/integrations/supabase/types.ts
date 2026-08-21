@@ -4523,6 +4523,7 @@ export type Database = {
         }
         Returns: number
       }
+      normalize_timezone: { Args: { _tz: string }; Returns: string }
       not_banned: { Args: { _user_id?: string }; Returns: boolean }
       place_bracket_order: {
         Args: {
