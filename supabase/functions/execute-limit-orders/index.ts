@@ -179,14 +179,49 @@ async function fetchYahooBand(symbol: string): Promise<Band> {
 // Compute the high/low band ONLY from candles formed strictly after a reference time
 // (typically the order's created_at). This prevents a limit placed during off-hours
 // from being immediately filled against stale intraday wicks from earlier in the day.
-function bandSince(band: Band, sinceMs: number): { high: number | null; low: number | null; last: number | null } {
+function bandSince(band: Band, sinceMs: number): { high: number | null; low: number | null; last: number | null; candles: Candle[] } {
   const eligible = band.candles.filter((c) => c.ts > sinceMs);
-  if (!eligible.length) return { high: null, low: null, last: null };
+  if (!eligible.length) return { high: null, low: null, last: null, candles: [] };
   return {
     high: Math.max(...eligible.map((c) => c.high)),
     low: Math.min(...eligible.map((c) => c.low)),
     last: eligible[eligible.length - 1].close,
+    candles: eligible,
   };
+}
+
+/**
+ * Realistic fill price with price improvement.
+ *
+ * A limit order must never fill WORSE than its limit, but it should fill at the
+ * actual traded price when that price is BETTER:
+ *   SELL limit 10, market trading at 11 → sold at 11 (not 10)
+ *   BUY  limit 10, market trading at 9  → bought at 9 (not 10)
+ *
+ * We replay the eligible candles, find the first one that touched the limit,
+ * and use that candle's open when it already sits on the favourable side
+ * (a gap / marketable order); otherwise the limit is exactly where the fill
+ * happened intrabar.
+ * `mode`: "protective" (stop-loss) fills at the trigger or worse (gap through).
+ */
+function resolveFillPrice(
+  side: "buy" | "sell",
+  limit: number,
+  candlesInr: { open: number; high: number; low: number; close: number }[],
+  mode: "limit" | "protective" = "limit",
+): number {
+  const better = (a: number, b: number) => (side === "sell" ? Math.max(a, b) : Math.min(a, b));
+  const worse = (a: number, b: number) => (side === "sell" ? Math.min(a, b) : Math.max(a, b));
+  const touched = (c: { high: number; low: number }) =>
+    mode === "protective"
+      ? (side === "sell" ? c.low <= limit : c.high >= limit)
+      : (side === "sell" ? c.high >= limit : c.low <= limit);
+  for (const c of candlesInr) {
+    if (!touched(c)) continue;
+    // Protective (SL) orders slip in the unfavourable direction on a gap.
+    return mode === "protective" ? worse(limit, c.open) : better(limit, c.open);
+  }
+  return limit;
 }
 
 // BUG-05 fix: persist the live FX in system_settings and fall back to the last
