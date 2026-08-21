@@ -438,18 +438,16 @@ export default function AdminPromosPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="space-y-1">
-                  <Label>Target plan</Label>
-                  <Select value={editing.target_plan} onValueChange={(v: any) => patchEdit({ target_plan: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All</SelectItem>
-                      <SelectItem value="free">Free only</SelectItem>
-                      <SelectItem value="pro">Pro only</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <PromoTargeting
+                value={{
+                  target_mode: editing.target_mode || 'all',
+                  target_plans: editing.target_plans || [],
+                  target_user_ids: editing.target_user_ids || [],
+                }}
+                onChange={(patch) => patchEdit(patch as any)}
+              />
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label>Target region</Label>
                   <Select value={editing.target_region} onValueChange={(v: any) => patchEdit({ target_region: v })}>
