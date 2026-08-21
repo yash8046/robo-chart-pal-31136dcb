@@ -64,6 +64,15 @@ const DESKTOP_TABS = [
 
 const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
+// Metals/commodities: always searchable (not part of the NSE/US master list).
+const COMMODITY_SEARCH_ROWS: (MasterStock & { keywords: string[] })[] = [
+  { symbol: 'GC=F', name: 'Gold (XAU/USD)', yahoo_symbol: 'GC=F', keywords: ['gold', 'xauusd', 'xau/usd', 'gc=f', 'gcf'] },
+  { symbol: 'SI=F', name: 'Silver (XAG/USD)', yahoo_symbol: 'SI=F', keywords: ['silver', 'xagusd', 'si=f'] },
+  { symbol: 'PL=F', name: 'Platinum', yahoo_symbol: 'PL=F', keywords: ['platinum', 'pl=f'] },
+  { symbol: 'PA=F', name: 'Palladium', yahoo_symbol: 'PA=F', keywords: ['palladium', 'pa=f'] },
+];
+
+
 const getHomeTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ease-out z-10 active:scale-[0.98] ${
   isActive
     ? 'text-primary'
@@ -185,15 +194,26 @@ const Index = () => {
     })();
   }, [searchFocused]);
 
-  const searchResults = searchQuery
-    ? masterStocks
-        .filter(s => usMarketEnabled || !isUSStockRow(s))
-        .filter(s =>
-          s.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          s.name.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-        .slice(0, 10)
+  // Commodities (metals) are always searchable regardless of region toggle.
+  const commodityMatches = searchQuery
+    ? COMMODITY_SEARCH_ROWS.filter(row => {
+        const q = searchQuery.toLowerCase().replace(/[^a-z0-9]/g, '');
+        return row.keywords.some(k => k.replace(/[^a-z0-9]/g, '').includes(q));
+      }).map(({ keywords, ...row }) => row)
     : [];
+
+  const searchResults = searchQuery
+    ? [
+        ...commodityMatches,
+        ...masterStocks
+          .filter(s => usMarketEnabled || !isUSStockRow(s))
+          .filter(s =>
+            s.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            s.name.toLowerCase().includes(searchQuery.toLowerCase())
+          ),
+      ].slice(0, 10)
+    : [];
+
 
   const watchlistMap = new Map(watchlist.map(w => [w.symbol, w]));
 
