@@ -13,6 +13,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { getUserCounter } from '@/lib/userLocalStorage';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
+import { buildAllTrades } from '@/lib/tradeCounting';
 import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useAchievementProfit } from '@/hooks/useAchievementProfit';
