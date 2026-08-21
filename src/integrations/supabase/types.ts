@@ -155,6 +155,48 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_daily_stats: {
+        Row: {
+          computed_at: string
+          dau: number
+          day: string
+          events: number
+          new_users: number
+          returning_users: number
+          reward_claimers: number
+          reward_claims: number
+          sessions: number
+          traders: number
+          trades: number
+        }
+        Insert: {
+          computed_at?: string
+          dau?: number
+          day: string
+          events?: number
+          new_users?: number
+          returning_users?: number
+          reward_claimers?: number
+          reward_claims?: number
+          sessions?: number
+          traders?: number
+          trades?: number
+        }
+        Update: {
+          computed_at?: string
+          dau?: number
+          day?: string
+          events?: number
+          new_users?: number
+          returning_users?: number
+          reward_claimers?: number
+          reward_claims?: number
+          sessions?: number
+          traders?: number
+          trades?: number
+        }
+        Relationships: []
+      }
       ai_analysis_jobs: {
         Row: {
           asset_key: string
@@ -3798,6 +3840,7 @@ export type Database = {
         Returns: Json
       }
       admin_credits_summary: { Args: never; Returns: Json }
+      admin_daily_stats_series: { Args: { p_days?: number }; Returns: Json }
       admin_delete_experiment: { Args: { _id: string }; Returns: undefined }
       admin_experiment_results: { Args: { _id: string }; Returns: Json }
       admin_force_unlock_achievement: {
@@ -4800,6 +4843,7 @@ export type Database = {
         }
         Returns: string
       }
+      rollup_admin_daily_stats: { Args: { p_days?: number }; Returns: number }
       sell_sip_units: {
         Args: {
           _holding_id: string
