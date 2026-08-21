@@ -228,7 +228,7 @@ export default function NativeAdSlot({
             }
           }
         },
-        { rootMargin: '200px 0px' },
+        { rootMargin: '600px 0px' },
       );
       io.observe(el);
     } else {
@@ -244,6 +244,10 @@ export default function NativeAdSlot({
     document.addEventListener('visibilitychange', schedulePositionSync);
     const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedulePositionSync) : null;
     resizeObserver?.observe(el);
+    // Content ABOVE the slot (async price cards, charts, AI panels) changes the
+    // slot's absolute Y without any scroll event. Observing the document body
+    // keeps the native overlay glued to the placeholder in those cases.
+    resizeObserver?.observe(document.body);
     resyncRef.current = () => {
       lastSent = null;
       schedulePositionSync();
@@ -257,7 +261,7 @@ export default function NativeAdSlot({
       window.removeEventListener('resize', schedulePositionSync);
       window.visualViewport?.removeEventListener('resize', schedulePositionSync);
       resizeObserver?.disconnect();
-      window.clearInterval(zoneRefreshTimer);
+      zoneObserver?.disconnect();
       document.removeEventListener('visibilitychange', schedulePositionSync);
       if (frame) cancelAnimationFrame(frame);
       const h = handleRef.current;
