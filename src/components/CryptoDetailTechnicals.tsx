@@ -37,7 +37,7 @@ function SignalBadge({ signal }: { signal: SignalType }) {
  * Technicals view for a crypto pair — parity with StockDetailTechnicals but
  * powered by Binance klines (USD) instead of Yahoo (INR).
  */
-export function CryptoDetailTechnicals({ pair, interval }: { pair: string; interval: string }) {
+export function CryptoDetailTechnicals({ pair, interval, adSlot }: { pair: string; interval: string; adSlot?: React.ReactNode }) {
   const [result, setResult] = useState<TechnicalSummaryResult | null>(null);
   const [lastCandle, setLastCandle] = useState<{ high: number; low: number; close: number } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -142,6 +142,8 @@ export function CryptoDetailTechnicals({ pair, interval }: { pair: string; inter
           Observational bias derived from classical indicators. Not investment advice.
         </p>
       </div>
+
+      {adSlot}
 
       <div>
         <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Indicators</p>

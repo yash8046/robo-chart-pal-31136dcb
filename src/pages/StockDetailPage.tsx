@@ -1293,8 +1293,8 @@ export default function StockDetailPage() {
               timeframe={TF_MAP[chartTf] || 'SD_1D'}
               marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
               lastCandle={chartCandles[chartCandles.length - 1]}
+              adSlot={<NativeAdSlot placement="stock_technicals" />}
             />
-            <NativeAdSlot placement="stock_technicals" />
           </div>
         )}
 
