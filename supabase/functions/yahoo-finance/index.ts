@@ -76,6 +76,23 @@ async function readDbCache(key: string): Promise<string | null> {
   }
 }
 
+/** Ignores expiry — used only when Yahoo is unreachable, so users see the
+ *  last-known data instead of an error/blank screen. */
+async function readStaleDbCache(key: string): Promise<string | null> {
+  if (!db) return null;
+  try {
+    const { data } = await db
+      .from("stock_quotes_cache")
+      .select("payload")
+      .eq("cache_key", key)
+      .maybeSingle();
+    if (!data) return null;
+    return typeof data.payload === "string" ? data.payload : JSON.stringify(data.payload);
+  } catch {
+    return null;
+  }
+}
+
 async function writeDbCache(key: string, payload: string, ttlMs: number): Promise<void> {
   if (!db) return;
   try {
