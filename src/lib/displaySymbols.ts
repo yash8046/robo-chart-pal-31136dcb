@@ -11,6 +11,8 @@ const INDEX_DISPLAY_NAMES: Record<string, string> = {
   BANKNIFTY: 'BANK NIFTY',
   'BANK NIFTY': 'BANK NIFTY',
   'GC=F': 'GOLD /g',
+  'XAUUSD=X': 'GOLD SPOT /g',
+  'XAUUSD': 'GOLD SPOT /g',
   'SI=F': 'SILVER /g',
   'PA=F': 'PALLADIUM /g',
   'PL=F': 'PLATINUM /g',

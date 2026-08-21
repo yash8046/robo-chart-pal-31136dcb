@@ -479,7 +479,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     ZM: 'zm', DDOG: 'ddog', ROKU: 'roku', SNAP: 'snap', PINS: 'pins',
     LYFT: 'lyft', NET: 'net', CRWD: 'crwd', MDB: 'mdb',
     // ---- Precious metals (Yahoo futures symbols become GC_F / SI_F / PA_F / PL_F after cleanSymbol) ----
-    GC_F: 'gold', GOLD: 'gold',
+    GC_F: 'gold', GOLD: 'gold', XAUUSD_X: 'gold', XAUUSD: 'gold', XAU: 'gold',
     SI_F: 'silver', SILVER: 'silver',
     PA_F: 'palladium', PALLADIUM: 'palladium',
     PL_F: 'platinum', PLATINUM: 'platinum',
