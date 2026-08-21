@@ -45,10 +45,13 @@ export function useAchievementMigration({
 
   const stats: AchievementStats = useMemo(() => {
     const gc = (key: TrackingKey) => user ? getUserCounter(user.id, key) : 0;
-    const combinedTrades = [
-      ...trades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
-      ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
-    ].sort((a, b) => a.timestamp - b.timestamp);
+    // Trade milestones count every executed order: stocks, crypto AND SIP
+    // (buys + sells, both asset classes) — see src/lib/tradeCounting.ts.
+    const combinedTrades = buildAllTrades({
+      stockTrades: trades,
+      cryptoTrades,
+      sipTransactions,
+    });
 
     // Build a symbol → market map from the watchlist (covers active + previous entries).
     // A symbol is "US" when its yahoo symbol has no Indian suffix and is not an index.
