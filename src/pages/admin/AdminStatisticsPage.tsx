@@ -188,6 +188,39 @@ export default function AdminStatisticsPage() {
         </ChartCard>
       </section>
 
+      {/* ───── Age groups ───── */}
+      <section className="grid gap-3">
+        <ChartCard title="Users by age group" icon={Users}>
+          <div className="grid gap-4 md:grid-cols-2 items-center">
+            <DonutChart slices={ageSlices} />
+            <div className="space-y-2">
+              {ageSlices.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No profile age data yet.</p>
+              ) : ageSlices.map((s, i) => {
+                const pct = ageTotal ? s.count / ageTotal : 0;
+                return (
+                  <div key={s.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-2 text-muted-foreground">
+                        <span className="w-2 h-2 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
+                        {s.label}
+                      </span>
+                      <span className="tabular-nums text-foreground">
+                        {fmtInt(s.count)} <span className="text-muted-foreground">({(pct * 100).toFixed(1)}%)</span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                      <div className="h-full rounded-full" style={{ width: `${Math.max(2, pct * 100)}%`, background: PALETTE[i % PALETTE.length] }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </ChartCard>
+      </section>
+
+
       <section className="grid gap-3 md:grid-cols-3">
         <ChartCard title="Account region" icon={Globe}>
           <DonutChart slices={data?.by_region ?? []} />
