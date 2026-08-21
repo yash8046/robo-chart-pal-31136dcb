@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Users, Activity, MousePointerClick, Clock, TrendingUp,
-  RefreshCw, BarChart3, Eye, Repeat, Smartphone,
+  RefreshCw, BarChart3, Eye, Repeat, Smartphone, Gift,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
@@ -167,7 +167,7 @@ export default function AdminAnalyticsPage() {
             <KpiCard icon={Eye} label="Page Views" value={fmtNum(data.totals.page_views)} sub={`${fmtNum(data.totals.events)} total events`} />
             <KpiCard icon={Clock} label="Avg Session" value={fmtMs(data.totals.avg_session_ms)} sub={`Median ${fmtMs(data.totals.median_session_ms)}`} accent="text-accent" />
             <KpiCard icon={MousePointerClick} label="Bounce Rate" value={fmtPct(data.totals.bounce_rate)} sub="Single-page sessions" accent="text-warning" />
-            <KpiCard icon={Gift} label="Claimers ({days}d)" value={fmtNum(data.totals.reward_claimers_window ?? 0)} sub="Unique reward claimers in window" accent="text-warning" />
+            <KpiCard icon={Gift} label={`Claimers (${days}d)`} value={fmtNum(data.totals.reward_claimers_window ?? 0)} sub="Unique reward claimers in window" accent="text-warning" />
           </div>
 
           {/* Retention */}
@@ -244,6 +244,7 @@ export default function AdminAnalyticsPage() {
                 <Area type="monotone" dataKey="DAU" stroke="hsl(var(--primary))" fill="url(#gDau)" strokeWidth={2} />
                 <Area type="monotone" dataKey="Sessions" stroke="hsl(var(--accent))" fill="url(#gSes)" strokeWidth={2} />
                 <Area type="monotone" dataKey="Page Views" stroke="hsl(var(--gain))" fillOpacity={0} strokeWidth={2} />
+                <Area type="monotone" dataKey="Reward Claims" stroke="hsl(var(--warning))" fillOpacity={0} strokeWidth={2} strokeDasharray="4 3" />
               </AreaChart>
             </ResponsiveContainer>
           </Card>
