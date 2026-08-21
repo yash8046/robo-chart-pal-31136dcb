@@ -43,6 +43,7 @@ const US_PLACEHOLDERS: MarketTickerItem[] = [
   { name: 'RUSSELL 2000', symbol: '^RUT', price: 0, changePercent: 0, quoteCurrency: 'USD' },
   { name: 'VIX', symbol: '^VIX', price: 0, changePercent: 0, quoteCurrency: 'USD' },
   { name: 'GOLD /g', symbol: 'GC=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
+  { name: 'GOLD SPOT /g', symbol: 'XAUUSD=X', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
   { name: 'SILVER /g', symbol: 'SI=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
 ];
 
