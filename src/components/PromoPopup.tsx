@@ -18,7 +18,11 @@ interface Promo {
   cta_url: string | null;
   target_plan: 'all' | 'free' | 'pro';
   target_region: 'all' | 'IN' | 'US';
+  target_mode?: 'all' | 'plans' | 'users' | 'combined' | null;
+  target_plans?: string[] | null;
+  target_user_ids?: string[] | null;
   priority: number;
+
   starts_at?: string | null;
   ends_at?: string | null;
 }
@@ -85,7 +89,7 @@ export default function PromoPopup() {
       const nowIso = new Date().toISOString();
       const { data, error } = await (supabase as any)
         .from('promo_campaigns')
-        .select('id,title,body,image_url,badge,cta_label,cta_url,target_plan,target_region,priority,enabled,starts_at,ends_at')
+        .select('id,title,body,image_url,badge,cta_label,cta_url,target_plan,target_region,target_mode,target_plans,target_user_ids,priority,enabled,starts_at,ends_at')
         .eq('enabled', true)
         .or(`starts_at.is.null,starts_at.lte.${nowIso}`)
         .or(`ends_at.is.null,ends_at.gte.${nowIso}`)
@@ -97,15 +101,30 @@ export default function PromoPopup() {
       const dismissed = loadDismissed();
       const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
       const now = Date.now();
+      // Admins can read every promo (admin RLS policy), so targeting must also be
+      // enforced client-side or test promos leak to the wrong account.
+      const matchesTargeting = (p: any) => {
+        const mode = p.target_mode || 'all';
+        if (mode === 'all') return true;
+        const users: string[] = p.target_user_ids || [];
+        const plans: string[] = p.target_plans || [];
+        const inUsers = users.includes(user.id);
+        const inPlans = plans.length > 0 && plans.includes(plan || 'free');
+        if (mode === 'users') return inUsers;
+        if (mode === 'plans') return inPlans;
+        return inUsers || inPlans; // combined (OR)
+      };
       const match = (data as any[]).find((p) => {
         if (p.enabled === false) return false;
         if (p.starts_at && new Date(p.starts_at).getTime() > now) return false;
         if (p.ends_at && new Date(p.ends_at).getTime() < now) return false;
+        if (!matchesTargeting(p)) return false;
         if (p.target_plan !== 'all' && p.target_plan !== userPlan) return false;
         if (p.target_region !== 'all' && p.target_region !== region) return false;
         const last = dismissed[p.id] || 0;
         return last < oneDayAgo;
       });
+
       if (match) {
         setPromo(match as Promo);
         setOpen(true);
