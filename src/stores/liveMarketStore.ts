@@ -81,6 +81,37 @@ function quoteEquals(a: LiveQuote | undefined, b: LiveQuote): boolean {
   );
 }
 
+/**
+ * Validate + merge an incoming quote against the last known good one.
+ *
+ * Producers occasionally emit an "empty" quote (price 0 / NaN) when a fetch
+ * fails, a market is closed, or a payload is partial. Writing that into the
+ * store made every consumer flash ₹0 and then snap back to the real price.
+ * Rules:
+ *  - a non-positive / non-finite price is DROPPED entirely (returns null)
+ *    when we already have a good value, and never stored otherwise;
+ *  - optional fields that are missing/invalid inherit the previous value.
+ */
+function mergeQuote(prev: LiveQuote | undefined, next: LiveQuote): LiveQuote | null {
+  const priceOk = Number.isFinite(next.price) && next.price > 0;
+  if (!priceOk) return null;
+
+  const keep = <T,>(v: T | undefined, fallback: T | undefined): T | undefined =>
+    typeof v === 'number' ? (Number.isFinite(v) && v > 0 ? v : fallback) : (v ?? fallback);
+
+  return {
+    ...next,
+    changePct: Number.isFinite(next.changePct) ? next.changePct : (prev?.changePct ?? 0),
+    change: Number.isFinite(next.change as number) ? next.change : prev?.change,
+    prevClose: keep(next.prevClose, prev?.prevClose),
+    open: keep(next.open, prev?.open),
+    high: keep(next.high, prev?.high),
+    low: keep(next.low, prev?.low),
+    volume: next.volume ?? prev?.volume,
+    quoteVolume: next.quoteVolume ?? prev?.quoteVolume,
+  };
+}
+
 export const useLiveMarketStore = create<LiveMarketState>((set, get) => ({
   cryptoPrices: {},
   stockPrices: {},
