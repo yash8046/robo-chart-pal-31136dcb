@@ -30,6 +30,8 @@ type Stats = {
   signups_daily: Daily[];
   by_country: Slice[];
   by_gender: Slice[];
+  age_groups?: { bucket: string; users: number }[];
+  age_total_users?: number;
   by_region: Slice[];
   by_currency: Slice[];
   by_theme: Slice[];
