@@ -151,11 +151,13 @@ async function fetchYahooBand(symbol: string): Promise<Band> {
     const hi = quote?.high ?? [];
     const lo = quote?.low ?? [];
     const cl = quote?.close ?? [];
+    const op = quote?.open ?? [];
     const candles: Candle[] = [];
     for (let i = 0; i < ts.length; i++) {
-      const h = Number(hi[i]); const l = Number(lo[i]); const c = Number(cl[i]);
+      const h = Number(hi[i]); const l = Number(lo[i]); const c = Number(cl[i]); const o = Number(op[i]);
       if (Number.isFinite(h) && Number.isFinite(l) && h > 0 && l > 0) {
-        candles.push({ ts: Number(ts[i]) * 1000, high: h, low: l, close: Number.isFinite(c) && c > 0 ? c : (h + l) / 2 });
+        const close = Number.isFinite(c) && c > 0 ? c : (h + l) / 2;
+        candles.push({ ts: Number(ts[i]) * 1000, open: Number.isFinite(o) && o > 0 ? o : close, high: h, low: l, close });
       }
     }
     const metaPrice = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
