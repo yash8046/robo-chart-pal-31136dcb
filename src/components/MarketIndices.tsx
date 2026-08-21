@@ -248,6 +248,9 @@ export default function MarketIndices() {
             previousClose = previousClose * factor;
           }
 
+          // Empty/failed quote → keep the last known good value instead of 0.
+          if (!(price > 0) && previousPrice > 0 && previous) return previous;
+
           return {
             ...item,
             displaySymbol: (region === 'US' ? '$' : (item.quoteCurrency === 'USD' ? '₹' : '')) as '$' | '₹' | '',
