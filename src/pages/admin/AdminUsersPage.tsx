@@ -164,8 +164,9 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight">User Management</h1>
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+          <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">User Management</h1>
+
           <p className="mt-1 text-sm text-muted-foreground">
             {total.toLocaleString('en-GB')} total
             {planFilter !== 'all' && ` · showing ${filteredUsers.length.toLocaleString('en-GB')}`}
