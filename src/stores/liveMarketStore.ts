@@ -155,14 +155,16 @@ export const useLiveMarketStore = create<LiveMarketState>((set, get) => ({
   setCryptoPrice: (pairRaw, quote) => {
     const pair = pairRaw.toUpperCase();
     const cur = get().cryptoPrices[pair];
-    if (quoteEquals(cur, quote)) return;
-    set((s) => ({ cryptoPrices: { ...s.cryptoPrices, [pair]: quote } }));
+    const merged = mergeQuote(cur, quote);
+    if (!merged || quoteEquals(cur, merged)) return;
+    set((s) => ({ cryptoPrices: { ...s.cryptoPrices, [pair]: merged } }));
   },
 
   setStockPrice: (key, quote) => {
     const cur = get().stockPrices[key];
-    if (quoteEquals(cur, quote)) return;
-    set((s) => ({ stockPrices: { ...s.stockPrices, [key]: quote } }));
+    const merged = mergeQuote(cur, quote);
+    if (!merged || quoteEquals(cur, merged)) return;
+    set((s) => ({ stockPrices: { ...s.stockPrices, [key]: merged } }));
   },
 
   setManyCryptoPrices: (updates) => {
@@ -171,8 +173,9 @@ export const useLiveMarketStore = create<LiveMarketState>((set, get) => ({
     const next: Record<string, LiveQuote> = { ...cur };
     for (const [pair, q] of updates) {
       const key = pair.toUpperCase();
-      if (!quoteEquals(cur[key], q)) {
-        next[key] = q;
+      const merged = mergeQuote(cur[key], q);
+      if (merged && !quoteEquals(cur[key], merged)) {
+        next[key] = merged;
         mutated = true;
       }
     }
