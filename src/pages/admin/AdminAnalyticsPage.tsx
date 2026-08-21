@@ -184,39 +184,8 @@ export default function AdminAnalyticsPage() {
               </h2>
               <Badge variant="outline" className="text-[10px]">{fmtNum(ageTotal)} profiles</Badge>
             </div>
-            {!ageGroups.length ? (
-              <div className="text-sm text-muted-foreground py-6 text-center">No profile age data yet.</div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                <ResponsiveContainer width="100%" height={220}>
-                  <RPieChart>
-                    <Pie data={ageGroups} dataKey="users" nameKey="bucket" innerRadius={45} outerRadius={80} paddingAngle={2}>
-                      {ageGroups.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                    </Pie>
-                    <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8, fontSize: 12 }} />
-                  </RPieChart>
-                </ResponsiveContainer>
-                <div className="space-y-2">
-                  {ageGroups.map((r, i) => (
-                    <div key={r.bucket} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-2 text-muted-foreground">
-                          <span className="w-2 h-2 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
-                          {r.bucket}
-                        </span>
-                        <span className="tabular-nums text-foreground">
-                          {fmtNum(r.users)} <span className="text-muted-foreground">({fmtPct(r.pct)})</span>
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                        <div className="h-full rounded-full" style={{ width: `${Math.max(2, r.pct * 100)}%`, background: COLORS[i % COLORS.length] }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Card>
+
+
 
 
           {/* Time series */}
