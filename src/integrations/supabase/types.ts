@@ -3840,6 +3840,7 @@ export type Database = {
         Returns: Json
       }
       admin_credits_summary: { Args: never; Returns: Json }
+      admin_daily_stats_series: { Args: { p_days?: number }; Returns: Json }
       admin_delete_experiment: { Args: { _id: string }; Returns: undefined }
       admin_experiment_results: { Args: { _id: string }; Returns: Json }
       admin_force_unlock_achievement: {
