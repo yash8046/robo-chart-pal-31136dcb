@@ -115,35 +115,68 @@ export default function NativeAdSlot({
       attributeFilter: ['data-ad-safe-zone'],
     });
 
-    const bottomBoundary = (left: number, right: number) => {
-      let boundary = window.innerHeight;
-      for (const z of safeZones) {
-        const r = z.getBoundingClientRect();
-        if (r.width <= 0 || r.height <= 0) continue;
-        if (r.right <= left || r.left >= right) continue;
-        if (r.top < boundary) boundary = r.top;
-      }
-      return boundary;
-    };
+    // WIDE safe zones (fixed Buy/Sell/SIP action bars) crop the overlay's
+    // bottom edge. SMALL zones (the circular AlgoBot bubble / its greeting)
+    // must NOT crop the whole ad — that was clipping the INSTALL button. They
+    // are sent down as precise rounded EXCLUSION cut-outs instead, so only the
+    // area directly behind the bubble is freed.
+    const WIDE_ZONE_RATIO = 0.5;
 
     const measure = (): NativeAdRect => {
       const r = el.getBoundingClientRect();
-      const bottom = bottomBoundary(r.left, r.right);
-      // Snap to whole CSS pixels: sub-pixel deltas during momentum scrolling
-      // were making the overlay appear to wobble against the page content.
       const top = Math.round(r.top);
       const left = Math.round(r.left);
+      const width = Math.round(r.width);
+      const height = Math.round(r.height);
+      const right = left + width;
+      const bottomEdge = top + height;
+
+      let boundary = window.innerHeight;
+      const exclusions: NativeAdExclusionRect[] = [];
+
+      for (const z of safeZones) {
+        const zr = z.getBoundingClientRect();
+        if (zr.width <= 0 || zr.height <= 0) continue;
+        if (zr.right <= left || zr.left >= right) continue;
+        if (zr.bottom <= top || zr.top >= bottomEdge) continue;
+
+        if (zr.width >= width * WIDE_ZONE_RATIO) {
+          if (zr.top < boundary) boundary = zr.top;
+          continue;
+        }
+
+        // Small floating element: rounded cut-out relative to the ad rect,
+        // clamped to the ad bounds with a small breathing margin.
+        const m = 4;
+        const exLeft = Math.max(0, Math.round(zr.left - left) - m);
+        const exTop = Math.max(0, Math.round(zr.top - top) - m);
+        const exRight = Math.min(width, Math.round(zr.right - left) + m);
+        const exBottom = Math.min(height, Math.round(zr.bottom - top) + m);
+        if (exRight <= exLeft || exBottom <= exTop) continue;
+        exclusions.push({
+          left: exLeft,
+          top: exTop,
+          right: exRight,
+          bottom: exBottom,
+          radius: Math.min(exRight - exLeft, exBottom - exTop) / 2,
+        });
+      }
+
       return {
         x: left,
         y: top,
-        width: Math.round(r.width),
-        height: Math.round(r.height),
+        width,
+        height,
         clipTop: Math.max(0, 0 - top),
-        clipBottom: Math.max(0, top + Math.round(r.height) - Math.round(bottom)),
-        exclusions: [],
+        clipBottom: Math.max(0, bottomEdge - Math.round(boundary)),
+        exclusions,
       };
     };
 
+    const exKey = (r: NativeAdRect) =>
+      (r.exclusions ?? [])
+        .map((e) => `${Math.round(e.left)},${Math.round(e.top)},${Math.round(e.right)},${Math.round(e.bottom)}`)
+        .join('|');
 
     const same = (a: NativeAdRect | null, b: NativeAdRect) =>
       !!a &&
@@ -152,7 +185,9 @@ export default function NativeAdSlot({
       Math.abs(a.width - b.width) < 0.5 &&
       Math.abs(a.height - b.height) < 0.5 &&
       Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.5 &&
-      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5;
+      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5 &&
+      exKey(a) === exKey(b);
+
 
 
     let lastSent: NativeAdRect | null = null;

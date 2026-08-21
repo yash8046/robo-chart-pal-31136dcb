@@ -291,11 +291,16 @@ public class NativeAdPlugin extends Plugin {
             if (clipDirty || clipWidth != getWidth()) {
                 clipWidth = getWidth();
                 clipDirty = false;
+                // Clamp the band to the real view box: Integer.MAX_VALUE fed into
+                // a hardware-accelerated clipPath has crashed on some GPUs.
+                float bandTop = Math.max(0f, Math.min(visibleTop, getHeight()));
+                float bandBottom = Math.max(bandTop, Math.min(visibleBottom, getHeight()));
                 clipPath.reset();
                 clipPath.setFillType(Path.FillType.EVEN_ODD);
-                clipPath.addRect(0, visibleTop, clipWidth, visibleBottom, Path.Direction.CW);
+                clipPath.addRect(0, bandTop, clipWidth, bandBottom, Path.Direction.CW);
                 for (Exclusion exclusion : exclusions) {
                     RectF rect = exclusion.rect;
+                    if (rect.width() <= 0 || rect.height() <= 0) continue;
                     if (exclusion.radius > 0) {
                         clipPath.addRoundRect(rect, exclusion.radius, exclusion.radius, Path.Direction.CW);
                     } else {
@@ -303,6 +308,7 @@ public class NativeAdPlugin extends Plugin {
                     }
                 }
             }
+
             int save = canvas.save();
             canvas.clipPath(clipPath);
             super.dispatchDraw(canvas);

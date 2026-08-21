@@ -38,11 +38,13 @@ export function StockDetailTechnicals({
   timeframe,
   marketRegion,
   lastCandle,
+  adSlot,
 }: {
   yahooSymbol: string;
   timeframe: string;
   marketRegion: 'IN' | 'US';
   lastCandle?: YahooCandle;
+  adSlot?: React.ReactNode;
 }) {
   const { result, loading, error, analyze } = useTechnicalSummary(yahooSymbol, timeframe, marketRegion);
 
@@ -113,6 +115,8 @@ export function StockDetailTechnicals({
           Observational bias derived from classical indicators. Not investment advice.
         </p>
       </div>
+
+      {adSlot}
 
       {/* Indicator cards */}
       <div>
