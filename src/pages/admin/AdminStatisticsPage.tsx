@@ -96,6 +96,14 @@ export default function AdminStatisticsPage() {
   };
   useEffect(() => { load(); }, []);
 
+  const ageSlices = useMemo<Slice[]>(
+    () => (data?.age_groups ?? []).map((r) => ({ label: r.bucket, count: r.users })),
+    [data],
+  );
+  const ageTotal = useMemo(() => ageSlices.reduce((s, r) => s + (r.count || 0), 0), [ageSlices]);
+
+
+
 
   const onboardingRate = useMemo(() => {
     if (!data?.overview.onboarded_total) return 0;
