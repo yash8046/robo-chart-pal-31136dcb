@@ -37,7 +37,6 @@ function RewardStreakBadge() {
 }
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
-import { calculateTradingProfit } from '@/lib/tradingProfit';
 import { countAllTrades } from '@/lib/tradeCounting';
 import AchievementIcon from '@/components/AchievementIcon';
 
