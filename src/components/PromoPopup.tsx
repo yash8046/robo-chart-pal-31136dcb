@@ -18,7 +18,11 @@ interface Promo {
   cta_url: string | null;
   target_plan: 'all' | 'free' | 'pro';
   target_region: 'all' | 'IN' | 'US';
+  target_mode?: 'all' | 'plans' | 'users' | 'combined' | null;
+  target_plans?: string[] | null;
+  target_user_ids?: string[] | null;
   priority: number;
+
   starts_at?: string | null;
   ends_at?: string | null;
 }
