@@ -128,7 +128,7 @@ async function fetchYahooPrice(symbol: string): Promise<{ price: number | null; 
 // at ANY point during the past hour (wick included), we fill at the limit price.
 // Works 24/7 for stocks (returns last available band when market is closed)
 // and for crypto (BTC-USD, ETH-USD, etc. via Yahoo).
-type Candle = { ts: number; high: number; low: number; close: number };
+type Candle = { ts: number; open: number; high: number; low: number; close: number };
 type Band = { high: number | null; low: number | null; last: number | null; candles: Candle[]; metaPrice: number | null; error?: string };
 
 async function fetchYahooBand(symbol: string): Promise<Band> {
