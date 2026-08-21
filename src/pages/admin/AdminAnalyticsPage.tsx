@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Users, Activity, MousePointerClick, Clock, TrendingUp,
-  RefreshCw, BarChart3, Eye, Repeat, Smartphone,
+  RefreshCw, BarChart3, Eye, Repeat, Smartphone, Gift,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
@@ -15,10 +15,11 @@ import { cn } from '@/lib/utils';
 
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--accent))', 'hsl(var(--gain))', 'hsl(var(--warning))', 'hsl(var(--loss))', '#a78bfa', '#22d3ee', '#f472b6'];
 
-type DailyRow = { day: string; dau: number; sessions: number; page_views: number; events: number };
+type DailyRow = { day: string; dau: number; sessions: number; page_views: number; events: number; reward_claimers?: number };
 type PageRow  = { path: string; views: number; unique_users: number; avg_dwell_ms: number };
 type EventRow = { event_name: string; count: number; unique_users: number };
 type PlatRow  = { platform: string; sessions: number };
+type AgeRow   = { bucket: string; users: number };
 
 type Kpis = {
   window_days: number;
@@ -26,6 +27,9 @@ type Kpis = {
   totals: {
     events: number; page_views: number; sessions: number; unique_users: number;
     dau: number; wau: number; mau: number;
+    reward_claimers_today?: number;
+    reward_claimers_window?: number;
+    reward_claims_window?: number;
     avg_session_ms: number; median_session_ms: number;
     avg_events_per_session: number;
     bounce_rate: number;
@@ -34,8 +38,11 @@ type Kpis = {
   top_pages: PageRow[];
   top_events: EventRow[];
   platforms: PlatRow[];
+  age_groups?: AgeRow[];
+  age_total_users?: number;
   retention: { d1: number; d7: number };
 };
+
 
 function fmtMs(ms: number): string {
   if (!ms || ms < 1000) return `${Math.round(ms || 0)}ms`;
@@ -90,7 +97,16 @@ export default function AdminAnalyticsPage() {
   const dailyChart = useMemo(() => (data?.daily || []).map((d) => ({
     day: new Date(d.day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
     DAU: d.dau, Sessions: d.sessions, 'Page Views': d.page_views, Events: d.events,
+    'Reward Claims': d.reward_claimers ?? 0,
   })), [data]);
+
+  const ageGroups = useMemo(() => {
+    const rows = data?.age_groups || [];
+    const total = rows.reduce((s, r) => s + (r.users || 0), 0) || 0;
+    return rows.map((r) => ({ ...r, pct: total ? r.users / total : 0 }));
+  }, [data]);
+  const ageTotal = useMemo(() => ageGroups.reduce((s, r) => s + r.users, 0), [ageGroups]);
+
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-[1400px] mx-auto">
@@ -141,15 +157,17 @@ export default function AdminAnalyticsPage() {
         <>
           {/* Top KPI row */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <KpiCard icon={Users} label="DAU" value={fmtNum(data.totals.dau)} sub="Daily active users" />
+            <KpiCard icon={Users} label="DAU" value={fmtNum(data.totals.dau)} sub="Opened / used the app today" />
             <KpiCard icon={Users} label="WAU" value={fmtNum(data.totals.wau)} sub="7-day active users" />
             <KpiCard icon={Users} label="MAU" value={fmtNum(data.totals.mau)} sub="30-day active users" />
-            <KpiCard icon={TrendingUp} label="Stickiness" value={data.totals.mau ? fmtPct(data.totals.dau / data.totals.mau) : '0%'} sub="DAU / MAU" accent="text-gain" />
+            <KpiCard icon={Gift} label="Reward Claimers" value={fmtNum(data.totals.reward_claimers_today ?? 0)} sub="Claimed daily reward today" accent="text-warning" />
 
+            <KpiCard icon={TrendingUp} label="Stickiness" value={data.totals.mau ? fmtPct(data.totals.dau / data.totals.mau) : '0%'} sub="DAU / MAU" accent="text-gain" />
             <KpiCard icon={Activity} label="Sessions" value={fmtNum(data.totals.sessions)} sub={`${fmtNum(data.totals.avg_events_per_session)} events / session`} />
             <KpiCard icon={Eye} label="Page Views" value={fmtNum(data.totals.page_views)} sub={`${fmtNum(data.totals.events)} total events`} />
             <KpiCard icon={Clock} label="Avg Session" value={fmtMs(data.totals.avg_session_ms)} sub={`Median ${fmtMs(data.totals.median_session_ms)}`} accent="text-accent" />
             <KpiCard icon={MousePointerClick} label="Bounce Rate" value={fmtPct(data.totals.bounce_rate)} sub="Single-page sessions" accent="text-warning" />
+            <KpiCard icon={Gift} label={`Claimers (${days}d)`} value={fmtNum(data.totals.reward_claimers_window ?? 0)} sub="Unique reward claimers in window" accent="text-warning" />
           </div>
 
           {/* Retention */}
@@ -157,6 +175,49 @@ export default function AdminAnalyticsPage() {
             <KpiCard icon={Repeat} label="D1 Retention" value={fmtPct(data.retention.d1)} sub="Users active next day" accent="text-gain" />
             <KpiCard icon={Repeat} label="D7 Retention" value={fmtPct(data.retention.d7)} sub="Users active after 7 days" accent="text-gain" />
           </div>
+
+          {/* Age groups */}
+          <Card className="p-4 bg-card/60 backdrop-blur border-border">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Users className="w-4 h-4 text-primary" /> Users by age group
+              </h2>
+              <Badge variant="outline" className="text-[10px]">{fmtNum(ageTotal)} profiles</Badge>
+            </div>
+            {!ageGroups.length ? (
+              <div className="text-sm text-muted-foreground py-6 text-center">No profile age data yet.</div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                <ResponsiveContainer width="100%" height={220}>
+                  <RPieChart>
+                    <Pie data={ageGroups} dataKey="users" nameKey="bucket" innerRadius={45} outerRadius={80} paddingAngle={2}>
+                      {ageGroups.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                    </Pie>
+                    <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8, fontSize: 12 }} />
+                  </RPieChart>
+                </ResponsiveContainer>
+                <div className="space-y-2">
+                  {ageGroups.map((r, i) => (
+                    <div key={r.bucket} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <span className="w-2 h-2 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
+                          {r.bucket}
+                        </span>
+                        <span className="tabular-nums text-foreground">
+                          {fmtNum(r.users)} <span className="text-muted-foreground">({fmtPct(r.pct)})</span>
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                        <div className="h-full rounded-full" style={{ width: `${Math.max(2, r.pct * 100)}%`, background: COLORS[i % COLORS.length] }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+
 
           {/* Time series */}
           <Card className="p-4 bg-card/60 backdrop-blur border-border">
@@ -183,6 +244,7 @@ export default function AdminAnalyticsPage() {
                 <Area type="monotone" dataKey="DAU" stroke="hsl(var(--primary))" fill="url(#gDau)" strokeWidth={2} />
                 <Area type="monotone" dataKey="Sessions" stroke="hsl(var(--accent))" fill="url(#gSes)" strokeWidth={2} />
                 <Area type="monotone" dataKey="Page Views" stroke="hsl(var(--gain))" fillOpacity={0} strokeWidth={2} />
+                <Area type="monotone" dataKey="Reward Claims" stroke="hsl(var(--warning))" fillOpacity={0} strokeWidth={2} strokeDasharray="4 3" />
               </AreaChart>
             </ResponsiveContainer>
           </Card>
