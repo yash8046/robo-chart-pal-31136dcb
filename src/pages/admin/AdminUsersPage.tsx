@@ -16,7 +16,7 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { planLabel as planLabelShared } from '@/lib/planNames';
 import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
-import { AchievementProfitAdminSection, BulkRecalcAchievementsButton } from '@/components/admin/AchievementProfitAdminSection';
+import { AchievementProfitAdminSection } from '@/components/admin/AchievementProfitAdminSection';
 
 const ASSIGNABLE_ROLES: { key: AppRole; label: string; description: string }[] = [
   { key: 'super_admin', label: 'Super Admin', description: 'Full access incl. role management' },
@@ -173,7 +173,7 @@ export default function AdminUsersPage() {
           </p>
         </div>
         <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
-          <BulkRecalcAchievementsButton />
+          
           <Button
             size="sm"
             variant={showRoles ? 'secondary' : 'outline'}
