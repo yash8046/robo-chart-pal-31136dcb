@@ -135,12 +135,12 @@ const NIFTY_50_SYMBOLS = [
 ] as const;
 
 const NIFTY_50_INDEX_SYMBOLS = new Set(['^NSEI', 'NSEI', 'NIFTY 50', 'NIFTY_50']);
-const METAL_SYMBOLS = new Set(['GC=F', 'SI=F', 'PA=F', 'PL=F', 'XAUUSD=X']);
+const METAL_SYMBOLS = new Set(['GC=F', 'SI=F', 'PA=F', 'PL=F']);
 const UNTRADEABLE_SYMBOLS = new Set([
   '^NSEI', 'NSEI', 'NIFTY 50', 'NIFTY_50', 'NIFTY50',
   '^BSESN', 'BSESN', 'SENSEX',
   '^NSEBANK', 'NSEBANK', 'BANK NIFTY', 'BANKNIFTY',
-  'GC=F', 'SI=F', 'PA=F', 'PL=F',
+  'SI=F', 'PA=F', 'PL=F',
 ]);
 const OUNCE_TO_GRAM = 31.1034768;
 const isUntradeable = (sym?: string, yahooSym?: string) => {
