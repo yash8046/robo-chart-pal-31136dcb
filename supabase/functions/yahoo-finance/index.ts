@@ -256,7 +256,7 @@ serve(async (req) => {
         console.error("Yahoo Finance network error:", lastErr instanceof Error ? lastErr.message : String(lastErr), url);
         // Serve stale data if we have any, otherwise a soft error the client
         // can retry — never a hard 500 that blanks the screen.
-        const stale = await readDbCache(cacheKey);
+        const stale = await readStaleDbCache(cacheKey);
         if (stale) return stale;
         const payload = JSON.stringify({ error: "Market data temporarily unavailable. Please retry." });
         responseCache.set(cacheKey, { payload, expires: Date.now() + 15_000 });
