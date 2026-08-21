@@ -15,10 +15,11 @@ import { cn } from '@/lib/utils';
 
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--accent))', 'hsl(var(--gain))', 'hsl(var(--warning))', 'hsl(var(--loss))', '#a78bfa', '#22d3ee', '#f472b6'];
 
-type DailyRow = { day: string; dau: number; sessions: number; page_views: number; events: number };
+type DailyRow = { day: string; dau: number; sessions: number; page_views: number; events: number; reward_claimers?: number };
 type PageRow  = { path: string; views: number; unique_users: number; avg_dwell_ms: number };
 type EventRow = { event_name: string; count: number; unique_users: number };
 type PlatRow  = { platform: string; sessions: number };
+type AgeRow   = { bucket: string; users: number };
 
 type Kpis = {
   window_days: number;
@@ -26,6 +27,9 @@ type Kpis = {
   totals: {
     events: number; page_views: number; sessions: number; unique_users: number;
     dau: number; wau: number; mau: number;
+    reward_claimers_today?: number;
+    reward_claimers_window?: number;
+    reward_claims_window?: number;
     avg_session_ms: number; median_session_ms: number;
     avg_events_per_session: number;
     bounce_rate: number;
@@ -34,8 +38,11 @@ type Kpis = {
   top_pages: PageRow[];
   top_events: EventRow[];
   platforms: PlatRow[];
+  age_groups?: AgeRow[];
+  age_total_users?: number;
   retention: { d1: number; d7: number };
 };
+
 
 function fmtMs(ms: number): string {
   if (!ms || ms < 1000) return `${Math.round(ms || 0)}ms`;
