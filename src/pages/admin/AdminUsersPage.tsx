@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { planLabel as planLabelShared } from '@/lib/planNames';
 import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
 import { AchievementProfitAdminSection, BulkRecalcAchievementsButton } from '@/components/admin/AchievementProfitAdminSection';
 
@@ -78,7 +79,9 @@ const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader
 const PAID_PLANS = ['starter_plus', 'trader', 'pro'];
 
 const normalizePlan = (plan: string | null | undefined) => (plan === 'free' || !plan ? 'starter' : plan);
-const planLabel = (plan: string | null | undefined) => normalizePlan(plan).replace(/_/g, ' ');
+// Display names come from the single source of truth (Free / Basic / Pro / Elite),
+// never from the raw legacy DB key.
+const planLabel = planLabelShared;
 
 export default function AdminUsersPage() {
   const [search, setSearch] = useState('');
@@ -253,7 +256,7 @@ export default function AdminUsersPage() {
                     </div>
                     <div className="truncate text-[12px] text-muted-foreground/80">{u.email}</div>
                   </div>
-                  <Badge variant="outline" className="shrink-0 capitalize text-[10px] px-2 py-0.5 border-border">{planLabel(u.plan)}</Badge>
+                  <Badge variant="outline" className="shrink-0 text-[10px] px-2 py-0.5 border-border">{planLabel(u.plan)}</Badge>
                 </div>
 
                 {/* Stats grid */}
@@ -324,7 +327,7 @@ export default function AdminUsersPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col items-start gap-1">
-                      <Badge variant="outline" className="capitalize">{planLabel(u.plan)}</Badge>
+                      <Badge variant="outline">{planLabel(u.plan)}</Badge>
                       {(() => {
                         const isPaid = ['starter_plus','trader','pro'].includes(normalizePlan(u.plan));
                         if (!isPaid) return null;
@@ -905,7 +908,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           <Card className="border-border/50 bg-muted/30 p-3">
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold"><Crown className="h-4 w-4" /> Subscription Plan</div>
-              <Badge variant="outline" className="capitalize border-border text-[10px]">
+              <Badge variant="outline" className="border-border text-[10px]">
                 {planLabel(detail?.subscription?.plan ?? user.plan)}
               </Badge>
             </div>

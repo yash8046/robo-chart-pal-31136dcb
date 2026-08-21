@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Loader2, Plus, Trash2, Megaphone, Image as ImageIcon, ExternalLink, Pencil, Check } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import PromoTargeting, { targetingSummary, type TargetMode } from '@/components/admin/PromoTargeting';
 
 interface Promo {
   id: string;
@@ -27,6 +28,9 @@ interface Promo {
   cta_url: string | null;
   target_plan: 'all' | 'free' | 'pro';
   target_region: 'all' | 'IN' | 'US';
+  target_mode: TargetMode;
+  target_plans: string[];
+  target_user_ids: string[];
   priority: number;
   starts_at: string | null;
   ends_at: string | null;
@@ -43,6 +47,9 @@ const EMPTY: Omit<Promo, 'id' | 'created_at'> = {
   cta_url: '',
   target_plan: 'all',
   target_region: 'all',
+  target_mode: 'all',
+  target_plans: [],
+  target_user_ids: [],
   priority: 0,
   starts_at: null,
   ends_at: null,
@@ -81,7 +88,12 @@ export default function AdminPromosPage() {
       setLoading(false);
       return;
     }
-    let rows = (data as Promo[]) || [];
+    let rows = (((data as any[]) || []).map((r) => ({
+      ...r,
+      target_mode: (r.target_mode || 'all') as TargetMode,
+      target_plans: r.target_plans || [],
+      target_user_ids: r.target_user_ids || [],
+    })) as Promo[]);
     // Auto-disable any promo whose ends_at has passed but is still enabled.
     const now = Date.now();
     const expired = rows.filter(
@@ -129,6 +141,9 @@ export default function AdminPromosPage() {
         cta_url: draft.cta_url || null,
         starts_at: localDateTimeToIso(draft.starts_at),
         ends_at: localDateTimeToIso(draft.ends_at),
+        target_mode: draft.target_mode,
+        target_plans: draft.target_plans,
+        target_user_ids: draft.target_user_ids,
       });
     setSaving(false);
     if (error) { toast({ title: 'Create failed', description: error.message, variant: 'destructive' }); return; }
@@ -195,6 +210,9 @@ export default function AdminPromosPage() {
       cta_url: p.cta_url || null,
       target_plan: p.target_plan,
       target_region: p.target_region,
+      target_mode: p.target_mode || 'all',
+      target_plans: p.target_plans || [],
+      target_user_ids: p.target_user_ids || [],
       priority: Number(p.priority) || 0,
       starts_at: localDateTimeToIso(p.starts_at as any),
       ends_at: localDateTimeToIso(p.ends_at as any),
@@ -256,18 +274,12 @@ export default function AdminPromosPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="space-y-1">
-            <Label>Target plan</Label>
-            <Select value={draft.target_plan} onValueChange={(v: any) => setDraft({ ...draft, target_plan: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="free">Free only</SelectItem>
-                <SelectItem value="pro">Pro only</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+        <PromoTargeting
+          value={{ target_mode: draft.target_mode, target_plans: draft.target_plans, target_user_ids: draft.target_user_ids }}
+          onChange={(patch) => setDraft({ ...draft, ...patch } as typeof EMPTY)}
+        />
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="space-y-1">
             <Label>Target region</Label>
             <Select value={draft.target_region} onValueChange={(v: any) => setDraft({ ...draft, target_region: v })}>
@@ -346,7 +358,7 @@ export default function AdminPromosPage() {
                       else { status = 'LIVE'; cls = 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'; }
                       return <Badge variant="outline" className={`text-[10px] ${cls}`}>{status}</Badge>;
                     })()}
-                    <Badge variant="outline" className="text-[10px]">plan:{p.target_plan}</Badge>
+                    <Badge variant="outline" className="text-[10px]">{targetingSummary({ target_mode: p.target_mode || 'all', target_plans: p.target_plans || [], target_user_ids: p.target_user_ids || [] }).replace('Targeting: ', '')}</Badge>
                     <Badge variant="outline" className="text-[10px]">region:{p.target_region}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2">{p.body}</p>
@@ -426,18 +438,16 @@ export default function AdminPromosPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="space-y-1">
-                  <Label>Target plan</Label>
-                  <Select value={editing.target_plan} onValueChange={(v: any) => patchEdit({ target_plan: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All</SelectItem>
-                      <SelectItem value="free">Free only</SelectItem>
-                      <SelectItem value="pro">Pro only</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <PromoTargeting
+                value={{
+                  target_mode: editing.target_mode || 'all',
+                  target_plans: editing.target_plans || [],
+                  target_user_ids: editing.target_user_ids || [],
+                }}
+                onChange={(patch) => patchEdit(patch as any)}
+              />
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label>Target region</Label>
                   <Select value={editing.target_region} onValueChange={(v: any) => patchEdit({ target_region: v })}>
