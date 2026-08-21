@@ -26,7 +26,16 @@ type Stats = {
     new_24h: number; new_7d: number; new_30d: number;
     onboarded: number; onboarded_total: number;
     dau: number; wau: number; mau: number;
+    traders_24h?: number; traders_7d?: number; traders_30d?: number;
+    dau_today?: number; new_today?: number; returning_today?: number;
+    reward_claimers_today?: number; reward_claims_today?: number;
+    stats_day?: string; stats_timezone?: string;
   };
+  activity_daily?: {
+    day: string; dau: number; new_users: number; returning_users: number;
+    reward_claimers: number; reward_claims: number; sessions: number; trades: number;
+  }[];
+  activity_computed_at?: string | null;
   signups_daily: Daily[];
   by_country: Slice[];
   by_gender: Slice[];
@@ -143,10 +152,61 @@ export default function AdminStatisticsPage() {
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiCard icon={Users}     label="Total users"    value={fmtInt(data?.overview.total_users ?? 0)} sub={`${fmtInt(data?.overview.new_7d ?? 0)} new this week`} />
         <KpiCard icon={UserPlus}  label="New (24h)"      value={fmtInt(data?.overview.new_24h ?? 0)}    sub={`${fmtInt(data?.overview.new_30d ?? 0)} in last 30 days`} />
-        <KpiCard icon={Activity}  label="DAU / WAU / MAU" value={`${fmtInt(data?.overview.dau ?? 0)} · ${fmtInt(data?.overview.wau ?? 0)} · ${fmtInt(data?.overview.mau ?? 0)}`} sub="Active traders" />
+        <KpiCard icon={Activity}  label="DAU / WAU / MAU" value={`${fmtInt(data?.overview.dau ?? 0)} · ${fmtInt(data?.overview.wau ?? 0)} · ${fmtInt(data?.overview.mau ?? 0)}`} sub={`Real app usage · ${fmtInt(data?.overview.traders_30d ?? 0)} traded (30d)`} />
         <KpiCard icon={Sparkles}  label="Onboarded"      value={`${onboardingRate}%`} sub={`${fmtInt(data?.overview.onboarded ?? 0)} of ${fmtInt(data?.overview.onboarded_total ?? 0)}`} />
       </section>
 
+
+      {/* ───── Today: activity vs rewards (separate metrics) ───── */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold tracking-tight">
+            Today · {data?.overview.stats_day ?? '—'}
+            <span className="ml-2 text-[11px] font-normal text-muted-foreground">
+              ({data?.overview.stats_timezone ?? 'Asia/Kolkata'} day boundary)
+            </span>
+          </h2>
+          {data?.activity_computed_at && (
+            <span className="text-[11px] text-muted-foreground/70">
+              snapshot updated {new Date(data.activity_computed_at).toLocaleTimeString()}
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <KpiCard icon={Activity} label="Active users (today)" value={fmtInt(data?.overview.dau_today ?? 0)} sub="Opened / used the app" />
+          <KpiCard icon={UserPlus} label="New users (today)" value={fmtInt(data?.overview.new_today ?? 0)} sub="First-time signups" />
+          <KpiCard icon={Users} label="Returning (today)" value={fmtInt(data?.overview.returning_today ?? 0)} sub="Active, signed up earlier" />
+          <KpiCard icon={Flame} label="Reward claimers" value={fmtInt(data?.overview.reward_claimers_today ?? 0)} sub="Unique users" />
+          <KpiCard icon={Sparkles} label="Reward claims" value={fmtInt(data?.overview.reward_claims_today ?? 0)} sub="Total claims" />
+        </div>
+      </section>
+
+      {/* ───── Daily activity vs reward claims ───── */}
+      <ChartCard title="Active users vs reward claimers · last 30 days" icon={Activity}>
+        {(data?.activity_daily?.length ?? 0) === 0 ? (
+          <Empty>No activity snapshots yet</Empty>
+        ) : (
+          <div className="w-full" style={{ height: 240 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data?.activity_daily ?? []} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="dauFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(189 94% 55%)" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="hsl(189 94% 55%)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(d: string) => d.slice(5)} />
+                <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: 'hsl(var(--border))' }} />
+                <Area type="monotone" dataKey="dau" name="Active users" stroke="hsl(189 94% 55%)" strokeWidth={2} fill="url(#dauFill)" />
+                <Area type="monotone" dataKey="reward_claimers" name="Reward claimers" stroke="hsl(31 95% 60%)" strokeWidth={2} fill="none" />
+                <Area type="monotone" dataKey="new_users" name="New users" stroke="hsl(172 66% 50%)" strokeWidth={2} fill="none" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </ChartCard>
 
       {/* ───── Growth ───── */}
       <ChartCard title="Signups · last 30 days" icon={UserPlus}>
