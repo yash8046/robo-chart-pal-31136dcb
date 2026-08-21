@@ -64,11 +64,8 @@ export default function ProfilePage() {
 
   // ─── Compute live progress stats for achievements ───
   const stats: AchievementStats = useMemo(() => {
-    const combinedTrades = [
-      ...trades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
-      ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
-      ...sipTransactions.map(t => ({ pnl: 0, timestamp: new Date(t.executed_at).getTime() })),
-    ].sort((a, b) => a.timestamp - b.timestamp);
+    // Shared counter: stocks + crypto + SIP (buys and sells) — src/lib/tradeCounting.ts
+    const combinedTrades = buildAllTrades({ stockTrades: trades, cryptoTrades, sipTransactions });
 
     const stockProfit = calculateTradingProfit(trades, positions);
     const cryptoProfit = calculateTradingProfit(cryptoTrades, cryptoPositions.map(p => ({
