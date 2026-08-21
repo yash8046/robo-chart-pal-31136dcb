@@ -76,6 +76,23 @@ async function readDbCache(key: string): Promise<string | null> {
   }
 }
 
+/** Ignores expiry — used only when Yahoo is unreachable, so users see the
+ *  last-known data instead of an error/blank screen. */
+async function readStaleDbCache(key: string): Promise<string | null> {
+  if (!db) return null;
+  try {
+    const { data } = await db
+      .from("stock_quotes_cache")
+      .select("payload")
+      .eq("cache_key", key)
+      .maybeSingle();
+    if (!data) return null;
+    return typeof data.payload === "string" ? data.payload : JSON.stringify(data.payload);
+  } catch {
+    return null;
+  }
+}
+
 async function writeDbCache(key: string, payload: string, ttlMs: number): Promise<void> {
   if (!db) return;
   try {
@@ -202,13 +219,50 @@ serve(async (req) => {
       const yahooBase = await getYahooBase();
       // Removed the `&_=Date.now()` cache-buster — we own the cache now, and
       // sending unique URLs defeats Yahoo's edge caching too.
-      const url = `${yahooBase}/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=${intv}&range=${rng}&includePrePost=false`;
+      const path = `/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=${intv}&range=${rng}&includePrePost=false`;
+      const url = `${yahooBase}${path}`;
 
-      const response = await fetch(url, {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        },
-      });
+      // Yahoo intermittently drops the TLS connection ("peer closed connection
+      // without sending TLS close_notify"). Retry with backoff and fail over to
+      // the sibling host before surfacing an error.
+      const bases = Array.from(new Set([
+        yahooBase,
+        yahooBase.includes("query1") ? yahooBase.replace("query1", "query2") : "https://query2.finance.yahoo.com",
+        "https://query1.finance.yahoo.com",
+      ]));
+      let response: Response | null = null;
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < bases.length * 2; attempt++) {
+        const base = bases[attempt % bases.length];
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          response = await fetch(`${base}${path}`, {
+            signal: controller.signal,
+            headers: {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            },
+          });
+          break;
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      if (!response) {
+        console.error("Yahoo Finance network error:", lastErr instanceof Error ? lastErr.message : String(lastErr), url);
+        // Serve stale data if we have any, otherwise a soft error the client
+        // can retry — never a hard 500 that blanks the screen.
+        const stale = await readStaleDbCache(cacheKey);
+        if (stale) return stale;
+        const payload = JSON.stringify({ error: "Market data temporarily unavailable. Please retry." });
+        responseCache.set(cacheKey, { payload, expires: Date.now() + 15_000 });
+        return payload;
+      }
+
 
       if (!response.ok) {
         const text = await response.text();
