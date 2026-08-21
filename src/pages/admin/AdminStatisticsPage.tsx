@@ -318,7 +318,24 @@ export default function AdminStatisticsPage() {
       {/* ───── Trading leaderboards ───── */}
       <section className="grid gap-3 md:grid-cols-2">
         <LeaderCard
-          title="Most Active Users (30d)" icon={Flame} accent="text-orange-400" empty="No trades yet."
+          title="Most Active Users · app usage (30d)" icon={Activity} accent="text-cyan-400" empty="No activity yet."
+          page={pages.most_active_app} pageSize={PAGE_SIZE} total={(boards?.most_active_app || []).length}
+          onPageChange={(n) => setPage('most_active_app', n)}
+        >
+          {paginate(boards?.most_active_app || [], 'most_active_app').map((r: any, i: number) => (
+            <LeaderRow
+              key={r.user_id}
+              rank={pages.most_active_app * PAGE_SIZE + i + 1}
+              name={r.full_name || r.email || String(r.user_id).slice(0, 8)}
+              sub={`Lvl ${r.level} · ${fmtInt(r.xp)} XP`}
+              value={`${r.active_days} active days`}
+              hint={`${r.sessions} sessions · ${fmtInt(r.events)} events`}
+            />
+          ))}
+        </LeaderCard>
+
+        <LeaderCard
+          title="Most Active Traders (30d)" icon={Flame} accent="text-orange-400" empty="No trades yet."
           page={pages.most_active} pageSize={PAGE_SIZE} total={(boards?.most_active || []).length}
           onPageChange={(n) => setPage('most_active', n)}
         >
