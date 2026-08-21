@@ -814,12 +814,26 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
               .eq('market', 'stock').eq('user_id', userId);
           }
         }
-        const fillPriceUsd = order.limitPriceUsd;
-        const fillAccountPriceInr = order.accountPriceInr
-          || (order.side === 'buy' && order.lockedAmountInr && order.quantity > 0 ? order.lockedAmountInr / order.quantity : 0)
-          || (order.side === 'buy'
+        // Fill at the actual market price when it is BETTER than (or equal to)
+        // the limit — never worse. Sell limit @10 while market trades at 11 →
+        // fills at 11. Buy limit @10 while market trades at 9 → fills at 9.
+        // Stop-loss (sell stop) fills at market too, capped at the trigger.
+        const fillPriceUsd = order.orderCategory === 'stop_loss'
+          ? Math.min(order.limitPriceUsd, lastPriceUsd)
+          : order.side === 'sell'
+            ? Math.max(order.limitPriceUsd, lastPriceUsd)
+            : Math.min(order.limitPriceUsd, lastPriceUsd);
+        // Scale the snapshotted account-currency price by the same improvement
+        // ratio so INR/USD account math stays consistent with the fill.
+        const improvement = order.limitPriceUsd > 0 ? fillPriceUsd / order.limitPriceUsd : 1;
+        const snapshotAccountInr = order.accountPriceInr
+          || (order.side === 'buy' && order.lockedAmountInr && order.quantity > 0 ? order.lockedAmountInr / order.quantity : 0);
+        const fillAccountPriceInr = snapshotAccountInr
+          ? snapshotAccountInr * improvement
+          : (order.side === 'buy'
             ? cryptoAccountPriceInr(fillPriceUsd, order.displayCurrency === 'USD' ? 'USD' : 'INR', get().usdToInr)
             : cryptoAccountPriceInr(fillPriceUsd, inferCryptoPositionCurrency(get().positions.find((p) => p.pair === order.pair)), get().usdToInr));
+
         const ok = await get().executeTrade(order.pair, order.side, fillPriceUsd, order.quantity, {
           executionPriceUsd: fillPriceUsd,
           executionAccountPriceInr: fillAccountPriceInr,
