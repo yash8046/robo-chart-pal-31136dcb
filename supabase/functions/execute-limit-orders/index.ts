@@ -498,6 +498,10 @@ Deno.serve(async (req) => {
           : (order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order");
 
         const hasEligibleCandle = Number.isFinite(highInr) && Number.isFinite(lowInr);
+        // Eligible candles converted into account currency (INR) for fill math.
+        const eligibleCandlesInr = eligible.candles.map((c) => ({
+          open: c.open * fx, high: c.high * fx, low: c.low * fx, close: c.close * fx,
+        }));
 
 
         // Candle-replay trigger: did a candle that formed AFTER this order was placed
@@ -512,7 +516,14 @@ Deno.serve(async (req) => {
             }
           }
           reason = `${order.order_category}_triggered`;
-          if (triggered) fillPrice = Number(order.limit_price);
+          if (triggered) {
+            fillPrice = resolveFillPrice(
+              order.side === "sell" ? "sell" : "buy",
+              Number(order.limit_price),
+              eligibleCandlesInr,
+              order.order_category === "stop_loss" ? "protective" : "limit",
+            );
+          }
         } else {
           const limitTriggered = hasEligibleCandle
             && (order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price);
@@ -524,7 +535,17 @@ Deno.serve(async (req) => {
           const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
           triggered = force || limitTriggered || useFallback;
           reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
-          if (limitTriggered && !force) fillPrice = Number(order.limit_price);
+          // Price improvement: fill at the traded price when it is better than
+          // the limit (e.g. SELL limit ₹10 while the stock trades at ₹11 → ₹11),
+          // never worse.
+          if (limitTriggered && !force) {
+            fillPrice = resolveFillPrice(
+              order.side === "sell" ? "sell" : "buy",
+              Number(order.limit_price),
+              eligibleCandlesInr,
+              "limit",
+            );
+          }
           // force or market fallback → fill at current last price (lastInr already set above)
           if (useFallback || force) fillPrice = lastInr;
 
