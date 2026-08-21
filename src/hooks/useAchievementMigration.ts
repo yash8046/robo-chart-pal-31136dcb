@@ -9,6 +9,8 @@ import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import { useAchievementProfit } from '@/hooks/useAchievementProfit';
+import { useSipTransactions } from '@/hooks/useSipData';
+import { buildAllTrades } from '@/lib/tradeCounting';
 import type { TrackingKey } from '@/lib/userLocalStorage';
 
 interface AchievementMigrationArgs {
@@ -40,6 +42,7 @@ export function useAchievementMigration({
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const profitWatermark = useAchievementProfit();
+  const { data: sipTransactions = [] } = useSipTransactions();
   const syncingRef = useRef(false);
   const lastAttemptRef = useRef('');
 
