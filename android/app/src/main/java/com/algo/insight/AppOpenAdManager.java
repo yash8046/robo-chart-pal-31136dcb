@@ -72,7 +72,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     /** Google: App Open Ads expire 4 hours after load. */
     private static final long AD_EXPIRY_MS = 4 * 60 * 60 * 1000L;
     /** Cold start: how long after process start a late-arriving ad may still show. */
-    private static final long COLD_START_WINDOW_MS = 20_000L;
+    private static final long COLD_START_WINDOW_MS = 10_000L;
     /** Abandon a load that never calls back. */
     private static final long LOAD_TIMEOUT_MS = 10_000L;
     /** Minimum time in background before a resume ad is allowed. */
