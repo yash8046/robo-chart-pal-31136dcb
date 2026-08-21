@@ -198,6 +198,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     <>
       <div
         onClick={onClose}
+        data-native-ad-blocker
         className="fixed inset-0 z-[10010] bg-black/40"
         style={{
           opacity: visible ? 1 : 0,

@@ -298,6 +298,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
   return (
     <div
+      data-native-ad-blocker
       className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center"
       style={{ fontFamily: 'Poppins, ui-sans-serif, system-ui, sans-serif' }}
     >
