@@ -2370,8 +2370,11 @@ export type Database = {
           image_url: string | null
           priority: number
           starts_at: string | null
+          target_mode: string
           target_plan: string
+          target_plans: string[]
           target_region: string
+          target_user_ids: string[]
           title: string
           updated_at: string
         }
@@ -2388,8 +2391,11 @@ export type Database = {
           image_url?: string | null
           priority?: number
           starts_at?: string | null
+          target_mode?: string
           target_plan?: string
+          target_plans?: string[]
           target_region?: string
+          target_user_ids?: string[]
           title: string
           updated_at?: string
         }
@@ -2406,8 +2412,11 @@ export type Database = {
           image_url?: string | null
           priority?: number
           starts_at?: string | null
+          target_mode?: string
           target_plan?: string
+          target_plans?: string[]
           target_region?: string
+          target_user_ids?: string[]
           title?: string
           updated_at?: string
         }
@@ -3887,6 +3896,10 @@ export type Database = {
         Args: { _product_id: string }
         Returns: number
       }
+      admin_promo_audience_estimate: {
+        Args: { _plans: string[]; _user_ids: string[] }
+        Returns: Json
+      }
       admin_recent_ai_usage: {
         Args: { _function?: string; _limit?: number }
         Returns: {
@@ -4318,6 +4331,7 @@ export type Database = {
         }
         Returns: Json
       }
+      current_plan_id: { Args: { _user_id: string }; Returns: string }
       current_user_roles: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"][]
