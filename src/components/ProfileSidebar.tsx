@@ -50,8 +50,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   useActiveCurrency();
   const { user, signOut } = useAuth();
   const { xp, level, tag, progress, xpInLevel, xpToNext, streak } = useGamificationContext();
-  const { trades, positions } = useTradingStore();
-  const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
+  const { trades, positions, loadFromDB: loadStockDB } = useTradingStore();
+  const { trades: cryptoTrades, positions: cryptoPositions, loadFromDB: loadCryptoDB } = useCryptoStore();
   const { totals: sipTotals } = useSipHoldingsLive();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { credits } = useCredits();
@@ -62,6 +62,14 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const [signOutConfirm, setSignOutConfirm] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  // Make sure the sidebar never shows a stale/empty book when opened from a
+  // page that doesn't hydrate the trading stores (e.g. Home).
+  useEffect(() => {
+    if (!open || !user) return;
+    loadStockDB();
+    loadCryptoDB();
+  }, [open, user]);
+
   const isLowCredits = credits !== null && credits <= 4;
   // Every executed order across stocks, crypto and SIP (buys + sells).
   const totalTrades = countAllTrades({ stockTrades: trades, cryptoTrades, sipTransactions });
@@ -69,18 +77,19 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
     trades.filter(t => (t.pnl || 0) > 0).length +
     cryptoTrades.filter(t => (t.pnl || 0) > 0).length;
 
-  // Stock realized + unrealized (breakdown available if needed)
-  const stockProfit = calculateTradingProfit(trades, positions);
-  const cryptoProfit = calculateTradingProfit(cryptoTrades, cryptoPositions.map(p => ({
-    entryPrice: p.entryPrice,
-    currentPrice: p.currentPrice,
-    quantity: p.quantity,
-  })));
-  // Sidebar shows the CURRENT live P&L across every book: stocks (realized +
-  // unrealized), crypto (realized + unrealized) and SIP holdings. This is a
-  // live figure — it can go down. Achievement watermarks stay separate.
-  const totalPnl =
-    stockProfit.totalProfit + cryptoProfit.totalProfit + (sipTotals?.pnl || 0);
+  // IDENTICAL math to the Portfolio hero ("Total P&L"): current value of every
+  // open book minus what's invested in it (stocks + crypto + SIP). Realized
+  // P&L from closed trades is deliberately excluded so both screens agree.
+  const sumInvested = (ps: { entryPrice: number; quantity: number }[]) =>
+    ps.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
+  const sumCurrent = (ps: { currentPrice: number; quantity: number }[]) =>
+    ps.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
+
+  const totalInvested =
+    sumInvested(positions) + sumInvested(cryptoPositions) + (sipTotals?.invested || 0);
+  const totalCurrent =
+    sumCurrent(positions) + sumCurrent(cryptoPositions) + (sipTotals?.currentValue || 0);
+  const totalPnl = totalCurrent - totalInvested;
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userEmail = user?.email || '';
