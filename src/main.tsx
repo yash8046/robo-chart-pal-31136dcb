@@ -107,6 +107,18 @@ if (Capacitor.isNativePlatform()) {
         // and pushes ad-free/suppression state.
         const { preloadAppOpenAd } = await import("./lib/adService");
         await preloadAppOpenAd();
+        // Warm ONE native ad so the first in-feed slot renders instantly
+        // instead of showing a skeleton for a few seconds. Fire-and-forget:
+        // it must never gate anything on screen.
+        import("./lib/nativeAdService")
+          .then(({ preloadNativeAd }) =>
+            preloadNativeAd(
+              "ca-app-pub-8367984144739081/6950227741",
+              "home",
+              "ca-app-pub-3940256099942544/2247696110",
+            ),
+          )
+          .catch(() => {});
       } catch (e) {
         console.warn('Monetization init error (ignored):', e);
       }
