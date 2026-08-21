@@ -173,6 +173,11 @@ export default function NativeAdSlot({
       };
     };
 
+    const exKey = (r: NativeAdRect) =>
+      (r.exclusions ?? [])
+        .map((e) => `${Math.round(e.left)},${Math.round(e.top)},${Math.round(e.right)},${Math.round(e.bottom)}`)
+        .join('|');
+
     const same = (a: NativeAdRect | null, b: NativeAdRect) =>
       !!a &&
       Math.abs(a.x - b.x) < 0.5 &&
@@ -180,7 +185,9 @@ export default function NativeAdSlot({
       Math.abs(a.width - b.width) < 0.5 &&
       Math.abs(a.height - b.height) < 0.5 &&
       Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.5 &&
-      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5;
+      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5 &&
+      exKey(a) === exKey(b);
+
 
 
     let lastSent: NativeAdRect | null = null;
