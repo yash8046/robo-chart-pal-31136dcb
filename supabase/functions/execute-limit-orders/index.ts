@@ -128,7 +128,7 @@ async function fetchYahooPrice(symbol: string): Promise<{ price: number | null; 
 // at ANY point during the past hour (wick included), we fill at the limit price.
 // Works 24/7 for stocks (returns last available band when market is closed)
 // and for crypto (BTC-USD, ETH-USD, etc. via Yahoo).
-type Candle = { ts: number; high: number; low: number; close: number };
+type Candle = { ts: number; open: number; high: number; low: number; close: number };
 type Band = { high: number | null; low: number | null; last: number | null; candles: Candle[]; metaPrice: number | null; error?: string };
 
 async function fetchYahooBand(symbol: string): Promise<Band> {
@@ -151,11 +151,13 @@ async function fetchYahooBand(symbol: string): Promise<Band> {
     const hi = quote?.high ?? [];
     const lo = quote?.low ?? [];
     const cl = quote?.close ?? [];
+    const op = quote?.open ?? [];
     const candles: Candle[] = [];
     for (let i = 0; i < ts.length; i++) {
-      const h = Number(hi[i]); const l = Number(lo[i]); const c = Number(cl[i]);
+      const h = Number(hi[i]); const l = Number(lo[i]); const c = Number(cl[i]); const o = Number(op[i]);
       if (Number.isFinite(h) && Number.isFinite(l) && h > 0 && l > 0) {
-        candles.push({ ts: Number(ts[i]) * 1000, high: h, low: l, close: Number.isFinite(c) && c > 0 ? c : (h + l) / 2 });
+        const close = Number.isFinite(c) && c > 0 ? c : (h + l) / 2;
+        candles.push({ ts: Number(ts[i]) * 1000, open: Number.isFinite(o) && o > 0 ? o : close, high: h, low: l, close });
       }
     }
     const metaPrice = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
@@ -177,14 +179,49 @@ async function fetchYahooBand(symbol: string): Promise<Band> {
 // Compute the high/low band ONLY from candles formed strictly after a reference time
 // (typically the order's created_at). This prevents a limit placed during off-hours
 // from being immediately filled against stale intraday wicks from earlier in the day.
-function bandSince(band: Band, sinceMs: number): { high: number | null; low: number | null; last: number | null } {
+function bandSince(band: Band, sinceMs: number): { high: number | null; low: number | null; last: number | null; candles: Candle[] } {
   const eligible = band.candles.filter((c) => c.ts > sinceMs);
-  if (!eligible.length) return { high: null, low: null, last: null };
+  if (!eligible.length) return { high: null, low: null, last: null, candles: [] };
   return {
     high: Math.max(...eligible.map((c) => c.high)),
     low: Math.min(...eligible.map((c) => c.low)),
     last: eligible[eligible.length - 1].close,
+    candles: eligible,
   };
+}
+
+/**
+ * Realistic fill price with price improvement.
+ *
+ * A limit order must never fill WORSE than its limit, but it should fill at the
+ * actual traded price when that price is BETTER:
+ *   SELL limit 10, market trading at 11 → sold at 11 (not 10)
+ *   BUY  limit 10, market trading at 9  → bought at 9 (not 10)
+ *
+ * We replay the eligible candles, find the first one that touched the limit,
+ * and use that candle's open when it already sits on the favourable side
+ * (a gap / marketable order); otherwise the limit is exactly where the fill
+ * happened intrabar.
+ * `mode`: "protective" (stop-loss) fills at the trigger or worse (gap through).
+ */
+function resolveFillPrice(
+  side: "buy" | "sell",
+  limit: number,
+  candlesInr: { open: number; high: number; low: number; close: number }[],
+  mode: "limit" | "protective" = "limit",
+): number {
+  const better = (a: number, b: number) => (side === "sell" ? Math.max(a, b) : Math.min(a, b));
+  const worse = (a: number, b: number) => (side === "sell" ? Math.min(a, b) : Math.max(a, b));
+  const touched = (c: { high: number; low: number }) =>
+    mode === "protective"
+      ? (side === "sell" ? c.low <= limit : c.high >= limit)
+      : (side === "sell" ? c.high >= limit : c.low <= limit);
+  for (const c of candlesInr) {
+    if (!touched(c)) continue;
+    // Protective (SL) orders slip in the unfavourable direction on a gap.
+    return mode === "protective" ? worse(limit, c.open) : better(limit, c.open);
+  }
+  return limit;
 }
 
 // BUG-05 fix: persist the live FX in system_settings and fall back to the last
@@ -376,7 +413,7 @@ Deno.serve(async (req) => {
     await trace({ stage: "fx_rate", symbol: "USDINR=X", current_price: usdToInr });
 
     const now = Date.now();
-    const bandCache = new Map<string, { high: number | null; low: number | null; last: number | null; error?: string }>();
+    const bandCache = new Map<string, Band>();
     const getBand = async (symbol: string) => {
       if (bandCache.has(symbol)) return bandCache.get(symbol)!;
       const band = await fetchYahooBand(symbol);
@@ -461,6 +498,10 @@ Deno.serve(async (req) => {
           : (order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order");
 
         const hasEligibleCandle = Number.isFinite(highInr) && Number.isFinite(lowInr);
+        // Eligible candles converted into account currency (INR) for fill math.
+        const eligibleCandlesInr = eligible.candles.map((c) => ({
+          open: c.open * fx, high: c.high * fx, low: c.low * fx, close: c.close * fx,
+        }));
 
 
         // Candle-replay trigger: did a candle that formed AFTER this order was placed
@@ -475,7 +516,14 @@ Deno.serve(async (req) => {
             }
           }
           reason = `${order.order_category}_triggered`;
-          if (triggered) fillPrice = Number(order.limit_price);
+          if (triggered) {
+            fillPrice = resolveFillPrice(
+              order.side === "sell" ? "sell" : "buy",
+              Number(order.limit_price),
+              eligibleCandlesInr,
+              order.order_category === "stop_loss" ? "protective" : "limit",
+            );
+          }
         } else {
           const limitTriggered = hasEligibleCandle
             && (order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price);
@@ -487,7 +535,17 @@ Deno.serve(async (req) => {
           const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
           triggered = force || limitTriggered || useFallback;
           reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
-          if (limitTriggered && !force) fillPrice = Number(order.limit_price);
+          // Price improvement: fill at the traded price when it is better than
+          // the limit (e.g. SELL limit ₹10 while the stock trades at ₹11 → ₹11),
+          // never worse.
+          if (limitTriggered && !force) {
+            fillPrice = resolveFillPrice(
+              order.side === "sell" ? "sell" : "buy",
+              Number(order.limit_price),
+              eligibleCandlesInr,
+              "limit",
+            );
+          }
           // force or market fallback → fill at current last price (lastInr already set above)
           if (useFallback || force) fillPrice = lastInr;
 

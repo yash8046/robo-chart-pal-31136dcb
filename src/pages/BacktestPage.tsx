@@ -2072,7 +2072,7 @@ export default function BacktestPage() {
           {/* Sidebar */}
           {sidebarOpen && (
             <div
-              className={`${isMobile ? 'h-[calc(100dvh-260px)] min-h-[420px]' : 'w-72 lg:w-80 border-r border-border/30'} flex-shrink-0 overflow-hidden`}
+              className={`${isMobile ? 'flex-1 min-h-0' : 'w-72 lg:w-80 border-r border-border/30 flex-shrink-0'} overflow-hidden`}
               style={isMobile ? {} : { background: 'hsl(var(--background) / 0.6)' }}
             >
               {strategyPanel}
