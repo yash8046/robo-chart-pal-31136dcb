@@ -49,7 +49,12 @@ public class NativeAdManager {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, NativeAd> cache = new HashMap<>();
     private final Map<String, Boolean> loading = new HashMap<>();
-    private final Map<String, LoadCallback> pending = new HashMap<>();
+    /**
+     * ALL waiters for a placement. A single-callback map silently dropped every
+     * earlier waiter when two slots requested the same placement concurrently —
+     * their JS promises then hung forever and the slot showed a skeleton.
+     */
+    private final Map<String, List<LoadCallback>> pending = new HashMap<>();
     private final AtomicInteger tokenSeq = new AtomicInteger(1);
     private final Map<String, NativeAd> issued = new HashMap<>();
     /** Diagnostics: how many NativeAd objects this process currently holds. */
@@ -95,15 +100,24 @@ public class NativeAdManager {
         }
         if (Boolean.TRUE.equals(loading.get(placement))) {
             // Coalesce concurrent requests for the same placement.
-            pending.put(placement, cb);
+            addPending(placement, cb);
             return;
         }
         loadInternal(adUnitId, placement, 0, cb);
     }
 
+    private void addPending(String placement, @NonNull LoadCallback cb) {
+        List<LoadCallback> list = pending.get(placement);
+        if (list == null) {
+            list = new ArrayList<>();
+            pending.put(placement, list);
+        }
+        list.add(cb);
+    }
+
     private void loadInternal(String adUnitId, String placement, int attempt, LoadCallback cb) {
         loading.put(placement, true);
-        if (cb != null) pending.put(placement, cb);
+        if (cb != null) addPending(placement, cb);
 
         main.post(() -> runAfterMobileAdsInit(() -> {
             try {
@@ -112,11 +126,19 @@ public class NativeAdManager {
                     .forNativeAd(nativeAd -> {
                         Log.d(TAG, "loaded placement=" + placement + " unit=" + adUnitId);
                         loading.put(placement, false);
-                        LoadCallback pcb = pending.remove(placement);
-                        if (pcb != null) {
+                        List<LoadCallback> waiters = pending.remove(placement);
+                        if (waiters != null && !waiters.isEmpty()) {
                             String token = "na_" + tokenSeq.incrementAndGet();
                             issued.put(token, nativeAd);
-                            try { pcb.onLoaded(token); } catch (Throwable ignored) {}
+                            // First waiter gets the ad; the rest are released so
+                            // their promises resolve instead of hanging.
+                            for (int i = 0; i < waiters.size(); i++) {
+                                LoadCallback w = waiters.get(i);
+                                try {
+                                    if (i == 0) w.onLoaded(token);
+                                    else w.onFailed("superseded");
+                                } catch (Throwable ignored) {}
+                            }
                         } else if (issued.size() + cache.size() >= MAX_LIVE_ADS) {
                             // Nobody is waiting and we are at the memory ceiling:
                             // destroy immediately rather than hoard native memory.
@@ -164,9 +186,11 @@ public class NativeAdManager {
 
     private void failPlacement(String placement, String reason) {
         loading.put(placement, false);
-        LoadCallback pcb = pending.remove(placement);
-        if (pcb != null) {
-            try { pcb.onFailed(reason != null ? reason : "native ad load failed"); } catch (Throwable ignored) {}
+        List<LoadCallback> waiters = pending.remove(placement);
+        if (waiters != null) {
+            for (LoadCallback w : waiters) {
+                try { w.onFailed(reason != null ? reason : "native ad load failed"); } catch (Throwable ignored) {}
+            }
         }
     }
 

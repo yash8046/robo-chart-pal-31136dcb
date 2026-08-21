@@ -225,8 +225,12 @@ export default function MarketIndices() {
       }
 
       indicesRequests[region] ||= Promise.allSettled(
-        regionPlaceholders.map(async (item) => {
+        regionPlaceholders.map(async (item, index) => {
           const itemRegion = item.quoteCurrency === 'USD' ? 'US' : 'IN';
+          // Last known good value for this ticker — used so a failed/partial
+          // quote can never flip a real price back to 0 ("—" flicker).
+          const previous = cachedIndices[region]?.items?.[index];
+          const previousPrice = parseMarketNumber(previous?.price);
           const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, itemRegion, false, true);
           const candles = snapshot.candles || [];
           const latest = candles[candles.length - 1];
@@ -243,6 +247,9 @@ export default function MarketIndices() {
             price = price * factor;
             previousClose = previousClose * factor;
           }
+
+          // Empty/failed quote → keep the last known good value instead of 0.
+          if (!(price > 0) && previousPrice > 0 && previous) return previous;
 
           return {
             ...item,
