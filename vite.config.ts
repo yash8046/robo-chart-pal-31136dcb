@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import fs from "fs";
 import { componentTagger } from "lovable-tagger";
 import pkg from "./package.json";
 
@@ -8,7 +9,33 @@ import pkg from "./package.json";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const appVersion = env.VITE_APP_VERSION || (pkg as any).version || "0.0.0";
-  const buildNumber = Number.parseInt(env.VITE_BUILD_NUMBER || "54", 10) || 54;
+
+  // Build number must always match the Android versionCode. Never hardcode a
+  // stale fallback — read the gradle file, then derive from package.json
+  // ("5.6.0" -> 56) so a forced update never reports the wrong build.
+  const buildNumberFromGradle = (() => {
+    try {
+      const gradle = fs.readFileSync(
+        path.resolve(__dirname, "android/app/build.gradle"),
+        "utf8",
+      );
+      const m = gradle.match(/versionCode\s+(\d+)/);
+      return m ? Number.parseInt(m[1], 10) : 0;
+    } catch {
+      return 0;
+    }
+  })();
+
+  const buildNumberFromPkg = (() => {
+    const [major = "0", minor = "0"] = String(appVersion).split(".");
+    return Number.parseInt(major, 10) * 10 + Number.parseInt(minor, 10) || 0;
+  })();
+
+  const buildNumber =
+    Number.parseInt(env.VITE_BUILD_NUMBER || "", 10) ||
+    buildNumberFromGradle ||
+    buildNumberFromPkg;
+
 
   return {
     base: './',
