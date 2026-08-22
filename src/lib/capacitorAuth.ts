@@ -183,3 +183,64 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
     } catch {}
   });
 }
+
+// ── Sign in with Apple ──────────────────────────────────────────────────
+/** True only inside the native iOS shell, where StoreKit/ASAuthorization exist. */
+export const isIOSNative = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
+
+/**
+ * Native Sign in with Apple (iOS). Uses ASAuthorization via the community
+ * plugin and exchanges Apple's identity token with our backend.
+ *
+ * Apple only returns the user's name on the FIRST authorization, so we persist
+ * it into user metadata right away — later sign-ins never see it again.
+ */
+export async function nativeAppleSignIn(): Promise<{ error?: Error }> {
+  try {
+    const { SignInWithApple } = await import('@capacitor-community/apple-sign-in');
+    // Raw nonce is hashed by Apple into the identity token; the backend needs
+    // the raw value to verify the binding.
+    const rawNonce = crypto.randomUUID().replace(/-/g, '');
+    const encoded = new TextEncoder().encode(rawNonce);
+    const digest = await crypto.subtle.digest('SHA-256', encoded);
+    const hashedNonce = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    const res = await SignInWithApple.authorize({
+      clientId: 'com.algo.insight',
+      redirectURI: `${CUSTOM_SCHEME}://${CALLBACK_PATH}`,
+      scopes: 'email name',
+      state: rawNonce,
+      nonce: hashedNonce,
+    });
+
+    const idToken = res?.response?.identityToken;
+    if (!idToken) return { error: new Error('Apple did not return an identity token.') };
+
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: 'apple',
+      token: idToken,
+      nonce: rawNonce,
+    });
+    if (error) throw error;
+
+    const givenName = res.response.givenName?.trim() || '';
+    const familyName = res.response.familyName?.trim() || '';
+    const fullName = `${givenName} ${familyName}`.trim();
+    if (fullName) {
+      try {
+        const { data } = await supabase.auth.getUser();
+        if (!data.user?.user_metadata?.full_name) {
+          await supabase.auth.updateUser({ data: { full_name: fullName.slice(0, 50) } });
+        }
+      } catch {}
+    }
+    return {};
+  } catch (e: any) {
+    const msg = e?.message || String(e);
+    if (/cancel/i.test(msg) || e?.code === '1001') return { error: new Error('Sign-in cancelled') };
+    console.warn('[CapacitorAuth] Apple sign-in error:', msg);
+    return { error: new Error(msg || 'Apple Sign-In failed. Please try again.') };
+  }
+}
