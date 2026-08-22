@@ -632,6 +632,25 @@ export default function CreditsPage() {
         });
         return;
       }
+      // iOS → Apple in-app subscription (Apple requires StoreKit for digital goods)
+      if (isAppleStore()) {
+        const appleResult = await purchaseAppleSubscription(productId);
+        if (!appleResult) return;
+        const { verified } = await processAppleTransaction(appleResult);
+        await fetchCredits();
+        await refetch();
+        if (verified.status === 'transaction_owned_by_other_user') {
+          toast.error(verified.error || 'This purchase is linked to a different account.');
+        } else if (verified.success || verified.alreadyProcessed) {
+          toast.success('Subscription activated.');
+          setPurchaseCelebration({ title: 'Subscription Activated', subtitle: 'Your plan is active.' });
+        } else if (verified.retryable) {
+          toast.info('Payment received. Your plan will activate shortly.');
+        } else {
+          toast.error(verified.error || 'Could not verify your App Store purchase.');
+        }
+        return;
+      }
       const result = await purchaseSubscription(productId, offerToken);
       if (result) {
         const { verified } = await processPurchaseFailSafe(result, 'subs');
