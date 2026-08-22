@@ -7,6 +7,7 @@ import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
 import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases, restorePurchases } from '@/lib/billingService';
+import { isAppleStore, processAppleTransaction, purchaseAppleProduct, purchaseAppleSubscription, restoreApplePurchases } from '@/lib/appleBillingService';
 import { Capacitor } from '@capacitor/core';
 import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@/lib/razorpayService';
 import { supabase } from '@/integrations/supabase/client';
