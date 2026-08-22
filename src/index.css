@@ -926,3 +926,49 @@ html.is-native [contenteditable="true"] {
   /* Make in-card grids stay inside the card */
   .admin-shell .grid { min-width: 0; }
 }
+
+/* ============ Landing page motion primitives (GPU-friendly, CSS only) ============ */
+@layer utilities {
+  .lp-reveal {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: var(--lp-delay, 0ms);
+    will-change: opacity, transform;
+  }
+  .lp-reveal.is-in {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  .lp-hero-line {
+    display: inline-block;
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    animation: lp-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation-delay: var(--lp-delay, 0ms);
+  }
+  @keyframes lp-rise {
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  .lp-underline {
+    background-image: linear-gradient(hsl(var(--primary) / 0.35), hsl(var(--primary) / 0.35));
+    background-repeat: no-repeat;
+    background-position: 0 88%;
+    background-size: 0% 2px;
+    animation: lp-underline 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation-delay: var(--lp-delay, 600ms);
+  }
+  @keyframes lp-underline {
+    to { background-size: 100% 2px; }
+  }
+  .lp-rule {
+    background-image: linear-gradient(to right, transparent, hsl(var(--border)), transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-reveal { opacity: 1; transform: none; transition: none; }
+  .lp-hero-line { opacity: 1; transform: none; animation: none; }
+  .lp-underline { animation: none; background-size: 100% 2px; }
+}
