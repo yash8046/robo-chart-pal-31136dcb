@@ -247,6 +247,13 @@ async function boot() {
   const isWeb = !Capacitor.isNativePlatform();
   const isSeo = isWeb && isSeoPath(window.location.pathname);
 
+  // Remote asset catalog (crypto pairs / commodities) — background refresh so
+  // newly added assets appear without an app update.
+  if (!isSeo) {
+    void import("./lib/assetCatalog").then(m => m.initAssetCatalog()).catch(() => {});
+  }
+
+
   const tree = isSeo
     ? (await import("./pages/seo/SeoShellApp")).default
     : App;
