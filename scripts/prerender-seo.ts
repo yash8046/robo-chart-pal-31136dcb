@@ -168,4 +168,12 @@ async function main() {
   console.log(`[prerender-seo] prerendered ${ok} pages (${failed} failed)`);
 }
 
-await main();
+try {
+  await main();
+} catch (err) {
+  // Prerendering is a best-effort SEO enhancement. The SPA bundle in dist/ is
+  // already complete at this point, so a transform/esbuild crash here (often
+  // an out-of-memory in constrained CI runners) must never fail the release.
+  console.warn("[prerender-seo] skipped due to error:", (err as Error)?.message ?? err);
+  process.exitCode = 0;
+}
