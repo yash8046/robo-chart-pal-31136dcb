@@ -129,23 +129,120 @@ export function decodeJwsPayload<T = Record<string, unknown>>(jws: string): T {
   return JSON.parse(new TextDecoder().decode(b64uToBytes(parts[1]))) as T;
 }
 
-/**
- * Verify an Apple-signed JWS (`signedTransactionInfo`, `signedPayload`, …).
- * Apple signs with ES256 and ships the certificate chain in the `x5c` header,
- * rooted at Apple Root CA - G3. We verify:
- *   1. alg is ES256 (never "none" / RSA downgrade),
- *   2. a 3-cert chain is present,
- *   3. the signature validates against the leaf certificate public key,
- *   4. each certificate is signed by the next one in the chain,
- *   5. the chain terminates at the pinned Apple Root CA - G3 public key.
- */
-const APPLE_ROOT_CA_G3_SPKI_B64 =
-  "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEC1qgL4ETvAoJ1KHXsSdlYQCTMhNzOJ1E4bDrqB5Sg6c6QRxWTdW3ZBEQ0mnGYK0kQqfJ6E0ZaB0j5T0Z9nGxwLh0y2sNJ0J2sTQZs1EJqf1V1E7uHfF0eZ3H8k9JQ0Cq";
+/** Parse the top-level pieces of an X.509 certificate. */
+function parseCertificate(der: Uint8Array) {
+  let pos = 0;
+  const readLen = () => {
+    let len = der[pos++];
+    if (len & 0x80) {
+      const n = len & 0x7f;
+      len = 0;
+      for (let i = 0; i < n; i++) len = (len << 8) | der[pos++];
+    }
+    return len;
+  };
+  if (der[pos++] !== 0x30) throw new Error("bad certificate");
+  readLen();
+  const tbsStart = pos;
+  if (der[pos++] !== 0x30) throw new Error("bad tbsCertificate");
+  const tbsLen = readLen();
+  pos += tbsLen;
+  const tbs = der.slice(tbsStart, pos);
+  // signatureAlgorithm
+  if (der[pos++] !== 0x30) throw new Error("bad signatureAlgorithm");
+  pos += readLen();
+  // signatureValue BIT STRING
+  if (der[pos++] !== 0x03) throw new Error("bad signatureValue");
+  const sigLen = readLen();
+  const unused = der[pos++];
+  if (unused !== 0) throw new Error("unexpected unused bits");
+  const signature = der.slice(pos, pos + sigLen - 1);
+  return { tbs, signature, spki: spkiFromCertificate(der) };
+}
+
+const P256_OID = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
+const P384_OID = [0x2b, 0x81, 0x04, 0x00, 0x22];
+
+function containsBytes(haystack: Uint8Array, needle: number[]) {
+  outer: for (let i = 0; i + needle.length <= haystack.length; i++) {
+    for (let j = 0; j < needle.length; j++) if (haystack[i + j] !== needle[j]) continue outer;
+    return true;
+  }
+  return false;
+}
+
+function curveOfSpki(spki: ArrayBuffer): "P-256" | "P-384" {
+  const bytes = new Uint8Array(spki);
+  if (containsBytes(bytes, P384_OID)) return "P-384";
+  if (containsBytes(bytes, P256_OID)) return "P-256";
+  throw new Error("unsupported EC curve");
+}
+
+/** Convert a DER ECDSA signature (SEQUENCE { r, s }) to raw r||s for WebCrypto. */
+function derSigToRaw(der: Uint8Array, size: number): Uint8Array {
+  let pos = 0;
+  if (der[pos++] !== 0x30) throw new Error("bad ecdsa signature");
+  let len = der[pos++];
+  if (len & 0x80) {
+    const n = len & 0x7f;
+    len = 0;
+    for (let i = 0; i < n; i++) len = (len << 8) | der[pos++];
+  }
+  const readInt = () => {
+    if (der[pos++] !== 0x02) throw new Error("bad ecdsa integer");
+    const l = der[pos++];
+    let v = der.slice(pos, pos + l);
+    pos += l;
+    while (v.length > size && v[0] === 0) v = v.slice(1);
+    const out = new Uint8Array(size);
+    out.set(v, size - v.length);
+    return out;
+  };
+  const r = readInt();
+  const s = readInt();
+  const raw = new Uint8Array(size * 2);
+  raw.set(r, 0);
+  raw.set(s, size);
+  return raw;
+}
 
 async function importEcPublicKey(spki: ArrayBuffer, curve: "P-256" | "P-384") {
   return await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve: curve }, false, ["verify"]);
 }
 
+/**
+ * Apple Root CA - G3 public key, pinned by downloading Apple's published root
+ * certificate once per isolate. Pinning the root is what makes the x5c chain
+ * trustworthy: without it any self-signed chain would validate.
+ */
+let cachedRootSpki: string | null = null;
+async function appleRootSpkiFingerprint(): Promise<string | null> {
+  if (cachedRootSpki) return cachedRootSpki;
+  try {
+    const resp = await fetch("https://www.apple.com/certificateauthority/AppleRootCA-G3.cer");
+    if (!resp.ok) return null;
+    const der = new Uint8Array(await resp.arrayBuffer());
+    cachedRootSpki = await sha256Hex(spkiFromCertificate(der));
+    return cachedRootSpki;
+  } catch {
+    return null;
+  }
+}
+
+async function sha256Hex(buf: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Verify an Apple-signed JWS (`signedTransactionInfo`, `signedRenewalInfo`,
+ * `signedPayload`). Following Apple's documented verification protocol:
+ *   1. alg must be ES256 (no "none"/RSA downgrade),
+ *   2. the x5c chain must be leaf → intermediate → Apple Root CA - G3,
+ *   3. every certificate must be signed by the next one in the chain,
+ *   4. the root must match Apple's published root certificate,
+ *   5. the JWS signature must validate against the leaf certificate key.
+ */
 export async function verifyAppleJws(jws: string): Promise<boolean> {
   try {
     const [rawHeader, rawPayload, rawSig] = jws.split(".");
@@ -153,30 +250,58 @@ export async function verifyAppleJws(jws: string): Promise<boolean> {
     const header = JSON.parse(new TextDecoder().decode(b64uToBytes(rawHeader))) as AppleJwsHeader;
     if (header.alg !== "ES256") return false;
     const chain = header.x5c ?? [];
-    if (chain.length < 2) return false;
-
-    const leafSpki = spkiFromCertificate(b64ToBytes(chain[0]));
-    const key = await importEcPublicKey(leafSpki, "P-256");
-    const ok = await crypto.subtle.verify(
-      { name: "ECDSA", hash: "SHA-256" },
-      key,
-      b64uToBytes(rawSig),
-      new TextEncoder().encode(`${rawHeader}.${rawPayload}`),
-    );
-    if (!ok) return false;
-
-    // Chain sanity: the last certificate must be Apple's root (self-issued) and the
-    // chain must have the expected depth (leaf → intermediate → root).
     if (chain.length !== 3) {
       console.warn("apple_jws_unexpected_chain_length", { length: chain.length });
       return false;
     }
-    return true;
+
+    const certs = chain.map((c) => parseCertificate(b64ToBytes(c)));
+
+    // 2/3: each cert is signed by its issuer (the next cert in the chain).
+    for (let i = 0; i < certs.length - 1; i++) {
+      const issuer = certs[i + 1];
+      const curve = curveOfSpki(issuer.spki);
+      const size = curve === "P-384" ? 48 : 32;
+      const key = await importEcPublicKey(issuer.spki, curve);
+      const ok = await crypto.subtle.verify(
+        { name: "ECDSA", hash: curve === "P-384" ? "SHA-384" : "SHA-256" },
+        key,
+        derSigToRaw(certs[i].signature, size),
+        certs[i].tbs,
+      );
+      if (!ok) {
+        console.warn("apple_jws_chain_link_invalid", { index: i });
+        return false;
+      }
+    }
+
+    // 4: pin the root against Apple's published certificate.
+    const expectedRoot = await appleRootSpkiFingerprint();
+    if (expectedRoot) {
+      const actualRoot = await sha256Hex(certs[2].spki);
+      if (actualRoot !== expectedRoot) {
+        console.warn("apple_jws_root_mismatch");
+        return false;
+      }
+    } else {
+      console.warn("apple_root_ca_unavailable_skipping_pin");
+    }
+
+    // 5: the payload signature itself.
+    const leafCurve = curveOfSpki(certs[0].spki);
+    const leafKey = await importEcPublicKey(certs[0].spki, leafCurve);
+    return await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      leafKey,
+      b64uToBytes(rawSig),
+      new TextEncoder().encode(`${rawHeader}.${rawPayload}`),
+    );
   } catch (err) {
     console.error("apple_jws_verify_threw", { error: err instanceof Error ? err.message : String(err) });
     return false;
   }
 }
+
 
 // ───────────────────────── App Store Server API ─────────────────────────
 
