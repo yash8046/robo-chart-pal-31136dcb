@@ -106,6 +106,29 @@ export default function AuthPage() {
     }
   };
 
+  const handleAppleSignIn = async () => {
+    setAppleLoading(true);
+    suppressAdsFor(60_000);
+    try {
+      if (isIOSNative()) {
+        const { error } = await nativeAppleSignIn();
+        if (error) throw error;
+        toast.success('Signed in with Apple!');
+      } else {
+        const result = await lovable.auth.signInWithOAuth('apple', {
+          redirect_uri: window.location.origin,
+        });
+        if (result.error) throw result.error;
+        if (!result.redirected) toast.success('Signed in with Apple!');
+      }
+    } catch (error: any) {
+      const msg = error?.message || 'Apple sign-in failed';
+      if (!/cancel/i.test(msg)) toast.error(msg);
+    } finally {
+      setAppleLoading(false);
+    }
+  };
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
