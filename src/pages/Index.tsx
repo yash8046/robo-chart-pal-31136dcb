@@ -146,6 +146,7 @@ const Index = () => {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>(masterStocksCache || []);
+  const [commodityRows, setCommodityRows] = useState<SearchableStock[]>(commodityRowsCache || COMMODITY_FALLBACK_ROWS);
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const isLowCredits = credits !== null && credits <= 4;
   const userRegion = useUserRegion();
