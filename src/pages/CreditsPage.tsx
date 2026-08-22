@@ -911,7 +911,7 @@ export default function CreditsPage() {
                     if (restoring) return;
                     setRestoring(true);
                     try {
-                      const res = await restorePurchases();
+                      const res = isAppleStore() ? await restoreApplePurchases() : await restorePurchases();
                       await Promise.all([fetchCredits(), refetch()]);
                       if (res.conflicts > 0) {
                         toast.error('A purchase is linked to a different account. Sign in with that account to restore it.');
