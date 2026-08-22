@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.0.0",
+    "@capacitor-community/apple-sign-in": "^7.1.0",
     "@capacitor-firebase/analytics": "^8.2.0",
     "@capacitor-firebase/authentication": "^8.2.0",
     "@capacitor/android": "^8.2.0",
