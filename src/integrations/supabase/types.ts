@@ -1002,6 +1002,39 @@ export type Database = {
         }
         Relationships: []
       }
+      crypto_pairs: {
+        Row: {
+          base_asset: string
+          created_at: string
+          is_active: boolean
+          label: string
+          quote_asset: string
+          sort_order: number
+          symbol: string
+          updated_at: string
+        }
+        Insert: {
+          base_asset: string
+          created_at?: string
+          is_active?: boolean
+          label: string
+          quote_asset?: string
+          sort_order?: number
+          symbol: string
+          updated_at?: string
+        }
+        Update: {
+          base_asset?: string
+          created_at?: string
+          is_active?: boolean
+          label?: string
+          quote_asset?: string
+          sort_order?: number
+          symbol?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       daily_missions: {
         Row: {
           completed: boolean
@@ -3708,6 +3741,7 @@ export type Database = {
           name: string
           pe_ratio: number | null
           revenue: number | null
+          search_keywords: string[]
           stock_type: string
           symbol: string
           yahoo_symbol: string
@@ -3732,6 +3766,7 @@ export type Database = {
           name: string
           pe_ratio?: number | null
           revenue?: number | null
+          search_keywords?: string[]
           stock_type?: string
           symbol: string
           yahoo_symbol: string
@@ -3756,6 +3791,7 @@ export type Database = {
           name?: string
           pe_ratio?: number | null
           revenue?: number | null
+          search_keywords?: string[]
           stock_type?: string
           symbol?: string
           yahoo_symbol?: string
