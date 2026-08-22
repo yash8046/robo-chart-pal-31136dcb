@@ -950,7 +950,7 @@ export default function CreditsPage() {
                   Low balance — claim or earn more credits.
                 </div>
               )}
-              {isNative && (
+              {(isNative || isAppleStore()) && (
                 <button
                   onClick={async () => {
                     if (restoring) return;
