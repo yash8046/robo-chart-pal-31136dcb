@@ -129,6 +129,26 @@ function inferRegionFromSymbol(symbol: string, fallback?: 'IN' | 'US', symbolIsY
   return undefined;
 }
 
+// The edge runtime returns 503 SUPABASE_EDGE_RUNTIME_SERVICE_DEGRADED when too
+// many instances of the same function boot at once. Cap concurrency and retry
+// transient failures with backoff instead of surfacing a blank screen.
+const MAX_CONCURRENT = 4;
+let active = 0;
+const waiters: Array<() => void> = [];
+
+async function acquireSlot() {
+  if (active < MAX_CONCURRENT) { active++; return; }
+  await new Promise<void>(resolve => waiters.push(resolve));
+  active++;
+}
+function releaseSlot() {
+  active--;
+  waiters.shift()?.();
+}
+
+const isTransient = (msg: string) =>
+  /503|degraded|temporarily unavailable|failed to fetch|network|timeout|429/i.test(msg);
+
 async function invokeYahoo(
   symbol: string,
   interval: string,
@@ -137,15 +157,34 @@ async function invokeYahoo(
   symbolIsYahoo = false,
   skipCache = false,
 ) {
-  const { data, error } = await supabase.functions.invoke('yahoo-finance', {
-    body: { symbol, interval, range, region, symbolIsYahoo, skipCache },
-  });
+  await acquireSlot();
+  try {
+    let lastError: Error | null = null;
 
-  if (error) throw new Error(error.message || 'Failed to fetch market data');
-  if (data.error) throw new Error(data.error);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { data, error } = await supabase.functions.invoke('yahoo-finance', {
+          body: { symbol, interval, range, region, symbolIsYahoo, skipCache },
+        });
 
-  return data as YahooResponse;
+        if (error) throw new Error(error.message || 'Failed to fetch market data');
+        if (data?.error) throw new Error(data.error);
+
+        return data as YahooResponse;
+      } catch (e) {
+        lastError = e instanceof Error ? e : new Error(String(e));
+        if (!isTransient(lastError.message) || attempt === 2) break;
+        // 400ms → 1200ms with jitter, letting the edge runtime recover.
+        await new Promise(r => setTimeout(r, 400 * (attempt + 1) * (1 + Math.random())));
+      }
+    }
+
+    throw lastError ?? new Error('Failed to fetch market data');
+  } finally {
+    releaseSlot();
+  }
 }
+
 
 async function resolveYahooSymbol(symbol: string): Promise<{ symbol: string; region: 'IN' | 'US'; symbolIsYahoo: boolean } | null> {
   if (symbol.includes('.') || symbol.startsWith('^')) return null;
