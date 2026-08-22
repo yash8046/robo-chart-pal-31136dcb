@@ -3,14 +3,16 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
 import {
-  Zap, Activity, Bitcoin, BarChart3, FlaskConical, ShieldCheck, ArrowRight,
-  Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
-  Wallet, Bell, BookOpen, Trophy, Check, Star,
+  Zap, ArrowRight, Sun, Moon, Monitor, Plus,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { Reveal } from '@/components/landing/Reveal';
+import {
+  ChartPreview, PortfolioPreview, InsightPreview, BacktestPreview,
+} from '@/components/landing/ProductPreviews';
 
 const SITE_URL = 'https://algoinsight.in';
-
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.algo.insight';
 
 const FAQS = [
   { q: 'Is AlgoInsight free?', a: 'Yes — core features are free. Optional credits unlock advanced AI insights and higher usage limits.' },
@@ -19,6 +21,34 @@ const FAQS = [
   { q: 'Do you give buy/sell calls?', a: 'No. AlgoInsight is strictly non‑advisory. AI output is observational and labelled as "AI Insight".' },
   { q: 'Is my data safe?', a: 'We never ask for brokerage credentials and never connect to real funds. Auth is handled by industry‑standard providers.' },
 ];
+
+const METRICS = [
+  { v: '10K+', l: 'Tickers' },
+  { v: '500+', l: 'Indicators' },
+  { v: '60+', l: 'Drawing tools' },
+  { v: '24/7', l: 'Crypto' },
+];
+
+const CAPABILITIES = [
+  { t: 'Levels & achievements', d: 'Earn XP from daily missions across 100 levels and 20 achievements.' },
+  { t: 'Built‑in education', d: 'Progressive tooltips, an "Explain Chart" action and a guided first‑run tour.' },
+  { t: 'Market movers', d: 'Top gainers, losers and most active across India, US and crypto.' },
+  { t: 'Smart alerts', d: 'Above/below thresholds on any asset, delivered as push notifications.' },
+];
+
+const TESTIMONIALS = [
+  { name: 'Rohan S.', role: 'Beginner trader', quote: 'Finally a place to practice strategies without burning real money. The AI commentary is genuinely insightful.' },
+  { name: 'Priya M.', role: 'Finance student', quote: 'Cleanest charts I have used on mobile. The backtesting feature is criminally underrated.' },
+  { name: 'Arjun K.', role: 'Crypto enthusiast', quote: 'INR conversion on Binance pairs is a small detail that makes a huge difference day‑to‑day.' },
+];
+
+function PlayIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M3.6 1.7a1.5 1.5 0 0 0-.6 1.2v18.2c0 .5.2.9.6 1.2l10.5-10.3L3.6 1.7zm11.7 11.5 2.7 2.7-12.2 6.9 9.5-9.6zm5.1-3.3-3.2-1.8-2.9 2.9 2.9 2.9 3.2-1.8c1.1-.6 1.1-2.6 0-3.2zM5.1 1.1l12.2 6.9-2.7 2.7L5.1 1.1z" />
+    </svg>
+  );
+}
 
 function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
@@ -50,14 +80,14 @@ function ThemeSwitcher() {
         aria-label="Theme"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="p-2 rounded-full bg-muted/60 border border-border/50 backdrop-blur text-muted-foreground hover:text-foreground transition"
+        className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
       >
-        <CurrentIcon className="w-4 h-4" />
+        <CurrentIcon className="h-4 w-4" />
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 p-1 rounded-xl border border-border bg-popover/95 backdrop-blur-xl shadow-xl z-40 min-w-[140px] animate-in fade-in zoom-in-95"
+          className="absolute right-0 z-40 mt-2 min-w-[140px] rounded-xl border border-border bg-popover/95 p-1 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95"
         >
           {opts.map(({ key, Icon, label }) => {
             const active = current === key;
@@ -67,11 +97,11 @@ function ThemeSwitcher() {
                 role="menuitemradio"
                 aria-checked={active}
                 onClick={() => { setTheme(key); setOpen(false); }}
-                className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                   active ? 'bg-primary/15 text-primary' : 'text-foreground hover:bg-muted'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="h-3.5 w-3.5" />
                 {label}
               </button>
             );
@@ -82,13 +112,77 @@ function ThemeSwitcher() {
   );
 }
 
+function SectionHeading({
+  eyebrow,
+  title,
+  sub,
+  align = 'left',
+}: {
+  eyebrow?: string;
+  title: string;
+  sub?: string;
+  align?: 'left' | 'center';
+}) {
+  return (
+    <Reveal className={align === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-2xl'}>
+      {eyebrow && (
+        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">{eyebrow}</div>
+      )}
+      <h2
+        className="mt-2 font-semibold tracking-tight text-foreground"
+        style={{ fontSize: 'clamp(1.6rem, 1.1rem + 2vw, 2.5rem)', lineHeight: 1.12 }}
+      >
+        {title}
+      </h2>
+      {sub && <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">{sub}</p>}
+    </Reveal>
+  );
+}
 
+function FaqRow({ q, a }: { q: string; a: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-b border-border/60">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-start justify-between gap-6 py-5 text-left transition-colors hover:text-primary"
+      >
+        <span
+          className="font-medium tracking-tight"
+          style={{ fontSize: 'clamp(0.98rem, 0.9rem + 0.5vw, 1.2rem)' }}
+        >
+          {q}
+        </span>
+        <Plus
+          className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ${open ? 'rotate-45 text-primary' : ''}`}
+        />
+      </button>
+      <div
+        className="grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none"
+        style={{ gridTemplateRows: open ? '1fr' : '0fr' }}
+      >
+        <div className="overflow-hidden">
+          <p className="max-w-2xl pb-5 pr-8 text-sm leading-relaxed text-muted-foreground">{a}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
-
-// -------- Page --------
 export default function LandingPage() {
   const { enterGuestMode, user } = useAuth();
   const navigate = useNavigate();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const handleGetStarted = () => {
     try { localStorage.setItem('algoinsight_seen_before', '1'); } catch {}
     // Only enter guest mode if the user is NOT already signed in — otherwise
@@ -98,6 +192,7 @@ export default function LandingPage() {
     }
     navigate('/', { replace: true });
   };
+
   const faqSchema = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -117,12 +212,12 @@ export default function LandingPage() {
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
     description: 'AI‑powered market research and paper trading for Indian and US stocks plus crypto.',
     url: SITE_URL,
-    downloadUrl: 'https://play.google.com/store/apps/details?id=com.algo.insight',
+    downloadUrl: PLAY_URL,
     softwareVersion: '1.1',
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-background text-foreground">
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-background text-foreground antialiased">
       <Helmet>
         <title>AlgoInsight — AI Market Analysis & Paper Trading for Stocks and Crypto</title>
         <meta
@@ -148,339 +243,347 @@ export default function LandingPage() {
         <script type="application/ld+json">{JSON.stringify(orgSchema)}</script>
       </Helmet>
 
-      {/* Decorative gradient background */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full bg-primary/20 blur-[120px]" />
-        <div className="absolute top-40 -right-24 w-[420px] h-[420px] rounded-full bg-accent/20 blur-[120px]" />
-        <div className="absolute bottom-0 left-1/3 w-[520px] h-[520px] rounded-full bg-primary/10 blur-[140px]" />
-        <div
-          className="absolute inset-0 opacity-[0.04] dark:opacity-[0.07]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
-            backgroundSize: '44px 44px',
-          }}
-        />
-      </div>
-
       {/* Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between px-5 py-3 border-b border-border/30 backdrop-blur-xl bg-background/70">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-primary/15 shadow-[0_0_20px_hsl(var(--primary)/0.25)]">
-            <Zap className="w-5 h-5 text-primary" />
+      <header
+        className={`sticky top-0 z-40 transition-colors duration-300 ${
+          scrolled ? 'border-b border-border/50 bg-background/80 backdrop-blur-xl' : 'border-b border-transparent'
+        }`}
+      >
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <a href="#top" className="flex items-center gap-2">
+            <Zap className="h-[18px] w-[18px] text-primary" />
+            <span className="text-[15px] font-semibold tracking-tight">Algo Insight</span>
+          </a>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <nav className="mr-1 hidden items-center gap-1 text-[13px] text-muted-foreground md:flex">
+              <a href="#features" className="rounded px-2.5 py-1.5 transition-colors hover:text-foreground">Features</a>
+              <a href="#faq" className="rounded px-2.5 py-1.5 transition-colors hover:text-foreground">FAQ</a>
+            </nav>
+            <ThemeSwitcher />
+            <Link
+              to="/login"
+              className="rounded-full bg-foreground px-4 py-1.5 text-[13px] font-medium text-background transition-opacity hover:opacity-85 active:opacity-70"
+            >
+              Sign in
+            </Link>
           </div>
-          <span className="text-lg font-bold tracking-tight">AlgoInsight</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <nav className="hidden md:flex items-center gap-1 text-xs font-medium text-muted-foreground mr-2">
-            
-            <a href="#features" className="px-2.5 py-1.5 rounded hover:text-foreground">Features</a>
-            <a href="#faq" className="px-2.5 py-1.5 rounded hover:text-foreground">FAQ</a>
-          </nav>
-          <ThemeSwitcher />
-          <Link
-            to="/login"
-            className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity shadow-[0_4px_20px_-4px_hsl(var(--primary)/0.5)]"
-          >
-            Sign In
-          </Link>
         </div>
       </header>
 
-      <main>
-        {/* Hero */}
-        <section className="max-w-3xl mx-auto px-5 pt-14 pb-12 text-center">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-primary/30 bg-primary/10 text-primary text-[11px] font-semibold mb-5">
-            <Sparkles className="w-3 h-3" />
-            AI Market Intelligence · Paper Trading
-          </div>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.1]">
-            <span className="bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent">
-              Trade smarter with
-            </span>
-            <br />
-            <span className="bg-gradient-to-r from-primary via-primary to-accent bg-clip-text text-transparent">
-              AI‑powered insights
-            </span>
-          </h1>
-          <p className="mt-5 text-muted-foreground text-base leading-relaxed max-w-2xl mx-auto">
-            A research and education dashboard for Indian and US stocks plus crypto. Practice
-            strategies with ₹1 Cr or $1 L of virtual capital, study live charts with
-            <span className="text-foreground font-medium"> 500+ indicators</span> and
-            <span className="text-foreground font-medium"> 60+ drawing tools</span>, and explore
-            AI‑generated market observations — all without risking real money.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <a
-              href="https://play.google.com/store/apps/details?id=com.algo.insight"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity"
-              aria-label="Get Algo Insight on Google Play"
+      <main id="top">
+        {/* ---------------- Hero ---------------- */}
+        <section className="relative mx-auto max-w-6xl px-4 pb-4 pt-12 sm:px-6 sm:pt-20">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[380px] w-[min(900px,120vw)] -translate-x-1/2 rounded-[50%] opacity-60"
+            style={{ background: 'radial-gradient(50% 50% at 50% 0%, hsl(var(--primary) / 0.14), transparent 70%)' }}
+          />
+          <div className="max-w-3xl">
+            <div
+              className="lp-hero-line inline-flex items-center gap-2 rounded-full border border-border/70 px-3 py-1 text-[11px] font-medium text-muted-foreground"
+              style={{ ['--lp-delay' as string]: '0ms' }}
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
-                <path d="M3.6 1.7a1.5 1.5 0 0 0-.6 1.2v18.2c0 .5.2.9.6 1.2l10.5-10.3L3.6 1.7zm11.7 11.5 2.7 2.7-12.2 6.9 9.5-9.6zm5.1-3.3-3.2-1.8-2.9 2.9 2.9 2.9 3.2-1.8c1.1-.6 1.1-2.6 0-3.2zM5.1 1.1l12.2 6.9-2.7 2.7L5.1 1.1z" />
-              </svg>
-              Get it on Play Store
-            </a>
-            <button
-              type="button"
-              onClick={handleGetStarted}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_hsl(var(--primary)/0.6)]"
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              AI market intelligence · Paper trading
+            </div>
+
+            <h1
+              className="mt-6 font-semibold tracking-[-0.03em]"
+              style={{ fontSize: 'clamp(2.35rem, 1.4rem + 4.2vw, 4.5rem)', lineHeight: 1.03 }}
             >
-              Get Started Free <ArrowRight className="w-4 h-4" />
-            </button>
-            <a
-              href="#features"
-              className="px-5 py-2.5 rounded-lg border border-border bg-card/50 backdrop-blur text-sm font-medium hover:bg-accent transition-colors"
-            >
-              Learn more
-            </a>
-          </div>
-          <p className="mt-3 text-[11px] text-muted-foreground">
-            Android app available now · iOS app coming soon
-          </p>
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            Paper trading only · Not financial advice · No real money involved
-          </p>
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> No card required</span>
-            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> NSE & US markets</span>
-            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> 100+ crypto pairs</span>
-            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> INR auto‑conversion</span>
-          </div>
-        </section>
-
-        {/* Stats */}
-        <section className="max-w-4xl mx-auto px-5 py-6">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { v: '10K+', l: 'Tickers tracked' },
-              { v: '60+', l: 'Drawing tools' },
-              { v: '500+', l: 'Indicators' },
-              { v: '24/7', l: 'Crypto coverage' },
-            ].map(({ v, l }) => (
-              <div key={l} className="p-4 rounded-xl border border-border bg-card/60 backdrop-blur text-center">
-                <div className="text-2xl font-bold bg-gradient-to-br from-primary to-accent bg-clip-text text-transparent">{v}</div>
-                <div className="mt-1 text-[11px] text-muted-foreground">{l}</div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-
-        {/* Features */}
-        <section id="features" className="max-w-4xl mx-auto px-5 py-10 scroll-mt-20">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Everything you need to learn the market</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Built for curious traders, students and analysts.</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[
-              { icon: Activity, title: 'Pro Charting Suite', desc: 'Real‑time NSE & US data with 60+ drawing tools and 500+ indicators.' },
-              { icon: Bitcoin, title: 'Crypto Tracking', desc: 'Live Binance pricing for 100+ top pairs, auto‑converted to INR.' },
-              { icon: BarChart3, title: 'Paper Portfolio', desc: 'Simulate trades with ₹1 Cr or $1 L virtual capital and track P&L in real time.' },
-              { icon: FlaskConical, title: 'Strategy Backtesting', desc: 'Test multi‑leg ideas on years of historical data before going live.' },
-              { icon: Brain, title: 'AI Insights', desc: 'Observational, non‑advisory AI commentary on patterns, regimes and trends.' },
-              { icon: Bell, title: 'Smart Price Alerts', desc: 'Above/below threshold alerts on any asset with push notifications.' },
-              { icon: Trophy, title: '100 Levels & 20 Achievements', desc: 'Earn XP from daily missions and refine your strategy as you progress.' },
-              { icon: ShieldCheck, title: 'Privacy First', desc: 'No real financial accounts. No brokerage credentials. Ever.' },
-            ].map(({ icon: Icon, title, desc }) => (
-              <div
-                key={title}
-                className="group relative p-4 rounded-xl border border-border bg-card/70 backdrop-blur hover:border-primary/40 hover:bg-card transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_hsl(var(--primary)/0.35)]"
+              <span className="lp-hero-line" style={{ ['--lp-delay' as string]: '80ms' }}>
+                Learn the market
+              </span>
+              <br />
+              <span
+                className="lp-hero-line lp-underline text-primary"
+                style={{ ['--lp-delay' as string]: '200ms' }}
               >
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="p-1.5 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
-                    <Icon className="w-4 h-4 text-primary" />
-                  </div>
-                  <h3 className="font-semibold text-sm">{title}</h3>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
+                without the risk
+              </span>
+            </h1>
+
+            <p
+              className="lp-hero-line mt-6 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:text-lg"
+              style={{ ['--lp-delay' as string]: '320ms' }}
+            >
+              Live charts, 500+ indicators and observational AI insights across Indian, US and crypto
+              markets — with virtual capital instead of yours.
+            </p>
+
+            <div
+              className="lp-hero-line mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center"
+              style={{ ['--lp-delay' as string]: '400ms' }}
+            >
+              <button
+                type="button"
+                onClick={handleGetStarted}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-transform duration-200 hover:opacity-90 active:scale-[0.98]"
+              >
+                Get Started Free <ArrowRight className="h-4 w-4" />
+              </button>
+              <a
+                href="#features"
+                className="inline-flex h-12 items-center justify-center rounded-full border border-border px-6 text-sm font-medium transition-colors hover:bg-muted/60 active:scale-[0.98]"
+              >
+                Learn more
+              </a>
+              <a
+                href={PLAY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Get Algo Insight on Google Play"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <PlayIcon /> Play Store
+              </a>
+            </div>
+
+            <p
+              className="lp-hero-line mt-5 text-[11px] leading-relaxed text-muted-foreground/70"
+              style={{ ['--lp-delay' as string]: '480ms' }}
+            >
+              Paper trading only · Not financial advice · Android app available now, iOS coming soon
+            </p>
+          </div>
+
+          {/* Product showcase */}
+          <Reveal delay={120} className="mt-12 sm:mt-16">
+            <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
+              <ChartPreview />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+                <PortfolioPreview />
+                <InsightPreview className="hidden sm:block" />
               </div>
-            ))}
+            </div>
+          </Reveal>
+        </section>
+
+        {/* ---------------- Metrics strip ---------------- */}
+        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <Reveal className="border-y border-border/60">
+            <dl className="grid grid-cols-2 divide-border/60 sm:grid-cols-4 sm:divide-x">
+              {METRICS.map((m) => (
+                <div key={m.l} className="px-2 py-6 text-center sm:py-7">
+                  <dt className="sr-only">{m.l}</dt>
+                  <dd>
+                    <div className="text-2xl font-semibold tracking-tight sm:text-3xl">{m.v}</div>
+                    <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{m.l}</div>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Reveal>
+        </section>
+
+        {/* ---------------- Features (editorial) ---------------- */}
+        <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 sm:px-6">
+          <SectionHeading
+            eyebrow="Product"
+            title="A research desk that fits in your pocket"
+            sub="Four capabilities do the heavy lifting — charting, simulated trading, AI observation and backtesting."
+          />
+
+          <div className="mt-14 space-y-20 sm:mt-20 sm:space-y-28">
+            {/* 1 — Charting */}
+            <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+              <Reveal>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">Charting</div>
+                <h3 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
+                  Professional charts, built for touch
+                </h3>
+                <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  Real‑time NSE and US data with 500+ indicators and 60+ drawing tools — magnet snapping,
+                  multi‑pane oscillators and saved layouts included.
+                </p>
+              </Reveal>
+              <Reveal delay={80}><ChartPreview /></Reveal>
+            </div>
+
+            {/* 2 — Paper trading */}
+            <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+              <Reveal delay={80} className="lg:order-2">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">Paper trading</div>
+                <h3 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
+                  Practise with virtual capital
+                </h3>
+                <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  Start with ₹1 Cr or $1 L of simulated funds. Positions mark against live prices, so P&amp;L
+                  behaves exactly like the real thing — minus the loss.
+                </p>
+              </Reveal>
+              <Reveal className="lg:order-1"><PortfolioPreview /></Reveal>
+            </div>
+
+            {/* 3 — AI insights */}
+            <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+              <Reveal>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">AI Insight</div>
+                <h3 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
+                  Observations, never recommendations
+                </h3>
+                <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  AI reads structure, regime and pattern context and reports what it sees as a bias — strictly
+                  non‑advisory, with no targets or calls.
+                </p>
+              </Reveal>
+              <Reveal delay={80}><InsightPreview /></Reveal>
+            </div>
+
+            {/* 4 — Backtesting */}
+            <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+              <Reveal delay={80} className="lg:order-2">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">Backtesting</div>
+                <h3 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
+                  Test the idea before you trust it
+                </h3>
+                <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  Run multi‑leg strategies over years of history, then read the equity curve, drawdown and
+                  trade log side by side. Crypto pairs from Binance are covered 24/7 in INR.
+                </p>
+              </Reveal>
+              <Reveal className="lg:order-1"><BacktestPreview /></Reveal>
+            </div>
           </div>
         </section>
 
-        {/* How it works */}
-        <section className="max-w-4xl mx-auto px-5 py-10">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How it works</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Three steps from sign‑up to your first simulated trade.</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* ---------------- How it works ---------------- */}
+        <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32">
+          <SectionHeading eyebrow="Getting started" title="Three steps to your first simulated trade" />
+          <div className="relative mt-12 grid gap-10 sm:grid-cols-3 sm:gap-8">
+            <div aria-hidden className="lp-rule absolute left-0 right-0 top-[13px] hidden h-px sm:block" />
             {[
-              { n: '01', icon: Wallet, title: 'Create an account', desc: 'Get a virtual capital balance instantly. No payment required.' },
-              { n: '02', icon: LineChart, title: 'Explore the market', desc: 'Scan charts, indicators and AI observations across stocks & crypto.' },
-              { n: '03', icon: Target, title: 'Simulate a trade', desc: 'Place Buy or Sell positions and learn how P&L moves in real time.' },
-            ].map(({ n, icon: Icon, title, desc }) => (
-              <div key={n} className="relative p-5 rounded-2xl border border-border bg-card/70 backdrop-blur">
-                <div className="absolute -top-3 left-5 px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold tracking-wider">
-                  STEP {n}
+              { n: '01', t: 'Create account', d: 'Virtual capital lands instantly. No card, no brokerage link.' },
+              { n: '02', t: 'Explore the market', d: 'Scan charts, indicators and AI observations across stocks and crypto.' },
+              { n: '03', t: 'Simulate trades', d: 'Place positions and watch P&L move against live market prices.' },
+            ].map((s, i) => (
+              <Reveal key={s.n} delay={i * 100} className="relative">
+                <div className="flex items-center gap-3 sm:block">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/12 text-[11px] font-semibold text-primary ring-4 ring-background">
+                    {s.n}
+                  </span>
+                  <h3 className="text-base font-semibold tracking-tight sm:mt-5">{s.t}</h3>
                 </div>
-                <Icon className="w-5 h-5 text-primary mb-2" />
-                <h3 className="font-semibold text-sm">{title}</h3>
-                <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{desc}</p>
-              </div>
+                <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">{s.d}</p>
+              </Reveal>
             ))}
           </div>
         </section>
 
-        {/* Highlights */}
-        <section className="max-w-4xl mx-auto px-5 py-10">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="relative p-6 rounded-2xl border border-border bg-gradient-to-br from-card/80 to-card/40 backdrop-blur overflow-hidden">
-              <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-primary/20 blur-3xl" />
-              <Trophy className="w-6 h-6 text-primary mb-3" />
-              <h3 className="font-bold text-base">Level up while you learn</h3>
-              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                Earn XP, unlock 100 levels and 20 achievements as you complete daily missions and refine your strategy.
-              </p>
-            </div>
-            <div className="relative p-6 rounded-2xl border border-border bg-gradient-to-br from-card/80 to-card/40 backdrop-blur overflow-hidden">
-              <div className="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-accent/20 blur-3xl" />
-              <Bell className="w-6 h-6 text-primary mb-3" />
-              <h3 className="font-bold text-base">Smart price alerts</h3>
-              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                Set above/below thresholds on any asset. Get notified the moment your level prints.
-              </p>
-            </div>
-            <div className="relative p-6 rounded-2xl border border-border bg-gradient-to-br from-card/80 to-card/40 backdrop-blur overflow-hidden">
-              <BookOpen className="w-6 h-6 text-primary mb-3" />
-              <h3 className="font-bold text-base">Built‑in education</h3>
-              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                Progressive tooltips, an "Explain Chart" button, and a guided onboarding tour for first‑time users.
-              </p>
-            </div>
-            <div className="relative p-6 rounded-2xl border border-border bg-gradient-to-br from-card/80 to-card/40 backdrop-blur overflow-hidden">
-              <TrendingUp className="w-6 h-6 text-primary mb-3" />
-              <h3 className="font-bold text-base">Market movers, live</h3>
-              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                Top gainers, losers and most active across India, US and crypto — refreshed every few minutes.
-              </p>
-            </div>
-          </div>
-        </section>
-
-
-        {/* Testimonials */}
-        <section className="max-w-4xl mx-auto px-5 py-10">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Loved by learners</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Real feedback from the AlgoInsight community.</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              { name: 'Rohan S.', role: 'Beginner trader', quote: 'Finally a place to practice strategies without burning real money. The AI commentary is genuinely insightful.' },
-              { name: 'Priya M.', role: 'Finance student', quote: 'Cleanest charts I have used on mobile. The backtesting feature is criminally underrated.' },
-              { name: 'Arjun K.', role: 'Crypto enthusiast', quote: 'INR conversion on Binance pairs is a small detail that makes a huge difference day‑to‑day.' },
-            ].map((t) => (
-              <div key={t.name} className="p-5 rounded-2xl border border-border bg-card/70 backdrop-blur">
-                <div className="flex items-center gap-0.5 mb-2">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-warning text-warning" />
-                  ))}
-                </div>
-                <p className="text-xs text-foreground/90 leading-relaxed">"{t.quote}"</p>
-                <div className="mt-3 text-[11px] text-muted-foreground">
-                  <span className="font-semibold text-foreground">{t.name}</span> · {t.role}
-                </div>
-              </div>
+        {/* ---------------- Supporting capabilities ---------------- */}
+        <section className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionHeading eyebrow="And also" title="Everything else that keeps you learning" />
+          <div className="mt-10 grid gap-x-12 gap-y-8 sm:grid-cols-2">
+            {CAPABILITIES.map((c, i) => (
+              <Reveal key={c.t} delay={i * 60} className="border-t border-border/60 pt-5">
+                <h3 className="text-[15px] font-medium tracking-tight">{c.t}</h3>
+                <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">{c.d}</p>
+              </Reveal>
             ))}
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className="max-w-3xl mx-auto px-5 py-12 scroll-mt-20">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Frequently asked</h2>
-          </div>
-          <div className="space-y-3">
-            {FAQS.map(({ q, a }) => (
-              <details key={q} className="group rounded-xl border border-border bg-card/70 backdrop-blur overflow-hidden">
-                <summary className="cursor-pointer list-none flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold">
-                  {q}
-                  <ArrowRight className="w-4 h-4 text-muted-foreground transition-transform group-open:rotate-90" />
-                </summary>
-                <div className="px-4 pb-4 text-xs text-muted-foreground leading-relaxed">{a}</div>
-              </details>
-            ))}
-          </div>
-        </section>
-
-
-        {/* CTA */}
-        <section className="max-w-4xl mx-auto px-5 py-12">
-          <div className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/15 via-card/60 to-accent/15 p-8 sm:p-10 text-center">
-            <div className="absolute -top-16 -left-16 w-56 h-56 rounded-full bg-primary/30 blur-3xl" />
-            <div className="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-accent/30 blur-3xl" />
-            <div className="relative">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Get the AlgoInsight app
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground max-w-xl mx-auto">
-                The best experience is on the Android app. Sign up in seconds and place your first simulated trade today.
-              </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <a
-                  href="https://play.google.com/store/apps/details?id=com.algo.insight"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity"
+        {/* ---------------- Testimonials ---------------- */}
+        <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32">
+          <div className="grid gap-10 sm:grid-cols-3 sm:gap-12">
+            {TESTIMONIALS.map((t, i) => (
+              <Reveal key={t.name} delay={i * 90}>
+                <p
+                  className="text-[15px] leading-relaxed tracking-tight text-foreground/90"
+                  style={{ textWrap: 'pretty' } as never}
                 >
-                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
-                    <path d="M3.6 1.7a1.5 1.5 0 0 0-.6 1.2v18.2c0 .5.2.9.6 1.2l10.5-10.3L3.6 1.7zm11.7 11.5 2.7 2.7-12.2 6.9 9.5-9.6zm5.1-3.3-3.2-1.8-2.9 2.9 2.9 2.9 3.2-1.8c1.1-.6 1.1-2.6 0-3.2zM5.1 1.1l12.2 6.9-2.7 2.7L5.1 1.1z" />
-                  </svg>
-                  Download on Play Store
-                </a>
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg border border-border bg-card/60 backdrop-blur text-sm font-medium hover:bg-accent transition-colors"
-                >
-                  Use web app <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-              <p className="mt-3 text-[11px] text-muted-foreground">iOS app coming soon</p>
-            </div>
+                  <span className="mr-0.5 text-primary">“</span>
+                  {t.quote}
+                  <span className="ml-0.5 text-primary">”</span>
+                </p>
+                <div className="mt-4 text-[12px] text-muted-foreground">
+                  <span className="font-medium text-foreground">{t.name}</span> · {t.role}
+                </div>
+              </Reveal>
+            ))}
           </div>
+        </section>
+
+        {/* ---------------- FAQ ---------------- */}
+        <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 sm:px-6">
+          <SectionHeading title="Frequently asked" />
+          <div className="mt-8 border-t border-border/60">
+            {FAQS.map((f) => (
+              <FaqRow key={f.q} q={f.q} a={f.a} />
+            ))}
+          </div>
+        </section>
+
+        {/* ---------------- Final CTA ---------------- */}
+        <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32">
+          <Reveal className="relative overflow-hidden rounded-3xl border border-border/60 px-6 py-14 text-center sm:px-12 sm:py-20">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-40"
+              style={{ background: 'radial-gradient(60% 100% at 50% 100%, hsl(var(--primary) / 0.12), transparent 70%)' }}
+            />
+            <h2
+              className="mx-auto max-w-2xl font-semibold tracking-[-0.02em]"
+              style={{ fontSize: 'clamp(1.7rem, 1.1rem + 2.6vw, 3rem)', lineHeight: 1.1 }}
+            >
+              Learn the market. <span className="text-primary">Practice without the risk.</span>
+            </h2>
+            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
+              Create a free account and place your first simulated trade in under a minute.
+            </p>
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={handleGetStarted}
+                className="inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-transform duration-200 hover:opacity-90 active:scale-[0.98] sm:w-auto"
+              >
+                Get Started Free <ArrowRight className="h-4 w-4" />
+              </button>
+              <a
+                href={PLAY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-full border border-border px-6 text-sm font-medium transition-colors hover:bg-muted/60 sm:w-auto"
+              >
+                <PlayIcon /> Download on Play Store
+              </a>
+            </div>
+            <p className="mt-4 text-[11px] text-muted-foreground/70">iOS app coming soon</p>
+          </Reveal>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border/40 backdrop-blur-sm">
-        <div className="max-w-5xl mx-auto px-5 py-10">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8">
-            <div className="col-span-2">
+      {/* ---------------- Footer ---------------- */}
+      <footer className="border-t border-border/50">
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+          <div className="grid gap-10 sm:grid-cols-4">
+            <div className="sm:col-span-2">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-primary/15">
-                  <Zap className="w-5 h-5 text-primary" />
-                </div>
-                <span className="text-lg font-bold tracking-tight">AlgoInsight</span>
+                <Zap className="h-[18px] w-[18px] text-primary" />
+                <span className="text-[15px] font-semibold tracking-tight">Algo Insight</span>
               </div>
-              <p className="mt-3 text-xs text-muted-foreground leading-relaxed max-w-sm">
+              <p className="mt-3 max-w-sm text-xs leading-relaxed text-muted-foreground">
                 AI‑powered market research and paper trading for Indian and US stocks plus crypto.
                 Educational only — not investment advice.
               </p>
             </div>
 
             <div>
-              <h4 className="text-[11px] font-bold tracking-wider text-foreground uppercase">Product</h4>
-              <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
-                
-                <li><a href="#features" className="hover:text-primary">Features</a></li>
-                <li><a href="#faq" className="hover:text-primary">FAQ</a></li>
-                <li><a href="https://blog.algoinsight.in" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Blog</a></li>
-                <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Android app</a></li>
+              <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">Product</h4>
+              <ul className="mt-4 space-y-2.5 text-xs text-muted-foreground">
+                <li><a href="#features" className="transition-colors hover:text-foreground">Features</a></li>
+                <li><a href="#faq" className="transition-colors hover:text-foreground">FAQ</a></li>
+                <li><a href="https://blog.algoinsight.in" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-foreground">Blog</a></li>
+                <li><a href={PLAY_URL} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-foreground">Android app</a></li>
               </ul>
             </div>
 
             <div>
-              <h4 className="text-[11px] font-bold tracking-wider text-foreground uppercase">Legal</h4>
-              <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
-                <li><a href="/privacy" className="hover:text-primary">Privacy Policy</a></li>
-                <li><a href="/terms" className="hover:text-primary">Terms of Service</a></li>
-                <li><a href="/disclaimer" className="hover:text-primary">Disclaimer</a></li>
+              <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">Legal</h4>
+              <ul className="mt-4 space-y-2.5 text-xs text-muted-foreground">
+                <li><a href="/privacy" className="transition-colors hover:text-foreground">Privacy Policy</a></li>
+                <li><a href="/terms" className="transition-colors hover:text-foreground">Terms of Service</a></li>
+                <li><a href="/disclaimer" className="transition-colors hover:text-foreground">Disclaimer</a></li>
                 <li>
                   <button
                     type="button"
@@ -494,7 +597,7 @@ export default function LandingPage() {
                         w.__cmpapi('showConsentTool', 2, () => {});
                       }
                     }}
-                    className="hover:text-primary text-left"
+                    className="text-left transition-colors hover:text-foreground"
                   >
                     Manage cookie preferences
                   </button>
@@ -503,9 +606,9 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="mt-10 pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-border/50 pt-6 text-[11px] text-muted-foreground sm:flex-row">
             <p>© {new Date().getFullYear()} AlgoInsight. All rights reserved.</p>
-            <p>Paper trading only · Not financial advice · No real money involved</p>
+            <p className="text-center sm:text-right">Paper trading only · Not financial advice · No real money involved</p>
           </div>
         </div>
       </footer>
