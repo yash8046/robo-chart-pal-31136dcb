@@ -284,7 +284,7 @@ export default function LandingPage() {
         <section className="relative mx-auto max-w-6xl px-4 pb-4 pt-12 sm:px-6 sm:pt-20">
           <div
             aria-hidden
-            className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[380px] w-[min(900px,120vw)] -translate-x-1/2 rounded-[50%] opacity-60"
+            className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[380px] w-[min(900px,100%)] -translate-x-1/2 rounded-[50%] opacity-60"
             style={{ background: 'radial-gradient(50% 50% at 50% 0%, hsl(var(--primary) / 0.14), transparent 70%)' }}
           />
           <div className="max-w-3xl">
