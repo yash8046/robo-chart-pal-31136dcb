@@ -126,11 +126,13 @@ async function main() {
     return;
   }
 
-  const paths = readSitemapPaths();
+  const MAX_PRERENDER_PAGES = Number(process.env.MAX_PRERENDER_PAGES ?? 1500);
+  const paths = readSitemapPaths().slice(0, MAX_PRERENDER_PAGES);
   if (!paths.length) {
     console.warn("[prerender-seo] no renderable sitemap paths — skipping.");
     return;
   }
+
 
   const template = readFileSync(TEMPLATE_PATH, "utf8");
 
