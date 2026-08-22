@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Zap, X, Clock, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { toPlanId, isPaidPlan } from '@/lib/planNames';
 
 interface Promo {
   id: string;
@@ -85,7 +86,8 @@ export default function PromoPopup() {
     if (!user) return;
     let cancelled = false;
     const run = async () => {
-      const userPlan: 'free' | 'pro' = plan === 'pro' ? 'pro' : 'free';
+      // Legacy `target_plan` is a coarse free/paid switch, so any paid tier counts as 'pro'.
+      const userPlan: 'free' | 'pro' = isPaidPlan(plan) ? 'pro' : 'free';
       const nowIso = new Date().toISOString();
       const { data, error } = await (supabase as any)
         .from('promo_campaigns')
@@ -109,7 +111,7 @@ export default function PromoPopup() {
         const users: string[] = p.target_user_ids || [];
         const plans: string[] = p.target_plans || [];
         const inUsers = users.includes(user.id);
-        const inPlans = plans.length > 0 && plans.includes(plan || 'free');
+        const inPlans = plans.length > 0 && plans.includes(toPlanId(plan));
         if (mode === 'users') return inUsers;
         if (mode === 'plans') return inPlans;
         return inUsers || inPlans; // combined (OR)
