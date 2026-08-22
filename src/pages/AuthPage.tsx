@@ -27,6 +27,7 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const signupEnabled = useFeatureEnabled('signup_enabled');
   const emailVerificationEnabled = useFeatureEnabled('email_verification_enabled');
   const { enterGuestMode } = useAuth();
