@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { Zap, Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
+import { isNative, isIOSNative, nativeGoogleSignIn, nativeAppleSignIn } from '@/lib/capacitorAuth';
 import { lovable } from '@/integrations/lovable/index';
 import { suppressAdsFor } from '@/lib/adService';
 import { useFeatureEnabled } from '@/lib/featureFlags';
