@@ -48,8 +48,11 @@ interface MasterStock {
   yahoo_symbol: string;
 }
 
+type SearchableStock = MasterStock & { keywords?: string[] };
+
 // Module-scoped cache so the master list (751 stocks) is fetched only once per session.
 let masterStocksCache: MasterStock[] | null = null;
+let commodityRowsCache: SearchableStock[] | null = null;
 
 const MOBILE_TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -64,13 +67,16 @@ const DESKTOP_TABS = [
 
 const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
-// Metals/commodities: always searchable (not part of the NSE/US master list).
-const COMMODITY_SEARCH_ROWS: (MasterStock & { keywords: string[] })[] = [
+// Offline fallback only — the live list comes from the remote catalog
+// (watchlist_stocks where stock_type = 'commodity'), so new assets never
+// require an app update.
+const COMMODITY_FALLBACK_ROWS: SearchableStock[] = [
   { symbol: 'GC=F', name: 'Gold (XAU/USD)', yahoo_symbol: 'GC=F', keywords: ['gold', 'xauusd', 'xau/usd', 'gc=f', 'gcf'] },
   { symbol: 'SI=F', name: 'Silver (XAG/USD)', yahoo_symbol: 'SI=F', keywords: ['silver', 'xagusd', 'si=f'] },
   { symbol: 'PL=F', name: 'Platinum', yahoo_symbol: 'PL=F', keywords: ['platinum', 'pl=f'] },
   { symbol: 'PA=F', name: 'Palladium', yahoo_symbol: 'PA=F', keywords: ['palladium', 'pa=f'] },
 ];
+
 
 
 const getHomeTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ease-out z-10 active:scale-[0.98] ${
