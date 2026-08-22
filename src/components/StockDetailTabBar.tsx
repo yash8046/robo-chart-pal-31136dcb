@@ -45,6 +45,7 @@ export function StockDetailTabBar({
 
   return (
     <div
+      data-ad-safe-zone-top="stock-detail-tabs"
       className="sticky top-0 z-20 -mx-0 px-0"
       style={{
         background: 'hsl(var(--background) / 0.85)',

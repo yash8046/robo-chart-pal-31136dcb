@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.JSArray;
@@ -121,6 +122,7 @@ public class NativeAdPlugin extends Plugin {
         Double clipBottom = call.getDouble("clipBottom", 0.0);
         JSArray exclusions = call.getArray("exclusions");
         Long revision = call.getLong("revision", 0L);
+        String theme = call.getString("theme", "dark");
 
         Activity act = getActivity();
         act.runOnUiThread(() -> {
@@ -170,6 +172,7 @@ public class NativeAdPlugin extends Plugin {
                 host.setLayoutParams(lp);
                 host.setX(webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density));
                 host.setY(webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density));
+                applyTheme(adView, theme);
                 applyClip(host, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
 
                 // Attach to the Activity content root. Capacitor's WebView parent is not
@@ -411,6 +414,30 @@ public class NativeAdPlugin extends Plugin {
      * Crop the overlay so it can never paint over — or steal taps from — fixed
      * WebView chrome (Buy / Sell / SIP action bar, headers).
      */
+    /**
+     * The ad container is transparent and floats over the WebView, so its text
+     * must follow the IN-APP theme (user-toggleable) rather than the OS
+     * night-mode resource qualifier. Without this, light mode inherited the
+     * night colors and the headline/body blended into the light surface.
+     */
+    private void applyTheme(View root, String theme) {
+        if (root == null) return;
+        boolean dark = !"light".equalsIgnoreCase(theme);
+        int primary = dark ? Color.WHITE : Color.parseColor("#0B1220");
+        int dim = dark ? Color.parseColor("#B3FFFFFF") : Color.parseColor("#B3111827");
+        try {
+            TextView headline = root.findViewById(R.id.ad_headline);
+            if (headline != null) {
+                headline.setTextColor(primary);
+                headline.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT);
+            }
+            TextView body = root.findViewById(R.id.ad_body);
+            if (body != null) body.setTextColor(dim);
+            TextView adv = root.findViewById(R.id.ad_advertiser);
+            if (adv != null) adv.setTextColor(dim);
+        } catch (Throwable ignored) {}
+    }
+
     private void applyClip(ClipTouchHost v, int pw, int ph, float clipTopPx, float clipBottomPx, JSArray rawExclusions, float density) {
         int top = Math.max(0, Math.round(clipTopPx));
         int bottom = Math.min(ph, ph - Math.round(clipBottomPx));
@@ -502,6 +529,7 @@ public class NativeAdPlugin extends Plugin {
         Double clipBottom = call.getDouble("clipBottom", 0.0);
         JSArray exclusions = call.getArray("exclusions");
         Long revision = call.getLong("revision", 0L);
+        String theme = call.getString("theme", "dark");
         // Resolve the call immediately: JS only needs back-pressure, not the
         // result. Keeping the bridge callback off the UI-thread critical path
         // stops the WebView from waiting on native layout while scrolling.
@@ -549,6 +577,7 @@ public class NativeAdPlugin extends Plugin {
             if (v.getX() != absoluteLeft) v.setX(absoluteLeft);
             if (v.getY() != absoluteTop) v.setY(absoluteTop);
 
+            applyTheme(v, theme);
             applyClip(v, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
         });
     }
