@@ -8,6 +8,7 @@
     "dev": "vite",
     "prebuild": "tsx scripts/generate-sitemap.ts",
     "build": "vite build",
+    "postbuild": "tsx scripts/prerender-seo.ts",
     "build:dev": "vite build --mode development",
     "android:sync": "npx cap sync android && node scripts/ensure-admob-android.mjs",
     "android:run": "npm run build && npm run android:sync && npx cap run android",
