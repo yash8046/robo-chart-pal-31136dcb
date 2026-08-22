@@ -5,6 +5,7 @@ import {
   type NativeAdExclusionRect,
   type NativeAdHandle,
   type NativeAdRect,
+  resolveTheme,
 } from '@/lib/nativeAdService';
 import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
@@ -98,7 +99,9 @@ export default function NativeAdSlot({
     // polling timer): querySelectorAll per scroll frame forced style+layout.
     let safeZones: HTMLElement[] = [];
     const refreshZones = () => {
-      safeZones = Array.from(document.querySelectorAll<HTMLElement>('[data-ad-safe-zone]'));
+      safeZones = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-ad-safe-zone],[data-ad-safe-zone-top]'),
+      );
     };
     refreshZones();
     const zoneObserver =
@@ -112,11 +115,14 @@ export default function NativeAdSlot({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-ad-safe-zone'],
+      attributeFilter: ['data-ad-safe-zone', 'data-ad-safe-zone-top'],
     });
 
     // WIDE safe zones (fixed Buy/Sell/SIP action bars) crop the overlay's
-    // bottom edge. SMALL zones (the circular AlgoBot bubble / its greeting)
+    // bottom edge. Zones marked `data-ad-safe-zone-top` (sticky headers / tab
+    // bars) crop the overlay's TOP edge instead — while scrolling UP the ad
+    // would otherwise paint over the sticky header and the content sliding
+    // beneath it. SMALL zones (the circular AlgoBot bubble / its greeting)
     // must NOT crop the whole ad — that was clipping the INSTALL button. They
     // are sent down as precise rounded EXCLUSION cut-outs instead, so only the
     // area directly behind the bubble is freed.
@@ -132,6 +138,7 @@ export default function NativeAdSlot({
       const bottomEdge = top + height;
 
       let boundary = window.innerHeight;
+      let topBoundary = 0;
       const exclusions: NativeAdExclusionRect[] = [];
 
       for (const z of safeZones) {
@@ -139,6 +146,14 @@ export default function NativeAdSlot({
         if (zr.width <= 0 || zr.height <= 0) continue;
         if (zr.right <= left || zr.left >= right) continue;
         if (zr.bottom <= top || zr.top >= bottomEdge) continue;
+
+        const isTopZone =
+          z.hasAttribute('data-ad-safe-zone-top') &&
+          zr.width >= width * WIDE_ZONE_RATIO;
+        if (isTopZone) {
+          if (zr.bottom > topBoundary) topBoundary = zr.bottom;
+          continue;
+        }
 
         if (zr.width >= width * WIDE_ZONE_RATIO) {
           if (zr.top < boundary) boundary = zr.top;
@@ -167,11 +182,13 @@ export default function NativeAdSlot({
         y: top,
         width,
         height,
-        clipTop: Math.max(0, 0 - top),
+        clipTop: Math.max(0, Math.round(topBoundary) - top),
         clipBottom: Math.max(0, bottomEdge - Math.round(boundary)),
         exclusions,
+        theme: resolveTheme(),
       };
     };
+
 
     const exKey = (r: NativeAdRect) =>
       (r.exclusions ?? [])
@@ -186,6 +203,7 @@ export default function NativeAdSlot({
       Math.abs(a.height - b.height) < 0.5 &&
       Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.5 &&
       Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5 &&
+      a.theme === b.theme &&
       exKey(a) === exKey(b);
 
 
@@ -216,6 +234,16 @@ export default function NativeAdSlot({
       if (frame) return;
       frame = requestAnimationFrame(syncPosition);
     };
+
+    // In-app theme toggle → push new text colors to the native overlay.
+    const themeObserver =
+      'MutationObserver' in window
+        ? new MutationObserver(() => {
+            lastSent = null;
+            schedulePositionSync();
+          })
+        : null;
+    themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     let loadStarted = false;
     const startLoad = async () => {
@@ -297,6 +325,7 @@ export default function NativeAdSlot({
       window.visualViewport?.removeEventListener('resize', schedulePositionSync);
       resizeObserver?.disconnect();
       zoneObserver?.disconnect();
+      themeObserver?.disconnect();
       document.removeEventListener('visibilitychange', schedulePositionSync);
       if (frame) cancelAnimationFrame(frame);
       const h = handleRef.current;
