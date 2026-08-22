@@ -177,20 +177,11 @@ export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // The app shell keeps `#root` at 100dvh, so the page scrolls inside an
-  // ancestor rather than the window. Resolve whichever element actually
-  // scrolls and listen there, falling back to the window.
+  // The app shell keeps `#root` at 100dvh and an ancestor carries
+  // `will-change: transform`, which breaks `position: sticky` against the
+  // outer scroller. The landing page therefore owns its own scroll container.
   useEffect(() => {
-    let target: HTMLElement | Window = window;
-    let node = rootRef.current?.parentElement ?? null;
-    while (node) {
-      const ov = getComputedStyle(node).overflowY;
-      if ((ov === 'auto' || ov === 'scroll') && node.scrollHeight > node.clientHeight + 4) {
-        target = node;
-        break;
-      }
-      node = node.parentElement;
-    }
+    const target: HTMLElement | Window = rootRef.current ?? window;
     const read = () =>
       setScrolled((target === window ? window.scrollY : (target as HTMLElement).scrollTop) > 8);
     read();
@@ -232,7 +223,10 @@ export default function LandingPage() {
   };
 
   return (
-    <div ref={rootRef} className="relative min-h-screen w-full bg-background text-foreground antialiased">
+    <div
+      ref={rootRef}
+      className="relative h-[100dvh] w-full overflow-y-auto overflow-x-hidden bg-background text-foreground antialiased"
+    >
       <Helmet>
         <title>AlgoInsight — AI Market Analysis & Paper Trading for Stocks and Crypto</title>
         <meta
