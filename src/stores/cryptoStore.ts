@@ -198,6 +198,61 @@ export const CRYPTO_PAIRS: CryptoPair[] = [
   { symbol: 'LRCUSDT', label: 'LRC/USDT', baseAsset: 'LRC', quoteAsset: 'USDT' },
 ];
 
+/**
+ * Remote catalog support — new coins can be added (or retired) from the backend
+ * `crypto_pairs` table without shipping a new Android build. The bundled list
+ * above is only the offline fallback; remote rows are merged into the SAME
+ * array reference so every existing `CRYPTO_PAIRS` import picks them up.
+ */
+export interface RemoteCryptoPairRow {
+  symbol: string;
+  label: string | null;
+  base_asset: string | null;
+  quote_asset: string | null;
+  sort_order?: number | null;
+  is_active?: boolean | null;
+}
+
+const CRYPTO_PAIRS_CACHE_KEY = 'algoinsight.catalog.crypto_pairs.v1';
+
+export function applyRemoteCryptoPairs(rows: RemoteCryptoPairRow[]) {
+  if (!Array.isArray(rows) || rows.length === 0) return;
+
+  const merged = new Map<string, CryptoPair>();
+  CRYPTO_PAIRS.forEach(p => merged.set(p.symbol.toUpperCase(), p));
+
+  for (const row of rows) {
+    const symbol = String(row?.symbol || '').toUpperCase();
+    if (!symbol) continue;
+    if (row.is_active === false) { merged.delete(symbol); continue; }
+    const quote = (row.quote_asset || 'USDT').toUpperCase();
+    const base = (row.base_asset || symbol.replace(new RegExp(`${quote}$`), '')).toUpperCase();
+    merged.set(symbol, {
+      symbol,
+      label: row.label || `${base}/${quote}`,
+      baseAsset: base,
+      quoteAsset: quote,
+    });
+  }
+
+  const next = Array.from(merged.values());
+  CRYPTO_PAIRS.length = 0;
+  CRYPTO_PAIRS.push(...next);
+}
+
+export function cacheRemoteCryptoPairs(rows: RemoteCryptoPairRow[]) {
+  try { localStorage.setItem(CRYPTO_PAIRS_CACHE_KEY, JSON.stringify(rows)); } catch { /* ignore */ }
+}
+
+// Apply the last known remote catalog synchronously at module load so the very
+// first render (even offline) already includes newly added coins.
+try {
+  const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CRYPTO_PAIRS_CACHE_KEY) : null;
+  if (raw) applyRemoteCryptoPairs(JSON.parse(raw));
+} catch { /* ignore */ }
+
+
+
 async function getUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getUser();
   return data.user?.id ?? null;
