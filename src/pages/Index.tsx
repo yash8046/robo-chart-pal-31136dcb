@@ -48,8 +48,11 @@ interface MasterStock {
   yahoo_symbol: string;
 }
 
+type SearchableStock = MasterStock & { keywords?: string[] };
+
 // Module-scoped cache so the master list (751 stocks) is fetched only once per session.
 let masterStocksCache: MasterStock[] | null = null;
+let commodityRowsCache: SearchableStock[] | null = null;
 
 const MOBILE_TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -64,13 +67,16 @@ const DESKTOP_TABS = [
 
 const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
-// Metals/commodities: always searchable (not part of the NSE/US master list).
-const COMMODITY_SEARCH_ROWS: (MasterStock & { keywords: string[] })[] = [
+// Offline fallback only — the live list comes from the remote catalog
+// (watchlist_stocks where stock_type = 'commodity'), so new assets never
+// require an app update.
+const COMMODITY_FALLBACK_ROWS: SearchableStock[] = [
   { symbol: 'GC=F', name: 'Gold (XAU/USD)', yahoo_symbol: 'GC=F', keywords: ['gold', 'xauusd', 'xau/usd', 'gc=f', 'gcf'] },
   { symbol: 'SI=F', name: 'Silver (XAG/USD)', yahoo_symbol: 'SI=F', keywords: ['silver', 'xagusd', 'si=f'] },
   { symbol: 'PL=F', name: 'Platinum', yahoo_symbol: 'PL=F', keywords: ['platinum', 'pl=f'] },
   { symbol: 'PA=F', name: 'Palladium', yahoo_symbol: 'PA=F', keywords: ['palladium', 'pa=f'] },
 ];
+
 
 
 const getHomeTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ease-out z-10 active:scale-[0.98] ${
@@ -140,6 +146,7 @@ const Index = () => {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>(masterStocksCache || []);
+  const [commodityRows, setCommodityRows] = useState<SearchableStock[]>(commodityRowsCache || COMMODITY_FALLBACK_ROWS);
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const isLowCredits = credits !== null && credits <= 4;
   const userRegion = useUserRegion();
@@ -176,31 +183,50 @@ const Index = () => {
   }, [isMobile, activeTab]);
 
 
-  // Lazy-load full master stock list (NSE + US, 751 rows) on first focus so US
-  // tickers like AAPL/TSLA are searchable even when not in the user's watchlist.
+  // Lazy-load full master catalog (NSE + US + commodities) on first focus so
+  // newly added assets are searchable without shipping an app update.
   useEffect(() => {
     if (!searchFocused || masterStocksCache) return;
     (async () => {
       const { data } = await supabase
         .from('watchlist_stocks')
-        .select('symbol, name, yahoo_symbol')
+        .select('symbol, name, yahoo_symbol, stock_type, search_keywords')
         .eq('is_active', true)
         .order('symbol')
-        .limit(2000);
+        .limit(3000);
       if (data) {
-        masterStocksCache = data;
-        setMasterStocks(data);
+        const rows = data as any[];
+        const commodities: SearchableStock[] = rows
+          .filter(r => r.stock_type === 'commodity')
+          .map(r => ({
+            symbol: r.symbol,
+            name: r.name,
+            yahoo_symbol: r.yahoo_symbol,
+            keywords: [
+              ...(Array.isArray(r.search_keywords) ? r.search_keywords : []),
+              String(r.symbol || '').toLowerCase(),
+              String(r.name || '').toLowerCase(),
+            ],
+          }));
+        const stocks: MasterStock[] = rows
+          .filter(r => r.stock_type !== 'commodity')
+          .map(r => ({ symbol: r.symbol, name: r.name, yahoo_symbol: r.yahoo_symbol }));
+        masterStocksCache = stocks;
+        commodityRowsCache = commodities.length ? commodities : COMMODITY_FALLBACK_ROWS;
+        setMasterStocks(stocks);
+        setCommodityRows(commodityRowsCache);
       }
     })();
   }, [searchFocused]);
 
   // Commodities (metals) are always searchable regardless of region toggle.
   const commodityMatches = searchQuery
-    ? COMMODITY_SEARCH_ROWS.filter(row => {
+    ? commodityRows.filter(row => {
         const q = searchQuery.toLowerCase().replace(/[^a-z0-9]/g, '');
-        return row.keywords.some(k => k.replace(/[^a-z0-9]/g, '').includes(q));
+        return (row.keywords || []).some(k => String(k).replace(/[^a-z0-9]/g, '').includes(q));
       }).map(({ keywords, ...row }) => row)
     : [];
+
 
   const searchResults = searchQuery
     ? [
