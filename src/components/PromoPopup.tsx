@@ -86,7 +86,8 @@ export default function PromoPopup() {
     if (!user) return;
     let cancelled = false;
     const run = async () => {
-      const userPlan: 'free' | 'pro' = plan === 'pro' ? 'pro' : 'free';
+      // Legacy `target_plan` is a coarse free/paid switch, so any paid tier counts as 'pro'.
+      const userPlan: 'free' | 'pro' = isPaidPlan(plan) ? 'pro' : 'free';
       const nowIso = new Date().toISOString();
       const { data, error } = await (supabase as any)
         .from('promo_campaigns')
