@@ -715,6 +715,29 @@ export default function CreditsPage() {
         setForceUpdate((p) => !p);
         return;
       }
+      // iOS → Apple consumable purchase
+      if (isAppleStore()) {
+        const appleResult = await purchaseAppleProduct(pack.productId, 1);
+        if (!appleResult) return;
+        const { verified } = await processAppleTransaction(appleResult);
+        const appleCredited = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
+        if (appleCredited > 0) addLocalCredits(appleCredited);
+        await fetchCredits();
+        await refetch();
+        setForceUpdate((p) => !p);
+        if (verified.status === 'transaction_owned_by_other_user') {
+          toast.error(verified.error || 'This purchase is linked to a different account.');
+        } else if (verified.success || verified.alreadyProcessed) {
+          const shown = appleCredited > 0 ? appleCredited : pack.credits;
+          toast.success(`${pack.price} purchase successful! +${shown} credits added`);
+          setPurchaseCelebration({ title: 'Credits Added', subtitle: `${pack.price} purchase complete`, creditsAdded: shown, topupCreditsAdded: shown });
+        } else if (verified.retryable) {
+          toast.info('Payment received. Credits will appear shortly.');
+        } else {
+          toast.error(verified.error || 'Could not verify your App Store purchase.');
+        }
+        return;
+      }
       console.log('BUY TAP DEBUG:', { productId: pack.productId, quantity: 1, totalAmount, credits: pack.credits, price: pack.price });
       console.log('SECOND PURCHASE DEBUG: token source decision', {
         productId: pack.productId,
