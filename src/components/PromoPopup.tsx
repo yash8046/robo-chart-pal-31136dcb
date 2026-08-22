@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Zap, X, Clock, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { toPlanId, isPaidPlan } from '@/lib/planNames';
 
 interface Promo {
   id: string;
@@ -109,7 +110,7 @@ export default function PromoPopup() {
         const users: string[] = p.target_user_ids || [];
         const plans: string[] = p.target_plans || [];
         const inUsers = users.includes(user.id);
-        const inPlans = plans.length > 0 && plans.includes(plan || 'free');
+        const inPlans = plans.length > 0 && plans.includes(toPlanId(plan));
         if (mode === 'users') return inUsers;
         if (mode === 'plans') return inPlans;
         return inUsers || inPlans; // combined (OR)
