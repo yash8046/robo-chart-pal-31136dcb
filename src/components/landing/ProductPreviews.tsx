@@ -63,7 +63,7 @@ export function ChartPreview({ className }: { className?: string }) {
           EMA · RSI · VWAP
         </span>
       </div>
-      <svg viewBox="0 0 160 90" className="h-40 w-full sm:h-52" role="img" aria-label="Candlestick chart preview">
+      <svg viewBox="0 0 160 90" preserveAspectRatio="none" className="h-40 w-full sm:h-52 lg:h-[23.5rem]" role="img" aria-label="Candlestick chart preview">
         {[18, 36, 54, 72].map((y) => (
           <line key={y} x1="0" y1={y} x2="160" y2={y} stroke="hsl(var(--border))" strokeWidth="0.4" />
         ))}
