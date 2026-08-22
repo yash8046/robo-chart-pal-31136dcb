@@ -40,6 +40,8 @@ export interface NativeAdRect {
   exclusions?: NativeAdExclusionRect[];
   /** Monotonic geometry revision; Android ignores older bridge deliveries. */
   revision?: number;
+  /** Active in-app theme, so native ad text contrasts with the WebView behind it. */
+  theme?: 'light' | 'dark';
 }
 
 export interface NativeAdExclusionRect {
@@ -52,6 +54,19 @@ export interface NativeAdExclusionRect {
 }
 
 const NativeAd = registerPlugin<NativeAdPlugin>('NativeAd');
+
+/**
+ * The native ad container is transparent, so its text must follow the IN-APP
+ * theme (user-toggleable) rather than the OS night-mode resource qualifier —
+ * otherwise light mode renders white text on a light surface (unreadable).
+ */
+export function resolveTheme(): 'light' | 'dark' {
+  try {
+    return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+  } catch {
+    return 'dark';
+  }
+}
 
 const isNative = (): boolean => {
   try { return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'; }

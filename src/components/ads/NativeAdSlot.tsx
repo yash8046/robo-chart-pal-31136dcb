@@ -5,6 +5,7 @@ import {
   type NativeAdExclusionRect,
   type NativeAdHandle,
   type NativeAdRect,
+  resolveTheme,
 } from '@/lib/nativeAdService';
 import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
@@ -202,6 +203,7 @@ export default function NativeAdSlot({
       Math.abs(a.height - b.height) < 0.5 &&
       Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.5 &&
       Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5 &&
+      a.theme === b.theme &&
       exKey(a) === exKey(b);
 
 
@@ -232,6 +234,16 @@ export default function NativeAdSlot({
       if (frame) return;
       frame = requestAnimationFrame(syncPosition);
     };
+
+    // In-app theme toggle → push new text colors to the native overlay.
+    const themeObserver =
+      'MutationObserver' in window
+        ? new MutationObserver(() => {
+            lastSent = null;
+            schedulePositionSync();
+          })
+        : null;
+    themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     let loadStarted = false;
     const startLoad = async () => {
@@ -313,6 +325,7 @@ export default function NativeAdSlot({
       window.visualViewport?.removeEventListener('resize', schedulePositionSync);
       resizeObserver?.disconnect();
       zoneObserver?.disconnect();
+      themeObserver?.disconnect();
       document.removeEventListener('visibilitychange', schedulePositionSync);
       if (frame) cancelAnimationFrame(frame);
       const h = handleRef.current;
