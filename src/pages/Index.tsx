@@ -182,31 +182,50 @@ const Index = () => {
   }, [isMobile, activeTab]);
 
 
-  // Lazy-load full master stock list (NSE + US, 751 rows) on first focus so US
-  // tickers like AAPL/TSLA are searchable even when not in the user's watchlist.
+  // Lazy-load full master catalog (NSE + US + commodities) on first focus so
+  // newly added assets are searchable without shipping an app update.
   useEffect(() => {
     if (!searchFocused || masterStocksCache) return;
     (async () => {
       const { data } = await supabase
         .from('watchlist_stocks')
-        .select('symbol, name, yahoo_symbol')
+        .select('symbol, name, yahoo_symbol, stock_type, search_keywords')
         .eq('is_active', true)
         .order('symbol')
-        .limit(2000);
+        .limit(3000);
       if (data) {
-        masterStocksCache = data;
-        setMasterStocks(data);
+        const rows = data as any[];
+        const commodities: SearchableStock[] = rows
+          .filter(r => r.stock_type === 'commodity')
+          .map(r => ({
+            symbol: r.symbol,
+            name: r.name,
+            yahoo_symbol: r.yahoo_symbol,
+            keywords: [
+              ...(Array.isArray(r.search_keywords) ? r.search_keywords : []),
+              String(r.symbol || '').toLowerCase(),
+              String(r.name || '').toLowerCase(),
+            ],
+          }));
+        const stocks: MasterStock[] = rows
+          .filter(r => r.stock_type !== 'commodity')
+          .map(r => ({ symbol: r.symbol, name: r.name, yahoo_symbol: r.yahoo_symbol }));
+        masterStocksCache = stocks;
+        commodityRowsCache = commodities.length ? commodities : COMMODITY_FALLBACK_ROWS;
+        setMasterStocks(stocks);
+        setCommodityRows(commodityRowsCache);
       }
     })();
   }, [searchFocused]);
 
   // Commodities (metals) are always searchable regardless of region toggle.
   const commodityMatches = searchQuery
-    ? COMMODITY_SEARCH_ROWS.filter(row => {
+    ? commodityRows.filter(row => {
         const q = searchQuery.toLowerCase().replace(/[^a-z0-9]/g, '');
-        return row.keywords.some(k => k.replace(/[^a-z0-9]/g, '').includes(q));
+        return (row.keywords || []).some(k => String(k).replace(/[^a-z0-9]/g, '').includes(q));
       }).map(({ keywords, ...row }) => row)
     : [];
+
 
   const searchResults = searchQuery
     ? [
