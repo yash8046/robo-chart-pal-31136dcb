@@ -266,6 +266,16 @@ export default function AuthPage() {
                 {googleLoading ? 'Signing in...' : 'Continue with Google'}
               </button>
 
+              <button onClick={handleAppleSignIn} disabled={appleLoading}
+                className="w-full py-2.5 bg-secondary border border-border font-medium rounded-lg hover:bg-accent transition-colors disabled:opacity-50 flex items-center justify-center gap-3 text-sm text-foreground mb-4">
+                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M16.365 1.43c0 1.14-.42 2.2-1.11 3.01-.83.98-2.19 1.74-3.32 1.65a3.6 3.6 0 0 1-.03-.42c0-1.1.48-2.26 1.2-3.02.79-.87 2.16-1.5 3.24-1.55.01.11.02.22.02.33zM20.5 17.02c-.55 1.27-.82 1.84-1.53 2.97-.99 1.57-2.39 3.52-4.12 3.53-1.54.02-1.94-1-4.03-.99-2.09.01-2.52 1.01-4.06.99-1.73-.02-3.05-1.78-4.04-3.35C.02 15.8-.27 10.62 1.44 7.86c1.21-1.96 3.13-3.11 4.93-3.11 1.84 0 2.99 1.01 4.51 1.01 1.47 0 2.37-1.01 4.5-1.01 1.6 0 3.3.87 4.51 2.38-3.96 2.17-3.32 7.83.61 9.89z" />
+                </svg>
+                {appleLoading ? 'Signing in...' : 'Continue with Apple'}
+              </button>
+
+
+
               <div className="relative mb-4">
                 <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
                 <div className="relative flex justify-center text-xs"><span className="px-2 bg-card text-muted-foreground">or</span></div>
