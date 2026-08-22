@@ -295,11 +295,10 @@ export default function LandingPage() {
                 Learn the market
               </span>
               <br />
-              <span
-                className="lp-hero-line lp-underline text-primary"
-                style={{ ['--lp-delay' as string]: '200ms' }}
-              >
-                without the risk
+              <span className="lp-hero-line" style={{ ['--lp-delay' as string]: '200ms' }}>
+                <span className="lp-underline text-primary" style={{ ['--lp-delay' as string]: '700ms' }}>
+                  without the risk
+                </span>
               </span>
             </h1>
 
@@ -349,7 +348,7 @@ export default function LandingPage() {
 
           {/* Product showcase */}
           <Reveal delay={120} className="mt-12 sm:mt-16">
-            <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
+            <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr] lg:items-start">
               <ChartPreview />
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
                 <PortfolioPreview />
