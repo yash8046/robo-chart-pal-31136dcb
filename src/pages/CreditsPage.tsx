@@ -340,7 +340,9 @@ export default function CreditsPage() {
   const cashRewardLabel = isGlobalRegion ? '$2,500' : '₹25,000';
   const CASH_REWARD_INR = isGlobalRegion ? 2500 * VIRTUAL_USD_INR_RATE : 25_000;
 
-  const isNative = Capacitor.isNativePlatform();
+  // "native" here means the Google Play billing surface. iOS uses StoreKit and
+  // must NOT be treated as Play (no Play SKUs, no Play price lookups).
+  const isNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
   // Native Android: fetch localized prices from Google Play Billing so what we
   // show in the UI always matches what Google charges at checkout (which is
