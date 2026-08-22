@@ -99,6 +99,9 @@ function installBrowserShims() {
     g.window.removeEventListener = () => {};
     g.window.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} });
   }
+  if (!g.requestAnimationFrame) g.requestAnimationFrame = (cb: any) => setTimeout(() => cb(Date.now()), 0) as any;
+  if (!g.cancelAnimationFrame) g.cancelAnimationFrame = (id: any) => clearTimeout(id);
+  if (g.window && !g.window.requestAnimationFrame) g.window.requestAnimationFrame = g.requestAnimationFrame;
   if (!g.navigator) g.navigator = { userAgent: "node", language: "en-US" };
   if (!g.document) {
     g.document = {
