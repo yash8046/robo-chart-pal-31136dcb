@@ -8,7 +8,7 @@
     "dev": "vite",
     "prebuild": "tsx scripts/generate-sitemap.ts",
     "build": "vite build",
-    "postbuild": "tsx scripts/prerender-seo.ts",
+    "postbuild": "node -e \"if(process.env.SKIP_SEO_PRERENDER==='1'){process.exit(0)}\" && (tsx scripts/prerender-seo.ts || echo '[prerender-seo] skipped (non-fatal)')",
     "build:dev": "vite build --mode development",
     "android:sync": "npx cap sync android && node scripts/ensure-admob-android.mjs",
     "android:run": "npm run build && npm run android:sync && npx cap run android",
