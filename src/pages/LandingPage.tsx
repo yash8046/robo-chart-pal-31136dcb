@@ -175,12 +175,18 @@ export default function LandingPage() {
   const { enterGuestMode, user } = useAuth();
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
+  // The app shell keeps `#root` at 100dvh and an ancestor carries
+  // `will-change: transform`, which breaks `position: sticky` against the
+  // outer scroller. The landing page therefore owns its own scroll container.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const target: HTMLElement | Window = rootRef.current ?? window;
+    const read = () =>
+      setScrolled((target === window ? window.scrollY : (target as HTMLElement).scrollTop) > 8);
+    read();
+    target.addEventListener('scroll', read, { passive: true });
+    return () => target.removeEventListener('scroll', read);
   }, []);
 
   const handleGetStarted = () => {
@@ -217,7 +223,10 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-background text-foreground antialiased">
+    <div
+      ref={rootRef}
+      className="relative h-[100dvh] w-full overflow-y-auto overflow-x-hidden bg-background text-foreground antialiased"
+    >
       <Helmet>
         <title>AlgoInsight — AI Market Analysis & Paper Trading for Stocks and Crypto</title>
         <meta
@@ -246,7 +255,7 @@ export default function LandingPage() {
       {/* Header */}
       <header
         className={`sticky top-0 z-40 transition-colors duration-300 ${
-          scrolled ? 'border-b border-border/50 bg-background/80 backdrop-blur-xl' : 'border-b border-transparent'
+          scrolled ? 'border-b border-border/50 bg-background/90 backdrop-blur-xl' : 'border-b border-transparent'
         }`}
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -275,7 +284,7 @@ export default function LandingPage() {
         <section className="relative mx-auto max-w-6xl px-4 pb-4 pt-12 sm:px-6 sm:pt-20">
           <div
             aria-hidden
-            className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[380px] w-[min(900px,120vw)] -translate-x-1/2 rounded-[50%] opacity-60"
+            className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[380px] w-[min(900px,100%)] -translate-x-1/2 rounded-[50%] opacity-60"
             style={{ background: 'radial-gradient(50% 50% at 50% 0%, hsl(var(--primary) / 0.14), transparent 70%)' }}
           />
           <div className="max-w-3xl">
@@ -295,11 +304,10 @@ export default function LandingPage() {
                 Learn the market
               </span>
               <br />
-              <span
-                className="lp-hero-line lp-underline text-primary"
-                style={{ ['--lp-delay' as string]: '200ms' }}
-              >
-                without the risk
+              <span className="lp-hero-line" style={{ ['--lp-delay' as string]: '200ms' }}>
+                <span className="lp-underline text-primary" style={{ ['--lp-delay' as string]: '700ms' }}>
+                  without the risk
+                </span>
               </span>
             </h1>
 
@@ -349,7 +357,7 @@ export default function LandingPage() {
 
           {/* Product showcase */}
           <Reveal delay={120} className="mt-12 sm:mt-16">
-            <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
+            <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr] lg:items-start">
               <ChartPreview />
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
                 <PortfolioPreview />
