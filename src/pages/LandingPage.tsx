@@ -175,12 +175,27 @@ export default function LandingPage() {
   const { enterGuestMode, user } = useAuth();
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
+  // The app shell keeps `#root` at 100dvh, so the page scrolls inside an
+  // ancestor rather than the window. Resolve whichever element actually
+  // scrolls and listen there, falling back to the window.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    let target: HTMLElement | Window = window;
+    let node = rootRef.current?.parentElement ?? null;
+    while (node) {
+      const ov = getComputedStyle(node).overflowY;
+      if ((ov === 'auto' || ov === 'scroll') && node.scrollHeight > node.clientHeight + 4) {
+        target = node;
+        break;
+      }
+      node = node.parentElement;
+    }
+    const read = () =>
+      setScrolled((target === window ? window.scrollY : (target as HTMLElement).scrollTop) > 8);
+    read();
+    target.addEventListener('scroll', read, { passive: true });
+    return () => target.removeEventListener('scroll', read);
   }, []);
 
   const handleGetStarted = () => {
@@ -217,7 +232,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-background text-foreground antialiased">
+    <div ref={rootRef} className="relative min-h-screen w-full bg-background text-foreground antialiased">
       <Helmet>
         <title>AlgoInsight — AI Market Analysis & Paper Trading for Stocks and Crypto</title>
         <meta
