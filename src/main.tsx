@@ -97,6 +97,14 @@ if (Capacitor.isNativePlatform()) {
     (async () => {
       try {
         await initBilling();
+        // iOS StoreKit bridge: drains any transaction that was paid for but not
+        // yet credited (app killed mid-verification, offline, etc.).
+        try {
+          const { initAppleBilling, isAppleStore } = await import("./lib/appleBillingService");
+          if (isAppleStore()) await initAppleBilling();
+        } catch (e) {
+          console.warn("[main] Apple billing init skipped", e);
+        }
         // Hydrate the Admin Panel config before enabling any native lifecycle
         // auto-show. This prevents stale defaults from choosing the wrong ad type.
         await initAdConfigRemote();

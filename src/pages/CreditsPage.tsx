@@ -7,6 +7,7 @@ import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
 import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases, restorePurchases } from '@/lib/billingService';
+import { isAppleStore, processAppleTransaction, purchaseAppleProduct, purchaseAppleSubscription, restoreApplePurchases } from '@/lib/appleBillingService';
 import { Capacitor } from '@capacitor/core';
 import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@/lib/razorpayService';
 import { supabase } from '@/integrations/supabase/client';
@@ -339,7 +340,9 @@ export default function CreditsPage() {
   const cashRewardLabel = isGlobalRegion ? '$2,500' : '₹25,000';
   const CASH_REWARD_INR = isGlobalRegion ? 2500 * VIRTUAL_USD_INR_RATE : 25_000;
 
-  const isNative = Capacitor.isNativePlatform();
+  // "native" here means the Google Play billing surface. iOS uses StoreKit and
+  // must NOT be treated as Play (no Play SKUs, no Play price lookups).
+  const isNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
   // Native Android: fetch localized prices from Google Play Billing so what we
   // show in the UI always matches what Google charges at checkout (which is
@@ -631,6 +634,25 @@ export default function CreditsPage() {
         });
         return;
       }
+      // iOS → Apple in-app subscription (Apple requires StoreKit for digital goods)
+      if (isAppleStore()) {
+        const appleResult = await purchaseAppleSubscription(productId);
+        if (!appleResult) return;
+        const { verified } = await processAppleTransaction(appleResult);
+        await fetchCredits();
+        await refetch();
+        if (verified.status === 'transaction_owned_by_other_user') {
+          toast.error(verified.error || 'This purchase is linked to a different account.');
+        } else if (verified.success || verified.alreadyProcessed) {
+          toast.success('Subscription activated.');
+          setPurchaseCelebration({ title: 'Subscription Activated', subtitle: 'Your plan is active.' });
+        } else if (verified.retryable) {
+          toast.info('Payment received. Your plan will activate shortly.');
+        } else {
+          toast.error(verified.error || 'Could not verify your App Store purchase.');
+        }
+        return;
+      }
       const result = await purchaseSubscription(productId, offerToken);
       if (result) {
         const { verified } = await processPurchaseFailSafe(result, 'subs');
@@ -693,6 +715,29 @@ export default function CreditsPage() {
         toast.success(`${pack.price} purchase successful! +${added} credits added`);
         setPurchaseCelebration({ title: 'Credits Added', subtitle: `${pack.price} purchase complete`, creditsAdded: added, topupCreditsAdded: added });
         setForceUpdate((p) => !p);
+        return;
+      }
+      // iOS → Apple consumable purchase
+      if (isAppleStore()) {
+        const appleResult = await purchaseAppleProduct(pack.productId, 1);
+        if (!appleResult) return;
+        const { verified } = await processAppleTransaction(appleResult);
+        const appleCredited = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
+        if (appleCredited > 0) addLocalCredits(appleCredited);
+        await fetchCredits();
+        await refetch();
+        setForceUpdate((p) => !p);
+        if (verified.status === 'transaction_owned_by_other_user') {
+          toast.error(verified.error || 'This purchase is linked to a different account.');
+        } else if (verified.success || verified.alreadyProcessed) {
+          const shown = appleCredited > 0 ? appleCredited : pack.credits;
+          toast.success(`${pack.price} purchase successful! +${shown} credits added`);
+          setPurchaseCelebration({ title: 'Credits Added', subtitle: `${pack.price} purchase complete`, creditsAdded: shown, topupCreditsAdded: shown });
+        } else if (verified.retryable) {
+          toast.info('Payment received. Credits will appear shortly.');
+        } else {
+          toast.error(verified.error || 'Could not verify your App Store purchase.');
+        }
         return;
       }
       console.log('BUY TAP DEBUG:', { productId: pack.productId, quantity: 1, totalAmount, credits: pack.credits, price: pack.price });
@@ -905,13 +950,13 @@ export default function CreditsPage() {
                   Low balance — claim or earn more credits.
                 </div>
               )}
-              {isNative && (
+              {(isNative || isAppleStore()) && (
                 <button
                   onClick={async () => {
                     if (restoring) return;
                     setRestoring(true);
                     try {
-                      const res = await restorePurchases();
+                      const res = isAppleStore() ? await restoreApplePurchases() : await restorePurchases();
                       await Promise.all([fetchCredits(), refetch()]);
                       if (res.conflicts > 0) {
                         toast.error('A purchase is linked to a different account. Sign in with that account to restore it.');
