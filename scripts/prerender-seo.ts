@@ -76,7 +76,48 @@ function inject(template: string, head: string, body: string, canonicalPath: str
   return html;
 }
 
+
+// Minimal browser shims: some modules (Supabase client, feature detection)
+// touch browser globals at import time. SSR only needs them to exist.
+function installBrowserShims() {
+  const g = globalThis as any;
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+    setItem: (k: string, v: string) => void store.set(k, String(v)),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+    key: (i: number) => [...store.keys()][i] ?? null,
+    get length() { return store.size; },
+  };
+  if (!g.localStorage) g.localStorage = storage;
+  if (!g.sessionStorage) g.sessionStorage = storage;
+  if (!g.window) {
+    g.window = g;
+    g.window.location = { href: BASE_URL + "/", origin: BASE_URL, pathname: "/", search: "", hash: "" };
+    g.window.addEventListener = () => {};
+    g.window.removeEventListener = () => {};
+    g.window.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} });
+  }
+  if (!g.navigator) g.navigator = { userAgent: "node", language: "en-US" };
+  if (!g.document) {
+    g.document = {
+      documentElement: { classList: { add: () => {}, remove: () => {}, contains: () => false } },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      createElement: () => ({ style: {}, setAttribute: () => {}, appendChild: () => {} }),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      head: { appendChild: () => {} },
+      body: { appendChild: () => {}, classList: { add: () => {}, remove: () => {} } },
+      getElementById: () => null,
+    };
+  }
+}
+
 async function main() {
+  installBrowserShims();
+
   if (!existsSync(TEMPLATE_PATH)) {
     console.warn("[prerender-seo] dist/index.html missing — skipping prerender.");
     return;
