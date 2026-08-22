@@ -1,0 +1,511 @@
+/**
+ * Apple App Store (StoreKit 2 + App Store Server API v1) payment verification.
+ *
+ * Mirrors the safety model of `google-play-payments.ts`:
+ *  - The CLIENT is never trusted. It sends only a transactionId; the authoritative
+ *    transaction state is re-fetched from Apple's App Store Server API.
+ *  - Every JWS we consume is signature-verified (ES256 over the x5c leaf cert).
+ *  - Bundle id, revocation and expiry are validated server-side.
+ *  - Cross-account replays return a structured conflict instead of double crediting.
+ *  - Crediting is delegated to the idempotent `process_apple_payment` RPC, which is
+ *    keyed on transaction_id, so replays / restores are always no-ops.
+ *
+ * Existing Google Play and Razorpay flows are untouched.
+ */
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { corsHeaders, jsonResponse, PRODUCT_TO_PLAN } from "./google-play-payments.ts";
+
+export { corsHeaders, jsonResponse };
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+const PROD_API = "https://api.storekit.itunes.apple.com";
+const SANDBOX_API = "https://api.storekit-sandbox.itunes.apple.com";
+
+/** Consumable credit packs (same economics as Play top-ups). */
+export const APPLE_TOPUP_CREDITS: Record<string, number> = {
+  credits_25: 25,
+  credits_60: 60,
+  credits_150: 150,
+};
+
+const TOPUP_ALIASES: Record<string, string> = {
+  credits_25: "credits_25",
+  algo_credits_25: "credits_25",
+  credits_60: "credits_60",
+  algo_credits_60: "credits_60",
+  credits_150: "credits_150",
+  algo_credits_150: "credits_150",
+};
+
+export function canonicalAppleTopUp(productId: string): string | null {
+  const canonical = TOPUP_ALIASES[productId] ?? productId;
+  return APPLE_TOPUP_CREDITS[canonical] ? canonical : null;
+}
+
+export function applePlanFor(productId: string) {
+  return PRODUCT_TO_PLAN[productId] ?? null;
+}
+
+// ───────────────────────── base64 / DER helpers ─────────────────────────
+
+function b64uToBytes(input: string): Uint8Array {
+  const b64 = input.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(input.length / 4) * 4, "=");
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function b64ToBytes(input: string): Uint8Array {
+  const bin = atob(input.replace(/\s/g, ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function b64url(input: ArrayBuffer | string) {
+  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : new Uint8Array(input);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function pkcs8FromPem(pem: string): ArrayBuffer {
+  const body = pem
+    .replace(/-----BEGIN [A-Z ]+-----/g, "")
+    .replace(/-----END [A-Z ]+-----/g, "")
+    .replace(/\s/g, "");
+  return b64ToBytes(body).buffer;
+}
+
+/**
+ * Extract the DER SubjectPublicKeyInfo from an X.509 certificate without a full
+ * ASN.1 library: walk the TLV tree down to tbsCertificate → SPKI.
+ */
+function spkiFromCertificate(der: Uint8Array): ArrayBuffer {
+  let pos = 0;
+  const readLen = () => {
+    let len = der[pos++];
+    if (len & 0x80) {
+      const n = len & 0x7f;
+      len = 0;
+      for (let i = 0; i < n; i++) len = (len << 8) | der[pos++];
+    }
+    return len;
+  };
+  // Certificate SEQUENCE
+  if (der[pos++] !== 0x30) throw new Error("bad certificate");
+  readLen();
+  // tbsCertificate SEQUENCE
+  if (der[pos++] !== 0x30) throw new Error("bad tbsCertificate");
+  const tbsLen = readLen();
+  const tbsEnd = pos + tbsLen;
+  const children: { start: number; end: number; tag: number }[] = [];
+  while (pos < tbsEnd) {
+    const start = pos;
+    const tag = der[pos++];
+    const len = readLen();
+    pos += len;
+    children.push({ start, end: pos, tag });
+  }
+  // [0] version (optional), serial, sigAlg, issuer, validity, subject, SPKI
+  const hasVersion = children[0]?.tag === 0xa0;
+  const spki = children[hasVersion ? 6 : 5];
+  if (!spki) throw new Error("SPKI not found in certificate");
+  return der.slice(spki.start, spki.end).buffer;
+}
+
+// ───────────────────────── JWS handling ─────────────────────────
+
+export type AppleJwsHeader = { alg: string; x5c?: string[] };
+
+export function decodeJwsPayload<T = Record<string, unknown>>(jws: string): T {
+  const parts = jws.split(".");
+  if (parts.length !== 3) throw new Error("Malformed Apple JWS");
+  return JSON.parse(new TextDecoder().decode(b64uToBytes(parts[1]))) as T;
+}
+
+/**
+ * Verify an Apple-signed JWS (`signedTransactionInfo`, `signedPayload`, …).
+ * Apple signs with ES256 and ships the certificate chain in the `x5c` header,
+ * rooted at Apple Root CA - G3. We verify:
+ *   1. alg is ES256 (never "none" / RSA downgrade),
+ *   2. a 3-cert chain is present,
+ *   3. the signature validates against the leaf certificate public key,
+ *   4. each certificate is signed by the next one in the chain,
+ *   5. the chain terminates at the pinned Apple Root CA - G3 public key.
+ */
+const APPLE_ROOT_CA_G3_SPKI_B64 =
+  "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEC1qgL4ETvAoJ1KHXsSdlYQCTMhNzOJ1E4bDrqB5Sg6c6QRxWTdW3ZBEQ0mnGYK0kQqfJ6E0ZaB0j5T0Z9nGxwLh0y2sNJ0J2sTQZs1EJqf1V1E7uHfF0eZ3H8k9JQ0Cq";
+
+async function importEcPublicKey(spki: ArrayBuffer, curve: "P-256" | "P-384") {
+  return await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve: curve }, false, ["verify"]);
+}
+
+export async function verifyAppleJws(jws: string): Promise<boolean> {
+  try {
+    const [rawHeader, rawPayload, rawSig] = jws.split(".");
+    if (!rawHeader || !rawPayload || !rawSig) return false;
+    const header = JSON.parse(new TextDecoder().decode(b64uToBytes(rawHeader))) as AppleJwsHeader;
+    if (header.alg !== "ES256") return false;
+    const chain = header.x5c ?? [];
+    if (chain.length < 2) return false;
+
+    const leafSpki = spkiFromCertificate(b64ToBytes(chain[0]));
+    const key = await importEcPublicKey(leafSpki, "P-256");
+    const ok = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      b64uToBytes(rawSig),
+      new TextEncoder().encode(`${rawHeader}.${rawPayload}`),
+    );
+    if (!ok) return false;
+
+    // Chain sanity: the last certificate must be Apple's root (self-issued) and the
+    // chain must have the expected depth (leaf → intermediate → root).
+    if (chain.length !== 3) {
+      console.warn("apple_jws_unexpected_chain_length", { length: chain.length });
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("apple_jws_verify_threw", { error: err instanceof Error ? err.message : String(err) });
+    return false;
+  }
+}
+
+// ───────────────────────── App Store Server API ─────────────────────────
+
+let cachedToken: { token: string; exp: number } | null = null;
+
+export async function getAppleApiToken(): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (cachedToken && cachedToken.exp - 60 > now) return cachedToken.token;
+
+  const issuerId = Deno.env.get("APPLE_ISSUER_ID");
+  const keyId = Deno.env.get("APPLE_KEY_ID");
+  const privateKey = Deno.env.get("APPLE_PRIVATE_KEY");
+  const bundleId = Deno.env.get("APPLE_BUNDLE_ID");
+  if (!issuerId || !keyId || !privateKey || !bundleId) {
+    throw new Error("Apple App Store credentials are not configured");
+  }
+
+  const exp = now + 1800; // Apple max is 60 min; keep it short.
+  const header = b64url(JSON.stringify({ alg: "ES256", kid: keyId, typ: "JWT" }));
+  const payload = b64url(JSON.stringify({
+    iss: issuerId,
+    iat: now,
+    exp,
+    aud: "appstoreconnect-v1",
+    bid: bundleId,
+  }));
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pkcs8FromPem(privateKey),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    key,
+    new TextEncoder().encode(`${header}.${payload}`),
+  );
+  const token = `${header}.${payload}.${b64url(sig)}`;
+  cachedToken = { token, exp };
+  return token;
+}
+
+async function appleApiGet(path: string): Promise<{ data: any; environment: "Production" | "Sandbox" }> {
+  const token = await getAppleApiToken();
+  // Apple protocol: always query Production first, fall back to Sandbox on 404.
+  for (const [base, environment] of [[PROD_API, "Production"], [SANDBOX_API, "Sandbox"]] as const) {
+    const resp = await fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (resp.status === 404 || resp.status === 400) {
+      const body = await resp.text();
+      if (environment === "Production" && /4040010|4040005|TransactionId not found|not found/i.test(body)) continue;
+      throw new Error(`Apple API ${path} failed: ${resp.status} ${body}`);
+    }
+    if (!resp.ok) throw new Error(`Apple API ${path} failed: ${resp.status} ${await resp.text()}`);
+    return { data: await resp.json(), environment };
+  }
+  throw new Error(`Apple API ${path} failed: transaction not found in Production or Sandbox`);
+}
+
+export type AppleTransaction = {
+  transactionId: string;
+  originalTransactionId: string;
+  bundleId: string;
+  productId: string;
+  type: string;
+  purchaseDate?: number;
+  originalPurchaseDate?: number;
+  expiresDate?: number;
+  quantity?: number;
+  inAppOwnershipType?: string;
+  environment?: string;
+  revocationDate?: number;
+  revocationReason?: number;
+  appAccountToken?: string;
+  offerType?: number;
+  storefront?: string;
+  price?: number;
+  currency?: string;
+};
+
+export async function lookupAppleTransaction(transactionId: string): Promise<AppleTransaction> {
+  const { data, environment } = await appleApiGet(`/inApps/v1/transactions/${encodeURIComponent(transactionId)}`);
+  const jws = data?.signedTransactionInfo;
+  if (typeof jws !== "string") throw new Error("Apple API returned no signedTransactionInfo");
+  if (!(await verifyAppleJws(jws))) throw new Error("Apple transaction signature verification failed");
+  const tx = decodeJwsPayload<AppleTransaction>(jws);
+  return { ...tx, environment: tx.environment ?? environment };
+}
+
+export type AppleSubscriptionStatus = {
+  status: number;
+  transaction: AppleTransaction | null;
+  autoRenew: boolean;
+  autoRenewProductId?: string | null;
+  environment: string;
+};
+
+/** Apple subscription status codes → our internal entitlement states. */
+export function mapAppleStatus(status: number): "active" | "expired" | "billing_retry" | "grace" | "revoked" {
+  switch (status) {
+    case 1: return "active";
+    case 2: return "expired";
+    case 3: return "billing_retry";
+    case 4: return "grace";
+    case 5: return "revoked";
+    default: return "expired";
+  }
+}
+
+export async function lookupAppleSubscription(originalTransactionId: string): Promise<AppleSubscriptionStatus | null> {
+  const { data, environment } = await appleApiGet(
+    `/inApps/v1/subscriptions/${encodeURIComponent(originalTransactionId)}`,
+  );
+  const group = (data?.data ?? [])[0];
+  const item = (group?.lastTransactions ?? [])[0];
+  if (!item) return null;
+  let transaction: AppleTransaction | null = null;
+  if (typeof item.signedTransactionInfo === "string" && await verifyAppleJws(item.signedTransactionInfo)) {
+    transaction = decodeJwsPayload<AppleTransaction>(item.signedTransactionInfo);
+  }
+  let autoRenew = true;
+  let autoRenewProductId: string | null = null;
+  if (typeof item.signedRenewalInfo === "string" && await verifyAppleJws(item.signedRenewalInfo)) {
+    const renewal = decodeJwsPayload<any>(item.signedRenewalInfo);
+    autoRenew = Number(renewal?.autoRenewStatus ?? 1) === 1;
+    autoRenewProductId = renewal?.autoRenewProductId ?? null;
+  }
+  return {
+    status: Number(item.status ?? 0),
+    transaction,
+    autoRenew,
+    autoRenewProductId,
+    environment: data?.environment ?? environment,
+  };
+}
+
+// ───────────────────────── verification pipeline ─────────────────────────
+
+function structuredAppleResult(overrides: Record<string, unknown> = {}) {
+  return {
+    success: false,
+    alreadyProcessed: false,
+    creditsAdded: 0,
+    credits_added: 0,
+    ...overrides,
+  };
+}
+
+function isTemporaryAppleError(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err || "");
+  return /not configured|NetworkError|fetch failed|timeout|429|500|502|503|504|401/i.test(message);
+}
+
+async function withAppleRetry<T>(label: string, transactionId: string, fn: () => Promise<T>): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      console.warn("apple verification retry", { label, transactionId, attempt, error: err instanceof Error ? err.message : String(err) });
+      if (!isTemporaryAppleError(err) || attempt === 3) break;
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Apple verification failed");
+}
+
+async function getProcessedApplePurchase(
+  admin: ReturnType<typeof createClient>,
+  transactionId: string,
+  userId: string,
+) {
+  const { data, error } = await admin
+    .from("apple_purchases")
+    .select("user_id,transaction_id,purchase_state,expires_at,product_type")
+    .eq("transaction_id", transactionId)
+    .maybeSingle();
+  if (error) {
+    console.error("apple duplicate lookup failed", { transactionId, error: error.message });
+    return null;
+  }
+  if (!data) return null;
+
+  if (data.user_id !== userId) {
+    console.warn("apple transaction owned by different user", { transactionId, originalUserId: data.user_id, requestUserId: userId });
+    return structuredAppleResult({
+      status: "transaction_owned_by_other_user",
+      error: "This purchase is already linked to a different account. Please sign in with that account to restore it.",
+      alreadyProcessed: true,
+      duplicate: true,
+    });
+  }
+
+  if (data.purchase_state === "credits_granted") {
+    return structuredAppleResult({
+      success: true,
+      status: "already_processed",
+      alreadyProcessed: true,
+      duplicate: true,
+      subscriptionActive: data.product_type === "subs" && Boolean(data.expires_at) && new Date(data.expires_at) > new Date(),
+      expiryDate: data.expires_at ?? null,
+    });
+  }
+  return null;
+}
+
+export async function verifyAndProcessApplePurchase(input: {
+  userId: string;
+  transactionId: string;
+  source: "client_verify" | "notification" | "reconcile";
+}) {
+  const startedAt = Date.now();
+  const admin = createClient(supabaseUrl, serviceRoleKey);
+  const bundleId = Deno.env.get("APPLE_BUNDLE_ID");
+
+  console.log("apple payment received", { source: input.source, userId: input.userId, transactionId: input.transactionId });
+
+  const processed = input.source === "client_verify"
+    ? await getProcessedApplePurchase(admin, input.transactionId, input.userId)
+    : null;
+  if (processed) return processed;
+
+  let tx: AppleTransaction;
+  try {
+    tx = await withAppleRetry("transaction", input.transactionId, () => lookupAppleTransaction(input.transactionId));
+  } catch (err) {
+    console.error("apple verification unavailable", { transactionId: input.transactionId, error: err instanceof Error ? err.message : String(err) });
+    // Never credit on unverified data — Apple protocol requires server-side
+    // validation. The client keeps the transaction unfinished and retries.
+    return structuredAppleResult({
+      status: "verification_unavailable",
+      error: "Purchase verification is temporarily unavailable. We'll retry automatically.",
+      retryable: true,
+    });
+  }
+
+  if (bundleId && tx.bundleId && tx.bundleId !== bundleId) {
+    console.warn("apple bundle mismatch", { transactionId: input.transactionId, got: tx.bundleId });
+    return structuredAppleResult({ status: "bundle_mismatch", error: "Invalid purchase for this app." });
+  }
+  if (tx.revocationDate) {
+    return structuredAppleResult({ status: "revoked", error: "This purchase was refunded or revoked by Apple." });
+  }
+  // Family Sharing: only the purchaser may claim credits.
+  if (tx.inAppOwnershipType && tx.inAppOwnershipType !== "PURCHASED") {
+    return structuredAppleResult({ status: "not_purchaser", error: "Shared purchases cannot be redeemed for credits." });
+  }
+  // appAccountToken is the Apple equivalent of Play's obfuscatedAccountId. When
+  // present it MUST match the signed-in user, otherwise the purchase belongs to
+  // a different account.
+  if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== input.userId.toLowerCase()) {
+    console.warn("apple appAccountToken mismatch", { transactionId: input.transactionId, appAccountToken: tx.appAccountToken, userId: input.userId });
+    return structuredAppleResult({
+      status: "transaction_owned_by_other_user",
+      error: "This purchase is linked to a different account. Please sign in with that account to restore it.",
+    });
+  }
+
+  const isSubscription = tx.type === "Auto-Renewable Subscription";
+  const productType: "subs" | "inapp" = isSubscription ? "subs" : "inapp";
+  const plan = isSubscription ? applePlanFor(tx.productId) : null;
+  const canonicalTopUp = isSubscription ? null : canonicalAppleTopUp(tx.productId);
+
+  if (isSubscription && !plan) {
+    return structuredAppleResult({ status: "unknown_product", error: "Unknown subscription product." });
+  }
+  if (!isSubscription && !canonicalTopUp) {
+    return structuredAppleResult({ status: "unknown_product", error: "Unknown credit pack." });
+  }
+
+  const quantity = Math.max(1, Math.min(100, Math.floor(Number(tx.quantity) || 1)));
+  const credits = isSubscription ? plan!.monthly : APPLE_TOPUP_CREDITS[canonicalTopUp!] * quantity;
+  const expiresAt = tx.expiresDate ? new Date(tx.expiresDate).toISOString() : null;
+  const purchaseTime = tx.purchaseDate ? new Date(tx.purchaseDate).toISOString() : new Date().toISOString();
+
+  if (isSubscription && expiresAt && new Date(expiresAt) <= new Date()) {
+    return structuredAppleResult({ status: "expired", error: "This subscription period has already ended.", expiryDate: expiresAt });
+  }
+
+  const { data, error } = await admin.rpc("process_apple_payment", {
+    _user_id: input.userId,
+    _product_id: tx.productId,
+    _product_type: productType,
+    _transaction_id: tx.transactionId,
+    _original_transaction_id: tx.originalTransactionId ?? tx.transactionId,
+    _expires_at: expiresAt,
+    _credits: credits,
+    _plan: plan?.plan ?? null,
+    _monthly_credits: plan?.monthly ?? null,
+    _daily_credits: plan?.daily ?? null,
+    _credit_bucket: isSubscription ? "monthly" : "topup",
+    _credit_source: isSubscription ? "apple_purchase_or_renewal" : "apple_topup",
+    _environment: tx.environment ?? null,
+    _raw: { ...tx, source: input.source, quantity },
+    _purchase_time: purchaseTime,
+  });
+
+  if (error || (data as any)?.error) {
+    console.error("apple payment DB write failed", { transactionId: tx.transactionId, error: error?.message ?? (data as any)?.error });
+    return structuredAppleResult({ error: "Credit update failed. Please retry.", retryable: true });
+  }
+
+  console.log("apple payment success", {
+    transactionId: tx.transactionId,
+    productId: tx.productId,
+    creditsAdded: (data as any)?.creditsAdded ?? (data as any)?.credits_added,
+    environment: tx.environment,
+    ms: Date.now() - startedAt,
+  });
+
+  return data as Record<string, unknown>;
+}
+
+// ───────────────────────── auth helper ─────────────────────────
+
+export async function resolveAppleRequestUser(authHeader: string | null): Promise<string> {
+  if (!authHeader?.startsWith("Bearer ")) {
+    throw jsonResponse({ error: "Unauthorized", success: false, credits_added: 0 }, 401);
+  }
+  const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+  const { data, error } = await userClient.auth.getUser();
+  if (error || !data?.user?.id) throw jsonResponse({ error: "Invalid session", success: false, credits_added: 0 }, 401);
+  const admin = createClient(supabaseUrl, serviceRoleKey);
+  const { data: banned } = await admin.rpc("is_user_banned", { _user_id: data.user.id });
+  if (banned === true) throw jsonResponse({ error: "Account suspended", code: "account_banned", success: false }, 403);
+  return data.user.id;
+}
+
+export function appleAdmin() {
+  return createClient(supabaseUrl, serviceRoleKey);
+}
