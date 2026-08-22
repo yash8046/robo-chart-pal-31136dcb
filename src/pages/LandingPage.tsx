@@ -255,7 +255,7 @@ export default function LandingPage() {
       {/* Header */}
       <header
         className={`sticky top-0 z-40 transition-colors duration-300 ${
-          scrolled ? 'border-b border-border/50 bg-background/80 backdrop-blur-xl' : 'border-b border-transparent'
+          scrolled ? 'border-b border-border/50 bg-background/90 backdrop-blur-xl' : 'border-b border-transparent'
         }`}
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
