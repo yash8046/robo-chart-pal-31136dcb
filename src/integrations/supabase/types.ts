@@ -593,6 +593,102 @@ export type Database = {
         }
         Relationships: []
       }
+      apple_purchases: {
+        Row: {
+          created_at: string
+          credits_added: number
+          environment: string | null
+          expires_at: string | null
+          id: string
+          original_transaction_id: string | null
+          product_id: string
+          product_type: string
+          purchase_state: string
+          purchase_time: string
+          raw_response: Json
+          transaction_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credits_added?: number
+          environment?: string | null
+          expires_at?: string | null
+          id?: string
+          original_transaction_id?: string | null
+          product_id: string
+          product_type: string
+          purchase_state?: string
+          purchase_time?: string
+          raw_response?: Json
+          transaction_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credits_added?: number
+          environment?: string | null
+          expires_at?: string | null
+          id?: string
+          original_transaction_id?: string | null
+          product_id?: string
+          product_type?: string
+          purchase_state?: string
+          purchase_time?: string
+          raw_response?: Json
+          transaction_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      apple_subscriptions: {
+        Row: {
+          auto_renew: boolean
+          created_at: string
+          environment: string | null
+          expires_at: string | null
+          id: string
+          last_transaction_id: string | null
+          original_transaction_id: string
+          product_id: string
+          raw_response: Json
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          auto_renew?: boolean
+          created_at?: string
+          environment?: string | null
+          expires_at?: string | null
+          id?: string
+          last_transaction_id?: string | null
+          original_transaction_id: string
+          product_id: string
+          raw_response?: Json
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auto_renew?: boolean
+          created_at?: string
+          environment?: string | null
+          expires_at?: string | null
+          id?: string
+          last_transaction_id?: string | null
+          original_transaction_id?: string
+          product_id?: string
+          raw_response?: Json
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       billing_provider_events: {
         Row: {
           attempt_count: number
@@ -4640,6 +4736,26 @@ export type Database = {
         Args: { _holding_id: string; _quantity: number }
         Returns: Json
       }
+      process_apple_payment: {
+        Args: {
+          _credit_bucket: string
+          _credit_source: string
+          _credits: number
+          _daily_credits: number
+          _environment: string
+          _expires_at: string
+          _monthly_credits: number
+          _original_transaction_id: string
+          _plan: string
+          _product_id: string
+          _product_type: string
+          _purchase_time?: string
+          _raw?: Json
+          _transaction_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       process_google_play_payment:
         | {
             Args: {
@@ -4850,6 +4966,17 @@ export type Database = {
           _price: number
           _quantity: number
           _user_id: string
+        }
+        Returns: Json
+      }
+      sync_apple_subscription_state: {
+        Args: {
+          _auto_renew: boolean
+          _expires_at: string
+          _original_transaction_id: string
+          _product_id?: string
+          _raw?: Json
+          _status: string
         }
         Returns: Json
       }
