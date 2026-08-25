@@ -446,9 +446,14 @@ export default function CreditsPage() {
       const monthlyProductId = PLAY_PRODUCT_IDS.subscriptions[subKey];
       const play = playPrices.get(productId);
       const playMonthly = period === 'yearly' ? playPrices.get(monthlyProductId) : null;
+      const apple = applePrices.get(productId);
+      const appleMonthly = period === 'yearly' ? applePrices.get(monthlyProductId) : null;
       let priceLabel: string;
       if (isNative) {
         priceLabel = cleanPlayPrice(play?.formattedPrice) || PRICE_SKELETON;
+      } else if (isApple) {
+        priceLabel = apple?.displayPrice
+          || (row ? formatLocalPrice(row.amount, symbol, currency) : PRICE_SKELETON);
       } else {
         priceLabel = row ? formatLocalPrice(row.amount, symbol, currency) : PRICE_SKELETON;
       }
@@ -460,10 +465,13 @@ export default function CreditsPage() {
           const curr = playMonthly.priceCurrencyCode || currency;
           // Reuse Play's currency code with a best-effort symbol fallback.
           original = formatLocalPrice(yearAmount, symbol, curr);
-        } else if (!isNative && monthlyRow) {
+        } else if (isApple && appleMonthly?.price) {
+          original = formatLocalPrice(appleMonthly.price * 12, symbol, appleMonthly.currencyCode || currency);
+        } else if (!isNative && !isApple && monthlyRow) {
           original = formatLocalPrice(monthlyRow.amount * 12, symbol, currency);
         }
       }
+
       const bestOffer: OfferSelection | null = isNative ? pickBestOffer(play) : null;
       return {
         id: subKey as PlanType,
