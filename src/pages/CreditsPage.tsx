@@ -387,6 +387,7 @@ export default function CreditsPage() {
     const currency = pricingPayload?.country.currency_code || 'INR';
     return CREDIT_PACK_DEFS.map((def) => {
       const play = playPrices.get(def.productId);
+      const apple = applePrices.get(def.productId);
       const row = creditPackOf(def.planCode);
       let price: string;
       let priceReady: boolean;
@@ -400,6 +401,21 @@ export default function CreditsPage() {
           price = PRICE_SKELETON;
           priceReady = false;
         }
+      } else if (isApple) {
+        // iOS — App Store storefront price is what Apple actually charges.
+        // If StoreKit metadata is unavailable, fall back to the DB row for the
+        // label but never block the purchase: StoreKit shows the real price in
+        // its own confirmation sheet.
+        if (apple?.displayPrice) {
+          price = apple.displayPrice;
+          amountMajor = Number(apple.price) || 0;
+        } else if (row) {
+          price = formatLocalPrice(row.amount, symbol, currency);
+          amountMajor = row.amount;
+        } else {
+          price = PRICE_SKELETON;
+        }
+        priceReady = true;
       } else {
         // Web (Razorpay) — use DB row; never a hardcoded literal.
         if (row) {
@@ -413,7 +429,8 @@ export default function CreditsPage() {
       }
       return { ...def, price, priceReady, amountMajor };
     });
-  }, [pricingPayload, creditPackOf, playPrices, isNative]);
+  }, [pricingPayload, creditPackOf, playPrices, applePrices, isNative, isApple]);
+
 
   const buildCards = useCallback((period: 'monthly' | 'yearly'): PlanCard[] => {
     return PLAN_ORDER.map((code) => {
