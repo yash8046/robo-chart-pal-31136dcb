@@ -488,7 +488,7 @@ export default function CreditsPage() {
         offerToken: bestOffer?.offer.offerToken,
       };
     });
-  }, [pricingPayload, priceOfPlan, playPrices, isNative]);
+  }, [pricingPayload, priceOfPlan, playPrices, applePrices, isNative, isApple]);
 
   const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
   const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
