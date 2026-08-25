@@ -343,6 +343,7 @@ export default function CreditsPage() {
   // "native" here means the Google Play billing surface. iOS uses StoreKit and
   // must NOT be treated as Play (no Play SKUs, no Play price lookups).
   const isNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  const isApple = isAppleStore();
 
   // Native Android: fetch localized prices from Google Play Billing so what we
   // show in the UI always matches what Google charges at checkout (which is
@@ -354,12 +355,31 @@ export default function CreditsPage() {
     ...Object.values(isNative ? PLAY_PRODUCT_IDS.androidYearly : PLAY_PRODUCT_IDS.yearly).map((id) => ({ productId: id, type: 'subs' as const })),
   ], [isNative]);
   const { prices: playPrices, status: playStatus } = usePlayBillingPrices(playProductsToPrice);
-  // On native, Google Play is the source of truth — never show DB/hardcoded
-  // numbers. While Play is loading or failed, show a skeleton placeholder.
+
+  // iOS: App Store Connect is the source of truth for what Apple charges, so
+  // pull StoreKit `displayPrice` for every product we can sell.
+  const [applePrices, setApplePrices] = useState<Map<string, AppleProductInfo>>(new Map());
+  useEffect(() => {
+    if (!isApple) return;
+    const ids = [
+      ...CREDIT_PACK_DEFS.map((d) => d.productId),
+      ...Object.values(PLAY_PRODUCT_IDS.subscriptions),
+      ...Object.values(PLAY_PRODUCT_IDS.yearly),
+    ];
+    let cancelled = false;
+    fetchAppleProducts(ids)
+      .then((map) => { if (!cancelled) setApplePrices(map); })
+      .catch(() => { /* fall back to DB pricing */ });
+    return () => { cancelled = true; };
+  }, [isApple]);
+
+  // On native, the store is the source of truth — never show DB/hardcoded
+  // numbers. While the store is loading or failed, show a skeleton placeholder.
   const PRICE_SKELETON = '…';
   // Show Google Play's formatted price exactly as returned (never trim
   // trailing decimals). If Play returns "₹399.00" we keep it as "₹399.00".
   const cleanPlayPrice = (s?: string) => s;
+
 
 
   const CREDIT_PACKS = useMemo(() => {
