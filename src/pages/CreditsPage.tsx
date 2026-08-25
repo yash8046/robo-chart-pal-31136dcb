@@ -7,7 +7,7 @@ import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
 import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases, restorePurchases } from '@/lib/billingService';
-import { isAppleStore, processAppleTransaction, purchaseAppleProduct, purchaseAppleSubscription, restoreApplePurchases } from '@/lib/appleBillingService';
+import { isAppleStore, fetchAppleProducts, processAppleTransaction, purchaseAppleProduct, purchaseAppleSubscription, restoreApplePurchases, type AppleProductInfo } from '@/lib/appleBillingService';
 import { Capacitor } from '@capacitor/core';
 import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@/lib/razorpayService';
 import { supabase } from '@/integrations/supabase/client';
@@ -343,6 +343,7 @@ export default function CreditsPage() {
   // "native" here means the Google Play billing surface. iOS uses StoreKit and
   // must NOT be treated as Play (no Play SKUs, no Play price lookups).
   const isNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  const isApple = isAppleStore();
 
   // Native Android: fetch localized prices from Google Play Billing so what we
   // show in the UI always matches what Google charges at checkout (which is
@@ -354,12 +355,31 @@ export default function CreditsPage() {
     ...Object.values(isNative ? PLAY_PRODUCT_IDS.androidYearly : PLAY_PRODUCT_IDS.yearly).map((id) => ({ productId: id, type: 'subs' as const })),
   ], [isNative]);
   const { prices: playPrices, status: playStatus } = usePlayBillingPrices(playProductsToPrice);
-  // On native, Google Play is the source of truth — never show DB/hardcoded
-  // numbers. While Play is loading or failed, show a skeleton placeholder.
+
+  // iOS: App Store Connect is the source of truth for what Apple charges, so
+  // pull StoreKit `displayPrice` for every product we can sell.
+  const [applePrices, setApplePrices] = useState<Map<string, AppleProductInfo>>(new Map());
+  useEffect(() => {
+    if (!isApple) return;
+    const ids = [
+      ...CREDIT_PACK_DEFS.map((d) => d.productId),
+      ...Object.values(PLAY_PRODUCT_IDS.subscriptions),
+      ...Object.values(PLAY_PRODUCT_IDS.yearly),
+    ];
+    let cancelled = false;
+    fetchAppleProducts(ids)
+      .then((map) => { if (!cancelled) setApplePrices(map); })
+      .catch(() => { /* fall back to DB pricing */ });
+    return () => { cancelled = true; };
+  }, [isApple]);
+
+  // On native, the store is the source of truth — never show DB/hardcoded
+  // numbers. While the store is loading or failed, show a skeleton placeholder.
   const PRICE_SKELETON = '…';
   // Show Google Play's formatted price exactly as returned (never trim
   // trailing decimals). If Play returns "₹399.00" we keep it as "₹399.00".
   const cleanPlayPrice = (s?: string) => s;
+
 
 
   const CREDIT_PACKS = useMemo(() => {
@@ -367,6 +387,7 @@ export default function CreditsPage() {
     const currency = pricingPayload?.country.currency_code || 'INR';
     return CREDIT_PACK_DEFS.map((def) => {
       const play = playPrices.get(def.productId);
+      const apple = applePrices.get(def.productId);
       const row = creditPackOf(def.planCode);
       let price: string;
       let priceReady: boolean;
@@ -380,6 +401,21 @@ export default function CreditsPage() {
           price = PRICE_SKELETON;
           priceReady = false;
         }
+      } else if (isApple) {
+        // iOS — App Store storefront price is what Apple actually charges.
+        // If StoreKit metadata is unavailable, fall back to the DB row for the
+        // label but never block the purchase: StoreKit shows the real price in
+        // its own confirmation sheet.
+        if (apple?.displayPrice) {
+          price = apple.displayPrice;
+          amountMajor = Number(apple.price) || 0;
+        } else if (row) {
+          price = formatLocalPrice(row.amount, symbol, currency);
+          amountMajor = row.amount;
+        } else {
+          price = PRICE_SKELETON;
+        }
+        priceReady = true;
       } else {
         // Web (Razorpay) — use DB row; never a hardcoded literal.
         if (row) {
@@ -393,7 +429,8 @@ export default function CreditsPage() {
       }
       return { ...def, price, priceReady, amountMajor };
     });
-  }, [pricingPayload, creditPackOf, playPrices, isNative]);
+  }, [pricingPayload, creditPackOf, playPrices, applePrices, isNative, isApple]);
+
 
   const buildCards = useCallback((period: 'monthly' | 'yearly'): PlanCard[] => {
     return PLAN_ORDER.map((code) => {
@@ -409,9 +446,14 @@ export default function CreditsPage() {
       const monthlyProductId = PLAY_PRODUCT_IDS.subscriptions[subKey];
       const play = playPrices.get(productId);
       const playMonthly = period === 'yearly' ? playPrices.get(monthlyProductId) : null;
+      const apple = applePrices.get(productId);
+      const appleMonthly = period === 'yearly' ? applePrices.get(monthlyProductId) : null;
       let priceLabel: string;
       if (isNative) {
         priceLabel = cleanPlayPrice(play?.formattedPrice) || PRICE_SKELETON;
+      } else if (isApple) {
+        priceLabel = apple?.displayPrice
+          || (row ? formatLocalPrice(row.amount, symbol, currency) : PRICE_SKELETON);
       } else {
         priceLabel = row ? formatLocalPrice(row.amount, symbol, currency) : PRICE_SKELETON;
       }
@@ -423,10 +465,13 @@ export default function CreditsPage() {
           const curr = playMonthly.priceCurrencyCode || currency;
           // Reuse Play's currency code with a best-effort symbol fallback.
           original = formatLocalPrice(yearAmount, symbol, curr);
-        } else if (!isNative && monthlyRow) {
+        } else if (isApple && appleMonthly?.price) {
+          original = formatLocalPrice(appleMonthly.price * 12, symbol, appleMonthly.currencyCode || currency);
+        } else if (!isNative && !isApple && monthlyRow) {
           original = formatLocalPrice(monthlyRow.amount * 12, symbol, currency);
         }
       }
+
       const bestOffer: OfferSelection | null = isNative ? pickBestOffer(play) : null;
       return {
         id: subKey as PlanType,
@@ -443,7 +488,7 @@ export default function CreditsPage() {
         offerToken: bestOffer?.offer.offerToken,
       };
     });
-  }, [pricingPayload, priceOfPlan, playPrices, isNative]);
+  }, [pricingPayload, priceOfPlan, playPrices, applePrices, isNative, isApple]);
 
   const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
   const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
