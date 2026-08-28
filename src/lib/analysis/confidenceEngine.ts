@@ -6,8 +6,7 @@
 //   • Weights rebalanced: trend 30 / momentum 20 / volume 15 / structure 15 /
 //     MTF 10 / sentiment 5 / context 5.  Sentiment can no longer dominate.
 //   • Base calibration curve is significantly more conservative.
-//   • Hard cap: confidence is clamped to 95 (100% is impossible).
-//   • Upper-range compression curve squashes inflated scores.
+//   • No artificial ceiling: confidence uses the full 0-100 range.
 //   • Multi-timeframe alignment uses diminishing returns (1.0, 0.8, 0.6, 0.4…).
 //   • Sentiment contribution clamped to ±10 confidence points.
 //   • Uncertainty penalties: low ADX, neutral RSI, low volume, conflicting TFs,
@@ -287,21 +286,20 @@ export function normalizeSentiment(raw: number | undefined): number {
   return clamp(Math.round(v));
 }
 
-// ---------- Calibration (spec v6 — floor raised to 50) ----------
-// Floor lifted from 32 → 50 so users never see misleadingly low confidence.
-// Even a no-signal setup reports 'Moderate' (50). A typical clean setup
-// lands in the 65-80 range; only fully-aligned multi-factor confluence
-// reaches 90+.
+// ---------- Calibration (spec v7 — no artificial upper ceiling) ----------
+// Floor stays at 50 so users never see misleadingly low confidence, but the
+// upper range is no longer compressed: exceptional, fully-aligned evidence
+// can legitimately report >80 and up to 100.
 //   0   → 50  (no signal — UI shows "Moderate")
-//   20  → 58
-//   40  → 67
-//   60  → 76
-//   80  → 85
-//   100 → 92
+//   20  → 60
+//   40  → 70
+//   60  → 80
+//   80  → 90
+//   100 → 100
 function baseCalibration(magnitude: number): number {
   const m = Math.max(0, Math.min(100, magnitude));
   const pts: [number, number][] = [
-    [0, 50], [20, 58], [40, 67], [60, 76], [80, 85], [100, 92],
+    [0, 50], [20, 60], [40, 70], [60, 80], [80, 90], [100, 100],
   ];
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1];
@@ -311,14 +309,10 @@ function baseCalibration(magnitude: number): number {
       return y0 + t * (y1 - y0);
     }
   }
-  return 92;
+  return 100;
 }
 
-// Upper-range compression: 80..100 mapped to 80..95 (slope 0.75).
-function compressUpper(c: number): number {
-  if (c <= 80) return c;
-  return 80 + (c - 80) * 0.75;
-}
+
 
 function confidenceLevelOf(c: number): ConfidenceLevel {
   // Spec v5 bands — 0-30 Weak, 30-50 Moderate, 50-70 Strong, 70-85 High Conviction, 85+ Exceptional.
@@ -614,10 +608,11 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   // Dampen when MTF is conflicting/neutral — headline can't claim high conviction
   // if the per-TF agreement is weak.
   const tfDampener = confResult.tfAgreementScore < 40 ? -8 : 0;
-  let confidence = magConf + factorAdj + tfAdj + tfDampener;
-  confidence = compressUpper(confidence);
-  if (anyDqFlag) confidence = Math.min(confidence, 80);
-  confidence = Math.max(30, Math.min(92, Math.round(confidence)));
+  // Data quality lowers confidence proportionally instead of hard-capping it.
+  const dqPenalty = anyDqFlag ? -8 : 0;
+  let confidence = magConf + factorAdj + tfAdj + tfDampener + dqPenalty;
+  confidence = Math.max(30, Math.min(100, Math.round(confidence)));
+
 
   // Audit trail — surfaced via diagnostics.penalties so the existing UI shows it.
   const penalties: Array<{ name: string; points: number }> = [
@@ -627,7 +622,7 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     { name: `TF agreement (${selectedTfLabels.length}/${tfEntries.length} TFs)`, points: Math.round(tfAdj) },
   ];
   if (tfDampener) penalties.push({ name: 'TF conflict dampener', points: tfDampener });
-  if (anyDqFlag) penalties.push({ name: 'Data-quality cap (≤80)', points: 0 });
+  if (anyDqFlag) penalties.push({ name: 'Data-quality penalty', points: dqPenalty });
 
   // Preserve downstream variables used later in the file.
   const tfVals = Object.values(mtf.perTf);
