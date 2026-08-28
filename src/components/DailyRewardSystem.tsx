@@ -550,19 +550,18 @@ export function DailyRewardPopup() {
 
           <div className="relative z-10 pt-1 text-center">
             <h2 className="text-[22px] font-bold leading-none tracking-tight text-foreground">Daily Rewards</h2>
-            <p className="mt-2 text-[12px] font-medium text-muted-foreground">
-              Day {currentDayIndex + 1} of 7 · {displayStreak} day streak
+            <p className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary/80">
+              Day {currentDayIndex + 1} of 7 · 7-day journey
             </p>
           </div>
 
-          {/* Full 7-day reward cards */}
+          {/* 7-day journey rail */}
           <div className="relative z-10 mt-5">
-            <RewardStreakCards
+            <RewardJourney
               currentDayIndex={currentDayIndex}
               canClaimDaily={canClaimDaily && claimedDay !== currentDayIndex}
               claimedDay={claimedDay}
-              layout="popup"
-              compact
+              streak={displayStreak}
               onClaim={handleClaim}
               claiming={claiming}
             />
