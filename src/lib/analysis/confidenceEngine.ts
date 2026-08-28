@@ -287,21 +287,20 @@ export function normalizeSentiment(raw: number | undefined): number {
   return clamp(Math.round(v));
 }
 
-// ---------- Calibration (spec v6 — floor raised to 50) ----------
-// Floor lifted from 32 → 50 so users never see misleadingly low confidence.
-// Even a no-signal setup reports 'Moderate' (50). A typical clean setup
-// lands in the 65-80 range; only fully-aligned multi-factor confluence
-// reaches 90+.
+// ---------- Calibration (spec v7 — no artificial upper ceiling) ----------
+// Floor stays at 50 so users never see misleadingly low confidence, but the
+// upper range is no longer compressed: exceptional, fully-aligned evidence
+// can legitimately report >80 and up to 100.
 //   0   → 50  (no signal — UI shows "Moderate")
-//   20  → 58
-//   40  → 67
-//   60  → 76
-//   80  → 85
-//   100 → 92
+//   20  → 60
+//   40  → 70
+//   60  → 80
+//   80  → 90
+//   100 → 100
 function baseCalibration(magnitude: number): number {
   const m = Math.max(0, Math.min(100, magnitude));
   const pts: [number, number][] = [
-    [0, 50], [20, 58], [40, 67], [60, 76], [80, 85], [100, 92],
+    [0, 50], [20, 60], [40, 70], [60, 80], [80, 90], [100, 100],
   ];
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1];
@@ -311,14 +310,10 @@ function baseCalibration(magnitude: number): number {
       return y0 + t * (y1 - y0);
     }
   }
-  return 92;
+  return 100;
 }
 
-// Upper-range compression: 80..100 mapped to 80..95 (slope 0.75).
-function compressUpper(c: number): number {
-  if (c <= 80) return c;
-  return 80 + (c - 80) * 0.75;
-}
+
 
 function confidenceLevelOf(c: number): ConfidenceLevel {
   // Spec v5 bands — 0-30 Weak, 30-50 Moderate, 50-70 Strong, 70-85 High Conviction, 85+ Exceptional.
