@@ -199,7 +199,7 @@ export function RewardJourney({
                     ) : isCurrent ? (
                       <Zap className="h-4 w-4 text-gain" />
                     ) : (
-                      <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                      <LockIcon className="h-3.5 w-3.5 text-muted-foreground" />
                     )}
                   </span>
                   {isCurrent && (
