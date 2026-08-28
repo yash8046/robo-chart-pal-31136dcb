@@ -580,14 +580,26 @@ Deno.serve(async (req) => {
         if (r.ok) sent++;
         else {
           failed++;
-          if (r.status === 404 || r.status === 410 || /UNREGISTERED|INVALID_ARGUMENT/.test(r.body)) {
+          // Only delete a token when FCM explicitly says the registration is
+          // gone. A blanket INVALID_ARGUMENT match used to nuke healthy tokens
+          // whenever the PAYLOAD was malformed, silently killing push for
+          // everyone until they signed out and back in.
+          const unregistered =
+            r.status === 404 ||
+            r.status === 410 ||
+            /UNREGISTERED|registration-token-not-registered|NOT_FOUND/i.test(r.body || '') ||
+            (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(r.body || ''));
+          if (unregistered) {
             stale.push(batch[idx].id);
           } else if (r.status === 0 || r.status >= 500 || r.status === 429) {
             // F-17: transient (network / server / rate-limit) — queue for retry.
             transient.push({ token_id: batch[idx].id, error: `${r.status}: ${r.body?.slice(0, 200) || ''}` });
+          } else {
+            console.warn(`[send-push] non-token failure ${r.status}: ${(r.body || '').slice(0, 300)}`);
           }
         }
       });
+
     }
 
     if (stale.length) await admin.from('device_tokens').delete().in('id', stale);
