@@ -623,7 +623,7 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     { name: `TF agreement (${selectedTfLabels.length}/${tfEntries.length} TFs)`, points: Math.round(tfAdj) },
   ];
   if (tfDampener) penalties.push({ name: 'TF conflict dampener', points: tfDampener });
-  if (anyDqFlag) penalties.push({ name: 'Data-quality cap (≤80)', points: 0 });
+  if (anyDqFlag) penalties.push({ name: 'Data-quality penalty', points: dqPenalty });
 
   // Preserve downstream variables used later in the file.
   const tfVals = Object.values(mtf.perTf);
