@@ -176,6 +176,8 @@ export interface AnalysisOutput {
   riskLevel: RiskLevel;
   diagnostics: EngineDiagnostics;
   classified: ClassifiedFactors;
+  /** Exactly one market factor + one technical factor (either may be null). */
+  keyFactors: KeyFactorPair;
   dataQuality: DataQuality;
   /** NEW (v3): observational invalidation block. */
   invalidation: InvalidationBlock;
