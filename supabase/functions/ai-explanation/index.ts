@@ -63,8 +63,18 @@ Factor classification rules (MANDATORY — never violate):
 - Conflicting scores must be acknowledged. If trend is negative but structure is positive, say "partially offset", never "strong".
 - The commentary must align with the provided BIAS. If bias is BEARISH, do not write "strong bullish setup".
 
+Key factors (MANDATORY structure):
+- Return "key_factors" as an object with EXACTLY two keys: "market_factor" and "technical_factor".
+- market_factor: ONE external market / macro / news / sector / geopolitical / sentiment driver relevant to this asset.
+  It must NOT mention RSI, MACD, moving averages, support/resistance, candlesticks, ADX, volume or any other technical indicator.
+  If no genuine market/news information is supplied to you, return null for market_factor. NEVER invent or fabricate a news
+  or geopolitical event to fill this field.
+- technical_factor: ONE technical / price-action / indicator observation (e.g. RSI band, trend structure, momentum).
+- Each factor, when present, is a short single sentence (max ~140 chars). No buy/sell language.
+
 Output STRICT JSON only with keys: summary (string, 2-3 sentences), keyDrivers (array of 3-5 short strings, each tied to a positive factor),
-riskFactors (array of 3-5 short strings, each tied to a negative factor or genuine uncertainty), commentary (string, 3-5 sentences).`;
+riskFactors (array of 3-5 short strings, each tied to a negative factor or genuine uncertainty), commentary (string, 3-5 sentences),
+key_factors (object with market_factor and technical_factor as described above).`;
 
     const userPrompt = `Symbol: ${symbol} (${assetType}${marketRegion ? `, ${marketRegion}` : ''})
 Timeframe: ${timeframe}
@@ -76,7 +86,7 @@ Indicator snapshot: ${JSON.stringify(indicators ?? {})}
 ${Array.isArray(sentimentHeadlines) && sentimentHeadlines.length
   ? `Recent sentiment headlines:\n- ${sentimentHeadlines.slice(0, 5).join('\n- ')}` : ''}
 
-Produce JSON ONLY with: summary, keyDrivers, riskFactors, commentary.
+Produce JSON ONLY with: summary, keyDrivers, riskFactors, commentary, key_factors.
 Explain WHY the bias is what it is using the factor scores, respecting the classification rules above.
 Mention conflicting signals explicitly. Never miscategorize a positive-score factor as bearish or vice versa.`;
 
@@ -116,7 +126,22 @@ Mention conflicting signals explicitly. Never miscategorize a positive-score fac
       parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? '{}');
     } catch { parsed = {}; }
 
+    // Key factors: exactly one market + one technical. The market slot is
+    // dropped (null) when the model produced nothing genuine, or when it
+    // smuggled a technical indicator into the market slot.
+    const TECHNICAL_TERMS = /\b(rsi|macd|moving average|\bma\b|ema|sma|support|resistance|candle|candlestick|bollinger|adx|dmi|stochastic|volume|vwap|fibonacci|oversold|overbought|breakout|trendline)\b/i;
+    const oneLine = (v: unknown): string | null => {
+      if (typeof v !== 'string') return null;
+      const t = sanitize(v).replace(/\s+/g, ' ').trim();
+      return t ? t.slice(0, 200) : null;
+    };
+    const kf = parsed?.key_factors ?? {};
+    let marketFactor = oneLine(kf.market_factor);
+    if (marketFactor && TECHNICAL_TERMS.test(marketFactor)) marketFactor = null;
+    const technicalFactor = oneLine(kf.technical_factor);
+
     const out = {
+      key_factors: { market_factor: marketFactor, technical_factor: technicalFactor },
       summary: sanitize(typeof parsed.summary === 'string' ? parsed.summary : ''),
       keyDrivers: sanitizeArr(parsed.keyDrivers),
       riskFactors: sanitizeArr(parsed.riskFactors),
