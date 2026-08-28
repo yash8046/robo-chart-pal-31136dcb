@@ -4477,7 +4477,7 @@ export type Database = {
         Args: { _purchase_token: string; _user_id: string }
         Returns: undefined
       }
-      cleanup_ai_rate_limits: { Args: never; Returns: number }
+      cleanup_ai_rate_limits: { Args: never; Returns: Json }
       cleanup_cron_job_run_details: { Args: never; Returns: undefined }
       cleanup_expired_idempotency_keys: { Args: never; Returns: number }
       cleanup_old_notifications: { Args: never; Returns: undefined }
