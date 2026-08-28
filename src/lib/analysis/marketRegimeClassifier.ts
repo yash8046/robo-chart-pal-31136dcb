@@ -184,12 +184,13 @@ export function computeAdaptiveConfidence(input: ConfidenceBlendInput): Confiden
     0.5 * magnitudeScore + 0.3 * factorAgreementScore + 0.2 * tfAgreementScore,
   );
 
-  // (e) Data-quality dampener.
+  // (e) Data-quality dampener — proportional penalty, never a hard ceiling.
   let dampened = false;
-  if (input.anyFactorHasDataQualityFlag && confidence > 80) {
-    confidence = 80;
+  if (input.anyFactorHasDataQualityFlag) {
+    confidence = clamp01(confidence - 8);
     dampened = true;
   }
+
 
   return {
     confidence: Math.round(confidence),
