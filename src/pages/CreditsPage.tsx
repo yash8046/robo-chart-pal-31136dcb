@@ -1087,11 +1087,14 @@ export default function CreditsPage() {
                   <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
                 </div>
 
-                <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaimDaily} claiming={claiming} />
-
-                <div className="mt-4">
-                  <WeeklyProgressTimeline currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} />
-                </div>
+                <RewardJourney
+                  currentDayIndex={streakDay}
+                  canClaimDaily={canClaimDaily}
+                  claimedDay={claimedDay}
+                  streak={displayStreak}
+                  onClaim={handleClaimDaily}
+                  claiming={claiming}
+                />
 
                 <button
                   onClick={handleClaimDaily}
