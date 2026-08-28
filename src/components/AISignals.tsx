@@ -242,8 +242,22 @@ function SupportResistancePanel({ result, conversionRate = 1 }: { result: any; c
 }
 
 
-function FactorsList({ positive, negative }: { positive: string[]; negative: string[] }) {
-  if (!positive.length && !negative.length) return null;
+function FactorsList({ positive, negative, deterministic }: { positive: string[]; negative: string[]; deterministic?: AnalysisOutput | null }) {
+  // Exactly two Key Factors: one market/macro, one technical. Older stored
+  // analyses have no keyFactors block — readKeyFactors derives a safe pair.
+  const pair = readKeyFactors(deterministic as any);
+  const market = formatKeyFactor(pair.market);
+  const technical = formatKeyFactor(pair.technical);
+  const rows = [
+    market ? { text: market, bucket: pair.market?.bucket ?? 'neutral' } : null,
+    technical ? { text: technical, bucket: pair.technical?.bucket ?? 'neutral' } : null,
+  ].filter(Boolean) as Array<{ text: string; bucket: string }>;
+
+  if (!rows.length && !positive?.length && !negative?.length) return null;
+
+  const tone = (b: string) => b === 'bullish' ? 'text-gain' : b === 'bearish' ? 'text-loss' : 'text-muted-foreground';
+  const mark = (b: string) => b === 'bullish' ? '+' : b === 'bearish' ? '\u2212' : '\u00b7';
+
   return (
     <GlassCard className="p-4 space-y-3">
       <div className="flex items-center gap-2">
@@ -252,32 +266,29 @@ function FactorsList({ positive, negative }: { positive: string[]; negative: str
         </div>
         <span className="text-[12px] font-bold text-foreground tracking-tight">Key Factors</span>
       </div>
-      <div className="space-y-2.5">
-        {positive.length > 0 && (
-          <div className="space-y-1.5">
-            <span className="text-[9px] text-gain font-bold uppercase tracking-wider flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" /> Bullish Factors
-            </span>
-            {positive.slice(0, 3).map((f, i) => (
-              <div key={i} className="flex items-start gap-2 text-[10px] text-foreground/80 pl-1">
-                <span className="text-gain mt-0.5 font-bold">+</span><span className="leading-relaxed">{f}</span>
-              </div>
-            ))}
-          </div>
-        )}
-        {negative.length > 0 && (
-          <div className="space-y-1.5">
-            <span className="text-[9px] text-loss font-bold uppercase tracking-wider flex items-center gap-1">
-              <TrendingDown className="w-3 h-3" /> Bearish Factors
-            </span>
-            {negative.slice(0, 3).map((f, i) => (
-              <div key={i} className="flex items-start gap-2 text-[10px] text-foreground/80 pl-1">
-                <span className="text-loss mt-0.5 font-bold">−</span><span className="leading-relaxed">{f}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {rows.length > 0 ? (
+        <div className="space-y-2">
+          {rows.map((r, i) => (
+            <div key={i} className="flex items-start gap-2 text-[10px] text-foreground/80 pl-1">
+              <span className={`${tone(r.bucket)} mt-0.5 font-bold`}>{mark(r.bucket)}</span>
+              <span className="leading-relaxed">{r.text}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {positive?.slice(0, 1).map((f, i) => (
+            <div key={`p-${i}`} className="flex items-start gap-2 text-[10px] text-foreground/80 pl-1">
+              <span className="text-gain mt-0.5 font-bold">+</span><span className="leading-relaxed">{f}</span>
+            </div>
+          ))}
+          {negative?.slice(0, 1).map((f, i) => (
+            <div key={`n-${i}`} className="flex items-start gap-2 text-[10px] text-foreground/80 pl-1">
+              <span className="text-loss mt-0.5 font-bold">\u2212</span><span className="leading-relaxed">{f}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </GlassCard>
   );
 }
@@ -623,7 +634,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
           <SupportResistancePanel result={tourResult} conversionRate={1} />
 
           {/* Factors */}
-          <FactorsList positive={displayPositiveFactors} negative={displayNegativeFactors} />
+          <FactorsList positive={displayPositiveFactors} negative={displayNegativeFactors} deterministic={result.deterministic} />
 
           {/* Time Horizon */}
           {tourResult.timeHorizon && (
