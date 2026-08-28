@@ -65,3 +65,56 @@ export function formatKeyFactor(f: ClassifiedFactor | null | undefined): string 
   if (f.name === 'Market Factor' || f.name === 'Technical Factor') return detail;
   return `${f.name}: ${detail}`;
 }
+
+/**
+ * Two-sided evidence merge.
+ *
+ * The deterministic engine buckets its factors purely by score sign, so a
+ * strongly one-sided reading leaves the opposite bucket empty — which reads as
+ * confirmation bias. The LLM generates bullish and bearish evidence
+ * independently (across technical / market / fundamental / news categories);
+ * this merges that evidence into the existing classified buckets the UI already
+ * renders, without dropping any deterministic factor.
+ */
+export interface LlmSideFactor { category?: string | null; text?: string | null }
+
+const CATEGORY_LABEL: Record<string, string> = {
+  technical: 'Technical',
+  market: 'Market',
+  fundamental: 'Fundamental',
+  news: 'News',
+};
+
+export function applyLlmTwoSidedFactors(
+  analysis: AnalysisOutput,
+  llm: { bullish_factors?: LlmSideFactor[] | null; bearish_factors?: LlmSideFactor[] | null } | null | undefined,
+) {
+  if (!analysis.classified) analysis.classified = { bullish: [], bearish: [], neutral: [] };
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const seen = new Set<string>();
+  for (const f of [...analysis.classified.bullish, ...analysis.classified.bearish, ...analysis.classified.neutral]) {
+    seen.add(norm(`${f.name}${f.detail}`));
+    seen.add(norm(f.detail ?? ''));
+  }
+
+  const merge = (items: LlmSideFactor[] | null | undefined, bucket: 'bullish' | 'bearish') => {
+    if (!Array.isArray(items)) return;
+    for (const item of items) {
+      const text = typeof item?.text === 'string' ? item.text.trim() : '';
+      if (!text) continue;
+      const key = norm(text);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const cat = (item?.category ?? 'technical').toString().toLowerCase();
+      analysis.classified[bucket].push({
+        name: CATEGORY_LABEL[cat] ?? 'Technical',
+        detail: text,
+        score: null,
+        bucket,
+      });
+    }
+  };
+
+  merge(llm?.bullish_factors, 'bullish');
+  merge(llm?.bearish_factors, 'bearish');
+}
