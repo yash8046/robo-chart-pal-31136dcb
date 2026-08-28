@@ -1,4 +1,6 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { readKeyFactors, formatKeyFactor } from '@/lib/analysis/keyFactors';
+import type { AnalysisOutput } from '@/lib/analysis/types';
 import { useState, useEffect, useRef, useMemo } from 'react';
 
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Sparkles, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';

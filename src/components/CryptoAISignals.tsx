@@ -1,4 +1,6 @@
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Shield, Target, AlertTriangle, Sparkles, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';
+import { readKeyFactors, formatKeyFactor } from '@/lib/analysis/keyFactors';
+import type { AnalysisOutput } from '@/lib/analysis/types';
 import AiTierBadge from '@/components/AiTierBadge';
 import InfoButton from '@/components/InfoButton';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
