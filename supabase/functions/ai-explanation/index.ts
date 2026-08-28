@@ -167,13 +167,39 @@ Mention conflicting signals explicitly. Never miscategorize a positive-score fac
     if (marketFactor && TECHNICAL_TERMS.test(marketFactor)) marketFactor = null;
     const technicalFactor = oneLine(kf.technical_factor);
 
+
+    // Two-sided evidence. Each side is parsed independently; the sides are only
+    // de-duplicated against each other so the same sentence can't appear twice.
+    const CATEGORIES = new Set(['technical', 'market', 'fundamental', 'news']);
+    const parseSide = (v: unknown, seen: Set<string>) => {
+      if (!Array.isArray(v)) return [] as Array<{ category: string; text: string }>;
+      const out: Array<{ category: string; text: string }> = [];
+      for (const raw of v) {
+        const text = oneLine(typeof raw === 'string' ? raw : raw?.text);
+        if (!text) continue;
+        const key = text.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        const cat = typeof raw?.category === 'string' ? raw.category.toLowerCase().trim() : 'technical';
+        out.push({ category: CATEGORIES.has(cat) ? cat : 'technical', text });
+        if (out.length >= 5) break;
+      }
+      return out;
+    };
+    const seen = new Set<string>();
+    const bullishFactors = parseSide(parsed?.bullish_factors, seen);
+    const bearishFactors = parseSide(parsed?.bearish_factors, seen);
+
     const out = {
       key_factors: { market_factor: marketFactor, technical_factor: technicalFactor },
+      bullish_factors: bullishFactors,
+      bearish_factors: bearishFactors,
       summary: sanitize(typeof parsed.summary === 'string' ? parsed.summary : ''),
       keyDrivers: sanitizeArr(parsed.keyDrivers),
       riskFactors: sanitizeArr(parsed.riskFactors),
       commentary: sanitize(typeof parsed.commentary === 'string' ? parsed.commentary : ''),
     };
+
 
     return new Response(JSON.stringify(out), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
