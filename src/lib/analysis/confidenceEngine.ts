@@ -609,10 +609,11 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   // Dampen when MTF is conflicting/neutral — headline can't claim high conviction
   // if the per-TF agreement is weak.
   const tfDampener = confResult.tfAgreementScore < 40 ? -8 : 0;
-  let confidence = magConf + factorAdj + tfAdj + tfDampener;
-  confidence = compressUpper(confidence);
-  if (anyDqFlag) confidence = Math.min(confidence, 80);
-  confidence = Math.max(30, Math.min(92, Math.round(confidence)));
+  // Data quality lowers confidence proportionally instead of hard-capping it.
+  const dqPenalty = anyDqFlag ? -8 : 0;
+  let confidence = magConf + factorAdj + tfAdj + tfDampener + dqPenalty;
+  confidence = Math.max(30, Math.min(100, Math.round(confidence)));
+
 
   // Audit trail — surfaced via diagnostics.penalties so the existing UI shows it.
   const penalties: Array<{ name: string; points: number }> = [
