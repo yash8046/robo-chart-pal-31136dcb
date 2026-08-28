@@ -12,6 +12,7 @@ import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
 import { buildAssetKey, fetchLatestJob, jobMeta, type AnalysisMeta, type JobStatus } from '@/lib/aiAnalysisJobs';
 import { calculateAnalysisExpiry, freshnessState } from '@/lib/analysisExpiry';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { applyLlmKeyFactors } from '@/lib/analysis/keyFactors';
 
 export interface StockAIResult {
   signal: 'buy' | 'sell' | 'hold';
@@ -189,7 +190,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
   }, []);
 
 
-  const analyze = useCallback(async (): Promise<true | void> => {
+  const analyze = useCallback(async (force = false): Promise<true | void> => {
     const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
 
     // Check cooldown to prevent spam
@@ -199,7 +200,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     }
 
     // Check cache first with smart TTL
-    const cached = readCache(cacheKey);
+    const cached = force ? null : readCache(cacheKey);
     if (cached) {
       setResult(cached.result);
       // Cache hit still consumes a credit — signal caller to client-deduct.
@@ -285,6 +286,10 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
           if (expl && !expl.error) {
             deterministic.keyDrivers = expl.keyDrivers ?? [];
             deterministic.riskFactors = expl.riskFactors ?? [];
+            // Exactly one market + one technical key factor. The LLM supplies
+            // the market/macro narrative (null when none is genuine); the
+            // deterministic engine always owns the technical slot.
+            applyLlmKeyFactors(deterministic, expl.key_factors);
             const llmCommentary = expl.commentary ?? expl.summary ?? '';
             deterministic.commentary = commentaryContradictsBias(llmCommentary, deterministic.bias)
               ? deterministic.deterministicCommentary
@@ -400,13 +405,30 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         },
         runOnce,
         {
+          force,
           computeExpiry: (res) => calculateAnalysisExpiry({
             assetClass: 'stock',
             marketRegion,
             volatilityRegime: (res as StockAIResult)?.deterministic?.diagnostics?.volatilityRegime,
             dataTimestamp: (res as StockAIResult)?.timestamp,
           }),
-          onPersisted: (row) => { const m = jobMeta(row); if (m) setMeta(m); },
+          onCacheHit: (row) => {
+            const m = jobMeta(row);
+            if (m) {
+              setMeta(m);
+              writeCache(cacheKey, { result: row.result as StockAIResult, expiry: m.expiresAt });
+            }
+          },
+          onPersisted: (row) => {
+            const m = jobMeta(row);
+            if (m) {
+              setMeta(m);
+              // Keep the local cache in lockstep with the server-side dynamic
+              // expiry instead of the generic smart TTL.
+              const r = readCache(cacheKey)?.result;
+              if (r) writeCache(cacheKey, { result: r, expiry: m.expiresAt });
+            }
+          },
         },
       );
       if (outcome) setResult(outcome);
