@@ -143,12 +143,12 @@ export interface ConfidenceBlendInput {
   factorScores: Partial<Record<AdaptiveFactorKey, number>>;
   /** Selected (filtered) timeframe labels — Bullish/Bearish/Neutral. */
   selectedTimeframeLabels?: Array<'Bullish' | 'Bearish' | 'Neutral'>;
-  /** True if ANY contributing factor is flagged as suspect data — caps at 80. */
+  /** True if ANY contributing factor is flagged as suspect data — applies a confidence penalty. */
   anyFactorHasDataQualityFlag?: boolean;
 }
 
 export interface ConfidenceBlendResult {
-  confidence: number;          // 0..100 (capped at 80 if DQ flag)
+  confidence: number;          // 0..100 (DQ flag applies a penalty, not a cap)
   magnitudeScore: number;      // 0..100
   factorAgreementScore: number; // 0..100
   tfAgreementScore: number;    // 0..100

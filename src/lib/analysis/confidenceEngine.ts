@@ -6,8 +6,7 @@
 //   • Weights rebalanced: trend 30 / momentum 20 / volume 15 / structure 15 /
 //     MTF 10 / sentiment 5 / context 5.  Sentiment can no longer dominate.
 //   • Base calibration curve is significantly more conservative.
-//   • Hard cap: confidence is clamped to 95 (100% is impossible).
-//   • Upper-range compression curve squashes inflated scores.
+//   • No artificial ceiling: confidence uses the full 0-100 range.
 //   • Multi-timeframe alignment uses diminishing returns (1.0, 0.8, 0.6, 0.4…).
 //   • Sentiment contribution clamped to ±10 confidence points.
 //   • Uncertainty penalties: low ADX, neutral RSI, low volume, conflicting TFs,
