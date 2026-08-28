@@ -4170,8 +4170,8 @@ export type Database = {
       ai_analysis_complete_job: {
         Args: {
           _data_timestamp?: string
-          _expiration_reason: string
-          _expires_at: string
+          _expiration_reason?: string
+          _expires_at?: string
           _job_id: string
           _market_session?: string
           _market_state?: string
