@@ -102,6 +102,9 @@ export function applyLlmTwoSidedFactors(
     for (const item of items) {
       const text = typeof item?.text === 'string' ? item.text.trim() : '';
       if (!text) continue;
+      // ADX measures trend STRENGTH, never direction — it can never be
+      // bullish or bearish evidence.
+      if (/\badx\b/i.test(text)) continue;
       const key = norm(text);
       if (!key || seen.has(key)) continue;
       seen.add(key);
