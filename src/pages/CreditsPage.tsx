@@ -13,7 +13,7 @@ import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { CreditsHeaderTotal, RewardCountdownPill, RewardJourney } from '@/components/DailyRewardSystem';
+import { CreditsHeaderTotal, RewardCountdownPill, RewardStreakCards, WeeklyProgressTimeline } from '@/components/DailyRewardSystem';
 import { useRewardState, DAILY_REWARD_AMOUNTS } from '@/hooks/useRewardState';
 
 import GlassPopup from '@/components/ui/glass-popup';
@@ -1087,14 +1087,11 @@ export default function CreditsPage() {
                   <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
                 </div>
 
-                <RewardJourney
-                  currentDayIndex={streakDay}
-                  canClaimDaily={canClaimDaily}
-                  claimedDay={claimedDay}
-                  streak={displayStreak}
-                  onClaim={handleClaimDaily}
-                  claiming={claiming}
-                />
+                <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaimDaily} claiming={claiming} />
+
+                <div className="mt-4">
+                  <WeeklyProgressTimeline currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} />
+                </div>
 
                 <button
                   onClick={handleClaimDaily}

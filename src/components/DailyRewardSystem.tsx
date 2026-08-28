@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Coins, Flame, Gift, Gem, Loader2, Lock as LockIcon, Sparkles, Timer, Trophy, X, Zap } from "lucide-react";
+import { Check, Coins, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from "lucide-react";
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -78,192 +78,6 @@ export function WeeklyProgressTimeline({
     </div>
   );
 }
-
-/**
- * RewardJourney — premium 7-day progression rail.
- * Days 1-6 render as connected milestones, Day 7 as the "Grand Reward" card.
- * Pure presentation: claim logic stays with the caller via `onClaim`.
- */
-export function RewardJourney({
-  currentDayIndex,
-  canClaimDaily,
-  claimedDay,
-  streak,
-  onClaim,
-  claiming = false,
-}: {
-  currentDayIndex: number;
-  canClaimDaily: boolean;
-  claimedDay?: number | null;
-  streak: number;
-  onClaim?: () => void;
-  claiming?: boolean;
-}) {
-  const stateOf = (i: number) => {
-    const isToday = i === currentDayIndex;
-    const isCurrent = isToday && canClaimDaily && claimedDay !== i;
-    const isDone = i < currentDayIndex || claimedDay === i || (isToday && !canClaimDaily);
-    return { isCurrent, isDone, isLocked: !isCurrent && !isDone };
-  };
-
-  const grand = stateOf(6);
-  const daysToGrand = Math.max(0, 6 - currentDayIndex);
-  const fillPercent = Math.min(100, (currentDayIndex / 5) * 100);
-
-  return (
-    <div className="w-full">
-      {/* Streak banner */}
-      <div
-        className="mb-4 flex items-center gap-3 rounded-2xl border px-3 py-2.5"
-        style={{
-          background: 'linear-gradient(120deg, hsl(var(--warning) / 0.14), hsl(var(--primary) / 0.10), transparent)',
-          borderColor: 'hsl(var(--warning) / 0.26)',
-        }}
-      >
-        <span
-          className="reward-flame-pulse grid h-9 w-9 shrink-0 place-items-center rounded-xl"
-          style={{ background: 'linear-gradient(135deg, hsl(var(--warning) / 0.30), hsl(var(--gain) / 0.16))' }}
-        >
-          <Flame className="h-4.5 w-4.5 text-warning" />
-        </span>
-        <div className="min-w-0 text-left">
-          <p className="text-[13px] font-black leading-tight text-foreground">
-            {Math.max(streak, 1)} Day Streak
-          </p>
-          <p className="truncate text-[10px] font-semibold text-muted-foreground">
-            {daysToGrand > 0
-              ? `${daysToGrand} ${daysToGrand === 1 ? 'reward' : 'rewards'} away from the Grand Reward`
-              : 'Grand Reward unlocked — claim it!'}
-          </p>
-        </div>
-      </div>
-
-      {/* Days 1-6 rail */}
-      <div className="relative">
-        <div className="absolute left-[8%] right-[8%] top-[19px] h-[3px] rounded-full" style={{ background: 'hsl(var(--border) / 0.5)' }}>
-          <div
-            className="reward-rail-fill h-full rounded-full"
-            style={{
-              width: `${fillPercent}%`,
-              background: 'linear-gradient(90deg, hsl(var(--gain)), hsl(var(--primary)))',
-              boxShadow: '0 0 10px hsl(var(--gain) / 0.5)',
-            }}
-          />
-        </div>
-
-        <div className="relative flex items-start justify-between gap-1">
-          {DAILY_REWARD_AMOUNTS.slice(0, 6).map((reward, i) => {
-            const { isCurrent, isDone, isLocked } = stateOf(i);
-            return (
-              <button
-                key={i}
-                type="button"
-                disabled={!isCurrent || claiming}
-                onClick={isCurrent ? onClaim : undefined}
-                className={cn(
-                  'group flex min-w-0 flex-1 flex-col items-center gap-1.5 transition-transform',
-                  isCurrent && 'active:scale-95',
-                )}
-              >
-                <span className="relative grid place-items-center">
-                  {isCurrent && (
-                    <span
-                      className="reward-halo-ring pointer-events-none absolute h-10 w-10 rounded-full"
-                      style={{ background: 'radial-gradient(circle, hsl(var(--gain) / 0.55), transparent 70%)' }}
-                    />
-                  )}
-                  <span
-                    className={cn(
-                      'relative grid h-10 w-10 place-items-center rounded-full border text-[11px] font-black transition-all duration-300',
-                      isCurrent && 'reward-node-today scale-110',
-                      isLocked && 'opacity-60',
-                    )}
-                    style={{
-                      background: isDone
-                        ? 'linear-gradient(150deg, hsl(var(--gain) / 0.34), hsl(var(--primary) / 0.18))'
-                        : isCurrent
-                          ? 'linear-gradient(150deg, hsl(var(--gain) / 0.42), hsl(var(--primary) / 0.28))'
-                          : 'hsl(var(--muted) / 0.42)',
-                      borderColor: isDone
-                        ? 'hsl(var(--gain) / 0.5)'
-                        : isCurrent
-                          ? 'hsl(var(--gain) / 0.7)'
-                          : 'hsl(var(--border) / 0.5)',
-                      color: isLocked ? 'hsl(var(--muted-foreground))' : 'hsl(var(--foreground))',
-                    }}
-                  >
-                    {claiming && isCurrent ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-gain" />
-                    ) : isDone ? (
-                      <Check className="reward-check-pop h-4 w-4 text-gain" />
-                    ) : isCurrent ? (
-                      <Zap className="h-4 w-4 text-gain" />
-                    ) : (
-                      <LockIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                    )}
-                  </span>
-                  {isCurrent && (
-                    <span
-                      className="absolute -top-2.5 whitespace-nowrap rounded-full border px-1.5 py-[1px] text-[7px] font-black uppercase tracking-wider text-gain"
-                      style={{ background: 'hsl(var(--background))', borderColor: 'hsl(var(--gain) / 0.5)' }}
-                    >
-                      Today
-                    </span>
-                  )}
-                </span>
-
-                <span className={cn('text-[9px] font-black uppercase tracking-wide', isLocked ? 'text-muted-foreground/70' : 'text-foreground')}>
-                  D{i + 1}
-                </span>
-                <span className={cn('flex items-center gap-0.5 text-[9px] font-bold', isLocked ? 'text-muted-foreground/60' : 'text-primary')}>
-                  <Zap className="h-2.5 w-2.5" />
-                  {reward}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Day 7 — Grand Reward */}
-      <button
-        type="button"
-        disabled={!grand.isCurrent || claiming}
-        onClick={grand.isCurrent ? onClaim : undefined}
-        className={cn(
-          'reward-grand relative mt-4 flex w-full items-center gap-3 overflow-hidden rounded-[20px] border px-3.5 py-3 text-left transition-all',
-          grand.isCurrent ? 'reward-grand-active active:scale-[0.98]' : grand.isDone ? '' : 'reward-grand-locked',
-        )}
-      >
-        <span className="reward-grand-shimmer pointer-events-none absolute inset-0" />
-        <span
-          className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
-          style={{ background: 'linear-gradient(140deg, hsl(var(--warning) / 0.42), hsl(var(--gain) / 0.22))' }}
-        >
-          {grand.isDone ? <Check className="h-5 w-5 text-gain" /> : <Trophy className="h-5 w-5 text-warning" />}
-        </span>
-        <span className="relative min-w-0 flex-1">
-          <span className="flex items-center gap-1.5">
-            <span className="text-[10px] font-black uppercase tracking-[0.16em] text-warning">Day 7</span>
-            <Sparkles className="h-3 w-3 text-warning" />
-          </span>
-          <span className="block text-[14px] font-black leading-tight text-foreground">Grand Reward</span>
-          <span className="block text-[10px] font-semibold text-muted-foreground">
-            {grand.isDone ? 'Claimed — cycle complete' : 'Keep the streak alive to unlock'}
-          </span>
-        </span>
-        <span
-          className="relative flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-black text-foreground"
-          style={{ background: 'hsl(var(--background) / 0.4)', borderColor: 'hsl(var(--warning) / 0.36)' }}
-        >
-          <Zap className="h-3 w-3 text-warning" />
-          {DAILY_REWARD_AMOUNTS[6]}
-        </span>
-      </button>
-    </div>
-  );
-}
-
 
 export function RewardStreakCards({
   currentDayIndex,
@@ -550,18 +364,19 @@ export function DailyRewardPopup() {
 
           <div className="relative z-10 pt-1 text-center">
             <h2 className="text-[22px] font-bold leading-none tracking-tight text-foreground">Daily Rewards</h2>
-            <p className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary/80">
-              Day {currentDayIndex + 1} of 7 · 7-day journey
+            <p className="mt-2 text-[12px] font-medium text-muted-foreground">
+              Day {currentDayIndex + 1} of 7 · {displayStreak} day streak
             </p>
           </div>
 
-          {/* 7-day journey rail */}
+          {/* Full 7-day reward cards */}
           <div className="relative z-10 mt-5">
-            <RewardJourney
+            <RewardStreakCards
               currentDayIndex={currentDayIndex}
               canClaimDaily={canClaimDaily && claimedDay !== currentDayIndex}
               claimedDay={claimedDay}
-              streak={displayStreak}
+              layout="popup"
+              compact
               onClaim={handleClaim}
               claiming={claiming}
             />
