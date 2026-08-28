@@ -23,7 +23,7 @@ import {
   type AnalysisOutput, type FactorScores, type FactorWeights, type Bias, type MarketStatus,
   type EngineDiagnostics, type ConfidenceLevel, type RiskLevel, type DirectionLabel,
   type ClassifiedFactors, type ClassifiedFactor, type DataQuality, type DataQualityGate,
-  type InvalidationBlock, type MtfRow,
+  type InvalidationBlock, type MtfRow, type KeyFactorPair,
   DEFAULT_WEIGHTS, TIMEFRAME_WEIGHTS, DIRECTIONAL_WEIGHTS, selectWeights,
 } from './types';
 import {
