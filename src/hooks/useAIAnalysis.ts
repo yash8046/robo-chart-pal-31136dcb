@@ -8,7 +8,7 @@ import type { AnalysisOutput } from '@/lib/analysis/types';
 import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
 import { buildAssetKey, fetchLatestJob, jobMeta, type AnalysisMeta, type JobStatus } from '@/lib/aiAnalysisJobs';
 import { calculateAnalysisExpiry, freshnessState } from '@/lib/analysisExpiry';
-import { applyLlmKeyFactors } from '@/lib/analysis/keyFactors';
+import { applyLlmKeyFactors, applyLlmTwoSidedFactors } from '@/lib/analysis/keyFactors';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
@@ -241,6 +241,10 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
             // the market/macro narrative (null when none is genuine); the
             // deterministic engine always owns the technical slot.
             applyLlmKeyFactors(deterministic, expl.key_factors);
+            // Independent bullish + bearish evidence (technical / market /
+            // fundamental / news) merged into the classified buckets so both
+            // sides stay populated regardless of the overall bias.
+            applyLlmTwoSidedFactors(deterministic, expl);
             const llm = expl.commentary ?? expl.summary ?? '';
             deterministic.commentary = commentaryContradictsBias(llm, deterministic.bias)
               ? deterministic.deterministicCommentary
