@@ -38,8 +38,19 @@ function navigateToDeepLink(link: string) {
   }
 }
 
+const LAST_TOKEN_KEY = 'fcm_device_token';
+
+function rememberToken(token: string) {
+  try { localStorage.setItem(LAST_TOKEN_KEY, token); } catch { /* ignore */ }
+}
+
+function readRememberedToken(): string | null {
+  try { return localStorage.getItem(LAST_TOKEN_KEY); } catch { return null; }
+}
+
 async function saveToken(userId: string, token: string, platform: Platform) {
   try {
+    rememberToken(token);
     await (supabase as any).rpc('register_device_token', {
       _user_id: userId,
       _token: token,
@@ -56,6 +67,7 @@ async function saveToken(userId: string, token: string, platform: Platform) {
     console.warn('[fcm] failed to save token', e);
   }
 }
+
 
 /**
  * Initialize push notifications for the signed-in user.
