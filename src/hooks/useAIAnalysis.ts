@@ -8,6 +8,7 @@ import type { AnalysisOutput } from '@/lib/analysis/types';
 import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
 import { buildAssetKey, fetchLatestJob, jobMeta, type AnalysisMeta, type JobStatus } from '@/lib/aiAnalysisJobs';
 import { calculateAnalysisExpiry, freshnessState } from '@/lib/analysisExpiry';
+import { applyLlmKeyFactors } from '@/lib/analysis/keyFactors';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
@@ -172,7 +173,7 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
   }, []);
 
 
-  const analyze = useCallback(async (candles: OHLCV[], pair: string, timeframe: string): Promise<true | void> => {
+  const analyze = useCallback(async (candles: OHLCV[], pair: string, timeframe: string, force = false): Promise<true | void> => {
     if (candles.length < 50) {
       setError('Need at least 50 candles for analysis');
       return;
@@ -181,7 +182,7 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
     // Check cache (language-scoped so different langs don't collide)
     const lang = getCurrentLang();
     const cacheKey = `${pair}-${timeframe}-${lang}`;
-    const cached = readCache(cacheKey);
+    const cached = force ? null : readCache(cacheKey);
     if (cached) {
       setAnalysis(cached.result);
       // Cache hit still consumes a credit — signal caller to client-deduct.
@@ -236,6 +237,10 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
           if (expl && !expl.error) {
             deterministic.keyDrivers = expl.keyDrivers ?? [];
             deterministic.riskFactors = expl.riskFactors ?? [];
+            // Exactly one market + one technical key factor. The LLM supplies
+            // the market/macro narrative (null when none is genuine); the
+            // deterministic engine always owns the technical slot.
+            applyLlmKeyFactors(deterministic, expl.key_factors);
             const llm = expl.commentary ?? expl.summary ?? '';
             deterministic.commentary = commentaryContradictsBias(llm, deterministic.bias)
               ? deterministic.deterministicCommentary
@@ -324,12 +329,27 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
         },
         runOnce,
         {
+          force,
           computeExpiry: (res) => calculateAnalysisExpiry({
             assetClass: 'crypto',
             volatilityRegime: res?.deterministic?.diagnostics?.volatilityRegime,
             dataTimestamp: res?.timestamp,
           }),
-          onPersisted: (row) => { const m = jobMeta(row); if (m) setMeta(m); },
+          onCacheHit: (row) => {
+            const m = jobMeta(row);
+            if (m) {
+              setMeta(m);
+              writeCache(cacheKey, { result: row.result as AIAnalysisResult, expiry: m.expiresAt });
+            }
+          },
+          onPersisted: (row) => {
+            const m = jobMeta(row);
+            if (m) {
+              setMeta(m);
+              const r = readCache(cacheKey)?.result;
+              if (r) writeCache(cacheKey, { result: r, expiry: m.expiresAt });
+            }
+          },
         },
       );
       setAnalysis(result);

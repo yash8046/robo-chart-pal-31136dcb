@@ -117,6 +117,17 @@ export interface ClassifiedFactors {
   neutral: ClassifiedFactor[];
 }
 
+/**
+ * The two headline "Key Factors" surfaced in the AI Analysis UI.
+ *   • market    — external market / macro / news / sentiment driver (never an indicator)
+ *   • technical — indicator or price-action driver
+ * Either may be null when no genuine factor exists (never fabricated).
+ */
+export interface KeyFactorPair {
+  market: ClassifiedFactor | null;
+  technical: ClassifiedFactor | null;
+}
+
 export interface DataQualityGate {
   name: string;
   triggered: boolean;
@@ -165,6 +176,8 @@ export interface AnalysisOutput {
   riskLevel: RiskLevel;
   diagnostics: EngineDiagnostics;
   classified: ClassifiedFactors;
+  /** Exactly one market factor + one technical factor (either may be null). */
+  keyFactors: KeyFactorPair;
   dataQuality: DataQuality;
   /** NEW (v3): observational invalidation block. */
   invalidation: InvalidationBlock;
