@@ -758,6 +758,7 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     riskLevel: riskFromDiagnostics(diagnostics),
     diagnostics,
     classified,
+    keyFactors: selectKeyFactors(classified),
     dataQuality,
     invalidation,
     mtfTable,
@@ -772,6 +773,38 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
 
 export function biasLabel(b: Bias): string {
   return b === 'BULLISH' ? 'BULLISH BIAS' : b === 'BEARISH' ? 'BEARISH BIAS' : 'NEUTRAL BIAS';
+}
+
+/**
+ * Picks the two headline Key Factors shown in the AI Analysis UI:
+ *   • market    — an external market / macro / news / sentiment driver
+ *   • technical — an indicator / price-action driver
+ * Never returns two technical factors, and never fabricates a market factor:
+ * when no genuine market driver exists the market slot stays null.
+ */
+const MARKET_FACTOR_NAMES = new Set(['Sentiment', 'Market Context']);
+
+export function selectKeyFactors(classified: ClassifiedFactors): KeyFactorPair {
+  const all = [...classified.bullish, ...classified.bearish, ...classified.neutral];
+  const strength = (f: ClassifiedFactor) => Math.abs(f.score ?? 0);
+
+  const market = all
+    .filter(f => MARKET_FACTOR_NAMES.has(f.name))
+    .sort((a, b) => strength(b) - strength(a))[0] ?? null;
+
+  const technicalPool = all.filter(f => !MARKET_FACTOR_NAMES.has(f.name));
+  // Prefer a directional (bullish/bearish) technical factor with the largest
+  // absolute contribution; fall back to RSI Band, then anything technical.
+  const directional = technicalPool
+    .filter(f => f.bucket !== 'neutral')
+    .sort((a, b) => strength(b) - strength(a));
+  const technical =
+    directional[0]
+    ?? technicalPool.find(f => f.name === 'RSI Band')
+    ?? technicalPool[0]
+    ?? null;
+
+  return { market, technical };
 }
 
 // =============================================================================
