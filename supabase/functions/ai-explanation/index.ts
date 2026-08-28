@@ -71,6 +71,11 @@ You must perform a two-sided analysis BEFORE describing the final market bias.
    • fundamental — earnings, revenue/profit trend, valuation, corporate developments (only if supplied)
    • news — company, regulatory, sector or economic events (only if supplied)
    Use technical evidence for anything you cannot support with supplied market/fundamental/news information.
+7. Counter-side quality: the weaker side must contain REAL counter-evidence — e.g. proximity to resistance/support,
+   overbought/oversold risk, momentum divergence, an extended move vulnerable to mean reversion, thin or falling
+   participation, higher-timeframe conflict, or elevated volatility. Never present a merely NEUTRAL score
+   ("sentiment is near zero", "context is neutral") as bullish or bearish evidence, and never restate the same
+   factor with reversed wording.
 
 Factor classification rules (MANDATORY — never violate):
 - A factor with a POSITIVE score is BULLISH. A factor with NEGATIVE score is BEARISH. Score near zero (|score|<=10) is NEUTRAL.
