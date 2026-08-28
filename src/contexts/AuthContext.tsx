@@ -304,8 +304,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, [enforceBanIfNeeded]);
 
+  // Push token liveness: a session restored from storage never emits
+  // SIGNED_IN, so registration must also run on cold start and on app resume.
+  // Without this, a token dropped by FCM rotation / server stale-cleanup is
+  // never re-created and the user gets in-app notifications but no push.
+  useEffect(() => {
+    const uid = user?.id;
+    if (!uid) return;
+    let disposed = false;
+    let removeResume: (() => void) | null = null;
+
+    const ensure = () => {
+      import('@/lib/pushNotifications')
+        .then(m => { if (!disposed) return m.ensurePushRegistration(uid); })
+        .catch(() => {});
+    };
+    ensure();
+
+    (async () => {
+      try {
+        const { Capacitor } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return;
+        const { App } = await import('@capacitor/app');
+        const handle = await App.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) ensure();
+        });
+        if (disposed) handle.remove();
+        else removeResume = () => handle.remove();
+      } catch { /* ignore */ }
+    })();
+
+    return () => { disposed = true; removeResume?.(); };
+  }, [user?.id]);
+
   useEffect(() => {
     if (!user?.id) return;
+
+
 
     const channel = supabase
       .channel(`ban-enforcement-${user.id}`)
