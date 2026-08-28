@@ -39,6 +39,14 @@ export interface AiJobMeta {
 }
 
 export interface AiJobOptions<T> {
+  /**
+   * Skip the server-side cache and always generate a fresh analysis.
+   * Default false: a still-valid completed job (expires_at > now, evaluated by
+   * the database using server time) is returned without calling the AI.
+   */
+  force?: boolean;
+  /** Called when a still-valid cached analysis was served from the database. */
+  onCacheHit?: (row: AiAnalysisJobRow) => void;
   /** Computes the dynamic expiry for the produced analysis. */
   computeExpiry?: (result: T) => ExpiryResult;
   /** Called with the persisted job row once the result is stored. */
@@ -65,17 +73,40 @@ export function runAiJob<T>(
     // reload can see "Analysis in progress" instead of starting a duplicate.
     let serverJobId: string | null = null;
     if (meta.assetKey) {
-      const row = await startJob({
+      let row = await startJob({
         assetKey: meta.assetKey,
         assetType: meta.assetType,
         symbol: meta.symbol,
         displaySymbol: meta.displaySymbol,
         timeframe: meta.timeframe,
-        // The caller already decided to generate (and pay for) a fresh
-        // analysis, so never reuse a still-valid completed row — otherwise
-        // the freshness strip would keep the previous run's countdown.
-        force: true,
+        force: options.force ?? false,
       });
+      // Cache-first: the RPC returns a completed row when a stored analysis is
+      // still inside its dynamically-calculated expiry window. Serve it and
+      // never touch the AI provider. Guard against broken/legacy rows with a
+      // missing or already-past expiry.
+      if (
+        row &&
+        row.status === 'completed' &&
+        row.result &&
+        row.expires_at &&
+        new Date(row.expires_at).getTime() > Date.now()
+      ) {
+        options.onCacheHit?.(row);
+        return row.result as T;
+      }
+      if (row && row.status === 'completed') {
+        // Expired/invalid stored analysis — force a brand-new job row.
+        const fresh = await startJob({
+          assetKey: meta.assetKey,
+          assetType: meta.assetType,
+          symbol: meta.symbol,
+          displaySymbol: meta.displaySymbol,
+          timeframe: meta.timeframe,
+          force: true,
+        });
+        if (fresh) row = fresh;
+      }
       if (row) {
         serverJobId = row.id;
         const rec = inflight.get(key);
