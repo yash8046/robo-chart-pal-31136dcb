@@ -38,8 +38,19 @@ function navigateToDeepLink(link: string) {
   }
 }
 
+const LAST_TOKEN_KEY = 'fcm_device_token';
+
+function rememberToken(token: string) {
+  try { localStorage.setItem(LAST_TOKEN_KEY, token); } catch { /* ignore */ }
+}
+
+function readRememberedToken(): string | null {
+  try { return localStorage.getItem(LAST_TOKEN_KEY); } catch { return null; }
+}
+
 async function saveToken(userId: string, token: string, platform: Platform) {
   try {
+    rememberToken(token);
     await (supabase as any).rpc('register_device_token', {
       _user_id: userId,
       _token: token,
@@ -56,6 +67,7 @@ async function saveToken(userId: string, token: string, platform: Platform) {
     console.warn('[fcm] failed to save token', e);
   }
 }
+
 
 /**
  * Initialize push notifications for the signed-in user.
@@ -250,11 +262,34 @@ export async function getNotificationPermissionStatus(): Promise<'granted' | 'de
   return Notification.permission as any;
 }
 
+/**
+ * Idempotent "make sure this signed-in user has a live device token" call.
+ *
+ * MUST run on every app start / resume — not just on the SIGNED_IN event.
+ * Sessions restored from storage never emit SIGNED_IN, so without this a token
+ * that was rotated by FCM, evicted by the per-user token cap, or deleted as
+ * stale by the server would never be re-created and the user would silently
+ * stop receiving push while still seeing in-app notifications.
+ */
+export async function ensurePushRegistration(userId: string): Promise<void> {
+  if (!userId) return;
+  if (!isFeatureEnabled('push_notifications_enabled', true)) return;
+  try {
+    if ((await getNotificationPermissionStatus()) !== 'granted') return;
+    await initPushNotifications(userId);
+    await refreshPushTokenForUser(userId);
+  } catch (e) {
+    console.warn('[fcm] ensure registration failed', e);
+  }
+}
+
 export async function detachPushNotifications(userId?: string | null) {
   initializedForUser = null;
   initInFlight = null;
   foregroundUnsubscribe?.();
   foregroundUnsubscribe = null;
+
+  let deviceToken: string | null = readRememberedToken();
 
   try {
     if (Capacitor.isNativePlatform()) {
@@ -262,6 +297,7 @@ export async function detachPushNotifications(userId?: string | null) {
       await PushNotifications.removeAllListeners();
     } else {
       const token = await requestWebPushToken();
+      if (token) deviceToken = token;
       if (token) await deleteWebPushToken();
     }
   } catch (e) {
@@ -270,9 +306,17 @@ export async function detachPushNotifications(userId?: string | null) {
 
   try {
     if (userId) {
-      await (supabase as any).rpc('detach_device_token', { _user_id: userId, _token: null });
+      // Only unregister THIS device. Passing null would delete the user's
+      // tokens on every other device they're signed into.
+      await (supabase as any).rpc('detach_device_token', {
+        _user_id: userId,
+        _token: deviceToken,
+      });
     }
   } catch (e) {
     console.warn('[fcm] detach token cleanup failed', e);
   }
+
+  try { localStorage.removeItem(LAST_TOKEN_KEY); } catch { /* ignore */ }
 }
+
