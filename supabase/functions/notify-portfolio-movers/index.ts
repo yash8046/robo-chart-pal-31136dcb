@@ -92,7 +92,7 @@ async function fetchBinanceQuotes(bases: string[]): Promise<Map<string, Quote>> 
 
 async function sendPush(admin: any, userId: string, title: string, body: string, deepLink: string, dedupeKey: string) {
   try {
-    await admin.functions.invoke("send-push", {
+    const { data: res, error } = await admin.functions.invoke("send-push", {
       body: {
         user_ids: [userId],
         category: "portfolio_update",
@@ -100,11 +100,41 @@ async function sendPush(admin: any, userId: string, title: string, body: string,
         topic_key: dedupeKey,
         title,
         body,
+        // Portfolio movers are rare + high value: don't let a day of
+        // market-session pushes eat the per-user daily cap and silently
+        // reduce this to an inbox-only row.
+        ignore_daily_cap: true,
         data: { deep_link: deepLink, dedupe_key: dedupeKey },
       },
     });
+    if (error) {
+      console.warn("[portfolio-movers] send-push error", userId, String(error));
+      return;
+    }
+    // Observability: previously the response was discarded, so "inbox row
+    // written but zero devices reached" was invisible in the logs.
+    console.log(`[portfolio-movers] ${userId} ->`, JSON.stringify(res));
   } catch (e) {
     console.warn("[portfolio-movers] send-push failed", e);
+  }
+}
+
+// Local-hour gate: an hourly "your holding moved" push is worthless (and
+// disruptive) at 01:00 local. The US-session cron slots run 14:00–20:00 UTC,
+// which is 19:30–01:30 IST — those landed while Indian users' phones were in
+// Doze/DND, so the row appeared in the in-app inbox but the device banner was
+// never seen. Deliver only inside the recipient's waking window.
+const DELIVER_FROM_HOUR = 7;   // 07:00 local
+const DELIVER_TO_HOUR = 22;    // up to 22:59 local
+
+function localHour(timeZone: string): number {
+  try {
+    const h = new Intl.DateTimeFormat("en-US", { timeZone: timeZone || "Asia/Kolkata", hour: "numeric", hour12: false })
+      .formatToParts(new Date()).find((p) => p.type === "hour")?.value ?? "0";
+    const n = parseInt(h, 10) % 24;
+    return Number.isFinite(n) ? n : 12;
+  } catch {
+    return 12;
   }
 }
 
@@ -117,15 +147,34 @@ Deno.serve(async (req) => {
   const usOpen = isMarketOpenNow("US");
   // Crypto trades 24/7 — always considered open.
 
-  const { data: prefs } = await admin
+  const { data: prefsRaw } = await admin
     .from("notification_preferences")
     .select("user_id, selected_notification_markets")
     .eq("notifications_enabled", true)
     .eq("portfolio_updates", true);
 
-  if (!prefs?.length) {
+  if (!prefsRaw?.length) {
     return new Response(JSON.stringify({ users: 0 }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
+
+  // Drop users who are asleep right now (their local time), before any work.
+  const { data: tzRows } = await admin
+    .from("profiles")
+    .select("id, notification_timezone")
+    .in("id", (prefsRaw as any[]).map((p) => p.user_id));
+  const tzById = new Map<string, string>((tzRows || []).map((r: any) => [r.id, r.notification_timezone || "Asia/Kolkata"]));
+  const prefs = (prefsRaw as any[]).filter((p) => {
+    const h = localHour(tzById.get(p.user_id) || "Asia/Kolkata");
+    return h >= DELIVER_FROM_HOUR && h <= DELIVER_TO_HOUR;
+  });
+  const skippedNightHours = (prefsRaw as any[]).length - prefs.length;
+
+  if (!prefs.length) {
+    return new Response(JSON.stringify({ users: 0, skipped_night_hours: skippedNightHours }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
 
   const yyyymmddHH = new Date().toISOString().slice(0, 13);
   let usersNotified = 0;
@@ -216,7 +265,7 @@ Deno.serve(async (req) => {
     usersNotified++;
   }
 
-  return new Response(JSON.stringify({ ok: true, users: usersNotified }), {
+  return new Response(JSON.stringify({ ok: true, users: usersNotified, skipped_night_hours: skippedNightHours }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });
