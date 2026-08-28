@@ -265,7 +265,7 @@ Deno.serve(async (req) => {
     usersNotified++;
   }
 
-  return new Response(JSON.stringify({ ok: true, users: usersNotified }), {
+  return new Response(JSON.stringify({ ok: true, users: usersNotified, skipped_night_hours: skippedNightHours }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });
