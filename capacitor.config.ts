@@ -11,8 +11,20 @@ const config: CapacitorConfig = {
   android: {
     backgroundColor: '#000000',
   },
+  ios: {
+    // Same brand surface as Android so the cold-start handoff never flashes.
+    backgroundColor: '#000000',
+    // The WebView must extend under the status bar / home indicator; the app
+    // handles spacing itself with env(safe-area-inset-*).
+    contentInset: 'never',
+    // Native rubber-band scrolling on the outer WebView fights our own
+    // scroll containers (charts, bottom sheets) — the page owns scrolling.
+    scrollEnabled: true,
+    limitsNavigationsToAppBoundDomains: false,
+  },
   server: {
     androidScheme: 'https',
+    iosScheme: 'capacitor',
   },
   plugins: {
     SplashScreen: {
