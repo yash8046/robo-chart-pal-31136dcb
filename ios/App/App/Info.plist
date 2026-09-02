@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CAPACITOR_DEBUG</key>
+	<key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Algo Insight</string>
+	<string>Algo Insight</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -47,5 +47,53 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+
+	<!-- ── Appearance ─────────────────────────────────────────────── -->
+	<!-- The app owns its own light/dark theme toggle (next-themes) and
+	     paints its own surfaces, so the system appearance must not
+	     recolor native chrome independently. -->
+	<key>UIUserInterfaceStyle</key>
+	<string>Automatic</string>
+
+	<!-- ── Deep links / OAuth callback ─────────────────────────────── -->
+	<!-- Mirrors the Android intent-filter for com.algo.insight://auth/callback
+	     used by the native Google sign-in flow. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.algo.insight</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.algo.insight</string>
+			</array>
+		</dict>
+	</array>
+
+	<!-- ── Files ──────────────────────────────────────────────────── -->
+	<!-- CSV exports are written with @capacitor/filesystem into Documents.
+	     These two keys surface them in the Files app so users can retrieve
+	     what they exported. No camera / photos / mic / location / contacts
+	     permission is requested: the app does not use those APIs. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+
+	<!-- ── Encryption compliance ──────────────────────────────────── -->
+	<!-- Only standard HTTPS/TLS is used, which is exempt. Setting this
+	     avoids the export-compliance prompt on every TestFlight upload. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+
+	<!-- ── Background modes ───────────────────────────────────────── -->
+	<!-- Required for silent/remote push delivery handled by
+	     @capacitor/push-notifications. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>
