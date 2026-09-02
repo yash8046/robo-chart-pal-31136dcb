@@ -47,9 +47,24 @@ These are Android-only and now no-op on iOS instead of calling a missing plugin:
 
 ## Remaining macOS / Apple-account steps
 
-1. **`GoogleService-Info.plist`** — download from the Firebase console for the
-   iOS app `com.algo.insight` and drag it into `ios/App/App/` in Xcode
-   (target: App). Required by `@capacitor-firebase/*` and push notifications.
+1. **`GoogleService-Info.plist` (REQUIRED — the app cannot start without it)**
+   In the Firebase console open the **same** project Android already uses,
+   `algo-insight-1049f` (project number `824601819203`), then
+   *Add app > iOS* with bundle ID **`com.algo.insight`** (it must match
+   `PRODUCT_BUNDLE_IDENTIFIER` in `App.xcodeproj` / `appId` in
+   `capacitor.config.ts`). Download `GoogleService-Info.plist` and save it as:
+
+   ```
+   ios/App/App/GoogleService-Info.plist
+   ```
+
+   The Xcode project **already references it** in the App target's *Copy
+   Bundle Resources* phase, so no drag-and-drop is needed — just place the file
+   at that exact path and build. Do not rename it. It is public client config,
+   not a secret. `AppDelegate.swift` calls `FirebaseApp.configure()` before the
+   Capacitor bridge loads the `@capacitor-firebase/*` plugins, and logs a clear
+   message instead of trapping if the file is absent.
+
 2. **Signing** — select your team in *Signing & Capabilities*; Xcode will pick
    up `App.entitlements` automatically.
 3. **Capabilities** — confirm *Push Notifications*, *Sign in with Apple* and
