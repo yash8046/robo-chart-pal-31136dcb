@@ -1,0 +1,203 @@
+import Foundation
+import Capacitor
+import StoreKit
+
+/**
+ * AppleBilling — StoreKit 2 bridge for Algo Insight.
+ *
+ * Drop this file into `ios/App/App/` after running `npx cap add ios`.
+ * It mirrors the Google Play BillingPlugin contract used by
+ * `src/lib/appleBillingService.ts`:
+ *
+ *   getProducts / purchase / finishTransaction /
+ *   getUnfinishedTransactions / getCurrentEntitlements / manageSubscriptions
+ *
+ * Safety model (same as Play):
+ *  - `appAccountToken` (our Supabase user id) is ALWAYS attached to a purchase
+ *    so the backend can bind the transaction to the right account.
+ *  - Transactions are NEVER finished here. JS finishes them only after the
+ *    backend confirms crediting, so Apple re-delivers anything we lost.
+ */
+@objc(AppleBillingPlugin)
+public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AppleBillingPlugin"
+    public let jsName = "AppleBilling"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "getProducts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finishTransaction", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getUnfinishedTransactions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getCurrentEntitlements", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var updatesTask: Task<Void, Never>?
+
+    public override func load() {
+        // Listen for transactions that arrive outside a purchase call
+        // (Ask to Buy approvals, renewals, offline retries, re-installs).
+        updatesTask = Task.detached { [weak self] in
+            for await update in Transaction.updates {
+                guard let self = self, case .verified(let transaction) = update else { continue }
+                self.notifyListeners("appleTransactionUpdated",
+                                     data: ["transaction": self.serialize(transaction)])
+            }
+        }
+    }
+
+    deinit { updatesTask?.cancel() }
+
+    // MARK: - Products
+
+    @objc func getProducts(_ call: CAPPluginCall) {
+        let ids = call.getArray("productIds", String.self) ?? []
+        guard !ids.isEmpty else { call.resolve(["products": "[]"]); return }
+        Task {
+            do {
+                let products = try await Product.products(for: ids)
+                let payload: [[String: Any]] = products.map { p in
+                    [
+                        "productId": p.id,
+                        "title": p.displayName,
+                        "description": p.description,
+                        "price": p.displayPrice,
+                        "priceAmountMicros": NSDecimalNumber(decimal: p.price * 1_000_000).int64Value,
+                        "currencyCode": p.priceFormatStyle.currencyCode ?? ""
+                    ]
+                }
+                call.resolve(["products": self.jsonString(payload)])
+            } catch {
+                call.reject("products_failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    // MARK: - Purchase
+
+    @objc func purchase(_ call: CAPPluginCall) {
+        guard let productId = call.getString("productId") else {
+            call.reject("productId is required"); return
+        }
+        guard let tokenString = call.getString("appAccountToken"),
+              let appAccountToken = UUID(uuidString: tokenString) else {
+            // Never purchase without an account binding — an unbound purchase
+            // becomes an orphan the backend cannot credit.
+            call.reject("appAccountToken (user id) is required"); return
+        }
+        let quantity = max(1, min(10, call.getInt("quantity") ?? 1))
+
+        Task {
+            do {
+                guard let product = try await Product.products(for: [productId]).first else {
+                    call.reject("unknown_product"); return
+                }
+                var options: Set<Product.PurchaseOption> = [.appAccountToken(appAccountToken)]
+                if quantity > 1 { options.insert(.quantity(quantity)) }
+
+                let result = try await product.purchase(options: options)
+                switch result {
+                case .success(let verification):
+                    switch verification {
+                    case .verified(let transaction):
+                        call.resolve(self.serialize(transaction))
+                    case .unverified(_, let error):
+                        call.reject("unverified: \(error.localizedDescription)")
+                    }
+                case .pending:
+                    // Ask to Buy / SCA — Transaction.updates delivers it later.
+                    call.resolve([
+                        "transactionId": "",
+                        "productId": productId,
+                        "pending": true
+                    ])
+                case .userCancelled:
+                    call.reject("cancelled")
+                @unknown default:
+                    call.reject("unknown_purchase_result")
+                }
+            } catch {
+                call.reject("purchase_failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    // MARK: - Finish / recovery
+
+    @objc func finishTransaction(_ call: CAPPluginCall) {
+        guard let id = call.getString("transactionId"), let txId = UInt64(id) else {
+            call.reject("transactionId is required"); return
+        }
+        Task {
+            for await item in Transaction.unfinished {
+                guard case .verified(let transaction) = item else { continue }
+                if transaction.id == txId {
+                    await transaction.finish()
+                    call.resolve(["finished": true])
+                    return
+                }
+            }
+            // Already finished by StoreKit — treat as success so JS clears it.
+            call.resolve(["finished": true])
+        }
+    }
+
+    @objc func getUnfinishedTransactions(_ call: CAPPluginCall) {
+        Task {
+            var out: [[String: Any]] = []
+            for await item in Transaction.unfinished {
+                if case .verified(let transaction) = item { out.append(self.serialize(transaction)) }
+            }
+            call.resolve(["transactions": self.jsonString(out)])
+        }
+    }
+
+    @objc func getCurrentEntitlements(_ call: CAPPluginCall) {
+        Task {
+            var out: [[String: Any]] = []
+            for await item in Transaction.currentEntitlements {
+                if case .verified(let transaction) = item { out.append(self.serialize(transaction)) }
+            }
+            call.resolve(["transactions": self.jsonString(out)])
+        }
+    }
+
+    @objc func manageSubscriptions(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            guard let scene = self.bridge?.viewController?.view?.window?.windowScene else {
+                call.reject("no_window_scene"); return
+            }
+            do {
+                try await AppStore.showManageSubscriptions(in: scene)
+                call.resolve()
+            } catch {
+                call.reject("manage_failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private func serialize(_ t: Transaction) -> [String: Any] {
+        var dict: [String: Any] = [
+            "transactionId": String(t.id),
+            "originalTransactionId": String(t.originalID),
+            "productId": t.productID,
+            "quantity": t.purchasedQuantity,
+            "purchaseDate": ISO8601DateFormatter().string(from: t.purchaseDate),
+            "pending": false
+        ]
+        if let expires = t.expirationDate {
+            dict["expiryDate"] = ISO8601DateFormatter().string(from: expires)
+        }
+        if let token = t.appAccountToken {
+            dict["appAccountToken"] = token.uuidString
+        }
+        return dict
+    }
+
+    private func jsonString(_ value: Any) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: value),
+              let s = String(data: data, encoding: .utf8) else { return "[]" }
+        return s
+    }
+}
