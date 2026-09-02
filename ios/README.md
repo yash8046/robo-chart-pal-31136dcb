@@ -88,3 +88,19 @@ File > Packages > Resolve Package Versions. Open `ios/App/App.xcodeproj`
 If it still fails, check Xcode's Report navigator for the *first* failing
 dependency; a single missing `node_modules/<plugin>` folder makes the whole
 `CapApp-SPM` product disappear.
+
+## Troubleshooting: "Failed to resolve dependencies ... apple-sign-in depends on capacitor-swift-pm 7.x"
+
+`@capacitor-community/apple-sign-in@7.1.0` pins `capacitor-swift-pm` to `from: "7.0.0"`
+(i.e. `<8.0.0`), which conflicts with the Capacitor 8 plugins. There is no v8 release
+of that plugin yet, so `scripts/patch-apple-signin-spm.mjs` widens the range to
+`7.0.0..<9.0.0`. It runs automatically on `postinstall` and on `npm run ios:sync` /
+`ios:build` / `ios:reset`.
+
+If Xcode still shows the old error after `npm install`:
+
+```bash
+npm run ios:reset
+```
+
+then in Xcode: File > Packages > Reset Package Caches, then Resolve Package Versions.
