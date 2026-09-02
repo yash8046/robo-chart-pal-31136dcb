@@ -7,8 +7,28 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Firebase must be configured BEFORE the Capacitor bridge loads the
+        // @capacitor-firebase/* plugins (they call FirebaseApp.configure()
+        // themselves when no default app exists, which traps if the plist is
+        // absent). Same Firebase project as Android: algo-insight-1049f.
+        // Resolved dynamically so the App target needs no direct SPM
+        // dependency on FirebaseCore (it ships transitively with the plugins).
+        configureFirebaseIfAvailable()
+
         return true
+    }
+
+    private func configureFirebaseIfAvailable() {
+        guard let firAppClass = NSClassFromString("FIRApp") as AnyObject? else { return }
+        // Already configured (e.g. by a plugin) — nothing to do.
+        if firAppClass.perform(NSSelectorFromString("defaultApp"))?.takeUnretainedValue() != nil { return }
+        guard Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil else {
+            NSLog("[AlgoInsight] GoogleService-Info.plist is missing from the App target. "
+                + "Download it from the Firebase console for the iOS app with bundle ID "
+                + "com.algo.insight (project algo-insight-1049f) and add it to ios/App/App/.")
+            return
+        }
+        _ = firAppClass.perform(NSSelectorFromString("configure"))
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
