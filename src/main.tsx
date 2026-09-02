@@ -21,7 +21,9 @@ installFetchInterceptor();
 // background-attachment:fixed, universal `*` transitions, and always-on will-change.
 if (Capacitor.isNativePlatform()) {
   document.documentElement.classList.add('is-native');
-  if (Capacitor.getPlatform() === 'android') document.documentElement.classList.add('is-android');
+  const platform = Capacitor.getPlatform();
+  if (platform === 'android') document.documentElement.classList.add('is-android');
+  if (platform === 'ios') document.documentElement.classList.add('is-ios');
 }
 
 if (window.location.pathname.startsWith('/admin') && !window.location.hash) {
@@ -68,15 +70,27 @@ async function configureStatusBar() {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     // Edge-to-edge: WebView paints UNDER the (transparent) status bar.
     // Pages add `pt-[max(0.5rem,env(safe-area-inset-top))]` to clear it.
-    await StatusBar.setOverlaysWebView({ overlay: true });
-    await StatusBar.setBackgroundColor({ color: "#00000000" });
-    await StatusBar.setStyle({ style: Style.Dark });
+    // setOverlaysWebView/setBackgroundColor are Android-only — on iOS the
+    // WebView is already full-bleed, and calling them would reject and skip
+    // the setStyle() below if they shared a try block.
+    if (Capacitor.getPlatform() === 'android') {
+      try { await StatusBar.setOverlaysWebView({ overlay: true }); } catch {}
+      try { await StatusBar.setBackgroundColor({ color: "#00000000" }); } catch {}
+    }
+    // Status bar glyph color must follow the in-app theme, not the OS.
+    const isDark = document.documentElement.classList.contains('dark');
+    await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
   } catch (e) {
     // Plugin not available on web — ignore
   }
 }
 
 configureStatusBar();
+
+// iOS-only WebView tuning (keyboard resize mode, scroll bounce, swipe-back).
+if (Capacitor.getPlatform() === "ios") {
+  import("./lib/iosBootstrap").then((m) => m.initIosShell()).catch(() => {});
+}
 
 // Initialize billing FIRST (to detect ad-free status), then AdMob.
 // COLD-START SAFETY: Both plugins spin up native services (Play Billing
