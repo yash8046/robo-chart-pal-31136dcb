@@ -1,0 +1,66 @@
+# Algo Insight — iOS (Capacitor)
+
+The iOS app reuses 100% of the existing React/Vite codebase. Nothing about the
+web app or the Android app changed; iOS is an additional Capacitor platform.
+
+## Build
+
+```bash
+npm run ios:build   # vite build + cap sync ios
+npm run ios:open    # opens ios/App/App.xcworkspace in Xcode (macOS only)
+```
+
+Dependencies are managed with **Swift Package Manager** (no CocoaPods).
+
+> This repository's CI/sandbox is Linux, so the Xcode compile, simulator run,
+> signing and archive steps **must** be done on a Mac. Everything that can be
+> configured from the repo is already configured below.
+
+## What is already configured
+
+| Item | Where |
+| --- | --- |
+| Bundle ID `com.algo.insight` | `App.xcodeproj` |
+| Display name `Algo Insight` | `App/Info.plist` |
+| Deployment target iOS 15.0 | `App.xcodeproj` |
+| Deep link scheme `com.algo.insight://` (OAuth callback, matches Android) | `App/Info.plist` |
+| Push notifications background mode | `App/Info.plist` |
+| Files-app access for CSV exports | `App/Info.plist` |
+| `ITSAppUsesNonExemptEncryption = false` | `App/Info.plist` |
+| Entitlements: APNs + Sign in with Apple | `App/App.entitlements` (wired via `CODE_SIGN_ENTITLEMENTS`) |
+| StoreKit 2 bridge `AppleBillingPlugin.swift` | added to the App target's Sources phase |
+| App icon + splash (black brand surface, no alpha) | `App/Assets.xcassets` |
+| Safe areas, keyboard, status-bar theme sync | `src/lib/iosBootstrap.ts` + existing `env(safe-area-inset-*)` CSS |
+
+No camera, microphone, photo-library, location or contacts permission is
+declared, because the app uses none of those APIs (the only file feature is
+CSV export via `@capacitor/filesystem`).
+
+## Platform gating (Android-only features)
+
+These are Android-only and now no-op on iOS instead of calling a missing plugin:
+
+- AdMob: app-open, interstitial, rewarded, native ads (`src/lib/adService.ts`, `src/lib/nativeAdService.ts`)
+- Google Play Billing (`src/lib/billingService.ts`) — iOS uses StoreKit 2 via `src/lib/appleBillingService.ts`
+- `ThemePrefs` cold-start theme plugin (`src/lib/nativeTheme.ts`)
+- `StatusBar.setOverlaysWebView` / `setBackgroundColor` (`src/main.tsx`)
+
+## Remaining macOS / Apple-account steps
+
+1. **`GoogleService-Info.plist`** — download from the Firebase console for the
+   iOS app `com.algo.insight` and drag it into `ios/App/App/` in Xcode
+   (target: App). Required by `@capacitor-firebase/*` and push notifications.
+2. **Signing** — select your team in *Signing & Capabilities*; Xcode will pick
+   up `App.entitlements` automatically.
+3. **Capabilities** — confirm *Push Notifications*, *Sign in with Apple* and
+   *In-App Purchase* appear in the target (entitlements already declare the
+   first two; In-App Purchase needs no entitlement file entry).
+4. **APNs key** — upload the `.p8` auth key to Firebase Cloud Messaging.
+5. **App Store Connect** — create the in-app purchase products with the same
+   product IDs used by `src/lib/appleBillingService.ts`, and point *App Store
+   Server Notifications V2* at the backend endpoint.
+6. **Versioning** — keep `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in
+   step with the Android `versionName` / `versionCode`.
+7. **Device QA** — run the full flow (auth, charts, sheets, notifications,
+   purchase sandbox, landscape charts, notch + home-indicator insets) on a
+   real device; that cannot be simulated from this repo.

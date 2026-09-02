@@ -67,7 +67,7 @@ export function invalidatePlayPriceCache() {
 export async function fetchPlayPrices(
   products: { productId: string; type: 'subs' | 'inapp' }[],
 ): Promise<Map<string, PlayProductPrice>> {
-  if (!Capacitor.isNativePlatform() || products.length === 0) {
+  if (!isNative() || products.length === 0) {
     return new Map(playPriceCache);
   }
   const fresh = Date.now() - playPriceCacheAt < PLAY_PRICE_TTL;
@@ -156,7 +156,8 @@ const AD_FREE_PLANS = ['trader', 'pro'];
 // ============ API ============
 
 function isNative() {
-  return Capacitor.isNativePlatform();
+  // Google Play Billing is Android-only. iOS uses StoreKit via appleBillingService.
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 }
 
 /**
