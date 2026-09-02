@@ -33,6 +33,9 @@ const config: CapacitorConfig = {
       launchFadeOutDuration: 250,
       backgroundColor: '#000000',
       androidSplashResourceName: 'splash',
+      // iOS uses the Splash image set in Assets.xcassets (same Algo Insight
+      // logo artwork as Android) on the same black brand surface.
+      iosSplashResourceName: 'Splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
       splashFullScreen: true,
