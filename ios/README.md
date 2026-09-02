@@ -64,3 +64,27 @@ These are Android-only and now no-op on iOS instead of calling a missing plugin:
 7. **Device QA** — run the full flow (auth, charts, sheets, notifications,
    purchase sandbox, landscape charts, notch + home-indicator insets) on a
    real device; that cannot be simulated from this repo.
+
+## Troubleshooting: "Missing package product 'CapApp-SPM'"
+
+This is an SPM resolution failure in Xcode, not a code bug. `ios/App/CapApp-SPM`
+is a *local* Swift package whose dependencies point at `node_modules/@capacitor*`,
+so it cannot resolve if node_modules is missing or the SPM cache is stale.
+
+On your Mac, from the repo root:
+
+```bash
+npm install                       # node_modules must exist — SPM reads plugin paths from it
+npm run build
+npx cap sync ios
+npm run ios:reset                 # nukes stale SPM/DerivedData caches, reinstalls, re-syncs
+npx cap open ios
+```
+
+Then in Xcode: File > Packages > Reset Package Caches, and
+File > Packages > Resolve Package Versions. Open `ios/App/App.xcodeproj`
+(there is no `.xcworkspace` — this project uses SPM, not CocoaPods).
+
+If it still fails, check Xcode's Report navigator for the *first* failing
+dependency; a single missing `node_modules/<plugin>` folder makes the whole
+`CapApp-SPM` product disappear.
