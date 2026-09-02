@@ -1,4 +1,15 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+
+/**
+ * Every AdMob surface in this file (App Open native plugin, interstitials,
+ * rewarded) is implemented for Android only. iOS ships without AdMob, so all
+ * of these guards must be platform-specific — calling an unimplemented plugin
+ * on iOS throws at runtime.
+ */
+const isAndroidNative = (): boolean => {
+  try { return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'; }
+  catch { return false; }
+};
 import {
   AdMob,
   AdOptions,
@@ -50,14 +61,14 @@ function shouldSuppressNativeAppOpenForRoute(): boolean {
  * (interstitial/rewarded) is on screen, so it never overlaps it.
  */
 export async function setNativeAppOpenSuppressed(suppressed: boolean): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!isAndroidNative()) return;
   try { await AppOpenAd.setSuppressed({ suppressed }); } catch {}
 }
 
 // A resume App Open ad must never slam over an open modal/bottom sheet
 // (payment confirmation, sell sheet, AlgoBot panel…). The same signal that
 // hides native ad overlays drives native App Open suppression.
-if (Capacitor.isNativePlatform()) {
+if (isAndroidNative()) {
   import('@/lib/nativeAdOverlayVisibility')
     .then(({ subscribeAdOverlayHidden }) =>
       subscribeAdOverlayHidden((hidden) => { void setNativeAppOpenSuppressed(hidden); }),
@@ -68,7 +79,7 @@ if (Capacitor.isNativePlatform()) {
 
 /** Sync ad-free flag down to the native App Open Ad manager (persists in SharedPreferences). */
 export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!isAndroidNative()) return;
   try { await AppOpenAd.setAdFree({ adFree }); } catch {}
 }
 
@@ -106,7 +117,7 @@ export async function syncNativeAppOpenSuppression(): Promise<void> {
  * When neither placement uses App Open, auto-show stays OFF.
  */
 export async function syncNativeAppOpenAutoShow(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!isAndroidNative()) return;
   let startup = false;
   let resume = false;
   try {
@@ -264,7 +275,7 @@ const TEST_AD_UNITS = {
 const AD_UNITS = USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS;
 
 function isNative(): boolean {
-  return Capacitor.isNativePlatform();
+  return isAndroidNative();
 }
 
 function shouldSuppressAds(): boolean {

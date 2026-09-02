@@ -16,7 +16,8 @@ interface ThemePrefsPlugin {
 const ThemePrefs = registerPlugin<ThemePrefsPlugin>('ThemePrefs');
 
 export async function persistNativeTheme(theme: 'light' | 'dark' | 'system'): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  // ThemePrefs is an Android-only plugin (cold-start theme paint).
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
   try {
     await ThemePrefs.set({ theme });
   } catch (e) {
