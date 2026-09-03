@@ -178,14 +178,33 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
       refreshToken = params.get('refresh_token');
     }
 
+    let code: string | null = null;
     if (!accessToken || !refreshToken) {
       const queryPart = url.split('?')[1]?.split('#')[0];
       if (queryPart) {
         const params = new URLSearchParams(queryPart);
         accessToken = accessToken || params.get('access_token');
         refreshToken = refreshToken || params.get('refresh_token');
+        code = params.get('code');
       }
     }
+
+    // PKCE flow (iOS Google browser sign-in) returns ?code=...
+    if (!accessToken && code) {
+      try {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) throw error;
+        try {
+          const { Browser } = await import('@capacitor/browser');
+          await Browser.close();
+        } catch {}
+        onAuthenticated?.();
+      } catch (e) {
+        console.error('[CapacitorAuth] Code exchange failed', e);
+      }
+      return;
+    }
+
 
     if (accessToken && refreshToken) {
       try {
