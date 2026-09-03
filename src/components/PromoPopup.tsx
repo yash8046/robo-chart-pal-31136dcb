@@ -132,7 +132,12 @@ export default function PromoPopup() {
         setOpen(true);
       }
     };
-    const t = setTimeout(run, 1200);
+    // Never pop over the guided tutorial — wait until the tour is finished.
+    let t = window.setTimeout(function schedule() {
+      if (cancelled) return;
+      if (isTourActive()) { t = window.setTimeout(schedule, 1500); return; }
+      void run();
+    }, 1200);
     return () => { cancelled = true; clearTimeout(t); };
   }, [user?.id, plan, region]);
 
