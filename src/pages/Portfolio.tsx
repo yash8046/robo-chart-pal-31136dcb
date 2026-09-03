@@ -142,7 +142,7 @@ export default function Portfolio() {
         </div>
 
         {/* ─── Key Metrics Row ─── */}
-        <div className="px-4 pb-5">
+        <div className="px-4 pb-5" data-tour="portfolio-metrics">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {/* P&L */}
             <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">

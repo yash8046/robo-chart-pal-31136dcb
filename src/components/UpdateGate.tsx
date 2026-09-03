@@ -8,7 +8,7 @@
 //
 // Backend is still the source of truth — even if the user defeats the UI,
 // `fetchInterceptor.ts` upgrades to mandatory on the first 426.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { getReleaseDismissKey, useUpdateStore } from '@/stores/updateStore';
@@ -17,6 +17,7 @@ import { trackUpdateEvent } from '@/lib/updateAnalytics';
 import { useUpdateCheck } from '@/hooks/useUpdateCheck';
 import { AlertTriangle, ArrowUpCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { isTourActive, subscribeTourActive } from '@/lib/tourState';
 
 const DEFAULT_STORE_URLS: Record<string, string> = {
   android: 'https://play.google.com/store/apps/details?id=com.algo.insight',
@@ -61,6 +62,9 @@ async function openStoreUrl(url: string | undefined) {
 
 export default function UpdateGate() {
   useUpdateCheck();
+  // Update prompts must never cover the first-run guided tutorial.
+  const [tourOn, setTourOn] = useState(() => isTourActive());
+  useEffect(() => subscribeTourActive(setTourOn), []);
   const { severity, release, serverBlocked, dismiss, dismissedReleaseKeys } = useUpdateStore();
 
   // Block Android back button while mandatory is on screen.
@@ -82,6 +86,7 @@ export default function UpdateGate() {
   // version is always served fresh from the CDN — there is nothing to "update".
   // NOTE: this guard must come AFTER all hook calls to keep hook order stable.
   if (PLATFORM === 'web') return null;
+  if (tourOn) return null;
 
   // Defensive: if the running build is already at/ahead of the latest release,
   // never show any update UI — even if a stale `serverBlocked` flag or a

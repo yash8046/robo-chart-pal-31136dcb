@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
+import { setTourActive } from '@/lib/tourState';
 import { haptics } from '@/lib/haptics';
 import { IS_NATIVE } from '@/lib/isNative';
 
@@ -64,6 +65,14 @@ const STEPS: Step[] = [
     placement: 'top',
     navDelay: 400,
     nativeOnly: true,
+  },
+  {
+    route: '/portfolio',
+    selector: '[data-tour="portfolio-metrics"]',
+    title: 'Your practice portfolio — virtual money only',
+    body: 'This is a DEMO / paper-trading portfolio. You start with ₹10,00,000 (about $100K) of virtual cash — not real money. Buy, sell and run SIPs freely to practise: nothing here can be deposited or withdrawn.',
+    placement: 'bottom',
+    navDelay: 400,
   },
   {
     route: '/',
@@ -130,7 +139,8 @@ export default function GuidedTour() {
   useEffect(() => {
     const on = active || guest;
     setOnboardingActive(on);
-    return () => setOnboardingActive(false);
+    setTourActive(active);
+    return () => { setOnboardingActive(false); setTourActive(false); };
   }, [active, guest]);
 
   // Navigate to the step's route whenever the step changes.

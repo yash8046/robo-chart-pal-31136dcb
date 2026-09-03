@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Zap, X, Clock, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toPlanId, isPaidPlan } from '@/lib/planNames';
+import { isTourActive } from '@/lib/tourState';
 
 interface Promo {
   id: string;
@@ -132,7 +133,12 @@ export default function PromoPopup() {
         setOpen(true);
       }
     };
-    const t = setTimeout(run, 1200);
+    // Never pop over the guided tutorial — wait until the tour is finished.
+    let t = window.setTimeout(function schedule() {
+      if (cancelled) return;
+      if (isTourActive()) { t = window.setTimeout(schedule, 1500); return; }
+      void run();
+    }, 1200);
     return () => { cancelled = true; clearTimeout(t); };
   }, [user?.id, plan, region]);
 
