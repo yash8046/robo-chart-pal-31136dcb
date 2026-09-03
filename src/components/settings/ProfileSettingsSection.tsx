@@ -62,13 +62,23 @@ export default function ProfileSettingsSection({
         .select('full_name,age,gender,contact_number,country,notification_timezone,theme_preference')
         .eq('id', user.id).maybeSingle();
       if (data) {
-        const merged = { ...EMPTY, ...data };
+        const pref = (data as any).theme_preference;
+        const valid = pref === 'system' || pref === 'dark' || pref === 'light';
+        // The device choice is authoritative. Previously we pushed a stale DB
+        // value into next-themes on mount, which flipped a "system (dark)"
+        // device to light the moment Settings opened. Now we only adopt the DB
+        // value when this device has never picked a theme; otherwise the local
+        // choice is written back to the DB.
+        let local: string | null = null;
+        try { local = localStorage.getItem('algoinsight-theme'); } catch { /* ignore */ }
+        const effective = local || (valid ? pref : 'system');
+        const merged = { ...EMPTY, ...data, theme_preference: effective };
         setSaved(merged);
         setRow(merged);
-        // Sync next-themes with stored DB preference so both toggles agree.
-        const pref = (data as any).theme_preference;
-        if ((pref === 'system' || pref === 'dark' || pref === 'light') && pref !== currentTheme) {
+        if (!local && valid && pref !== currentTheme) {
           setTheme(pref);
+        } else if (local && local !== pref && user) {
+          await supabase.from('profiles').update({ theme_preference: local }).eq('id', user.id);
         }
       }
     })();
