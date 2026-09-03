@@ -36,6 +36,30 @@ const logGoogleAuthDebug = (label: string, payload: unknown) => {
 };
 
 /**
+ * iOS Google Sign-In — system browser OAuth back into the app via the
+ * `com.algo.insight://auth/callback` deep link (handled below).
+ */
+export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
+  try {
+    const { Browser } = await import('@capacitor/browser');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${CUSTOM_SCHEME}://${CALLBACK_PATH}`,
+        skipBrowserRedirect: true,
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (error) throw error;
+    if (!data?.url) throw new Error('Could not start Google sign-in.');
+    await Browser.open({ url: data.url, presentationStyle: 'popover' });
+    return {};
+  } catch (e: any) {
+    return { error: new Error(e?.message || 'Google Sign-In failed on iOS.') };
+  }
+}
+
+/**
  * Initiate Google Sign-In on native Android.
  *
  * The native plugin handles the full cascade internally:
