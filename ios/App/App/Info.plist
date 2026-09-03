@@ -95,5 +95,24 @@
 	<array>
 		<string>remote-notification</string>
 	</array>
+
+	<!-- ── Google Mobile Ads (AdMob) ──────────────────────────────── -->
+	<!-- The @capacitor-community/admob pod links the Google Mobile Ads SDK
+	     into the iOS binary, and the SDK raises a fatal NSException at launch
+	     when this key is absent. iOS needs its OWN AdMob app ID — the Android
+	     one (…~1142050331) is not valid here.
+	     REPLACE the value below with the real iOS app ID from the AdMob
+	     console (Apps → Add app → iOS, bundle ID com.algo.insight).
+	     Until then this is Google's official iOS test app ID, which is safe
+	     and serves only test ads. -->
+	<key>GADApplicationIdentifier</key>
+	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<key>SKAdNetworkItems</key>
+	<array>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>cstr6suwn9.skadnetwork</string>
+		</dict>
+	</array>
 </dict>
 </plist>
