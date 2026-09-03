@@ -47,6 +47,9 @@ const logGoogleAuthDebug = (label: string, payload: unknown) => {
  * NO web OAuth redirect ever happens on native — everything stays native.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
+  // iOS has no native GoogleAuth plugin (Android-only). Use the system browser
+  // OAuth flow and let the existing deep-link listener finish the session.
+  if (Capacitor.getPlatform() === 'ios') return iosGoogleSignIn();
   try {
     console.log('[CapacitorAuth] Trying GoogleAuth native plugin...');
     logGoogleAuthDebug('start', { native: true, method: 'credential_manager_first' });
