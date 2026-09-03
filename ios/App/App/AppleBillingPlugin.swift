@@ -23,13 +23,20 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AppleBillingPlugin"
     public let jsName = "AppleBilling"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getProducts", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finishTransaction", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getUnfinishedTransactions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getCurrentEntitlements", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showManageSubscriptions", returnType: CAPPluginReturnPromise)
     ]
+
+    /// JS calls this before anything else to decide whether StoreKit is usable.
+    @objc func isAvailable(_ call: CAPPluginCall) {
+        call.resolve(["available": AppStore.canMakePayments])
+    }
 
     private var updatesTask: Task<Void, Never>?
 
@@ -173,6 +180,11 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("manage_failed: \(error.localizedDescription)")
             }
         }
+    }
+
+    /// Alias kept in sync with the JS bridge name.
+    @objc func showManageSubscriptions(_ call: CAPPluginCall) {
+        manageSubscriptions(call)
     }
 
     // MARK: - Helpers
