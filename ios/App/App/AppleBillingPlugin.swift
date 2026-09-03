@@ -182,6 +182,11 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Alias kept in sync with the JS bridge name.
+    @objc func showManageSubscriptions(_ call: CAPPluginCall) {
+        manageSubscriptions(call)
+    }
+
     // MARK: - Helpers
 
     private func serialize(_ t: Transaction) -> [String: Any] {
