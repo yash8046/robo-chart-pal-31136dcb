@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
+import { setTourActive } from '@/lib/tourState';
 import { haptics } from '@/lib/haptics';
 import { IS_NATIVE } from '@/lib/isNative';
 
@@ -138,7 +139,8 @@ export default function GuidedTour() {
   useEffect(() => {
     const on = active || guest;
     setOnboardingActive(on);
-    return () => setOnboardingActive(false);
+    setTourActive(active);
+    return () => { setOnboardingActive(false); setTourActive(false); };
   }, [active, guest]);
 
   // Navigate to the step's route whenever the step changes.

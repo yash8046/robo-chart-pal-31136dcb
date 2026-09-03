@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Zap, X, Clock, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toPlanId, isPaidPlan } from '@/lib/planNames';
+import { isTourActive } from '@/lib/tourState';
 
 interface Promo {
   id: string;
