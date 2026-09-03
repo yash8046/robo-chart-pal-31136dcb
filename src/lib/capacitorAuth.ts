@@ -194,6 +194,10 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
           refresh_token: refreshToken,
         });
         console.log('[CapacitorAuth] Session set from deep link');
+        try {
+          const { Browser } = await import('@capacitor/browser');
+          await Browser.close();
+        } catch {}
         onAuthenticated?.();
       } catch (e) {
         console.error('[CapacitorAuth] Failed to set session from deep link', e);
