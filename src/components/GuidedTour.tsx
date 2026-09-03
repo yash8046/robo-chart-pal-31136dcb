@@ -66,6 +66,14 @@ const STEPS: Step[] = [
     nativeOnly: true,
   },
   {
+    route: '/portfolio',
+    selector: '[data-tour="portfolio-metrics"]',
+    title: 'Your practice portfolio — virtual money only',
+    body: 'This is a DEMO / paper-trading portfolio. You start with ₹10,00,000 (about $100K) of virtual cash — not real money. Buy, sell and run SIPs freely to practise: nothing here can be deposited or withdrawn.',
+    placement: 'bottom',
+    navDelay: 400,
+  },
+  {
     route: '/',
     selector: '[data-tour="bottom-nav"]',
     title: 'Explore the app',
