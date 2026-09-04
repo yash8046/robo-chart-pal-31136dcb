@@ -186,6 +186,20 @@ export async function processAppleTransaction(tx: AppleTransactionResult): Promi
   verified: AppleVerificationResult;
   finished: boolean;
 }> {
+  // Ask to Buy / SCA purchases arrive without a transaction id; StoreKit
+  // delivers the real transaction later through the unfinished-transaction
+  // sweep, so there is nothing to verify or finish yet.
+  if (!tx.transactionId) {
+    return {
+      verified: {
+        success: false,
+        status: 'pending',
+        error: 'Your purchase is awaiting approval. Credits are added automatically once Apple confirms it.',
+        retryable: true,
+      },
+      finished: false,
+    };
+  }
   queueAppleTransaction(tx);
   const verified = await verifyAppleTransaction(tx.transactionId);
 
