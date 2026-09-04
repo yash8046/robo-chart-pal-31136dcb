@@ -9,6 +9,7 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { useRewardState, DAILY_REWARD_AMOUNTS } from '@/hooks/useRewardState';
 
 import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
+import { isTourActive, subscribeTourActive } from '@/lib/tourState';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import AnimatedNumber from '@/components/AnimatedNumber';
