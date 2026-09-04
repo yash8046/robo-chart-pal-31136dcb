@@ -130,7 +130,7 @@ export function RewardStreakCards({
               isBonus && 'reward-card-bonus'
             )}
           >
-            {isCurrent && <span className="absolute inset-0 -z-10 animate-reward-shimmer" />}
+            
             {isBonus && (
               <span className="absolute right-1 top-1 rounded-full border px-1.5 py-0.5 text-[7px] font-black uppercase text-warning" style={{ background: 'hsl(var(--warning) / 0.14)', borderColor: 'hsl(var(--warning) / 0.32)' }}>
                 Bonus
