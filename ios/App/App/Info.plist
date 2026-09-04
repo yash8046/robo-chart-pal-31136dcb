@@ -58,6 +58,12 @@
 	<!-- ── Deep links / OAuth callback ─────────────────────────────── -->
 	<!-- Mirrors the Android intent-filter for com.algo.insight://auth/callback
 	     used by the native Google sign-in flow. -->
+	<!-- GOOGLE SIGN-IN (REQUIRED): add a SECOND dict here whose
+	     CFBundleURLSchemes contains the REVERSED_CLIENT_ID value copied
+	     verbatim from GoogleService-Info.plist, e.g.
+	       <string>com.googleusercontent.apps.824601819203-xxxxxxxx</string>
+	     Without it the native Google sheet cannot return into the app and the
+	     code falls back to the browser flow. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -95,6 +101,12 @@
 	<array>
 		<string>remote-notification</string>
 	</array>
+
+	<!-- ── App Tracking Transparency ──────────────────────────────── -->
+	<!-- Declared so AdMob can request the ATT prompt on iOS 14+. Without this
+	     key iOS terminates the app if the prompt is ever requested. -->
+	<key>NSUserTrackingUsageDescription</key>
+	<string>This identifier will be used to show you more relevant ads.</string>
 
 	<!-- ── Google Mobile Ads (AdMob) ──────────────────────────────── -->
 	<key>GADApplicationIdentifier</key>
