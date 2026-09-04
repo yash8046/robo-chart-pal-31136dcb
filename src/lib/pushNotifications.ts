@@ -164,6 +164,12 @@ export async function refreshPushTokenForUser(userId: string): Promise<void> {
       // Re-register triggers a fresh 'registration' event; the listener
       // installed by initPushNotifications will upsert the new token.
       await PushNotifications.register();
+      if (Capacitor.getPlatform() === 'ios') {
+        // The 'registration' listener only yields an APNs token on iOS, so
+        // fetch and persist the FCM token explicitly.
+        const fcm = await getIosFcmToken();
+        if (fcm) await saveToken(userId, fcm, 'ios');
+      }
       return;
     }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
