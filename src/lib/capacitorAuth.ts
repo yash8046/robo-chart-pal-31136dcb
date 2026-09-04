@@ -36,10 +36,44 @@ const logGoogleAuthDebug = (label: string, payload: unknown) => {
 };
 
 /**
- * iOS Google Sign-In — system browser OAuth back into the app via the
- * `com.algo.insight://auth/callback` deep link (handled below).
+ * iOS Google Sign-In.
+ *
+ * PRIMARY PATH (mirrors Android): fully native. `@capacitor-firebase/authentication`
+ * drives the GoogleSignIn iOS SDK, so the account chooser is an in-app sheet
+ * and the flow NEVER leaves the app. It returns Google's ID token, which is
+ * exchanged with the backend exactly like the Android plugin's token —
+ * identical `supabase.auth.signInWithIdToken({ provider: 'google' })` call.
+ *
+ * FALLBACK: system-browser OAuth returning through the
+ * `com.algo.insight://auth/callback` deep link (handled below). Only used when
+ * the native SDK is unavailable/misconfigured (e.g. GoogleService-Info.plist
+ * missing), so sign-in still works instead of hard-failing.
  */
 export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
+  try {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    const result = await FirebaseAuthentication.signInWithGoogle({
+      scopes: ['profile', 'email'],
+    });
+    const idToken = result?.credential?.idToken;
+    if (!idToken) throw new Error('NO_ID_TOKEN');
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: idToken,
+    });
+    if (error) throw error;
+    console.log('[CapacitorAuth] iOS native Google sign-in complete');
+    return {};
+  } catch (e: any) {
+    const msg = e?.message || String(e);
+    if (/cancel/i.test(msg) || e?.code === '12501') return { error: new Error('Sign-in cancelled') };
+    console.warn('[CapacitorAuth] iOS native Google sign-in failed, falling back to browser flow:', msg);
+    return iosGoogleBrowserSignIn();
+  }
+}
+
+/** Deep-link browser OAuth fallback — returns into the app, never the website. */
+async function iosGoogleBrowserSignIn(): Promise<{ error?: Error }> {
   try {
     const { Browser } = await import('@capacitor/browser');
     const { data, error } = await supabase.auth.signInWithOAuth({
@@ -71,8 +105,8 @@ export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
  * NO web OAuth redirect ever happens on native — everything stays native.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
-  // iOS has no native GoogleAuth plugin (Android-only). Use the system browser
-  // OAuth flow and let the existing deep-link listener finish the session.
+  // iOS has no GoogleAuth Java plugin — it uses the native GoogleSignIn iOS SDK
+  // through @capacitor-firebase/authentication (same in-app UX as Android).
   if (Capacitor.getPlatform() === 'ios') return iosGoogleSignIn();
   try {
     console.log('[CapacitorAuth] Trying GoogleAuth native plugin...');

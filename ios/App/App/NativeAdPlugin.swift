@@ -1,0 +1,334 @@
+import Foundation
+import UIKit
+import Capacitor
+import GoogleMobileAds
+
+/**
+ * iOS AdMob Native Ad overlay — behavioural mirror of Android's
+ * `NativeAdPlugin` / `NativeAdManager`.
+ *
+ * The JS side (`src/lib/nativeAdService.ts`) renders an invisible placeholder
+ * in the WebView and reports its CSS rect; this plugin attaches a real
+ * `NativeAdView` on top of the WebView at that rect (points == CSS px on iOS,
+ * so no density conversion is needed, unlike Android).
+ *
+ * Same JS API as Android:
+ *   preloadNative / loadNative / showNative / updateRect / setHidden /
+ *   destroyNative / whenAdsReady / getDiagnostics
+ *
+ * Every failure path is logged and reported — nothing fails silently.
+ */
+@objc(NativeAdPlugin)
+public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
+
+    public let identifier = "NativeAdPlugin"
+    public let jsName = "NativeAd"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "preloadNative", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "loadNative", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showNative", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "updateRect", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setHidden", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "destroyNative", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "whenAdsReady", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getDiagnostics", returnType: CAPPluginReturnPromise)
+    ]
+
+    private final class Slot {
+        let token: String
+        let nativeAd: NativeAd
+        var view: AlgoNativeAdView?
+        init(token: String, nativeAd: NativeAd) { self.token = token; self.nativeAd = nativeAd }
+    }
+
+    private var slots: [String: Slot] = [:]
+    private var loaders: [String: AdLoader] = [:]
+    private var loaderDelegates: [String: LoaderDelegate] = [:]
+    private var preloaded: [String: NativeAd] = [:]   // placement -> ad
+    private var positionUpdates = 0
+    private var requestCount = 0
+    private var loadedCount = 0
+    private var failedCount = 0
+
+    override public func load() {
+        AdsBootstrap.shared.start()
+    }
+
+    // MARK: - JS API
+
+    @objc func whenAdsReady(_ call: CAPPluginCall) {
+        AdsBootstrap.shared.whenReady { ready, ms in
+            call.resolve(["ready": ready, "initMs": ms])
+        }
+    }
+
+    @objc func getDiagnostics(_ call: CAPPluginCall) {
+        call.resolve([
+            "sdkReady": AdsBootstrap.shared.isReady,
+            "initMs": AdsBootstrap.shared.initialisationMs,
+            "nativeAdPositionUpdateCount": positionUpdates,
+            "liveAds": slots.count,
+            "preloadedAds": preloaded.count,
+            "requested": requestCount,
+            "loaded": loadedCount,
+            "failed": failedCount
+        ])
+    }
+
+    @objc func preloadNative(_ call: CAPPluginCall) {
+        let placement = call.getString("placement") ?? "default"
+        let unit = resolveUnit(call)
+        if preloaded[placement] != nil { call.resolve(); return }
+        requestAd(unit: unit, placement: placement) { [weak self] ad, _ in
+            if let ad = ad { self?.preloaded[placement] = ad }
+            call.resolve()
+        }
+    }
+
+    @objc func loadNative(_ call: CAPPluginCall) {
+        let placement = call.getString("placement") ?? "default"
+        let unit = resolveUnit(call)
+
+        if let ad = preloaded.removeValue(forKey: placement) {
+            let token = self.register(ad)
+            call.resolve(["loaded": true, "token": token])
+            return
+        }
+
+        requestAd(unit: unit, placement: placement) { [weak self] ad, error in
+            guard let self = self else { call.resolve(["loaded": false, "reason": "plugin released"]); return }
+            guard let ad = ad else {
+                call.resolve(["loaded": false, "reason": error ?? "no fill"])
+                return
+            }
+            call.resolve(["loaded": true, "token": self.register(ad)])
+        }
+    }
+
+    @objc func showNative(_ call: CAPPluginCall) {
+        guard let token = call.getString("token"), let slot = slots[token] else {
+            call.resolve(["shown": false]); return
+        }
+        let frame = rect(from: call)
+        let theme = call.getString("theme") ?? "dark"
+        DispatchQueue.main.async {
+            guard let container = self.webView?.superview else {
+                NSLog("[iOS Native Ad] cannot attach — no WebView container")
+                call.resolve(["shown": false]); return
+            }
+            let adView = AlgoNativeAdView(nativeAd: slot.nativeAd, dark: theme == "dark")
+            adView.frame = frame
+            container.addSubview(adView)
+            slot.view = adView
+            NSLog("[iOS Native Ad] view attached at %@", NSCoder.string(for: frame))
+            NSLog("[iOS Native Ad] displayed")
+            self.notifyListeners("nativeAdShown", data: ["placement": call.getString("placement") ?? ""])
+            call.resolve(["shown": true])
+        }
+    }
+
+    @objc func updateRect(_ call: CAPPluginCall) {
+        guard let token = call.getString("token"), let slot = slots[token] else { call.resolve(); return }
+        let frame = rect(from: call)
+        positionUpdates += 1
+        DispatchQueue.main.async {
+            slot.view?.frame = frame
+            call.resolve()
+        }
+    }
+
+    @objc func setHidden(_ call: CAPPluginCall) {
+        let hidden = call.getBool("hidden") ?? false
+        let token = call.getString("token")
+        DispatchQueue.main.async {
+            if let token = token {
+                self.slots[token]?.view?.isHidden = hidden
+            } else {
+                self.slots.values.forEach { $0.view?.isHidden = hidden }
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func destroyNative(_ call: CAPPluginCall) {
+        guard let token = call.getString("token") else { call.resolve(); return }
+        let slot = slots.removeValue(forKey: token)
+        DispatchQueue.main.async {
+            slot?.view?.removeFromSuperview()
+            call.resolve()
+        }
+    }
+
+    // MARK: - Internals
+
+    /// Production unit comes from JS; `testAdUnitId` wins only when JS asked
+    /// for test mode, so the production unit stays configurable in one place.
+    private func resolveUnit(_ call: CAPPluginCall) -> String {
+        if let test = call.getString("testAdUnitId"), !test.isEmpty { return test }
+        return call.getString("adUnitId") ?? "ca-app-pub-3940256099942544/3986624511"
+    }
+
+    private func register(_ ad: NativeAd) -> String {
+        let token = UUID().uuidString
+        slots[token] = Slot(token: token, nativeAd: ad)
+        return token
+    }
+
+    private func rect(from call: CAPPluginCall) -> CGRect {
+        let x = call.getDouble("x") ?? 0
+        let y = call.getDouble("y") ?? 0
+        let w = call.getDouble("width") ?? 0
+        let h = call.getDouble("height") ?? 0
+        let clipTop = call.getDouble("clipTop") ?? 0
+        let clipBottom = call.getDouble("clipBottom") ?? 0
+        return CGRect(x: x, y: y + clipTop, width: w, height: max(0, h - clipTop - clipBottom))
+    }
+
+    private func requestAd(unit: String, placement: String, completion: @escaping (NativeAd?, String?) -> Void) {
+        requestCount += 1
+        NSLog("[iOS Native Ad] request started (placement %@, unit %@)", placement, unit)
+        notifyListeners("nativeAdRequested", data: ["placement": placement])
+
+        AdsBootstrap.shared.whenReady { [weak self] _, _ in
+            guard let self = self else { completion(nil, "released"); return }
+            guard let root = self.bridge?.viewController else {
+                completion(nil, "no root view controller"); return
+            }
+            let key = UUID().uuidString
+            let delegate = LoaderDelegate(
+                onLoaded: { [weak self] ad in
+                    self?.loadedCount += 1
+                    NSLog("[iOS Native Ad] request succeeded (placement %@)", placement)
+                    self?.notifyListeners("nativeAdLoaded", data: ["placement": placement])
+                    self?.loaders.removeValue(forKey: key)
+                    self?.loaderDelegates.removeValue(forKey: key)
+                    completion(ad, nil)
+                },
+                onFailed: { [weak self] message in
+                    self?.failedCount += 1
+                    NSLog("[iOS Native Ad] request failed: %@", message)
+                    self?.notifyListeners("nativeAdFailed", data: ["placement": placement, "reason": message])
+                    self?.loaders.removeValue(forKey: key)
+                    self?.loaderDelegates.removeValue(forKey: key)
+                    completion(nil, message)
+                }
+            )
+            let loader = AdLoader(adUnitID: unit, rootViewController: root, adTypes: [.native], options: nil)
+            loader.delegate = delegate
+            self.loaders[key] = loader
+            self.loaderDelegates[key] = delegate
+            loader.load(Request())
+        }
+    }
+
+    private final class LoaderDelegate: NSObject, NativeAdLoaderDelegate {
+        private let onLoaded: (NativeAd) -> Void
+        private let onFailed: (String) -> Void
+        init(onLoaded: @escaping (NativeAd) -> Void, onFailed: @escaping (String) -> Void) {
+            self.onLoaded = onLoaded; self.onFailed = onFailed
+        }
+        func adLoader(_ adLoader: AdLoader, didReceive nativeAd: NativeAd) { onLoaded(nativeAd) }
+        func adLoader(_ adLoader: AdLoader, didFailToReceiveAdWithError error: Error) {
+            onFailed(error.localizedDescription)
+        }
+    }
+}
+
+/// Programmatic native-ad layout mirroring `res/layout/native_ad_view.xml`
+/// (icon + headline + body + media + CTA) on a transparent surface so the
+/// WebView theme shows through, with theme-aware text colours.
+final class AlgoNativeAdView: UIView {
+
+    private let adView = NativeAdView()
+
+    init(nativeAd: NativeAd, dark: Bool) {
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        adView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(adView)
+        NSLayoutConstraint.activate([
+            adView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            adView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            adView.topAnchor.constraint(equalTo: topAnchor),
+            adView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+
+        let primary: UIColor = dark ? .white : UIColor(white: 0.07, alpha: 1)
+        let secondary: UIColor = dark ? UIColor(white: 1, alpha: 0.7) : UIColor(white: 0.35, alpha: 1)
+
+        let icon = UIImageView()
+        icon.contentMode = .scaleAspectFit
+        icon.layer.cornerRadius = 8
+        icon.clipsToBounds = true
+        icon.image = nativeAd.icon?.image
+
+        let headline = UILabel()
+        headline.font = .systemFont(ofSize: 15, weight: .semibold)
+        headline.textColor = primary
+        headline.numberOfLines = 2
+        headline.text = nativeAd.headline
+
+        let body = UILabel()
+        body.font = .systemFont(ofSize: 12)
+        body.textColor = secondary
+        body.numberOfLines = 2
+        body.text = nativeAd.body
+
+        let adBadge = UILabel()
+        adBadge.text = " Ad "
+        adBadge.font = .systemFont(ofSize: 10, weight: .bold)
+        adBadge.textColor = .black
+        adBadge.backgroundColor = UIColor(red: 1, green: 0.8, blue: 0.2, alpha: 1)
+        adBadge.layer.cornerRadius = 3
+        adBadge.clipsToBounds = true
+
+        let media = MediaView()
+        media.contentMode = .scaleAspectFill
+        media.clipsToBounds = true
+        media.layer.cornerRadius = 10
+
+        let cta = UIButton(type: .system)
+        cta.setTitle(nativeAd.callToAction, for: .normal)
+        cta.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        cta.setTitleColor(.white, for: .normal)
+        cta.backgroundColor = UIColor(red: 0.06, green: 0.6, blue: 0.98, alpha: 1)
+        cta.layer.cornerRadius = 10
+        cta.isUserInteractionEnabled = false // the NativeAdView handles taps
+
+        let topRow = UIStackView(arrangedSubviews: [icon, headline, adBadge])
+        topRow.axis = .horizontal
+        topRow.spacing = 8
+        topRow.alignment = .center
+        icon.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        adBadge.setContentHuggingPriority(.required, for: .horizontal)
+
+        let stack = UIStackView(arrangedSubviews: [topRow, media, body, cta])
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        adView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: adView.leadingAnchor, constant: 12),
+            stack.trailingAnchor.constraint(equalTo: adView.trailingAnchor, constant: -12),
+            stack.topAnchor.constraint(equalTo: adView.topAnchor, constant: 10),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: adView.bottomAnchor, constant: -10),
+            cta.heightAnchor.constraint(equalToConstant: 40)
+        ])
+
+        // Asset wiring — required by AdMob policy for impression/click tracking.
+        adView.iconView = icon
+        adView.headlineView = headline
+        adView.bodyView = body
+        adView.mediaView = media
+        adView.callToActionView = cta
+        adView.nativeAd = nativeAd
+
+        icon.isHidden = nativeAd.icon == nil
+        body.isHidden = (nativeAd.body ?? "").isEmpty
+        cta.isHidden = (nativeAd.callToAction ?? "").isEmpty
+        media.isHidden = nativeAd.mediaContent.aspectRatio <= 0
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+}

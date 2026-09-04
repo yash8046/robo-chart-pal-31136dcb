@@ -6,7 +6,7 @@ import { initAdMob, suppressAdsFor, recordAppBackgrounded } from "./lib/adServic
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { initAdConfigRemote } from "./services/adConfigRemote";
 import { installFetchInterceptor } from "./lib/fetchInterceptor";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 
 // Zero-trust update enforcement: install BEFORE any fetch is fired so every
@@ -62,6 +62,21 @@ function installNativeSplashFailsafe() {
 }
 
 installNativeSplashFailsafe();
+
+/**
+ * iOS cold-start handshake. Tells the native StartupWatchdog that the WebView
+ * actually painted, which cancels its one-shot recovery reload (see
+ * ios/App/App/StartupWatchdogPlugin.swift). No-op on web/Android.
+ */
+if (Capacitor.getPlatform() === 'ios') {
+  const StartupTrace = registerPlugin<{
+    mark(opts: { event: string }): Promise<void>;
+    contentReady(): Promise<void>;
+  }>('StartupTrace');
+  const signalReady = () => { StartupTrace.contentReady().catch(() => {}); };
+  // requestAnimationFrame fires after the first paint of the mounted tree.
+  requestAnimationFrame(() => requestAnimationFrame(signalReady));
+}
 
 // Configure native status bar on Android/iOS
 async function configureStatusBar() {

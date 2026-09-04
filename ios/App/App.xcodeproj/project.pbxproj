@@ -13,6 +13,11 @@
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		A10000012B0000010000AA01 /* AppleBillingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000002B0000010000AA01 /* AppleBillingPlugin.swift */; };
+		A10000202B0000010000AA02 /* AdsBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000102B0000010000AA02 /* AdsBootstrap.swift */; };
+		A10000212B0000010000AA03 /* AppOpenAdPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */; };
+		A10000222B0000010000AA04 /* NativeAdPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000122B0000010000AA04 /* NativeAdPlugin.swift */; };
+		A10000232B0000010000AA05 /* StartupWatchdogPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000132B0000010000AA05 /* StartupWatchdogPlugin.swift */; };
+		A10000502B0000010000AA01 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = A10000512B0000010000AA01 /* GoogleMobileAds */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
@@ -25,6 +30,10 @@
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		A10000002B0000010000AA01 /* AppleBillingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleBillingPlugin.swift; sourceTree = "<group>"; };
+		A10000102B0000010000AA02 /* AdsBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdsBootstrap.swift; sourceTree = "<group>"; };
+		A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppOpenAdPlugin.swift; sourceTree = "<group>"; };
+		A10000122B0000010000AA04 /* NativeAdPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAdPlugin.swift; sourceTree = "<group>"; };
+		A10000132B0000010000AA05 /* StartupWatchdogPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupWatchdogPlugin.swift; sourceTree = "<group>"; };
 		A10000022B0000010000AA01 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -41,6 +50,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				A10000502B0000010000AA01 /* GoogleMobileAds in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -70,6 +80,10 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				A10000002B0000010000AA01 /* AppleBillingPlugin.swift */,
+				A10000102B0000010000AA02 /* AdsBootstrap.swift */,
+				A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */,
+				A10000122B0000010000AA04 /* NativeAdPlugin.swift */,
+				A10000132B0000010000AA05 /* StartupWatchdogPlugin.swift */,
 				A10000022B0000010000AA01 /* App.entitlements */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -100,6 +114,7 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				A10000512B0000010000AA01 /* GoogleMobileAds */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -132,6 +147,7 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				A10000522B0000010000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -166,6 +182,10 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				A10000012B0000010000AA01 /* AppleBillingPlugin.swift in Sources */,
+				A10000202B0000010000AA02 /* AdsBootstrap.swift in Sources */,
+				A10000212B0000010000AA03 /* AppOpenAdPlugin.swift in Sources */,
+				A10000222B0000010000AA04 /* NativeAdPlugin.swift in Sources */,
+				A10000232B0000010000AA05 /* StartupWatchdogPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -381,6 +401,25 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;
 			productName = "CapApp-SPM";
+		};
+/* End XCSwiftPackageProductDependency section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A10000522B0000010000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 12.14.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000512B0000010000AA01 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000522B0000010000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

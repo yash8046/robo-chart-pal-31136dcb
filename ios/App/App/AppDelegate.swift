@@ -13,7 +13,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // absent). Same Firebase project as Android: algo-insight-1049f.
         // Resolved dynamically so the App target needs no direct SPM
         // dependency on FirebaseCore (it ships transitively with the plugins).
+        StartupTraceLog.mark("AppDelegate initialized")
         configureFirebaseIfAvailable()
+        StartupTraceLog.mark("Firebase initialized")
+
+        // Google Mobile Ads is started OFF the launch critical path. It is
+        // fire-and-forget: nothing in the app waits on it, so a slow/failing
+        // ads SDK can never delay or blank the WebView.
+        DispatchQueue.main.async { AdsBootstrap.shared.start() }
 
         return true
     }
@@ -46,7 +53,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
-        // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
+        // Restart any tasks that were paused (or not yet started) while the application was inactive.
+        StartupTraceLog.mark("App became active")
     }
 
     func applicationWillTerminate(_ application: UIApplication) {

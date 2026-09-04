@@ -68,9 +68,17 @@ export function resolveTheme(): 'light' | 'dark' {
   }
 }
 
+/**
+ * Native ad overlays now exist on BOTH platforms:
+ *  - Android: NativeAdPlugin.java + NativeAdManager.java
+ *  - iOS:     ios/App/App/NativeAdPlugin.swift (same JS API)
+ */
 const isNative = (): boolean => {
-  try { return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'; }
-  catch { return false; }
+  try {
+    if (!Capacitor.isNativePlatform()) return false;
+    const p = Capacitor.getPlatform();
+    return p === 'android' || p === 'ios';
+  } catch { return false; }
 };
 
 // Analytics wire-up (one-time).
