@@ -215,7 +215,7 @@ export function DailyRewardPopup() {
 
 
   useEffect(() => {
-    if (!user || loading || onboardingLoading || needsOnboarding) return;
+    if (!user || loading || onboardingLoading || needsOnboarding || tourActive) return;
     const openRequestedReward = () => {
       try { sessionStorage.removeItem('daily_reward_open_requested'); } catch {}
       if (seenKey) localStorage.removeItem(seenKey);
@@ -237,10 +237,10 @@ export function DailyRewardPopup() {
       window.removeEventListener('algo:open-daily-reward', openRequestedReward);
       window.removeEventListener('hashchange', handleHashChange);
     };
-  }, [loading, seenKey, user, onboardingLoading, needsOnboarding]);
+  }, [loading, seenKey, user, onboardingLoading, needsOnboarding, tourActive]);
 
   useEffect(() => {
-    if (!user || loading || onboardingLoading || needsOnboarding) return;
+    if (!user || loading || onboardingLoading || needsOnboarding || tourActive) return;
     if (!canClaimDaily) return;
 
     // Always show the popup on every app launch when the user can still
@@ -258,7 +258,7 @@ export function DailyRewardPopup() {
       window.setTimeout(() => window.clearInterval(interval), 5 * 60_000);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [canClaimDaily, loading, user, onboardingLoading, needsOnboarding]);
+  }, [canClaimDaily, loading, user, onboardingLoading, needsOnboarding, tourActive]);
 
   // Block dismissing the popup while today's reward is still unclaimed.
   const canDismiss = !canClaimDaily || claimedDay === currentDayIndex;
