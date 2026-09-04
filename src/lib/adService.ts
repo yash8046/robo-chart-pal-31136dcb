@@ -462,9 +462,12 @@ async function initAdMobInternal(): Promise<void> {
     // plugin calls MobileAds.initialize() on the UI thread; entering it while
     // our background init still holds the SDK lock blocks the main thread
     // (__futex_wait_ex → ANR).
-    const { waitForAdsSdkReady } = await import('@/lib/nativeAdService');
-    await waitForAdsSdkReady();
-    await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
+    if (isAndroidNative()) {
+      const { waitForAdsSdkReady } = await import('@/lib/nativeAdService');
+      await waitForAdsSdkReady();
+    }
+    // iOS runs on Google's sample app ID, so force test mode there.
+    await AdMob.initialize({ initializeForTesting: USE_TEST_ADS || isIosNative() });
     isInitialized = true;
     registerListeners();
     preloadAds();
