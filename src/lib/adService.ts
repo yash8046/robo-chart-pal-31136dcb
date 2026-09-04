@@ -271,11 +271,29 @@ const TEST_AD_UNITS = {
   native: 'ca-app-pub-3940256099942544/2247696110',
 };
 
+// iOS-specific Google sample units. The iOS build still runs on Google's test
+// AdMob app ID (no production iOS app/units issued yet), so it must request
+// iOS test units — Android unit IDs simply never fill on iOS.
+const IOS_TEST_AD_UNITS = {
+  interstitial: 'ca-app-pub-3940256099942544/4411468910',
+  rewarded: 'ca-app-pub-3940256099942544/1712485313',
+  native: 'ca-app-pub-3940256099942544/3986624511',
+};
 
-const AD_UNITS = USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS;
+const isIosNative = (): boolean => {
+  try { return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'; }
+  catch { return false; }
+};
 
+const AD_UNITS = isIosNative()
+  ? IOS_TEST_AD_UNITS
+  : (USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS);
+
+// Interstitial / rewarded run through the cross-platform AdMob plugin, so they
+// work on iOS too. (The App Open + custom native-ad plugins stay Android-only
+// and keep their own `isAndroidNative()` guards.)
 function isNative(): boolean {
-  return isAndroidNative();
+  return isAndroidNative() || isIosNative();
 }
 
 function shouldSuppressAds(): boolean {
