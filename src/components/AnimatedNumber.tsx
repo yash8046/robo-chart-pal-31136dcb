@@ -16,9 +16,14 @@ interface AnimatedNumberProps {
   cacheKey?: string;
 }
 
-function isUsable(n: number): boolean {
-  return Number.isFinite(n) && n > 0;
+// A value is "usable" if it is a real number. The extra `> 0` requirement only
+// applies to cached price displays (cacheKey set), where 0 means "quote not
+// loaded yet". Plain values (e.g. change %, which can be negative or zero) must
+// always update, otherwise the UI freezes on the first positive number it saw.
+function isUsable(n: number, requirePositive: boolean): boolean {
+  return Number.isFinite(n) && (!requirePositive || n > 0);
 }
+
 
 export default function AnimatedNumber({
   value,
