@@ -214,17 +214,19 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: - Helpers
 
+    /// Keys MUST match `AppleTransactionResult` in src/lib/appleBillingService.ts
+    /// (epoch milliseconds, `expirationDate` — not ISO strings / `expiryDate`).
     private func serialize(_ t: Transaction) -> [String: Any] {
         var dict: [String: Any] = [
             "transactionId": String(t.id),
             "originalTransactionId": String(t.originalID),
             "productId": t.productID,
             "quantity": t.purchasedQuantity,
-            "purchaseDate": ISO8601DateFormatter().string(from: t.purchaseDate),
+            "purchaseDate": Int64(t.purchaseDate.timeIntervalSince1970 * 1000),
             "pending": false
         ]
         if let expires = t.expirationDate {
-            dict["expiryDate"] = ISO8601DateFormatter().string(from: expires)
+            dict["expirationDate"] = Int64(expires.timeIntervalSince1970 * 1000)
         }
         if let token = t.appAccountToken {
             dict["appAccountToken"] = token.uuidString
