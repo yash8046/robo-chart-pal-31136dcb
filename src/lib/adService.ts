@@ -34,7 +34,7 @@ import { getAdConfig, useAdSystem } from '@/config/adSystem';
 import type { AdPlacement } from '@/config/adSystem';
 
 interface AppOpenAdPlugin {
-  preloadAd(): Promise<{ loaded: boolean }>;
+  preloadAd(opts?: { adUnitId?: string }): Promise<{ loaded: boolean }>;
   showAdIfAvailable(): Promise<{ shown: boolean }>;
   setAdFree(opts: { adFree: boolean }): Promise<{ adFree: boolean }>;
   setSuppressed(opts: { suppressed: boolean }): Promise<{ suppressed: boolean }>;
@@ -61,14 +61,14 @@ function shouldSuppressNativeAppOpenForRoute(): boolean {
  * (interstitial/rewarded) is on screen, so it never overlaps it.
  */
 export async function setNativeAppOpenSuppressed(suppressed: boolean): Promise<void> {
-  if (!isAndroidNative()) return;
+  if (!isNative()) return;
   try { await AppOpenAd.setSuppressed({ suppressed }); } catch {}
 }
 
 // A resume App Open ad must never slam over an open modal/bottom sheet
 // (payment confirmation, sell sheet, AlgoBot panel…). The same signal that
 // hides native ad overlays drives native App Open suppression.
-if (isAndroidNative()) {
+if (isAndroidNative() || isIosNative()) {
   import('@/lib/nativeAdOverlayVisibility')
     .then(({ subscribeAdOverlayHidden }) =>
       subscribeAdOverlayHidden((hidden) => { void setNativeAppOpenSuppressed(hidden); }),
@@ -79,7 +79,7 @@ if (isAndroidNative()) {
 
 /** Sync ad-free flag down to the native App Open Ad manager (persists in SharedPreferences). */
 export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
-  if (!isAndroidNative()) return;
+  if (!isNative()) return;
   try { await AppOpenAd.setAdFree({ adFree }); } catch {}
 }
 
@@ -117,7 +117,7 @@ export async function syncNativeAppOpenSuppression(): Promise<void> {
  * When neither placement uses App Open, auto-show stays OFF.
  */
 export async function syncNativeAppOpenAutoShow(): Promise<void> {
-  if (!isAndroidNative()) return;
+  if (!isNative()) return;
   let startup = false;
   let resume = false;
   try {
@@ -287,13 +287,21 @@ const IOS_TEST_AD_UNITS = {
   appOpen: 'ca-app-pub-3940256099942544/5575463023',
 };
 
+/**
+ * iOS debug switch. While the iOS AdMob account/units are being validated the
+ * app uses Google's official iOS TEST units (safe: no policy risk, always
+ * fills). Flip to `false` for the production release — the production unit IDs
+ * below are already the real ones.
+ */
+const IOS_USE_TEST_ADS = true;
+
 const isIosNative = (): boolean => {
   try { return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'; }
   catch { return false; }
 };
 
 const AD_UNITS = isIosNative()
-  ? (USE_TEST_ADS ? IOS_TEST_AD_UNITS : IOS_PRODUCTION_AD_UNITS)
+  ? ((USE_TEST_ADS || IOS_USE_TEST_ADS) ? IOS_TEST_AD_UNITS : IOS_PRODUCTION_AD_UNITS)
   : (USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS);
 
 
@@ -470,12 +478,15 @@ async function initAdMobInternal(): Promise<void> {
     // plugin calls MobileAds.initialize() on the UI thread; entering it while
     // our background init still holds the SDK lock blocks the main thread
     // (__futex_wait_ex → ANR).
-    if (isAndroidNative()) {
+    // Both platforms expose whenAdsReady() (Android: AdsInitializer,
+    // iOS: AdsBootstrap). The helper is internally bounded, so it can never
+    // stall app startup.
+    {
       const { waitForAdsSdkReady } = await import('@/lib/nativeAdService');
       await waitForAdsSdkReady();
     }
     // iOS runs on Google's sample app ID, so force test mode there.
-    await AdMob.initialize({ initializeForTesting: USE_TEST_ADS || isIosNative() });
+    await AdMob.initialize({ initializeForTesting: USE_TEST_ADS || (isIosNative() && IOS_USE_TEST_ADS) });
     isInitialized = true;
     registerListeners();
     preloadAds();
@@ -509,7 +520,7 @@ async function loadInterstitialAd(): Promise<void> {
   try {
     const options: AdOptions = {
       adId: AD_UNITS.interstitial,
-      isTesting: USE_TEST_ADS || isIosNative(),
+      isTesting: USE_TEST_ADS || (isIosNative() && IOS_USE_TEST_ADS),
     };
     await AdMob.prepareInterstitial(options);
     interstitialLoaded = true;
@@ -525,7 +536,7 @@ async function loadRewardedAd(): Promise<void> {
   try {
     const options: RewardAdOptions = {
       adId: AD_UNITS.rewarded,
-      isTesting: USE_TEST_ADS || isIosNative(),
+      isTesting: USE_TEST_ADS || (isIosNative() && IOS_USE_TEST_ADS),
     };
     await AdMob.prepareRewardVideoAd(options);
     rewardedAdLoaded = true;
@@ -808,7 +819,9 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
 export async function preloadAppOpenAd(): Promise<void> {
   if (!isNative()) return;
   if (isEffectivelyAdFree()) return;
-  try { await AppOpenAd.preloadAd(); } catch {}
+  // Android reads its unit from native config; iOS takes it from JS so the
+  // test/production unit stays configurable in this one file.
+  try { await AppOpenAd.preloadAd(isIosNative() ? { adUnitId: (AD_UNITS as any).appOpen } : undefined); } catch {}
 }
 
 async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult> {
