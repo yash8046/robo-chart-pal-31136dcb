@@ -275,6 +275,41 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_analysis_unlocks: {
+        Row: {
+          asset_key: string
+          created_at: string
+          credits_charged: number
+          id: string
+          job_id: string
+          user_id: string
+        }
+        Insert: {
+          asset_key: string
+          created_at?: string
+          credits_charged?: number
+          id?: string
+          job_id: string
+          user_id: string
+        }
+        Update: {
+          asset_key?: string
+          created_at?: string
+          credits_charged?: number
+          id?: string
+          job_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_analysis_unlocks_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "ai_analysis_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_daily_quotas: {
         Row: {
           day: string
@@ -4210,6 +4245,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      ai_analysis_entitle: {
+        Args: {
+          _cost?: number
+          _job: Database["public"]["Tables"]["ai_analysis_jobs"]["Row"]
+          _uid: string
+        }
+        Returns: boolean
       }
       ai_analysis_fail_job: {
         Args: { _error: string; _job_id: string }
