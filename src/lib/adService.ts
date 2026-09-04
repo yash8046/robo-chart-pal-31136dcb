@@ -68,7 +68,7 @@ export async function setNativeAppOpenSuppressed(suppressed: boolean): Promise<v
 // A resume App Open ad must never slam over an open modal/bottom sheet
 // (payment confirmation, sell sheet, AlgoBot panel…). The same signal that
 // hides native ad overlays drives native App Open suppression.
-if (isAndroidNative() || isIosNative()) {
+if (Capacitor.isNativePlatform()) {
   import('@/lib/nativeAdOverlayVisibility')
     .then(({ subscribeAdOverlayHidden }) =>
       subscribeAdOverlayHidden((hidden) => { void setNativeAppOpenSuppressed(hidden); }),
