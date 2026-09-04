@@ -135,11 +135,36 @@ serve(async (req) => {
 
     if (cached) {
       console.log(`Cache hit for ${cacheKey}`);
+      // A cached analysis is still a paid product: charge the same credits as a
+      // fresh generation. We only save the upstream AI call, never the revenue.
+      const preCached = await precheckBalance(userId, COST);
+      if (!preCached.ok) {
+        logAiUsage({ user_id: userId, function_name: FN, mode: assetType, status: "credits_exhausted",
+          latency_ms: Date.now() - startedAt, request_id: requestId,
+          metadata: { pair, timeframe, cache_hit: true, tier: tierCfg.tier }, ...fpToLog(fp) });
+        return jsonResponse({ error: "INSUFFICIENT_CREDITS", credits: preCached.total }, 402);
+      }
+      const cachedConsume = await consumeAfterSuccess(
+        userId, COST, `ai:${FN}`,
+        aiIdempotencyKey(`${FN}:cache`, userId, requestId),
+        { pair, timeframe, cache_hit: true, request_id: requestId },
+      );
+      if (!cachedConsume.ok) {
+        return jsonResponse({ error: "INSUFFICIENT_CREDITS", credits: cachedConsume.total }, 402);
+      }
       logAiUsage({ user_id: userId, function_name: FN, mode: assetType, status: "success",
-        latency_ms: Date.now() - startedAt, request_id: requestId, credits_cost: 0,
+        latency_ms: Date.now() - startedAt, request_id: requestId, credits_cost: COST,
+        replayed: cachedConsume.replayed ?? false,
         metadata: { pair, timeframe, cache_hit: true, tier: tierCfg.tier }, ...fpToLog(fp) });
       // Ensure aiTier is present even when reading a payload written before tiering existed.
-      const payload = { aiTier: tierCfg.tier, aiTierLabel: tierCfg.label, ...(cached.result as Record<string, unknown>) };
+      const payload = {
+        aiTier: tierCfg.tier, aiTierLabel: tierCfg.label,
+        ...(cached.result as Record<string, unknown>),
+        cached: true,
+        credits_consumed: COST,
+        credits_remaining: cachedConsume.total,
+        request_id: requestId,
+      };
       return new Response(JSON.stringify(payload), {
         headers: { ...corsHeaders, "Content-Type": "application/json", "X-Ai-Tier": tierCfg.tier },
       });
