@@ -48,6 +48,8 @@ const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
   'SD_1D': { interval: '5m',  range: '2d' },
   'SD_1W': { interval: '30m', range: '5d' },
   'SD_1M': { interval: '1d',  range: '1mo' },
+  'SD_3M': { interval: '1d',  range: '3mo' },
+  'SD_6M': { interval: '1d',  range: '6mo' },
   'SD_1Y': { interval: '1wk', range: '1y' },
   'SD_5Y': { interval: '1wk', range: '5y' },
 };
@@ -93,6 +95,8 @@ const CACHE_TTL: Record<string, number> = {
   'SD_1D': 60_000,
   'SD_1W': 5 * 60_000,
   'SD_1M': 15 * 60_000,
+  'SD_3M': 15 * 60_000,
+  'SD_6M': 15 * 60_000,
   'SD_1Y': 30 * 60_000,
   'SD_5Y': 30 * 60_000,
 };
