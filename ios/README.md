@@ -65,7 +65,12 @@ These are Android-only and now no-op on iOS instead of calling a missing plugin:
    Capacitor bridge loads the `@capacitor-firebase/*` plugins, and logs a clear
    message instead of trapping if the file is absent.
 
-2. **Signing** — select your team in *Signing & Capabilities*; Xcode will pick
+2. **Google Sign-In URL scheme (REQUIRED for in-app Google login)** — open
+   `GoogleService-Info.plist`, copy the `REVERSED_CLIENT_ID` value, and add it as
+   a second `CFBundleURLTypes` entry in `App/Info.plist` (a comment marks the
+   exact spot). Without it the native Google sheet cannot return into the app
+   and sign-in falls back to the system browser.
+3. **Signing** — select your team in *Signing & Capabilities*; Xcode will pick
    up `App.entitlements` automatically.
 3. **Capabilities** — confirm *Push Notifications*, *Sign in with Apple* and
    *In-App Purchase* appear in the target (entitlements already declare the
@@ -119,3 +124,14 @@ npm run ios:reset
 ```
 
 then in Xcode: File > Packages > Reset Package Caches, then Resolve Package Versions.
+
+
+## iOS ads, login and cold start (added)
+
+- `AdsBootstrap.swift` initialises Google Mobile Ads once, off the launch path.
+- `AppOpenAdPlugin.swift` / `NativeAdPlugin.swift` mirror the Android managers.
+- `StartupWatchdogPlugin.swift` logs `[Startup]` phases and reloads the WebView
+  once if JS never reports first paint (cold-start blank screen recovery).
+- Google login uses the native GoogleSignIn SDK via
+  `@capacitor-firebase/authentication`; the browser flow is only a fallback.
+- GoogleMobileAds is wired as a remote Swift package in `App.xcodeproj`.
