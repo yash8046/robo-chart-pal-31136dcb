@@ -582,6 +582,9 @@ export default function StockDetailPage() {
   }, [symbol, activeTab]);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const livePriceRef = useRef<number | null>(null);
+  // Reference price for the currently selected timeframe. Null => use the daily
+  // previous close (1D + intraday). Set => period start price (1W…5Y).
+  const periodRefRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
   const { marketRegion, setSelectedSymbol, setMarketRegion, watchlist, loadUserWatchlist, positions } = useTradingStore();
   useActiveCurrency(); // re-render fundamentals/grid when display currency (INR/USD) changes
