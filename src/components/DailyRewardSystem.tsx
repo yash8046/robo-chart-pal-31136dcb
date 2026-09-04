@@ -203,6 +203,13 @@ export function DailyRewardPopup() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [spark, setSpark] = useState(false);
 
+  // The guided tour paints its own spotlight overlay; opening the reward
+  // popup on top of it left both visible at once. Hold the popup back until
+  // the tour finishes, then the effects below re-run and open it.
+  const [tourActive, setTourActiveState] = useState<boolean>(() => isTourActive());
+  useEffect(() => subscribeTourActive(setTourActiveState), []);
+
+
   const today = reward.nextClaimDate; // stable IST date key
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
