@@ -274,7 +274,7 @@ const TEST_AD_UNITS = {
 // iOS production units (AdMob iOS app ca-app-pub-8367984144739081~5570241003).
 // Android unit IDs never fill on iOS, so iOS gets its own set.
 const IOS_PRODUCTION_AD_UNITS = {
-  interstitial: 'ca-app-pub-8367984144739081/3442771117',
+  interstitial: 'ca-app-pub-8367984144739081/7364387600',
   rewarded: 'ca-app-pub-8367984144739081/7252706960',
   native: 'ca-app-pub-8367984144739081/6482550775',
   appOpen: 'ca-app-pub-8367984144739081/3856387434',
