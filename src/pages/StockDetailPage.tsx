@@ -95,8 +95,8 @@ const TF_MAP: Record<string, string> = {
   '1D':  'SD_1D',
   '1W':  'SD_1W',
   '1M':  'SD_1M',
-  '3M':  '3M',
-  '6M':  '6M',
+  '3M':  'SD_3M',
+  '6M':  'SD_6M',
   '1Y':  'SD_1Y',
   '5Y':  'SD_5Y',
 };
@@ -117,11 +117,16 @@ const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
   '1D':  '5m',
   '1W':  '1W',
   '1M':  '1D',
-  '3M':  '1W',
-  '6M':  '1W',
+  '3M':  '1D',
+  '6M':  '1D',
   '1Y':  '1W',
   '5Y':  '1W',
 };
+
+// Timeframes that represent a *period* (change measured from the start of the
+// period). Everything else (1D + intraday intervals) shows today's change vs
+// the previous close, which is what market data providers report.
+const PERIOD_TIMEFRAMES = new Set(['1W', '1M', '3M', '6M', '1Y', '5Y']);
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
@@ -577,6 +582,9 @@ export default function StockDetailPage() {
   }, [symbol, activeTab]);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const livePriceRef = useRef<number | null>(null);
+  // Reference price for the currently selected timeframe. Null => use the daily
+  // previous close (1D + intraday). Set => period start price (1W…5Y).
+  const periodRefRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
   const { marketRegion, setSelectedSymbol, setMarketRegion, watchlist, loadUserWatchlist, positions } = useTradingStore();
   useActiveCurrency(); // re-render fundamentals/grid when display currency (INR/USD) changes
@@ -617,12 +625,15 @@ export default function StockDetailPage() {
       const isIndian = isIndianSymbol(prev.yahooSymbol);
       const convRate = isMetal ? usdToInr / OUNCE_TO_GRAM : (isIndian ? 1 : usdToInr);
       const price = pageLiveQuote.price * convRate;
-      const prevClose = (pageLiveQuote.prevClose ? pageLiveQuote.prevClose * convRate : prev.previousClose);
-      const change = prevClose ? price - prevClose : prev.change;
-      const changePercent = prevClose ? ((price - prevClose) / prevClose) * 100 : prev.changePercent;
+      // On period timeframes (1W…5Y) the reference stays the period-start price,
+      // otherwise a live tick would silently reset the % back to today's change.
+      const ref = periodRefRef.current ??
+        (pageLiveQuote.prevClose ? pageLiveQuote.prevClose * convRate : prev.previousClose);
+      const change = ref ? price - ref : prev.change;
+      const changePercent = ref ? ((price - ref) / ref) * 100 : prev.changePercent;
       if (Math.abs((prev.price ?? 0) - price) < 1e-6) return prev;
       livePriceRef.current = price;
-      return { ...prev, price, previousClose: prevClose, change, changePercent };
+      return { ...prev, price, previousClose: ref, change, changePercent };
     });
   }, [pageLiveQuote?.price, pageLiveQuote?.prevClose, usdToInr]);
 
@@ -795,12 +806,16 @@ export default function StockDetailPage() {
       setChartCandles(candles);
 
       // Compute change relative to the timeframe:
-      // 1D → current price vs previous close (daily change)
-      // 1W/1M/1Y → current price vs first candle's open (period change)
+      // 1D + intraday intervals → current price vs previous close (daily change)
+      // 1W/1M/3M/6M/1Y/5Y → current price vs the close at the start of that period,
+      // which is how market data providers report period returns.
       let refPrice = prevCloseFinal;
-      if (tf !== '1D' && candles.length > 0) {
+      if (PERIOD_TIMEFRAMES.has(tf) && candles.length > 1) {
         // Candles are already converted to INR for US stocks
-        refPrice = candles[0].open;
+        refPrice = candles[0].close || candles[0].open;
+        periodRefRef.current = refPrice;
+      } else {
+        periodRefRef.current = null;
       }
       const change = price - refPrice;
       const changePct = refPrice > 0 ? (change / refPrice) * 100 : 0;

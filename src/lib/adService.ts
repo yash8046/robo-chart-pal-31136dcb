@@ -271,11 +271,29 @@ const TEST_AD_UNITS = {
   native: 'ca-app-pub-3940256099942544/2247696110',
 };
 
+// iOS-specific Google sample units. The iOS build still runs on Google's test
+// AdMob app ID (no production iOS app/units issued yet), so it must request
+// iOS test units — Android unit IDs simply never fill on iOS.
+const IOS_TEST_AD_UNITS = {
+  interstitial: 'ca-app-pub-3940256099942544/4411468910',
+  rewarded: 'ca-app-pub-3940256099942544/1712485313',
+  native: 'ca-app-pub-3940256099942544/3986624511',
+};
 
-const AD_UNITS = USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS;
+const isIosNative = (): boolean => {
+  try { return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'; }
+  catch { return false; }
+};
 
+const AD_UNITS = isIosNative()
+  ? IOS_TEST_AD_UNITS
+  : (USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS);
+
+// Interstitial / rewarded run through the cross-platform AdMob plugin, so they
+// work on iOS too. (The App Open + custom native-ad plugins stay Android-only
+// and keep their own `isAndroidNative()` guards.)
 function isNative(): boolean {
-  return isAndroidNative();
+  return isAndroidNative() || isIosNative();
 }
 
 function shouldSuppressAds(): boolean {
@@ -444,9 +462,12 @@ async function initAdMobInternal(): Promise<void> {
     // plugin calls MobileAds.initialize() on the UI thread; entering it while
     // our background init still holds the SDK lock blocks the main thread
     // (__futex_wait_ex → ANR).
-    const { waitForAdsSdkReady } = await import('@/lib/nativeAdService');
-    await waitForAdsSdkReady();
-    await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
+    if (isAndroidNative()) {
+      const { waitForAdsSdkReady } = await import('@/lib/nativeAdService');
+      await waitForAdsSdkReady();
+    }
+    // iOS runs on Google's sample app ID, so force test mode there.
+    await AdMob.initialize({ initializeForTesting: USE_TEST_ADS || isIosNative() });
     isInitialized = true;
     registerListeners();
     preloadAds();
@@ -480,7 +501,7 @@ async function loadInterstitialAd(): Promise<void> {
   try {
     const options: AdOptions = {
       adId: AD_UNITS.interstitial,
-      isTesting: USE_TEST_ADS,
+      isTesting: USE_TEST_ADS || isIosNative(),
     };
     await AdMob.prepareInterstitial(options);
     interstitialLoaded = true;
@@ -496,7 +517,7 @@ async function loadRewardedAd(): Promise<void> {
   try {
     const options: RewardAdOptions = {
       adId: AD_UNITS.rewarded,
-      isTesting: USE_TEST_ADS,
+      isTesting: USE_TEST_ADS || isIosNative(),
     };
     await AdMob.prepareRewardVideoAd(options);
     rewardedAdLoaded = true;
