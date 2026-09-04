@@ -295,7 +295,11 @@ export async function nativeAppleSignIn(): Promise<{ error?: Error }> {
       clientId: 'com.algo.insight',
       redirectURI: `${CUSTOM_SCHEME}://${CALLBACK_PATH}`,
       scopes: 'email name',
-      state: rawNonce,
+      // Opaque CSRF value only — never the nonce (that would leak the secret
+      // that binds the identity token to this request).
+      state: crypto.randomUUID(),
+      // Apple embeds THIS hash in the identity token; the backend receives the
+      // raw value below and re-hashes it to prove the binding.
       nonce: hashedNonce,
     });
 
@@ -307,7 +311,14 @@ export async function nativeAppleSignIn(): Promise<{ error?: Error }> {
       token: idToken,
       nonce: rawNonce,
     });
-    if (error) throw error;
+    if (error) {
+      if (/audience|unauthorized_client|client_id/i.test(error.message || '')) {
+        throw new Error(
+          'Apple sign-in is not fully configured yet: the app bundle id com.algo.insight must be listed as an authorized client id for Apple auth on the backend.',
+        );
+      }
+      throw error;
+    }
 
     const givenName = res.response.givenName?.trim() || '';
     const familyName = res.response.familyName?.trim() || '';
@@ -323,7 +334,14 @@ export async function nativeAppleSignIn(): Promise<{ error?: Error }> {
     return {};
   } catch (e: any) {
     const msg = e?.message || String(e);
-    if (/cancel/i.test(msg) || e?.code === '1001') return { error: new Error('Sign-in cancelled') };
+    // ASAuthorizationError: 1000 unknown (sheet dismissed), 1001 canceled.
+    const code = String(e?.code ?? '');
+    if (/cancel/i.test(msg) || code === '1000' || code === '1001') {
+      return { error: new Error('Sign-in cancelled') };
+    }
+    if (/not.?handled|1002|1003/i.test(msg + code)) {
+      return { error: new Error('Apple could not complete sign-in. Please check you are signed into iCloud and try again.') };
+    }
     console.warn('[CapacitorAuth] Apple sign-in error:', msg);
     return { error: new Error(msg || 'Apple Sign-In failed. Please try again.') };
   }

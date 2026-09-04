@@ -186,6 +186,20 @@ export async function processAppleTransaction(tx: AppleTransactionResult): Promi
   verified: AppleVerificationResult;
   finished: boolean;
 }> {
+  // Ask to Buy / SCA purchases arrive without a transaction id; StoreKit
+  // delivers the real transaction later through the unfinished-transaction
+  // sweep, so there is nothing to verify or finish yet.
+  if (!tx.transactionId) {
+    return {
+      verified: {
+        success: false,
+        status: 'pending',
+        error: 'Your purchase is awaiting approval. Credits are added automatically once Apple confirms it.',
+        retryable: true,
+      },
+      finished: false,
+    };
+  }
   queueAppleTransaction(tx);
   const verified = await verifyAppleTransaction(tx.transactionId);
 
@@ -224,11 +238,14 @@ export async function purchaseAppleSubscription(productId: string): Promise<Appl
   const appAccountToken = await requireUserId();
   try {
     const result = await AppleBilling.purchase({ productId, appAccountToken });
-    if (!result?.transactionId) return null;
+    if (!result) return null;
     if (result.pending) {
-      queueAppleTransaction(result);
+      // Ask to Buy / SCA: no transaction id yet — StoreKit re-delivers it later.
+      if (result.transactionId) queueAppleTransaction(result);
       log('purchase_pending', { productId });
+      return result;
     }
+    if (!result.transactionId) return null;
     return result;
   } catch (err: any) {
     if (/cancel/i.test(err?.message || '')) return null;
@@ -242,8 +259,12 @@ export async function purchaseAppleProduct(productId: string, quantity = 1): Pro
   const safeQuantity = Math.max(1, Math.min(10, Math.floor(Number(quantity) || 1)));
   try {
     const result = await AppleBilling.purchase({ productId, appAccountToken, quantity: safeQuantity });
-    if (!result?.transactionId) return null;
-    if (result.pending) queueAppleTransaction(result);
+    if (!result) return null;
+    if (result.pending) {
+      if (result.transactionId) queueAppleTransaction(result);
+      return result;
+    }
+    if (!result.transactionId) return null;
     return result;
   } catch (err: any) {
     if (/cancel/i.test(err?.message || '')) return null;
