@@ -803,12 +803,16 @@ export default function StockDetailPage() {
       setChartCandles(candles);
 
       // Compute change relative to the timeframe:
-      // 1D → current price vs previous close (daily change)
-      // 1W/1M/1Y → current price vs first candle's open (period change)
+      // 1D + intraday intervals → current price vs previous close (daily change)
+      // 1W/1M/3M/6M/1Y/5Y → current price vs the close at the start of that period,
+      // which is how market data providers report period returns.
       let refPrice = prevCloseFinal;
-      if (tf !== '1D' && candles.length > 0) {
+      if (PERIOD_TIMEFRAMES.has(tf) && candles.length > 1) {
         // Candles are already converted to INR for US stocks
-        refPrice = candles[0].open;
+        refPrice = candles[0].close || candles[0].open;
+        periodRefRef.current = refPrice;
+      } else {
+        periodRefRef.current = null;
       }
       const change = price - refPrice;
       const changePct = refPrice > 0 ? (change / refPrice) * 100 : 0;
