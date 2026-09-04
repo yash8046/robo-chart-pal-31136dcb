@@ -104,11 +104,18 @@ export default function ProfileSettingsSection({
       notification_timezone: row.notification_timezone || null,
     };
     const { error } = await supabase.from('profiles').update(payload).eq('id', user.id);
-    setSaving(false);
     if (error) {
+      setSaving(false);
       toast.error('Could not save changes');
       return;
     }
+    // Keep the auth profile in sync — the header, sidebar and greetings read the
+    // name from there, so writing only the table left the two out of sync.
+    try {
+      await supabase.auth.updateUser({ data: { full_name: payload.full_name || '' } });
+      await supabase.auth.refreshSession();
+    } catch { /* non-fatal */ }
+    setSaving(false);
     setSaved({ ...row, ...payload });
     setRow(r => ({ ...r, ...payload }));
     toast.success('Profile updated');
