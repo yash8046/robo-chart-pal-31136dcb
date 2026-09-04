@@ -200,7 +200,8 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
       let registrationFired = false;
       PushNotifications.addListener('registration', async (t) => {
         registrationFired = true;
-        await saveToken(userId, t.value, platform);
+        const value = await resolveNativeToken(t.value);
+        if (value) await saveToken(userId, value, platform);
       });
 
       PushNotifications.addListener('registrationError', (err) => {
