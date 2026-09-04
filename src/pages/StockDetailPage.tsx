@@ -117,11 +117,16 @@ const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
   '1D':  '5m',
   '1W':  '1W',
   '1M':  '1D',
-  '3M':  '1W',
-  '6M':  '1W',
+  '3M':  '1D',
+  '6M':  '1D',
   '1Y':  '1W',
   '5Y':  '1W',
 };
+
+// Timeframes that represent a *period* (change measured from the start of the
+// period). Everything else (1D + intraday intervals) shows today's change vs
+// the previous close, which is what market data providers report.
+const PERIOD_TIMEFRAMES = new Set(['1W', '1M', '3M', '6M', '1Y', '5Y']);
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
