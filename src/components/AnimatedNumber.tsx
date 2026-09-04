@@ -35,7 +35,7 @@ export default function AnimatedNumber({
   // Seed initial display: prefer the incoming value if usable, otherwise
   // fall back to the cached last-known value so we don't flash 0.
   const seed = (() => {
-    if (isUsable(value)) return value;
+    if (isUsable(value, !!cacheKey)) return value;
     if (cacheKey) {
       const cached = getLastPrice(cacheKey);
       if (cached != null) return cached;
@@ -51,7 +51,7 @@ export default function AnimatedNumber({
   useEffect(() => {
     // Ignore "empty" updates entirely — keep showing the previous/cached value
     // until a real quote arrives. Then tween from prev → new and persist.
-    if (!isUsable(value)) return;
+    if (!isUsable(value, !!cacheKey)) return;
 
     const prev = prevRef.current;
     if (prev === value) return;
