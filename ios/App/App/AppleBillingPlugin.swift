@@ -62,21 +62,46 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             do {
                 let products = try await Product.products(for: ids)
+                // Keys MUST match `AppleProductInfo` in src/lib/appleBillingService.ts.
                 let payload: [[String: Any]] = products.map { p in
-                    [
+                    var dict: [String: Any] = [
                         "productId": p.id,
+                        "type": p.subscription != nil ? "subs" : "inapp",
                         "title": p.displayName,
                         "description": p.description,
-                        "price": p.displayPrice,
-                        "priceAmountMicros": NSDecimalNumber(decimal: p.price * 1_000_000).int64Value,
+                        "displayPrice": p.displayPrice,
+                        "price": NSDecimalNumber(decimal: p.price).doubleValue,
                         "currencyCode": p.priceFormatStyle.currencyCode ?? ""
                     ]
+                    if let sub = p.subscription {
+                        dict["subscriptionPeriod"] = Self.isoPeriod(sub.subscriptionPeriod)
+                        if let intro = sub.introductoryOffer {
+                            dict["introductoryOffer"] = [
+                                "displayPrice": intro.displayPrice,
+                                "period": Self.isoPeriod(intro.period),
+                                "paymentMode": String(describing: intro.paymentMode)
+                            ]
+                        }
+                    }
+                    return dict
                 }
                 call.resolve(["products": self.jsonString(payload)])
             } catch {
                 call.reject("products_failed: \(error.localizedDescription)")
             }
         }
+    }
+
+    private static func isoPeriod(_ period: Product.SubscriptionPeriod) -> String {
+        let unit: String
+        switch period.unit {
+        case .day: unit = "D"
+        case .week: unit = "W"
+        case .month: unit = "M"
+        case .year: unit = "Y"
+        @unknown default: unit = "M"
+        }
+        return "P\(period.value)\(unit)"
     }
 
     // MARK: - Purchase
