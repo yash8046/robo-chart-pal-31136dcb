@@ -6,6 +6,7 @@ import {
   type NativeAdHandle,
   type NativeAdRect,
   resolveTheme,
+  getNativeAdUnits,
 } from '@/lib/nativeAdService';
 import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
@@ -14,8 +15,8 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 
 // Native Android chooses TEST when the installed app is debuggable and PROD in release APKs.
 // Vite builds Capacitor assets in production mode even for debug APKs, so do not rely on import.meta.env.DEV here.
-const PRODUCTION_NATIVE_AD_UNIT_ID = 'ca-app-pub-8367984144739081/6950227741';
-const TEST_NATIVE_AD_UNIT_ID = 'ca-app-pub-3940256099942544/2247696110';
+// Per-platform units (Android ids never fill on iOS).
+const { prod: PRODUCTION_NATIVE_AD_UNIT_ID, test: TEST_NATIVE_AD_UNIT_ID } = getNativeAdUnits();
 
 const AD_HEIGHT_DP = 280;
 
@@ -53,7 +54,11 @@ export default function NativeAdSlot({
 
   // Global gates — same logic as the interstitial/rewarded path.
   const gated = (() => {
-    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return true;
+    // Native ad overlays exist on BOTH platforms:
+    //   Android → NativeAdPlugin.java, iOS → NativeAdPlugin.swift (same JS API).
+    if (!Capacitor.isNativePlatform()) return true;
+    const platform = Capacitor.getPlatform();
+    if (platform !== 'android' && platform !== 'ios') return true;
     if (isAdFreeCached()) return true;
     try {
       if (getAdConfig().flags.adsEnabled === false) return true;

@@ -56,6 +56,30 @@ export interface NativeAdExclusionRect {
 const NativeAd = registerPlugin<NativeAdPlugin>('NativeAd');
 
 /**
+ * Native ad units are PER PLATFORM — an Android unit id never fills on iOS
+ * (and vice versa), which is why the iOS overlay silently rendered nothing.
+ * Single source of truth for every caller (slots + cold-start warmup).
+ */
+const NATIVE_AD_UNITS = {
+  android: {
+    prod: 'ca-app-pub-8367984144739081/6950227741',
+    test: 'ca-app-pub-3940256099942544/2247696110',
+  },
+  ios: {
+    prod: 'ca-app-pub-8367984144739081/6482550775',
+    test: 'ca-app-pub-3940256099942544/3986624511',
+  },
+} as const;
+
+export function getNativeAdUnits(): { prod: string; test: string } {
+  try {
+    return Capacitor.getPlatform() === 'ios' ? NATIVE_AD_UNITS.ios : NATIVE_AD_UNITS.android;
+  } catch {
+    return NATIVE_AD_UNITS.android;
+  }
+}
+
+/**
  * The native ad container is transparent, so its text must follow the IN-APP
  * theme (user-toggleable) rather than the OS night-mode resource qualifier —
  * otherwise light mode renders white text on a light surface (unreadable).

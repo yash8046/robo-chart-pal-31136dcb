@@ -148,9 +148,9 @@ if (Capacitor.isNativePlatform()) {
         // instead of showing a skeleton for a few seconds. Fire-and-forget:
         // it must never gate anything on screen.
         import("./lib/nativeAdService")
-          .then(async ({ preloadNativeAd }) => {
-            const unit = "ca-app-pub-8367984144739081/6950227741";
-            const test = "ca-app-pub-3940256099942544/2247696110";
+          .then(async ({ preloadNativeAd, getNativeAdUnits }) => {
+            // Per-platform units — the Android id never fills on iOS.
+            const { prod: unit, test } = getNativeAdUnits();
             // Two warm ads: the home feed slot and the first detail-page slot.
             // The native cache is placement-agnostic (same ad unit), so the
             // second one covers whichever screen the user opens first.
