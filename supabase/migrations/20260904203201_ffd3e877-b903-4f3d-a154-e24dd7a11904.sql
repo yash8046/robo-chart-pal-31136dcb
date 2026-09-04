@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.ai_analysis_start_job(text, text, text, text, text);
