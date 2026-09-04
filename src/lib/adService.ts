@@ -271,13 +271,20 @@ const TEST_AD_UNITS = {
   native: 'ca-app-pub-3940256099942544/2247696110',
 };
 
-// iOS-specific Google sample units. The iOS build still runs on Google's test
-// AdMob app ID (no production iOS app/units issued yet), so it must request
-// iOS test units — Android unit IDs simply never fill on iOS.
+// iOS production units (AdMob iOS app ca-app-pub-8367984144739081~5570241003).
+// Android unit IDs never fill on iOS, so iOS gets its own set.
+const IOS_PRODUCTION_AD_UNITS = {
+  interstitial: 'ca-app-pub-8367984144739081/3442771117',
+  rewarded: 'ca-app-pub-8367984144739081/7252706960',
+  native: 'ca-app-pub-8367984144739081/6482550775',
+  appOpen: 'ca-app-pub-8367984144739081/3856387434',
+};
+
 const IOS_TEST_AD_UNITS = {
   interstitial: 'ca-app-pub-3940256099942544/4411468910',
   rewarded: 'ca-app-pub-3940256099942544/1712485313',
   native: 'ca-app-pub-3940256099942544/3986624511',
+  appOpen: 'ca-app-pub-3940256099942544/5575463023',
 };
 
 const isIosNative = (): boolean => {
@@ -286,8 +293,9 @@ const isIosNative = (): boolean => {
 };
 
 const AD_UNITS = isIosNative()
-  ? IOS_TEST_AD_UNITS
+  ? (USE_TEST_ADS ? IOS_TEST_AD_UNITS : IOS_PRODUCTION_AD_UNITS)
   : (USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS);
+
 
 // Interstitial / rewarded run through the cross-platform AdMob plugin, so they
 // work on iOS too. (The App Open + custom native-ad plugins stay Android-only
