@@ -95,7 +95,19 @@ export function runAiJob<T>(
         options.onCacheHit?.(row);
         return row.result as T;
       }
+      if (row && row.error === 'LOCKED') {
+        // A still-valid stored analysis exists but the user could not be
+        // charged for it. Never regenerate (that would hand out a fresh
+        // analysis for free) — surface the credit error instead.
+        toast.error('Not enough credits', {
+          description: 'You need credits to view this AI analysis.',
+        });
+        const err: any = new Error('INSUFFICIENT_CREDITS');
+        err.code = 'INSUFFICIENT_CREDITS';
+        throw err;
+      }
       if (row && row.status === 'completed') {
+
         // Expired/invalid stored analysis — force a brand-new job row.
         const fresh = await startJob({
           assetKey: meta.assetKey,
