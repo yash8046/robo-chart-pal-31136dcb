@@ -16,9 +16,14 @@ interface AnimatedNumberProps {
   cacheKey?: string;
 }
 
-function isUsable(n: number): boolean {
-  return Number.isFinite(n) && n > 0;
+// A value is "usable" if it is a real number. The extra `> 0` requirement only
+// applies to cached price displays (cacheKey set), where 0 means "quote not
+// loaded yet". Plain values (e.g. change %, which can be negative or zero) must
+// always update, otherwise the UI freezes on the first positive number it saw.
+function isUsable(n: number, requirePositive: boolean): boolean {
+  return Number.isFinite(n) && (!requirePositive || n > 0);
 }
+
 
 export default function AnimatedNumber({
   value,
@@ -30,7 +35,7 @@ export default function AnimatedNumber({
   // Seed initial display: prefer the incoming value if usable, otherwise
   // fall back to the cached last-known value so we don't flash 0.
   const seed = (() => {
-    if (isUsable(value)) return value;
+    if (isUsable(value, !!cacheKey)) return value;
     if (cacheKey) {
       const cached = getLastPrice(cacheKey);
       if (cached != null) return cached;
@@ -46,7 +51,7 @@ export default function AnimatedNumber({
   useEffect(() => {
     // Ignore "empty" updates entirely — keep showing the previous/cached value
     // until a real quote arrives. Then tween from prev → new and persist.
-    if (!isUsable(value)) return;
+    if (!isUsable(value, !!cacheKey)) return;
 
     const prev = prevRef.current;
     if (prev === value) return;
