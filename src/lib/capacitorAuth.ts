@@ -50,6 +50,14 @@ const logGoogleAuthDebug = (label: string, payload: unknown) => {
  * missing), so sign-in still works instead of hard-failing.
  */
 export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
+  // The native GoogleSignIn SDK throws an Objective-C exception (an instant,
+  // UNCATCHABLE crash) when GoogleService-Info.plist or the reversed-client-id
+  // URL scheme is missing. Ask the native side first and never touch that path
+  // unless both are present — this is what was crashing the app.
+  if (!(await iosNativeGoogleConfigured())) {
+    console.warn('[CapacitorAuth] iOS native Google config missing — using browser flow');
+    return iosGoogleBrowserSignIn();
+  }
   try {
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
     const result = await FirebaseAuthentication.signInWithGoogle({
@@ -69,6 +77,22 @@ export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
     if (/cancel/i.test(msg) || e?.code === '12501') return { error: new Error('Sign-in cancelled') };
     console.warn('[CapacitorAuth] iOS native Google sign-in failed, falling back to browser flow:', msg);
     return iosGoogleBrowserSignIn();
+  }
+}
+
+interface StartupTracePlugin {
+  googleSignInConfigured(): Promise<{ configured: boolean; hasPlist?: boolean; hasUrlScheme?: boolean }>;
+}
+const StartupTrace = registerPlugin<StartupTracePlugin>('StartupTrace');
+
+/** True only when the native Google SDK can safely be invoked on this build. */
+async function iosNativeGoogleConfigured(): Promise<boolean> {
+  try {
+    const res = await StartupTrace.googleSignInConfigured();
+    return res?.configured === true;
+  } catch {
+    // Old binary without the probe → assume unconfigured and stay on the safe path.
+    return false;
   }
 }
 

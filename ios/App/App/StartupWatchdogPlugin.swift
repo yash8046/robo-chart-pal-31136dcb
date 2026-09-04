@@ -27,8 +27,29 @@ public class StartupWatchdogPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDel
     public let jsName = "StartupTrace"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "mark", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "contentReady", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "contentReady", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "googleSignInConfigured", returnType: CAPPluginReturnPromise)
     ]
+
+    /**
+     * Reports whether the NATIVE Google sign-in prerequisites are present.
+     *
+     * Calling GoogleSignIn / FirebaseAuthentication without GoogleService-Info.plist
+     * (or without the reversed-client-id URL scheme) raises an Objective-C
+     * exception, which is an immediate, uncatchable crash — JS try/catch cannot
+     * save it. So JS asks first and takes the browser flow when unconfigured.
+     */
+    @objc func googleSignInConfigured(_ call: CAPPluginCall) {
+        let hasPlist = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil
+        let schemes = (Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? [])
+            .flatMap { ($0["CFBundleURLSchemes"] as? [String]) ?? [] }
+        let hasReversedClientId = schemes.contains { $0.hasPrefix("com.googleusercontent.apps.") }
+        call.resolve([
+            "configured": hasPlist && hasReversedClientId,
+            "hasPlist": hasPlist,
+            "hasUrlScheme": hasReversedClientId
+        ])
+    }
 
     private static let watchdogSeconds: TimeInterval = 8
     private static var bootedAt = CFAbsoluteTimeGetCurrent()
