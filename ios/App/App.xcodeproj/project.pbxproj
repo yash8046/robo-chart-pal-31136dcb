@@ -12,6 +12,7 @@
 		A10000042B0000010000AA01 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = A10000032B0000010000AA01 /* GoogleService-Info.plist */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
+		A10000242B0000010000AA06 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000142B0000010000AA06 /* MainViewController.swift */; };
 		A10000012B0000010000AA01 /* AppleBillingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000002B0000010000AA01 /* AppleBillingPlugin.swift */; };
 		A10000202B0000010000AA02 /* AdsBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000102B0000010000AA02 /* AdsBootstrap.swift */; };
 		A10000212B0000010000AA03 /* AppOpenAdPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */; };
@@ -29,6 +30,7 @@
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A10000142B0000010000AA06 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		A10000002B0000010000AA01 /* AppleBillingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleBillingPlugin.swift; sourceTree = "<group>"; };
 		A10000102B0000010000AA02 /* AdsBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdsBootstrap.swift; sourceTree = "<group>"; };
 		A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppOpenAdPlugin.swift; sourceTree = "<group>"; };
@@ -79,6 +81,7 @@
 			children = (
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				A10000142B0000010000AA06 /* MainViewController.swift */,
 				A10000002B0000010000AA01 /* AppleBillingPlugin.swift */,
 				A10000102B0000010000AA02 /* AdsBootstrap.swift */,
 				A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */,
@@ -181,6 +184,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				A10000242B0000010000AA06 /* MainViewController.swift in Sources */,
 				A10000012B0000010000AA01 /* AppleBillingPlugin.swift in Sources */,
 				A10000202B0000010000AA02 /* AdsBootstrap.swift in Sources */,
 				A10000212B0000010000AA03 /* AppOpenAdPlugin.swift in Sources */,
