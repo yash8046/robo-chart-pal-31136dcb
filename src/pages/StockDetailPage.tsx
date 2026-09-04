@@ -625,12 +625,15 @@ export default function StockDetailPage() {
       const isIndian = isIndianSymbol(prev.yahooSymbol);
       const convRate = isMetal ? usdToInr / OUNCE_TO_GRAM : (isIndian ? 1 : usdToInr);
       const price = pageLiveQuote.price * convRate;
-      const prevClose = (pageLiveQuote.prevClose ? pageLiveQuote.prevClose * convRate : prev.previousClose);
-      const change = prevClose ? price - prevClose : prev.change;
-      const changePercent = prevClose ? ((price - prevClose) / prevClose) * 100 : prev.changePercent;
+      // On period timeframes (1W…5Y) the reference stays the period-start price,
+      // otherwise a live tick would silently reset the % back to today's change.
+      const ref = periodRefRef.current ??
+        (pageLiveQuote.prevClose ? pageLiveQuote.prevClose * convRate : prev.previousClose);
+      const change = ref ? price - ref : prev.change;
+      const changePercent = ref ? ((price - ref) / ref) * 100 : prev.changePercent;
       if (Math.abs((prev.price ?? 0) - price) < 1e-6) return prev;
       livePriceRef.current = price;
-      return { ...prev, price, previousClose: prevClose, change, changePercent };
+      return { ...prev, price, previousClose: ref, change, changePercent };
     });
   }, [pageLiveQuote?.price, pageLiveQuote?.prevClose, usdToInr]);
 
