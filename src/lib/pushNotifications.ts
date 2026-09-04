@@ -68,6 +68,37 @@ async function saveToken(userId: string, token: string, platform: Platform) {
   }
 }
 
+/**
+ * iOS ONLY — resolve the real FCM registration token.
+ *
+ * @capacitor/push-notifications hands back the raw APNs device token on iOS
+ * (a 64-char hex string). The FCM HTTP v1 API cannot address that: it needs an
+ * FCM registration token, so every iOS push was silently rejected. Firebase
+ * Messaging exchanges the APNs token for the FCM one, so on iOS we register
+ * with APNs (for permission + the APNs token) and then persist the FCM token.
+ *
+ * Requires GoogleService-Info.plist in the iOS target and an APNs auth key
+ * uploaded to Firebase — without either, this resolves null and we skip
+ * writing a token instead of storing an unusable one.
+ */
+async function getIosFcmToken(): Promise<string | null> {
+  try {
+    const { FirebaseMessaging } = await import('@capacitor-firebase/messaging');
+    const { token } = await FirebaseMessaging.getToken();
+    return token || null;
+  } catch (e) {
+    console.warn('[fcm] iOS FCM token unavailable (GoogleService-Info.plist / APNs key missing?)', e);
+    return null;
+  }
+}
+
+/** Token that should be stored for this platform. */
+async function resolveNativeToken(apnsOrFcmToken: string): Promise<string | null> {
+  if (Capacitor.getPlatform() !== 'ios') return apnsOrFcmToken;
+  return await getIosFcmToken();
+}
+
+
 
 /**
  * Initialize push notifications for the signed-in user.
@@ -133,6 +164,12 @@ export async function refreshPushTokenForUser(userId: string): Promise<void> {
       // Re-register triggers a fresh 'registration' event; the listener
       // installed by initPushNotifications will upsert the new token.
       await PushNotifications.register();
+      if (Capacitor.getPlatform() === 'ios') {
+        // The 'registration' listener only yields an APNs token on iOS, so
+        // fetch and persist the FCM token explicitly.
+        const fcm = await getIosFcmToken();
+        if (fcm) await saveToken(userId, fcm, 'ios');
+      }
       return;
     }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -163,7 +200,8 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
       let registrationFired = false;
       PushNotifications.addListener('registration', async (t) => {
         registrationFired = true;
-        await saveToken(userId, t.value, platform);
+        const value = await resolveNativeToken(t.value);
+        if (value) await saveToken(userId, value, platform);
       });
 
       PushNotifications.addListener('registrationError', (err) => {

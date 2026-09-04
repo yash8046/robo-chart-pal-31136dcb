@@ -9,6 +9,7 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { useRewardState, DAILY_REWARD_AMOUNTS } from '@/hooks/useRewardState';
 
 import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
+import { isTourActive, subscribeTourActive } from '@/lib/tourState';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import AnimatedNumber from '@/components/AnimatedNumber';
@@ -130,7 +131,7 @@ export function RewardStreakCards({
               isBonus && 'reward-card-bonus'
             )}
           >
-            {isCurrent && <span className="absolute inset-0 -z-10 animate-reward-shimmer" />}
+            
             {isBonus && (
               <span className="absolute right-1 top-1 rounded-full border px-1.5 py-0.5 text-[7px] font-black uppercase text-warning" style={{ background: 'hsl(var(--warning) / 0.14)', borderColor: 'hsl(var(--warning) / 0.32)' }}>
                 Bonus
@@ -202,12 +203,19 @@ export function DailyRewardPopup() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [spark, setSpark] = useState(false);
 
+  // The guided tour paints its own spotlight overlay; opening the reward
+  // popup on top of it left both visible at once. Hold the popup back until
+  // the tour finishes, then the effects below re-run and open it.
+  const [tourActive, setTourActiveState] = useState<boolean>(() => isTourActive());
+  useEffect(() => subscribeTourActive(setTourActiveState), []);
+
+
   const today = reward.nextClaimDate; // stable IST date key
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
 
   useEffect(() => {
-    if (!user || loading || onboardingLoading || needsOnboarding) return;
+    if (!user || loading || onboardingLoading || needsOnboarding || tourActive) return;
     const openRequestedReward = () => {
       try { sessionStorage.removeItem('daily_reward_open_requested'); } catch {}
       if (seenKey) localStorage.removeItem(seenKey);
@@ -229,10 +237,10 @@ export function DailyRewardPopup() {
       window.removeEventListener('algo:open-daily-reward', openRequestedReward);
       window.removeEventListener('hashchange', handleHashChange);
     };
-  }, [loading, seenKey, user, onboardingLoading, needsOnboarding]);
+  }, [loading, seenKey, user, onboardingLoading, needsOnboarding, tourActive]);
 
   useEffect(() => {
-    if (!user || loading || onboardingLoading || needsOnboarding) return;
+    if (!user || loading || onboardingLoading || needsOnboarding || tourActive) return;
     if (!canClaimDaily) return;
 
     // Always show the popup on every app launch when the user can still
@@ -250,7 +258,7 @@ export function DailyRewardPopup() {
       window.setTimeout(() => window.clearInterval(interval), 5 * 60_000);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [canClaimDaily, loading, user, onboardingLoading, needsOnboarding]);
+  }, [canClaimDaily, loading, user, onboardingLoading, needsOnboarding, tourActive]);
 
   // Block dismissing the popup while today's reward is still unclaimed.
   const canDismiss = !canClaimDaily || claimedDay === currentDayIndex;

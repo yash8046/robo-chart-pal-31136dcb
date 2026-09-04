@@ -129,10 +129,13 @@ export default function GuidedTour() {
       return () => clearTimeout(t);
     }
     if (completed) { setActive(false); return; }
-    if (guest || user) {
+    // Guest-only. Signed-in users go straight into the app: running the tour
+    // for them collided with the daily-reward popup on first launch.
+    if (guest && !user) {
       const t = setTimeout(() => setActive(true), 500);
       return () => clearTimeout(t);
     }
+    setActive(false);
   }, [guest, user, authLoading]);
 
   // Suppress all ads while guest mode or the tour is active.

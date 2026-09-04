@@ -47,7 +47,7 @@ These are Android-only and now no-op on iOS instead of calling a missing plugin:
 
 ## Remaining macOS / Apple-account steps
 
-1. **`GoogleService-Info.plist` (REQUIRED — the app cannot start without it)**
+1. **`GoogleService-Info.plist` (REQUIRED for push, analytics and native Google sign-in)**
    In the Firebase console open the **same** project Android already uses,
    `algo-insight-1049f` (project number `824601819203`), then
    *Add app > iOS* with bundle ID **`com.algo.insight`** (it must match
@@ -62,8 +62,18 @@ These are Android-only and now no-op on iOS instead of calling a missing plugin:
    Bundle Resources* phase, so no drag-and-drop is needed — just place the file
    at that exact path and build. Do not rename it. It is public client config,
    not a secret. `AppDelegate.swift` calls `FirebaseApp.configure()` before the
-   Capacitor bridge loads the `@capacitor-firebase/*` plugins, and logs a clear
-   message instead of trapping if the file is absent.
+   Capacitor bridge loads the `@capacitor-firebase/*` plugins. When the file is
+   absent it registers a placeholder Firebase app instead, so the plugins'
+   `FirebaseApp.configure()` in `load()` no longer raises the uncatchable
+   exception that killed the app at launch (black screen). Firebase features
+   stay disabled until the real plist is added.
+
+   Push notifications on iOS additionally require `@capacitor-firebase/messaging`
+   (already installed and wired into `ios/App/CapApp-SPM/Package.swift`): the
+   server sends via FCM HTTP v1, which rejects the raw APNs token that
+   `@capacitor/push-notifications` returns, so `src/lib/pushNotifications.ts`
+   exchanges it for an FCM token before saving. Run `npx cap sync ios` after
+   pulling so the new plugin is registered.
 
 2. **Google Sign-In URL scheme (REQUIRED for in-app Google login)** — open
    `GoogleService-Info.plist`, copy the `REVERSED_CLIENT_ID` value, and add it as
