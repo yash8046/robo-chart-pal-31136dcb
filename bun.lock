@@ -9,6 +9,7 @@
         "@capacitor-community/apple-sign-in": "^7.1.0",
         "@capacitor-firebase/analytics": "^8.2.0",
         "@capacitor-firebase/authentication": "^8.2.0",
+        "@capacitor-firebase/messaging": "^8.2.0",
         "@capacitor/android": "^8.2.0",
         "@capacitor/app": "^8.1.0",
         "@capacitor/browser": "^8.0.3",
@@ -130,6 +131,8 @@
     "@capacitor-firebase/analytics": ["@capacitor-firebase/analytics@8.2.0", "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@capacitor-firebase/analytics/-/analytics-8.2.0.tgz", { "peerDependencies": { "@capacitor/core": ">=8.0.0", "firebase": "^12.6.0" } }, ""],
 
     "@capacitor-firebase/authentication": ["@capacitor-firebase/authentication@8.2.0", "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@capacitor-firebase/authentication/-/authentication-8.2.0.tgz", { "peerDependencies": { "@capacitor/core": ">=8.0.0", "firebase": "^12.6.0" } }, ""],
+
+    "@capacitor-firebase/messaging": ["@capacitor-firebase/messaging@8.5.1", "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@capacitor-firebase/messaging/-/messaging-8.5.1.tgz", { "peerDependencies": { "@capacitor/core": ">=8.0.0", "firebase": "^12.6.0" }, "optionalPeers": ["firebase"] }, "sha512-8eo5RanMG/BUAklU9zi9/Zj/97pEQkrPQlQbG2o/l+BL4dE3BkGoY3369op9jtfb274auMaT3OPbD1a0uFxv2Q=="],
 
     "@capacitor/android": ["@capacitor/android@8.2.0", "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@capacitor/android/-/android-8.2.0.tgz", { "peerDependencies": { "@capacitor/core": "^8.2.0" } }, ""],
 
