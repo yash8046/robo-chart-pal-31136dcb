@@ -62,6 +62,11 @@ export default function ProfileSettingsSection({
         .select('full_name,age,gender,contact_number,country,notification_timezone,theme_preference')
         .eq('id', user.id).maybeSingle();
       if (data) {
+        // Name shown across the app comes from the auth profile; if the DB row
+        // was never filled (or is stale) fall back to it so Settings never
+        // displays an older name than the rest of the app.
+        const metaName = (user.user_metadata as any)?.full_name || (user.user_metadata as any)?.name || '';
+        if (!(data as any).full_name && metaName) (data as any).full_name = metaName;
         const pref = (data as any).theme_preference;
         const valid = pref === 'system' || pref === 'dark' || pref === 'light';
         // The device choice is authoritative. Previously we pushed a stale DB
