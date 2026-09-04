@@ -29,13 +29,40 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         guard let firAppClass = NSClassFromString("FIRApp") as AnyObject? else { return }
         // Already configured (e.g. by a plugin) — nothing to do.
         if firAppClass.perform(NSSelectorFromString("defaultApp"))?.takeUnretainedValue() != nil { return }
-        guard Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil else {
-            NSLog("[AlgoInsight] GoogleService-Info.plist is missing from the App target. "
-                + "Download it from the Firebase console for the iOS app with bundle ID "
-                + "com.algo.insight (project algo-insight-1049f) and add it to ios/App/App/.")
+        if Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil {
+            _ = firAppClass.perform(NSSelectorFromString("configure"))
             return
         }
-        _ = firAppClass.perform(NSSelectorFromString("configure"))
+
+        // ── No plist: configure a placeholder app so the bridge can boot ──
+        // Every @capacitor-firebase/* plugin calls FirebaseApp.configure() from
+        // its load() the moment the Capacitor bridge registers it. Without a
+        // plist that raises an uncatchable Objective-C exception, which killed
+        // the app at launch (black screen, dyld frame in the debugger).
+        // Registering a syntactically valid placeholder app keeps that call a
+        // no-op: Firebase features stay dead, but the app launches and every
+        // non-Firebase feature works.
+        NSLog("[AlgoInsight] GoogleService-Info.plist is missing from the App target. "
+            + "Firebase (push, analytics, native Google sign-in) is DISABLED. "
+            + "Register an iOS app with bundle ID com.algo.insight in Firebase project "
+            + "algo-insight-1049f, download GoogleService-Info.plist and add it to ios/App/App/.")
+
+        guard let optionsClass = NSClassFromString("FIROptions") as? NSObject.Type else { return }
+        let sel = NSSelectorFromString("initWithGoogleAppID:GCMSenderID:")
+        guard optionsClass.instancesRespond(to: sel) else { return }
+        let options = optionsClass.init()
+        guard let configured = (options as AnyObject).perform(
+            sel,
+            with: "1:824601819203:ios:0000000000000000000000",
+            with: "824601819203"
+        )?.takeUnretainedValue() as? NSObject else { return }
+        configured.setValue("AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE", forKey: "APIKey")
+        configured.setValue("algo-insight-1049f", forKey: "projectID")
+        configured.setValue(Bundle.main.bundleIdentifier ?? "com.algo.insight", forKey: "bundleID")
+        _ = (firAppClass as AnyObject).perform(
+            NSSelectorFromString("configureWithOptions:"),
+            with: configured
+        )
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
