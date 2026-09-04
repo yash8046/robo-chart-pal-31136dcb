@@ -75,6 +75,12 @@ async function sendFcm(
       notification: { title, body },
       data,
       android: { priority: 'HIGH', notification: { sound: 'default' } },
+      // iOS needs an explicit APNs block: without apns-priority + a sound/badge
+      // aps payload, APNs silently throttles or drops the alert.
+      apns: {
+        headers: { 'apns-priority': '10' },
+        payload: { aps: { sound: 'default', badge: 1, 'mutable-content': 1 } },
+      },
       webpush: { headers: { Urgency: 'high' } },
     },
   };
