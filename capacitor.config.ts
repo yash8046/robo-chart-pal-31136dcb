@@ -42,6 +42,14 @@ const config: CapacitorConfig = {
       splashImmersive: true,
       useDialog: false,
     },
+    // Native Google / Apple sign-in. `skipNativeAuth: false` means the plugin
+    // completes the provider flow with the native iOS SDKs (GoogleSignIn /
+    // ASAuthorization) INSIDE the app; the returned ID token is then exchanged
+    // with our backend, exactly like the Android GoogleAuth plugin does.
+    FirebaseAuthentication: {
+      skipNativeAuth: false,
+      providers: ['google.com', 'apple.com'],
+    },
     // Stop the Android keyboard from physically resizing the WebView, which
     // would trigger full layout recalculations on every focus/blur. We handle
     // input visibility ourselves via scrollIntoView + safe-area padding.
