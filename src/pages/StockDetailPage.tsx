@@ -95,8 +95,8 @@ const TF_MAP: Record<string, string> = {
   '1D':  'SD_1D',
   '1W':  'SD_1W',
   '1M':  'SD_1M',
-  '3M':  '3M',
-  '6M':  '6M',
+  '3M':  'SD_3M',
+  '6M':  'SD_6M',
   '1Y':  'SD_1Y',
   '5Y':  'SD_5Y',
 };
