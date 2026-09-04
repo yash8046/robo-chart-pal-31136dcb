@@ -501,7 +501,7 @@ async function loadInterstitialAd(): Promise<void> {
   try {
     const options: AdOptions = {
       adId: AD_UNITS.interstitial,
-      isTesting: USE_TEST_ADS,
+      isTesting: USE_TEST_ADS || isIosNative(),
     };
     await AdMob.prepareInterstitial(options);
     interstitialLoaded = true;
@@ -517,7 +517,7 @@ async function loadRewardedAd(): Promise<void> {
   try {
     const options: RewardAdOptions = {
       adId: AD_UNITS.rewarded,
-      isTesting: USE_TEST_ADS,
+      isTesting: USE_TEST_ADS || isIosNative(),
     };
     await AdMob.prepareRewardVideoAd(options);
     rewardedAdLoaded = true;
