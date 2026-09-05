@@ -82,14 +82,32 @@ async function saveToken(userId: string, token: string, platform: Platform) {
  * writing a token instead of storing an unusable one.
  */
 async function getIosFcmToken(): Promise<string | null> {
-  try {
+  // Firebase can only mint the FCM token once the APNs token has been handed to
+  // it, which happens a beat after `registration` fires — and it can hang
+  // forever when GoogleService-Info.plist is missing. Bound every attempt and
+  // retry a few times so a slow (but working) exchange still succeeds while a
+  // broken configuration fails fast instead of stalling app start.
+  const attempt = async (): Promise<string | null> => {
     const { FirebaseMessaging } = await import('@capacitor-firebase/messaging');
-    const { token } = await FirebaseMessaging.getToken();
-    return token || null;
-  } catch (e) {
-    console.warn('[fcm] iOS FCM token unavailable (GoogleService-Info.plist / APNs key missing?)', e);
-    return null;
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000));
+    const result = await Promise.race([
+      FirebaseMessaging.getToken().then((r) => r?.token || null).catch(() => null),
+      timeout,
+    ]);
+    return result || null;
+  };
+
+  for (let i = 0; i < 3; i++) {
+    try {
+      const token = await attempt();
+      if (token) return token;
+    } catch (e) {
+      console.warn('[fcm] iOS FCM token attempt failed', e);
+    }
+    await new Promise((r) => setTimeout(r, 1500));
   }
+  console.warn('[fcm] iOS FCM token unavailable — GoogleService-Info.plist missing, APNs key not uploaded to Firebase, or Push Notifications capability not enabled');
+  return null;
 }
 
 /** Token that should be stored for this platform. */
