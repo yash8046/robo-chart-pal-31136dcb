@@ -233,6 +233,20 @@ async function requireUserId(): Promise<string> {
   return userId;
 }
 
+/**
+ * StoreKit reports a missing/unapproved product as an empty result, which the
+ * native bridge turns into `unknown_product: <id>`. Translate it into copy the
+ * user (and we) can act on instead of leaking the raw plugin error.
+ */
+function describeAppleError(err: any, productId: string): string {
+  const raw = String(err?.message || err || '');
+  if (/unknown_product/i.test(raw)) {
+    console.error('[apple-billing] product not available from App Store', { productId });
+    return `This item isn't available from the App Store yet (${productId}). It must exist in App Store Connect with this exact product ID, be in "Ready to Submit" or approved state, and the Paid Applications agreement must be active.`;
+  }
+  return raw || 'The App Store purchase could not be completed.';
+}
+
 export async function purchaseAppleSubscription(productId: string): Promise<AppleTransactionResult | null> {
   if (!isAppleStore()) return null;
   const appAccountToken = await requireUserId();
@@ -249,7 +263,7 @@ export async function purchaseAppleSubscription(productId: string): Promise<Appl
     return result;
   } catch (err: any) {
     if (/cancel/i.test(err?.message || '')) return null;
-    throw err;
+    throw new Error(describeAppleError(err, productId));
   }
 }
 
@@ -268,7 +282,7 @@ export async function purchaseAppleProduct(productId: string, quantity = 1): Pro
     return result;
   } catch (err: any) {
     if (/cancel/i.test(err?.message || '')) return null;
-    throw err;
+    throw new Error(describeAppleError(err, productId));
   }
 }
 
