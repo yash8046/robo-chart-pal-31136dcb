@@ -121,7 +121,12 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             do {
                 guard let product = try await Product.products(for: [productId]).first else {
-                    call.reject("unknown_product"); return
+                    // StoreKit returns an EMPTY array (not an error) when the id
+                    // does not exist for this bundle id / storefront, or when the
+                    // product is not yet "Ready to Submit" / the Paid Apps
+                    // agreement is not active. Surface the id so it is actionable.
+                    CAPLog.print("[AppleBilling] unknown product id \(productId) — check App Store Connect")
+                    call.reject("unknown_product: \(productId)"); return
                 }
                 var options: Set<Product.PurchaseOption> = [.appAccountToken(appAccountToken)]
                 if quantity > 1 { options.insert(.quantity(quantity)) }
