@@ -31,7 +31,7 @@ android {
 
         // The UI ships English + Hindi only; every other locale folder pulled in
         // by AndroidX / Play Services / Firebase is dead weight in the AAB.
-        resConfigs "en", "hi", "anydpi", "anydpi-v26"
+        resConfigs "en", "hi"
 
         // Rasterizing PNGs for pre-Lollipop is pointless at minSdk 24.
         vectorDrawables.useSupportLibrary = false
