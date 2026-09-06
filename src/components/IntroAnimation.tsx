@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Zap } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import BrandLogo from '@/components/BrandLogo';
 
 const SESSION_KEY = 'algoinsight_intro_shown';
 
@@ -60,9 +60,7 @@ export default function IntroAnimation() {
             className="relative flex flex-col items-center gap-3"
             style={{ willChange: 'transform, opacity' }}
           >
-            <div className="p-5 rounded-3xl bg-primary/10 border border-primary/30">
-              <Zap className="w-12 h-12 text-primary" strokeWidth={2.2} />
-            </div>
+            <BrandLogo className="h-28 w-28 rounded-3xl shadow-2xl" priority />
             <motion.span
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}

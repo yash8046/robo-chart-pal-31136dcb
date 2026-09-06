@@ -6,6 +6,7 @@
 import { Link } from "react-router-dom";
 import { ReactNode } from "react";
 import type { BreadcrumbCrumb } from "@/lib/seo/schema";
+import BrandLogo from "@/components/BrandLogo";
 
 interface SeoLayoutProps {
   children: ReactNode;
@@ -25,7 +26,7 @@ export function SeoLayout({
       <header className="border-b border-border/60 bg-background/80 backdrop-blur sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2">
-            <img src="/app-icon.png" alt="AlgoInsight logo" width={28} height={28} className="rounded-md" />
+            <BrandLogo className="h-7 w-7 rounded-md" priority />
             <span className="font-semibold tracking-tight">AlgoInsight</span>
           </Link>
           <nav aria-label="Primary" className="hidden md:flex items-center gap-5 text-sm text-muted-foreground">

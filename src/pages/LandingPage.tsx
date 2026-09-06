@@ -3,13 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
 import {
-  Zap, ArrowRight, Sun, Moon, Monitor, Plus,
+  ArrowRight, Sun, Moon, Monitor, Plus,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Reveal } from '@/components/landing/Reveal';
 import {
   ChartPreview, PortfolioPreview, InsightPreview, BacktestPreview,
 } from '@/components/landing/ProductPreviews';
+import BrandLogo from '@/components/BrandLogo';
 
 const SITE_URL = 'https://algoinsight.in';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.algo.insight';
@@ -260,7 +261,7 @@ export default function LandingPage() {
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <a href="#top" className="flex items-center gap-2">
-            <Zap className="h-[18px] w-[18px] text-primary" />
+            <BrandLogo className="h-7 w-7 rounded-lg" priority />
             <span className="text-[15px] font-semibold tracking-tight">Algo Insight</span>
           </a>
           <div className="flex items-center gap-1 sm:gap-2">
@@ -567,7 +568,7 @@ export default function LandingPage() {
           <div className="grid gap-10 sm:grid-cols-4">
             <div className="sm:col-span-2">
               <div className="flex items-center gap-2">
-                <Zap className="h-[18px] w-[18px] text-primary" />
+                <BrandLogo className="h-7 w-7 rounded-lg" />
                 <span className="text-[15px] font-semibold tracking-tight">Algo Insight</span>
               </div>
               <p className="mt-3 max-w-sm text-xs leading-relaxed text-muted-foreground">

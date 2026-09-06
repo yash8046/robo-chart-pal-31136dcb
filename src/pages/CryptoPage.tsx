@@ -33,6 +33,7 @@ import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 import RecentlyViewedCrypto from '@/components/RecentlyViewedCrypto';
 import CryptoRecommendedForYou from '@/components/CryptoRecommendedForYou';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
+import BrandLogo from '@/components/BrandLogo';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -277,9 +278,7 @@ export default function CryptoPage() {
             {/* Brand row */}
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-1.5">
-                <div className="p-1 rounded-lg bg-primary/10">
-                  <Zap className="w-4 h-4 text-primary" />
-                </div>
+                <BrandLogo className="h-7 w-7 rounded-lg" priority />
                 <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
               </div>
               <div className="flex items-center gap-2">
