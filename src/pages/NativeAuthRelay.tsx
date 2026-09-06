@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Zap } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 
 /**
  * NativeAuthRelay — This page acts as a bridge between the native Capacitor app
@@ -42,9 +42,7 @@ export default function NativeAuthRelay() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 p-6">
-      <div className="p-3 rounded-xl bg-primary/20 animate-pulse">
-        <Zap className="w-8 h-8 text-primary" />
-      </div>
+      <BrandLogo className="h-14 w-14 rounded-xl animate-pulse" priority />
       
       {status === 'initiating' && (
         <p className="text-sm text-muted-foreground animate-pulse">

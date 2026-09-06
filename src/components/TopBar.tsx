@@ -11,6 +11,7 @@ import AchievementIcon from '@/components/AchievementIcon';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
 import DailyMissionsButton from '@/components/DailyMissionsButton';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function TopBar() {
   const location = useLocation();
@@ -36,9 +37,7 @@ export default function TopBar() {
       <header className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 glass-card-strong border-0 border-b border-border/15 relative pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="p-1 sm:p-1.5 rounded-lg bg-primary/10 shadow-[0_0_12px_hsl(172_66%_50%/0.15)]">
-              <Zap className="w-4 sm:w-5 h-4 sm:h-5 text-primary" />
-            </div>
+            <BrandLogo className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg" priority />
             <span className="text-base sm:text-lg font-bold text-foreground tracking-tight">AlgoInsight</span>
           </div>
 

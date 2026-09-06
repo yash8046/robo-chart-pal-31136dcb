@@ -1,4 +1,4 @@
-import { Zap } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 
 /** Lightweight skeleton shown while auth initializes or lazy routes load */
 export default function AppSkeleton() {
@@ -7,9 +7,7 @@ export default function AppSkeleton() {
       {/* Fake top bar */}
       <div className="flex items-center justify-between px-3 py-2.5 bg-card border-b border-border pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-md bg-primary/20">
-            <Zap className="w-5 h-5 text-primary" />
-          </div>
+          <BrandLogo className="h-8 w-8 rounded-md" priority />
           <span className="text-lg font-bold text-foreground tracking-tight">AlgoInsight</span>
         </div>
         <div className="flex items-center gap-2">

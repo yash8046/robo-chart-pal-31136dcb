@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Zap } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function AuthCallbackPage() {
   const [status, setStatus] = useState<'processing' | 'redirecting' | 'error'>('processing');
@@ -72,9 +72,7 @@ export default function AuthCallbackPage() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
-      <div className="p-3 rounded-xl bg-primary/20 animate-pulse">
-        <Zap className="w-8 h-8 text-primary" />
-      </div>
+      <BrandLogo className="h-14 w-14 rounded-xl animate-pulse" priority />
 
       {status === 'processing' && (
         <p className="text-sm text-muted-foreground animate-pulse">

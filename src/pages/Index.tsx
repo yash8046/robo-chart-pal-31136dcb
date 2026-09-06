@@ -41,6 +41,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import BrandLogo from '@/components/BrandLogo';
 
 interface MasterStock {
   symbol: string;
@@ -452,9 +453,7 @@ const Index = () => {
         <div className="px-4 pb-2 pt-1">
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-1.5">
-              <div className="p-1 rounded-lg bg-primary/10">
-                <Zap className="w-4 h-4 text-primary" />
-              </div>
+              <BrandLogo className="h-7 w-7 rounded-lg" priority />
               <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
             </div>
             <div className="flex items-center gap-2">

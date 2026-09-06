@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, Zap, BarChart3, CreditCard } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import BrandLogo from '@/components/BrandLogo';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Stocks', icon: Activity, group: 'Markets' },
@@ -23,9 +24,7 @@ export default function DesktopSidebar() {
       <aside className="group/sidebar w-20 hover:w-[280px] focus-within:w-[280px] flex-shrink-0 h-full flex flex-col bg-sidebar/95 backdrop-blur-xl transition-[width] duration-300 ease-out overflow-hidden">
         {/* Logo */}
         <div className="h-[76px] flex items-center px-5 border-b border-sidebar-border/30">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 shadow-[0_0_18px_hsl(var(--primary)/0.18)] flex items-center justify-center flex-shrink-0">
-            <Zap className="w-5 h-5 text-primary" />
-          </div>
+          <BrandLogo className="h-10 w-10 rounded-xl shadow-[0_0_18px_hsl(var(--primary)/0.18)]" priority />
           <div className="ml-3 flex items-center opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 whitespace-nowrap">
             <span className="text-base font-bold text-sidebar-foreground tracking-tight">AlgoInsight</span>
           </div>

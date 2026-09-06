@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Zap } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import BrandLogo from '@/components/BrandLogo';
 
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
@@ -445,14 +445,10 @@ export default function SplashOverlay() {
                 ],
               }}
               transition={{ duration: 1.8, ease: 'easeInOut', repeat: Infinity, repeatType: 'reverse' }}
-              className="p-5 rounded-[22px] border backdrop-blur-xl"
-              style={{
-                background: C.tileBg,
-                borderColor: C.tileBorder,
-                willChange: 'transform, box-shadow',
-              }}
+              className="rounded-[22px] overflow-hidden"
+              style={{ willChange: 'transform, box-shadow' }}
             >
-              <Zap className="w-14 h-14" strokeWidth={2.2} style={{ color: C.teal, filter: `drop-shadow(0 0 10px ${C.teal})` }} />
+              <BrandLogo className="h-24 w-24" priority />
             </motion.div>
             <motion.div
               initial={{ opacity: 1, y: 0 }}

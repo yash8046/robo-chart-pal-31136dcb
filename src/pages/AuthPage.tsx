@@ -8,6 +8,7 @@ import { lovable } from '@/integrations/lovable/index';
 import { suppressAdsFor } from '@/lib/adService';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
+import BrandLogo from '@/components/BrandLogo';
 
 // ReDoS-safe input validation with bounded length caps.
 // zod's .email() uses a linear-time matcher; we additionally cap length
@@ -196,7 +197,7 @@ export default function AuthPage() {
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="w-full max-w-md">
           <div className="flex items-center justify-center gap-2 mb-8">
-            <div className="p-2 rounded-lg bg-primary/20"><Zap className="w-7 h-7 text-primary" /></div>
+            <BrandLogo className="h-11 w-11 rounded-xl" priority />
             <span className="text-2xl font-bold text-foreground tracking-tight">AlgoInsight</span>
           </div>
           <div className="bg-card border border-border rounded-xl p-8">
@@ -239,9 +240,7 @@ export default function AuthPage() {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="flex items-center justify-center gap-2 mb-8">
-          <div className="p-2 rounded-lg bg-primary/20">
-            <Zap className="w-7 h-7 text-primary" />
-          </div>
+          <BrandLogo className="h-11 w-11 rounded-xl" priority />
           <span className="text-2xl font-bold text-foreground tracking-tight">AlgoInsight</span>
         </div>
 
