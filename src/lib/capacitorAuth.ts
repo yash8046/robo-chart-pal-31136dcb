@@ -44,19 +44,23 @@ const logGoogleAuthDebug = (label: string, payload: unknown) => {
  * exchanged with the backend exactly like the Android plugin's token —
  * identical `supabase.auth.signInWithIdToken({ provider: 'google' })` call.
  *
- * FALLBACK: system-browser OAuth returning through the
- * `com.algo.insight://auth/callback` deep link (handled below). Only used when
- * the native SDK is unavailable/misconfigured (e.g. GoogleService-Info.plist
- * missing), so sign-in still works instead of hard-failing.
+ * There is intentionally no browser OAuth fallback on iOS. Falling back mixes
+ * the mobile OAuth client with the hosted web callback and can leave the user
+ * signed in on the website instead of returning a session to the installed app.
  */
 export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
   // The native GoogleSignIn SDK throws an Objective-C exception (an instant,
   // UNCATCHABLE crash) when GoogleService-Info.plist or the reversed-client-id
   // URL scheme is missing. Ask the native side first and never touch that path
   // unless both are present — this is what was crashing the app.
-  if (!(await iosNativeGoogleConfigured())) {
-    console.warn('[CapacitorAuth] iOS native Google config missing — using browser flow');
-    return iosGoogleBrowserSignIn();
+  const nativeConfiguration = await getIOSNativeGoogleConfiguration();
+  if (!nativeConfiguration.configured) {
+    console.error('[CapacitorAuth] iOS native Google configuration invalid', nativeConfiguration);
+    return {
+      error: new Error(
+        'Google Sign-In is not configured for this iOS build. Add the iOS GoogleService-Info.plist for com.algo.insight and sync the iOS project.',
+      ),
+    };
   }
   try {
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
@@ -75,45 +79,32 @@ export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
   } catch (e: any) {
     const msg = e?.message || String(e);
     if (/cancel/i.test(msg) || e?.code === '12501') return { error: new Error('Sign-in cancelled') };
-    console.warn('[CapacitorAuth] iOS native Google sign-in failed, falling back to browser flow:', msg);
-    return iosGoogleBrowserSignIn();
+    console.warn('[CapacitorAuth] iOS native Google sign-in failed:', msg);
+    return { error: new Error(msg || 'Google Sign-In failed on iOS.') };
   }
 }
 
+interface IOSGoogleConfiguration {
+  configured: boolean;
+  hasPlist?: boolean;
+  bundleIdMatches?: boolean;
+  hasClientId?: boolean;
+  hasMatchingUrlScheme?: boolean;
+}
+
 interface StartupTracePlugin {
-  googleSignInConfigured(): Promise<{ configured: boolean; hasPlist?: boolean; hasUrlScheme?: boolean }>;
+  googleSignInConfigured(): Promise<IOSGoogleConfiguration>;
 }
 const StartupTrace = registerPlugin<StartupTracePlugin>('StartupTrace');
 
 /** True only when the native Google SDK can safely be invoked on this build. */
-async function iosNativeGoogleConfigured(): Promise<boolean> {
+async function getIOSNativeGoogleConfiguration(): Promise<IOSGoogleConfiguration> {
   try {
-    const res = await StartupTrace.googleSignInConfigured();
-    return res?.configured === true;
+    return await StartupTrace.googleSignInConfigured();
   } catch {
-    // Old binary without the probe → assume unconfigured and stay on the safe path.
-    return false;
-  }
-}
-
-/** Deep-link browser OAuth fallback — returns into the app, never the website. */
-async function iosGoogleBrowserSignIn(): Promise<{ error?: Error }> {
-  try {
-    const { Browser } = await import('@capacitor/browser');
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${CUSTOM_SCHEME}://${CALLBACK_PATH}`,
-        skipBrowserRedirect: true,
-        queryParams: { prompt: 'select_account' },
-      },
-    });
-    if (error) throw error;
-    if (!data?.url) throw new Error('Could not start Google sign-in.');
-    await Browser.open({ url: data.url, presentationStyle: 'popover' });
-    return {};
-  } catch (e: any) {
-    return { error: new Error(e?.message || 'Google Sign-In failed on iOS.') };
+    // Old binary without the probe must not launch an OAuth flow it cannot
+    // prove belongs to this iOS app.
+    return { configured: false };
   }
 }
 
