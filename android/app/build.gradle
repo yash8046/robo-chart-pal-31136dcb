@@ -89,7 +89,6 @@ android {
                 'META-INF/AL2.0',
                 'META-INF/LGPL2.1',
                 'DebugProbesKt.bin',
-                'kotlin/**',
                 '**/*.kotlin_builtins',
                 '**/*.kotlin_metadata',
             ]
@@ -159,8 +158,11 @@ dependencies {
 
 
 
-    // Required by @capacitor-firebase/authentication Facebook provider classes during R8 minification
-    implementation 'com.facebook.android:facebook-login:17.0.2'
+    // NOTE: com.facebook.android:facebook-login was removed. The app only uses
+    // the google.com + apple.com providers, so the Facebook SDK (~1.5 MB of DEX
+    // + resources) was pure dead weight; `-dontwarn com.facebook.**` in
+    // proguard-rules.pro handles the unreferenced classes in the Firebase
+    // authentication plugin.
 }
 
 apply from: 'capacitor.build.gradle'
