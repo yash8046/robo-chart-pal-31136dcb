@@ -34,20 +34,29 @@ public class StartupWatchdogPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDel
     /**
      * Reports whether the NATIVE Google sign-in prerequisites are present.
      *
-     * Calling GoogleSignIn / FirebaseAuthentication without GoogleService-Info.plist
-     * (or without the reversed-client-id URL scheme) raises an Objective-C
+     * Calling GoogleSignIn / FirebaseAuthentication without a matching
+     * GoogleService-Info.plist and reversed-client-id URL scheme raises an Objective-C
      * exception, which is an immediate, uncatchable crash — JS try/catch cannot
      * save it. So JS asks first and takes the browser flow when unconfigured.
      */
     @objc func googleSignInConfigured(_ call: CAPPluginCall) {
-        let hasPlist = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil
+        let plistUrl = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist")
+        let googleConfig = plistUrl.flatMap { NSDictionary(contentsOf: $0) }
+        let configuredBundleId = googleConfig?["BUNDLE_ID"] as? String
+        let clientId = googleConfig?["CLIENT_ID"] as? String
+        let reversedClientId = googleConfig?["REVERSED_CLIENT_ID"] as? String
+        let hasPlist = plistUrl != nil
+        let bundleIdMatches = configuredBundleId == Bundle.main.bundleIdentifier
+        let hasClientId = clientId?.hasSuffix(".apps.googleusercontent.com") == true
         let schemes = (Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? [])
             .flatMap { ($0["CFBundleURLSchemes"] as? [String]) ?? [] }
-        let hasReversedClientId = schemes.contains { $0.hasPrefix("com.googleusercontent.apps.") }
+        let hasMatchingUrlScheme = reversedClientId.map { schemes.contains($0) } ?? false
         call.resolve([
-            "configured": hasPlist && hasReversedClientId,
+            "configured": hasPlist && bundleIdMatches && hasClientId && hasMatchingUrlScheme,
             "hasPlist": hasPlist,
-            "hasUrlScheme": hasReversedClientId
+            "bundleIdMatches": bundleIdMatches,
+            "hasClientId": hasClientId,
+            "hasMatchingUrlScheme": hasMatchingUrlScheme
         ])
     }
 

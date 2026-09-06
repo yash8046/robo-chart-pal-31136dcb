@@ -7,30 +7,21 @@ Objective-C exception when either is missing — that is an instant crash the
 JavaScript cannot catch.
 
 ## Fixed in code
-`src/lib/capacitorAuth.ts` now asks the native side
+`src/lib/capacitorAuth.ts` asks the native side
 (`StartupTrace.googleSignInConfigured()`, implemented in
-`StartupWatchdogPlugin.swift`) whether **both** the plist and the URL scheme are
-present. If not, it never touches the native SDK and uses the in-app browser
-OAuth flow that returns through `com.algo.insight://auth/callback`. So sign-in
-works instead of crashing, even before you complete the steps below.
+`StartupWatchdogPlugin.swift`) whether the plist bundle ID, iOS client ID and
+exact reversed-client-id scheme all match. If not, it never touches the native
+SDK and shows a configuration error. It does not send iOS users through the
+hosted website OAuth flow.
 
 ## What you must add for the fully native (in-app sheet) flow
 1. Firebase console → project **algo-insight-1049f** → Project settings → Your apps
    → **Add app → iOS** → bundle ID `com.algo.insight`.
 2. Download **`GoogleService-Info.plist`** and drag it into Xcode under
    `App/App/` with "Copy items if needed" and the **App** target ticked.
-3. Open that plist, copy the **`REVERSED_CLIENT_ID`** value
-   (`com.googleusercontent.apps.NNNNN-xxxx`) and add it to `Info.plist` as a
-   second `CFBundleURLTypes` entry:
-   ```xml
-   <dict>
-     <key>CFBundleURLName</key><string>google-signin</string>
-     <key>CFBundleTypeRole</key><string>Editor</string>
-     <key>CFBundleURLSchemes</key>
-     <array><string>com.googleusercontent.apps.PASTE-YOURS</string></array>
-   </dict>
-   ```
-4. Rebuild. The app now uses Apple/Google's native account sheet; nothing else
+3. Run `npm run ios:build`. The iOS sync script validates the bundle ID and
+   automatically adds the plist's exact **`REVERSED_CLIENT_ID`** to `Info.plist`.
+4. Rebuild. The app now uses Google's native account sheet; nothing else
    changes because the ID token is exchanged with the same backend as Android.
 
 Note: `GoogleService-Info.plist` is also what Firebase **push notifications and

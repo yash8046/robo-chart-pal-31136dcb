@@ -56,14 +56,9 @@
 	<string>Automatic</string>
 
 	<!-- ── Deep links / OAuth callback ─────────────────────────────── -->
-	<!-- Mirrors the Android intent-filter for com.algo.insight://auth/callback
-	     used by the native Google sign-in flow. -->
-	<!-- GOOGLE SIGN-IN (REQUIRED): add a SECOND dict here whose
-	     CFBundleURLSchemes contains the REVERSED_CLIENT_ID value copied
-	     verbatim from GoogleService-Info.plist, e.g.
-	       <string>com.googleusercontent.apps.824601819203-xxxxxxxx</string>
-	     Without it the native Google sheet cannot return into the app and the
-	     code falls back to the browser flow. -->
+	<!-- com.algo.insight is retained for asset and other app deep links.
+	     scripts/configure-ios-google-signin.mjs adds the exact Google callback
+	     scheme from GoogleService-Info.plist before every iOS sync. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
