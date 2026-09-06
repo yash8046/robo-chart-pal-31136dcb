@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Zap, LogIn } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { subscribeRequireAuth, setGuestMode, type RequireAuthDetail } from '@/lib/guestMode';
 import { supabase } from '@/integrations/supabase/client';
 import BrandLogo from '@/components/BrandLogo';

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, Zap, BarChart3, CreditCard } from 'lucide-react';
+import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, BarChart3, CreditCard } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import BrandLogo from '@/components/BrandLogo';

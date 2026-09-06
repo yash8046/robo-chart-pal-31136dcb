@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
 import {
-  Zap, ArrowRight, Sun, Moon, Monitor, Plus,
+  ArrowRight, Sun, Moon, Monitor, Plus,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Reveal } from '@/components/landing/Reveal';

@@ -46,7 +46,7 @@ const PROBE_TIMEOUT_MS = 4000;
  * already reports offline, or as a "captive portal" sanity check on demand.
  *
  * We deliberately do NOT gate the "online" status on this probe succeeding,
- * because in WebView / preview iframes a HEAD to /favicon.ico can be blocked
+ * because in WebView / preview iframes a HEAD to /favicon.png can be blocked
  * by SW caching, CORS quirks, ad blockers, or short-lived 4xx responses —
  * any of which would produce false "no internet" screens even when the
  * network is perfectly healthy.
@@ -59,7 +59,7 @@ async function probeInternet(): Promise<boolean> {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
-    const url = `${window.location.origin}/favicon.ico?_cb=${Date.now()}`;
+    const url = `${window.location.origin}/favicon.png?_cb=${Date.now()}`;
     await fetch(url, { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
     clearTimeout(t);
     // Any HTTP response (even 404/5xx) means the network reached the server.

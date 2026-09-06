@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
-import { Zap, Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
+import { Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isNative, isIOSNative, nativeGoogleSignIn, nativeAppleSignIn } from '@/lib/capacitorAuth';
 import { lovable } from '@/integrations/lovable/index';
