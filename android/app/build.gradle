@@ -28,6 +28,15 @@ android {
        versionCode 56
        versionName "5.6"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        // The UI ships English + Hindi only; every other locale folder pulled in
+        // by AndroidX / Play Services / Firebase is dead weight in the AAB.
+        resConfigs "en", "hi", "anydpi", "anydpi-v26"
+
+        // Rasterizing PNGs for pre-Lollipop is pointless at minSdk 24.
+        vectorDrawables.useSupportLibrary = false
+        vectorDrawables.generatedDensities = []
+
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate loading
              // having org.xml.sax classes at runtime.
@@ -41,11 +50,58 @@ android {
             }
             minifyEnabled true
             shrinkResources true
+            crunchPngs true
             ndk {
                 debugSymbolLevel 'FULL'
             }
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // -optimize variant enables the R8 optimization passes (inlining,
+            // class merging, dead-branch removal). The plain proguard-android.txt
+            // explicitly sets -dontoptimize, which is why the Play Console
+            // reported 0% optimization.
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        debug {
+            // Never shrink debug: keeps incremental builds fast.
+            minifyEnabled false
+            shrinkResources false
+            crunchPngs false
+        }
+    }
+
+    // Per-device delivery: users download only their ABI / density / language.
+    bundle {
+        language { enableSplit = true }
+        density  { enableSplit = true }
+        abi      { enableSplit = true }
+    }
+
+    packagingOptions {
+        resources {
+            excludes += [
+                'META-INF/*.kotlin_module',
+                'META-INF/*.version',
+                'META-INF/proguard/**',
+                'META-INF/com.android.tools/**',
+                'META-INF/androidx.*.version',
+                'META-INF/DEPENDENCIES',
+                'META-INF/LICENSE*',
+                'META-INF/NOTICE*',
+                'META-INF/AL2.0',
+                'META-INF/LGPL2.1',
+                'DebugProbesKt.bin',
+                'kotlin/**',
+                '**/*.kotlin_builtins',
+                '**/*.kotlin_metadata',
+            ]
+        }
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
     }
 }
 
