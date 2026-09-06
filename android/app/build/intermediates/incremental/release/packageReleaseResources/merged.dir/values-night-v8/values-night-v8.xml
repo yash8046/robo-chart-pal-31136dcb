@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="native_ad_text">#FFFFFFFF</color>
+    <color name="native_ad_text_dim">#B3FFFFFF</color>
+    <color name="splash_background">#000000</color>
+    <style name="AppTheme" parent="Theme.AlgoInsight.Base.Dark"/>
+    <style name="AppTheme.NoActionBar" parent="Theme.AlgoInsight.Base.Dark"/>
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Dark"/>
+</resources>

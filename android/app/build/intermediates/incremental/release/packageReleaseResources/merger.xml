@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merger version="3"><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="main$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/dev-server/android/app/src/main/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="main" generated-set="main$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!&lt;dir>navigation"><source path="/dev-server/android/app/src/main/res"><file name="launch_background" path="/dev-server/android/app/src/main/res/drawable/launch_background.xml" qualifiers="" type="drawable"/><file name="native_ad_bg" path="/dev-server/android/app/src/main/res/drawable/native_ad_bg.xml" qualifiers="" type="drawable"/><file name="native_ad_cta_bg" path="/dev-server/android/app/src/main/res/drawable/native_ad_cta_bg.xml" qualifiers="" type="drawable"/><file name="splash" path="/dev-server/android/app/src/main/res/drawable/splash.png" qualifiers="" type="drawable"/><file name="splash_foreground" path="/dev-server/android/app/src/main/res/drawable/splash_foreground.png" qualifiers="" type="drawable"/><file name="splash_icon_transparent" path="/dev-server/android/app/src/main/res/drawable/splash_icon_transparent.xml" qualifiers="" type="drawable"/><file name="native_ad_view" path="/dev-server/android/app/src/main/res/layout/native_ad_view.xml" qualifiers="" type="layout"/><file path="/dev-server/android/app/src/main/res/values-night-v31/styles.xml" qualifiers="night-v31"><style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Dark"/></file><file path="/dev-server/android/app/src/main/res/values-night/colors.xml" qualifiers="night-v8"><color name="splash_background">#000000</color><color name="native_ad_text">#FFFFFFFF</color><color name="native_ad_text_dim">#B3FFFFFF</color></file><file path="/dev-server/android/app/src/main/res/values-night/styles.xml" qualifiers="night-v8"><style name="AppTheme" parent="Theme.AlgoInsight.Base.Dark"/><style name="AppTheme.NoActionBar" parent="Theme.AlgoInsight.Base.Dark"/><style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Dark"/></file><file path="/dev-server/android/app/src/main/res/values-v31/styles.xml" qualifiers="v31"><style name="Theme.AlgoInsight.Launch.Light" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/algo_splash_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_light</item>
+        <item name="windowSplashScreenAnimationDuration">0</item>
+        <item name="android:windowBackground">@color/algo_splash_light</item>
+        <item name="android:colorBackground">@color/algo_splash_light</item>
+        <item name="postSplashScreenTheme">@style/Theme.AlgoInsight.Base.Light</item>
+    </style><style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/algo_splash_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_dark</item>
+        <item name="windowSplashScreenAnimationDuration">0</item>
+        <item name="android:windowBackground">@color/algo_splash_dark</item>
+        <item name="android:colorBackground">@color/algo_splash_dark</item>
+        <item name="postSplashScreenTheme">@style/Theme.AlgoInsight.Base.Dark</item>
+    </style><style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Light"/></file><file path="/dev-server/android/app/src/main/res/values/colors.xml" qualifiers=""><color name="algo_splash_light">#F4F7FB</color><color name="algo_splash_dark">#000000</color><color name="splash_background">#F4F7FB</color><color name="native_ad_text">#DE000000</color><color name="native_ad_text_dim">#99000000</color></file><file path="/dev-server/android/app/src/main/res/values/strings.xml" qualifiers=""><string name="admob_app_id">ca-app-pub-8367984144739081~1142050331</string><string name="app_name">Algo Insight</string><string name="title_activity_main">Algo Insight</string><string name="package_name">com.algo.insight</string><string name="custom_url_scheme">com.algo.insight</string></file><file path="/dev-server/android/app/src/main/res/values/styles.xml" qualifiers=""><style name="Theme.AlgoInsight.Base.Light" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/algo_splash_light</item>
+        <item name="android:colorBackground">@color/algo_splash_light</item>
+        <item name="colorBackgroundFloating">@color/algo_splash_light</item>
+        <item name="colorPrimary">@color/algo_splash_light</item>
+        <item name="colorPrimaryDark">@color/algo_splash_light</item>
+        <item name="colorAccent">@android:color/black</item>
+        <item name="android:statusBarColor">@color/algo_splash_light</item>
+        <item name="android:navigationBarColor">@color/algo_splash_light</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:hardwareAccelerated">true</item>
+    </style><style name="Theme.AlgoInsight.Base.Dark" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">@color/algo_splash_dark</item>
+        <item name="android:colorBackground">@color/algo_splash_dark</item>
+        <item name="colorBackgroundFloating">@color/algo_splash_dark</item>
+        <item name="colorPrimary">@color/algo_splash_dark</item>
+        <item name="colorPrimaryDark">@color/algo_splash_dark</item>
+        <item name="colorAccent">@android:color/white</item>
+        <item name="android:statusBarColor">@color/algo_splash_dark</item>
+        <item name="android:navigationBarColor">@color/algo_splash_dark</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:hardwareAccelerated">true</item>
+    </style><style name="AppTheme" parent="Theme.AlgoInsight.Base.Light"/><style name="AppTheme.NoActionBar" parent="Theme.AlgoInsight.Base.Light"/><style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Light"/><style name="Theme.AlgoInsight.Launch.Light" parent="Theme.AlgoInsight.Base.Light"/><style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.AlgoInsight.Base.Dark"/></file><file name="config" path="/dev-server/android/app/src/main/res/xml/config.xml" qualifiers="" type="xml"/></source></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="release$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/dev-server/android/app/src/release/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="release" generated-set="release$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!&lt;dir>navigation"><source path="/dev-server/android/app/src/release/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="generated$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/dev-server/android/app/build/generated/res/resValues/release"/><source path="/dev-server/android/app/build/generated/res/processReleaseGoogleServices"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="generated" generated-set="generated$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!&lt;dir>navigation"><source path="/dev-server/android/app/build/generated/res/resValues/release"/><source path="/dev-server/android/app/build/generated/res/processReleaseGoogleServices"><file path="/dev-server/android/app/build/generated/res/processReleaseGoogleServices/values/values.xml" qualifiers=""><string name="default_web_client_id" translatable="false">824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com</string><string name="gcm_defaultSenderId" translatable="false">824601819203</string><string name="google_api_key" translatable="false">AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE</string><string name="google_app_id" translatable="false">1:824601819203:android:d6813c8d7e81b86b13fcf6</string><string name="google_crash_reporting_api_key" translatable="false">AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE</string><string name="google_storage_bucket" translatable="false">algo-insight-1049f.firebasestorage.app</string><string name="project_id" translatable="false">algo-insight-1049f</string></file></source></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="res-processReleaseGoogleServices$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"/><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="res-processReleaseGoogleServices" generated-set="res-processReleaseGoogleServices$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!&lt;dir>navigation"/><mergedItems/></merger>

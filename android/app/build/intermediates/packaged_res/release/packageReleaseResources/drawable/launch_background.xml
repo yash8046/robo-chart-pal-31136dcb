@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solid dark background only — no centered icon. The custom JS splash takes over
+     instantly once the WebView paints, so showing the icon here would cause a
+     visual "jump" when the React splash mounts. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+</layer-list>
