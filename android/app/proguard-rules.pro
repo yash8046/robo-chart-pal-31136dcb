@@ -1,79 +1,71 @@
 # =============================================================================
-# Algo Insight — ProGuard / R8 rules
-# Required because release builds use `minifyEnabled true` + `shrinkResources true`.
-# Without these the first-install release APK crashes on launch because R8 strips
-# classes that Capacitor / Play Billing / AdMob / Credential Manager load via
-# reflection.
+# Algo Insight — R8 rules (release: minifyEnabled + shrinkResources + full mode)
+#
+# PRINCIPLE: keep ONLY what is genuinely reached by reflection / the manifest /
+# a JS bridge. Every `-keep class x.** { *; }` disables obfuscation AND
+# optimization for that whole package, which is what previously pinned the Play
+# Console dashboard at ~22% shrinking / 22% obfuscation.
+#
+# All of AdMob, Play Services, Play Billing, Firebase, Credential Manager and
+# AndroidX ship their own *consumer* ProGuard rules inside their AARs; R8 reads
+# those automatically. Re-declaring blanket keeps for them is pure size loss.
 # =============================================================================
 
-# ----- Capacitor core + plugins (reflective lookup by class name) -----
--keep class com.getcapacitor.** { *; }
--keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
--keep class * extends com.getcapacitor.Plugin { *; }
--keepclassmembers class * extends com.getcapacitor.Plugin {
+# ----- Crash-report readability (Play mapping upload) -----
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# Reflection/generics metadata actually consumed at runtime by Capacitor and
+# the Play Billing / GMS Task APIs.
+-keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*,AnnotationDefault
+
+# ----- Capacitor bridge -----
+# Capacitor resolves plugins by class name from capacitor.plugins.json and
+# invokes @PluginMethod methods reflectively. Keep the class name + the bridge
+# surface only; internals stay shrinkable/obfuscatable.
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * {
     @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
     public <init>(...);
 }
+-keep class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    public <init>(...);
+}
+# Capacitor reads these annotations at runtime.
+-keep @interface com.getcapacitor.annotation.**
+-keep @interface com.getcapacitor.PluginMethod
 
-# Our own custom Capacitor plugins
--keep class com.algo.insight.** { *; }
-
-# Cordova compatibility layer pulled in by Capacitor
--keep class org.apache.cordova.** { *; }
-
-# ----- WebView JS interface -----
+# WebView <-> JS bridge entry points.
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# ----- Google Mobile Ads (AdMob) -----
--keep class com.google.android.gms.ads.** { *; }
--dontwarn com.google.android.gms.ads.**
--keep class com.google.android.gms.internal.ads.** { *; }
--dontwarn com.google.android.gms.internal.ads.**
-
-# ----- Google Play Services / Auth / Identity -----
--keep class com.google.android.gms.** { *; }
--dontwarn com.google.android.gms.**
--keep class com.google.android.libraries.identity.googleid.** { *; }
--dontwarn com.google.android.libraries.identity.googleid.**
-
-# ----- Credential Manager -----
--keep class androidx.credentials.** { *; }
--dontwarn androidx.credentials.**
-
-# ----- Google Play Billing -----
--keep class com.android.billingclient.api.** { *; }
--dontwarn com.android.billingclient.api.**
-
-# ----- Firebase (auth + messaging + analytics via plugins) -----
--keep class com.google.firebase.** { *; }
--dontwarn com.google.firebase.**
-
-# ----- Facebook SDK (required by @capacitor-firebase/authentication R8 pass) -----
--keep class com.facebook.** { *; }
+# ----- Facebook auth provider is NOT used (google.com + apple.com only) -----
+# The dependency has been removed; @capacitor-firebase/authentication still
+# references the classes, so silence the R8 missing-class warnings.
 -dontwarn com.facebook.**
 
-# ----- AndroidX Lifecycle (ProcessLifecycleOwner used by AppOpenAdManager) -----
--keep class androidx.lifecycle.** { *; }
--dontwarn androidx.lifecycle.**
-
-# ----- Kotlin metadata + coroutines (pulled in by Credential Manager) -----
--keep class kotlin.Metadata { *; }
+# ----- Warnings for optional/absent transitive code paths -----
 -dontwarn kotlin.**
 -dontwarn kotlinx.**
+-dontwarn javax.annotation.**
+-dontwarn org.apache.cordova.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.lang.model.**
 
-# ----- Generic Android annotations / enums -----
--keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, SourceFile, LineNumberTable
--keepclassmembers enum * {
-    public static **[] values();
-    public static ** valueOf(java.lang.String);
-}
-
-# Keep native methods
--keepclasseswithmembernames class * {
+# ----- Native methods -----
+-keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
 
-# Keep custom application class
--keep class com.algo.insight.AlgoInsightApp { *; }
+# ----- Enums: R8 handles values()/valueOf() itself in full mode; only keep the
+# ones crossing the JSON/bridge boundary if a runtime failure ever proves it.
+
+# ----- Aggressive optimization knobs -----
+-allowaccessmodification
+-repackageclasses ''
+-optimizationpasses 5

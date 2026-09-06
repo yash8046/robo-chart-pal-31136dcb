@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="com.algo.insight">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -32,6 +33,26 @@
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
             android:value="true" />
 
+
+        <!--
+          Startup cost trim: emoji2 eagerly loads a ~300 KB font metadata blob
+          and scans all text views at process start. The UI is a WebView (which
+          renders emoji itself) plus two tiny native ad layouts, so the
+          initializers are removed. ProcessLifecycleInitializer is kept — the
+          App Open ad manager depends on it.
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+            <meta-data
+                android:name="androidx.emoji2.text.DefaultEmojiCompatConfig"
+                tools:node="remove" />
+        </provider>
 
         <activity
             android:name=".MainActivity"
