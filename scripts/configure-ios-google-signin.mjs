@@ -41,9 +41,28 @@ let infoPlist = readFileSync(infoPlistPath, 'utf8');
 if (!infoPlist.includes(`<string>${reversedClientId}</string>`)) {
   const urlTypesKey = '<key>CFBundleURLTypes</key>';
   const keyIndex = infoPlist.indexOf(urlTypesKey);
-  const arrayEndIndex = infoPlist.indexOf('</array>', keyIndex);
-  if (keyIndex < 0 || arrayEndIndex < 0) {
+  const outerArrayStartIndex = infoPlist.indexOf('<array>', keyIndex);
+  if (keyIndex < 0 || outerArrayStartIndex < 0) {
     fail('Info.plist has no CFBundleURLTypes array to update.');
+  }
+
+  const arrayTagPattern = /<\/?array>/g;
+  arrayTagPattern.lastIndex = outerArrayStartIndex;
+  let depth = 0;
+  let arrayEndIndex = -1;
+  for (let match = arrayTagPattern.exec(infoPlist); match; match = arrayTagPattern.exec(infoPlist)) {
+    if (match[0] === '<array>') {
+      depth += 1;
+    } else {
+      depth -= 1;
+      if (depth === 0) {
+        arrayEndIndex = match.index;
+        break;
+      }
+    }
+  }
+  if (arrayEndIndex < 0) {
+    fail('Info.plist has an invalid CFBundleURLTypes array.');
   }
 
   const googleUrlType = `\t\t<dict>\n\t\t\t<key>CFBundleURLName</key>\n\t\t\t<string>google-signin</string>\n\t\t\t<key>CFBundleTypeRole</key>\n\t\t\t<string>Editor</string>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>${reversedClientId}</string>\n\t\t\t</array>\n\t\t</dict>\n\t`;
