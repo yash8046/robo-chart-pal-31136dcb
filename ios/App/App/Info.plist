@@ -69,7 +69,17 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.algo.insight</string>
+					<dict>
+			<key>CFBundleURLName</key>
+			<string>google-signin</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.824601819203-u7dn5mlj0htjvrorb0ao2iuk8jmrln57</string>
 			</array>
+		</dict>
+	</array>
 		</dict>
 	</array>
 
