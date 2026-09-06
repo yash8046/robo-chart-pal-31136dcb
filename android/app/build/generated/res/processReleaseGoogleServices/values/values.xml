@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="default_web_client_id" translatable="false">824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com</string>
+    <string name="gcm_defaultSenderId" translatable="false">824601819203</string>
+    <string name="google_api_key" translatable="false">AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE</string>
+    <string name="google_app_id" translatable="false">1:824601819203:android:d6813c8d7e81b86b13fcf6</string>
+    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE</string>
+    <string name="google_storage_bucket" translatable="false">algo-insight-1049f.firebasestorage.app</string>
+    <string name="project_id" translatable="false">algo-insight-1049f</string>
+</resources>

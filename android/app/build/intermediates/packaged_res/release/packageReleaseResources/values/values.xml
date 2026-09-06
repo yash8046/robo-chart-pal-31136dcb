@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="algo_splash_dark">#000000</color>
+    <color name="algo_splash_light">#F4F7FB</color>
+    <color name="native_ad_text">#DE000000</color>
+    <color name="native_ad_text_dim">#99000000</color>
+    <color name="splash_background">#F4F7FB</color>
+    <string name="admob_app_id">ca-app-pub-8367984144739081~1142050331</string>
+    <string name="app_name">Algo Insight</string>
+    <string name="custom_url_scheme">com.algo.insight</string>
+    <string name="default_web_client_id" translatable="false">824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com</string>
+    <string name="gcm_defaultSenderId" translatable="false">824601819203</string>
+    <string name="google_api_key" translatable="false">AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE</string>
+    <string name="google_app_id" translatable="false">1:824601819203:android:d6813c8d7e81b86b13fcf6</string>
+    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE</string>
+    <string name="google_storage_bucket" translatable="false">algo-insight-1049f.firebasestorage.app</string>
+    <string name="package_name">com.algo.insight</string>
+    <string name="project_id" translatable="false">algo-insight-1049f</string>
+    <string name="title_activity_main">Algo Insight</string>
+    <style name="AppTheme" parent="Theme.AlgoInsight.Base.Light"/>
+    <style name="AppTheme.NoActionBar" parent="Theme.AlgoInsight.Base.Light"/>
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Light"/>
+    <style name="Theme.AlgoInsight.Base.Dark" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">@color/algo_splash_dark</item>
+        <item name="android:colorBackground">@color/algo_splash_dark</item>
+        <item name="colorBackgroundFloating">@color/algo_splash_dark</item>
+        <item name="colorPrimary">@color/algo_splash_dark</item>
+        <item name="colorPrimaryDark">@color/algo_splash_dark</item>
+        <item name="colorAccent">@android:color/white</item>
+        <item name="android:statusBarColor">@color/algo_splash_dark</item>
+        <item name="android:navigationBarColor">@color/algo_splash_dark</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:hardwareAccelerated">true</item>
+    </style>
+    <style name="Theme.AlgoInsight.Base.Light" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/algo_splash_light</item>
+        <item name="android:colorBackground">@color/algo_splash_light</item>
+        <item name="colorBackgroundFloating">@color/algo_splash_light</item>
+        <item name="colorPrimary">@color/algo_splash_light</item>
+        <item name="colorPrimaryDark">@color/algo_splash_light</item>
+        <item name="colorAccent">@android:color/black</item>
+        <item name="android:statusBarColor">@color/algo_splash_light</item>
+        <item name="android:navigationBarColor">@color/algo_splash_light</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:hardwareAccelerated">true</item>
+    </style>
+    <style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.AlgoInsight.Base.Dark"/>
+    <style name="Theme.AlgoInsight.Launch.Light" parent="Theme.AlgoInsight.Base.Light"/>
+</resources>
