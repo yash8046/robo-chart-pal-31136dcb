@@ -1,5 +1,3 @@
-import logoAsset from '@/assets/algo-insight-logo.png.asset.json';
-
 interface BrandLogoProps {
   className?: string;
   alt?: string;
@@ -13,7 +11,7 @@ export default function BrandLogo({
 }: BrandLogoProps) {
   return (
     <img
-      src={logoAsset.url}
+      src="/app-icon.png"
       alt={alt}
       className={`shrink-0 object-contain ${className}`}
       loading={priority ? 'eager' : 'lazy'}
