@@ -330,18 +330,11 @@ export default function AuthPage() {
           <UserCircle2 className="w-4 h-4" />
           Continue as guest
         </button>
-        <p className="text-[10px] text-muted-foreground text-center mt-1.5">
-          You'll need to sign in to trade, run backtests, or use AI features.
-        </p>
-
-
-
-        <p className="text-[11px] text-muted-foreground text-center mt-4">Paper trading platform · No real money involved · v5.0</p>
-        <p className="text-[11px] text-muted-foreground text-center mt-2">
+        <p className="text-[11px] text-muted-foreground text-center mt-4">
           <a href="/privacy" className="hover:text-primary underline-offset-2 hover:underline">Privacy Policy</a>
           <span className="mx-2">·</span>
           <a href="/terms" className="hover:text-primary underline-offset-2 hover:underline">Terms of Service</a>
-          <span className="mx-2">·</span>
+          <span className="mx-2" aria-hidden="true"> </span>
           <a href="/disclaimer" className="hover:text-primary underline-offset-2 hover:underline">Disclaimer</a>
         </p>
       </div>
