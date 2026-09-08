@@ -117,7 +117,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["shown": false]); return
             }
             let adView = AlgoNativeAdView(nativeAd: slot.nativeAd, dark: theme == "dark")
-            adView.frame = frame
+            self.apply(frame, to: adView)
             container.addSubview(adView)
             slot.view = adView
             NSLog("[iOS Native Ad] view attached at %@", NSCoder.string(for: frame))
@@ -132,7 +132,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let frame = rect(from: call)
         positionUpdates += 1
         DispatchQueue.main.async {
-            slot.view?.frame = frame
+            self.apply(frame, to: slot.view)
             call.resolve()
         }
     }
@@ -174,6 +174,10 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         return token
     }
 
+    /// JS reports CSS-viewport coordinates relative to the WebView. The overlay
+    /// lives in the WebView's superview, so the rect must be converted, then
+    /// clamped so it can never ride up over the header / safe area while the
+    /// user scrolls upward.
     private func rect(from call: CAPPluginCall) -> CGRect {
         let x = call.getDouble("x") ?? 0
         let y = call.getDouble("y") ?? 0
@@ -181,7 +185,34 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let h = call.getDouble("height") ?? 0
         let clipTop = call.getDouble("clipTop") ?? 0
         let clipBottom = call.getDouble("clipBottom") ?? 0
-        return CGRect(x: x, y: y + clipTop, width: w, height: max(0, h - clipTop - clipBottom))
+
+        var frame = CGRect(x: x, y: y + clipTop, width: w, height: max(0, h - clipTop - clipBottom))
+
+        guard let webView = self.webView, let container = webView.superview else { return frame }
+        let origin = webView.convert(CGPoint.zero, to: container)
+        frame = frame.offsetBy(dx: origin.x, dy: origin.y)
+
+        // Hard floor: safe-area top (notch / Dynamic Island) of the WebView.
+        let minY = origin.y + webView.safeAreaInsets.top
+        if frame.minY < minY {
+            let delta = minY - frame.minY
+            frame = CGRect(x: frame.minX, y: minY, width: frame.width, height: max(0, frame.height - delta))
+        }
+        // Never spill past the bottom of the WebView.
+        let maxY = origin.y + webView.bounds.height
+        if frame.maxY > maxY {
+            frame = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: max(0, maxY - frame.minY))
+        }
+        return frame
+    }
+
+    /// An overlay squeezed below a usable height is hidden instead of drawn as
+    /// a sliver over content.
+    private func apply(_ frame: CGRect, to view: UIView?) {
+        guard let view = view else { return }
+        view.clipsToBounds = true
+        view.frame = frame
+        view.isHidden = frame.height < 48
     }
 
     private func requestAd(unit: String, placement: String, completion: @escaping (NativeAd?, String?) -> Void) {

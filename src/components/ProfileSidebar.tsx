@@ -11,6 +11,7 @@ import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useDisplayName } from '@/lib/displayName';
 import { PLAY_STORE_URL } from '@/lib/shareAsset';
 import { useAdminRole } from '@/hooks/useAdminRole';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -90,7 +91,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
     sumCurrent(positions) + sumCurrent(cryptoPositions) + (sipTotals?.currentValue || 0);
   const totalPnl = totalCurrent - totalInvested;
 
-  const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
+  const { displayName: userName } = useDisplayName(user);
   const userEmail = user?.email || '';
   const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);

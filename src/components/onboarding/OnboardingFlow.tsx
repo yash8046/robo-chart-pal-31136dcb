@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { resolveDisplayName, setCanonicalName, loadCanonicalName } from '@/lib/displayName';
 import { useUserRegion, type UserRegion, type NotificationMarket } from '@/hooks/useUserRegion';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
@@ -126,12 +127,14 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       : 'system'
   );
 
-  // Hydrate name from auth metadata if available.
+  // Hydrate name from the canonical profile name (falls back to the provider name).
   useEffect(() => {
     if (!user) return;
-    const meta = (user.user_metadata as any) || {};
-    const initial = meta.full_name || meta.name || user.email?.split('@')[0] || '';
-    setProfile(p => ({ ...p, full_name: p.full_name || initial }));
+    (async () => {
+      await loadCanonicalName(user);
+      const initial = resolveDisplayName(user);
+      setProfile(p => ({ ...p, full_name: p.full_name || initial }));
+    })();
   }, [user]);
 
   // NOTE: We intentionally do NOT call setTheme(theme) on mount — that would
@@ -287,6 +290,9 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
         }
         return;
       }
+      // The name chosen here is the user's own choice — make it canonical.
+      setCanonicalName(user.id, profile.full_name.trim());
+
 
       // Ensure region is persisted even if user back-tracked.
       if (region && !userRegion.region_chosen_at) {
