@@ -94,12 +94,8 @@ export function useNotifications() {
     setLoading(false);
   }, [user]);
 
-  // Derive a friendly first name for {name} interpolation in notifications.
-  const displayName = useMemo(() => {
-    const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
-    const raw = (meta.full_name || meta.name || user?.email?.split('@')[0] || 'there').trim();
-    return raw.split(/\s+/)[0] || 'there';
-  }, [user]);
+  // Friendly first name for {name} interpolation — canonical profile name first.
+  const { firstName: displayName } = useDisplayName(user);
 
   // Merge, personalize ({name} → displayName), and sort all items
   const items = useMemo(() => {

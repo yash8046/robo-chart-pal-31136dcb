@@ -7,14 +7,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useDisplayName } from '@/lib/displayName';
 import { IS_NATIVE } from '@/lib/isNative';
 import SwipeableNotification from '@/components/SwipeableNotification';
 
-function deriveFirstName(user: any): string {
-  const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
-  const raw = (meta.full_name || meta.name || user?.email?.split('@')[0] || 'there').toString().trim();
-  return raw.split(/\s+/)[0] || 'there';
-}
 
 function stripName(text: string | null | undefined, name: string): string {
   if (!text) return text ?? '';
