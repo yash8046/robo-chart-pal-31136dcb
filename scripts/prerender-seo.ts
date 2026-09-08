@@ -94,7 +94,18 @@ function installBrowserShims() {
   if (!g.sessionStorage) g.sessionStorage = storage;
   if (!g.window) {
     g.window = g;
-    g.window.location = { href: BASE_URL + "/", origin: BASE_URL, pathname: "/", search: "", hash: "" };
+    g.window.location = {
+      href: BASE_URL + "/",
+      origin: BASE_URL,
+      protocol: "https:",
+      host: "algoinsight.in",
+      hostname: "algoinsight.in",
+      port: "",
+      pathname: "/",
+      search: "",
+      hash: "",
+    };
+    g.location = g.window.location;
     g.window.addEventListener = () => {};
     g.window.removeEventListener = () => {};
     g.window.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} });
