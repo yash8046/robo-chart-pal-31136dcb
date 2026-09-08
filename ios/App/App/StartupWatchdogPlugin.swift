@@ -60,21 +60,38 @@ public class StartupWatchdogPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDel
         ])
     }
 
-    private static let watchdogSeconds: TimeInterval = 8
+    private static let watchdogSeconds: TimeInterval = 5
+    private static let secondChanceSeconds: TimeInterval = 5
     private static var bootedAt = CFAbsoluteTimeGetCurrent()
 
     private var contentIsReady = false
-    private var didRecover = false
+    private var recoveryAttempts = 0
 
     override public func load() {
         StartupTraceLog.mark("Capacitor initialized")
         StartupTraceLog.mark("WebView created")
 
         DispatchQueue.main.asyncAfter(deadline: .now() + StartupWatchdogPlugin.watchdogSeconds) { [weak self] in
-            guard let self = self, !self.contentIsReady, !self.didRecover else { return }
-            self.didRecover = true
-            StartupTraceLog.mark("App content NOT ready after \(Int(StartupWatchdogPlugin.watchdogSeconds))s — reloading WebView once")
-            self.bridge?.webView?.reload()
+            self?.recoverIfBlank()
+        }
+    }
+
+    /// Bounded blank-screen recovery: reload once, and if the WebView still
+    /// never signals a paint, re-navigate to the bundled start URL (which also
+    /// rebuilds a renderer that died during the cold-start race).
+    private func recoverIfBlank() {
+        guard !contentIsReady, recoveryAttempts < 2 else { return }
+        recoveryAttempts += 1
+        StartupTraceLog.mark("App content NOT ready — recovery attempt \(recoveryAttempts)")
+
+        if recoveryAttempts == 1 {
+            bridge?.webView?.reload()
+        } else if let url = bridge?.config.serverURL ?? URL(string: "capacitor://localhost") {
+            bridge?.webView?.load(URLRequest(url: url))
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + StartupWatchdogPlugin.secondChanceSeconds) { [weak self] in
+            self?.recoverIfBlank()
         }
     }
 
