@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { resolveDisplayName, setCanonicalName, loadCanonicalName } from '@/lib/displayName';
 import { useUserRegion, type UserRegion, type NotificationMarket } from '@/hooks/useUserRegion';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
