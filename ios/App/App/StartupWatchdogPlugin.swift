@@ -86,7 +86,7 @@ public class StartupWatchdogPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDel
 
         if recoveryAttempts == 1 {
             bridge?.webView?.reload()
-        } else if let url = bridge?.config.serverURL ?? URL(string: "capacitor://localhost") {
+        } else if let url = bridge?.webView?.url ?? URL(string: "capacitor://localhost") {
             bridge?.webView?.load(URLRequest(url: url))
         }
 
