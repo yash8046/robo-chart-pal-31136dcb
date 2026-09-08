@@ -24,6 +24,7 @@ import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection
 import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useRewardState } from '@/hooks/useRewardState';
+import BrandWordmark from '@/components/BrandWordmark';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
   trading: { label: 'Trading', iconName: 'bar-chart-3' },
@@ -308,8 +309,8 @@ export default function ProfilePage() {
 
         {/* ─── App Version ─── */}
         <div className="px-4 pb-6 pt-2">
-          <p className="text-center text-[10px] text-muted-foreground/40 font-mono">
-            Algo Insight v5.0 • Build 50
+          <p className="flex items-center justify-center gap-1 text-center text-[10px] text-muted-foreground/40 font-mono">
+            <BrandWordmark /> <span>v5.0 • Build 50</span>
           </p>
         </div>
       </div>

@@ -12,6 +12,7 @@ import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
 import DailyMissionsButton from '@/components/DailyMissionsButton';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 export default function TopBar() {
   const location = useLocation();
@@ -38,7 +39,7 @@ export default function TopBar() {
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <BrandLogo className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg" priority />
-            <span className="text-base sm:text-lg font-bold text-foreground tracking-tight">AlgoInsight</span>
+            <BrandWordmark className="text-base sm:text-lg" />
           </div>
 
           {!isMobile && (

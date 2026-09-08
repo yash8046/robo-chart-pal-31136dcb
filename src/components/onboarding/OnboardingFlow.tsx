@@ -20,6 +20,7 @@ import { requestPushPermission } from '@/lib/pushNotifications';
 import { COUNTRIES_193 } from '@/lib/countries';
 import { haptics } from '@/lib/haptics';
 import { isPlausiblePhone, minPhoneDigits } from '@/lib/phoneValidation';
+import BrandWordmark from '@/components/BrandWordmark';
 
 const COUNTRIES = COUNTRIES_193;
 
@@ -552,7 +553,7 @@ function StepWelcome({ onContinue }: { onContinue: () => void }) {
         transition={{ delay: 0.15, duration: 0.4 }}
         className="text-[32px] font-black tracking-tight text-foreground"
       >
-        Welcome to <span className="text-[#2DD4BF]">Algo Insight</span>
+        Welcome to <BrandWordmark />
       </motion.h1>
 
       <motion.p
