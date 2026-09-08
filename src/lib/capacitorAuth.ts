@@ -69,11 +69,17 @@ export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
     });
     const idToken = result?.credential?.idToken;
     if (!idToken) throw new Error('NO_ID_TOKEN');
+    // The native SDK embeds a nonce in the ID token; the backend rejects the
+    // token unless the raw nonce is supplied alongside it (and rejects a raw
+    // nonce when the token carries none), so mirror exactly what came back.
+    const nonce = (result?.credential as { nonce?: string } | undefined)?.nonce;
     const { error } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: idToken,
+      ...(nonce ? { nonce } : {}),
     });
     if (error) throw error;
+
     console.log('[CapacitorAuth] iOS native Google sign-in complete');
     return {};
   } catch (e: any) {
