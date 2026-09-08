@@ -193,6 +193,7 @@
 				A10000212B0000010000AA03 /* AppOpenAdPlugin.swift in Sources */,
 				A10000222B0000010000AA04 /* NativeAdPlugin.swift in Sources */,
 				A10000232B0000010000AA05 /* StartupWatchdogPlugin.swift in Sources */,
+				A10000252B0000010000AA07 /* ThemePrefsPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

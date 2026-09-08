@@ -32,7 +32,7 @@ public class ThemePrefsPlugin: CAPPlugin, CAPBridgedPlugin {
     public static func backgroundColor(for traits: UITraitCollection) -> UIColor {
         let style = resolvedStyle()
         let dark = style == .dark || (style == .unspecified && traits.userInterfaceStyle == .dark)
-        return dark ? .black : UIColor(red: 244 / 255, green: 247 / 255, blue: 251 / 255, alpha: 1)
+        return dark ? .black : .white
     }
 
     @objc func set(_ call: CAPPluginCall) {
