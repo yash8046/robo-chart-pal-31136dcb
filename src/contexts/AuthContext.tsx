@@ -253,6 +253,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (event === 'SIGNED_OUT') {
+        import('@/lib/displayName').then(m => m.clearCanonicalName()).catch(() => {});
         import('@/lib/adService').then(m => m.setAuthenticatedForAds(false)).catch(() => {});
         import('@/lib/analytics').then(m => m.setAnalyticsUserId(null)).catch(() => {});
       }
