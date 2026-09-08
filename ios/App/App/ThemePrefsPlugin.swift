@@ -16,6 +16,10 @@ public class ThemePrefsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static let key = "app_theme"
 
+    /// Posted when the user changes the theme so the on-screen view controller
+    /// can update its trait override for the next cold start / splash frame.
+    public static let didChangeNotification = Notification.Name("AlgoInsightThemePrefsDidChange")
+
     public static func readTheme() -> String {
         let value = UserDefaults.standard.string(forKey: key) ?? "system"
         return ["light", "dark", "system"].contains(value) ? value : "system"
@@ -40,6 +44,9 @@ public class ThemePrefsPlugin: CAPPlugin, CAPBridgedPlugin {
         let theme = ["light", "dark", "system"].contains(requested) ? requested : "system"
         UserDefaults.standard.set(theme, forKey: Self.key)
         UserDefaults.standard.synchronize()
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: Self.didChangeNotification, object: nil)
+        }
 
         call.resolve(["theme": theme])
     }
