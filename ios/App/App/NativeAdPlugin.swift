@@ -117,7 +117,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["shown": false]); return
             }
             let adView = AlgoNativeAdView(nativeAd: slot.nativeAd, dark: theme == "dark")
-            adView.frame = frame
+            self.apply(frame, to: adView)
             container.addSubview(adView)
             slot.view = adView
             NSLog("[iOS Native Ad] view attached at %@", NSCoder.string(for: frame))
@@ -132,7 +132,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let frame = rect(from: call)
         positionUpdates += 1
         DispatchQueue.main.async {
-            slot.view?.frame = frame
+            self.apply(frame, to: slot.view)
             call.resolve()
         }
     }
