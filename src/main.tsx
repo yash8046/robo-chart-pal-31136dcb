@@ -272,21 +272,25 @@ document.getElementById('crawler-home')?.remove();
 // native Capacitor build never satisfies this branch.
 // ────────────────────────────────────────────────────────────────
 async function boot() {
-  const { isSeoPath } = await import("./lib/seo/seoConfig");
-  const isWeb = !Capacitor.isNativePlatform();
-  const isSeo = isWeb && isSeoPath(window.location.pathname);
+  let Tree: any = App;
+  try {
+    const { isSeoPath } = await import("./lib/seo/seoConfig");
+    const isWeb = !Capacitor.isNativePlatform();
+    const isSeo = isWeb && isSeoPath(window.location.pathname);
 
-  // Remote asset catalog (crypto pairs / commodities) — background refresh so
-  // newly added assets appear without an app update.
-  if (!isSeo) {
-    void import("./lib/assetCatalog").then(m => m.initAssetCatalog()).catch(() => {});
+    // Remote asset catalog (crypto pairs / commodities) — background refresh so
+    // newly added assets appear without an app update.
+    if (!isSeo) {
+      void import("./lib/assetCatalog").then(m => m.initAssetCatalog()).catch(() => {});
+    }
+
+    if (isSeo) Tree = (await import("./pages/seo/SeoShellApp")).default;
+  } catch (e) {
+    // A failed dynamic import during cold start must never leave a blank
+    // screen — fall back to the main app tree.
+    console.warn("boot(): falling back to main app tree", e);
+    Tree = App;
   }
-
-
-  const tree = isSeo
-    ? (await import("./pages/seo/SeoShellApp")).default
-    : App;
-  const Tree = tree as any;
 
   createRoot(document.getElementById("root")!).render(
     <RootErrorBoundary>
@@ -296,6 +300,19 @@ async function boot() {
     </RootErrorBoundary>
   );
 }
-boot();
+boot().catch((e) => {
+  console.error("boot() failed", e);
+  try {
+    createRoot(document.getElementById("root")!).render(
+      <RootErrorBoundary>
+        <HelmetProvider>
+          <App />
+        </HelmetProvider>
+      </RootErrorBoundary>
+    );
+  } catch {
+    document.getElementById("boot-splash")?.remove();
+  }
+});
 
 
