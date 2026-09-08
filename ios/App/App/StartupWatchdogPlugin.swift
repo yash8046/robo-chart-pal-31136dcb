@@ -76,20 +76,38 @@ public class StartupWatchdogPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDel
         }
     }
 
-    /// Bounded blank-screen recovery: reload once, and if the WebView still
-    /// never signals a paint, re-navigate to the bundled start URL (which also
-    /// rebuilds a renderer that died during the cold-start race).
+    /// Bounded blank-screen recovery. Before reloading, independently ask the
+    /// page whether React has committed visible content. This prevents a late
+    /// bridge callback from causing a reload after the app is already painted.
     private func recoverIfBlank() {
         guard !contentIsReady, recoveryAttempts < 2 else { return }
-        recoveryAttempts += 1
-        StartupTraceLog.mark("App content NOT ready — recovery attempt \(recoveryAttempts)")
-
-        if recoveryAttempts == 1 {
-            bridge?.webView?.reload()
-        } else if let url = bridge?.webView?.url ?? URL(string: "capacitor://localhost") {
-            bridge?.webView?.load(URLRequest(url: url))
+        guard let webView = bridge?.webView else {
+            scheduleNextCheck()
+            return
         }
 
+        let check = "document.getElementById('root')?.childElementCount > 0"
+        webView.evaluateJavaScript(check) { [weak self, weak webView] result, _ in
+            guard let self = self, !self.contentIsReady else { return }
+            if (result as? Bool) == true {
+                self.contentIsReady = true
+                StartupTraceLog.mark("App content verified by native watchdog")
+                return
+            }
+
+            self.recoveryAttempts += 1
+            StartupTraceLog.mark("App content NOT ready — recovery attempt \(self.recoveryAttempts)")
+            if self.recoveryAttempts == 1 {
+                webView?.reload()
+            } else if let url = webView?.url ?? URL(string: "capacitor://localhost") {
+                webView?.load(URLRequest(url: url))
+            }
+            self.scheduleNextCheck()
+        }
+    }
+
+    private func scheduleNextCheck() {
+        guard !contentIsReady, recoveryAttempts < 2 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + StartupWatchdogPlugin.secondChanceSeconds) { [weak self] in
             self?.recoverIfBlank()
         }
