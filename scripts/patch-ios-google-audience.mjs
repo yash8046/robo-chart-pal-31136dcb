@@ -27,15 +27,42 @@ if (!webClientId?.endsWith('.apps.googleusercontent.com')) {
   fail('No valid web OAuth client (client_type 3) was found in google-services.json.');
 }
 
-const original = readFileSync(handlerPath, 'utf8');
-const oldLine = 'let config = GIDConfiguration(clientID: clientId, serverClientID: clientId)';
-const newLine = `let config = GIDConfiguration(clientID: clientId, serverClientID: "${webClientId}")`;
+let source = readFileSync(handlerPath, 'utf8');
+const before = source;
 
-if (original.includes(newLine)) {
-  console.log('[patch-ios-google-audience] iOS Google token audience is already configured.');
-} else if (original.includes(oldLine)) {
-  writeFileSync(handlerPath, original.replace(oldLine, newLine));
-  console.log('[patch-ios-google-audience] Configured the existing web client as the iOS ID-token audience.');
+// 1) Audience: keep the iOS client for the callback, use the web client as the
+//    server audience the backend accepts.
+const oldConfig = 'let config = GIDConfiguration(clientID: clientId, serverClientID: clientId)';
+const newConfig = `let config = GIDConfiguration(clientID: clientId, serverClientID: "${webClientId}")`;
+if (!source.includes(newConfig)) {
+  if (!source.includes(oldConfig)) fail('GoogleAuthProviderHandler.swift changed upstream; refusing to apply an unsafe patch.');
+  source = source.replace(oldConfig, newConfig);
+}
+
+// 2) Nonce: the backend rejects a token whose nonce claim has no matching raw
+//    nonce ("Passed nonce and nonce in id_token should either both exist or
+//    not"). Always request an explicit nonce and hand the raw value back to JS
+//    so both sides always agree.
+const oldScopes = 'let scopes = call.getArray("scopes", String.self) ?? []';
+const newScopes = `${oldScopes}\n        let rawNonce = UUID().uuidString`;
+if (!source.includes('let rawNonce = UUID().uuidString')) {
+  if (!source.includes(oldScopes)) fail('Could not locate the scopes declaration in GoogleAuthProviderHandler.swift.');
+  source = source.replace(oldScopes, newScopes);
+
+  const oldCall = 'GIDSignIn.sharedInstance.signIn(withPresenting: controller, hint: nil, additionalScopes: scopes) {';
+  if (!source.includes(oldCall)) fail('Could not locate the GIDSignIn call in GoogleAuthProviderHandler.swift.');
+  source = source.replace(
+    oldCall,
+    'GIDSignIn.sharedInstance.signIn(withPresenting: controller, hint: nil, additionalScopes: scopes, nonce: rawNonce) {',
+  );
+
+  if (!source.includes('idToken: idToken, nonce: nil')) fail('Could not locate the nonce handoff in GoogleAuthProviderHandler.swift.');
+  source = source.split('idToken: idToken, nonce: nil').join('idToken: idToken, nonce: rawNonce');
+}
+
+if (source === before) {
+  console.log('[patch-ios-google-audience] iOS Google audience and nonce are already configured.');
 } else {
-  fail('GoogleAuthProviderHandler.swift changed upstream; refusing to apply an unsafe patch.');
+  writeFileSync(handlerPath, source);
+  console.log('[patch-ios-google-audience] Configured the web client audience and an explicit ID-token nonce for iOS.');
 }
