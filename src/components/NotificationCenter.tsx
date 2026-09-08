@@ -172,7 +172,7 @@ const NotificationItem = memo(function NotificationItem({
 export default function NotificationCenter() {
   const { items, unread, markRead, markAllRead, remove } = useNotifications();
   const { user } = useAuth();
-  const firstName = useMemo(() => deriveFirstName(user), [user]);
+  const { firstName } = useDisplayName(user);
   const { trackFeatureUse } = useGamificationContext();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
