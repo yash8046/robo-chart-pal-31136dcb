@@ -94,12 +94,25 @@ function installBrowserShims() {
   if (!g.sessionStorage) g.sessionStorage = storage;
   if (!g.window) {
     g.window = g;
-    g.window.location = { href: BASE_URL + "/", origin: BASE_URL, pathname: "/", search: "", hash: "" };
+    g.window.location = {
+      href: BASE_URL + "/",
+      origin: BASE_URL,
+      protocol: "https:",
+      host: "algoinsight.in",
+      hostname: "algoinsight.in",
+      port: "",
+      pathname: "/",
+      search: "",
+      hash: "",
+    };
+    g.location = g.window.location;
     g.window.addEventListener = () => {};
     g.window.removeEventListener = () => {};
     g.window.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} });
   }
-  if (!g.requestAnimationFrame) g.requestAnimationFrame = (cb: any) => setTimeout(() => cb(Date.now()), 0) as any;
+  // No-op: SSR must never run client-side effect callbacks (react-helmet-async
+  // schedules DOM writes through rAF and would touch a non-existent document).
+  if (!g.requestAnimationFrame) g.requestAnimationFrame = (_cb: any) => 0 as any;
   if (!g.cancelAnimationFrame) g.cancelAnimationFrame = (id: any) => clearTimeout(id);
   if (g.window && !g.window.requestAnimationFrame) g.window.requestAnimationFrame = g.requestAnimationFrame;
   if (!g.navigator) g.navigator = { userAgent: "node", language: "en-US" };
