@@ -97,6 +97,7 @@ const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
 import DisclaimerPage from "./pages/DisclaimerPage.tsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.tsx";
 import TermsOfService from "./pages/TermsOfService.tsx";
+import SupportPage from "./pages/SupportPage.tsx";
 
 const SipPage = lazyWithRetry(() => import("./pages/SipPage.tsx"));
 const StockDetailPage = lazyWithRetry(() => import("./pages/StockDetailPage.tsx"));
@@ -258,6 +259,7 @@ const standaloneRouteMap = {
   '/privacy': <PrivacyPolicy />,
   '/terms': <TermsOfService />,
   '/disclaimer': <DisclaimerPage />,
+  '/support': <SupportPage />,
 } as const;
 
 /** Re-applies native status bar config on every route change */
@@ -502,6 +504,7 @@ const App = () => {
               <Route path="/disclaimer" element={<DisclaimerPage />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/support" element={<SupportPage />} />
               <Route path="/login" element={<AuthRoute />} />
               <Route path="/auth" element={<AuthRoute />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
