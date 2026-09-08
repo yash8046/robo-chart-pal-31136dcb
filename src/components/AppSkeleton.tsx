@@ -1,4 +1,5 @@
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 /** Lightweight skeleton shown while auth initializes or lazy routes load */
 export default function AppSkeleton() {
@@ -8,7 +9,7 @@ export default function AppSkeleton() {
       <div className="flex items-center justify-between px-3 py-2.5 bg-card border-b border-border pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-2">
           <BrandLogo className="h-8 w-8 rounded-md" priority />
-          <span className="text-lg font-bold text-foreground tracking-tight">AlgoInsight</span>
+          <BrandWordmark className="text-lg" />
         </div>
         <div className="flex items-center gap-2">
           <div className="w-16 h-7 rounded-md bg-muted animate-pulse" />

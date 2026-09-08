@@ -4,6 +4,7 @@ import { Lock, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
@@ -70,7 +71,7 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-md">
         <div className="flex items-center justify-center gap-2 mb-8">
           <BrandLogo className="h-11 w-11 rounded-xl" priority />
-          <span className="text-2xl font-bold text-foreground tracking-tight">AlgoInsight</span>
+          <BrandWordmark className="text-2xl" />
         </div>
 
         <div className="bg-card border border-border rounded-xl p-8">

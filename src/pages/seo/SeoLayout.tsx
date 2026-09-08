@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { ReactNode } from "react";
 import type { BreadcrumbCrumb } from "@/lib/seo/schema";
 import BrandLogo from "@/components/BrandLogo";
+import BrandWordmark from "@/components/BrandWordmark";
 
 interface SeoLayoutProps {
   children: ReactNode;
@@ -27,7 +28,7 @@ export function SeoLayout({
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2">
             <BrandLogo className="h-7 w-7 rounded-md" priority />
-            <span className="font-semibold tracking-tight">AlgoInsight</span>
+            <BrandWordmark />
           </Link>
           <nav aria-label="Primary" className="hidden md:flex items-center gap-5 text-sm text-muted-foreground">
             <Link to="/market/us" className="hover:text-foreground">US market</Link>
@@ -72,7 +73,7 @@ export function SeoLayout({
       <footer className="mt-12 border-t border-border/60 py-8 text-sm text-muted-foreground">
         <div className="max-w-6xl mx-auto px-4 grid gap-6 md:grid-cols-4">
           <div>
-            <div className="font-semibold text-foreground mb-2">AlgoInsight</div>
+            <BrandWordmark className="mb-2" />
             <p className="max-w-xs text-xs">AI-powered market research and paper trading for stocks, ETFs, indices and crypto. Not investment advice.</p>
           </div>
           <div>

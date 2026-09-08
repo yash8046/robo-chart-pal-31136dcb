@@ -3,6 +3,7 @@ import { LogIn } from 'lucide-react';
 import { subscribeRequireAuth, setGuestMode, type RequireAuthDetail } from '@/lib/guestMode';
 import { supabase } from '@/integrations/supabase/client';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 /**
  * Global modal that appears when a guest tries to perform a gated action
@@ -67,7 +68,7 @@ export default function AuthGatePrompt() {
       >
         <div className="flex items-center justify-center gap-2 mb-4">
           <BrandLogo className="h-9 w-9 rounded-lg" />
-          <span className="text-lg font-bold text-foreground">AlgoInsight</span>
+          <BrandWordmark className="text-lg" />
         </div>
         <h3 className="text-base font-semibold text-foreground text-center mb-2">{title}</h3>
         <p className="text-sm text-muted-foreground text-center mb-6">{desc}</p>
