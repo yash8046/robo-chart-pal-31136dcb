@@ -79,14 +79,14 @@ export default function PrivacyPolicy() {
                   <li>Withdraw consent for non-essential processing (notifications, analytics) from <em>Settings → Notifications</em>.</li>
                   <li>Delete your account and all associated data — see section 7.</li>
                 </ul>
-                <p className="mt-2">To make a rights request, email <a href="mailto:support@algoinsight.in" className="text-primary underline">support@algoinsight.in</a>. We respond within 30 days.</p>
+                <p className="mt-2">To make a rights request, email <a href="mailto:hello@algoinsight.in" className="text-primary underline">hello@algoinsight.in</a>. We respond within 30 days.</p>
               </Section>
 
               <Section title="7. Account & data deletion">
                 <p>You can delete your account in two ways:</p>
                 <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
                   <li><strong className="text-foreground">In-app:</strong> <em>Settings → Profile → Delete account</em>.</li>
-                  <li><strong className="text-foreground">By email:</strong> from your registered address to <a href="mailto:support@algoinsight.in" className="text-primary underline">support@algoinsight.in</a>.</li>
+                  <li><strong className="text-foreground">By email:</strong> from your registered address to <a href="mailto:hello@algoinsight.in" className="text-primary underline">hello@algoinsight.in</a>.</li>
                 </ul>
                 <p className="mt-2">When you delete your account we permanently remove, within 30 days:</p>
                 <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
@@ -119,7 +119,7 @@ export default function PrivacyPolicy() {
               </Section>
 
               <Section title="13. Contact">
-                <p>Questions? Email <a href="mailto:support@algoinsight.in" className="text-primary underline">support@algoinsight.in</a>. Grievance officer: Algo Insight Support, Mumbai, India.</p>
+                <p>Questions? Email <a href="mailto:hello@algoinsight.in" className="text-primary underline">hello@algoinsight.in</a>. Grievance officer: Algo Insight Support, Mumbai, India.</p>
               </Section>
             </div>
           </div>

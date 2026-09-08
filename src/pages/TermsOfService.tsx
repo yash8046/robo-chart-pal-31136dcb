@@ -112,7 +112,7 @@ export default function TermsOfService() {
               </Section>
 
               <Section title="15. Contact">
-                <p>Questions about these Terms: <a href="mailto:support@algoinsight.in" className="text-primary underline">support@algoinsight.in</a>.</p>
+                <p>Questions about these Terms: <a href="mailto:hello@algoinsight.in" className="text-primary underline">hello@algoinsight.in</a>.</p>
               </Section>
             </div>
           </div>
