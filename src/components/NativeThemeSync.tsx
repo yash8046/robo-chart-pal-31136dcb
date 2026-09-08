@@ -3,10 +3,8 @@ import { useTheme } from 'next-themes';
 import { persistNativeTheme } from '@/lib/nativeTheme';
 
 /**
- * Mirrors next-themes selection into Android SharedPreferences via the
- * ThemePrefs native plugin. MainActivity reads this value BEFORE
- * super.onCreate on the next cold start to paint the correct theme as the
- * very first window/WebView frame — no flash of the wrong theme.
+ * Mirrors next-themes selection into native preferences. Android reads it
+ * before Activity creation; iOS reads it before the WebView's first paint.
  *
  * Renders nothing; just a side-effect bridge.
  */
