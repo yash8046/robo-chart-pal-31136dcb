@@ -69,14 +69,15 @@ export async function iosGoogleSignIn(): Promise<{ error?: Error }> {
     });
     const idToken = result?.credential?.idToken;
     if (!idToken) throw new Error('NO_ID_TOKEN');
-    // The native SDK embeds a nonce in the ID token; the backend rejects the
-    // token unless the raw nonce is supplied alongside it (and rejects a raw
-    // nonce when the token carries none), so mirror exactly what came back.
+    // The patched iOS handler generates one raw nonce, sends SHA-256(raw) to
+    // GoogleSignIn, and returns that same original raw value here. Supabase
+    // hashes it once and compares it with the Google ID-token nonce claim.
     const nonce = (result?.credential as { nonce?: string } | undefined)?.nonce;
+    if (!nonce) throw new Error('Google Sign-In did not return the request nonce. Rebuild the iOS app after running the iOS sync.');
     const { error } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: idToken,
-      ...(nonce ? { nonce } : {}),
+      nonce,
     });
     if (error) throw error;
 

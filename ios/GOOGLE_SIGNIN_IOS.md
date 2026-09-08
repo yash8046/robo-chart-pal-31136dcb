@@ -29,13 +29,24 @@ The repeatable `patch-ios-google-audience.mjs` sync patch preserves that split
 after dependency reinstalls. Android's existing sign-in client is unchanged.
 
 ## Nonce
-No nonce is injected into the iOS Google flow. GoogleSignIn hands back
-`user.idToken`, which can come from its refreshed-token cache and then carries
-no `nonce` claim; sending a raw nonce with such a token causes
-"Passed nonce and nonce in id_token should either both exist or not".
-Google's native SDK exchange has no browser redirect, so the nonce is optional
-there. Apple Sign-In (raw + SHA-256 nonce) and Android (Credential Manager
-nonce) are untouched.
+The installed bridge is `@capacitor-firebase/authentication` 8.2.0, which
+depends on GoogleSignIn-iOS 9 or newer. Its stock Google handler does not create
+or pass a nonce. GoogleSignIn-iOS 9's custom-nonce overload forwards the value
+to the OIDC request; it does not perform AlgoInsight's required SHA-256 step.
+
+The repeatable native patch now owns one nonce pair for each iOS sign-in:
+
+1. Generate one random raw nonce before the Google request.
+2. Calculate the lowercase hexadecimal SHA-256 of that raw nonce exactly once.
+3. Pass only the hash to GoogleSignIn's `nonce:` parameter.
+4. Google places that hash in the returned ID token's `nonce` claim.
+5. Return the original raw nonce with the Capacitor credential.
+6. Pass that exact raw nonce to `supabase.auth.signInWithIdToken()`.
+
+Supabase hashes the raw value once and compares it with the ID-token claim.
+No nonce is regenerated after the callback, no hashed value is sent to
+Supabase, and nonce validation remains enabled. Apple Sign-In and Android are
+untouched.
 
 ## Audience
 The ID token's `aud` is the **iOS** OAuth client
