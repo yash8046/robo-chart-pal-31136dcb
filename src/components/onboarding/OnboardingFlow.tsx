@@ -290,6 +290,9 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
         }
         return;
       }
+      // The name chosen here is the user's own choice — make it canonical.
+      setCanonicalName(user.id, profile.full_name.trim());
+
 
       // Ensure region is persisted even if user back-tracked.
       if (region && !userRegion.region_chosen_at) {
