@@ -21,8 +21,12 @@ hosted website OAuth flow.
    `App/App/` with "Copy items if needed" and the **App** target ticked.
 3. Run `npm run ios:build`. The iOS sync script validates the bundle ID and
    automatically adds the plist's exact **`REVERSED_CLIENT_ID`** to `Info.plist`.
-4. Rebuild. The app now uses Google's native account sheet; nothing else
-   changes because the ID token is exchanged with the same backend as Android.
+4. Rebuild. The app now uses Google's native account sheet. The iOS client ID
+   owns the native callback URL scheme, while the existing web OAuth client is
+   requested as the ID-token audience accepted by the same backend as Android.
+
+The repeatable `patch-ios-google-audience.mjs` sync patch preserves that split
+after dependency reinstalls. Android's existing sign-in client is unchanged.
 
 Note: `GoogleService-Info.plist` is also what Firebase **push notifications and
 analytics** need on iOS — they are inactive until it is added.

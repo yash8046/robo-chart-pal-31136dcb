@@ -15,10 +15,10 @@ import Capacitor
  */
 class MainViewController: CAPBridgeViewController {
     override func viewDidLoad() {
+        super.viewDidLoad()
         let style = ThemePrefsPlugin.resolvedStyle()
         if style != .unspecified { overrideUserInterfaceStyle = style }
         view.backgroundColor = ThemePrefsPlugin.backgroundColor(for: traitCollection)
-        super.viewDidLoad()
         applyPersistedTheme()
     }
 
