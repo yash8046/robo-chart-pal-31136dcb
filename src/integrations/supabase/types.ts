@@ -4401,6 +4401,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      allocate_daily_credits_for_all: { Args: never; Returns: Json }
       allocate_daily_subscription_credits: {
         Args: { _user_id: string }
         Returns: Json
