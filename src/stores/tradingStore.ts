@@ -30,9 +30,9 @@ const formatOrderPrice = (inrVal: number, priceCurrency?: 'INR' | 'USD', fxAtPla
 async function getFirstName(): Promise<string> {
   try {
     const { data: { user } } = await supabase.auth.getUser();
-    const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
-    const raw = (meta.full_name || meta.name || user?.email?.split('@')[0] || 'there').toString().trim();
-    return raw.split(/\s+/)[0] || 'there';
+    if (!user) return 'there';
+    await loadCanonicalName(user);
+    return firstNameOf(resolveDisplayName(user), 'there');
   } catch {
     return 'there';
   }

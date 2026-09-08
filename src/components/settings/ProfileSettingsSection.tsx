@@ -65,8 +65,12 @@ export default function ProfileSettingsSection({
         // Name shown across the app comes from the auth profile; if the DB row
         // was never filled (or is stale) fall back to it so Settings never
         // displays an older name than the rest of the app.
-        const metaName = (user.user_metadata as any)?.full_name || (user.user_metadata as any)?.name || '';
-        if (!(data as any).full_name && metaName) (data as any).full_name = metaName;
+        if ((data as any).full_name) {
+          setCanonicalName(user.id, (data as any).full_name);
+        } else {
+          const fallbackName = resolveDisplayName(user);
+          if (fallbackName) (data as any).full_name = fallbackName;
+        }
         const pref = (data as any).theme_preference;
         const valid = pref === 'system' || pref === 'dark' || pref === 'light';
         // The device choice is authoritative. Previously we pushed a stale DB
@@ -111,6 +115,7 @@ export default function ProfileSettingsSection({
     }
     // Keep the auth profile in sync — the header, sidebar and greetings read the
     // name from there, so writing only the table left the two out of sync.
+    setCanonicalName(user.id, payload.full_name || null);
     try {
       await supabase.auth.updateUser({ data: { full_name: payload.full_name || '' } });
       await supabase.auth.refreshSession();
