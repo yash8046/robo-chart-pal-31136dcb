@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useDisplayName } from '@/lib/displayName';
 
 const NOTIFICATION_RETENTION_DAYS = 7;
 

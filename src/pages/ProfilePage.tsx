@@ -2,6 +2,7 @@ import { ArrowLeft, Trophy, Zap, Check, Lock, Flame, ChevronDown, ChevronUp } fr
 import DesktopLayout from '@/components/DesktopLayout';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useDisplayName } from '@/lib/displayName';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
@@ -49,7 +50,7 @@ export default function ProfilePage() {
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
   const profitWatermark = useAchievementProfit();
 
-  const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
+  const { displayName: userName } = useDisplayName(user);
   const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
