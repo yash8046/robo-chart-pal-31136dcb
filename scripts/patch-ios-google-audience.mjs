@@ -4,15 +4,15 @@
  * the native callback, but request the existing web client (the one Android
  * already uses) as the server audience so the backend sees a familiar client.
  *
- * NOTE ON NONCE: we deliberately do NOT inject a nonce here. GoogleSignIn
- * returns `user.idToken`, which the SDK may serve from its refreshed-token
- * cache; refreshed Google ID tokens carry no `nonce` claim. Handing the raw
- * nonce to the backend alongside such a token produces:
- *   "Passed nonce and nonce in id_token should either both exist or not".
- * Google's native SDK flow is a direct in-app exchange (no browser redirect),
- * so the nonce is optional there — leaving it out keeps both sides consistent,
- * which is what the backend validates. Apple Sign-In keeps its raw/hashed
- * nonce pair untouched, and Android keeps its Credential Manager nonce.
+ * GoogleSignIn-iOS 9 accepts a custom nonce but forwards that value unchanged
+ * into the OIDC authorization request. Supabase expects the original raw nonce
+ * and hashes it before comparing it with the ID-token `nonce` claim. Therefore
+ * this patch owns one nonce pair for the whole iOS request:
+ *   raw nonce -> SHA-256 hex -> Google -> ID-token claim
+ *   raw nonce --------------------------> Supabase
+ * The raw value is returned to JavaScript with the credential. It is never
+ * regenerated after Google returns and is never passed to Google unhashed.
+ * Apple Sign-In and Android are untouched.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -48,18 +48,53 @@ if (!source.includes(newConfig)) {
   source = source.replace(oldConfig, newConfig);
 }
 
-// 2) Remove any previously injected nonce so the ID token and the nonce we
-//    forward to the backend always agree (both absent).
-source = source.replace(/\n *let rawNonce = UUID\(\)\.uuidString/g, '');
+// 2) Add the hashing primitive used for the custom OIDC nonce.
+if (!source.includes('import CryptoKit')) {
+  source = source.replace('import Foundation\n', 'import Foundation\nimport CryptoKit\n');
+}
+
+// 3) Generate exactly one raw nonce before starting the interactive request,
+//    hash it once for Google, and preserve the raw value for Supabase.
+const scopesLine = '        let scopes = call.getArray("scopes", String.self) ?? []';
+const nonceSetup = `${scopesLine}
+        let rawNonce = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        let nonceDigest = SHA256.hash(data: Data(rawNonce.utf8))
+        let hashedNonce = nonceDigest.map { String(format: "%02x", $0) }.joined()`;
+
+// Normalize any older nonce-patch variants before applying the secure pair.
+source = source.replace(/\n *let rawNonce = UUID\(\)\.uuidString(?:\.replacingOccurrences\(of: "-", with: ""\))?/g, '');
+source = source.replace(/\n *let nonceDigest = SHA256\.hash\(data: Data\(rawNonce\.utf8\)\)/g, '');
+source = source.replace(/\n *let hashedNonce = nonceDigest\.map \{ String\(format: "%02x", \$0\) \}\.joined\(\)/g, '');
+if (!source.includes('let hashedNonce = nonceDigest.map')) {
+  if (!source.includes(scopesLine)) fail('GoogleAuthProviderHandler.swift scopes setup changed upstream; refusing to apply an unsafe nonce patch.');
+  source = source.replace(scopesLine, nonceSetup);
+}
+
+// The no-nonce overload must not remain: Google receives only SHA-256(raw).
 source = source.replace(
-  'additionalScopes: scopes, nonce: rawNonce)',
-  'additionalScopes: scopes)',
+  'additionalScopes: scopes) { [unowned self] result, error in',
+  'additionalScopes: scopes, nonce: hashedNonce) { [unowned self] result, error in',
 );
-source = source.split('idToken: idToken, nonce: rawNonce').join('idToken: idToken, nonce: nil');
+source = source.replace(
+  'additionalScopes: scopes, nonce: rawNonce) { [unowned self] result, error in',
+  'additionalScopes: scopes, nonce: hashedNonce) { [unowned self] result, error in',
+);
+
+// Return the original raw value alongside the ID token. The JS layer passes
+// this exact value to Supabase; it must never receive hashedNonce.
+source = source.split('idToken: idToken, nonce: nil').join('idToken: idToken, nonce: rawNonce');
+source = source.split('idToken: idToken, nonce: hashedNonce').join('idToken: idToken, nonce: rawNonce');
+
+if (!source.includes('additionalScopes: scopes, nonce: hashedNonce)')) {
+  fail('Failed to configure the hashed Google nonce request.');
+}
+if (!source.includes('idToken: idToken, nonce: rawNonce')) {
+  fail('Failed to configure the raw nonce credential return.');
+}
 
 if (source === before) {
-  console.log('[patch-ios-google-audience] iOS Google audience already configured; no nonce injected.');
+  console.log('[patch-ios-google-audience] iOS Google audience and raw/hashed nonce pair already configured.');
 } else {
   writeFileSync(handlerPath, source);
-  console.log('[patch-ios-google-audience] Configured the web client audience and removed nonce injection for iOS.');
+  console.log('[patch-ios-google-audience] Configured the web client audience and secure iOS raw/hashed nonce pair.');
 }
