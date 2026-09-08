@@ -32,7 +32,23 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    /// Forces every native window to the theme the user picked in the app
+    /// (light / dark), falling back to the system appearance for "system".
+    func applyPersistedThemeToWindows() {
+        let style = ThemePrefsPlugin.resolvedStyle()
+        var windows: [UIWindow] = []
+        if let window = window { windows.append(window) }
+        windows.append(contentsOf: UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows })
+        for window in windows {
+            window.overrideUserInterfaceStyle = style
+            window.backgroundColor = ThemePrefsPlugin.backgroundColor(for: window.traitCollection)
+        }
+    }
+
     private func configureFirebaseIfAvailable() {
+
         guard let firAppClass = NSClassFromString("FIRApp") as AnyObject? else { return }
         // Already configured (e.g. by a plugin) — nothing to do.
         if firAppClass.perform(NSSelectorFromString("defaultApp"))?.takeUnretainedValue() != nil { return }
