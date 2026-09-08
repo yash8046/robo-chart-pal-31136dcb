@@ -1,9 +1,18 @@
 /**
- * @capacitor-firebase/authentication currently initializes GoogleSignIn on iOS
- * with the iOS client ID as both clientID and serverClientID. That makes the ID
- * token's audience the iOS client, while the existing backend accepts the web
- * OAuth client already used by Android. Keep the iOS client for the callback,
- * but request the web client as the server audience.
+ * @capacitor-firebase/authentication initializes GoogleSignIn on iOS with the
+ * iOS client ID as both clientID and serverClientID. Keep the iOS client for
+ * the native callback, but request the existing web client (the one Android
+ * already uses) as the server audience so the backend sees a familiar client.
+ *
+ * NOTE ON NONCE: we deliberately do NOT inject a nonce here. GoogleSignIn
+ * returns `user.idToken`, which the SDK may serve from its refreshed-token
+ * cache; refreshed Google ID tokens carry no `nonce` claim. Handing the raw
+ * nonce to the backend alongside such a token produces:
+ *   "Passed nonce and nonce in id_token should either both exist or not".
+ * Google's native SDK flow is a direct in-app exchange (no browser redirect),
+ * so the nonce is optional there — leaving it out keeps both sides consistent,
+ * which is what the backend validates. Apple Sign-In keeps its raw/hashed
+ * nonce pair untouched, and Android keeps its Credential Manager nonce.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -31,7 +40,7 @@ let source = readFileSync(handlerPath, 'utf8');
 const before = source;
 
 // 1) Audience: keep the iOS client for the callback, use the web client as the
-//    server audience the backend accepts.
+//    server audience.
 const oldConfig = 'let config = GIDConfiguration(clientID: clientId, serverClientID: clientId)';
 const newConfig = `let config = GIDConfiguration(clientID: clientId, serverClientID: "${webClientId}")`;
 if (!source.includes(newConfig)) {
@@ -39,30 +48,18 @@ if (!source.includes(newConfig)) {
   source = source.replace(oldConfig, newConfig);
 }
 
-// 2) Nonce: the backend rejects a token whose nonce claim has no matching raw
-//    nonce ("Passed nonce and nonce in id_token should either both exist or
-//    not"). Always request an explicit nonce and hand the raw value back to JS
-//    so both sides always agree.
-const oldScopes = 'let scopes = call.getArray("scopes", String.self) ?? []';
-const newScopes = `${oldScopes}\n        let rawNonce = UUID().uuidString`;
-if (!source.includes('let rawNonce = UUID().uuidString')) {
-  if (!source.includes(oldScopes)) fail('Could not locate the scopes declaration in GoogleAuthProviderHandler.swift.');
-  source = source.replace(oldScopes, newScopes);
-
-  const oldCall = 'GIDSignIn.sharedInstance.signIn(withPresenting: controller, hint: nil, additionalScopes: scopes) {';
-  if (!source.includes(oldCall)) fail('Could not locate the GIDSignIn call in GoogleAuthProviderHandler.swift.');
-  source = source.replace(
-    oldCall,
-    'GIDSignIn.sharedInstance.signIn(withPresenting: controller, hint: nil, additionalScopes: scopes, nonce: rawNonce) {',
-  );
-
-  if (!source.includes('idToken: idToken, nonce: nil')) fail('Could not locate the nonce handoff in GoogleAuthProviderHandler.swift.');
-  source = source.split('idToken: idToken, nonce: nil').join('idToken: idToken, nonce: rawNonce');
-}
+// 2) Remove any previously injected nonce so the ID token and the nonce we
+//    forward to the backend always agree (both absent).
+source = source.replace(/\n *let rawNonce = UUID\(\)\.uuidString/g, '');
+source = source.replace(
+  'additionalScopes: scopes, nonce: rawNonce)',
+  'additionalScopes: scopes)',
+);
+source = source.split('idToken: idToken, nonce: rawNonce').join('idToken: idToken, nonce: nil');
 
 if (source === before) {
-  console.log('[patch-ios-google-audience] iOS Google audience and nonce are already configured.');
+  console.log('[patch-ios-google-audience] iOS Google audience already configured; no nonce injected.');
 } else {
   writeFileSync(handlerPath, source);
-  console.log('[patch-ios-google-audience] Configured the web client audience and an explicit ID-token nonce for iOS.');
+  console.log('[patch-ios-google-audience] Configured the web client audience and removed nonce injection for iOS.');
 }

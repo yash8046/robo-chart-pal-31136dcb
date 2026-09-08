@@ -28,5 +28,21 @@ hosted website OAuth flow.
 The repeatable `patch-ios-google-audience.mjs` sync patch preserves that split
 after dependency reinstalls. Android's existing sign-in client is unchanged.
 
+## Nonce
+No nonce is injected into the iOS Google flow. GoogleSignIn hands back
+`user.idToken`, which can come from its refreshed-token cache and then carries
+no `nonce` claim; sending a raw nonce with such a token causes
+"Passed nonce and nonce in id_token should either both exist or not".
+Google's native SDK exchange has no browser redirect, so the nonce is optional
+there. Apple Sign-In (raw + SHA-256 nonce) and Android (Credential Manager
+nonce) are untouched.
+
+## Audience
+The ID token's `aud` is the **iOS** OAuth client
+`824601819203-u7dn5mlj0htjvrorb0ao2iuk8jmrln57.apps.googleusercontent.com`.
+That client ID must be listed as an authorized/allowed client ID for the Google
+provider in the Cloud authentication settings, otherwise sign-in fails with
+"Unacceptable audience in id_token".
+
 Note: `GoogleService-Info.plist` is also what Firebase **push notifications and
 analytics** need on iOS — they are inactive until it is added.
