@@ -7,7 +7,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // The app's own light/dark choice must win over the system appearance
+        // from the very first app-owned frame. The window already exists here
+        // (Main.storyboard), so overriding it now happens BEFORE anything is
+        // rendered by the app itself.
+        applyPersistedThemeToWindows()
+
         // Firebase must be configured BEFORE the Capacitor bridge loads the
+
         // @capacitor-firebase/* plugins (they call FirebaseApp.configure()
         // themselves when no default app exists, which traps if the plist is
         // absent). Same Firebase project as Android: algo-insight-1049f.
