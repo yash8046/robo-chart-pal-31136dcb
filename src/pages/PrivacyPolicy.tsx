@@ -17,7 +17,7 @@ export default function PrivacyPolicy() {
               <Shield className="w-5 h-5 text-primary" />
               <h1 className="text-xl font-bold text-foreground">Privacy Policy</h1>
             </div>
-            <p className="text-xs text-muted-foreground">Last updated: June 16, 2026</p>
+            <p className="text-xs text-muted-foreground">Last updated: September 8, 2026</p>
 
             <div className="bg-card rounded-lg border border-border p-5 sm:p-6 space-y-5 text-sm text-muted-foreground leading-relaxed">
               <Section title="1. Who we are">
@@ -27,13 +27,13 @@ export default function PrivacyPolicy() {
               <Section title="2. Information we collect">
                 <p>When you create an account and use Algo Insight, we collect:</p>
                 <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
-                  <li><strong className="text-foreground">Account data:</strong> email address, display name and (if you sign in with Google) profile photo URL.</li>
-                  <li><strong className="text-foreground">Device & push tokens:</strong> Firebase Cloud Messaging (FCM) token, platform (Android / web), app version, time zone and selected market region.</li>
+                  <li><strong className="text-foreground">Account data:</strong> email address, display name and (if you sign in with Google) profile photo URL. If you use <strong className="text-foreground">Sign in with Apple</strong> and choose "Hide My Email", we only ever receive Apple's private relay address, and we store your name only if Apple shares it on first sign-in.</li>
+                  <li><strong className="text-foreground">Device & push tokens:</strong> Firebase Cloud Messaging (FCM) token — on iPhone and iPad this is backed by an Apple Push Notification service (APNs) token — plus platform (iOS / Android / web), app version, time zone and selected market region.</li>
                   <li><strong className="text-foreground">Paper-trading data:</strong> simulated positions, orders (market, limit, bracket), trade history, virtual cash balance, SIP plans and any chart drawings, indicators and watchlist favorites you save.</li>
                   <li><strong className="text-foreground">Gamification data:</strong> XP, level, streaks, achievements, daily missions.</li>
                   <li><strong className="text-foreground">AI usage:</strong> the symbol/timeframe you ran an AI analysis on, prompt/response token counts, latency and credit deductions. We do <em>not</em> store the raw prompt text or AI response body server-side beyond a short-lived 10-minute cache used to avoid duplicate charges.</li>
-                  <li><strong className="text-foreground">Ad events:</strong> ad impression and reward events from Google AdMob (no advertising identifier is logged on our servers).</li>
-                  <li><strong className="text-foreground">Payment records:</strong> Razorpay (web) or Google Play (Android) order ID, product ID, amount, currency and status. We never see your card, UPI or bank credentials.</li>
+                  <li><strong className="text-foreground">Ad events:</strong> ad impression and reward events from Google AdMob (no advertising identifier is logged on our servers). On iOS we ask for permission through Apple's App Tracking Transparency prompt; if you decline, ads are served non-personalised and your advertising identifier (IDFA) is not used.</li>
+                  <li><strong className="text-foreground">Payment records:</strong> Razorpay (web), Google Play (Android) or Apple App Store / StoreKit (iOS) transaction ID, product ID, amount, currency and status. Purchases on iPhone and iPad are processed entirely by Apple — we never see your card, UPI, Apple Pay or bank credentials.</li>
                   <li><strong className="text-foreground">Diagnostics & analytics:</strong> anonymized page views, crash reports and basic device info (OS version, screen size) via Firebase Analytics & Crashlytics.</li>
                   <li><strong className="text-foreground">Abuse signals:</strong> hashed IP, hashed user-agent and country code stored against rate-limit and fraud-prevention logs.</li>
                 </ul>
@@ -42,7 +42,7 @@ export default function PrivacyPolicy() {
               <Section title="3. Where your data is stored">
                 <ul className="list-disc list-inside space-y-1 text-xs">
                   <li><strong className="text-foreground">Cloud database & auth:</strong> Lovable Cloud (Supabase, hosted on AWS in the EU / US regions).</li>
-                  <li><strong className="text-foreground">Push delivery:</strong> Google Firebase Cloud Messaging.</li>
+                  <li><strong className="text-foreground">Push delivery:</strong> Google Firebase Cloud Messaging, and Apple Push Notification service (APNs) for iPhone and iPad.</li>
                   <li><strong className="text-foreground">On your device:</strong> chart drawings, watchlist favourites, pinned tools, recently viewed symbols and cached price data live in browser <code>localStorage</code> / app storage and never leave the device.</li>
                 </ul>
                 <p className="mt-2">All server traffic is encrypted in transit (TLS 1.2+) and at rest. Row-Level Security policies ensure one user can never read another user's records.</p>
@@ -64,7 +64,7 @@ export default function PrivacyPolicy() {
                 <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
                   <li><strong className="text-foreground">AI providers</strong> (Google Gemini, OpenAI) — only the OHLC/indicator snapshot needed to generate the chart analysis. Requests are sent server-to-server through our edge functions.</li>
                   <li><strong className="text-foreground">Public market-data providers</strong> — anonymous symbol/timeframe lookups for quotes, charts and fundamentals (no personal data is sent).</li>
-                  <li><strong className="text-foreground">Razorpay / Google Play</strong> — payment processing.</li>
+                  <li><strong className="text-foreground">Razorpay / Google Play / Apple App Store</strong> — payment processing and purchase validation.</li>
                   <li><strong className="text-foreground">Firebase</strong> — push delivery, anonymized analytics and crash reporting.</li>
                   <li><strong className="text-foreground">Google AdMob</strong> — serving rewarded and interstitial ads.</li>
                 </ul>
@@ -102,23 +102,27 @@ export default function PrivacyPolicy() {
                 <p>Algo Insight never collects bank account numbers, card details, brokerage credentials or any real holdings. All "trading" inside the app is paper-trading with virtual currency. Even our paid plans never grant access to a real brokerage.</p>
               </Section>
 
-              <Section title="9. Children">
+              <Section title="9. Subscriptions on the App Store & Google Play">
+                <p>Plans and credit packs bought inside the iPhone or iPad app are billed by Apple through your Apple Account. You can view, change or cancel them in <em>Settings → [your name] → Subscriptions</em> on your device; refunds are handled by Apple, not by us. Purchases made on Android are managed the same way through Google Play, and web purchases through Razorpay. We only store the transaction record needed to unlock your plan.</p>
+              </Section>
+
+              <Section title="10. Children">
                 <p>Algo Insight is for users 18 and older. We do not knowingly collect data from minors. If you believe a minor has registered, email us and we will delete the account.</p>
               </Section>
 
-              <Section title="10. Cookies & local storage">
+              <Section title="11. Cookies & local storage">
                 <p>On the web build we use a single first-party session cookie for sign-in and browser <code>localStorage</code> for your preferences (theme, watchlist, drawings). We do not use third-party tracking cookies.</p>
               </Section>
 
-              <Section title="11. International transfers">
+              <Section title="12. International transfers">
                 <p>Your data may be processed in the EU, US, or India depending on the cloud region of the service handling the request. All processors are bound by Standard Contractual Clauses or equivalent.</p>
               </Section>
 
-              <Section title="12. Changes to this policy">
+              <Section title="13. Changes to this policy">
                 <p>If we materially change this policy we will notify you via an in-app banner and (for opted-in users) an email at least 30 days before the change takes effect. The "Last updated" date at the top of this page reflects the most recent change.</p>
               </Section>
 
-              <Section title="13. Contact">
+              <Section title="14. Contact">
                 <p>Questions? Email <a href="mailto:hello@algoinsight.in" className="text-primary underline">hello@algoinsight.in</a>. Grievance officer: Algo Insight Support, Mumbai, India.</p>
               </Section>
             </div>
