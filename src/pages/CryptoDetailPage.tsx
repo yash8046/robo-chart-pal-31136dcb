@@ -330,7 +330,7 @@ export default function CryptoDetailPage() {
   const content = (
     <div className="flex flex-col h-[100dvh] bg-background">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
+      <div data-ad-safe-zone-top="crypto-detail-header" className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
         <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
           <ArrowLeft className="w-5 h-5 text-foreground" />
         </button>
