@@ -4,6 +4,7 @@ import { useTheme } from 'next-themes';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { useAuth } from '@/contexts/AuthContext';
+import { setCanonicalName, resolveDisplayName } from '@/lib/displayName';
 import { detectUserTimezone, COMMON_TIMEZONES, allTimezones } from '@/lib/marketHours';
 import { toast } from 'sonner';
 
