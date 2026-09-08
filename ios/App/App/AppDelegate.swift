@@ -7,12 +7,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // The app's own light/dark choice must win over the system appearance
-        // from the very first app-owned frame. The window already exists here
-        // (Main.storyboard), so overriding it now happens BEFORE anything is
-        // rendered by the app itself.
-        applyPersistedThemeToWindows()
-
         // Firebase must be configured BEFORE the Capacitor bridge loads the
 
         // @capacitor-firebase/* plugins (they call FirebaseApp.configure()
@@ -30,21 +24,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         DispatchQueue.main.async { AdsBootstrap.shared.start() }
 
         return true
-    }
-
-    /// Forces every native window to the theme the user picked in the app
-    /// (light / dark), falling back to the system appearance for "system".
-    func applyPersistedThemeToWindows() {
-        let style = ThemePrefsPlugin.resolvedStyle()
-        var windows: [UIWindow] = []
-        if let window = window { windows.append(window) }
-        windows.append(contentsOf: UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap { $0.windows })
-        for window in windows {
-            window.overrideUserInterfaceStyle = style
-            window.backgroundColor = ThemePrefsPlugin.backgroundColor(for: window.traitCollection)
-        }
     }
 
     private func configureFirebaseIfAvailable() {
@@ -99,14 +78,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationWillEnterForeground(_ application: UIApplication) {
-        // The system appearance can flip while the app is backgrounded; the
-        // user's app-level choice must still win when it comes back.
-        applyPersistedThemeToWindows()
+        // Called as part of the transition from the background to the active state.
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         // Restart any tasks that were paused (or not yet started) while the application was inactive.
-        applyPersistedThemeToWindows()
         StartupTraceLog.mark("App became active")
     }
 
