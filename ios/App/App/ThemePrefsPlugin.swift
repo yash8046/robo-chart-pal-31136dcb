@@ -41,10 +41,6 @@ public class ThemePrefsPlugin: CAPPlugin, CAPBridgedPlugin {
         UserDefaults.standard.set(theme, forKey: Self.key)
         UserDefaults.standard.synchronize()
 
-        DispatchQueue.main.async { [weak self] in
-            guard let controller = self?.bridge?.viewController as? MainViewController else { return }
-            controller.applyPersistedTheme()
-        }
         call.resolve(["theme": theme])
     }
 
