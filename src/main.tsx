@@ -64,18 +64,24 @@ function installNativeSplashFailsafe() {
 installNativeSplashFailsafe();
 
 /**
- * iOS cold-start handshake. Tells the native StartupWatchdog that the WebView
- * actually painted, which cancels its one-shot recovery reload (see
- * ios/App/App/StartupWatchdogPlugin.swift). No-op on web/Android.
+ * Tell the iOS watchdog only after React has actually committed content.
+ * This deliberately retries because app-target plugins can finish registering
+ * a fraction later than the first JavaScript frame on a cold WKWebView launch.
  */
-if (Capacitor.getPlatform() === 'ios') {
+function signalIosContentReady(attempt = 0): void {
+  if (Capacitor.getPlatform() !== 'ios') return;
+  const root = document.getElementById('root');
+  if (!root || root.childElementCount === 0) {
+    if (attempt < 20) window.setTimeout(() => signalIosContentReady(attempt + 1), 100);
+    return;
+  }
+
   const StartupTrace = registerPlugin<{
-    mark(opts: { event: string }): Promise<void>;
     contentReady(): Promise<void>;
   }>('StartupTrace');
-  const signalReady = () => { StartupTrace.contentReady().catch(() => {}); };
-  // requestAnimationFrame fires after the first paint of the mounted tree.
-  requestAnimationFrame(() => requestAnimationFrame(signalReady));
+  StartupTrace.contentReady().catch(() => {
+    if (attempt < 20) window.setTimeout(() => signalIosContentReady(attempt + 1), 100);
+  });
 }
 
 // Configure native status bar on Android/iOS
@@ -260,9 +266,6 @@ window.addEventListener('unhandledrejection', (e) => {
   console.warn('Unhandled rejection (suppressed):', (e as any)?.reason);
 });
 
-document.body.classList.add('react-mounted');
-document.getElementById('crawler-home')?.remove();
-
 // ────────────────────────────────────────────────────────────────
 // Programmatic SEO shell — web-only. When a visitor lands on any
 // pSEO path (/stocks/*, /crypto-asset/*, /indices/*, /etf/*,
@@ -292,26 +295,51 @@ async function boot() {
     Tree = App;
   }
 
-  createRoot(document.getElementById("root")!).render(
+  const root = document.getElementById("root");
+  if (!root) throw new Error('App root element is missing');
+
+  createRoot(root).render(
     <RootErrorBoundary>
       <HelmetProvider>
         <Tree />
       </HelmetProvider>
     </RootErrorBoundary>
   );
+
+  // Do not hide the static fallback or disarm native recovery until React has
+  // committed at least one real element to #root.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (root.childElementCount === 0) return;
+    document.body.classList.add('react-mounted');
+    document.getElementById('crawler-home')?.remove();
+    signalIosContentReady();
+  }));
 }
 boot().catch((e) => {
   console.error("boot() failed", e);
   try {
-    createRoot(document.getElementById("root")!).render(
+    const root = document.getElementById("root");
+    if (!root) throw new Error('App root element is missing');
+    createRoot(root).render(
       <RootErrorBoundary>
         <HelmetProvider>
           <App />
         </HelmetProvider>
       </RootErrorBoundary>
     );
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (root.childElementCount === 0) return;
+      document.body.classList.add('react-mounted');
+      document.getElementById('crawler-home')?.remove();
+      signalIosContentReady();
+    }));
   } catch {
-    document.getElementById("boot-splash")?.remove();
+    // Last-resort visible recovery. Never remove the splash just to expose an
+    // empty WebView; keep a usable restart action on screen instead.
+    const splash = document.getElementById("boot-splash");
+    if (splash) {
+      splash.innerHTML = '<div style="font:600 16px system-ui;text-align:center;padding:24px">AlgoInsight could not start.<br><button onclick="location.reload()" style="margin-top:18px;min-height:44px;padding:0 22px;border:0;border-radius:8px;background:#16B8A6;color:#0B1220;font-weight:700">Restart App</button></div>';
+    }
   }
 });
 

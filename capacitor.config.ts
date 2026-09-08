@@ -29,7 +29,10 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: {
       launchShowDuration: 3000,
-      launchAutoHide: false,
+      // Never let the native launch overlay remain forever when JavaScript or
+      // the bridge fails during an iOS cold start. React normally hides it on
+      // its first committed frame; this is the independent native fallback.
+      launchAutoHide: true,
       launchFadeOutDuration: 250,
       backgroundColor: '#000000',
       androidSplashResourceName: 'splash',
