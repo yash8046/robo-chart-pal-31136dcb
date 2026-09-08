@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
 import { Smartphone, Download, ExternalLink, ArrowRight } from 'lucide-react';
 import { APP_SCHEME, PLAY_STORE_URL } from '@/lib/shareAsset';
+import BrandWordmark from '@/components/BrandWordmark';
 
 /**
  * Amazon-style smart link landing page.
@@ -55,7 +56,7 @@ export default function ShareRedirectPage() {
   return (
     <div className="min-h-[100dvh] bg-background text-foreground flex flex-col">
       <header className="px-5 pt-6 pb-4 safe-area-top">
-        <h1 className="text-xl font-bold tracking-tight">Algo Insight</h1>
+        <h1><BrandWordmark className="text-xl" /></h1>
         <p className="text-xs text-muted-foreground mt-0.5">{t('share.tagline')}</p>
       </header>
 

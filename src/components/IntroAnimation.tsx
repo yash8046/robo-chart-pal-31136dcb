@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Capacitor } from '@capacitor/core';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 const SESSION_KEY = 'algoinsight_intro_shown';
 
@@ -65,10 +66,10 @@ export default function IntroAnimation() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.18, duration: 0.35 }}
-              className="text-xl font-bold tracking-tight text-foreground"
+              className="text-xl"
               style={{ willChange: 'transform, opacity' }}
             >
-              AlgoInsight
+              <BrandWordmark />
             </motion.span>
           </motion.div>
         </motion.div>

@@ -17,6 +17,7 @@ import {
 } from "@/lib/seo/assetCatalog";
 import { organizationSchema, websiteSchema, breadcrumbSchema } from "@/lib/seo/schema";
 import { canonicalUrl } from "@/lib/seo/seoConfig";
+import BrandWordmark from "@/components/BrandWordmark";
 
 interface HomeOpts {
   variant: "home" | "learn";
@@ -40,7 +41,9 @@ export default function SeoHomePage({ variant }: HomeOpts) {
   return (
     <SeoLayout breadcrumbs={isLearn ? breadcrumbs : []}>
       <SeoHead title={title} description={description} pathname={pathname} schemas={schemas} />
-      <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{isLearn ? "Learn technical analysis" : "AlgoInsight — research every market"}</h1>
+      <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
+        {isLearn ? "Learn technical analysis" : <><BrandWordmark /> <span>— research every market</span></>}
+      </h1>
       <p className="mt-3 text-muted-foreground max-w-3xl">{description}</p>
 
       {!isLearn && (

@@ -11,6 +11,7 @@ import {
   ChartPreview, PortfolioPreview, InsightPreview, BacktestPreview,
 } from '@/components/landing/ProductPreviews';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 const SITE_URL = 'https://algoinsight.in';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.algo.insight';
@@ -262,7 +263,7 @@ export default function LandingPage() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <a href="#top" className="flex items-center gap-2">
             <BrandLogo className="h-7 w-7 rounded-lg" priority />
-            <span className="text-[15px] font-semibold tracking-tight">Algo Insight</span>
+            <BrandWordmark className="text-[15px]" />
           </a>
           <div className="flex items-center gap-1 sm:gap-2">
             <nav className="mr-1 hidden items-center gap-1 text-[13px] text-muted-foreground md:flex">
@@ -569,7 +570,7 @@ export default function LandingPage() {
             <div className="sm:col-span-2">
               <div className="flex items-center gap-2">
                 <BrandLogo className="h-7 w-7 rounded-lg" />
-                <span className="text-[15px] font-semibold tracking-tight">Algo Insight</span>
+                <BrandWordmark className="text-[15px]" />
               </div>
               <p className="mt-3 max-w-sm text-xs leading-relaxed text-muted-foreground">
                 AI‑powered market research and paper trading for Indian and US stocks plus crypto.

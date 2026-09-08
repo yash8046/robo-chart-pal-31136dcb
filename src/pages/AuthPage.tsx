@@ -9,6 +9,7 @@ import { suppressAdsFor } from '@/lib/adService';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 // ReDoS-safe input validation with bounded length caps.
 // zod's .email() uses a linear-time matcher; we additionally cap length
@@ -198,7 +199,7 @@ export default function AuthPage() {
         <div className="w-full max-w-md">
           <div className="flex items-center justify-center gap-2 mb-8">
             <BrandLogo className="h-11 w-11 rounded-xl" priority />
-            <span className="text-2xl font-bold text-foreground tracking-tight">AlgoInsight</span>
+            <BrandWordmark className="text-2xl" />
           </div>
           <div className="bg-card border border-border rounded-xl p-8">
             <h2 className="text-xl font-bold text-foreground text-center mb-1">Reset Password</h2>
@@ -241,7 +242,7 @@ export default function AuthPage() {
       <div className="w-full max-w-md">
         <div className="flex items-center justify-center gap-2 mb-8">
           <BrandLogo className="h-11 w-11 rounded-xl" priority />
-          <span className="text-2xl font-bold text-foreground tracking-tight">AlgoInsight</span>
+          <BrandWordmark className="text-2xl" />
         </div>
 
         <div className="bg-card border border-border rounded-xl p-8">

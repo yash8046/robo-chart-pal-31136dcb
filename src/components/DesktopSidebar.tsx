@@ -3,6 +3,7 @@ import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, B
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Stocks', icon: Activity, group: 'Markets' },
@@ -26,7 +27,7 @@ export default function DesktopSidebar() {
         <div className="h-[76px] flex items-center px-5 border-b border-sidebar-border/30">
           <BrandLogo className="h-10 w-10 rounded-xl shadow-[0_0_18px_hsl(var(--primary)/0.18)]" priority />
           <div className="ml-3 flex items-center opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 whitespace-nowrap">
-            <span className="text-base font-bold text-sidebar-foreground tracking-tight">AlgoInsight</span>
+            <BrandWordmark className="text-base" />
           </div>
         </div>
 

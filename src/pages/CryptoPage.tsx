@@ -34,6 +34,7 @@ import RecentlyViewedCrypto from '@/components/RecentlyViewedCrypto';
 import CryptoRecommendedForYou from '@/components/CryptoRecommendedForYou';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -279,7 +280,7 @@ export default function CryptoPage() {
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-1.5">
                 <BrandLogo className="h-7 w-7 rounded-lg" priority />
-                <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
+                <BrandWordmark className="text-base" />
               </div>
               <div className="flex items-center gap-2">
                 <Link

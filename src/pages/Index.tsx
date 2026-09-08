@@ -42,6 +42,7 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import BrandLogo from '@/components/BrandLogo';
+import BrandWordmark from '@/components/BrandWordmark';
 
 interface MasterStock {
   symbol: string;
@@ -454,7 +455,7 @@ const Index = () => {
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-1.5">
               <BrandLogo className="h-7 w-7 rounded-lg" priority />
-              <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
+              <BrandWordmark className="text-base" />
             </div>
             <div className="flex items-center gap-2">
               <Link data-tour="credits" to="/credits" className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${

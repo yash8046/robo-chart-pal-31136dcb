@@ -28,6 +28,9 @@
 
     --primary: 172 66% 34%;
     --primary-foreground: 0 0% 100%;
+    --brand-algo: 217 49% 8%;
+    --brand-insight-from: 174 79% 40%;
+    --brand-insight-to: 174 67% 47%;
 
     --secondary: 210 32% 92%;
     --secondary-foreground: 222 35% 16%;
@@ -89,6 +92,9 @@
 
     --primary: 172 66% 50%;
     --primary-foreground: 0 0% 0%;
+    --brand-algo: 0 0% 96%;
+    --brand-insight-from: 174 79% 40%;
+    --brand-insight-to: 174 67% 47%;
 
     --secondary: 0 0% 8%;
     --secondary-foreground: 0 0% 90%;
@@ -265,6 +271,14 @@
 }
 
 @layer utilities {
+  .brand-insight-text {
+    color: hsl(var(--brand-insight-from));
+    background-image: linear-gradient(90deg, hsl(var(--brand-insight-from)), hsl(var(--brand-insight-to)));
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
   .font-mono-trading {
     font-family: 'Poppins', system-ui, sans-serif;
   }
