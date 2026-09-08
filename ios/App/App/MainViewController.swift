@@ -14,11 +14,36 @@ import Capacitor
  * expose app-target plugins to the bridge.
  */
 class MainViewController: CAPBridgeViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let style = ThemePrefsPlugin.resolvedStyle()
+        if style != .unspecified { overrideUserInterfaceStyle = style }
+        view.backgroundColor = ThemePrefsPlugin.backgroundColor(for: traitCollection)
+        applyPersistedTheme()
+    }
+
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(AppleBillingPlugin())
         bridge?.registerPluginInstance(NativeAdPlugin())
         bridge?.registerPluginInstance(AppOpenAdPlugin())
         bridge?.registerPluginInstance(StartupWatchdogPlugin())
+        bridge?.registerPluginInstance(ThemePrefsPlugin())
+        applyPersistedTheme()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        applyPersistedTheme()
+    }
+
+    func applyPersistedTheme() {
+        let style = ThemePrefsPlugin.resolvedStyle()
+        overrideUserInterfaceStyle = style
+        let color = ThemePrefsPlugin.backgroundColor(for: traitCollection)
+        view.backgroundColor = color
+        bridge?.webView?.isOpaque = false
+        bridge?.webView?.backgroundColor = color
+        view.window?.backgroundColor = color
     }
 }

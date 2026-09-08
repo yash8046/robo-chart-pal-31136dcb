@@ -37,7 +37,7 @@ public class StartupWatchdogPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigationDel
      * Calling GoogleSignIn / FirebaseAuthentication without a matching
      * GoogleService-Info.plist and reversed-client-id URL scheme raises an Objective-C
      * exception, which is an immediate, uncatchable crash — JS try/catch cannot
-     * save it. So JS asks first and takes the browser flow when unconfigured.
+     * save it. So JS asks first and shows a configuration error when invalid.
      */
     @objc func googleSignInConfigured(_ call: CAPPluginCall) {
         let plistUrl = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist")
