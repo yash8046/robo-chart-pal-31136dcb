@@ -7,7 +7,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // The app's own light/dark choice must win over the system appearance
+        // from the very first app-owned frame. The window already exists here
+        // (Main.storyboard), so overriding it now happens BEFORE anything is
+        // rendered by the app itself.
+        applyPersistedThemeToWindows()
+
         // Firebase must be configured BEFORE the Capacitor bridge loads the
+
         // @capacitor-firebase/* plugins (they call FirebaseApp.configure()
         // themselves when no default app exists, which traps if the plist is
         // absent). Same Firebase project as Android: algo-insight-1049f.
@@ -25,7 +32,23 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    /// Forces every native window to the theme the user picked in the app
+    /// (light / dark), falling back to the system appearance for "system".
+    func applyPersistedThemeToWindows() {
+        let style = ThemePrefsPlugin.resolvedStyle()
+        var windows: [UIWindow] = []
+        if let window = window { windows.append(window) }
+        windows.append(contentsOf: UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows })
+        for window in windows {
+            window.overrideUserInterfaceStyle = style
+            window.backgroundColor = ThemePrefsPlugin.backgroundColor(for: window.traitCollection)
+        }
+    }
+
     private func configureFirebaseIfAvailable() {
+
         guard let firAppClass = NSClassFromString("FIRApp") as AnyObject? else { return }
         // Already configured (e.g. by a plugin) — nothing to do.
         if firAppClass.perform(NSSelectorFromString("defaultApp"))?.takeUnretainedValue() != nil { return }
@@ -76,13 +99,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationWillEnterForeground(_ application: UIApplication) {
-        // Called as part of the transition from the background to the active state; here you can undo many of the changes made on entering the background.
+        // The system appearance can flip while the app is backgrounded; the
+        // user's app-level choice must still win when it comes back.
+        applyPersistedThemeToWindows()
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         // Restart any tasks that were paused (or not yet started) while the application was inactive.
+        applyPersistedThemeToWindows()
         StartupTraceLog.mark("App became active")
     }
+
 
     func applicationWillTerminate(_ application: UIApplication) {
         // Called when the application is about to terminate. Save data if appropriate. See also applicationDidEnterBackground:.

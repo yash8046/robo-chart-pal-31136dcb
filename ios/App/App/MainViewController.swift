@@ -44,6 +44,9 @@ class MainViewController: CAPBridgeViewController {
         view.backgroundColor = color
         bridge?.webView?.isOpaque = false
         bridge?.webView?.backgroundColor = color
+        view.window?.overrideUserInterfaceStyle = style
         view.window?.backgroundColor = color
+        (UIApplication.shared.delegate as? AppDelegate)?.applyPersistedThemeToWindows()
     }
+
 }
