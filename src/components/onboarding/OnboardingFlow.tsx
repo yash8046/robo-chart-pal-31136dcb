@@ -127,12 +127,14 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       : 'system'
   );
 
-  // Hydrate name from auth metadata if available.
+  // Hydrate name from the canonical profile name (falls back to the provider name).
   useEffect(() => {
     if (!user) return;
-    const meta = (user.user_metadata as any) || {};
-    const initial = meta.full_name || meta.name || user.email?.split('@')[0] || '';
-    setProfile(p => ({ ...p, full_name: p.full_name || initial }));
+    (async () => {
+      await loadCanonicalName(user);
+      const initial = resolveDisplayName(user);
+      setProfile(p => ({ ...p, full_name: p.full_name || initial }));
+    })();
   }, [user]);
 
   // NOTE: We intentionally do NOT call setTheme(theme) on mount — that would
