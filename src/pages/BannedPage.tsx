@@ -66,7 +66,7 @@ export default function BannedPage() {
 
         <div className="mt-6 space-y-2">
           <Button asChild variant="outline" className="w-full">
-            <a href="mailto:support@algoinsight.in">
+            <a href="mailto:hello@algoinsight.in">
               <Mail className="h-4 w-4" />
               <span className="ml-2">Contact support</span>
             </a>
