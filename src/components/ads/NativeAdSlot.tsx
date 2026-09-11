@@ -8,6 +8,7 @@ import {
   resolveTheme,
   getNativeAdUnits,
 } from '@/lib/nativeAdService';
+import { showBannerAd, DEFAULT_BANNER_HEIGHT_DP } from '@/lib/bannerAdService';
 import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
@@ -41,13 +42,20 @@ export default function NativeAdSlot({
   placement,
   className,
   style,
+  variant = 'native',
 }: {
   placement: string;
   className?: string;
   style?: React.CSSProperties;
+  /** `native` = 280dp native ad card, `banner` = anchored adaptive banner. */
+  variant?: 'native' | 'banner';
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const handleRef = useRef<NativeAdHandle | null>(null);
+  // Adaptive banners report their real height once loaded; until then the
+  // typical anchored-banner height is reserved so nothing jumps on load.
+  const [bannerHeight, setBannerHeight] = useState(DEFAULT_BANNER_HEIGHT_DP);
+  const slotHeight = variant === 'banner' ? bannerHeight : AD_HEIGHT_DP;
   const overlayHiddenRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
