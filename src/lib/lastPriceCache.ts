@@ -42,3 +42,45 @@ export function setLastPrice(cacheKey: string, price: number): void {
     localStorage.setItem(KEY_PREFIX + cacheKey, JSON.stringify({ v: price, t: Date.now() }));
   } catch {}
 }
+
+/* -------------------------------------------------------------------------
+ * Quote cache — price + change, so cards can render the last known values
+ * (including the up/down colour) instead of "0" while a quote is in flight.
+ * ---------------------------------------------------------------------- */
+
+const QUOTE_PREFIX = 'lastQuote:v1:';
+
+export interface CachedQuote {
+  price: number;
+  change: number;
+  changeAmount?: number;
+}
+
+export function getLastQuote(cacheKey: string): CachedQuote | null {
+  if (!cacheKey || typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(QUOTE_PREFIX + cacheKey);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (typeof obj?.p !== 'number' || !Number.isFinite(obj.p) || obj.p <= 0) return null;
+    if (typeof obj?.t !== 'number' || Date.now() - obj.t > MAX_AGE_MS) return null;
+    return {
+      price: obj.p,
+      change: Number.isFinite(obj.c) ? obj.c : 0,
+      changeAmount: Number.isFinite(obj.a) ? obj.a : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function setLastQuote(cacheKey: string, quote: CachedQuote): void {
+  if (!cacheKey || typeof window === 'undefined') return;
+  if (!Number.isFinite(quote.price) || quote.price <= 0) return;
+  try {
+    localStorage.setItem(
+      QUOTE_PREFIX + cacheKey,
+      JSON.stringify({ p: quote.price, c: quote.change, a: quote.changeAmount, t: Date.now() }),
+    );
+  } catch {}
+}
