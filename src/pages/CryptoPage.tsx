@@ -404,6 +404,8 @@ export default function CryptoPage() {
           <div className="px-4 pt-4 space-y-5">
             {activeTab === 'explore' && (
               <>
+                {/* Banner below the crypto header/tabs, before the asset lists. */}
+                <BannerAdSlot placement="crypto_top" />
                 <RecentlyViewedCrypto onSelect={goToDetail} />
                 <CryptoRecommendedForYou onSelect={goToDetail} />
                 <CryptoFavoritesStrip onSelect={goToDetail} />
@@ -412,7 +414,10 @@ export default function CryptoPage() {
               </>
             )}
             {activeTab === 'watchlist' && (
-              <CryptoWatchlist onSelect={goToDetail} />
+              <>
+                <BannerAdSlot placement="crypto_watchlist_top" />
+                <CryptoWatchlist onSelect={goToDetail} />
+              </>
             )}
             {activeTab === 'holdings' && (
               <div className="space-y-5">
