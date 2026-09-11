@@ -32,7 +32,16 @@ const formatPrice = (stock: StockGridItem) => {
 };
 
 function StockListRow({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
-  const isGain = stock.change >= 0;
+  const quoteKey = `stock:${stock.symbol}`;
+  const live = Number.isFinite(stock.price) && stock.price > 0;
+  const cached = live ? null : getLastQuote(quoteKey);
+  if (live) setLastQuote(quoteKey, { price: stock.price, change: stock.change, changeAmount: stock.changeAmount });
+  const resolved: StockGridItem = cached
+    ? { ...stock, price: cached.price, change: cached.change, changeAmount: cached.changeAmount }
+    : stock;
+  const hasQuote = Number.isFinite(resolved.price) && resolved.price > 0;
+  const isGain = resolved.change >= 0;
+
 
   return (
     <button
