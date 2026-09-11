@@ -170,7 +170,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let container = self.webView?.superview else {
                     call.resolve(["shown": false]); return
                 }
-                banner.host.apply(fullFrame: layout.frame, visible: layout.visible)
+                banner.host.apply(fullFrame: layout.frame, visible: layout.visible, exclusions: layout.exclusions)
                 container.addSubview(banner.host)
                 call.resolve(["shown": true])
             }
@@ -203,7 +203,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         positionUpdates += 1
         if let banner = banners[token] {
             DispatchQueue.main.async {
-                banner.host.apply(fullFrame: layout.frame, visible: layout.visible)
+                banner.host.apply(fullFrame: layout.frame, visible: layout.visible, exclusions: layout.exclusions)
                 call.resolve()
             }
             return
@@ -287,6 +287,8 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let frame: CGRect
         /// Visible window the ad may paint into (host clip view frame).
         let visible: CGRect
+        /// Rounded cut-outs relative to `frame` (floating WebView chrome).
+        let exclusions: [AlgoAdExclusion]
     }
 
     /// JS reports CSS-viewport coordinates relative to the WebView. The ad view
@@ -302,9 +304,27 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let clipTop = call.getDouble("clipTop") ?? 0
         let clipBottom = call.getDouble("clipBottom") ?? 0
 
+        var exclusions: [AlgoAdExclusion] = []
+        if let raw = call.getArray("exclusions") as? [[String: Any]] {
+            for e in raw {
+                let l = (e["left"] as? NSNumber)?.doubleValue ?? 0
+                let t = (e["top"] as? NSNumber)?.doubleValue ?? 0
+                let r = (e["right"] as? NSNumber)?.doubleValue ?? 0
+                let b = (e["bottom"] as? NSNumber)?.doubleValue ?? 0
+                let radius = (e["radius"] as? NSNumber)?.doubleValue ?? 0
+                if r <= l || b <= t { continue }
+                exclusions.append(
+                    AlgoAdExclusion(
+                        rect: CGRect(x: l, y: t, width: r - l, height: b - t),
+                        radius: CGFloat(radius)
+                    )
+                )
+            }
+        }
+
         var frame = CGRect(x: x, y: y, width: w, height: h)
         guard let webView = self.webView, let container = webView.superview else {
-            return NativeAdLayout(frame: frame, visible: frame)
+            return NativeAdLayout(frame: frame, visible: frame, exclusions: exclusions)
         }
         let origin = webView.convert(CGPoint.zero, to: container)
         frame = frame.offsetBy(dx: origin.x, dy: origin.y)
@@ -324,12 +344,12 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
             width: max(0, right - left),
             height: max(0, bottom - top)
         )
-        return NativeAdLayout(frame: frame, visible: visible)
+        return NativeAdLayout(frame: frame, visible: visible, exclusions: exclusions)
     }
 
     private func apply(_ layout: NativeAdLayout, to view: AlgoNativeAdView?) {
         guard let view = view else { return }
-        view.apply(fullFrame: layout.frame, visible: layout.visible)
+        view.apply(fullFrame: layout.frame, visible: layout.visible, exclusions: layout.exclusions)
     }
 
     private func requestAd(unit: String, placement: String, completion: @escaping (NativeAd?, String?) -> Void) {
@@ -392,19 +412,42 @@ final class AlgoNativeAdView: UIView {
     private var adLeading: NSLayoutConstraint!
     private var adWidth: NSLayoutConstraint!
     private var adHeight: NSLayoutConstraint!
+    private weak var ctaView: UIView?
+    private var exclusions: [AlgoAdExclusion] = []
+    private let maskLayer = CAShapeLayer()
 
     /// Host clip view = visible window; the GADNativeAdView inside always keeps
     /// its full size and simply slides under the clip, so partially scrolled
     /// ads stay visible without compressing any registered asset.
-    func apply(fullFrame: CGRect, visible: CGRect) {
+    func apply(fullFrame: CGRect, visible: CGRect, exclusions: [AlgoAdExclusion] = []) {
         frame = visible
         adLeading.constant = fullFrame.minX - visible.minX
         adTop.constant = fullFrame.minY - visible.minY
         adWidth.constant = fullFrame.width
         adHeight.constant = fullFrame.height
         isHidden = visible.height < 24 || visible.width < 24
+        let dx = fullFrame.minX - visible.minX
+        let dy = fullFrame.minY - visible.minY
+        self.exclusions = exclusions.map {
+            AlgoAdExclusion(rect: $0.rect.offsetBy(dx: dx, dy: dy), radius: $0.radius)
+        }
+        AlgoAdMask.apply(maskLayer, to: self, exclusions: self.exclusions)
         setNeedsLayout()
         layoutIfNeeded()
+    }
+
+    /// The overlay lives ABOVE the WebView, so swallowing every touch turns the
+    /// ad into a dead zone the page cannot scroll through. Only the call-to-
+    /// action stays interactive; everywhere else (and inside any cut-out) the
+    /// touch falls through to the WebView so scrolling works normally.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard !isHidden, alpha > 0.01 else { return nil }
+        for ex in exclusions where ex.contains(point) { return nil }
+        if let cta = ctaView, !cta.isHidden {
+            let ctaRect = cta.convert(cta.bounds, to: self)
+            if ctaRect.contains(point) { return adView }
+        }
+        return nil
     }
 
     init(nativeAd: NativeAd, dark: Bool) {
@@ -500,6 +543,7 @@ final class AlgoNativeAdView: UIView {
         adView.mediaView = media
         adView.callToActionView = cta
         adView.nativeAd = nativeAd
+        ctaView = cta
 
         icon.isHidden = nativeAd.icon == nil
         body.isHidden = (nativeAd.body ?? "").isEmpty

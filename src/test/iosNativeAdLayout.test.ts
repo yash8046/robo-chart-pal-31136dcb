@@ -19,7 +19,7 @@ describe('iOS native ad validator invariants', () => {
   it('clips the host view instead of compressing the native ad frame', () => {
     expect(source).toContain('var frame = CGRect(x: x, y: y, width: w, height: h)');
     expect(source).not.toContain('height: max(0, h - clipTop - clipBottom)');
-    expect(source).toContain('func apply(fullFrame: CGRect, visible: CGRect)');
+    expect(source).toContain('func apply(fullFrame: CGRect, visible: CGRect, exclusions: [AlgoAdExclusion] = [])');
     expect(source).toContain('adHeight.constant = fullFrame.height');
     expect(source).toContain('isHidden = visible.height < 24 || visible.width < 24');
   });

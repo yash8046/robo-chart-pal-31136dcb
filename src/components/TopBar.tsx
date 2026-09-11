@@ -35,7 +35,10 @@ export default function TopBar() {
 
   return (
     <>
-      <header className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 glass-card-strong border-0 border-b border-border/15 relative pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <header
+        data-ad-safe-zone-top="app-header"
+        className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 glass-card-strong border-0 border-b border-border/15 relative pt-[max(0.5rem,env(safe-area-inset-top))]"
+      >
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <BrandLogo className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg" priority />
