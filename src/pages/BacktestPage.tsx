@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
@@ -1852,6 +1853,9 @@ export default function BacktestPage() {
               </button>
             </div>
           </section>
+
+          {/* Banner at the natural break between configuration and parameters. */}
+          <BannerAdSlot placement="backtest_mid" />
 
           {/* Parameters — its own grouped card */}
           <section className="space-y-3">
