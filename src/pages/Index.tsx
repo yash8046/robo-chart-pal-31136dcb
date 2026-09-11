@@ -11,6 +11,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ExploreStocks from '@/components/ExploreStocks';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
 import OpenOrders from '@/components/OpenOrders';
