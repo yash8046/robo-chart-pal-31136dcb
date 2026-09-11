@@ -1,5 +1,6 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { bumpCounter } from '@/lib/trackCounter';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate } from 'react-router-dom';
@@ -422,6 +423,7 @@ export default function CryptoPage() {
             {activeTab === 'holdings' && (
               <div className="space-y-5">
                 <CryptoSummary />
+                <BannerAdSlot placement="crypto_holdings_top" />
                 <button
                   type="button"
                   onClick={() => navigate('/portfolio/crypto/performance')}
