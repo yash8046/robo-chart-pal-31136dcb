@@ -39,7 +39,25 @@ const getChangeAmount = (stock: StockGridItem) => {
 
 export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
   useActiveCurrency();
-  const changeAmount = getChangeAmount(stock);
+
+  // While a quote is still being fetched the incoming price is 0. Show the last
+  // known price/change from localStorage instead, and "—" if we never had one.
+  const quoteKey = `${stock.assetType === 'crypto' ? 'crypto' : 'stock'}:${stock.symbol}`;
+  const live = Number.isFinite(stock.price) && stock.price > 0;
+  const cached = live ? null : getLastQuote(quoteKey);
+  if (live) {
+    setLastQuote(quoteKey, {
+      price: stock.price,
+      change: stock.change,
+      changeAmount: stock.changeAmount,
+    });
+  }
+  const resolved: StockGridItem = cached
+    ? { ...stock, price: cached.price, change: cached.change, changeAmount: cached.changeAmount }
+    : stock;
+  const hasQuote = Number.isFinite(resolved.price) && resolved.price > 0;
+  const changeAmount = getChangeAmount(resolved);
+
 
   return (
     <button
