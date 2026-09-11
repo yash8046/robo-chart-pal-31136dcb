@@ -352,7 +352,7 @@ export default function NativeAdSlot({
       handleRef.current = null;
       h?.destroy();
     };
-  }, [gated, placement]);
+  }, [gated, placement, variant]);
 
   if (gated) return null;
 
@@ -360,7 +360,7 @@ export default function NativeAdSlot({
   // when the ad arrives — the native overlay is drawn on top of exactly this
   // box, so nothing in the page moves on load. On no-fill/failure it collapses
   // to zero height instead of leaving a blank block.
-  const reservedHeight = failed ? 0 : AD_HEIGHT_DP;
+  const reservedHeight = failed ? 0 : slotHeight;
 
   return (
     <div
@@ -385,7 +385,7 @@ export default function NativeAdSlot({
       {!loaded && !failed && (
         <div
           className="w-full h-full rounded-2xl bg-muted/10 animate-pulse"
-          style={{ minHeight: AD_HEIGHT_DP }}
+          style={{ minHeight: slotHeight }}
         />
       )}
     </div>
