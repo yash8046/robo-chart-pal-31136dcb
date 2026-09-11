@@ -595,6 +595,7 @@ const Index = () => {
           {activeTab === 'holdings' && (
             <div className="space-y-5">
               <PortfolioSummary />
+              <BannerAdSlot placement="holdings_top" />
               <button
                 type="button"
                 onClick={() => navigate('/portfolio/stocks/performance')}
