@@ -412,19 +412,42 @@ final class AlgoNativeAdView: UIView {
     private var adLeading: NSLayoutConstraint!
     private var adWidth: NSLayoutConstraint!
     private var adHeight: NSLayoutConstraint!
+    private weak var ctaView: UIView?
+    private var exclusions: [AlgoAdExclusion] = []
+    private let maskLayer = CAShapeLayer()
 
     /// Host clip view = visible window; the GADNativeAdView inside always keeps
     /// its full size and simply slides under the clip, so partially scrolled
     /// ads stay visible without compressing any registered asset.
-    func apply(fullFrame: CGRect, visible: CGRect) {
+    func apply(fullFrame: CGRect, visible: CGRect, exclusions: [AlgoAdExclusion] = []) {
         frame = visible
         adLeading.constant = fullFrame.minX - visible.minX
         adTop.constant = fullFrame.minY - visible.minY
         adWidth.constant = fullFrame.width
         adHeight.constant = fullFrame.height
         isHidden = visible.height < 24 || visible.width < 24
+        let dx = fullFrame.minX - visible.minX
+        let dy = fullFrame.minY - visible.minY
+        self.exclusions = exclusions.map {
+            AlgoAdExclusion(rect: $0.rect.offsetBy(dx: dx, dy: dy), radius: $0.radius)
+        }
+        AlgoAdMask.apply(maskLayer, to: self, exclusions: self.exclusions)
         setNeedsLayout()
         layoutIfNeeded()
+    }
+
+    /// The overlay lives ABOVE the WebView, so swallowing every touch turns the
+    /// ad into a dead zone the page cannot scroll through. Only the call-to-
+    /// action stays interactive; everywhere else (and inside any cut-out) the
+    /// touch falls through to the WebView so scrolling works normally.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard !isHidden, alpha > 0.01 else { return nil }
+        for ex in exclusions where ex.contains(point) { return nil }
+        if let cta = ctaView, !cta.isHidden {
+            let ctaRect = cta.convert(cta.bounds, to: self)
+            if ctaRect.contains(point) { return adView }
+        }
+        return nil
     }
 
     init(nativeAd: NativeAd, dark: Bool) {
