@@ -1,4 +1,5 @@
 import type { Session, User } from '@supabase/supabase-js';
+import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
 
 const CALLBACK_TIMEOUT_MS = 12_000;
@@ -11,6 +12,29 @@ type OAuthParams = {
   error: string | null;
   errorCode: string | null;
 };
+
+export type AppleAuthRuntime = 'ios-native' | 'android-native' | 'web';
+
+/**
+ * Selects native Apple Authentication only inside the installed iOS
+ * Capacitor shell. Safari, iPadOS desktop mode, and every other browser always
+ * use the normal hosted Apple OAuth flow.
+ */
+export function getAppleAuthRuntime(protocol = window.location.protocol): AppleAuthRuntime {
+  if (!Capacitor.isNativePlatform()) return 'web';
+  if (Capacitor.getPlatform() !== 'ios') return 'android-native';
+
+  // Capacitor's generic iOS detection can be triggered by third-party
+  // WKWebViews that expose a similarly named message handler. This app's real
+  // iOS shell always uses the `capacitor:` scheme (see capacitor.config.ts),
+  // while Safari and website in-app browsers use http(s). Never launch
+  // AuthenticationServices from an http(s) website.
+  return protocol === 'capacitor:' ? 'ios-native' : 'web';
+}
+
+export function getWebAppleCallbackUrl(origin = window.location.origin): string {
+  return `${origin.replace(/\/$/, '')}/auth/callback`;
+}
 
 const debugAppleAuth = (milestone: string, details?: Record<string, unknown>) => {
   if (!import.meta.env.DEV) return;
@@ -46,7 +70,7 @@ export function appleAuthErrorMessage(error: unknown): string {
   return message || 'Apple authentication failed. Please try again.';
 }
 
-async function waitForSession(timeoutMs = CALLBACK_TIMEOUT_MS): Promise<Session> {
+export async function waitForSession(timeoutMs = CALLBACK_TIMEOUT_MS): Promise<Session> {
   const immediate = await supabase.auth.getSession();
   if (immediate.error) throw immediate.error;
   if (immediate.data.session) return immediate.data.session;

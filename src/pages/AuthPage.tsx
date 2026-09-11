@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { isNative, isIOSNative, nativeGoogleSignIn, nativeAppleSignIn } from '@/lib/capacitorAuth';
+import { isNative, nativeGoogleSignIn, nativeAppleSignIn } from '@/lib/capacitorAuth';
 import { lovable } from '@/integrations/lovable/index';
 import { Browser } from '@capacitor/browser';
 import { suppressAdsFor } from '@/lib/adService';
@@ -11,7 +11,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
 import BrandLogo from '@/components/BrandLogo';
 import BrandWordmark from '@/components/BrandWordmark';
-import { appleAuthErrorMessage, debugAppleAuth } from '@/lib/appleAuthFlow';
+import { appleAuthErrorMessage, debugAppleAuth, getAppleAuthRuntime, getWebAppleCallbackUrl } from '@/lib/appleAuthFlow';
 
 // ReDoS-safe input validation with bounded length caps.
 // zod's .email() uses a linear-time matcher; we additionally cap length
@@ -131,12 +131,13 @@ export default function AuthPage() {
     suppressAdsFor(60_000);
     let waitingForAndroidCallback = false;
     try {
-      debugAppleAuth('OAuth initiated', { platform: isIOSNative() ? 'ios-native' : isNative() ? 'android' : 'web' });
-      if (isIOSNative()) {
+      const runtime = getAppleAuthRuntime();
+      debugAppleAuth('OAuth initiated', { platform: runtime });
+      if (runtime === 'ios-native') {
         const { error } = await nativeAppleSignIn();
         if (error) throw error;
         toast.success('Signed in with Apple!');
-      } else if (isNative()) {
+      } else if (runtime === 'android-native') {
         // Android uses the project's configured Apple Services ID through the
         // backend, then returns to this installed app via its custom scheme.
         const { data, error } = await supabase.auth.signInWithOAuth({
@@ -151,13 +152,22 @@ export default function AuthPage() {
         waitingForAndroidCallback = true;
         await Browser.open({ url: data.url, presentationStyle: 'popover' });
       } else {
-        // Web uses the custom Apple credentials configured on the backend,
-        // rather than Lovable's managed OAuth broker.
-        const { error } = await supabase.auth.signInWithOAuth({
+        // Every browser, including Safari on iPhone/iPad, uses standard hosted
+        // OAuth. The backend keeps the Apple Services ID and secret private and
+        // redirects the browser to appleid.apple.com.
+        const callbackUrl = getWebAppleCallbackUrl();
+        const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'apple',
-          options: { redirectTo: `${window.location.origin}/auth/callback` },
+          options: {
+            redirectTo: callbackUrl,
+            skipBrowserRedirect: false,
+          },
         });
         if (error) throw error;
+        debugAppleAuth('browser redirect requested', {
+          callbackOrigin: new URL(callbackUrl).origin,
+          providerUrlAvailable: Boolean(data.url),
+        });
       }
     } catch (error: any) {
       toast.error(appleAuthErrorMessage(error));

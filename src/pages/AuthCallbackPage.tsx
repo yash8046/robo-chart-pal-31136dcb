@@ -46,8 +46,9 @@ export default function AuthCallbackPage() {
         debugAppleAuth('final navigation', { destination: 'web-app' });
         window.location.replace('/#/');
       } catch (e: any) {
-        console.error('Failed to complete auth callback', e);
-        setErrorMsg(appleAuthErrorMessage(e));
+        const message = appleAuthErrorMessage(e);
+        if (import.meta.env.DEV) console.error('[AppleAuth] callback failed', { message });
+        setErrorMsg(message);
         setStatus('error');
       }
     };
