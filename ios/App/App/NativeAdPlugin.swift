@@ -120,7 +120,62 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Google's official anchored ADAPTIVE banner (never a stretched fixed
+    /// size). Resolves with the real adaptive height so the WebView reserves
+    /// exactly the right space before the ad paints.
+    @objc func loadBanner(_ call: CAPPluginCall) {
+        let placement = call.getString("placement") ?? "default"
+        let widthDp = call.getDouble("widthDp") ?? 320
+        let unit = resolveBannerUnit(call)
+        AdsBootstrap.shared.whenReady { [weak self] _, _ in
+            guard let self = self else { call.resolve(["loaded": false, "reason": "released"]); return }
+            DispatchQueue.main.async {
+                guard let root = self.bridge?.viewController else {
+                    call.resolve(["loaded": false, "reason": "no root view controller"]); return
+                }
+                let size = currentOrientationAnchoredAdaptiveBanner(width: CGFloat(max(1, widthDp)))
+                let banner = BannerView(adSize: size)
+                banner.adUnitID = unit
+                banner.rootViewController = root
+                banner.backgroundColor = .clear
+                self.bannerSeq += 1
+                let token = "ba_\(self.bannerSeq)"
+                let slot = BannerSlot(banner: banner)
+                let delegate = BannerLoadDelegate(
+                    onLoaded: { [weak self] in
+                        self?.banners[token] = slot
+                        self?.notifyListeners("bannerAdLoaded", data: ["placement": placement])
+                        call.resolve([
+                            "loaded": true,
+                            "token": token,
+                            "heightDp": Double(size.size.height)
+                        ])
+                    },
+                    onFailed: { [weak self] reason in
+                        self?.notifyListeners("bannerAdFailed", data: ["placement": placement, "reason": reason])
+                        call.resolve(["loaded": false, "reason": reason])
+                    }
+                )
+                slot.delegate = delegate
+                banner.delegate = delegate
+                banner.load(Request())
+            }
+        }
+    }
+
     @objc func showNative(_ call: CAPPluginCall) {
+        if let token = call.getString("token"), let banner = banners[token] {
+            let layout = layout(from: call)
+            DispatchQueue.main.async {
+                guard let container = self.webView?.superview else {
+                    call.resolve(["shown": false]); return
+                }
+                banner.host.apply(fullFrame: layout.frame, visible: layout.visible)
+                container.addSubview(banner.host)
+                call.resolve(["shown": true])
+            }
+            return
+        }
         guard let token = call.getString("token"), let slot = slots[token] else {
             call.resolve(["shown": false]); return
         }
