@@ -287,6 +287,8 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let frame: CGRect
         /// Visible window the ad may paint into (host clip view frame).
         let visible: CGRect
+        /// Rounded cut-outs relative to `frame` (floating WebView chrome).
+        let exclusions: [AlgoAdExclusion]
     }
 
     /// JS reports CSS-viewport coordinates relative to the WebView. The ad view
@@ -302,9 +304,27 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let clipTop = call.getDouble("clipTop") ?? 0
         let clipBottom = call.getDouble("clipBottom") ?? 0
 
+        var exclusions: [AlgoAdExclusion] = []
+        if let raw = call.getArray("exclusions") as? [[String: Any]] {
+            for e in raw {
+                let l = (e["left"] as? NSNumber)?.doubleValue ?? 0
+                let t = (e["top"] as? NSNumber)?.doubleValue ?? 0
+                let r = (e["right"] as? NSNumber)?.doubleValue ?? 0
+                let b = (e["bottom"] as? NSNumber)?.doubleValue ?? 0
+                let radius = (e["radius"] as? NSNumber)?.doubleValue ?? 0
+                if r <= l || b <= t { continue }
+                exclusions.append(
+                    AlgoAdExclusion(
+                        rect: CGRect(x: l, y: t, width: r - l, height: b - t),
+                        radius: CGFloat(radius)
+                    )
+                )
+            }
+        }
+
         var frame = CGRect(x: x, y: y, width: w, height: h)
         guard let webView = self.webView, let container = webView.superview else {
-            return NativeAdLayout(frame: frame, visible: frame)
+            return NativeAdLayout(frame: frame, visible: frame, exclusions: exclusions)
         }
         let origin = webView.convert(CGPoint.zero, to: container)
         frame = frame.offsetBy(dx: origin.x, dy: origin.y)
@@ -324,12 +344,12 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
             width: max(0, right - left),
             height: max(0, bottom - top)
         )
-        return NativeAdLayout(frame: frame, visible: visible)
+        return NativeAdLayout(frame: frame, visible: visible, exclusions: exclusions)
     }
 
     private func apply(_ layout: NativeAdLayout, to view: AlgoNativeAdView?) {
         guard let view = view else { return }
-        view.apply(fullFrame: layout.frame, visible: layout.visible)
+        view.apply(fullFrame: layout.frame, visible: layout.visible, exclusions: layout.exclusions)
     }
 
     private func requestAd(unit: String, placement: String, completion: @escaping (NativeAd?, String?) -> Void) {
