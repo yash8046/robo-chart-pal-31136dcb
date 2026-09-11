@@ -651,7 +651,8 @@ public class NativeAdPlugin extends Plugin {
                 v.removeAllViews();
                 if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
             }
-            manager.destroyIssued(token);
+            if (token.startsWith("ba_")) bannerManager.destroy(token);
+            else manager.destroyIssued(token);
             call.resolve();
         });
     }
@@ -672,6 +673,7 @@ public class NativeAdPlugin extends Plugin {
                 geometryRevisions.clear();
                 hiddenTokens.clear();
                 if (manager != null) manager.destroyAll();
+                if (bannerManager != null) bannerManager.destroyAll();
             });
         }
     }
