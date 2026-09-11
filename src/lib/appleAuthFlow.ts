@@ -20,7 +20,7 @@ export type AppleAuthRuntime = 'ios-native' | 'android-native' | 'web';
  * Capacitor shell. Safari, iPadOS desktop mode, and every other browser always
  * use the normal hosted Apple OAuth flow.
  */
-export function getAppleAuthRuntime(): AppleAuthRuntime {
+export function getAppleAuthRuntime(protocol = window.location.protocol): AppleAuthRuntime {
   if (!Capacitor.isNativePlatform()) return 'web';
   if (Capacitor.getPlatform() !== 'ios') return 'android-native';
 
@@ -29,7 +29,7 @@ export function getAppleAuthRuntime(): AppleAuthRuntime {
   // iOS shell always uses the `capacitor:` scheme (see capacitor.config.ts),
   // while Safari and website in-app browsers use http(s). Never launch
   // AuthenticationServices from an http(s) website.
-  return window.location.protocol === 'capacitor:' ? 'ios-native' : 'web';
+  return protocol === 'capacitor:' ? 'ios-native' : 'web';
 }
 
 export function getWebAppleCallbackUrl(origin = window.location.origin): string {
