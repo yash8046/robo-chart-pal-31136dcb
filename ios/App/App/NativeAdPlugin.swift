@@ -170,7 +170,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let container = self.webView?.superview else {
                     call.resolve(["shown": false]); return
                 }
-                banner.host.apply(fullFrame: layout.frame, visible: layout.visible)
+                banner.host.apply(fullFrame: layout.frame, visible: layout.visible, exclusions: layout.exclusions)
                 container.addSubview(banner.host)
                 call.resolve(["shown": true])
             }
@@ -203,7 +203,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         positionUpdates += 1
         if let banner = banners[token] {
             DispatchQueue.main.async {
-                banner.host.apply(fullFrame: layout.frame, visible: layout.visible)
+                banner.host.apply(fullFrame: layout.frame, visible: layout.visible, exclusions: layout.exclusions)
                 call.resolve()
             }
             return
