@@ -37,6 +37,7 @@ import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
 import { initLocalAiNotifications } from "@/lib/localAiNotifications";
 import { refreshAdsForCurrentUser, showStartupAd, trackNavigationForAd, syncNativeAppOpenSuppression } from "@/lib/adService";
+import { markRouteTransition } from "@/lib/adLifecycle";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
@@ -297,6 +298,12 @@ function StatusBarGuard() {
   // Show interstitial ad every 3rd authenticated route change.
   // Defer to after the new route has painted — running synchronously on
   // pathname change blocks the first frame of the new screen on Android WebView.
+  // Every navigation temporarily disables banners so no banner instance can
+  // survive a transition and paint on a screen that does not allow ads.
+  useEffect(() => {
+    markRouteTransition();
+  }, [location.pathname]);
+
   useEffect(() => {
     if (!loading && user && location.pathname !== prevPathRef.current) {
       prevPathRef.current = location.pathname;
