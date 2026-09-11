@@ -1,26 +1,42 @@
+import { useEffect, useState } from 'react';
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
+import { subscribeBannerAllowed } from '@/lib/adLifecycle';
 
 /**
  * AdMob **adaptive banner** placed inline between content sections.
+ *
+ * The screen never decides on its own whether an ad may load: the centralized
+ * ad lifecycle (`src/lib/adLifecycle.ts`) is the single authority. This
+ * component simply mounts/unmounts the native banner as that authority allows,
+ * which guarantees no banner exists during splash, auth screens, onboarding,
+ * navigation transitions, backgrounding, or while a full-screen ad is showing.
  *
  * - Reserves the adaptive-banner height before the ad loads → no layout jump.
  * - Collapses to zero height on no-fill/failure → no blank block.
  * - Positioned/clipped natively against the same safe zones as native ads, so
  *   it can never cover headers, action bars, the AlgoBot bubble or the tab bar.
  * - Renders nothing on web, for ad-free users, or when ads are killed remotely.
- *
- * Spacing: an 8–12px gutter around the ad, matching the app's section rhythm.
  */
 export default function BannerAdSlot({
   placement,
   className = '',
+  /** Screen-level opt-out. The lifecycle can still veto when this is true. */
+  showBanner = true,
 }: {
   placement: string;
   className?: string;
+  showBanner?: boolean;
 }) {
+  const [allowed, setAllowed] = useState(false);
+
+  useEffect(() => subscribeBannerAllowed(setAllowed), []);
+
+  if (!showBanner || !allowed) return null;
+
   return (
     <div className={`py-2.5 ${className}`}>
-      <NativeAdSlot placement={placement} variant="banner" />
+      {/* Stable key per placement → one instance, no duplicates on re-render. */}
+      <NativeAdSlot key={placement} placement={placement} variant="banner" />
     </div>
   );
 }

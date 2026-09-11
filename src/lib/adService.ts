@@ -152,6 +152,27 @@ let listenersRegistered = false;
 let interstitialLoaded = false;
 let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
+
+/**
+ * Single choke point for "a full-screen ad is on screen".
+ * Flipping this also drives the centralized banner lifecycle: every mounted
+ * banner unmounts (and destroys its native view) before the interstitial
+ * appears, and may only come back after it is fully dismissed.
+ */
+async function hideBannersBeforeFullscreen(): Promise<void> {
+  setAnyAdShowing(true);
+  // Give React one frame to unmount every banner (and its native view) so a
+  // banner can never sit under/over the interstitial.
+  await new Promise((r) => setTimeout(r, 60));
+}
+
+function setAnyAdShowing(showing: boolean) {
+  if (showing === isAnyAdShowing) return;
+  isAnyAdShowing = showing;
+  import('@/lib/adLifecycle')
+    .then((m) => (showing ? m.beginFullscreenAd() : m.endFullscreenAd()))
+    .catch(() => {});
+}
 let lastFullscreenAdEndedAt = 0;
 let adSuppressedUntil = 0;
 let isUnauthenticated = true;
@@ -159,6 +180,7 @@ let isUnauthenticated = true;
 /** Called by AuthContext to gate ads on auth state. No ads when user is signed out. */
 export function setAuthenticatedForAds(authed: boolean) {
   isUnauthenticated = !authed;
+  import('@/lib/adLifecycle').then((m) => m.setAdAuthState(authed)).catch(() => {});
 }
 let skipStartupAdsUntil = 0;
 
@@ -356,7 +378,7 @@ function recordAdImpression() {
 
 let nextAdIsTrade = false;
 function onFullscreenAdClosed() {
-  isAnyAdShowing = false;
+  setAnyAdShowing(false);
   lastFullscreenAdEndedAt = Date.now();
   const wasTrade = nextAdIsTrade;
   nextAdIsTrade = false;
@@ -383,7 +405,7 @@ function registerListeners() {
     interstitialLoaded = true;
   });
   AdMob.addListener(InterstitialAdPluginEvents.Showed, () => {
-    isAnyAdShowing = true;
+    setAnyAdShowing(true);
     recordAdImpression();
   });
   AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
@@ -406,7 +428,7 @@ function registerListeners() {
     rewardedAdLoaded = true;
   });
   AdMob.addListener(RewardAdPluginEvents.Showed, () => {
-    isAnyAdShowing = true;
+    setAnyAdShowing(true);
     // Rewarded ads are user-initiated, don't count toward frequency cap
   });
   AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
@@ -568,7 +590,7 @@ export async function showInterstitialAd(placement: AdPlacement = 'pre_action'):
       if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
     }
 
-    isAnyAdShowing = true;
+    await hideBannersBeforeFullscreen();
     await setNativeAppOpenSuppressed(true);
     try {
       await AdMob.showInterstitial();
@@ -619,7 +641,7 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
       if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
     }
 
-    isAnyAdShowing = true;
+    await hideBannersBeforeFullscreen();
     await setNativeAppOpenSuppressed(true);
     try {
       await AdMob.showRewardVideoAd();
@@ -849,7 +871,7 @@ async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult>
   await syncEffectiveAdFree();
 
   try {
-    isAnyAdShowing = true;
+    setAnyAdShowing(true);
     // NEVER wait for a load. If the native cache is cold we skip this
     // opportunity entirely — the call also kicks a background loadAd() so the
     // next cold start / resume has an ad ready. Polling here used to keep the
@@ -868,7 +890,7 @@ async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult>
   } catch {
     return { granted: true, adShown: false, message: 'error' };
   } finally {
-    isAnyAdShowing = false;
+    setAnyAdShowing(false);
   }
 
 }
@@ -1039,7 +1061,7 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
       if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
     }
 
-    isAnyAdShowing = true;
+    await hideBannersBeforeFullscreen();
     await setNativeAppOpenSuppressed(true);
     try {
       await AdMob.showInterstitial();
@@ -1091,7 +1113,7 @@ export async function trackStockDetailOpenForAd(symbol?: string): Promise<void> 
         const ready = await waitFor(() => interstitialLoaded, 5000);
         if (!ready) return;
       }
-      isAnyAdShowing = true;
+      await hideBannersBeforeFullscreen();
       await setNativeAppOpenSuppressed(true);
       try {
         await AdMob.showInterstitial();

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { setSplashFinished } from '@/lib/adLifecycle';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
@@ -108,6 +109,11 @@ export default function SplashOverlay() {
   // warm — logos decoded, fonts ready, landing route chunks fetched. Then we
   // drop the curtain to a fully-rendered dashboard, never to a loading state.
   const [assetsReady, setAssetsReady] = useState(false);
+
+  // Banners are only ever allowed once the splash is completely gone.
+  useEffect(() => {
+    if (!show) setSplashFinished(true);
+  }, [show]);
 
   useEffect(() => {
     // Web build: nothing to bridge — mark assets ready immediately so any
