@@ -31,7 +31,8 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setHidden", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "destroyNative", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "whenAdsReady", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "getDiagnostics", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "getDiagnostics", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "loadBanner", returnType: CAPPluginReturnPromise)
     ]
 
     private final class Slot {
@@ -41,6 +42,20 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         init(token: String, nativeAd: NativeAd) { self.token = token; self.nativeAd = nativeAd }
     }
 
+    /// Anchored adaptive banner slot — same positioning/clipping contract as a
+    /// native ad slot, so JS drives both through showNative/updateRect/destroy.
+    private final class BannerSlot {
+        let banner: BannerView
+        let host: AlgoAdClipHost
+        var delegate: BannerLoadDelegate?
+        init(banner: BannerView) {
+            self.banner = banner
+            self.host = AlgoAdClipHost(content: banner)
+        }
+    }
+
+    private var banners: [String: BannerSlot] = [:]
+    private var bannerSeq = 0
     private var slots: [String: Slot] = [:]
     private var loaders: [String: AdLoader] = [:]
     private var loaderDelegates: [String: LoaderDelegate] = [:]
