@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { supabase } from '@/integrations/supabase/client';
+import { appleAuthErrorMessage, ensureAuthenticatedAccount } from '@/lib/appleAuthFlow';
 
 const CUSTOM_SCHEME = 'com.algo.insight';
 const CALLBACK_PATH = 'auth/callback';
@@ -199,10 +200,13 @@ export async function initNativeGoogleAuth() {
  * Set up listeners for deep link callbacks (legacy fallback).
  * Call this once at app startup.
  */
-export function setupDeepLinkListener(onAuthenticated?: () => void) {
-  if (!isNative()) return;
+let deepLinkListenerStarted = false;
 
-  App.addListener('appUrlOpen', async ({ url }) => {
+export function setupDeepLinkListener(onAuthenticated?: () => void) {
+  if (!isNative() || deepLinkListenerStarted) return;
+  deepLinkListenerStarted = true;
+
+  const handleUrl = async (url: string) => {
     console.log('[CapacitorAuth] appUrlOpen:', url);
 
     // ── Asset deep links: com.algo.insight://stock/SYMBOL or crypto/PAIR ──
@@ -223,6 +227,17 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
     }
 
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
+
+    const safeDispatch = (name: string, message?: string) => {
+      window.dispatchEvent(new CustomEvent(name, { detail: message ? { message } : undefined }));
+    };
+    const callbackParams = new URLSearchParams((url.split('?')[1] || '').split('#')[0]);
+    const callbackError = callbackParams.get('error_description') || callbackParams.get('error');
+    if (callbackError) {
+      safeDispatch('algo:auth-error', appleAuthErrorMessage(callbackError));
+      try { const { Browser } = await import('@capacitor/browser'); await Browser.close(); } catch {}
+      return;
+    }
 
     let accessToken: string | null = null;
     let refreshToken: string | null = null;
@@ -250,13 +265,18 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
       try {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) throw error;
+        const { data } = await supabase.auth.getUser();
+        if (!data.user) throw new Error('Apple authentication failed. Please try again.');
+        await ensureAuthenticatedAccount(data.user);
         try {
           const { Browser } = await import('@capacitor/browser');
           await Browser.close();
         } catch {}
         onAuthenticated?.();
+        safeDispatch('algo:auth-success');
       } catch (e) {
         console.error('[CapacitorAuth] Code exchange failed', e);
+        safeDispatch('algo:auth-error', appleAuthErrorMessage(e));
       }
       return;
     }
@@ -264,21 +284,32 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
 
     if (accessToken && refreshToken) {
       try {
-        await supabase.auth.setSession({
+        const { error } = await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken,
         });
+        if (error) throw error;
+        const { data } = await supabase.auth.getUser();
+        if (!data.user) throw new Error('Apple authentication failed. Please try again.');
+        await ensureAuthenticatedAccount(data.user);
         console.log('[CapacitorAuth] Session set from deep link');
         try {
           const { Browser } = await import('@capacitor/browser');
           await Browser.close();
         } catch {}
         onAuthenticated?.();
+        safeDispatch('algo:auth-success');
       } catch (e) {
         console.error('[CapacitorAuth] Failed to set session from deep link', e);
+        safeDispatch('algo:auth-error', appleAuthErrorMessage(e));
       }
     }
-  });
+  };
+
+  App.addListener('appUrlOpen', ({ url }) => handleUrl(url));
+  App.getLaunchUrl().then((result) => {
+    if (result?.url) handleUrl(result.url);
+  }).catch(() => {});
 
   App.addListener('resume', async () => {
     try {

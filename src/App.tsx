@@ -48,6 +48,9 @@ import { startChartUiPrefsSync, hydrateChartUiPrefs } from "@/lib/chartUiPrefsSy
 // Cross-device sync for pinned drawing tools + bottom dock arrangement.
 startChartUiPrefsSync();
 hydrateChartUiPrefs().catch(() => {});
+// OAuth deep links can arrive immediately when Android resumes. Register this
+// before the first render rather than behind cold-start idle work.
+if (Capacitor.isNativePlatform()) setupDeepLinkListener();
 
 /**
  * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
@@ -376,7 +379,6 @@ const App = () => {
       ((cb: () => void) => window.setTimeout(cb, 1500));
 
     const runBootstrap = () => {
-      try { setupDeepLinkListener(); } catch (e) { console.warn('setupDeepLinkListener failed (ignored):', e); }
       try { initNativeGoogleAuth(); } catch (e) { console.warn('initNativeGoogleAuth failed (ignored):', e); }
       try { initLocalAiNotifications(); } catch (e) { console.warn('initLocalAiNotifications failed (ignored):', e); }
       // Start the ONE and ONLY live market data pipeline (Binance WS + Yahoo poll).

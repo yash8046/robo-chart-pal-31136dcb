@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
@@ -11,6 +11,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
 import BrandLogo from '@/components/BrandLogo';
 import BrandWordmark from '@/components/BrandWordmark';
+import { appleAuthErrorMessage, debugAppleAuth } from '@/lib/appleAuthFlow';
 
 // ReDoS-safe input validation with bounded length caps.
 // zod's .email() uses a linear-time matcher; we additionally cap length
@@ -34,6 +35,21 @@ export default function AuthPage() {
   const signupEnabled = useFeatureEnabled('signup_enabled');
   const emailVerificationEnabled = useFeatureEnabled('email_verification_enabled');
   const { enterGuestMode } = useAuth();
+
+  useEffect(() => {
+    const handleNativeAuthError = (event: Event) => {
+      const message = (event as CustomEvent<{ message?: string }>).detail?.message;
+      setAppleLoading(false);
+      toast.error(appleAuthErrorMessage(message));
+    };
+    const handleNativeAuthSuccess = () => setAppleLoading(false);
+    window.addEventListener('algo:auth-error', handleNativeAuthError);
+    window.addEventListener('algo:auth-success', handleNativeAuthSuccess);
+    return () => {
+      window.removeEventListener('algo:auth-error', handleNativeAuthError);
+      window.removeEventListener('algo:auth-success', handleNativeAuthSuccess);
+    };
+  }, []);
 
   const handleContinueAsGuest = () => {
     enterGuestMode();
@@ -113,7 +129,9 @@ export default function AuthPage() {
   const handleAppleSignIn = async () => {
     setAppleLoading(true);
     suppressAdsFor(60_000);
+    let waitingForAndroidCallback = false;
     try {
+      debugAppleAuth('OAuth initiated', { platform: isIOSNative() ? 'ios-native' : isNative() ? 'android' : 'web' });
       if (isIOSNative()) {
         const { error } = await nativeAppleSignIn();
         if (error) throw error;
@@ -124,27 +142,27 @@ export default function AuthPage() {
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'apple',
           options: {
-            redirectTo: 'com.algo.insight://auth/callback',
+            redirectTo: 'https://algoinsight.in/auth/callback?native=1',
             skipBrowserRedirect: true,
           },
         });
         if (error) throw error;
         if (!data.url) throw new Error('Apple sign-in could not be started.');
+        waitingForAndroidCallback = true;
         await Browser.open({ url: data.url, presentationStyle: 'popover' });
       } else {
         // Web uses the custom Apple credentials configured on the backend,
         // rather than Lovable's managed OAuth broker.
         const { error } = await supabase.auth.signInWithOAuth({
           provider: 'apple',
-          options: { redirectTo: `${window.location.origin}/#/` },
+          options: { redirectTo: `${window.location.origin}/auth/callback` },
         });
         if (error) throw error;
       }
     } catch (error: any) {
-      const msg = error?.message || 'Apple sign-in failed';
-      if (!/cancel/i.test(msg)) toast.error(msg);
+      toast.error(appleAuthErrorMessage(error));
     } finally {
-      setAppleLoading(false);
+      if (!waitingForAndroidCallback) setAppleLoading(false);
     }
   };
 

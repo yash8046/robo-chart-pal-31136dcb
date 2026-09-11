@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import BrandLogo from '@/components/BrandLogo';
+import { appleAuthErrorMessage, completeOAuthCallback, debugAppleAuth } from '@/lib/appleAuthFlow';
 
 export default function AuthCallbackPage() {
   const [status, setStatus] = useState<'processing' | 'redirecting' | 'error'>('processing');
@@ -13,30 +14,13 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     const handleCallback = async () => {
       try {
-        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-        let accessToken = hashParams.get('access_token');
-        let refreshToken = hashParams.get('refresh_token');
-
-        if (accessToken && refreshToken) {
-          await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-        } else {
-          const { data, error } = await supabase.auth.getSession();
-          if (error) throw error;
-          accessToken = data.session?.access_token ?? null;
-          refreshToken = data.session?.refresh_token ?? null;
-        }
-
-        if (!accessToken || !refreshToken) {
-          throw new Error('No authentication session was returned.');
-        }
+        const session = await completeOAuthCallback();
+        const accessToken = session.access_token;
+        const refreshToken = session.refresh_token;
 
         // Fire-and-forget welcome email (idempotency key prevents duplicates).
         try {
-          const { data: userData } = await supabase.auth.getUser();
-          const user = userData?.user;
+          const user = session.user;
           if (user?.id && user?.email) {
             const name = (user.user_metadata?.full_name || '').toString().split(' ')[0] || undefined;
             supabase.functions.invoke('send-transactional-email', {
@@ -59,10 +43,11 @@ export default function AuthCallbackPage() {
           return;
         }
 
+        debugAppleAuth('final navigation', { destination: 'web-app' });
         window.location.replace('/#/');
       } catch (e: any) {
         console.error('Failed to complete auth callback', e);
-        setErrorMsg(e.message || 'Authentication failed');
+        setErrorMsg(appleAuthErrorMessage(e));
         setStatus('error');
       }
     };
