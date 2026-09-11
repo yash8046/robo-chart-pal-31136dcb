@@ -79,15 +79,19 @@ export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: (
       </div>
       <div className="flex items-end justify-between gap-2 min-w-0">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[16px] font-bold text-foreground">{formatPrice(stock)}</p>
-          <p className={`mt-1 truncate text-[12px] font-semibold ${stock.change >= 0 ? 'text-gain' : 'text-loss'}`}>
-            {stock.change >= 0 ? '+' : ''}{stock.change.toFixed(2)}%
-            {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
-              <span className="ml-1 text-[10px] font-bold opacity-80">
-                ({changeAmount >= 0 ? '+' : ''}{formatPriceCentral(Math.abs(changeAmount), stock.currency === '$' ? 'USD' : 'INR', { decimals: 2 })})
-              </span>
-            )}
-          </p>
+          <p className="truncate text-[16px] font-bold text-foreground">{hasQuote ? formatPrice(resolved) : '—'}</p>
+          {hasQuote ? (
+            <p className={`mt-1 truncate text-[12px] font-semibold ${resolved.change >= 0 ? 'text-gain' : 'text-loss'}`}>
+              {resolved.change >= 0 ? '+' : ''}{resolved.change.toFixed(2)}%
+              {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+                <span className="ml-1 text-[10px] font-bold opacity-80">
+                  ({changeAmount >= 0 ? '+' : ''}{formatPriceCentral(Math.abs(changeAmount), resolved.currency === '$' ? 'USD' : 'INR', { decimals: 2 })})
+                </span>
+              )}
+            </p>
+          ) : (
+            <p className="mt-1 truncate text-[12px] font-semibold text-muted-foreground">—</p>
+          )}
         </div>
         {stock.spark && stock.spark.length > 1 && (
           <Sparkline data={stock.spark} positive={stock.change >= 0} width={56} height={24} className="hidden md:block shrink-0 opacity-90" />
