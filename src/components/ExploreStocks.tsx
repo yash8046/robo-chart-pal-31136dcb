@@ -7,6 +7,7 @@ import { useUserRegion } from '@/hooks/useUserRegion';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { getMarketOpenCloseUtc, detectUserTimezone } from '@/lib/marketHours';
+import { waitForMarketPrefetch } from '@/lib/marketPrefetch';
 
 // Render today's session hours in the device's local timezone, e.g.
 // "9:15 AM – 3:30 PM" for an IST user looking at IN, or "7:30 PM – 2:00 AM"
@@ -45,6 +46,21 @@ const moversCache: Partial<Record<MarketKey, { data: MarketMovers; ts: number }>
     return stored ? JSON.parse(stored) : {};
   } catch { return {}; }
 })();
+
+/** Re-read the boot prefetch's results (it writes the same localStorage key). */
+function rehydrateMoversCache() {
+  try {
+    const stored = localStorage.getItem(MOVERS_CACHE_KEY);
+    if (!stored) return;
+    const parsed = JSON.parse(stored) as typeof moversCache;
+    for (const key of ['IN', 'US'] as MarketKey[]) {
+      const fresh = parsed[key];
+      if (fresh && (!moversCache[key] || fresh.ts > moversCache[key]!.ts)) {
+        moversCache[key] = fresh;
+      }
+    }
+  } catch { /* ignore */ }
+}
 try { localStorage.removeItem('explore-movers-cache'); } catch {}
 const CACHE_TTL = 3 * 60_000;
 
@@ -71,6 +87,8 @@ export default function ExploreStocks() {
   const [loading, setLoading] = useState(true);
 
   const fetchMovers = useCallback(async (force = false) => {
+    // Pick up anything the boot-time prefetch already fetched during splash.
+    rehydrateMoversCache();
     const inCache = moversCache.IN;
     const usCache = moversCache.US;
     const hasFreshCache = !force
@@ -92,6 +110,20 @@ export default function ExploreStocks() {
       setLoading(false);
     } else {
       setLoading(true);
+    }
+
+    if (!force) {
+      // The splash-time prefetch may still be in flight — reuse it instead of
+      // firing a second identical request.
+      await waitForMarketPrefetch();
+      rehydrateMoversCache();
+      const pIn = moversCache.IN;
+      const pUs = moversCache.US;
+      if (pIn && pUs && Date.now() - pIn.ts < CACHE_TTL && Date.now() - pUs.ts < CACHE_TTL) {
+        setMarkets({ IN: pIn.data, US: pUs.data });
+        setLoading(false);
+        return;
+      }
     }
 
     try {

@@ -15,6 +15,11 @@ import { SplashScreen } from "@capacitor/splash-screen";
 // mandatory-update mode.
 installFetchInterceptor();
 
+// Warm market prices (top movers + USD→INR) while the splash is still up, so
+// the dashboard paints real numbers instead of skeletons on every platform.
+import("./lib/marketPrefetch").then((m) => m.prefetchMarketData()).catch(() => {});
+
+
 
 // Tag <html> so CSS can swap expensive effects for cheap fallbacks on Android/iOS WebView.
 // This is THE single biggest perceived-perf win for Capacitor: kills backdrop-blur,
