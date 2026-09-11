@@ -7,6 +7,7 @@ import { useUserRegion } from '@/hooks/useUserRegion';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { getMarketOpenCloseUtc, detectUserTimezone } from '@/lib/marketHours';
+import { waitForMarketPrefetch } from '@/lib/marketPrefetch';
 
 // Render today's session hours in the device's local timezone, e.g.
 // "9:15 AM – 3:30 PM" for an IST user looking at IN, or "7:30 PM – 2:00 AM"
