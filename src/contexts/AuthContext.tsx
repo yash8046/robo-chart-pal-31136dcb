@@ -6,6 +6,7 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { setActiveCurrency } from '@/lib/exchangeRate';
 import { setSmcStorageUserId } from '@/lib/smcStorage';
+import { ensureAuthenticatedAccount } from '@/lib/appleAuthFlow';
 
 interface AuthContextType {
   user: User | null;
@@ -131,7 +132,7 @@ async function assignRandomAvatarIfMissing(user: User | null) {
     const next = pickRandomAvatarPresetId(user.id);
     try { localStorage.setItem(`avatar_preset:${user.id}`, next); } catch {}
     await supabase.auth.updateUser({ data: { avatar_preset: next } });
-    await supabase.from('profiles').update({ avatar_preset: next }).eq('id', user.id);
+    await supabase.from('profiles').upsert({ id: user.id, email: user.email, avatar_preset: next }, { onConflict: 'id' });
   } catch {}
 }
 
@@ -225,6 +226,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const banned = await enforceBanIfNeeded();
           if (banned) return;
           prevUserId = newUserId;
+          try {
+            if (session?.user) await ensureAuthenticatedAccount(session.user);
+          } catch (error) {
+            console.error('[Auth] Account setup reconciliation failed', error);
+          }
           setSession(session);
           setUser(session?.user ?? null);
           setLoading(false);
@@ -275,6 +281,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
           setLoading(false);
           return;
+        }
+        try {
+          await ensureAuthenticatedAccount(session.user);
+        } catch (error) {
+          console.error('[Auth] Account setup reconciliation failed', error);
         }
       }
 

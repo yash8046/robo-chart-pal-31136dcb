@@ -1,0 +1,124 @@
+import type { Session, User } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
+
+const CALLBACK_TIMEOUT_MS = 12_000;
+const RETRY_INTERVAL_MS = 250;
+
+type OAuthParams = {
+  accessToken: string | null;
+  refreshToken: string | null;
+  code: string | null;
+  error: string | null;
+  errorCode: string | null;
+};
+
+const debugAppleAuth = (milestone: string, details?: Record<string, unknown>) => {
+  if (!import.meta.env.DEV) return;
+  console.info(`[AppleAuth] ${milestone}`, details ?? {});
+};
+
+export function readOAuthParams(url = window.location.href): OAuthParams {
+  const parsed = new URL(url);
+  const query = parsed.searchParams;
+  const hash = new URLSearchParams(parsed.hash.replace(/^#\/?/, ''));
+  const get = (key: string) => query.get(key) ?? hash.get(key);
+
+  return {
+    accessToken: get('access_token'),
+    refreshToken: get('refresh_token'),
+    code: get('code'),
+    error: get('error_description') ?? get('error'),
+    errorCode: get('error_code') ?? get('error'),
+  };
+}
+
+export function appleAuthErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error || '');
+  if (/cancel|access_denied|user_cancel/i.test(message)) {
+    return 'Apple authentication was cancelled.';
+  }
+  if (/account.*exists|already.*registered|identity.*linked/i.test(message)) {
+    return 'You already have an account. Signing you in…';
+  }
+  if (/profile|setting up your account/i.test(message)) {
+    return "Authentication succeeded, but we couldn't finish setting up your account.";
+  }
+  return message || 'Apple authentication failed. Please try again.';
+}
+
+async function waitForSession(timeoutMs = CALLBACK_TIMEOUT_MS): Promise<Session> {
+  const immediate = await supabase.auth.getSession();
+  if (immediate.error) throw immediate.error;
+  if (immediate.data.session) return immediate.data.session;
+
+  return new Promise<Session>((resolve, reject) => {
+    const startedAt = Date.now();
+    let settled = false;
+    let timer = 0;
+    const finish = (session?: Session, error?: Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      subscription.unsubscribe();
+      if (session) resolve(session);
+      else reject(error ?? new Error('Apple authentication failed. Please try again.'));
+    };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) finish(session);
+    });
+    const poll = async () => {
+      if (settled) return;
+      try {
+        const result = await supabase.auth.getSession();
+        if (result.error) return finish(undefined, result.error);
+        if (result.data.session) return finish(result.data.session);
+      } catch (error) {
+        return finish(undefined, error instanceof Error ? error : new Error(String(error)));
+      }
+      if (Date.now() - startedAt >= timeoutMs) {
+        return finish(undefined, new Error('Apple authentication failed. Please try again.'));
+      }
+      timer = window.setTimeout(poll, RETRY_INTERVAL_MS);
+    };
+    timer = window.setTimeout(poll, RETRY_INTERVAL_MS);
+  });
+}
+
+export async function ensureAuthenticatedAccount(user: User): Promise<void> {
+  debugAppleAuth('profile lookup', { userId: user.id });
+  const { error } = await (supabase as any).rpc('ensure_my_account');
+  if (error) {
+    debugAppleAuth('profile creation/update failed', { userId: user.id, message: error.message });
+    throw new Error("Authentication succeeded, but we couldn't finish setting up your account.");
+  }
+  debugAppleAuth('profile creation/update complete', { userId: user.id });
+}
+
+export async function completeOAuthCallback(url = window.location.href): Promise<Session> {
+  debugAppleAuth('redirect received');
+  const params = readOAuthParams(url);
+  if (params.error) throw new Error(params.error);
+
+  if (params.accessToken && params.refreshToken) {
+    const { error } = await supabase.auth.setSession({
+      access_token: params.accessToken,
+      refresh_token: params.refreshToken,
+    });
+    if (error) throw error;
+  } else if (params.code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(params.code);
+    if (error) throw error;
+  }
+
+  const session = await waitForSession();
+  debugAppleAuth('session detected');
+  const verified = await supabase.auth.getUser();
+  if (verified.error || !verified.data.user) {
+    throw verified.error ?? new Error('Apple authentication failed. Please try again.');
+  }
+  debugAppleAuth('authenticated user detected', { userId: verified.data.user.id });
+  await ensureAuthenticatedAccount(verified.data.user);
+  return { ...session, user: verified.data.user };
+}
+
+export { debugAppleAuth };

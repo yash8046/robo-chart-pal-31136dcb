@@ -4534,6 +4534,11 @@ export type Database = {
         Returns: number
       }
       ensure_credit_balance: { Args: { _user_id: string }; Returns: undefined }
+      ensure_my_account: { Args: never; Returns: undefined }
+      ensure_user_account: {
+        Args: { _email: string; _full_name?: string; _user_id: string }
+        Returns: undefined
+      }
       execute_bracket_leg: {
         Args: {
           _current_price: number
