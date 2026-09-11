@@ -59,9 +59,9 @@ function StockListRow({ stock, onClick }: { stock: StockGridItem; onClick: () =>
       </div>
 
       <div className="text-right">
-        <p className="text-[14px] font-bold text-foreground">{formatPrice(stock)}</p>
-        <p className={`text-[12px] font-semibold ${isGain ? 'text-gain' : 'text-loss'}`}>
-          {isGain ? '+' : ''}{stock.change.toFixed(2)}%
+        <p className="text-[14px] font-bold text-foreground">{hasQuote ? formatPrice(resolved) : '—'}</p>
+        <p className={`text-[12px] font-semibold ${!hasQuote ? 'text-muted-foreground' : isGain ? 'text-gain' : 'text-loss'}`}>
+          {hasQuote ? `${isGain ? '+' : ''}${resolved.change.toFixed(2)}%` : '—'}
         </p>
       </div>
     </button>
