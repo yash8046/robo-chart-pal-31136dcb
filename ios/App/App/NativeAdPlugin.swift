@@ -109,7 +109,7 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let token = call.getString("token"), let slot = slots[token] else {
             call.resolve(["shown": false]); return
         }
-        let frame = rect(from: call)
+        let layout = layout(from: call)
         let theme = call.getString("theme") ?? "dark"
         DispatchQueue.main.async {
             guard let container = self.webView?.superview else {
@@ -117,10 +117,10 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["shown": false]); return
             }
             let adView = AlgoNativeAdView(nativeAd: slot.nativeAd, dark: theme == "dark")
-            self.apply(frame, to: adView)
+            self.apply(layout, to: adView)
             container.addSubview(adView)
             slot.view = adView
-            NSLog("[iOS Native Ad] view attached at %@", NSCoder.string(for: frame))
+            NSLog("[iOS Native Ad] view attached at %@", NSCoder.string(for: layout.frame))
             NSLog("[iOS Native Ad] displayed")
             self.notifyListeners("nativeAdShown", data: ["placement": call.getString("placement") ?? ""])
             call.resolve(["shown": true])
@@ -129,10 +129,10 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func updateRect(_ call: CAPPluginCall) {
         guard let token = call.getString("token"), let slot = slots[token] else { call.resolve(); return }
-        let frame = rect(from: call)
+        let layout = layout(from: call)
         positionUpdates += 1
         DispatchQueue.main.async {
-            self.apply(frame, to: slot.view)
+            self.apply(layout, to: slot.view)
             call.resolve()
         }
     }
@@ -174,11 +174,17 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         return token
     }
 
-    /// JS reports CSS-viewport coordinates relative to the WebView. The overlay
-    /// lives in the WebView's superview, so the rect must be converted, then
-    /// clamped so it can never ride up over the header / safe area while the
-    /// user scrolls upward.
-    private func rect(from call: CAPPluginCall) -> CGRect {
+    private struct NativeAdLayout {
+        let frame: CGRect
+        let isFullyVisible: Bool
+    }
+
+    /// JS reports CSS-viewport coordinates relative to the WebView. Keep the
+    /// native ad at its full, stable size: resizing it to a clipped scroll
+    /// intersection compresses MediaView and can move registered assets beyond
+    /// GADNativeAdView. When any edge is obstructed, hide the complete overlay
+    /// until its unchanged frame is fully safe again.
+    private func layout(from call: CAPPluginCall) -> NativeAdLayout {
         let x = call.getDouble("x") ?? 0
         let y = call.getDouble("y") ?? 0
         let w = call.getDouble("width") ?? 0
@@ -186,33 +192,36 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let clipTop = call.getDouble("clipTop") ?? 0
         let clipBottom = call.getDouble("clipBottom") ?? 0
 
-        var frame = CGRect(x: x, y: y + clipTop, width: w, height: max(0, h - clipTop - clipBottom))
+        var frame = CGRect(x: x, y: y, width: w, height: h)
+        // The 12pt horizontal insets on both sides leave MediaView >= 120pt.
+        var isFullyVisible = clipTop <= 0.5 && clipBottom <= 0.5 && w >= 144 && h >= 280
 
-        guard let webView = self.webView, let container = webView.superview else { return frame }
+        guard let webView = self.webView, let container = webView.superview else {
+            return NativeAdLayout(frame: frame, isFullyVisible: isFullyVisible)
+        }
         let origin = webView.convert(CGPoint.zero, to: container)
         frame = frame.offsetBy(dx: origin.x, dy: origin.y)
 
-        // Hard floor: safe-area top (notch / Dynamic Island) of the WebView.
+        // Validate against the safe viewport without altering the ad's frame.
         let minY = origin.y + webView.safeAreaInsets.top
-        if frame.minY < minY {
-            let delta = minY - frame.minY
-            frame = CGRect(x: frame.minX, y: minY, width: frame.width, height: max(0, frame.height - delta))
-        }
-        // Never spill past the bottom of the WebView.
         let maxY = origin.y + webView.bounds.height
-        if frame.maxY > maxY {
-            frame = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: max(0, maxY - frame.minY))
-        }
-        return frame
+        let minX = origin.x
+        let maxX = origin.x + webView.bounds.width
+        isFullyVisible = isFullyVisible
+            && frame.minY >= minY - 0.5
+            && frame.maxY <= maxY + 0.5
+            && frame.minX >= minX - 0.5
+            && frame.maxX <= maxX + 0.5
+        return NativeAdLayout(frame: frame, isFullyVisible: isFullyVisible)
     }
 
-    /// An overlay squeezed below a usable height is hidden instead of drawn as
-    /// a sliver over content.
-    private func apply(_ frame: CGRect, to view: UIView?) {
+    private func apply(_ layout: NativeAdLayout, to view: UIView?) {
         guard let view = view else { return }
         view.clipsToBounds = true
-        view.frame = frame
-        view.isHidden = frame.height < 48
+        view.frame = layout.frame
+        view.isHidden = !layout.isFullyVisible
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
     }
 
     private func requestAd(unit: String, placement: String, completion: @escaping (NativeAd?, String?) -> Void) {
@@ -275,6 +284,8 @@ final class AlgoNativeAdView: UIView {
     init(nativeAd: NativeAd, dark: Bool) {
         super.init(frame: .zero)
         backgroundColor = .clear
+        clipsToBounds = true
+        adView.clipsToBounds = true
         adView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(adView)
         NSLayoutConstraint.activate([
@@ -317,6 +328,9 @@ final class AlgoNativeAdView: UIView {
         media.contentMode = .scaleAspectFill
         media.clipsToBounds = true
         media.layer.cornerRadius = 10
+        media.translatesAutoresizingMaskIntoConstraints = false
+        media.setContentCompressionResistancePriority(.required, for: .horizontal)
+        media.setContentCompressionResistancePriority(.required, for: .vertical)
 
         let cta = UIButton(type: .system)
         cta.setTitle(nativeAd.callToAction, for: .normal)
@@ -339,11 +353,17 @@ final class AlgoNativeAdView: UIView {
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
         adView.addSubview(stack)
+        let mediaMinWidth = media.widthAnchor.constraint(greaterThanOrEqualToConstant: 120)
+        let mediaMinHeight = media.heightAnchor.constraint(greaterThanOrEqualToConstant: 120)
+        mediaMinWidth.priority = .required
+        mediaMinHeight.priority = .required
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: adView.leadingAnchor, constant: 12),
             stack.trailingAnchor.constraint(equalTo: adView.trailingAnchor, constant: -12),
             stack.topAnchor.constraint(equalTo: adView.topAnchor, constant: 10),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: adView.bottomAnchor, constant: -10),
+            stack.bottomAnchor.constraint(equalTo: adView.bottomAnchor, constant: -10),
+            mediaMinWidth,
+            mediaMinHeight,
             cta.heightAnchor.constraint(equalToConstant: 40)
         ])
 
