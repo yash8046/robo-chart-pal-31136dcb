@@ -198,9 +198,17 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func updateRect(_ call: CAPPluginCall) {
-        guard let token = call.getString("token"), let slot = slots[token] else { call.resolve(); return }
+        guard let token = call.getString("token") else { call.resolve(); return }
         let layout = layout(from: call)
         positionUpdates += 1
+        if let banner = banners[token] {
+            DispatchQueue.main.async {
+                banner.host.apply(fullFrame: layout.frame, visible: layout.visible)
+                call.resolve()
+            }
+            return
+        }
+        guard let slot = slots[token] else { call.resolve(); return }
         DispatchQueue.main.async {
             self.apply(layout, to: slot.view)
             call.resolve()
@@ -213,8 +221,10 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             if let token = token {
                 self.slots[token]?.view?.isHidden = hidden
+                self.banners[token]?.host.isHidden = hidden
             } else {
                 self.slots.values.forEach { $0.view?.isHidden = hidden }
+                self.banners.values.forEach { $0.host.isHidden = hidden }
             }
             call.resolve()
         }
@@ -223,8 +233,10 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func destroyNative(_ call: CAPPluginCall) {
         guard let token = call.getString("token") else { call.resolve(); return }
         let slot = slots.removeValue(forKey: token)
+        let banner = banners.removeValue(forKey: token)
         DispatchQueue.main.async {
             slot?.view?.removeFromSuperview()
+            banner?.host.removeFromSuperview()
             call.resolve()
         }
     }
