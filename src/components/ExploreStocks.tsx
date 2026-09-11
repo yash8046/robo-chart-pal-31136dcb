@@ -45,6 +45,21 @@ const moversCache: Partial<Record<MarketKey, { data: MarketMovers; ts: number }>
     return stored ? JSON.parse(stored) : {};
   } catch { return {}; }
 })();
+
+/** Re-read the boot prefetch's results (it writes the same localStorage key). */
+function rehydrateMoversCache() {
+  try {
+    const stored = localStorage.getItem(MOVERS_CACHE_KEY);
+    if (!stored) return;
+    const parsed = JSON.parse(stored) as typeof moversCache;
+    for (const key of ['IN', 'US'] as MarketKey[]) {
+      const fresh = parsed[key];
+      if (fresh && (!moversCache[key] || fresh.ts > moversCache[key]!.ts)) {
+        moversCache[key] = fresh;
+      }
+    }
+  } catch { /* ignore */ }
+}
 try { localStorage.removeItem('explore-movers-cache'); } catch {}
 const CACHE_TTL = 3 * 60_000;
 
