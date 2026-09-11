@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { usePersonalization } from '@/hooks/usePersonalization';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { getLastQuote, setLastQuote } from '@/lib/lastPriceCache';
 
 type ListMode = 'recommendations' | 'gainers' | 'losers' | 'us-market';
 
@@ -32,7 +33,16 @@ const formatPrice = (stock: StockGridItem) => {
 };
 
 function StockListRow({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
-  const isGain = stock.change >= 0;
+  const quoteKey = `stock:${stock.symbol}`;
+  const live = Number.isFinite(stock.price) && stock.price > 0;
+  const cached = live ? null : getLastQuote(quoteKey);
+  if (live) setLastQuote(quoteKey, { price: stock.price, change: stock.change, changeAmount: stock.changeAmount });
+  const resolved: StockGridItem = cached
+    ? { ...stock, price: cached.price, change: cached.change, changeAmount: cached.changeAmount }
+    : stock;
+  const hasQuote = Number.isFinite(resolved.price) && resolved.price > 0;
+  const isGain = resolved.change >= 0;
+
 
   return (
     <button
@@ -49,9 +59,9 @@ function StockListRow({ stock, onClick }: { stock: StockGridItem; onClick: () =>
       </div>
 
       <div className="text-right">
-        <p className="text-[14px] font-bold text-foreground">{formatPrice(stock)}</p>
-        <p className={`text-[12px] font-semibold ${isGain ? 'text-gain' : 'text-loss'}`}>
-          {isGain ? '+' : ''}{stock.change.toFixed(2)}%
+        <p className="text-[14px] font-bold text-foreground">{hasQuote ? formatPrice(resolved) : '—'}</p>
+        <p className={`text-[12px] font-semibold ${!hasQuote ? 'text-muted-foreground' : isGain ? 'text-gain' : 'text-loss'}`}>
+          {hasQuote ? `${isGain ? '+' : ''}${resolved.change.toFixed(2)}%` : '—'}
         </p>
       </div>
     </button>

@@ -175,15 +175,17 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private struct NativeAdLayout {
+        /// Full, never-compressed ad frame in container coordinates.
         let frame: CGRect
-        let isFullyVisible: Bool
+        /// Visible window the ad may paint into (host clip view frame).
+        let visible: CGRect
     }
 
-    /// JS reports CSS-viewport coordinates relative to the WebView. Keep the
-    /// native ad at its full, stable size: resizing it to a clipped scroll
-    /// intersection compresses MediaView and can move registered assets beyond
-    /// GADNativeAdView. When any edge is obstructed, hide the complete overlay
-    /// until its unchanged frame is fully safe again.
+    /// JS reports CSS-viewport coordinates relative to the WebView. The ad view
+    /// itself always keeps its full, stable size — resizing it to a clipped
+    /// scroll intersection compresses MediaView and can move registered assets
+    /// beyond GADNativeAdView. Instead the host clip view shrinks, so a
+    /// partially scrolled ad stays visible while never covering safe zones.
     private func layout(from call: CAPPluginCall) -> NativeAdLayout {
         let x = call.getDouble("x") ?? 0
         let y = call.getDouble("y") ?? 0
@@ -193,35 +195,33 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let clipBottom = call.getDouble("clipBottom") ?? 0
 
         var frame = CGRect(x: x, y: y, width: w, height: h)
-        // The 12pt horizontal insets on both sides leave MediaView >= 120pt.
-        var isFullyVisible = clipTop <= 0.5 && clipBottom <= 0.5 && w >= 144 && h >= 280
-
         guard let webView = self.webView, let container = webView.superview else {
-            return NativeAdLayout(frame: frame, isFullyVisible: isFullyVisible)
+            return NativeAdLayout(frame: frame, visible: frame)
         }
         let origin = webView.convert(CGPoint.zero, to: container)
         frame = frame.offsetBy(dx: origin.x, dy: origin.y)
 
-        // Validate against the safe viewport without altering the ad's frame.
-        let minY = origin.y + webView.safeAreaInsets.top
-        let maxY = origin.y + webView.bounds.height
-        let minX = origin.x
-        let maxX = origin.x + webView.bounds.width
-        isFullyVisible = isFullyVisible
-            && frame.minY >= minY - 0.5
-            && frame.maxY <= maxY + 0.5
-            && frame.minX >= minX - 0.5
-            && frame.maxX <= maxX + 0.5
-        return NativeAdLayout(frame: frame, isFullyVisible: isFullyVisible)
+        // Visible window: the ad frame minus JS-reported safe zones, clamped to
+        // the WebView's safe area (notch / Dynamic Island) and bounds.
+        var top = frame.minY + clipTop
+        var bottom = frame.maxY - clipBottom
+        top = max(top, origin.y + webView.safeAreaInsets.top)
+        bottom = min(bottom, origin.y + webView.bounds.height)
+        let left = max(frame.minX, origin.x)
+        let right = min(frame.maxX, origin.x + webView.bounds.width)
+
+        let visible = CGRect(
+            x: left,
+            y: top,
+            width: max(0, right - left),
+            height: max(0, bottom - top)
+        )
+        return NativeAdLayout(frame: frame, visible: visible)
     }
 
-    private func apply(_ layout: NativeAdLayout, to view: UIView?) {
+    private func apply(_ layout: NativeAdLayout, to view: AlgoNativeAdView?) {
         guard let view = view else { return }
-        view.clipsToBounds = true
-        view.frame = layout.frame
-        view.isHidden = !layout.isFullyVisible
-        view.setNeedsLayout()
-        view.layoutIfNeeded()
+        view.apply(fullFrame: layout.frame, visible: layout.visible)
     }
 
     private func requestAd(unit: String, placement: String, completion: @escaping (NativeAd?, String?) -> Void) {
@@ -280,6 +280,24 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
 final class AlgoNativeAdView: UIView {
 
     private let adView = NativeAdView()
+    private var adTop: NSLayoutConstraint!
+    private var adLeading: NSLayoutConstraint!
+    private var adWidth: NSLayoutConstraint!
+    private var adHeight: NSLayoutConstraint!
+
+    /// Host clip view = visible window; the GADNativeAdView inside always keeps
+    /// its full size and simply slides under the clip, so partially scrolled
+    /// ads stay visible without compressing any registered asset.
+    func apply(fullFrame: CGRect, visible: CGRect) {
+        frame = visible
+        adLeading.constant = fullFrame.minX - visible.minX
+        adTop.constant = fullFrame.minY - visible.minY
+        adWidth.constant = fullFrame.width
+        adHeight.constant = fullFrame.height
+        isHidden = visible.height < 24 || visible.width < 24
+        setNeedsLayout()
+        layoutIfNeeded()
+    }
 
     init(nativeAd: NativeAd, dark: Bool) {
         super.init(frame: .zero)
@@ -288,12 +306,12 @@ final class AlgoNativeAdView: UIView {
         adView.clipsToBounds = true
         adView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(adView)
-        NSLayoutConstraint.activate([
-            adView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            adView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            adView.topAnchor.constraint(equalTo: topAnchor),
-            adView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
+        adLeading = adView.leadingAnchor.constraint(equalTo: leadingAnchor)
+        adTop = adView.topAnchor.constraint(equalTo: topAnchor)
+        adWidth = adView.widthAnchor.constraint(equalToConstant: 0)
+        adHeight = adView.heightAnchor.constraint(equalToConstant: 280)
+        NSLayoutConstraint.activate([adLeading, adTop, adWidth, adHeight])
+
 
         let primary: UIColor = dark ? .white : UIColor(white: 0.07, alpha: 1)
         let secondary: UIColor = dark ? UIColor(white: 1, alpha: 0.7) : UIColor(white: 0.35, alpha: 1)
