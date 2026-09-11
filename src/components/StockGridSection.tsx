@@ -5,6 +5,7 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 import Sparkline from '@/components/Sparkline';
 import { formatPrice as formatPriceCentral } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { getLastQuote, setLastQuote } from '@/lib/lastPriceCache';
 
 export interface StockGridItem {
   symbol: string;
