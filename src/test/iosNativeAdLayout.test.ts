@@ -18,6 +18,7 @@ describe('iOS native ad validator invariants', () => {
 
   it('does not crop or compress the native ad frame while scrolling', () => {
     expect(source).toContain('var frame = CGRect(x: x, y: y, width: w, height: h)');
+    expect(source).toContain('w >= 144 && h >= 280');
     expect(source).not.toContain('height: max(0, h - clipTop - clipBottom)');
     expect(source).toContain('view.isHidden = !layout.isFullyVisible');
     expect(source).toContain('view.layoutIfNeeded()');

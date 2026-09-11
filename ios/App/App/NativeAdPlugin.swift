@@ -193,7 +193,8 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         let clipBottom = call.getDouble("clipBottom") ?? 0
 
         var frame = CGRect(x: x, y: y, width: w, height: h)
-        var isFullyVisible = clipTop <= 0.5 && clipBottom <= 0.5 && w >= 120 && h >= 120
+        // The 12pt horizontal insets on both sides leave MediaView >= 120pt.
+        var isFullyVisible = clipTop <= 0.5 && clipBottom <= 0.5 && w >= 144 && h >= 280
 
         guard let webView = self.webView, let container = webView.superview else {
             return NativeAdLayout(frame: frame, isFullyVisible: isFullyVisible)
