@@ -154,7 +154,11 @@ public class NativeAdPlugin extends Plugin {
         Activity act = getActivity();
         act.runOnUiThread(() -> {
             try {
-                NativeAdView adView = manager.bindIssued(token, act);
+                // Banner tokens ("ba_…") reuse the exact same host/positioning
+                // path as native ads — only the ad view itself differs.
+                View adView = token.startsWith("ba_")
+                        ? bannerManager.view(token)
+                        : manager.bindIssued(token, act);
                 if (adView == null) { call.reject("no such token"); return; }
 
                 // Detach if this token was already mounted (edge case: re-show)
