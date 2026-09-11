@@ -19,7 +19,7 @@ export default function BannerAdSlot({
   className?: string;
 }) {
   return (
-    <div className={`px-4 py-2.5 ${className}`}>
+    <div className={`py-2.5 ${className}`}>
       <NativeAdSlot placement={placement} variant="banner" />
     </div>
   );

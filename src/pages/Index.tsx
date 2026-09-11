@@ -584,7 +584,10 @@ const Index = () => {
           {activeTab === 'explore' && <ExploreTab />}
 
           {activeTab === 'watchlist' && (
-            <div data-tour="watchlist"><Watchlist /></div>
+            <>
+              <BannerAdSlot placement="watchlist_top" />
+              <div data-tour="watchlist"><Watchlist /></div>
+            </>
           )}
 
           
@@ -637,8 +640,12 @@ function DesktopExploreTab() {
 function ExploreTab() {
   return (
     <div className="space-y-6">
+      {/* Primary banner: below the Explore/Watchlist/Holdings control, above Recently Viewed. */}
+      <BannerAdSlot placement="home_primary" />
       <RecentlyViewedStocks />
       <RecommendedForYou />
+      {/* Second banner at a natural section break, before the movers block. */}
+      <BannerAdSlot placement="home_movers" />
       <ExploreStocks />
       <TopPerformers />
     </div>
