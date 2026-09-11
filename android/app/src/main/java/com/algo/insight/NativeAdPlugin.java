@@ -43,6 +43,8 @@ public class NativeAdPlugin extends Plugin {
 
     private static final String TAG = "NativeAdPlugin";
     private NativeAdManager manager;
+    /** Adaptive banners share this plugin's positioning/clipping contract. */
+    private BannerAdManager bannerManager;
     private final Map<String, ClipTouchHost> mountedViews = new HashMap<>();
     private final Map<String, Long> geometryRevisions = new HashMap<>();
     /** Tokens explicitly hidden by JS (modal open). Ads stay loaded. */
@@ -58,6 +60,31 @@ public class NativeAdPlugin extends Plugin {
     public void load() {
         super.load();
         manager = new NativeAdManager(getContext());
+        bannerManager = new BannerAdManager(getContext());
+    }
+
+    /**
+     * Load an anchored ADAPTIVE banner for a slot of `widthDp`. Resolves with
+     * the token used by showNative/updateRect/destroyNative plus the real
+     * adaptive height so JS reserves exactly the right space.
+     */
+    @PluginMethod
+    public void loadBanner(PluginCall call) {
+        String adUnitId = resolveAdUnitId(call.getString("adUnitId"), call.getString("testAdUnitId"));
+        String placement = call.getString("placement", "default");
+        int widthDp = call.getInt("widthDp", 320);
+        Activity act = getActivity();
+        if (adUnitId == null || act == null) { call.resolve(new JSObject().put("loaded", false).put("reason", "unavailable")); return; }
+        bannerManager.load(act, adUnitId, widthDp, new BannerAdManager.LoadCallback() {
+            @Override public void onLoaded(String token, int heightDp) {
+                call.resolve(new JSObject().put("loaded", true).put("token", token).put("heightDp", heightDp));
+                notifyListeners("bannerAdLoaded", new JSObject().put("placement", placement));
+            }
+            @Override public void onFailed(String reason) {
+                call.resolve(new JSObject().put("loaded", false).put("reason", reason));
+                notifyListeners("bannerAdFailed", new JSObject().put("placement", placement).put("reason", reason));
+            }
+        });
     }
 
     @PluginMethod
