@@ -250,6 +250,32 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         return call.getString("adUnitId") ?? "ca-app-pub-3940256099942544/3986624511"
     }
 
+    /// Banner units: Google's test unit in DEBUG builds, the configured
+    /// production unit in release — the choice is made natively, never by JS.
+    private func resolveBannerUnit(_ call: CAPPluginCall) -> String {
+        #if DEBUG
+        if let test = call.getString("testAdUnitId"), !test.isEmpty { return test }
+        return "ca-app-pub-3940256099942544/2934735716"
+        #else
+        return call.getString("adUnitId") ?? "ca-app-pub-3940256099942544/2934735716"
+        #endif
+    }
+
+    final class BannerLoadDelegate: NSObject, BannerViewDelegate {
+        private let onLoaded: () -> Void
+        private let onFailed: (String) -> Void
+        private var settled = false
+        init(onLoaded: @escaping () -> Void, onFailed: @escaping (String) -> Void) {
+            self.onLoaded = onLoaded; self.onFailed = onFailed
+        }
+        func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            guard !settled else { return }; settled = true; onLoaded()
+        }
+        func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+            guard !settled else { return }; settled = true; onFailed(error.localizedDescription)
+        }
+    }
+
     private func register(_ ad: NativeAd) -> String {
         let token = UUID().uuidString
         slots[token] = Slot(token: token, nativeAd: ad)
