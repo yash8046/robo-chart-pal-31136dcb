@@ -405,6 +405,9 @@ export default function CryptoDetailPage() {
           )}
         </div>
 
+        {/* Banner between the price summary and the chart/detail content. */}
+        <div className="px-4"><BannerAdSlot placement="crypto_detail_top" /></div>
+
         {/* Chart with indicators */}
         <CryptoChartPanel
           pair={pair}
