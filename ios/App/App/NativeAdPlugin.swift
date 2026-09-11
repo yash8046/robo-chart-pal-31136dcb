@@ -280,6 +280,24 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
 final class AlgoNativeAdView: UIView {
 
     private let adView = NativeAdView()
+    private var adTop: NSLayoutConstraint!
+    private var adLeading: NSLayoutConstraint!
+    private var adWidth: NSLayoutConstraint!
+    private var adHeight: NSLayoutConstraint!
+
+    /// Host clip view = visible window; the GADNativeAdView inside always keeps
+    /// its full size and simply slides under the clip, so partially scrolled
+    /// ads stay visible without compressing any registered asset.
+    func apply(fullFrame: CGRect, visible: CGRect) {
+        frame = visible
+        adLeading.constant = fullFrame.minX - visible.minX
+        adTop.constant = fullFrame.minY - visible.minY
+        adWidth.constant = fullFrame.width
+        adHeight.constant = fullFrame.height
+        isHidden = visible.height < 24 || visible.width < 24
+        setNeedsLayout()
+        layoutIfNeeded()
+    }
 
     init(nativeAd: NativeAd, dark: Bool) {
         super.init(frame: .zero)
@@ -288,12 +306,12 @@ final class AlgoNativeAdView: UIView {
         adView.clipsToBounds = true
         adView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(adView)
-        NSLayoutConstraint.activate([
-            adView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            adView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            adView.topAnchor.constraint(equalTo: topAnchor),
-            adView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
+        adLeading = adView.leadingAnchor.constraint(equalTo: leadingAnchor)
+        adTop = adView.topAnchor.constraint(equalTo: topAnchor)
+        adWidth = adView.widthAnchor.constraint(equalToConstant: 0)
+        adHeight = adView.heightAnchor.constraint(equalToConstant: 280)
+        NSLayoutConstraint.activate([adLeading, adTop, adWidth, adHeight])
+
 
         let primary: UIColor = dark ? .white : UIColor(white: 0.07, alpha: 1)
         let secondary: UIColor = dark ? UIColor(white: 1, alpha: 0.7) : UIColor(white: 0.35, alpha: 1)
