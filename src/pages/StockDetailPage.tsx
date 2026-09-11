@@ -26,6 +26,7 @@ import AISignals from '@/components/AISignals';
 import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { DiscoverMoreStocks } from '@/components/DiscoverMore';
 import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 import InfoButton from '@/components/InfoButton';
