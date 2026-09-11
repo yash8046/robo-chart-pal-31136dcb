@@ -86,6 +86,8 @@ export default function ExploreStocks() {
   const [loading, setLoading] = useState(true);
 
   const fetchMovers = useCallback(async (force = false) => {
+    // Pick up anything the boot-time prefetch already fetched during splash.
+    rehydrateMoversCache();
     const inCache = moversCache.IN;
     const usCache = moversCache.US;
     const hasFreshCache = !force
