@@ -22,7 +22,14 @@ export type AppleAuthRuntime = 'ios-native' | 'android-native' | 'web';
  */
 export function getAppleAuthRuntime(): AppleAuthRuntime {
   if (!Capacitor.isNativePlatform()) return 'web';
-  return Capacitor.getPlatform() === 'ios' ? 'ios-native' : 'android-native';
+  if (Capacitor.getPlatform() !== 'ios') return 'android-native';
+
+  // Capacitor's generic iOS detection can be triggered by third-party
+  // WKWebViews that expose a similarly named message handler. This app's real
+  // iOS shell always uses the `capacitor:` scheme (see capacitor.config.ts),
+  // while Safari and website in-app browsers use http(s). Never launch
+  // AuthenticationServices from an http(s) website.
+  return window.location.protocol === 'capacitor:' ? 'ios-native' : 'web';
 }
 
 export function getWebAppleCallbackUrl(origin = window.location.origin): string {

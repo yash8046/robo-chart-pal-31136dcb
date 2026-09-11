@@ -20,7 +20,19 @@ describe('Apple OAuth callback handling', () => {
   it('uses native Apple authentication only in the installed iOS shell', () => {
     const nativeSpy = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
     const platformSpy = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    window.history.replaceState(null, '', 'capacitor://localhost/#/auth');
     expect(getAppleAuthRuntime()).toBe('ios-native');
+    window.history.replaceState(null, '', 'http://localhost/#/auth');
+    nativeSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('keeps an HTTPS WKWebView on browser OAuth even if Capacitor is misdetected', () => {
+    const nativeSpy = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    const platformSpy = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    window.history.replaceState(null, '', 'https://algoinsight.in/#/auth');
+    expect(getAppleAuthRuntime()).toBe('web');
+    window.history.replaceState(null, '', 'http://localhost/#/auth');
     nativeSpy.mockRestore();
     platformSpy.mockRestore();
   });
