@@ -159,6 +159,13 @@ let isAnyAdShowing = false;
  * banner unmounts (and destroys its native view) before the interstitial
  * appears, and may only come back after it is fully dismissed.
  */
+async function hideBannersBeforeFullscreen(): Promise<void> {
+  setAnyAdShowing(true);
+  // Give React one frame to unmount every banner (and its native view) so a
+  // banner can never sit under/over the interstitial.
+  await new Promise((r) => setTimeout(r, 60));
+}
+
 function setAnyAdShowing(showing: boolean) {
   if (showing === isAnyAdShowing) return;
   isAnyAdShowing = showing;
@@ -583,7 +590,7 @@ export async function showInterstitialAd(placement: AdPlacement = 'pre_action'):
       if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
     }
 
-    setAnyAdShowing(true);
+    await hideBannersBeforeFullscreen();
     await setNativeAppOpenSuppressed(true);
     try {
       await AdMob.showInterstitial();
@@ -634,7 +641,7 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
       if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
     }
 
-    setAnyAdShowing(true);
+    await hideBannersBeforeFullscreen();
     await setNativeAppOpenSuppressed(true);
     try {
       await AdMob.showRewardVideoAd();
@@ -1054,7 +1061,7 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
       if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
     }
 
-    setAnyAdShowing(true);
+    await hideBannersBeforeFullscreen();
     await setNativeAppOpenSuppressed(true);
     try {
       await AdMob.showInterstitial();
@@ -1106,7 +1113,7 @@ export async function trackStockDetailOpenForAd(symbol?: string): Promise<void> 
         const ready = await waitFor(() => interstitialLoaded, 5000);
         if (!ready) return;
       }
-      setAnyAdShowing(true);
+      await hideBannersBeforeFullscreen();
       await setNativeAppOpenSuppressed(true);
       try {
         await AdMob.showInterstitial();
