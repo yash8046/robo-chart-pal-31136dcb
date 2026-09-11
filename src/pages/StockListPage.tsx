@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { usePersonalization } from '@/hooks/usePersonalization';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { getLastQuote, setLastQuote } from '@/lib/lastPriceCache';
 
 type ListMode = 'recommendations' | 'gainers' | 'losers' | 'us-market';
 
