@@ -11,6 +11,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ExploreStocks from '@/components/ExploreStocks';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
 import OpenOrders from '@/components/OpenOrders';
@@ -584,13 +585,17 @@ const Index = () => {
           {activeTab === 'explore' && <ExploreTab />}
 
           {activeTab === 'watchlist' && (
-            <div data-tour="watchlist"><Watchlist /></div>
+            <>
+              <BannerAdSlot placement="watchlist_top" />
+              <div data-tour="watchlist"><Watchlist /></div>
+            </>
           )}
 
           
           {activeTab === 'holdings' && (
             <div className="space-y-5">
               <PortfolioSummary />
+              <BannerAdSlot placement="holdings_top" />
               <button
                 type="button"
                 onClick={() => navigate('/portfolio/stocks/performance')}
@@ -637,8 +642,12 @@ function DesktopExploreTab() {
 function ExploreTab() {
   return (
     <div className="space-y-6">
+      {/* Primary banner: below the Explore/Watchlist/Holdings control, above Recently Viewed. */}
+      <BannerAdSlot placement="home_primary" />
       <RecentlyViewedStocks />
       <RecommendedForYou />
+      {/* Second banner at a natural section break, before the movers block. */}
+      <BannerAdSlot placement="home_movers" />
       <ExploreStocks />
       <TopPerformers />
     </div>

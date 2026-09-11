@@ -8,6 +8,7 @@ import {
   resolveTheme,
   getNativeAdUnits,
 } from '@/lib/nativeAdService';
+import { showBannerAd, DEFAULT_BANNER_HEIGHT_DP } from '@/lib/bannerAdService';
 import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
@@ -41,13 +42,20 @@ export default function NativeAdSlot({
   placement,
   className,
   style,
+  variant = 'native',
 }: {
   placement: string;
   className?: string;
   style?: React.CSSProperties;
+  /** `native` = 280dp native ad card, `banner` = anchored adaptive banner. */
+  variant?: 'native' | 'banner';
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const handleRef = useRef<NativeAdHandle | null>(null);
+  // Adaptive banners report their real height once loaded; until then the
+  // typical anchored-banner height is reserved so nothing jumps on load.
+  const [bannerHeight, setBannerHeight] = useState(DEFAULT_BANNER_HEIGHT_DP);
+  const slotHeight = variant === 'banner' ? bannerHeight : AD_HEIGHT_DP;
   const overlayHiddenRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -255,12 +263,19 @@ export default function NativeAdSlot({
       if (loadStarted || cancelled) return;
       loadStarted = true;
       // Measure at the moment of attach so the overlay appears already in place.
-      const handle = await showNativeAd(
-        PRODUCTION_NATIVE_AD_UNIT_ID,
-        TEST_NATIVE_AD_UNIT_ID,
-        placement,
-        { ...measure(), revision: ++revision },
-      );
+      const rect = { ...measure(), revision: ++revision };
+      const handle =
+        variant === 'banner'
+          ? await showBannerAd(placement, rect, rect.width || el.clientWidth)
+          : await showNativeAd(
+              PRODUCTION_NATIVE_AD_UNIT_ID,
+              TEST_NATIVE_AD_UNIT_ID,
+              placement,
+              rect,
+            );
+      if (handle && variant === 'banner' && 'heightDp' in handle) {
+        setBannerHeight((handle as { heightDp: number }).heightDp);
+      }
       if (cancelled) {
         handle?.destroy();
         return;
@@ -337,7 +352,7 @@ export default function NativeAdSlot({
       handleRef.current = null;
       h?.destroy();
     };
-  }, [gated, placement]);
+  }, [gated, placement, variant]);
 
   if (gated) return null;
 
@@ -345,7 +360,7 @@ export default function NativeAdSlot({
   // when the ad arrives — the native overlay is drawn on top of exactly this
   // box, so nothing in the page moves on load. On no-fill/failure it collapses
   // to zero height instead of leaving a blank block.
-  const reservedHeight = failed ? 0 : AD_HEIGHT_DP;
+  const reservedHeight = failed ? 0 : slotHeight;
 
   return (
     <div
@@ -370,7 +385,7 @@ export default function NativeAdSlot({
       {!loaded && !failed && (
         <div
           className="w-full h-full rounded-2xl bg-muted/10 animate-pulse"
-          style={{ minHeight: AD_HEIGHT_DP }}
+          style={{ minHeight: slotHeight }}
         />
       )}
     </div>

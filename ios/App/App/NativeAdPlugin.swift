@@ -31,7 +31,8 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setHidden", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "destroyNative", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "whenAdsReady", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "getDiagnostics", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "getDiagnostics", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "loadBanner", returnType: CAPPluginReturnPromise)
     ]
 
     private final class Slot {
@@ -41,6 +42,20 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         init(token: String, nativeAd: NativeAd) { self.token = token; self.nativeAd = nativeAd }
     }
 
+    /// Anchored adaptive banner slot — same positioning/clipping contract as a
+    /// native ad slot, so JS drives both through showNative/updateRect/destroy.
+    private final class BannerSlot {
+        let banner: BannerView
+        let host: AlgoAdClipHost
+        var delegate: BannerLoadDelegate?
+        init(banner: BannerView) {
+            self.banner = banner
+            self.host = AlgoAdClipHost(content: banner)
+        }
+    }
+
+    private var banners: [String: BannerSlot] = [:]
+    private var bannerSeq = 0
     private var slots: [String: Slot] = [:]
     private var loaders: [String: AdLoader] = [:]
     private var loaderDelegates: [String: LoaderDelegate] = [:]
@@ -105,7 +120,62 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Google's official anchored ADAPTIVE banner (never a stretched fixed
+    /// size). Resolves with the real adaptive height so the WebView reserves
+    /// exactly the right space before the ad paints.
+    @objc func loadBanner(_ call: CAPPluginCall) {
+        let placement = call.getString("placement") ?? "default"
+        let widthDp = call.getDouble("widthDp") ?? 320
+        let unit = resolveBannerUnit(call)
+        AdsBootstrap.shared.whenReady { [weak self] _, _ in
+            guard let self = self else { call.resolve(["loaded": false, "reason": "released"]); return }
+            DispatchQueue.main.async {
+                guard let root = self.bridge?.viewController else {
+                    call.resolve(["loaded": false, "reason": "no root view controller"]); return
+                }
+                let size = currentOrientationAnchoredAdaptiveBanner(width: CGFloat(max(1, widthDp)))
+                let banner = BannerView(adSize: size)
+                banner.adUnitID = unit
+                banner.rootViewController = root
+                banner.backgroundColor = .clear
+                self.bannerSeq += 1
+                let token = "ba_\(self.bannerSeq)"
+                let slot = BannerSlot(banner: banner)
+                let delegate = BannerLoadDelegate(
+                    onLoaded: { [weak self] in
+                        self?.banners[token] = slot
+                        self?.notifyListeners("bannerAdLoaded", data: ["placement": placement])
+                        call.resolve([
+                            "loaded": true,
+                            "token": token,
+                            "heightDp": Double(size.size.height)
+                        ])
+                    },
+                    onFailed: { [weak self] reason in
+                        self?.notifyListeners("bannerAdFailed", data: ["placement": placement, "reason": reason])
+                        call.resolve(["loaded": false, "reason": reason])
+                    }
+                )
+                slot.delegate = delegate
+                banner.delegate = delegate
+                banner.load(Request())
+            }
+        }
+    }
+
     @objc func showNative(_ call: CAPPluginCall) {
+        if let token = call.getString("token"), let banner = banners[token] {
+            let layout = layout(from: call)
+            DispatchQueue.main.async {
+                guard let container = self.webView?.superview else {
+                    call.resolve(["shown": false]); return
+                }
+                banner.host.apply(fullFrame: layout.frame, visible: layout.visible)
+                container.addSubview(banner.host)
+                call.resolve(["shown": true])
+            }
+            return
+        }
         guard let token = call.getString("token"), let slot = slots[token] else {
             call.resolve(["shown": false]); return
         }
@@ -128,9 +198,17 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func updateRect(_ call: CAPPluginCall) {
-        guard let token = call.getString("token"), let slot = slots[token] else { call.resolve(); return }
+        guard let token = call.getString("token") else { call.resolve(); return }
         let layout = layout(from: call)
         positionUpdates += 1
+        if let banner = banners[token] {
+            DispatchQueue.main.async {
+                banner.host.apply(fullFrame: layout.frame, visible: layout.visible)
+                call.resolve()
+            }
+            return
+        }
+        guard let slot = slots[token] else { call.resolve(); return }
         DispatchQueue.main.async {
             self.apply(layout, to: slot.view)
             call.resolve()
@@ -143,8 +221,10 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             if let token = token {
                 self.slots[token]?.view?.isHidden = hidden
+                self.banners[token]?.host.isHidden = hidden
             } else {
                 self.slots.values.forEach { $0.view?.isHidden = hidden }
+                self.banners.values.forEach { $0.host.isHidden = hidden }
             }
             call.resolve()
         }
@@ -153,8 +233,10 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func destroyNative(_ call: CAPPluginCall) {
         guard let token = call.getString("token") else { call.resolve(); return }
         let slot = slots.removeValue(forKey: token)
+        let banner = banners.removeValue(forKey: token)
         DispatchQueue.main.async {
             slot?.view?.removeFromSuperview()
+            banner?.host.removeFromSuperview()
             call.resolve()
         }
     }
@@ -166,6 +248,32 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
     private func resolveUnit(_ call: CAPPluginCall) -> String {
         if let test = call.getString("testAdUnitId"), !test.isEmpty { return test }
         return call.getString("adUnitId") ?? "ca-app-pub-3940256099942544/3986624511"
+    }
+
+    /// Banner units: Google's test unit in DEBUG builds, the configured
+    /// production unit in release — the choice is made natively, never by JS.
+    private func resolveBannerUnit(_ call: CAPPluginCall) -> String {
+        #if DEBUG
+        if let test = call.getString("testAdUnitId"), !test.isEmpty { return test }
+        return "ca-app-pub-3940256099942544/2934735716"
+        #else
+        return call.getString("adUnitId") ?? "ca-app-pub-3940256099942544/2934735716"
+        #endif
+    }
+
+    final class BannerLoadDelegate: NSObject, BannerViewDelegate {
+        private let onLoaded: () -> Void
+        private let onFailed: (String) -> Void
+        private var settled = false
+        init(onLoaded: @escaping () -> Void, onFailed: @escaping (String) -> Void) {
+            self.onLoaded = onLoaded; self.onFailed = onFailed
+        }
+        func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            guard !settled else { return }; settled = true; onLoaded()
+        }
+        func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+            guard !settled else { return }; settled = true; onFailed(error.localizedDescription)
+        }
     }
 
     private func register(_ ad: NativeAd) -> String {

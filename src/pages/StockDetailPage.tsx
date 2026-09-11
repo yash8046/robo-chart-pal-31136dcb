@@ -26,6 +26,7 @@ import AISignals from '@/components/AISignals';
 import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { DiscoverMoreStocks } from '@/components/DiscoverMore';
 import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 import InfoButton from '@/components/InfoButton';
@@ -1110,6 +1111,9 @@ export default function StockDetailPage() {
             </span>
           </div>
         </div>
+
+        {/* Banner between the price summary header and the chart/detail content. */}
+        <div className="px-4"><BannerAdSlot placement="stock_detail_top" /></div>
 
         {/* Candlestick Chart with Indicators */}
         <StockChart
