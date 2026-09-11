@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { appleAuthErrorMessage, readOAuthParams } from '@/lib/appleAuthFlow';
+import { Capacitor } from '@capacitor/core';
+import { appleAuthErrorMessage, getAppleAuthRuntime, getWebAppleCallbackUrl, readOAuthParams } from '@/lib/appleAuthFlow';
 
 describe('Apple OAuth callback handling', () => {
+  it('uses the public same-origin callback without exposing a client id', () => {
+    const callback = getWebAppleCallbackUrl('https://algoinsight.in/');
+    expect(callback).toBe('https://algoinsight.in/auth/callback');
+    expect(callback).not.toContain('com.algo.insight');
+  });
+
+  it('never treats a normal browser as native iOS', () => {
+    const nativeSpy = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+    const platformSpy = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    expect(getAppleAuthRuntime()).toBe('web');
+    nativeSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('uses native Apple authentication only in the installed iOS shell', () => {
+    const nativeSpy = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    const platformSpy = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    expect(getAppleAuthRuntime()).toBe('ios-native');
+    nativeSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
   it('reads authorization codes from hosted callbacks', () => {
     const result = readOAuthParams('https://algoinsight.in/auth/callback?code=one-time-code');
     expect(result.code).toBe('one-time-code');
