@@ -543,6 +543,7 @@ final class AlgoNativeAdView: UIView {
         adView.mediaView = media
         adView.callToActionView = cta
         adView.nativeAd = nativeAd
+        ctaView = cta
 
         icon.isHidden = nativeAd.icon == nil
         body.isHidden = (nativeAd.body ?? "").isEmpty
