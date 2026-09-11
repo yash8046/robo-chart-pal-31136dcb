@@ -111,6 +111,20 @@ export default function ExploreStocks() {
       setLoading(true);
     }
 
+    if (!force) {
+      // The splash-time prefetch may still be in flight — reuse it instead of
+      // firing a second identical request.
+      await waitForMarketPrefetch();
+      rehydrateMoversCache();
+      const pIn = moversCache.IN;
+      const pUs = moversCache.US;
+      if (pIn && pUs && Date.now() - pIn.ts < CACHE_TTL && Date.now() - pUs.ts < CACHE_TTL) {
+        setMarkets({ IN: pIn.data, US: pUs.data });
+        setLoading(false);
+        return;
+      }
+    }
+
     try {
       const [inRes, usRes] = await Promise.allSettled([
         inEnabled ? supabase.functions.invoke('market-movers', { body: { count: 8, market: 'IN' } }) : Promise.resolve({ data: null }),
