@@ -275,7 +275,10 @@ export default function CryptoPage() {
   if (isMobile) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-        <div className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <div
+          data-ad-safe-zone-top="crypto-home-header"
+          className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]"
+        >
           <div className="px-4 pb-2 pt-1">
             {/* Brand row */}
             <div className="flex items-center justify-between mb-2.5">
