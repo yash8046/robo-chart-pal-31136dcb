@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockGridSection from '@/components/StockGridSection';
 import { usePersonalization } from '@/hooks/usePersonalization';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,7 +14,7 @@ type RecommendationGridStock = {
   name: string;
   price: number;
   change: number;
-  currency: '₹';
+  currency: '₹' | '$';
   spark?: number[];
 };
 
@@ -69,7 +68,7 @@ export default function RecommendedForYou() {
     name: stock.name,
     price: stock.price,
     change: stock.changePercent,
-    currency: '₹' as const,
+    currency: (US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase()) ? '$' : '₹') as '₹' | '$',
   })), [visibleRecommendations]);
 
   useEffect(() => {
@@ -79,13 +78,16 @@ export default function RecommendedForYou() {
     Promise.allSettled(visibleRecommendations.map(async (stock) => {
       const isUsStock = US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase());
       const data = await fetchYahooFinanceData(stock.symbol, 'SD_1D', false, isUsStock ? 'US' : 'IN');
-      const usdToInr = isUsStock || data.currency === 'USD' ? await getUsdToInrRate() : 1;
-      const price = Number(data.regularMarketPrice || stock.price || 0) * usdToInr;
-      const previousClose = Number(data.previousClose || 0) * usdToInr;
+      // Keep prices in their SOURCE currency — the grid converts them into the
+      // account's display currency (region setting) so a US stock shows in INR
+      // for an India account and in USD for a Global account.
+      const isUsdQuote = isUsStock || data.currency === 'USD';
+      const price = Number(data.regularMarketPrice || stock.price || 0);
+      const previousClose = Number(data.previousClose || 0);
       const change = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : stock.changePercent;
 
-      // Sparkline shape only depends on relative movement, so the source-currency
-      // closes work as-is even though `price` is converted to INR.
+      // Sparkline shape only depends on relative movement, so source-currency
+      // closes work as-is.
       const closes = (data.candles || [])
         .map((c) => Number(c.close))
         .filter((n) => Number.isFinite(n) && n > 0);
@@ -96,7 +98,7 @@ export default function RecommendedForYou() {
         name: stock.name,
         price,
         change,
-        currency: '₹' as const,
+        currency: (isUsdQuote ? '$' : '₹') as '₹' | '$',
         spark,
       };
     })).then((results) => {

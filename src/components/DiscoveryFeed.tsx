@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { TrendingUp, TrendingDown, Activity, BarChart3, Zap, BookOpen, Star, ChevronRight, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import StockLogo from '@/components/StockLogo';
 import AnimatedNumber from '@/components/AnimatedNumber';
+import { formatPrice as formatPriceCentral } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 interface MarketStock {
   symbol: string;
@@ -21,8 +23,7 @@ function HorizontalSection({
   badge,
   items,
   onViewAll,
-  currencySymbol = '₹',
-  locale = 'en-IN',
+  sourceCurrency = 'INR',
 }: {
   title: string;
   subtitle: string;
@@ -31,10 +32,11 @@ function HorizontalSection({
   badge?: string;
   items: { symbol: string; name: string; price: number; change: number }[];
   onViewAll?: () => void;
-  currencySymbol?: string;
-  locale?: string;
+  /** Currency the incoming prices are quoted in — display follows the account region. */
+  sourceCurrency?: 'INR' | 'USD';
 }) {
   const navigate = useNavigate();
+  useActiveCurrency();
   if (items.length === 0) return null;
 
   return (
@@ -68,7 +70,7 @@ function HorizontalSection({
             <div className="flex items-center justify-between">
               <AnimatedNumber
                 value={s.price}
-                format={v => `${currencySymbol}${v.toLocaleString(locale, { maximumFractionDigits: 1 })}`}
+                format={v => formatPriceCentral(v, sourceCurrency, { decimals: 1 })}
                 className="font-mono text-[12px] font-bold text-foreground"
               />
               <span className={`flex items-center gap-0.5 text-[10px] font-mono font-semibold ${s.change >= 0 ? 'text-gain' : 'text-loss'}`}>
@@ -127,8 +129,9 @@ interface DiscoveryFeedProps {
 
 export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFeedProps) {
   const { watchlist, marketRegion } = useTradingStore();
-  const currencySymbol = marketRegion === 'IN' ? '₹' : '$';
-  const locale = marketRegion === 'IN' ? 'en-IN' : 'en-US';
+  // Movers are quoted in their own market's currency; display converts to the
+  // account's active currency (region setting).
+  const sourceCurrency: 'INR' | 'USD' = marketRegion === 'IN' ? 'INR' : 'USD';
   const exchangeLabel = marketRegion === 'IN' ? 'NSE' : 'US';
 
   // Derive sections from available data
@@ -197,8 +200,7 @@ export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFee
           iconColor="bg-gain/10 text-gain"
           badge={`Live · ${exchangeLabel}`}
           items={gainers.slice(0, 8)}
-          currencySymbol={currencySymbol}
-          locale={locale}
+          sourceCurrency={sourceCurrency}
         />
       )}
 
@@ -211,8 +213,7 @@ export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFee
           iconColor="bg-loss/10 text-loss"
           badge={`Live · ${exchangeLabel}`}
           items={losers.slice(0, 8)}
-          currencySymbol={currencySymbol}
-          locale={locale}
+          sourceCurrency={sourceCurrency}
         />
       )}
 
@@ -225,8 +226,7 @@ export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFee
           iconColor="bg-primary/10 text-primary"
           badge="Based on activity"
           items={mostTraded}
-          currencySymbol={currencySymbol}
-          locale={locale}
+          sourceCurrency={sourceCurrency}
         />
       )}
 
@@ -239,8 +239,7 @@ export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFee
           iconColor="bg-warning/10 text-warning"
           badge="Price movement"
           items={volumeSpikes}
-          currencySymbol={currencySymbol}
-          locale={locale}
+          sourceCurrency={sourceCurrency}
         />
       )}
 
@@ -253,8 +252,7 @@ export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFee
           iconColor="bg-primary/10 text-primary"
           badge="Your picks"
           items={watchlistGainers}
-          currencySymbol={currencySymbol}
-          locale={locale}
+          sourceCurrency={sourceCurrency}
         />
       )}
 
@@ -266,8 +264,7 @@ export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFee
           iconColor="bg-loss/10 text-loss"
           badge="Your picks"
           items={watchlistLosers}
-          currencySymbol={currencySymbol}
-          locale={locale}
+          sourceCurrency={sourceCurrency}
         />
       )}
 
@@ -280,8 +277,7 @@ export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFee
           iconColor="bg-destructive/10 text-destructive"
           badge="Price swings"
           items={highVolatility}
-          currencySymbol={currencySymbol}
-          locale={locale}
+          sourceCurrency={sourceCurrency}
         />
       )}
 
