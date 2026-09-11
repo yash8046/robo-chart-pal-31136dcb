@@ -5,6 +5,7 @@ import { Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isNative, isIOSNative, nativeGoogleSignIn, nativeAppleSignIn } from '@/lib/capacitorAuth';
 import { lovable } from '@/integrations/lovable/index';
+import { Browser } from '@capacitor/browser';
 import { suppressAdsFor } from '@/lib/adService';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
@@ -117,12 +118,27 @@ export default function AuthPage() {
         const { error } = await nativeAppleSignIn();
         if (error) throw error;
         toast.success('Signed in with Apple!');
-      } else {
-        const result = await lovable.auth.signInWithOAuth('apple', {
-          redirect_uri: window.location.origin,
+      } else if (isNative()) {
+        // Android uses the project's configured Apple Services ID through the
+        // backend, then returns to this installed app via its custom scheme.
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'apple',
+          options: {
+            redirectTo: 'com.algo.insight://auth/callback',
+            skipBrowserRedirect: true,
+          },
         });
-        if (result.error) throw result.error;
-        if (!result.redirected) toast.success('Signed in with Apple!');
+        if (error) throw error;
+        if (!data.url) throw new Error('Apple sign-in could not be started.');
+        await Browser.open({ url: data.url, presentationStyle: 'popover' });
+      } else {
+        // Web uses the custom Apple credentials configured on the backend,
+        // rather than Lovable's managed OAuth broker.
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'apple',
+          options: { redirectTo: `${window.location.origin}/#/` },
+        });
+        if (error) throw error;
       }
     } catch (error: any) {
       const msg = error?.message || 'Apple sign-in failed';
