@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockGridSection from '@/components/StockGridSection';
 import { usePersonalization } from '@/hooks/usePersonalization';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
