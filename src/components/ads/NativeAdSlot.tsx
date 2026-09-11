@@ -263,12 +263,19 @@ export default function NativeAdSlot({
       if (loadStarted || cancelled) return;
       loadStarted = true;
       // Measure at the moment of attach so the overlay appears already in place.
-      const handle = await showNativeAd(
-        PRODUCTION_NATIVE_AD_UNIT_ID,
-        TEST_NATIVE_AD_UNIT_ID,
-        placement,
-        { ...measure(), revision: ++revision },
-      );
+      const rect = { ...measure(), revision: ++revision };
+      const handle =
+        variant === 'banner'
+          ? await showBannerAd(placement, rect, rect.width || el.clientWidth)
+          : await showNativeAd(
+              PRODUCTION_NATIVE_AD_UNIT_ID,
+              TEST_NATIVE_AD_UNIT_ID,
+              placement,
+              rect,
+            );
+      if (handle && variant === 'banner' && 'heightDp' in handle) {
+        setBannerHeight((handle as { heightDp: number }).heightDp);
+      }
       if (cancelled) {
         handle?.destroy();
         return;
