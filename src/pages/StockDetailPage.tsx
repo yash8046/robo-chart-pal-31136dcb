@@ -1112,6 +1112,9 @@ export default function StockDetailPage() {
           </div>
         </div>
 
+        {/* Banner between the price summary header and the chart/detail content. */}
+        <div className="px-4"><BannerAdSlot placement="stock_detail_top" /></div>
+
         {/* Candlestick Chart with Indicators */}
         <StockChart
           candles={chartCandles}
