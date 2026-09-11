@@ -18,12 +18,18 @@ export default function TopPerformers() {
 
   if (gainers.length === 0 && losers.length === 0) return null;
 
+  // The stored price is in the stock's OWN currency (US tickers are quoted in
+  // USD). Tagging everything as '₹' showed US prices with a rupee sign and no
+  // conversion. StockCard converts the source currency into the account's
+  // active display currency, so only the source must be correct here.
+  const isIndian = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO'));
+
   const toItem = (s: typeof withPrices[number]): StockGridItem => ({
     symbol: s.symbol,
     name: s.name,
     price: s.price,
     change: s.changePercent,
-    currency: '₹',
+    currency: isIndian(s.yahooSymbol) ? '₹' : '$',
   });
 
   const Grid = ({ items }: { items: typeof withPrices }) => (

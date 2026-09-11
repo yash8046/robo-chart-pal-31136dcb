@@ -38,7 +38,11 @@ export default defineConfig(({ mode }) => {
 
 
   return {
-    base: './',
+    // Web builds MUST use an absolute base: SEO pages live on nested paths
+    // (/crypto-asset/bitcoin), and a relative './' base makes the browser look
+    // for /crypto-asset/assets/*.js → 404 → blank page.
+    // Native (Capacitor) builds set CAP_BUILD=1 and keep the relative base.
+    base: env.CAP_BUILD === '1' ? './' : '/',
     server: {
       host: "::",
       port: 8080,

@@ -129,6 +129,9 @@ export default function GuidedTour() {
       return () => clearTimeout(t);
     }
     if (completed) { setActive(false); return; }
+    // A guest who landed here from a shared/website link wants the page they
+    // clicked, not a product tour that would navigate them away from it.
+    if (sessionStorage.getItem('algo_guest_deeplink') === '1') { setActive(false); return; }
     // Guest-only. Signed-in users go straight into the app: running the tour
     // for them collided with the daily-reward popup on first launch.
     if (guest && !user) {
