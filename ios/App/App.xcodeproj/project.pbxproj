@@ -17,6 +17,7 @@
 		A10000202B0000010000AA02 /* AdsBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000102B0000010000AA02 /* AdsBootstrap.swift */; };
 		A10000212B0000010000AA03 /* AppOpenAdPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */; };
 		A10000222B0000010000AA04 /* NativeAdPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000122B0000010000AA04 /* NativeAdPlugin.swift */; };
+		6DF2465593594442878FD6FD /* AlgoAdClipHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DF2465593594442878FD6FC /* AlgoAdClipHost.swift */; };
 		A10000232B0000010000AA05 /* StartupWatchdogPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000132B0000010000AA05 /* StartupWatchdogPlugin.swift */; };
 		A10000252B0000010000AA07 /* ThemePrefsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000152B0000010000AA07 /* ThemePrefsPlugin.swift */; };
 		A10000502B0000010000AA01 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = A10000512B0000010000AA01 /* GoogleMobileAds */; };
@@ -36,6 +37,7 @@
 		A10000102B0000010000AA02 /* AdsBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdsBootstrap.swift; sourceTree = "<group>"; };
 		A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppOpenAdPlugin.swift; sourceTree = "<group>"; };
 		A10000122B0000010000AA04 /* NativeAdPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAdPlugin.swift; sourceTree = "<group>"; };
+		6DF2465593594442878FD6FC /* AlgoAdClipHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlgoAdClipHost.swift; sourceTree = "<group>"; };
 		A10000132B0000010000AA05 /* StartupWatchdogPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupWatchdogPlugin.swift; sourceTree = "<group>"; };
 		A10000152B0000010000AA07 /* ThemePrefsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemePrefsPlugin.swift; sourceTree = "<group>"; };
 		A10000022B0000010000AA01 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -88,6 +90,7 @@
 				A10000102B0000010000AA02 /* AdsBootstrap.swift */,
 				A10000112B0000010000AA03 /* AppOpenAdPlugin.swift */,
 				A10000122B0000010000AA04 /* NativeAdPlugin.swift */,
+				6DF2465593594442878FD6FC /* AlgoAdClipHost.swift */,
 				A10000132B0000010000AA05 /* StartupWatchdogPlugin.swift */,
 				A10000152B0000010000AA07 /* ThemePrefsPlugin.swift */,
 				A10000022B0000010000AA01 /* App.entitlements */,
@@ -192,6 +195,7 @@
 				A10000202B0000010000AA02 /* AdsBootstrap.swift in Sources */,
 				A10000212B0000010000AA03 /* AppOpenAdPlugin.swift in Sources */,
 				A10000222B0000010000AA04 /* NativeAdPlugin.swift in Sources */,
+				6DF2465593594442878FD6FD /* AlgoAdClipHost.swift in Sources */,
 				A10000232B0000010000AA05 /* StartupWatchdogPlugin.swift in Sources */,
 				A10000252B0000010000AA07 /* ThemePrefsPlugin.swift in Sources */,
 			);
