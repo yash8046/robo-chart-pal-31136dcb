@@ -16,11 +16,11 @@ describe('iOS native ad validator invariants', () => {
     expect(source).not.toContain('stack.bottomAnchor.constraint(lessThanOrEqualTo: adView.bottomAnchor');
   });
 
-  it('does not crop or compress the native ad frame while scrolling', () => {
+  it('clips the host view instead of compressing the native ad frame', () => {
     expect(source).toContain('var frame = CGRect(x: x, y: y, width: w, height: h)');
-    expect(source).toContain('w >= 144 && h >= 280');
     expect(source).not.toContain('height: max(0, h - clipTop - clipBottom)');
-    expect(source).toContain('view.isHidden = !layout.isFullyVisible');
-    expect(source).toContain('view.layoutIfNeeded()');
+    expect(source).toContain('func apply(fullFrame: CGRect, visible: CGRect)');
+    expect(source).toContain('adHeight.constant = fullFrame.height');
+    expect(source).toContain('isHidden = visible.height < 24 || visible.width < 24');
   });
 });
