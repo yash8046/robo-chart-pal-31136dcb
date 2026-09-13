@@ -153,15 +153,19 @@ export async function completeOAuthCallback(url = window.location.href): Promise
     }
   }
 
-  const session = await waitForSession();
+  const activeSession = session ?? (await waitForSession());
   debugAppleAuth('session detected');
   const verified = await supabase.auth.getUser();
   if (verified.error || !verified.data.user) {
+    if (activeSession.user) {
+      await ensureAuthenticatedAccount(activeSession.user);
+      return activeSession;
+    }
     throw verified.error ?? new Error('Apple authentication failed. Please try again.');
   }
   debugAppleAuth('authenticated user detected', { userId: verified.data.user.id });
   await ensureAuthenticatedAccount(verified.data.user);
-  return { ...session, user: verified.data.user };
+  return { ...activeSession, user: verified.data.user };
 }
 
 export { debugAppleAuth };
