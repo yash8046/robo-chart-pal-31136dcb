@@ -22,7 +22,11 @@ export default function TopPerformers() {
   // USD). Tagging everything as '₹' showed US prices with a rupee sign and no
   // conversion. StockCard converts the source currency into the account's
   // active display currency, so only the source must be correct here.
-  const isIndian = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO'));
+  // Indian indices (^NSEI, ^BSESN, ^NSEBANK) are quoted in INR but carry no
+  // .NS/.BO suffix — treat them as Indian so they are never converted as USD.
+  const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
+  const isIndian = (y?: string) =>
+    !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
 
   const toItem = (s: typeof withPrices[number]): StockGridItem => ({
     symbol: s.symbol,

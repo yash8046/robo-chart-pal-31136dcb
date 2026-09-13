@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from '
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { setBackendAdFreeCached } from '@/lib/billingService';
+import { recoverBadSession } from '@/lib/sessionRecovery';
 
 export type PlanType = 'starter' | 'starter_plus' | 'trader' | 'pro';
 
@@ -221,18 +222,19 @@ async function fetchSubscriptionFor(userId: string) {
         setStore({ subscription: activeData as unknown as Subscription, userId });
         setBackendAdFreeCached(activeData.plan === 'pro' || activeData.plan === 'trader', userId);
       } else if (!data) {
-        const { data: created } = await supabase
+        const { data: created, error: insertError } = await supabase
           .from('user_subscriptions')
           .insert({ user_id: userId, plan: 'starter', daily_credits: 0, bonus_credits: 10 })
           .select()
           .single();
+        if (insertError) await recoverBadSession(insertError);
         if (created) {
           setStore({ subscription: created as unknown as Subscription, userId });
           setBackendAdFreeCached(created.plan === 'pro' || created.plan === 'trader', userId);
         }
       }
-    } catch {
-      // silent
+    } catch (e) {
+      await recoverBadSession(e);
     } finally {
       setStore({ loading: false });
       inflight = null;
