@@ -138,10 +138,12 @@ export function useDailyMissions() {
       completed: false,
     }));
 
-    const { data: created } = await supabase
+    const { data: created, error: insertError } = await supabase
       .from('daily_missions')
       .insert(inserts)
       .select();
+
+    if (insertError) await recoverBadSession(insertError);
 
     if (created) {
       setMissions(created.map(mapDbMission));
