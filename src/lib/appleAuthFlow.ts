@@ -108,12 +108,16 @@ export async function waitForSession(timeoutMs = CALLBACK_TIMEOUT_MS): Promise<S
   });
 }
 
+/**
+ * Best-effort account provisioning. A failure here must never block a user who
+ * already has a valid session — the app repairs the account on next load.
+ */
 export async function ensureAuthenticatedAccount(user: User): Promise<void> {
   debugAppleAuth('profile lookup', { userId: user.id });
   const { error } = await (supabase as any).rpc('ensure_my_account');
   if (error) {
     debugAppleAuth('profile creation/update failed', { userId: user.id, message: error.message });
-    throw new Error("Authentication succeeded, but we couldn't finish setting up your account.");
+    return;
   }
   debugAppleAuth('profile creation/update complete', { userId: user.id });
 }
@@ -121,17 +125,32 @@ export async function ensureAuthenticatedAccount(user: User): Promise<void> {
 export async function completeOAuthCallback(url = window.location.href): Promise<Session> {
   debugAppleAuth('redirect received');
   const params = readOAuthParams(url);
-  if (params.error) throw new Error(params.error);
 
-  if (params.accessToken && params.refreshToken) {
-    const { error } = await supabase.auth.setSession({
-      access_token: params.accessToken,
-      refresh_token: params.refreshToken,
-    });
-    if (error) throw error;
-  } else if (params.code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(params.code);
-    if (error) throw error;
+  // A session that already exists (detectSessionInUrl may have consumed the
+  // code already) wins over any parameter-level error reported in the URL.
+  const existing = await supabase.auth.getSession();
+  let session = existing.data.session ?? null;
+
+  if (!session) {
+    if (params.error) throw new Error(params.error);
+
+    if (params.accessToken && params.refreshToken) {
+      const { error } = await supabase.auth.setSession({
+        access_token: params.accessToken,
+        refresh_token: params.refreshToken,
+      });
+      if (error) throw error;
+    } else if (params.code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(params.code);
+      if (error) {
+        // The code may already have been exchanged by the client itself.
+        const retry = await supabase.auth.getSession();
+        if (!retry.data.session) throw error;
+        session = retry.data.session;
+      } else {
+        session = data?.session ?? null;
+      }
+    }
   }
 
   const session = await waitForSession();
