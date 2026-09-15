@@ -9,4 +9,5 @@
 - [ ] Configure the private Apple provider with a valid Services ID as the website/Android client while preserving native iOS `com.algo.insight` — blocked until that Services ID exists and is saved in backend authentication settings.
 - [x] Make Apple OAuth callback/session hydration resilient across web and Android deep links.
 - [x] Make authenticated profile provisioning idempotent and independent from Apple authentication success.
+- [x] Keep paid daily-credit renewal synchronized across canonical balances, older app counters, and open app sessions.
 - [x] Add safe development diagnostics and regression coverage for callback formats, cancellation, setup errors, existing users, missing names, and private-relay-safe storage.
