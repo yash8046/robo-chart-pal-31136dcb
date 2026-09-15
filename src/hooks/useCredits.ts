@@ -133,13 +133,42 @@ export function refreshCredits() { return fetchCreditsGlobal(); }
 export function useCredits() {
   const { user } = useAuth();
   const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  const initRef = useRef(false);
+  const fetchedForUserRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      fetchedForUserRef.current = null;
+      return;
+    }
+    if (fetchedForUserRef.current === user.id) return;
+    fetchedForUserRef.current = user.id;
+    fetchCreditsGlobal();
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
-    if (initRef.current) return;
-    initRef.current = true;
-    fetchCreditsGlobal();
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') fetchCreditsGlobal();
+    };
+    const refreshOnFocus = () => { fetchCreditsGlobal(); };
+
+    // Keep a long-running native/web session in sync when the IST day changes.
+    // The server remains authoritative; this timer only refreshes the display.
+    const now = Date.now();
+    const istNow = now + 5.5 * 60 * 60 * 1000;
+    const nextIstMidnight = (Math.floor(istNow / 86_400_000) + 1) * 86_400_000 - 5.5 * 60 * 60 * 1000;
+    const midnightTimer = window.setTimeout(() => {
+      fetchCreditsGlobal();
+    }, Math.max(1_000, nextIstMidnight - now + 2_000));
+
+    window.addEventListener('focus', refreshOnFocus);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearTimeout(midnightTimer);
+      window.removeEventListener('focus', refreshOnFocus);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, [user]);
 
   const fetchCredits = useCallback(() => fetchCreditsGlobal(), []);
