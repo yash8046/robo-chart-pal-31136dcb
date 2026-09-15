@@ -4514,6 +4514,7 @@ export type Database = {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"][]
       }
+      cycle_period_key: { Args: { _cycle_start: string }; Returns: string }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -4975,6 +4976,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      renew_monthly_credits_for_all: { Args: never; Returns: Json }
       reroll_daily_mission: {
         Args: {
           _mission_db_id: string
