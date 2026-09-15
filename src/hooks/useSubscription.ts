@@ -6,21 +6,21 @@ import { recoverBadSession } from '@/lib/sessionRecovery';
 
 export type PlanType = 'starter' | 'starter_plus' | 'trader' | 'pro';
 
+/**
+ * Single source of truth for credits = `user_credit_balances` (canonical ledger).
+ * The legacy per-subscription credit counters are no longer read anywhere in the
+ * app; this hook only takes plan/billing/reward fields from `user_subscriptions`.
+ */
 export interface Subscription {
   plan: PlanType;
-  monthly_credits: number;
-  monthly_credits_used: number;
-  daily_credits: number;
-  daily_credits_used: number;
-  daily_credits_reset_at: string;
-  bonus_credits: number;
-  bonus_credits_expiry: string | null;
-  daily_insight_count: number;
-  daily_backtest_count: number;
-  daily_us_insight_count: number;
   billing_cycle_end: string | null;
   last_daily_claim: string | null;
   daily_reward_streak: number;
+  /** Remaining credits, mirrored from the canonical ledger. */
+  daily_credits: number;
+  monthly_credits: number;
+  bonus_credits: number;
+  bonus_credits_expiry: string | null;
   purchased_credits: number;
 }
 
@@ -163,6 +163,23 @@ const getStore = () => storeState;
 
 let inflight: Promise<void> | null = null;
 
+/** Canonical credit ledger row. Remaining amounts, already reset nightly server-side. */
+async function fetchBalance(userId: string) {
+  const { data } = await supabase
+    .from('user_credit_balances')
+    .select('daily_credits, monthly_credits, topup_credits, bonus_credits, bonus_expires_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+  const bonusAlive = !data?.bonus_expires_at || new Date(data.bonus_expires_at) > new Date();
+  return {
+    daily_credits: data?.daily_credits ?? 0,
+    monthly_credits: data?.monthly_credits ?? 0,
+    purchased_credits: data?.topup_credits ?? 0,
+    bonus_credits: bonusAlive ? (data?.bonus_credits ?? 0) : 0,
+    bonus_credits_expiry: data?.bonus_expires_at ?? null,
+  };
+}
+
 async function fetchSubscriptionFor(userId: string) {
   if (inflight) return inflight;
   inflight = (async () => {
@@ -172,66 +189,41 @@ async function fetchSubscriptionFor(userId: string) {
 
       const { data, error } = await supabase
         .from('user_subscriptions')
-        .select('*')
+        .select('plan, billing_cycle_end, last_daily_claim, daily_reward_streak')
         .eq('user_id', userId)
         .maybeSingle();
 
-      if (!error && data) {
-        const now = new Date();
-        const isPaidPlan = data.plan !== 'starter';
-        const billingEndsAt = data.billing_cycle_end ? new Date(data.billing_cycle_end) : null;
-        let activeData: any = data;
+      let planRow: any = !error ? data : null;
 
-        if (isPaidPlan && (!billingEndsAt || billingEndsAt <= now)) {
-          const { data: downgraded } = await supabase
-            .from('user_subscriptions')
-            .update({
-              plan: 'starter',
-              monthly_credits: 0,
-              monthly_credits_used: 0,
-              daily_credits: 0,
-              daily_credits_used: 0,
-            })
-            .eq('user_id', userId)
-            .select()
-            .single();
-          activeData = downgraded || { ...data, plan: 'starter', monthly_credits: 0, monthly_credits_used: 0, daily_credits: 0, daily_credits_used: 0 };
-        }
-
-        const resetAt = new Date(activeData.daily_credits_reset_at);
-        // Reset when the IST calendar day has rolled over (midnight IST = 18:30 UTC prev day).
-        const istDayOf = (d: Date) => new Date(d.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-        const needsReset = istDayOf(resetAt) !== istDayOf(now);
-
-        if (needsReset && activeData.daily_credits > 0) {
-          const { data: updated } = await supabase
-            .from('user_subscriptions')
-            .update({
-              daily_credits_used: 0,
-              daily_insight_count: 0,
-              daily_backtest_count: 0,
-              daily_us_insight_count: 0,
-              daily_credits_reset_at: now.toISOString(),
-            })
-            .eq('user_id', userId)
-            .select()
-            .single();
-          activeData = updated || activeData;
-        }
-
-        setStore({ subscription: activeData as unknown as Subscription, userId });
-        setBackendAdFreeCached(activeData.plan === 'pro' || activeData.plan === 'trader', userId);
-      } else if (!data) {
+      if (!error && !data) {
         const { data: created, error: insertError } = await supabase
           .from('user_subscriptions')
-          .insert({ user_id: userId, plan: 'starter', daily_credits: 0, bonus_credits: 10 })
-          .select()
+          .insert({ user_id: userId, plan: 'starter' })
+          .select('plan, billing_cycle_end, last_daily_claim, daily_reward_streak')
           .single();
         if (insertError) await recoverBadSession(insertError);
-        if (created) {
-          setStore({ subscription: created as unknown as Subscription, userId });
-          setBackendAdFreeCached(created.plan === 'pro' || created.plan === 'trader', userId);
+        planRow = created ?? null;
+      }
+
+      if (planRow) {
+        const now = new Date();
+        const billingEndsAt = planRow.billing_cycle_end ? new Date(planRow.billing_cycle_end) : null;
+        const lapsed = planRow.plan !== 'starter' && (!billingEndsAt || billingEndsAt <= now);
+
+        if (lapsed) {
+          const { data: downgraded } = await supabase
+            .from('user_subscriptions')
+            .update({ plan: 'starter' })
+            .eq('user_id', userId)
+            .select('plan, billing_cycle_end, last_daily_claim, daily_reward_streak')
+            .single();
+          planRow = downgraded ?? { ...planRow, plan: 'starter' };
         }
+
+        const balance = await fetchBalance(userId);
+        const merged = { ...planRow, ...balance } as unknown as Subscription;
+        setStore({ subscription: merged, userId });
+        setBackendAdFreeCached(merged.plan === 'pro' || merged.plan === 'trader', userId);
       }
     } catch (e) {
       await recoverBadSession(e);
@@ -283,8 +275,8 @@ export function useSubscription() {
   const plan = (subscription?.plan || 'starter') as PlanType;
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.starter;
 
-  const dailyCreditsRemaining = Math.max(0, (subscription?.daily_credits ?? 0) - (subscription?.daily_credits_used ?? 0));
-  const monthlyCreditsRemaining = Math.max(0, (subscription?.monthly_credits ?? 0) - (subscription?.monthly_credits_used ?? 0));
+  const dailyCreditsRemaining = Math.max(0, subscription?.daily_credits ?? 0);
+  const monthlyCreditsRemaining = Math.max(0, subscription?.monthly_credits ?? 0);
   const purchasedCredits = subscription?.purchased_credits ?? 0;
   const bonusCreditsRemaining = subscription?.bonus_credits_expiry
     ? new Date(subscription.bonus_credits_expiry) > new Date() ? (subscription?.bonus_credits ?? 0) : 0
