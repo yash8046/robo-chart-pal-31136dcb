@@ -13,17 +13,27 @@ export async function recoverBadSession(error: unknown): Promise<boolean> {
   const code = (error as any)?.code ? String((error as any).code) : '';
   const status = Number((error as any)?.status ?? 0);
 
+  // Only genuine token problems qualify. A plain permission denial (RLS, 403)
+  // is a data-access failure, NOT proof that the session is broken — signing
+  // the user out for that would kick them to the login screen for nothing.
   const looksBad =
     code === 'bad_jwt' ||
-    status === 401 ||
-    status === 403 ||
-    /bad_jwt|missing sub claim|invalid claim|invalid token|jwt expired|row-level security/i.test(message);
+    /bad_jwt|missing sub claim|invalid claim|invalid jwt|invalid token|jwt expired|token is expired/i.test(message) ||
+    (status === 401 && !/row-level security|permission denied/i.test(message));
 
   if (!looksBad) return false;
 
   try {
     const { data, error: refreshError } = await supabase.auth.refreshSession();
     if (!refreshError && data?.session) return true;
+  } catch {
+    // fall through to verification below
+  }
+
+  // Refresh failed — confirm the session is truly unusable before signing out.
+  try {
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userData?.user && !userError) return false;
   } catch {
     // fall through to sign-out
   }
