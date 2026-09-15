@@ -36,6 +36,16 @@ export default function AuthPage() {
   const emailVerificationEnabled = useFeatureEnabled('email_verification_enabled');
   const { enterGuestMode } = useAuth();
 
+  // Explain an automatic sign-out caused by an expired/invalid session.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('session_expired_notice')) {
+        window.localStorage.removeItem('session_expired_notice');
+        toast.error('Your session expired. Please sign in again.');
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     const handleNativeAuthError = (event: Event) => {
       const message = (event as CustomEvent<{ message?: string }>).detail?.message;
