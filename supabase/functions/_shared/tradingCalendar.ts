@@ -43,6 +43,19 @@ const NSE_HOLIDAYS: Readonly<Record<string, string>> = {
   "2026-11-10": "Diwali Balipratipada",
   "2026-11-24": "Guru Nanak Jayanti",
   "2026-12-25": "Christmas",
+  // 2027 — PROVISIONAL until the official NSE circular (published each Dec).
+  // Weekend-falling festivals omitted: Mar 6, May 1, Aug 15, Sep 4, Oct 2,
+  // Oct 10, Nov 14, Dec 25.
+  "2027-01-26": "Republic Day",
+  "2027-03-10": "Id-ul-Fitr (Ramzan Id)",
+  "2027-03-22": "Holi",
+  "2027-03-26": "Good Friday",
+  "2027-04-14": "Dr. Ambedkar Jayanti",
+  "2027-04-15": "Shri Ram Navami",
+  "2027-04-19": "Mahavir Jayanti",
+  "2027-05-17": "Bakri Id",
+  "2027-06-15": "Muharram",
+  "2027-10-29": "Diwali",
 };
 
 // ---------- NYSE (America/New_York) ----------
@@ -68,6 +81,26 @@ const NYSE_HOLIDAYS: Readonly<Record<string, string>> = {
   "2026-07-03": "Independence Day (observed)",
   "2026-09-07": "Labor Day",
   "2026-11-26": "Thanksgiving",
+  // 2027 & 2028 — official NYSE Group calendar (announced Dec 23, 2025).
+  "2027-01-01": "New Year's Day",
+  "2027-01-18": "Martin Luther King Jr. Day",
+  "2027-02-15": "Presidents' Day",
+  "2027-03-26": "Good Friday",
+  "2027-05-31": "Memorial Day",
+  "2027-06-18": "Juneteenth (observed)",
+  "2027-07-05": "Independence Day (observed)",
+  "2027-09-06": "Labor Day",
+  "2027-11-25": "Thanksgiving",
+  "2027-12-24": "Christmas (observed)",
+  "2028-01-17": "Martin Luther King Jr. Day",
+  "2028-02-21": "Presidents' Day",
+  "2028-04-14": "Good Friday",
+  "2028-05-29": "Memorial Day",
+  "2028-06-19": "Juneteenth",
+  "2028-07-04": "Independence Day",
+  "2028-09-04": "Labor Day",
+  "2028-11-23": "Thanksgiving",
+  "2028-12-25": "Christmas",
   "2026-12-25": "Christmas",
 };
 
