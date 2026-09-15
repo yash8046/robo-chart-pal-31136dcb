@@ -275,8 +275,8 @@ export function useSubscription() {
   const plan = (subscription?.plan || 'starter') as PlanType;
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.starter;
 
-  const dailyCreditsRemaining = Math.max(0, (subscription?.daily_credits ?? 0) - (subscription?.daily_credits_used ?? 0));
-  const monthlyCreditsRemaining = Math.max(0, (subscription?.monthly_credits ?? 0) - (subscription?.monthly_credits_used ?? 0));
+  const dailyCreditsRemaining = Math.max(0, subscription?.daily_credits ?? 0);
+  const monthlyCreditsRemaining = Math.max(0, subscription?.monthly_credits ?? 0);
   const purchasedCredits = subscription?.purchased_credits ?? 0;
   const bonusCreditsRemaining = subscription?.bonus_credits_expiry
     ? new Date(subscription.bonus_credits_expiry) > new Date() ? (subscription?.bonus_credits ?? 0) : 0
