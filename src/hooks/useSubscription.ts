@@ -6,21 +6,21 @@ import { recoverBadSession } from '@/lib/sessionRecovery';
 
 export type PlanType = 'starter' | 'starter_plus' | 'trader' | 'pro';
 
+/**
+ * Single source of truth for credits = `user_credit_balances` (canonical ledger).
+ * The legacy per-subscription credit counters are no longer read anywhere in the
+ * app; this hook only takes plan/billing/reward fields from `user_subscriptions`.
+ */
 export interface Subscription {
   plan: PlanType;
-  monthly_credits: number;
-  monthly_credits_used: number;
-  daily_credits: number;
-  daily_credits_used: number;
-  daily_credits_reset_at: string;
-  bonus_credits: number;
-  bonus_credits_expiry: string | null;
-  daily_insight_count: number;
-  daily_backtest_count: number;
-  daily_us_insight_count: number;
   billing_cycle_end: string | null;
   last_daily_claim: string | null;
   daily_reward_streak: number;
+  /** Remaining credits, mirrored from the canonical ledger. */
+  daily_credits: number;
+  monthly_credits: number;
+  bonus_credits: number;
+  bonus_credits_expiry: string | null;
   purchased_credits: number;
 }
 
