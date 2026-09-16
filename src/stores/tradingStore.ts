@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { lookupYahooSymbols } from '@/lib/symbolDirectory';
 import { loadCanonicalName, resolveDisplayName, firstNameOf } from '@/lib/displayName';
 import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr, formatInCurrency, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';

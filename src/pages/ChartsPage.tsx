@@ -14,6 +14,7 @@ import ExplainChartChooser from '@/components/ExplainChartChooser';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { supabase } from '@/integrations/supabase/client';
+import { lookupYahooSymbol } from '@/lib/symbolDirectory';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
