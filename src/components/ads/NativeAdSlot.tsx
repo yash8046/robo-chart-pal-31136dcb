@@ -86,6 +86,14 @@ export default function NativeAdSlot({
   // Global gates — same logic as the interstitial/rewarded path.
   const gated = areAdSlotsSuppressed();
 
+  // Tell the wrapper whether this slot takes up any room at all, so paddings /
+  // margins around it collapse for ad-free users and on no-fill.
+  const empty = gated || failed;
+  useEffect(() => {
+    onEmpty?.(empty);
+  }, [empty, onEmpty]);
+
+
   // A native AdMob view lives ABOVE the WebView in the Android view hierarchy,
   // so no CSS can raise a modal over it. While any dialog / sheet /
   // confirmation is open the overlay is hidden natively (ad stays loaded).
