@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import NativeAdSlot from '@/components/ads/NativeAdSlot';
+import NativeAdSlot, { areAdSlotsSuppressed } from '@/components/ads/NativeAdSlot';
 import { subscribeBannerAllowed } from '@/lib/adLifecycle';
 
 /**
