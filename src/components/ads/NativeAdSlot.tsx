@@ -401,14 +401,7 @@ export default function NativeAdSlot({
         ...style,
       }}
       aria-hidden
-    >
-      {!loaded && !failed && (
-        <div
-          className="w-full h-full rounded-2xl bg-muted/10 animate-pulse"
-          style={{ minHeight: slotHeight }}
-        />
-      )}
-    </div>
+    />
   );
 
 }
