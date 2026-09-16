@@ -259,5 +259,5 @@ export function useDailyMissions() {
     return { completedMission: null, xp: 0 };
   }, [user]);
 
-  return { missions, loading, trackAction, refetch: fetchOrCreate };
+  return { missions, loading, trackAction, refetch: fetchOrCreate, bonusAwarded };
 }
