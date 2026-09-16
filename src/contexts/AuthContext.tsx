@@ -6,6 +6,7 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { setActiveCurrency } from '@/lib/exchangeRate';
 import { setSmcStorageUserId } from '@/lib/smcStorage';
+import { setLearningStorageUserId } from '@/lib/tradingEducation';
 import { ensureAuthenticatedAccount } from '@/lib/appleAuthFlow';
 
 interface AuthContextType {
@@ -198,6 +199,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const newUserId = session?.user?.id ?? null;
       // Namespace SMC localStorage by user so settings don't leak across accounts on shared devices.
       setSmcStorageUserId(newUserId);
+      // Learning progress is per-account too — otherwise a second account on the
+      // same device inherits the first account's learning achievements.
+      setLearningStorageUserId(newUserId);
 
       // Reset state on signout, user-switch, OR guest → signed-in transition.
       // BUG-16 fix: previously a guest who placed orders / accumulated balance
@@ -284,6 +288,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       prevUserId = session?.user?.id ?? null;
       setSmcStorageUserId(prevUserId);
+      setLearningStorageUserId(prevUserId);
       // Re-check ban on every cold start (covers users who were banned while signed in).
       if (session?.user) {
         const banned = await enforceBanIfNeeded();
