@@ -153,7 +153,10 @@ export default function AuthPage() {
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'apple',
           options: {
-            redirectTo: 'https://algoinsight.in/auth/callback?native=1',
+            // Deep link straight back into the installed app. Sending the
+            // browser to the website instead finished sign-in on the website
+            // and never returned to the app.
+            redirectTo: 'com.algo.insight://auth/callback',
             skipBrowserRedirect: true,
           },
         });
