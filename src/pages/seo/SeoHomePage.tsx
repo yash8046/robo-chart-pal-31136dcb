@@ -195,27 +195,30 @@ export default function SeoHomePage({ variant }: HomeOpts) {
               </p>
 
               <div
-                className="lp-hero-line mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center"
+                className="lp-hero-line mt-8 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center sm:gap-3"
                 style={{ ["--lp-delay" as string]: "400ms" }}
               >
                 <Link
                   to="/directory"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-transform duration-200 hover:opacity-90 active:scale-[0.98]"
+                  className="glass-cta group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-[14.5px] font-semibold text-primary-foreground sm:w-auto"
                 >
-                  Browse all research pages <ArrowRight className="h-4 w-4" />
+                  Browse research pages
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
-                <Link
-                  to="/learn"
-                  className="inline-flex h-12 items-center justify-center rounded-full border border-border px-6 text-sm font-medium transition-colors hover:bg-muted/60 active:scale-[0.98]"
-                >
-                  Start with the basics
-                </Link>
-                <a
-                  href="/#/"
-                  className="inline-flex h-12 items-center justify-center rounded-full px-5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  Open the app
-                </a>
+                <div className="flex w-full gap-2.5 sm:w-auto sm:gap-3">
+                  <Link
+                    to="/learn"
+                    className="glass-pill inline-flex h-12 flex-1 items-center justify-center rounded-full px-5 text-[14px] font-medium text-foreground sm:flex-none sm:px-6"
+                  >
+                    Start with the basics
+                  </Link>
+                  <a
+                    href="/#/"
+                    className="glass-pill inline-flex h-12 flex-1 items-center justify-center rounded-full px-5 text-[14px] font-medium text-foreground sm:flex-none sm:px-6"
+                  >
+                    Open the app
+                  </a>
+                </div>
               </div>
 
               <p
