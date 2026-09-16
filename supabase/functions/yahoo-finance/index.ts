@@ -60,16 +60,39 @@ function cachePrune() {
   }
 }
 
+// COST OPTIMIZATION (safe tier): two small per-isolate maps that remove the
+// two remaining sources of redundant stock_quotes_cache traffic.
+//   missUntil  — a key we just looked up and found absent/expired in L2. Asking
+//                again within the miss window is pure waste; the Yahoo fetch is
+//                already in flight or has just repopulated L1.
+//   wroteUntil — we already UPSERTed this key; re-writing the same row before
+//                its TTL is half spent changes nothing but costs a write.
+const dbMissUntil = new Map<string, number>();
+const dbWroteUntil = new Map<string, number>();
+const MISS_WINDOW_MS = 30_000;
+
+function pruneMaps() {
+  const now = Date.now();
+  if (dbMissUntil.size > 500) for (const [k, v] of dbMissUntil) if (v <= now) dbMissUntil.delete(k);
+  if (dbWroteUntil.size > 500) for (const [k, v] of dbWroteUntil) if (v <= now) dbWroteUntil.delete(k);
+}
+
 async function readDbCache(key: string): Promise<string | null> {
   if (!db) return null;
+  const missUntil = dbMissUntil.get(key);
+  if (missUntil && missUntil > Date.now()) return null;
   try {
     const { data } = await db
       .from("stock_quotes_cache")
       .select("payload, expires_at")
       .eq("cache_key", key)
       .maybeSingle();
-    if (!data) return null;
-    if (new Date(data.expires_at).getTime() <= Date.now()) return null;
+    if (!data || new Date(data.expires_at).getTime() <= Date.now()) {
+      dbMissUntil.set(key, Date.now() + MISS_WINDOW_MS);
+      pruneMaps();
+      return null;
+    }
+    dbMissUntil.delete(key);
     return typeof data.payload === "string" ? data.payload : JSON.stringify(data.payload);
   } catch {
     return null;
@@ -95,6 +118,10 @@ async function readStaleDbCache(key: string): Promise<string | null> {
 
 async function writeDbCache(key: string, payload: string, ttlMs: number): Promise<void> {
   if (!db) return;
+  // Skip the UPSERT if this isolate already wrote this key and less than half
+  // its TTL has elapsed — the stored row is still serving other isolates.
+  const wroteUntil = dbWroteUntil.get(key);
+  if (wroteUntil && wroteUntil > Date.now()) return;
   try {
     const expiresAt = new Date(Date.now() + ttlMs).toISOString();
     // payload column is JSONB — we must parse first so PostgREST stores it as JSON, not a string.
@@ -104,6 +131,9 @@ async function writeDbCache(key: string, payload: string, ttlMs: number): Promis
       { cache_key: key, payload: parsed, expires_at: expiresAt },
       { onConflict: "cache_key" },
     );
+    dbWroteUntil.set(key, Date.now() + Math.max(5_000, Math.floor(ttlMs / 2)));
+    dbMissUntil.delete(key);
+    pruneMaps();
   } catch {
     // Cache writes are best-effort.
   }

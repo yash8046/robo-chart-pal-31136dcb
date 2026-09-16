@@ -14,6 +14,7 @@ import ExplainChartChooser from '@/components/ExplainChartChooser';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { supabase } from '@/integrations/supabase/client';
+import { lookupYahooSymbol } from '@/lib/symbolDirectory';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
@@ -282,16 +283,14 @@ export default function ChartsPage() {
   useEffect(() => {
     if (mode !== 'stocks' || !selectedSymbol) return;
     let cancelled = false;
-    supabase
-      .from('watchlist_stocks')
-      .select('yahoo_symbol')
-      .eq('symbol', selectedSymbol)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled || !data?.yahoo_symbol) return;
-        const resolvedRegion: 'IN' | 'US' = isIndianYahooSymbol(data.yahoo_symbol) ? 'IN' : 'US';
+    // Cached symbol directory — no DB round-trip on every symbol switch.
+    lookupYahooSymbol(selectedSymbol)
+      .then((yahoo) => {
+        if (cancelled || !yahoo) return;
+        const resolvedRegion: 'IN' | 'US' = isIndianYahooSymbol(yahoo) ? 'IN' : 'US';
         if (resolvedRegion !== marketRegion) setMarketRegion(resolvedRegion);
-      });
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, [marketRegion, mode, selectedSymbol, setMarketRegion]);
 

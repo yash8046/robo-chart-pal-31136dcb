@@ -3,6 +3,7 @@ import { useSipHoldings, type SipHolding } from '@/hooks/useSipData';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
+import { lookupYahooSymbol } from '@/lib/symbolDirectory';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { estimateExitCharges, type ChargeMarket } from '@/lib/tradingCharges';
@@ -23,12 +24,9 @@ export interface SipHoldingEnriched extends SipHolding {
 
 async function resolveYahooSymbol(symbol: string): Promise<string> {
   if (symbol.includes('.') || symbol.startsWith('^')) return symbol;
-  const { data } = await supabase
-    .from('watchlist_stocks')
-    .select('yahoo_symbol')
-    .eq('symbol', symbol)
-    .maybeSingle();
-  return data?.yahoo_symbol || `${symbol}.NS`;
+  // Cached symbol directory — avoids one DB query per SIP holding per refresh.
+  const resolved = await lookupYahooSymbol(symbol);
+  return resolved || `${symbol}.NS`;
 }
 
 async function fetchPrice(symbol: string, assetType: string): Promise<number> {

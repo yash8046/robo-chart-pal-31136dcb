@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { lookupYahooSymbol } from '@/lib/symbolDirectory';
 
 export interface YahooCandle {
   time: number;
@@ -193,17 +194,13 @@ async function invokeYahoo(
 async function resolveYahooSymbol(symbol: string): Promise<{ symbol: string; region: 'IN' | 'US'; symbolIsYahoo: boolean } | null> {
   if (symbol.includes('.') || symbol.startsWith('^')) return null;
 
-  const { data } = await supabase
-    .from('watchlist_stocks')
-    .select('yahoo_symbol')
-    .eq('symbol', symbol)
-    .maybeSingle();
-
-  if (!data?.yahoo_symbol) return null;
+  // Uses the cached symbol directory instead of a per-call DB round-trip.
+  const yahoo = await lookupYahooSymbol(symbol);
+  if (!yahoo) return null;
 
   return {
-    symbol: data.yahoo_symbol,
-    region: inferRegionFromSymbol(data.yahoo_symbol, undefined, true) || 'US',
+    symbol: yahoo,
+    region: inferRegionFromSymbol(yahoo, undefined, true) || 'US',
     symbolIsYahoo: true,
   };
 }

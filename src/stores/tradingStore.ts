@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { lookupYahooSymbols } from '@/lib/symbolDirectory';
 import { loadCanonicalName, resolveDisplayName, firstNameOf } from '@/lib/displayName';
 import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr, formatInCurrency, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
@@ -465,10 +466,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         .eq('user_id', userId);
       if (posData) {
         const symbols = Array.from(new Set(posData.map((p: any) => p.symbol).filter(Boolean)));
-        const { data: stockRows } = symbols.length > 0
-          ? await supabase.from('watchlist_stocks').select('symbol, yahoo_symbol').in('symbol', symbols)
-          : { data: [] as any[] };
-        const yahooBySymbol = new Map((stockRows || []).map((row: any) => [row.symbol, row.yahoo_symbol]));
+        // Cached symbol directory — position refreshes (every 30s) no longer
+        // re-query the stock master list.
+        const yahooBySymbol = await lookupYahooSymbols(symbols as string[]);
         set({
           positions: posData.map((p: any) => {
             const yahooSymbol = yahooBySymbol.get(p.symbol) as string | undefined;
