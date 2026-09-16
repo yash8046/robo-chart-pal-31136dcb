@@ -61,7 +61,7 @@ function ensureObserver() {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['data-state', 'role', 'data-vaul-drawer'],
+    attributeFilter: ['data-state', 'role', 'data-vaul-drawer', 'data-native-ad-blocker'],
   });
 }
 
