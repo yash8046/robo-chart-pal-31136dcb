@@ -250,7 +250,21 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v24';
-const STORAGE_ASSET_VERSION = '20260619-tata-official';
+/**
+ * Single logo asset version for the whole app (stocks + crypto).
+ *
+ * Bump this whenever a logo file in Storage / `public/stock-logos` is replaced.
+ * It does two jobs, so no separate cache system is needed:
+ *   1. it is appended to every Storage URL (`?v=`) → the HTTP/WebView cache
+ *      cannot serve the previous image bytes;
+ *   2. it is stamped into the persisted resolution map below → stale entries
+ *      (including sticky `__fallback__` results) are dropped on first load, so
+ *      existing users pick up an updated logo without clearing app storage.
+ */
+export const LOGO_ASSET_VERSION = '20260917-logo-refresh';
+const STORAGE_ASSET_VERSION = LOGO_ASSET_VERSION;
+/** Version marker stored alongside the symbol→URL entries under STORAGE_KEY. */
+const VERSION_FIELD = '__logoVersion';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
