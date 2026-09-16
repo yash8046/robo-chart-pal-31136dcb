@@ -41,6 +41,10 @@ const SENDER_DOMAIN = "notify.algoinsight.in"
 const ROOT_DOMAIN = "algoinsight.in"
 const FROM_DOMAIN = "algoinsight.in" // Domain shown in From address (may be root or sender subdomain)
 
+// Auth email types delivered through Resend. Supabase Auth still creates the
+// secure one-time links; Resend is transport only.
+const RESEND_DELIVERED_TYPES = new Set(['recovery', 'signup'])
+
 // Sample data for preview mode ONLY (not used in actual email sending).
 // URLs are baked in at scaffold time from the project's real data.
 // The sample email uses a fixed placeholder (RFC 6761 .test TLD) so the Go backend
@@ -251,6 +255,76 @@ async function handleWebhook(req: Request): Promise<Response> {
     recipient_email: payload.data.email,
     status: 'pending',
   })
+
+  // Password reset + email confirmation are delivered directly through Resend.
+  // Supabase Auth still generates the one-time link/token (payload.data.url);
+  // Resend only transports the message. Other auth email types keep the
+  // existing delivery path, so nothing is ever sent twice.
+  if (RESEND_DELIVERED_TYPES.has(emailType)) {
+    const resendKey = Deno.env.get('RESEND_API_KEY')
+    if (!resendKey) {
+      console.error('RESEND_API_KEY not configured', { run_id, emailType })
+      await supabase.from('email_send_log').insert({
+        message_id: messageId,
+        template_name: emailType,
+        recipient_email: payload.data.email,
+        status: 'failed',
+        error_message: 'RESEND_API_KEY not configured',
+      })
+      return new Response(JSON.stringify({ error: 'Email provider not configured' }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    const from = Deno.env.get('RESEND_FROM_ADDRESS') || `${SITE_NAME} <noreply@${FROM_DOMAIN}>`
+
+    const resendRes = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [payload.data.email],
+        subject: EMAIL_SUBJECTS[emailType] || 'Notification',
+        html,
+        text,
+      }),
+    })
+
+    const resendBody = await resendRes.text()
+
+    if (!resendRes.ok) {
+      console.error(`Resend send failed [${resendRes.status}]: ${resendBody}`, { run_id, emailType })
+      await supabase.from('email_send_log').insert({
+        message_id: messageId,
+        template_name: emailType,
+        recipient_email: payload.data.email,
+        status: 'failed',
+        error_message: `Resend ${resendRes.status}: ${resendBody}`.slice(0, 500),
+      })
+      return new Response(
+        JSON.stringify({ error: 'Failed to send email', status: resendRes.status, details: resendBody }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    await supabase.from('email_send_log').insert({
+      message_id: messageId,
+      template_name: emailType,
+      recipient_email: payload.data.email,
+      status: 'sent',
+    })
+
+    console.log('Auth email sent via Resend', { emailType, run_id })
+
+    return new Response(
+      JSON.stringify({ success: true, provider: 'resend' }),
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  }
 
   const { error: enqueueError } = await supabase.rpc('enqueue_email', {
     queue_name: 'auth_emails',
