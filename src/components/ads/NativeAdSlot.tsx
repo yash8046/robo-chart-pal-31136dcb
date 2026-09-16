@@ -61,19 +61,7 @@ export default function NativeAdSlot({
   const [loaded, setLoaded] = useState(false);
 
   // Global gates — same logic as the interstitial/rewarded path.
-  const gated = (() => {
-    // Native ad overlays exist on BOTH platforms:
-    //   Android → NativeAdPlugin.java, iOS → NativeAdPlugin.swift (same JS API).
-    if (!Capacitor.isNativePlatform()) return true;
-    const platform = Capacitor.getPlatform();
-    if (platform !== 'android' && platform !== 'ios') return true;
-    if (isAdFreeCached()) return true;
-    try {
-      if (getAdConfig().flags.adsEnabled === false) return true;
-      if (isFeatureEnabled('ads_global_kill', false)) return true;
-    } catch {}
-    return false;
-  })();
+  const gated = areAdSlotsSuppressed();
 
   // A native AdMob view lives ABOVE the WebView in the Android view hierarchy,
   // so no CSS can raise a modal over it. While any dialog / sheet /
