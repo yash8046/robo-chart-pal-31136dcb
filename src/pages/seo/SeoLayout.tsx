@@ -31,10 +31,12 @@ export function SeoLayout({
             <BrandWordmark />
           </Link>
           <nav aria-label="Primary" className="hidden md:flex items-center gap-5 text-sm text-muted-foreground">
-            <Link to="/market/us" className="hover:text-foreground">US market</Link>
             <Link to="/market/india" className="hover:text-foreground">Indian market</Link>
+            <Link to="/market/us" className="hover:text-foreground">US market</Link>
             <Link to="/market/crypto" className="hover:text-foreground">Crypto</Link>
             <Link to="/learn" className="hover:text-foreground">Learn</Link>
+            <Link to="/directory" className="hover:text-foreground">Directory</Link>
+            <Link to="/about" className="hover:text-foreground">About</Link>
           </nav>
           <a
             href={ctaHref}
@@ -85,20 +87,27 @@ export function SeoLayout({
             </ul>
           </div>
           <div>
-            <div className="font-semibold text-foreground mb-2">Learn</div>
+            <div className="font-semibold text-foreground mb-2">Learn & browse</div>
             <ul className="space-y-1 text-xs">
+              <li><Link to="/learn">Learn hub</Link></li>
+              <li><Link to="/directory">Full directory</Link></li>
+              <li><Link to="/directory/stocks-india">All Indian stocks</Link></li>
+              <li><Link to="/directory/stocks-us">All US stocks</Link></li>
+              <li><Link to="/directory/crypto">All cryptocurrencies</Link></li>
               <li><Link to="/indicator/rsi">RSI</Link></li>
-              <li><Link to="/indicator/macd">MACD</Link></li>
               <li><Link to="/strategy/golden-cross">Golden Cross</Link></li>
-              <li><Link to="/strategy/breakout">Breakout</Link></li>
             </ul>
           </div>
           <div>
             <div className="font-semibold text-foreground mb-2">Company</div>
             <ul className="space-y-1 text-xs">
-              <li><a href="/#/disclaimer">Disclaimer</a></li>
-              <li><a href="/#/privacy">Privacy</a></li>
-              <li><a href="/#/terms">Terms</a></li>
+              <li><Link to="/about">About us</Link></li>
+              <li><Link to="/contact">Contact</Link></li>
+              <li><Link to="/editorial-policy">Editorial & AI policy</Link></li>
+              <li><Link to="/disclaimer">Disclaimer</Link></li>
+              <li><Link to="/privacy">Privacy policy</Link></li>
+              <li><Link to="/terms">Terms of service</Link></li>
+              <li><a href="/sitemap.xml">Sitemap</a></li>
             </ul>
           </div>
         </div>

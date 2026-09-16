@@ -23,6 +23,15 @@ import {
   ExchangeSeoPage,
   CompareSeoPage,
 } from "@/pages/seo/HubSeoPages";
+import { DirectoryIndexPage, DirectoryListPage } from "@/pages/seo/DirectoryPages";
+import {
+  AboutPage,
+  ContactPage,
+  EditorialPolicyPage,
+  PublicDisclaimerPage,
+  PublicPrivacyPage,
+  PublicTermsPage,
+} from "@/pages/seo/PolicyPages";
 
 export interface RenderResult {
   html: string;
@@ -52,6 +61,15 @@ export function render(url: string): RenderResult {
               <Route path="/exchange/:slug" element={<ExchangeSeoPage />} />
               <Route path="/market/:region" element={<MarketSeoPage />} />
               <Route path="/compare/:pair" element={<CompareSeoPage />} />
+              <Route path="/directory" element={<DirectoryIndexPage />} />
+              <Route path="/directory/:slug" element={<DirectoryListPage />} />
+              <Route path="/directory/:slug/page/:page" element={<DirectoryListPage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/editorial-policy" element={<EditorialPolicyPage />} />
+              <Route path="/privacy" element={<PublicPrivacyPage />} />
+              <Route path="/terms" element={<PublicTermsPage />} />
+              <Route path="/disclaimer" element={<PublicDisclaimerPage />} />
               <Route path="/learn" element={<SeoHomePage variant="learn" />} />
               <Route path="/" element={<SeoHomePage variant="home" />} />
               <Route path="*" element={<Navigate to="/" replace />} />

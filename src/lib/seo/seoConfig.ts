@@ -52,12 +52,34 @@ export const SEO_PATH_PREFIXES = [
   "/market",
   "/compare",
   "/learn",
+  "/directory",
+  "/about",
+  "/contact",
+  "/editorial-policy",
+  "/privacy",
+  "/terms",
+  "/disclaimer",
 ] as const;
 
 export function isSeoPath(pathname: string): boolean {
   return SEO_PATH_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
   );
+}
+
+/**
+ * The site root is a public content homepage on the web build. The
+ * authenticated app keeps living behind the hash router ("/#/…"), so the SEO
+ * shell only owns "/" when there is no app hash present.
+ */
+export function isSeoRoot(pathname: string, hash: string): boolean {
+  const h = (hash || "").replace(/^#/, "");
+  return pathname === "/" && (h === "" || h === "/");
+}
+
+/** True when the web build should mount the public content shell. */
+export function shouldMountSeoShell(pathname: string, hash: string): boolean {
+  return isSeoPath(pathname) || isSeoRoot(pathname, hash);
 }
 
 /** Absolute canonical URL for the given pathname. */

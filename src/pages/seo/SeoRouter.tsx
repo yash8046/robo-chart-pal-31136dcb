@@ -1,9 +1,11 @@
-// SEO surface router (BrowserRouter). Mounted by App.tsx when running on
-// the WEB build and the incoming path matches an SEO prefix. The native
-// Capacitor build never mounts this — HashRouter continues to own the app.
+// SEO surface router (BrowserRouter). Mounted by main.tsx when running on
+// the WEB build and the incoming path is the site root or matches an SEO
+// prefix. The native Capacitor build never mounts this — HashRouter
+// continues to own the app.
 
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Suspense, lazy } from "react";
+import CookieNotice from "@/components/CookieNotice";
 
 const StockSeoPage = lazy(() => import("./StockSeoPage"));
 const StockSubAnalysisPage = lazy(() => import("./StockSubAnalysisPage"));
@@ -36,6 +38,26 @@ const ExchangeSeoPage = lazy(() =>
 const CompareSeoPage = lazy(() =>
   import("./HubSeoPages").then((m) => ({ default: m.CompareSeoPage })),
 );
+const DirectoryIndexPage = lazy(() =>
+  import("./DirectoryPages").then((m) => ({ default: m.DirectoryIndexPage })),
+);
+const DirectoryListPage = lazy(() =>
+  import("./DirectoryPages").then((m) => ({ default: m.DirectoryListPage })),
+);
+const AboutPage = lazy(() => import("./PolicyPages").then((m) => ({ default: m.AboutPage })));
+const ContactPage = lazy(() => import("./PolicyPages").then((m) => ({ default: m.ContactPage })));
+const EditorialPolicyPage = lazy(() =>
+  import("./PolicyPages").then((m) => ({ default: m.EditorialPolicyPage })),
+);
+const PublicPrivacyPage = lazy(() =>
+  import("./PolicyPages").then((m) => ({ default: m.PublicPrivacyPage })),
+);
+const PublicTermsPage = lazy(() =>
+  import("./PolicyPages").then((m) => ({ default: m.PublicTermsPage })),
+);
+const PublicDisclaimerPage = lazy(() =>
+  import("./PolicyPages").then((m) => ({ default: m.PublicDisclaimerPage })),
+);
 
 function LoadingFallback() {
   return (
@@ -61,12 +83,22 @@ export default function SeoRouter() {
           <Route path="/exchange/:slug" element={<ExchangeSeoPage />} />
           <Route path="/market/:region" element={<MarketSeoPage />} />
           <Route path="/compare/:pair" element={<CompareSeoPage />} />
+          <Route path="/directory" element={<DirectoryIndexPage />} />
+          <Route path="/directory/:slug" element={<DirectoryListPage />} />
+          <Route path="/directory/:slug/page/:page" element={<DirectoryListPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/editorial-policy" element={<EditorialPolicyPage />} />
+          <Route path="/privacy" element={<PublicPrivacyPage />} />
+          <Route path="/terms" element={<PublicTermsPage />} />
+          <Route path="/disclaimer" element={<PublicDisclaimerPage />} />
           <Route path="/learn" element={<SeoHomePage variant="learn" />} />
           <Route path="/" element={<SeoHomePage variant="home" />} />
           {/* Any SEO-shell path we don't have a template for yet → home */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      <CookieNotice />
     </BrowserRouter>
   );
 }
