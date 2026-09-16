@@ -6,7 +6,8 @@
 import { Navigate, Link, useParams } from "react-router-dom";
 import { SeoLayout } from "./SeoLayout";
 import { SeoHead } from "./SeoHead";
-import { InternalLinkGrid } from "./seoPrimitives";
+import { InternalLinkGrid, SeoSection } from "./seoPrimitives";
+import { directoryNotes } from "@/lib/seo/directoryNotes";
 import { canonicalUrl } from "@/lib/seo/seoConfig";
 import { breadcrumbSchema, organizationSchema } from "@/lib/seo/schema";
 import type { InternalLink } from "@/lib/seo/relatedLinks";
@@ -198,6 +199,38 @@ export function DirectoryIndexPage() {
           { href: "/learn", label: "Learn hub", sub: "Indicators & strategies" },
         ]}
       />
+
+      <SeoSection heading="What is on an asset page">
+        <p>
+          Each stock, cryptocurrency, ETF and index page follows the same order so you always know where to look: the live
+          quote and day change first, then the day and 52-week ranges, then the statistics the data provider supplies for
+          that asset — market capitalisation, and for equities the price-to-earnings ratio and dividend yield where
+          available. After the numbers come the parts that need explaining: where and when the asset trades, how it settles,
+          what has historically moved it, and how to read its chart. An observational AI Insight closes the page.
+        </p>
+      </SeoSection>
+
+      <SeoSection heading="How this content is produced">
+        <p>
+          Prices and statistics come from market-data providers — Yahoo Finance for equities, ETFs and indices, Binance for
+          cryptocurrencies — and refresh when the page loads and while it stays open. The written context around them is
+          assembled from that live data together with reference material about the exchange, sector and asset type. AI
+          Insights are labelled as such and are observational: they describe directional pressure as a bias, never as a
+          buy, sell or price target. Our{" "}
+          <a href="/editorial-policy" className="underline">editorial and AI content policy</a> sets out exactly what is
+          generated, what is written and what we will not publish.
+        </p>
+      </SeoSection>
+
+      <SeoSection heading="What this site does not do">
+        <p>
+          AlgoInsight does not execute trades, hold client money or custody any asset. It is not a broker, an exchange or a
+          registered investment adviser, and nothing published here is personal financial advice. Trading in the app uses
+          virtual capital only. If you are deciding what to do with real money, speak to a licensed professional in your
+          jurisdiction — and read the <a href="/disclaimer" className="underline">disclaimer</a> and{" "}
+          <a href="/terms" className="underline">terms of use</a> first.
+        </p>
+      </SeoSection>
     </SeoLayout>
   );
 }
@@ -241,6 +274,27 @@ export function DirectoryListPage() {
       </p>
 
       <InternalLinkGrid heading="All pages" items={items} />
+
+      {pageNum === 1 &&
+        directoryNotes(dir.slug).map((n) => (
+          <SeoSection key={n.heading} heading={n.heading}>
+            <p>{n.body}</p>
+          </SeoSection>
+        ))}
+
+      {pageNum === 1 && (
+        <InternalLinkGrid
+          heading="Related pages"
+          items={[
+            { href: "/directory", label: "Full directory", sub: "All sections" },
+            { href: "/market/india", label: "Indian market", sub: "NSE & BSE" },
+            { href: "/market/us", label: "US market", sub: "NASDAQ & NYSE" },
+            { href: "/market/crypto", label: "Crypto market", sub: "24/7" },
+            { href: "/editorial-policy", label: "Editorial & AI policy", sub: "How this content is made" },
+            { href: "/disclaimer", label: "Disclaimer", sub: "Non-advisory" },
+          ]}
+        />
+      )}
 
       {totalPages > 1 && (
         <nav aria-label="Pagination" className="mt-8 flex flex-wrap gap-2 text-sm">
