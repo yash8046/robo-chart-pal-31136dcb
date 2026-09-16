@@ -87,8 +87,12 @@ async function readDbCache(key: string): Promise<string | null> {
       .select("payload, expires_at")
       .eq("cache_key", key)
       .maybeSingle();
-    if (!data) return null;
-    if (new Date(data.expires_at).getTime() <= Date.now()) return null;
+    if (!data || new Date(data.expires_at).getTime() <= Date.now()) {
+      dbMissUntil.set(key, Date.now() + MISS_WINDOW_MS);
+      pruneMaps();
+      return null;
+    }
+    dbMissUntil.delete(key);
     return typeof data.payload === "string" ? data.payload : JSON.stringify(data.payload);
   } catch {
     return null;
@@ -114,6 +118,10 @@ async function readStaleDbCache(key: string): Promise<string | null> {
 
 async function writeDbCache(key: string, payload: string, ttlMs: number): Promise<void> {
   if (!db) return;
+  // Skip the UPSERT if this isolate already wrote this key and less than half
+  // its TTL has elapsed — the stored row is still serving other isolates.
+  const wroteUntil = dbWroteUntil.get(key);
+  if (wroteUntil && wroteUntil > Date.now()) return;
   try {
     const expiresAt = new Date(Date.now() + ttlMs).toISOString();
     // payload column is JSONB — we must parse first so PostgREST stores it as JSON, not a string.
