@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { MISSION_POOL, pickDailyMissions, type MissionTemplate } from '@/lib/gamificationEngine';
 import { recoverBadSession } from '@/lib/sessionRecovery';
+import { toast } from 'sonner';
 
 function getLocalDateString() {
   const now = new Date();
