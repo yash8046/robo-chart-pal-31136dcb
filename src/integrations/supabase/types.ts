@@ -4549,6 +4549,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_daily_mission_bonus: { Args: never; Returns: Json }
       claim_orphan_play_purchase: {
         Args: { _purchase_token: string; _user_id: string }
         Returns: undefined
