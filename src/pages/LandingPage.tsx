@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
 import {
-  ArrowRight, Sun, Moon, Monitor, Plus,
+  ArrowRight, Sun, Moon, Monitor, Plus, Menu, X,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Reveal } from '@/components/landing/Reveal';
@@ -177,6 +177,7 @@ export default function LandingPage() {
   const { enterGuestMode, user } = useAuth();
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // The app shell keeps `#root` at 100dvh and an ancestor carries
@@ -256,28 +257,50 @@ export default function LandingPage() {
 
       {/* Header */}
       <header
-        className={`sticky top-0 z-40 transition-colors duration-300 ${
-          scrolled ? 'border-b border-border/50 bg-background/90 backdrop-blur-xl' : 'border-b border-transparent'
-        }`}
+        className="sticky top-0 z-40 px-2 pt-2 sm:px-4 sm:pt-3"
       >
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <a href="#top" className="flex items-center gap-2">
-            <BrandLogo className="h-7 w-7 rounded-lg" priority />
-            <BrandWordmark className="text-[15px]" />
-          </a>
-          <div className="flex items-center gap-1 sm:gap-2">
-            <nav className="mr-1 hidden items-center gap-1 text-[13px] text-muted-foreground md:flex">
-              <a href="#features" className="rounded px-2.5 py-1.5 transition-colors hover:text-foreground">Features</a>
-              <a href="#faq" className="rounded px-2.5 py-1.5 transition-colors hover:text-foreground">FAQ</a>
+        <div
+          className={`glass-nav mx-auto max-w-6xl overflow-hidden rounded-[20px] transition-shadow duration-300 sm:rounded-full ${
+            scrolled ? 'shadow-lg' : ''
+          }`}
+        >
+          <div className="flex min-h-14 items-center gap-2 px-2.5 sm:px-4">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={mobileMenuOpen}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.06] md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+
+            <a href="#top" className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+              <BrandLogo className="h-8 w-8 shrink-0 rounded-lg" priority />
+              <BrandWordmark className="truncate text-[15px]" />
+            </a>
+
+            <nav className="ml-auto mr-1 hidden items-center gap-1 text-[13px] text-muted-foreground md:flex">
+              <a href="#features" className="rounded-full px-3 py-2 transition-colors hover:bg-foreground/[0.06] hover:text-foreground">Features</a>
+              <a href="#faq" className="rounded-full px-3 py-2 transition-colors hover:bg-foreground/[0.06] hover:text-foreground">FAQ</a>
             </nav>
             <ThemeSwitcher />
             <Link
               to="/login"
-              className="rounded-full bg-foreground px-4 py-1.5 text-[13px] font-medium text-background transition-opacity hover:opacity-85 active:opacity-70"
+              className="glass-cta inline-flex min-h-10 shrink-0 items-center rounded-full px-4 py-2 text-[13px] font-semibold text-primary-foreground"
             >
               Sign in
             </Link>
           </div>
+
+          {mobileMenuOpen && (
+            <nav className="grid grid-cols-2 gap-1 border-t border-border/50 p-2 md:hidden" aria-label="Mobile navigation">
+              <a href="#features" onClick={() => setMobileMenuOpen(false)} className="rounded-full px-4 py-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.06]">Features</a>
+              <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="rounded-full px-4 py-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.06]">FAQ</a>
+              <a href="/directory" className="rounded-full px-4 py-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.06]">Research pages</a>
+              <a href="/learn" className="rounded-full px-4 py-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.06]">Learn</a>
+            </nav>
+          )}
         </div>
       </header>
 
@@ -317,8 +340,9 @@ export default function LandingPage() {
               className="lp-hero-line mt-6 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:text-lg"
               style={{ ['--lp-delay' as string]: '320ms' }}
             >
-              Live charts, 500+ indicators and observational AI insights across Indian, US and crypto
-              markets — with virtual capital instead of yours.
+              <BrandWordmark /> publishes a dedicated research page for every stock, cryptocurrency, ETF and index it
+              covers — with live pricing, ranges, market statistics and observational AI Insight. Practise with virtual
+              capital instead of yours.
             </p>
 
             <div
