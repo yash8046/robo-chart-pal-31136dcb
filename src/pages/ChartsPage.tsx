@@ -282,16 +282,14 @@ export default function ChartsPage() {
   useEffect(() => {
     if (mode !== 'stocks' || !selectedSymbol) return;
     let cancelled = false;
-    supabase
-      .from('watchlist_stocks')
-      .select('yahoo_symbol')
-      .eq('symbol', selectedSymbol)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled || !data?.yahoo_symbol) return;
-        const resolvedRegion: 'IN' | 'US' = isIndianYahooSymbol(data.yahoo_symbol) ? 'IN' : 'US';
+    // Cached symbol directory — no DB round-trip on every symbol switch.
+    lookupYahooSymbol(selectedSymbol)
+      .then((yahoo) => {
+        if (cancelled || !yahoo) return;
+        const resolvedRegion: 'IN' | 'US' = isIndianYahooSymbol(yahoo) ? 'IN' : 'US';
         if (resolvedRegion !== marketRegion) setMarketRegion(resolvedRegion);
-      });
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, [marketRegion, mode, selectedSymbol, setMarketRegion]);
 
