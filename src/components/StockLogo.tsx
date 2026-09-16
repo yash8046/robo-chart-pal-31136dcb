@@ -275,12 +275,21 @@ const LOCAL_MANUAL_LOGOS: Record<string, string> = {
   MU: '/stock-logos/MU.svg',
 };
 
-// In-memory + persisted resolution map: symbol → final working URL (or "fallback")
+// In-memory + persisted resolution map: symbol → final working URL (or "fallback").
+// The map carries the asset version it was built with; when the version changes
+// the whole map is discarded so no previously resolved (or failed) logo sticks.
 const resolved: Record<string, string> = (() => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch { return {}; }
+    const parsed = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== 'object') return { [VERSION_FIELD]: STORAGE_ASSET_VERSION };
+    if (parsed[VERSION_FIELD] !== STORAGE_ASSET_VERSION) {
+      const fresh = { [VERSION_FIELD]: STORAGE_ASSET_VERSION };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); } catch {}
+      return fresh;
+    }
+    return parsed;
+  } catch { return { [VERSION_FIELD]: STORAGE_ASSET_VERSION }; }
 })();
 
 // Force-reset cached resolutions for any symbol with a local manual logo so the
