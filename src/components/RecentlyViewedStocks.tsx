@@ -15,9 +15,11 @@ const isIndianYahoo = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.
 let symbolRegionCache: Record<string, 'IN' | 'US'> | null = null;
 async function loadSymbolRegions(): Promise<Record<string, 'IN' | 'US'>> {
   if (symbolRegionCache) return symbolRegionCache;
-  const { data } = await supabase.from('watchlist_stocks').select('symbol, yahoo_symbol').limit(2000);
+  // Reuses the shared cached symbol directory (localStorage, 24h) instead of
+  // re-reading the full stock master list.
+  const dir = await getSymbolDirectory();
   const map: Record<string, 'IN' | 'US'> = {};
-  (data || []).forEach((row: any) => { map[String(row.symbol).toUpperCase()] = isIndianYahoo(row.yahoo_symbol) ? 'IN' : 'US'; });
+  Object.entries(dir).forEach(([symbol, yahoo]) => { map[symbol] = isIndianYahoo(yahoo) ? 'IN' : 'US'; });
   symbolRegionCache = map;
   return map;
 }
