@@ -19,7 +19,7 @@ interface SeoLayoutProps {
 export function SeoLayout({
   children,
   breadcrumbs = [],
-  ctaHref = "/#/",
+  ctaHref = "/?app=1#/",
   ctaLabel = "Open AlgoInsight app",
 }: SeoLayoutProps) {
   return (
