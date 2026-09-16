@@ -237,6 +237,9 @@ export default function SettingsPage() {
             </div>
           </section>
 
+          {/* ─── Account & Data (deletion) ─── */}
+          <DeleteAccountSection />
+
         </main>
 
         {/* Confirm switch modal */}
