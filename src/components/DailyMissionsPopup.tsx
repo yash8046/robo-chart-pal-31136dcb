@@ -125,6 +125,21 @@ export default function DailyMissionsPopup({ open, onOpenChange, missions }: Pro
             </div>
           )}
 
+          {missions.length >= 3 && (
+            <div
+              className="mt-3 flex items-center justify-center gap-2 rounded-2xl px-3 py-2.5"
+              style={{
+                background: allDone ? 'hsl(172 66% 50% / 0.08)' : 'hsl(var(--card) / 0.6)',
+                border: `1px solid hsl(${allDone ? '172 66% 50% / 0.2' : 'var(--border) / 0.45'})`,
+              }}
+            >
+              {allDone ? <Check className="w-3.5 h-3.5 text-primary" strokeWidth={3} /> : <Sparkles className="w-3.5 h-3.5 text-primary" />}
+              <p className="text-[11px] font-semibold text-foreground">
+                {allDone ? 'Bonus earned: +2 AI credits' : 'Finish all 3 missions for +2 AI credits'}
+              </p>
+            </div>
+          )}
+
           <p className="mt-4 text-[10px] text-muted-foreground/50 text-center leading-relaxed px-4">
             Complete missions to earn XP, level up, and unlock achievements.
           </p>
