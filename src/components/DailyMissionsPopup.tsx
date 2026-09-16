@@ -25,6 +25,7 @@ export default function DailyMissionsPopup({ open, onOpenChange, missions }: Pro
   const completed = missions.filter(m => m.completed).length;
   const totalXp = missions.reduce((s, m) => s + (m.completed ? m.xpReward : 0), 0);
   const possibleXp = missions.reduce((s, m) => s + m.xpReward, 0);
+  const allDone = missions.length >= 3 && completed === missions.length;
 
   // Hide the bottom nav while the missions drawer is open (matches sheet-open contract).
   useEffect(() => {
