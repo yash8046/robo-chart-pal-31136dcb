@@ -23,12 +23,9 @@ export interface SipHoldingEnriched extends SipHolding {
 
 async function resolveYahooSymbol(symbol: string): Promise<string> {
   if (symbol.includes('.') || symbol.startsWith('^')) return symbol;
-  const { data } = await supabase
-    .from('watchlist_stocks')
-    .select('yahoo_symbol')
-    .eq('symbol', symbol)
-    .maybeSingle();
-  return data?.yahoo_symbol || `${symbol}.NS`;
+  // Cached symbol directory — avoids one DB query per SIP holding per refresh.
+  const resolved = await lookupYahooSymbol(symbol);
+  return resolved || `${symbol}.NS`;
 }
 
 async function fetchPrice(symbol: string, assetType: string): Promise<number> {

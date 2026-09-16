@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { lookupYahooSymbol } from '@/lib/symbolDirectory';
 
 export interface YahooCandle {
   time: number;
