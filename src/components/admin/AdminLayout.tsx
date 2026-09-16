@@ -29,6 +29,7 @@ const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?
   { to: '/admin/notifications', label: 'Broadcasts', icon: Bell, require: ['admin', 'moderator'] },
   { to: '/admin/notification-schedules', label: 'Notification Schedules', icon: Clock, require: 'super_admin' },
   { to: '/admin/security', label: 'Security & Audit', icon: Shield, require: ['admin', 'moderator'] },
+  { to: '/admin/deletions', label: 'Account Deletions', icon: Trash2, require: ['admin', 'moderator', 'support'] },
   { to: '/admin/health', label: 'System Health', icon: Activity, require: ['admin', 'analyst'] },
   { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound, require: 'super_admin' },
   { to: '/admin/updates', label: 'App Updates', icon: ArrowUpCircle, require: 'admin' },
