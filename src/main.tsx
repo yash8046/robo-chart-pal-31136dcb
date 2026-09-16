@@ -284,8 +284,9 @@ async function boot() {
   try {
     const { shouldMountSeoShell } = await import("./lib/seo/seoConfig");
     const isWeb = !Capacitor.isNativePlatform();
+    const forceApp = new URLSearchParams(window.location.search).get('app') === '1';
     const isSeo =
-      isWeb && shouldMountSeoShell(window.location.pathname, window.location.hash);
+      isWeb && !forceApp && shouldMountSeoShell(window.location.pathname, window.location.hash);
 
     // Remote asset catalog (crypto pairs / commodities) — background refresh so
     // newly added assets appear without an app update.

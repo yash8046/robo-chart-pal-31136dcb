@@ -213,7 +213,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
                     Start with the basics
                   </Link>
                   <a
-                    href="/app#/"
+                    href="/?app=1#/"
                     className="glass-pill inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-center text-[14px] font-medium text-foreground sm:w-auto"
                   >
                     Open the app
