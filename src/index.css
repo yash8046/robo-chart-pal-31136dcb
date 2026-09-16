@@ -430,13 +430,13 @@
       linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary) / 0.82));
     border: 1px solid hsl(var(--primary) / 0.5);
     box-shadow:
-      0 8px 24px hsl(var(--primary) / 0.28),
+      0 5px 16px hsl(var(--primary) / 0.16),
       inset 0 1px 0 hsl(var(--background) / 0.45);
     transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease, filter 180ms ease;
   }
   .glass-cta:hover {
     filter: brightness(1.06);
-    box-shadow: 0 12px 30px hsl(var(--primary) / 0.34), inset 0 1px 0 hsl(var(--background) / 0.5);
+    box-shadow: 0 7px 20px hsl(var(--primary) / 0.2), inset 0 1px 0 hsl(var(--background) / 0.5);
   }
   .glass-cta:active { transform: scale(0.975); }
 
@@ -452,6 +452,23 @@
   .glass-pill:hover { background: hsl(var(--card-bg) / 0.75); }
   .glass-pill:active { transform: scale(0.975); }
   .dark .glass-pill { border-color: hsl(var(--background) / 0.16); }
+
+  @media (max-width: 639px) {
+    .glass-nav {
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      box-shadow: 0 6px 22px hsl(var(--foreground) / 0.07), inset 0 1px 0 hsl(var(--background) / 0.55);
+    }
+    .glass-cta,
+    .glass-pill {
+      transition: background-color 160ms ease, filter 160ms ease;
+    }
+    .glass-cta:active,
+    .glass-pill:active {
+      transform: none;
+      filter: brightness(0.96);
+    }
+  }
 
   /* Hide the scrollbar on the mobile nav pill row while keeping it swipeable. */
   .glass-scroll {
