@@ -21,6 +21,26 @@ const { prod: PRODUCTION_NATIVE_AD_UNIT_ID, test: TEST_NATIVE_AD_UNIT_ID } = get
 
 const AD_HEIGHT_DP = 280;
 
+/**
+ * Single source of truth for "an ad slot may not exist at all".
+ *
+ * Exported so wrappers (BannerAdSlot) can avoid rendering ANY spacing /
+ * padding for users who never see ads (web, ad-free subscribers, kill switch).
+ */
+export function areAdSlotsSuppressed(): boolean {
+  // Native ad overlays exist on BOTH platforms:
+  //   Android → NativeAdPlugin.java, iOS → NativeAdPlugin.swift (same JS API).
+  try {
+    if (!Capacitor.isNativePlatform()) return true;
+    const platform = Capacitor.getPlatform();
+    if (platform !== 'android' && platform !== 'ios') return true;
+    if (isAdFreeCached()) return true;
+    if (getAdConfig().flags.adsEnabled === false) return true;
+    if (isFeatureEnabled('ads_global_kill', false)) return true;
+  } catch {}
+  return false;
+}
+
 
 /**
  * Reserves vertical space and asks the native side to overlay a Google
