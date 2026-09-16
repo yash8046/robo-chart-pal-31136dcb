@@ -131,6 +131,9 @@ async function writeDbCache(key: string, payload: string, ttlMs: number): Promis
       { cache_key: key, payload: parsed, expires_at: expiresAt },
       { onConflict: "cache_key" },
     );
+    dbWroteUntil.set(key, Date.now() + Math.max(5_000, Math.floor(ttlMs / 2)));
+    dbMissUntil.delete(key);
+    pruneMaps();
   } catch {
     // Cache writes are best-effort.
   }
