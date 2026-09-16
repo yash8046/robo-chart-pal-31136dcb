@@ -26,12 +26,23 @@ interface Props {
 const BUCKET = 'stock-logos';
 const STORAGE_KEY = 'crypto-logo-resolved-v1';
 const STORAGE_STAGE_COUNT = 4;
+/** Version marker stored alongside the asset→URL entries under STORAGE_KEY. */
+const VERSION_FIELD = '__logoVersion';
 
+// Same invalidation contract as StockLogo: the persisted map remembers which
+// logo asset version produced it, and is dropped when that version changes.
 const resolved: Record<string, string> = (() => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch { return {}; }
+    const parsed = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== 'object') return { [VERSION_FIELD]: LOGO_ASSET_VERSION };
+    if (parsed[VERSION_FIELD] !== LOGO_ASSET_VERSION) {
+      const fresh = { [VERSION_FIELD]: LOGO_ASSET_VERSION };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); } catch {}
+      return fresh;
+    }
+    return parsed;
+  } catch { return { [VERSION_FIELD]: LOGO_ASSET_VERSION }; }
 })();
 
 const serverSeedRequested = new Set<string>();
