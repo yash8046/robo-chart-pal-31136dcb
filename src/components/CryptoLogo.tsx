@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { LOGO_ASSET_VERSION } from '@/components/StockLogo';
 
 // Module-level in-memory cache — keeps decoded bitmaps alive across navigations.
 const cryptoImageMemoryCache = new Map<string, HTMLImageElement>();
@@ -61,7 +62,7 @@ function cleanAsset(asset: string) {
 
 function storageUrlsFor(asset: string) {
   return ['png', 'svg', 'jpg', 'webp'].map(
-    ext => supabase.storage.from(BUCKET).getPublicUrl(`crypto/${asset}.${ext}`).data.publicUrl
+    ext => `${supabase.storage.from(BUCKET).getPublicUrl(`crypto/${asset}.${ext}`).data.publicUrl}?v=${encodeURIComponent(`${LOGO_ASSET_VERSION}-${asset}`)}`
   );
 }
 
