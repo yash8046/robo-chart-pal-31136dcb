@@ -35,6 +35,12 @@ if (window.location.pathname.startsWith('/admin') && !window.location.hash) {
   window.history.replaceState(null, '', `/#${window.location.pathname}${window.location.search}`);
 }
 
+// Public-site CTA uses a real path so the browser performs a fresh document
+// load before entering the hash-routed app. Normalize it before router choice.
+if (window.location.pathname === '/app') {
+  window.history.replaceState(null, '', '/#/');
+}
+
 // OAuth can return to /index.html#access_token=... in preview/custom-domain flows.
 // Normalize before React Router mounts so HashRouter never treats the token hash
 // as a route and leaves the user stuck on the static crawler fallback.
