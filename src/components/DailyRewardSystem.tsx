@@ -338,7 +338,7 @@ export function DailyRewardPopup() {
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9000] overflow-hidden safe-area-top safe-area-bottom" style={{ pointerEvents: 'auto' }}>
+    <div data-native-ad-blocker className="fixed inset-0 z-[9000] overflow-hidden safe-area-top safe-area-bottom" style={{ pointerEvents: 'auto' }}>
       <div
         className="absolute inset-0 bg-background/95 backdrop-blur-xl"
         style={{ zIndex: 1 }}
