@@ -60,8 +60,27 @@ function cachePrune() {
   }
 }
 
+// COST OPTIMIZATION (safe tier): two small per-isolate maps that remove the
+// two remaining sources of redundant stock_quotes_cache traffic.
+//   missUntil  — a key we just looked up and found absent/expired in L2. Asking
+//                again within the miss window is pure waste; the Yahoo fetch is
+//                already in flight or has just repopulated L1.
+//   wroteUntil — we already UPSERTed this key; re-writing the same row before
+//                its TTL is half spent changes nothing but costs a write.
+const dbMissUntil = new Map<string, number>();
+const dbWroteUntil = new Map<string, number>();
+const MISS_WINDOW_MS = 30_000;
+
+function pruneMaps() {
+  const now = Date.now();
+  if (dbMissUntil.size > 500) for (const [k, v] of dbMissUntil) if (v <= now) dbMissUntil.delete(k);
+  if (dbWroteUntil.size > 500) for (const [k, v] of dbWroteUntil) if (v <= now) dbWroteUntil.delete(k);
+}
+
 async function readDbCache(key: string): Promise<string | null> {
   if (!db) return null;
+  const missUntil = dbMissUntil.get(key);
+  if (missUntil && missUntil > Date.now()) return null;
   try {
     const { data } = await db
       .from("stock_quotes_cache")
