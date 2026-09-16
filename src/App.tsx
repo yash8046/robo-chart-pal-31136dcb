@@ -503,6 +503,7 @@ const App = () => {
                 <Route path="experiments" element={<AdminGuard require={["admin", "analyst"]}><AdminExperimentsPage /></AdminGuard>} />
                 <Route path="notifications" element={<AdminGuard require={["admin", "moderator"]}><AdminBroadcastsPage /></AdminGuard>} />
                 <Route path="security" element={<AdminGuard require={["admin", "moderator"]}><AdminSecurityPage /></AdminGuard>} />
+                <Route path="deletions" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminDeletionsPage /></AdminGuard>} />
                 <Route path="health" element={<AdminGuard require={["admin", "analyst"]}><AdminHealthPage /></AdminGuard>} />
                 <Route path="ads" element={<AdminGuard require="admin"><AdminAdsPage /></AdminGuard>} />
                 <Route path="promos" element={<AdminGuard require="admin"><AdminPromosPage /></AdminGuard>} />
