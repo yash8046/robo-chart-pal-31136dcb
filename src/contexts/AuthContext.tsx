@@ -255,6 +255,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           })();
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
           assignRandomAvatarIfMissing(session?.user ?? null);
+          // Signing back in during the 30-day window revokes a pending
+          // account-deletion request (App Store / Play Store requirement).
+          (async () => {
+            try {
+              const { data } = await (supabase as any).rpc('cancel_my_account_deletion');
+              if (data === true) {
+                const { toast } = await import('sonner');
+                toast.success('Welcome back — your scheduled account deletion has been cancelled.');
+              }
+            } catch { /* non-fatal */ }
+          })();
         }, 0);
         return;
       }
