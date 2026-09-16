@@ -39,7 +39,7 @@ export function useAchievementMigration({
   streak,
 }: AchievementMigrationArgs) {
   const { user } = useAuth();
-  const { trades, positions, watchlist } = useTradingStore();
+  const { trades, positions, watchlist, watchlistLoaded } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const profitWatermark = useAchievementProfit();
   const { data: sipTransactions = [] } = useSipTransactions();
@@ -145,6 +145,10 @@ export function useAchievementMigration({
 
   useEffect(() => {
     if (!user || loading || syncingRef.current) return;
+    // Never back-fill before THIS account's own data has hydrated from the
+    // server, or a freshly signed-in account can inherit whatever is still in
+    // memory and unlock achievements it never earned.
+    if (!watchlistLoaded || !profitWatermark.loaded) return;
 
     const pendingIds = ACHIEVEMENTS
       .filter(achievement => !unlockedAchievements.includes(achievement.id))
@@ -168,7 +172,7 @@ export function useAchievementMigration({
         syncingRef.current = false;
       }
     })();
-  }, [user, loading, stats, unlockedAchievements, unlockAchievement]);
+  }, [user, loading, stats, unlockedAchievements, unlockAchievement, watchlistLoaded, profitWatermark.loaded]);
 }
 
 function computeMaxWinStreak(trades: { pnl?: number | null }[]) {

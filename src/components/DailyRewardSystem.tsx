@@ -203,6 +203,14 @@ export function DailyRewardPopup() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [spark, setSpark] = useState(false);
 
+  // Switching accounts must never carry the previous account's claimed state.
+  useEffect(() => {
+    setClaimedDay(null);
+    setSpark(false);
+    setClaiming(false);
+    setOpen(false);
+  }, [user?.id]);
+
   // The guided tour paints its own spotlight overlay; opening the reward
   // popup on top of it left both visible at once. Hold the popup back until
   // the tour finishes, then the effects below re-run and open it.

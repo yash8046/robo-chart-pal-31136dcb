@@ -87,8 +87,10 @@ export default function NativeAdSlot({
   const gated = areAdSlotsSuppressed();
 
   // Tell the wrapper whether this slot takes up any room at all, so paddings /
-  // margins around it collapse for ad-free users and on no-fill.
-  const empty = gated || failed;
+  // margins around it collapse for ad-free users, before the ad exists, and on
+  // no-fill. Nothing is reserved until a real ad reports itself loaded — that
+  // removes the pulsing placeholder and the load-time height jump.
+  const empty = gated || failed || !loaded;
   useEffect(() => {
     onEmpty?.(empty);
   }, [empty, onEmpty]);
@@ -375,11 +377,10 @@ export default function NativeAdSlot({
 
   if (gated) return null;
 
-  // The container reserves its full height from first paint and never resizes
-  // when the ad arrives — the native overlay is drawn on top of exactly this
-  // box, so nothing in the page moves on load. On no-fill/failure it collapses
-  // to zero height instead of leaving a blank block.
-  const reservedHeight = failed ? 0 : slotHeight;
+  // Zero height until an ad actually exists (no skeleton, no pulse, no blank
+  // block). Once loaded the box takes exactly the height the ad reported and
+  // never resizes again, so the native overlay stays glued to it.
+  const reservedHeight = loaded && !failed ? slotHeight : 0;
 
   return (
     <div
@@ -400,14 +401,7 @@ export default function NativeAdSlot({
         ...style,
       }}
       aria-hidden
-    >
-      {!loaded && !failed && (
-        <div
-          className="w-full h-full rounded-2xl bg-muted/10 animate-pulse"
-          style={{ minHeight: slotHeight }}
-        />
-      )}
-    </div>
+    />
   );
 
 }

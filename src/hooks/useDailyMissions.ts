@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { MISSION_POOL, pickDailyMissions, type MissionTemplate } from '@/lib/gamificationEngine';
 import { recoverBadSession } from '@/lib/sessionRecovery';
+import { toast } from 'sonner';
 
 function getLocalDateString() {
   const now = new Date();
@@ -35,6 +36,40 @@ export function useDailyMissions() {
   const [missions, setMissions] = useState<DailyMission[]>([]);
   const [loading, setLoading] = useState(true);
   const fetchingRef = useRef(false);
+  const bonusRef = useRef<string | null>(null);
+  const [bonusAwarded, setBonusAwarded] = useState(false);
+
+  // Reset per-account so a new sign-in never inherits the previous state.
+  useEffect(() => {
+    bonusRef.current = null;
+    setBonusAwarded(false);
+  }, [user?.id]);
+
+  // All three missions done → 2 AI credits, once per day. The grant itself is
+  // idempotent server-side, so a retry or reload can never double-award.
+  useEffect(() => {
+    if (!user) return;
+    if (missions.length < 3 || !missions.every((m) => m.completed)) return;
+    const key = `${user.id}:${getLocalDateString()}`;
+    if (bonusRef.current === key) return;
+    bonusRef.current = key;
+    const seenKey = `algoinsight_mission_bonus:${key}`;
+    (async () => {
+      const { data, error } = await supabase.rpc('claim_daily_mission_bonus');
+      const result = data as { success?: boolean; replayed?: boolean } | null;
+      if (error || !result?.success) {
+        bonusRef.current = null;
+        return;
+      }
+      setBonusAwarded(true);
+      let alreadySeen = false;
+      try { alreadySeen = localStorage.getItem(seenKey) === '1'; } catch {}
+      if (!alreadySeen && !result.replayed) {
+        try { localStorage.setItem(seenKey, '1'); } catch {}
+        toast.success('All missions complete — +2 AI credits!');
+      }
+    })();
+  }, [user, missions]);
 
   const fetchOrCreate = useCallback(async () => {
     if (!user || fetchingRef.current) return;
@@ -224,5 +259,5 @@ export function useDailyMissions() {
     return { completedMission: null, xp: 0 };
   }, [user]);
 
-  return { missions, loading, trackAction, refetch: fetchOrCreate };
+  return { missions, loading, trackAction, refetch: fetchOrCreate, bonusAwarded };
 }
