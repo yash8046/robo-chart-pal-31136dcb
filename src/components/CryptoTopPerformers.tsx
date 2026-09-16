@@ -3,6 +3,7 @@ import { TrendingUp, TrendingDown } from 'lucide-react';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { StockCard, type StockGridItem } from '@/components/StockGridSection';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 
 const STORAGE_KEY = 'crypto-watchlist-favorites';
 
@@ -74,6 +75,7 @@ export default function CryptoTopPerformers({ onSelect }: { onSelect?: (symbol: 
     <div className="space-y-4">
       {gainers.length > 0 && (
         <div className="space-y-2">
+          <BannerAdSlot placement="crypto_watchlist_gainers_top" />
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
@@ -86,6 +88,7 @@ export default function CryptoTopPerformers({ onSelect }: { onSelect?: (symbol: 
       )}
       {losers.length > 0 && (
         <div className="space-y-2">
+          <BannerAdSlot placement="crypto_watchlist_losers_top" />
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5">
               <TrendingDown className="w-3.5 h-3.5 text-loss/70" />

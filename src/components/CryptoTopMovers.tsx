@@ -8,6 +8,7 @@ import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
 import Sparkline from './Sparkline';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 
 interface TickerInfo {
   symbol: string;
@@ -155,6 +156,7 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
     <div className="space-y-6">
       {gainers.length > 0 && (
         <div className="space-y-3">
+          <BannerAdSlot placement="crypto_movers_top" />
           <div className="flex items-center justify-between px-1">
             <div>
               <p className="text-[13px] font-semibold text-foreground/85">Crypto Movers</p>
@@ -174,6 +176,7 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
       )}
       {losers.length > 0 && (
         <div>
+          <BannerAdSlot placement="crypto_losers_top" />
           <div className="flex items-center gap-1.5 px-1 mb-2">
             <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
             <span className="text-[12px] font-semibold text-foreground/80">Top Losers</span>

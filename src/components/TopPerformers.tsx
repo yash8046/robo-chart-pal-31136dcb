@@ -3,6 +3,7 @@ import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { StockCard, type StockGridItem } from '@/components/StockGridSection';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 
 export default function TopPerformers() {
   const { watchlist } = useTradingStore();
@@ -48,6 +49,7 @@ export default function TopPerformers() {
     <div className="space-y-4">
       {gainers.length > 0 && (
         <div className="space-y-2">
+          <BannerAdSlot placement="watchlist_gainers_top" />
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
@@ -60,6 +62,7 @@ export default function TopPerformers() {
       )}
       {losers.length > 0 && (
         <div className="space-y-2">
+          <BannerAdSlot placement="watchlist_losers_top" />
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5">
               <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
