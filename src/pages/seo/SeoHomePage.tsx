@@ -415,7 +415,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <a
-                href="/#/"
+                href="/?app=1#/"
                 className="inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-transform duration-200 hover:opacity-90 active:scale-[0.98] sm:w-auto"
               >
                 Open the app <ArrowRight className="h-4 w-4" />
