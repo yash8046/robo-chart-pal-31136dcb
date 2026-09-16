@@ -377,11 +377,10 @@ export default function NativeAdSlot({
 
   if (gated) return null;
 
-  // The container reserves its full height from first paint and never resizes
-  // when the ad arrives — the native overlay is drawn on top of exactly this
-  // box, so nothing in the page moves on load. On no-fill/failure it collapses
-  // to zero height instead of leaving a blank block.
-  const reservedHeight = failed ? 0 : slotHeight;
+  // Zero height until an ad actually exists (no skeleton, no pulse, no blank
+  // block). Once loaded the box takes exactly the height the ad reported and
+  // never resizes again, so the native overlay stays glued to it.
+  const reservedHeight = loaded && !failed ? slotHeight : 0;
 
   return (
     <div
