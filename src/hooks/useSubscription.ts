@@ -234,6 +234,7 @@ async function fetchSubscriptionFor(userId: string) {
     } finally {
       setStore({ loading: false });
       inflight = null;
+      inflightUserId = null;
     }
   })();
   return inflight;
@@ -252,6 +253,11 @@ export function useSubscription() {
       return;
     }
     if (storeState.userId !== user.id || storeState.subscription === null) {
+      // Drop the previous account's data BEFORE the new fetch resolves, so no
+      // screen (reward popup, credits, profile) can show the old user's state.
+      if (storeState.userId !== user.id && storeState.subscription !== null) {
+        setStore({ subscription: null, userId: null, loading: true });
+      }
       fetchSubscriptionFor(user.id);
     }
   }, [user]);
