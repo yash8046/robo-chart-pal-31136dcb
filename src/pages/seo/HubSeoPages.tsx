@@ -18,6 +18,8 @@ import {
 } from "@/lib/seo/assetCatalog";
 import { articleSchema, breadcrumbSchema, faqSchema, organizationSchema, type FaqItem } from "@/lib/seo/schema";
 import { canonicalUrl } from "@/lib/seo/seoConfig";
+import { sectorProfile } from "@/lib/seo/sectorProfiles";
+import { exchangeDetail } from "@/lib/seo/exchangeProfiles";
 
 // ---------------- Market ----------------
 export function MarketSeoPage() {
@@ -73,6 +75,7 @@ export function SectorSeoPage() {
   const { slug = "" } = useParams();
   const sector = SECTORS.find((s) => s.slug === slug.toLowerCase());
   if (!sector) return <Navigate to="/" replace />;
+  const profile = sectorProfile(sector.slug);
   const usStocks = US_STOCK_UNIVERSE.filter((s) => s.sector.toLowerCase() === sector.name.toLowerCase());
   const inStocks = INDIA_TOP_STOCKS.filter((s) => s.sector.toLowerCase() === sector.name.toLowerCase());
   const items = [
@@ -81,20 +84,76 @@ export function SectorSeoPage() {
   ];
   const pathname = `/sector/${sector.slug}`;
   const url = canonicalUrl(pathname);
-  const title = `${sector.name} Sector Stocks — Live Prices, Charts & AI Insights | AlgoInsight`;
-  const description = `Track ${sector.name} sector stocks across US and Indian markets. Live prices, technicals and non-advisory AI insights on AlgoInsight.`;
+  const title = `${sector.name} Sector — What Moves It, Key Metrics & Stocks | AlgoInsight`;
+  const description = profile
+    ? `${profile.summary} Live prices, sector drivers, terminology and non-advisory AI insight for ${sector.name} stocks on AlgoInsight.`
+    : `Track ${sector.name} sector stocks across US and Indian markets. Live prices, technicals and non-advisory AI insights on AlgoInsight.`;
   const breadcrumbs = [{ name: "Home", url: canonicalUrl("/") }, { name: `${sector.name} sector`, url }];
-  const schemas = [organizationSchema(), breadcrumbSchema(breadcrumbs), articleSchema({ headline: title, description, url })];
+  const faqs: FaqItem[] = profile ? profile.faqs : [];
+  const schemas = [
+    organizationSchema(),
+    breadcrumbSchema(breadcrumbs),
+    ...(faqs.length ? [faqSchema(faqs)] : []),
+    articleSchema({ headline: title, description, url }),
+  ];
   return (
     <SeoLayout breadcrumbs={breadcrumbs}>
-      <SeoHead title={title} description={description} pathname={pathname} schemas={schemas} noindex={items.length === 0} />
+      <SeoHead title={title} description={description} pathname={pathname} schemas={schemas} noindex={items.length === 0 && !profile} />
       <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{sector.name} sector</h1>
-      <p className="mt-3 text-muted-foreground max-w-3xl">{description}</p>
-      <SeoSection heading={`About the ${sector.name} sector`}>
-        <p>The {sector.name} sector groups companies with similar business models and end-market exposure. Sector rotation — capital flowing between sectors as macro conditions shift — is one of the most-watched patterns in market analysis.</p>
-      </SeoSection>
+      <p className="mt-3 text-muted-foreground max-w-3xl">
+        {profile?.summary ?? description}
+      </p>
+
+      {profile ? (
+        <>
+          <SeoSection heading={`What the ${sector.name} sector contains`}>
+            <p>{profile.composition}</p>
+          </SeoSection>
+          <SeoSection heading={`What moves ${sector.name} stocks`}>
+            <p>{profile.drivers}</p>
+          </SeoSection>
+          <SeoSection heading={`Metrics and terms used in ${sector.name}`}>
+            <p>These are the measures analysts and company filings use most often when discussing this sector. Knowing them makes results commentary far easier to read.</p>
+            <dl className="mt-3 space-y-3">
+              {profile.terminology.map((t) => (
+                <div key={t.term}>
+                  <dt className="font-medium text-foreground">{t.term}</dt>
+                  <dd>{t.meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </SeoSection>
+          <SeoSection heading={`Risks and considerations`}>
+            <p>{profile.risks}</p>
+          </SeoSection>
+          <SeoSection heading={`Researching ${sector.name} on AlgoInsight`}>
+            <p>{profile.research}</p>
+            <p className="mt-3">
+              AlgoInsight is a research and paper-trading platform, not an advisory service. Nothing on this page is a
+              recommendation to buy or sell any security. See the{" "}
+              <a href="/editorial-policy" className="underline">editorial and AI content policy</a> for how this content is
+              produced, and the <a href="/disclaimer" className="underline">disclaimer</a> for the limits of what we publish.
+            </p>
+          </SeoSection>
+        </>
+      ) : (
+        <SeoSection heading={`About the ${sector.name} sector`}>
+          <p>The {sector.name} sector groups companies with similar business models and end-market exposure. Sector rotation — capital flowing between sectors as macro conditions shift — is one of the most-watched patterns in market analysis.</p>
+        </SeoSection>
+      )}
+
       <InternalLinkGrid heading={`${sector.name} stocks`} items={items} />
+      <InternalLinkGrid
+        heading="Related pages"
+        items={[
+          { href: "/directory/sectors", label: "All sectors", sub: "Directory" },
+          { href: "/market/india", label: "Indian market", sub: "NSE & BSE" },
+          { href: "/market/us", label: "US market", sub: "NASDAQ & NYSE" },
+          { href: "/learn", label: "Indicators & strategies", sub: "Learn hub" },
+        ]}
+      />
       <InternalLinkGrid heading="Other sectors" items={SECTORS.filter((s) => s.slug !== sector.slug).slice(0, 6).map((s) => ({ href: `/sector/${s.slug}`, label: s.name }))} />
+      {faqs.length > 0 && <FaqBlock items={faqs} />}
     </SeoLayout>
   );
 }
@@ -107,22 +166,85 @@ export function ExchangeSeoPage() {
   const stocks = ex.region === "us"
     ? US_STOCK_UNIVERSE.slice(0, 40).map((s) => ({ href: `/stocks/${s.symbol.toLowerCase()}`, label: s.name, sub: s.symbol }))
     : INDIA_TOP_STOCKS.map((s) => ({ href: `/stocks/${s.ticker}`, label: s.name, sub: s.symbol.replace(".NS", "") }));
+  const detail = exchangeDetail(ex.slug);
   const pathname = `/exchange/${ex.slug}`;
   const url = canonicalUrl(pathname);
-  const title = `${ex.name} — Live Prices, Charts & AI Insights | AlgoInsight`;
-  const description = `Track ${ex.name} listed companies. Live prices, technicals and non-advisory AI insights on AlgoInsight.`;
+  const title = `${ex.name} — Trading Hours, Settlement, Order Types & Listed Stocks | AlgoInsight`;
+  const description = detail
+    ? `${detail.summary} Sessions, settlement, order types and live prices for ${ex.name} coverage on AlgoInsight.`
+    : `Track ${ex.name} listed companies. Live prices, technicals and non-advisory AI insights on AlgoInsight.`;
   const breadcrumbs = [{ name: "Home", url: canonicalUrl("/") }, { name: ex.name, url }];
-  const schemas = [organizationSchema(), breadcrumbSchema(breadcrumbs), articleSchema({ headline: title, description, url })];
+  const faqs: FaqItem[] = detail ? detail.faqs : [];
+  const schemas = [
+    organizationSchema(),
+    breadcrumbSchema(breadcrumbs),
+    ...(faqs.length ? [faqSchema(faqs)] : []),
+    articleSchema({ headline: title, description, url }),
+  ];
   return (
     <SeoLayout breadcrumbs={breadcrumbs}>
       <SeoHead title={title} description={description} pathname={pathname} schemas={schemas} />
       <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{ex.name}</h1>
-      <p className="mt-3 text-muted-foreground max-w-3xl">{description}</p>
-      <SeoSection heading={`Trading hours & context`}>
-        <p>{ex.region === "us" ? `${ex.name} operates during US market hours (09:30–16:00 ET, Monday–Friday, excluding US holidays).` : `${ex.name} operates during Indian market hours (09:15–15:30 IST, Monday–Friday, excluding Indian holidays).`} AlgoInsight tracks {ex.name}-listed companies in real time and offers a paper-trading simulator so you can practise without risking real capital.</p>
-      </SeoSection>
+      <p className="mt-3 text-muted-foreground max-w-3xl">{detail?.summary ?? description}</p>
+
+      {detail ? (
+        <>
+          <SeoSection heading="How the market is structured">
+            <p>{detail.structure}</p>
+          </SeoSection>
+          <SeoSection heading="Trading sessions">
+            <dl className="mt-1 space-y-3">
+              {detail.sessions.map((s) => (
+                <div key={s.label}>
+                  <dt className="font-medium text-foreground">{s.label}</dt>
+                  <dd>{s.detail}</dd>
+                </div>
+              ))}
+            </dl>
+          </SeoSection>
+          <SeoSection heading="Settlement and regulation">
+            <p>{detail.settlement}</p>
+          </SeoSection>
+          <SeoSection heading="Order types and mechanisms to know">
+            <dl className="mt-1 space-y-3">
+              {detail.orderTypes.map((o) => (
+                <div key={o.term}>
+                  <dt className="font-medium text-foreground">{o.term}</dt>
+                  <dd>{o.meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </SeoSection>
+          <SeoSection heading="Practical considerations and risks">
+            <p>{detail.considerations}</p>
+          </SeoSection>
+          <SeoSection heading={`${ex.name} coverage on AlgoInsight`}>
+            <p>{detail.research}</p>
+            <p className="mt-3">
+              AlgoInsight is a research and paper-trading platform and does not execute real orders on this or any other
+              exchange. See the <a href="/editorial-policy" className="underline">editorial and AI content policy</a> and{" "}
+              <a href="/disclaimer" className="underline">disclaimer</a>.
+            </p>
+          </SeoSection>
+        </>
+      ) : (
+        <SeoSection heading={`Trading hours & context`}>
+          <p>{ex.region === "us" ? `${ex.name} operates during US market hours (09:30–16:00 ET, Monday–Friday, excluding US holidays).` : `${ex.name} operates during Indian market hours (09:15–15:30 IST, Monday–Friday, excluding Indian holidays).`} AlgoInsight tracks {ex.name}-listed companies in real time and offers a paper-trading simulator so you can practise without risking real capital.</p>
+        </SeoSection>
+      )}
+
       <InternalLinkGrid heading={`Companies on ${ex.name}`} items={stocks} />
+      <InternalLinkGrid
+        heading="Related pages"
+        items={[
+          { href: "/directory/exchanges", label: "All exchanges", sub: "Directory" },
+          { href: ex.region === "us" ? "/market/us" : "/market/india", label: ex.region === "us" ? "US market overview" : "Indian market overview" },
+          { href: "/directory/indices", label: "Indices", sub: "Levels & constituents" },
+          { href: "/learn", label: "Learn hub", sub: "Indicators & strategies" },
+        ]}
+      />
       <InternalLinkGrid heading="Other exchanges" items={EXCHANGES.filter((e) => e.slug !== ex.slug).map((e) => ({ href: `/exchange/${e.slug}`, label: e.name }))} />
+      {faqs.length > 0 && <FaqBlock items={faqs} />}
     </SeoLayout>
   );
 }
