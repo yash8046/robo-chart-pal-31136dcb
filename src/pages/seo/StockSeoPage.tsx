@@ -24,7 +24,6 @@ import {
 } from "@/lib/seo/schema";
 import { canonicalUrl, ogImageUrl } from "@/lib/seo/seoConfig";
 import {
-  comparisonLinks,
   popularIndicators,
   popularStrategies,
   relatedStocks,
@@ -172,11 +171,10 @@ export default function StockSeoPage() {
         id="similar"
       />
 
-      <InternalLinkGrid
-        heading={`Compare ${overview.symbol}`}
-        items={comparisonLinks(overview.symbol)}
-        id="compare"
-      />
+      {/* Side-by-side comparison URLs remain routable, but are intentionally
+          not linked from asset pages: they would add thousands of near-identical
+          pages to the crawlable graph without adding information a reader
+          cannot get from the two asset pages themselves. */}
 
       <InternalLinkGrid
         heading="Popular indicators"

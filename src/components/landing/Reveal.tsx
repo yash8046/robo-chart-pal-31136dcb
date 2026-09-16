@@ -17,7 +17,10 @@ interface RevealProps {
  */
 export function Reveal({ children, delay = 0, className, as: Tag = 'div', id }: RevealProps) {
   const ref = useRef<HTMLElement | null>(null);
-  const [shown, setShown] = useState(false);
+  // During server prerendering there is no IntersectionObserver, so start in
+  // the revealed state: the static HTML a crawler (or a visitor with
+  // JavaScript disabled) receives must be visible, not stuck at opacity 0.
+  const [shown, setShown] = useState(() => typeof IntersectionObserver === 'undefined');
 
   useEffect(() => {
     const el = ref.current;
