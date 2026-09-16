@@ -61,9 +61,8 @@ function inject(template: string, head: string, body: string, canonicalPath: str
 
   // Drop every head tag the page itself owns, so each prerendered document
   // carries exactly one title, description, canonical and OG/Twitter set.
-  // Leaving the shell's copies in place would ship 1000+ pages with a
-  // duplicate title and description — the shell's generic pair — which reads
-  // as duplicate metadata to search engines.
+  // Keeping the shell's copies would ship 1000+ pages with duplicate metadata;
+  // the page's own tags (rendered below) are the accurate ones.
   html = html
     .replace(/<link rel="canonical"[^>]*>/i, "")
     .replace(/<meta property="og:url"[^>]*>/i, "")
@@ -74,10 +73,13 @@ function inject(template: string, head: string, body: string, canonicalPath: str
     .replace(/<meta name="twitter:title"[^>]*>/i, "")
     .replace(/<meta name="twitter:description"[^>]*>/i, "");
 
-  html = html.replace(
-    "</head>",
-    `    ${head}\n    <link rel="canonical" href="${BASE_URL}${canonicalPath}" />\n    <meta property="og:url" content="${BASE_URL}${canonicalPath}" />\n  </head>`,
-  );
+  // The page's own head already carries a self-referencing canonical and
+  // og:url, so nothing is appended here — a second pair would be a duplicate.
+  if (!head.includes('rel="canonical"')) {
+    head += `\n    <link rel="canonical" href="${BASE_URL}${canonicalPath}" />\n    <meta property="og:url" content="${BASE_URL}${canonicalPath}" />`;
+  }
+
+  html = html.replace("</head>", `    ${head}\n  </head>`);
 
   html = html.replace(
     /<div id="root"><\/div>|<div id="root">\s*<\/div>/,

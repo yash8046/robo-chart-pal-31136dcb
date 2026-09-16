@@ -13,7 +13,7 @@ import {
   SeoContentSections,
   StatGrid,
 } from "./seoPrimitives";
-import { resolveStockTicker } from "@/lib/seo/assetCatalog";
+import { INDICATORS, resolveStockTicker } from "@/lib/seo/assetCatalog";
 import { fetchSeoQuote, type SeoQuote } from "@/lib/seo/fetchSeoQuote";
 import { buildAssetContent } from "@/lib/seo/contentBuilder";
 import {
@@ -121,11 +121,19 @@ export default function StockSeoPage() {
     { label: "Market cap", value: quote?.marketCap ? formatBigMoney(quote.marketCap, currency) : "—" },
   ];
 
+  // Link the indicators a reader would apply to this chart to their own
+  // explanatory pages. Per-ticker indicator URLs stay routable but are not
+  // linked or listed: they would multiply the crawlable page count without
+  // saying anything the indicator page and the live chart do not already.
   const subAnalysis = ["rsi", "macd", "moving-average", "bollinger-bands", "fibonacci", "support-resistance"];
-  const subAnalysisLinks = subAnalysis.map((k) => ({
-    href: `/stocks/${ticker.toLowerCase()}/${k}`,
-    label: `${overview.symbol} ${k.replace(/-/g, " ")}`,
-  }));
+  const subAnalysisLinks = subAnalysis
+    .map((slug) => {
+      const indicator = INDICATORS.find((i) => i.slug === slug);
+      return indicator
+        ? { href: `/indicator/${indicator.slug}`, label: indicator.name, sub: "How to read it" }
+        : null;
+    })
+    .filter((l): l is { href: string; label: string; sub: string } => l !== null);
 
   return (
     <SeoLayout breadcrumbs={breadcrumbs} ctaHref={`/#/stock/${encodeURIComponent(meta.symbol)}`} ctaLabel="Open in app">

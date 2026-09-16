@@ -260,7 +260,14 @@ export function DirectoryListPage() {
     <SeoLayout breadcrumbs={breadcrumbs}>
       <SeoHead
         title={`${dir.title}${suffix}`}
-        description={dir.description}
+        // Each page of a paginated list needs its own description: repeating
+        // one description across pages 1..n reads as duplicate metadata. Name
+        // the slice of the alphabet this page actually holds.
+        description={
+          pageNum > 1
+            ? `${dir.description} Page ${pageNum} of ${totalPages}, listing ${items[0]?.label ?? ""} to ${items[items.length - 1]?.label ?? ""}.`
+            : dir.description
+        }
         pathname={pathname}
         schemas={[organizationSchema(), breadcrumbSchema(breadcrumbs)]}
       />
