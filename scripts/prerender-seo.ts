@@ -59,10 +59,20 @@ function absolutizeAssets(html: string) {
 function inject(template: string, head: string, body: string, canonicalPath: string) {
   let html = absolutizeAssets(template);
 
-  // Drop the shell's static canonical/OG url so the page-specific ones win.
+  // Drop every head tag the page itself owns, so each prerendered document
+  // carries exactly one title, description, canonical and OG/Twitter set.
+  // Leaving the shell's copies in place would ship 1000+ pages with a
+  // duplicate title and description — the shell's generic pair — which reads
+  // as duplicate metadata to search engines.
   html = html
     .replace(/<link rel="canonical"[^>]*>/i, "")
-    .replace(/<meta property="og:url"[^>]*>/i, "");
+    .replace(/<meta property="og:url"[^>]*>/i, "")
+    .replace(/<title>[\s\S]*?<\/title>/i, "")
+    .replace(/<meta name="description"[^>]*>/i, "")
+    .replace(/<meta property="og:title"[^>]*>/i, "")
+    .replace(/<meta property="og:description"[^>]*>/i, "")
+    .replace(/<meta name="twitter:title"[^>]*>/i, "")
+    .replace(/<meta name="twitter:description"[^>]*>/i, "");
 
   html = html.replace(
     "</head>",
