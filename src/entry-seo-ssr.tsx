@@ -33,6 +33,13 @@ import {
   PublicTermsPage,
 } from "@/pages/seo/PolicyPages";
 
+// The prerender script installs minimal window/document shims so that modules
+// touching browser globals at import time do not crash. react-helmet-async
+// sniffs those same globals and, believing it is in a browser, writes tags into
+// the fake document and leaves the server context empty — which shipped every
+// prerendered page without a title or description. Force server mode.
+HelmetProvider.canUseDOM = false;
+
 export interface RenderResult {
   html: string;
   head: string;
