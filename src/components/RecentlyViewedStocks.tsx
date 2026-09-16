@@ -8,6 +8,7 @@ import { type RecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { supabase } from '@/integrations/supabase/client';
+import { getSymbolDirectory } from '@/lib/symbolDirectory';
 
 const INDIAN_INDICES = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
 const isIndianYahoo = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.has(y));
@@ -19,7 +20,7 @@ async function loadSymbolRegions(): Promise<Record<string, 'IN' | 'US'>> {
   // re-reading the full stock master list.
   const dir = await getSymbolDirectory();
   const map: Record<string, 'IN' | 'US'> = {};
-  Object.entries(dir).forEach(([symbol, yahoo]) => { map[symbol] = isIndianYahoo(yahoo) ? 'IN' : 'US'; });
+  Object.entries(dir).forEach(([symbol, yahoo]) => { map[symbol] = isIndianYahoo(String(yahoo)) ? 'IN' : 'US'; });
   symbolRegionCache = map;
   return map;
 }
