@@ -63,12 +63,15 @@ export default function NativeAdSlot({
   className,
   style,
   variant = 'native',
+  onEmpty,
 }: {
   placement: string;
   className?: string;
   style?: React.CSSProperties;
   /** `native` = 280dp native ad card, `banner` = anchored adaptive banner. */
   variant?: 'native' | 'banner';
+  /** `true` while this slot occupies no space at all (gated / no-fill). */
+  onEmpty?: (empty: boolean) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const handleRef = useRef<NativeAdHandle | null>(null);
