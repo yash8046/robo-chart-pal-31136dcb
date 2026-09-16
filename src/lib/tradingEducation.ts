@@ -191,7 +191,7 @@ export interface LearningProgress {
 
 export function getLearningProgress(): LearningProgress {
   try {
-    return JSON.parse(localStorage.getItem(LEARNING_KEY) || '{}');
+    return JSON.parse(localStorage.getItem(learningKey()) || '{}');
   } catch { return {}; }
 }
 
@@ -204,7 +204,7 @@ export function recordTermTap(term: string): LearningProgress {
   }
   progress[key].taps += 1;
   progress[key].lastTap = now;
-  localStorage.setItem(LEARNING_KEY, JSON.stringify(progress));
+  localStorage.setItem(learningKey(), JSON.stringify(progress));
   return progress;
 }
 
