@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import NativeAdSlot from '@/components/ads/NativeAdSlot';
+import NativeAdSlot, { areAdSlotsSuppressed } from '@/components/ads/NativeAdSlot';
 import { subscribeBannerAllowed } from '@/lib/adLifecycle';
 
 /**
@@ -28,15 +28,18 @@ export default function BannerAdSlot({
   showBanner?: boolean;
 }) {
   const [allowed, setAllowed] = useState(false);
+  // Starts empty: no padding is ever rendered before an ad actually exists,
+  // and it collapses again on no-fill. Ad-free users never render anything.
+  const [empty, setEmpty] = useState(true);
 
   useEffect(() => subscribeBannerAllowed(setAllowed), []);
 
-  if (!showBanner || !allowed) return null;
+  if (!showBanner || !allowed || areAdSlotsSuppressed()) return null;
 
   return (
-    <div className={`py-2.5 ${className}`}>
+    <div className={empty ? undefined : `py-2.5 ${className}`} style={empty ? { display: 'contents' } : undefined}>
       {/* Stable key per placement → one instance, no duplicates on re-render. */}
-      <NativeAdSlot key={placement} placement={placement} variant="banner" />
+      <NativeAdSlot key={placement} placement={placement} variant="banner" onEmpty={setEmpty} />
     </div>
   );
 }

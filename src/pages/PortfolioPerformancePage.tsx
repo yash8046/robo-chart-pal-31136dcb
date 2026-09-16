@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import DesktopLayout from '@/components/DesktopLayout';
 import TopBar from '@/components/TopBar';
 import PortfolioPerformanceSection from '@/components/PortfolioPerformanceSection';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
@@ -54,6 +55,7 @@ export default function PortfolioPerformancePage() {
         </div>
 
         <main className="flex-1 overflow-y-auto px-4 py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]">
+          <BannerAdSlot placement="portfolio_performance_top" />
           <PortfolioPerformanceSection
             title="Portfolio Performance"
             subtitle="Stocks, crypto and SIP holdings combined"

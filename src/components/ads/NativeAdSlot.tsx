@@ -21,6 +21,26 @@ const { prod: PRODUCTION_NATIVE_AD_UNIT_ID, test: TEST_NATIVE_AD_UNIT_ID } = get
 
 const AD_HEIGHT_DP = 280;
 
+/**
+ * Single source of truth for "an ad slot may not exist at all".
+ *
+ * Exported so wrappers (BannerAdSlot) can avoid rendering ANY spacing /
+ * padding for users who never see ads (web, ad-free subscribers, kill switch).
+ */
+export function areAdSlotsSuppressed(): boolean {
+  // Native ad overlays exist on BOTH platforms:
+  //   Android → NativeAdPlugin.java, iOS → NativeAdPlugin.swift (same JS API).
+  try {
+    if (!Capacitor.isNativePlatform()) return true;
+    const platform = Capacitor.getPlatform();
+    if (platform !== 'android' && platform !== 'ios') return true;
+    if (isAdFreeCached()) return true;
+    if (getAdConfig().flags.adsEnabled === false) return true;
+    if (isFeatureEnabled('ads_global_kill', false)) return true;
+  } catch {}
+  return false;
+}
+
 
 /**
  * Reserves vertical space and asks the native side to overlay a Google
@@ -43,12 +63,15 @@ export default function NativeAdSlot({
   className,
   style,
   variant = 'native',
+  onEmpty,
 }: {
   placement: string;
   className?: string;
   style?: React.CSSProperties;
   /** `native` = 280dp native ad card, `banner` = anchored adaptive banner. */
   variant?: 'native' | 'banner';
+  /** `true` while this slot occupies no space at all (gated / no-fill). */
+  onEmpty?: (empty: boolean) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const handleRef = useRef<NativeAdHandle | null>(null);
@@ -61,19 +84,15 @@ export default function NativeAdSlot({
   const [loaded, setLoaded] = useState(false);
 
   // Global gates — same logic as the interstitial/rewarded path.
-  const gated = (() => {
-    // Native ad overlays exist on BOTH platforms:
-    //   Android → NativeAdPlugin.java, iOS → NativeAdPlugin.swift (same JS API).
-    if (!Capacitor.isNativePlatform()) return true;
-    const platform = Capacitor.getPlatform();
-    if (platform !== 'android' && platform !== 'ios') return true;
-    if (isAdFreeCached()) return true;
-    try {
-      if (getAdConfig().flags.adsEnabled === false) return true;
-      if (isFeatureEnabled('ads_global_kill', false)) return true;
-    } catch {}
-    return false;
-  })();
+  const gated = areAdSlotsSuppressed();
+
+  // Tell the wrapper whether this slot takes up any room at all, so paddings /
+  // margins around it collapse for ad-free users and on no-fill.
+  const empty = gated || failed;
+  useEffect(() => {
+    onEmpty?.(empty);
+  }, [empty, onEmpty]);
+
 
   // A native AdMob view lives ABOVE the WebView in the Android view hierarchy,
   // so no CSS can raise a modal over it. While any dialog / sheet /

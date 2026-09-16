@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import StockGridSection, { type StockGridItem } from '@/components/StockGridSection';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useUserRegion } from '@/hooks/useUserRegion';
 import { useAuth } from '@/contexts/AuthContext';
@@ -209,6 +210,7 @@ export default function ExploreStocks() {
     losers: MarketStock[];
   }) => (
     <div className="space-y-3">
+      <BannerAdSlot placement={`movers_${market.toLowerCase()}_top`} />
       <div className="flex items-center justify-between px-1">
         <div>
           <p className="text-[13px] font-semibold text-foreground/85">{label} Movers</p>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { ArrowLeft, BarChart3, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -49,6 +50,7 @@ export default function CryptoPerformancePage() {
         </div>
 
         <main className="flex-1 overflow-y-auto px-4 py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]">
+          <BannerAdSlot placement="crypto_performance_top" />
           <PortfolioPerformanceSection
             title="Crypto Performance"
             subtitle="All crypto positions and crypto SIP holdings combined"

@@ -116,6 +116,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
     <>
       {/* Overlay */}
       <div
+        {...(open ? { 'data-native-ad-blocker': '' } : {})}
         className={`fixed inset-0 z-[200] transition-opacity duration-300 ${
           open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
