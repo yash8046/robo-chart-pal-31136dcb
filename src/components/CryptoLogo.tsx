@@ -174,7 +174,9 @@ function CryptoLogoBase({ baseAsset, size = 36, className = '', neutralBackgroun
       {showImage && (
         <img
           key={`${sources[stage]}-${reloadKey}`}
-          src={stage < STORAGE_STAGE_COUNT ? `${sources[stage]}?v=${reloadKey}` : sources[stage]}
+          // Storage URLs already carry the ?v= asset version, so the retry
+          // counter is appended as an extra param instead of a second "?".
+          src={stage < STORAGE_STAGE_COUNT ? `${sources[stage]}${sources[stage].includes('?') ? '&' : '?'}r=${reloadKey}` : sources[stage]}
           alt={asset}
           width={size}
           height={size}
