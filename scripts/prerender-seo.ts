@@ -145,6 +145,13 @@ function installBrowserShims() {
 }
 
 async function main() {
+  // Native (Capacitor) builds ship no crawlable pages — prerendering 1000+
+  // routes there only makes the Android/iOS build slow.
+  if (process.env.CAP_BUILD === "1") {
+    console.log("[prerender-seo] CAP_BUILD=1 — native build, skipping prerender.");
+    return;
+  }
+
   installBrowserShims();
 
   if (!existsSync(TEMPLATE_PATH)) {
