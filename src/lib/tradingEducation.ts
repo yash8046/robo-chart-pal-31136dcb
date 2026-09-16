@@ -164,7 +164,22 @@ export function getTermEducation(term: string): TermEducation | undefined {
 }
 
 /** Learning progress tracking via localStorage */
-const LEARNING_KEY = 'algoinsight_learning_progress';
+const LEARNING_KEY_BASE = 'algoinsight_learning_progress';
+
+/**
+ * Learning progress is per-account. Without this scoping, signing into a second
+ * account on the same device inherited the first account's learning taps and
+ * instantly "completed" its learning achievements.
+ */
+let learningUserId: string | null = null;
+
+export function setLearningStorageUserId(userId: string | null): void {
+  learningUserId = userId;
+}
+
+function learningKey(): string {
+  return learningUserId ? `${LEARNING_KEY_BASE}:${learningUserId}` : LEARNING_KEY_BASE;
+}
 
 export interface LearningProgress {
   [term: string]: {
@@ -176,7 +191,7 @@ export interface LearningProgress {
 
 export function getLearningProgress(): LearningProgress {
   try {
-    return JSON.parse(localStorage.getItem(LEARNING_KEY) || '{}');
+    return JSON.parse(localStorage.getItem(learningKey()) || '{}');
   } catch { return {}; }
 }
 
@@ -189,7 +204,7 @@ export function recordTermTap(term: string): LearningProgress {
   }
   progress[key].taps += 1;
   progress[key].lastTap = now;
-  localStorage.setItem(LEARNING_KEY, JSON.stringify(progress));
+  localStorage.setItem(learningKey(), JSON.stringify(progress));
   return progress;
 }
 

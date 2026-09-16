@@ -162,6 +162,7 @@ const subscribeStore = (l: () => void) => {
 const getStore = () => storeState;
 
 let inflight: Promise<void> | null = null;
+let inflightUserId: string | null = null;
 
 /** Canonical credit ledger row. Remaining amounts, already reset nightly server-side. */
 async function fetchBalance(userId: string) {
@@ -181,7 +182,10 @@ async function fetchBalance(userId: string) {
 }
 
 async function fetchSubscriptionFor(userId: string) {
-  if (inflight) return inflight;
+  // A fetch already running for a DIFFERENT user must never satisfy this one —
+  // otherwise the new account renders the previous account's reward state.
+  if (inflight && inflightUserId === userId) return inflight;
+  inflightUserId = userId;
   inflight = (async () => {
     setStore({ loading: true });
     try {
@@ -230,6 +234,7 @@ async function fetchSubscriptionFor(userId: string) {
     } finally {
       setStore({ loading: false });
       inflight = null;
+      inflightUserId = null;
     }
   })();
   return inflight;
@@ -248,6 +253,11 @@ export function useSubscription() {
       return;
     }
     if (storeState.userId !== user.id || storeState.subscription === null) {
+      // Drop the previous account's data BEFORE the new fetch resolves, so no
+      // screen (reward popup, credits, profile) can show the old user's state.
+      if (storeState.userId !== user.id && storeState.subscription !== null) {
+        setStore({ subscription: null, userId: null, loading: true });
+      }
       fetchSubscriptionFor(user.id);
     }
   }, [user]);

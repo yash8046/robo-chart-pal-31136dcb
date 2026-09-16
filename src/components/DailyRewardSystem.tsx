@@ -271,9 +271,17 @@ export function DailyRewardPopup() {
   const handleClaim = useCallback(async () => {
     if (claiming) return;
     if (!canClaimDaily || claimedDay === currentDayIndex) return;
-    setClaiming(true);
 
     const optimisticAmount = DAILY_REWARD_AMOUNTS[currentDayIndex];
+
+    // Optimistic: the reward reads as claimed and becomes dismissible the
+    // instant the user taps. The network call continues in the background and
+    // only a real failure rolls the UI back.
+    setClaimedDay(currentDayIndex);
+    setSpark(true);
+    if (seenKey) localStorage.setItem(seenKey, '1');
+    window.setTimeout(() => setSpark(false), 1800);
+    window.setTimeout(() => setOpen(false), 1200);
 
     try {
       const { data, error } = await supabase.functions.invoke('claim-daily-credits');
@@ -283,27 +291,26 @@ export function DailyRewardPopup() {
           (error as any)?.message ||
           'Could not claim credits. Try again later.';
         console.error('[daily-reward] claim failed', { error, data });
+        // Roll back so the user can retry.
+        setClaimedDay(null);
+        setSpark(false);
+        if (seenKey) localStorage.removeItem(seenKey);
         toast.error(reason);
         return;
       }
 
-      // Only NOW mark the day as claimed — after server confirms.
-      setClaimedDay(currentDayIndex);
-      setSpark(true);
-      if (seenKey) localStorage.setItem(seenKey, '1');
       if (!data?.claimed) {
         toast.success(`Claimed ${data?.added ?? optimisticAmount} credits!`);
       }
       Promise.all([fetchCredits(), refetch()]).catch(() => {});
-      window.setTimeout(() => setSpark(false), 1800);
-      window.setTimeout(close, 1600);
     } catch (err) {
       console.error('[daily-reward] claim threw', err);
+      setClaimedDay(null);
+      setSpark(false);
+      if (seenKey) localStorage.removeItem(seenKey);
       toast.error('Could not claim credits. Try again later.');
-    } finally {
-      setClaiming(false);
     }
-  }, [claiming, canClaimDaily, claimedDay, close, currentDayIndex, fetchCredits, refetch, seenKey]);
+  }, [claiming, canClaimDaily, claimedDay, currentDayIndex, fetchCredits, refetch, seenKey]);
 
 
   const handleWatchAd = useCallback(async () => {
