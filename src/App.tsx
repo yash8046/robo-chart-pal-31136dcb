@@ -160,6 +160,7 @@ const AdminAIPage = lazyWithRetry(adminImports.ai);
 const AdminAIModelsPage = lazyWithRetry(adminImports.aiModels);
 const AdminBroadcastsPage = lazyWithRetry(adminImports.broadcasts);
 const AdminSecurityPage = lazyWithRetry(adminImports.security);
+const AdminDeletionsPage = lazyWithRetry(adminImports.deletions);
 const AdminCreditsPage = lazyWithRetry(adminImports.credits);
 const AdminRevenuePage = lazyWithRetry(adminImports.revenue);
 const AdminHealthPage = lazyWithRetry(adminImports.health);
