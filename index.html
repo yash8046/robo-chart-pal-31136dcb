@@ -42,6 +42,9 @@
     <meta name="twitter:image" content="https://algoinsight.in/og-image.jpg?v=2" />
 
     <meta name="theme-color" content="#000000" />
+
+    <!-- Google AdSense -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8367984144739081" crossorigin="anonymous"></script>
   <style>
     /* Surface paint — dark gets pitch-black; light gets brand cream so the
        first WebView frame matches the resolved theme. */
@@ -265,27 +268,7 @@
     /* Hide boot splash instantly on web — before DOMContentLoaded fires. */
     html.no-splash #boot-splash { display: none !important; }
 
-    #crawler-home {
-      display: none;
-      min-height: 100vh;
-      padding: 32px 20px;
-      box-sizing: border-box;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #000000;
-      color: #FFFFFF;
-    }
 
-    #crawler-home a { color: #2DD4BF; }
-
-    html.bs-dark #crawler-home {
-      background: #000000;
-      color: #FFFFFF;
-    }
-
-    html.no-js #crawler-home { display: block; }
-
-    body.react-mounted #crawler-home,
-    #root:not(:empty) + #boot-splash + #crawler-home { display: none !important; }
   </style>
 </head>
 
@@ -308,17 +291,6 @@
       <div class="bs-track"><div class="bs-fill"></div></div>
       <span class="bs-caption">Loading market intelligence</span>
     </div>
-    <main id="crawler-home">
-      <h1>AlgoInsight</h1>
-      <p>AI-powered market research, chart analysis, paper trading, and educational insights for stocks and crypto.</p>
-      <p>Download the Android app on <a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer">Google Play</a>. iOS version coming soon.</p>
-      <p>Paper trading only. Not financial advice. No real money involved.</p>
-      <nav aria-label="Legal links">
-        <a href="/privacy">Privacy Policy</a> ·
-        <a href="/terms">Terms of Service</a> ·
-        <a href="/disclaimer">Disclaimer</a>
-      </nav>
-    </main>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

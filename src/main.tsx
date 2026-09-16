@@ -282,9 +282,10 @@ window.addEventListener('unhandledrejection', (e) => {
 async function boot() {
   let Tree: any = App;
   try {
-    const { isSeoPath } = await import("./lib/seo/seoConfig");
+    const { shouldMountSeoShell } = await import("./lib/seo/seoConfig");
     const isWeb = !Capacitor.isNativePlatform();
-    const isSeo = isWeb && isSeoPath(window.location.pathname);
+    const isSeo =
+      isWeb && shouldMountSeoShell(window.location.pathname, window.location.hash);
 
     // Remote asset catalog (crypto pairs / commodities) — background refresh so
     // newly added assets appear without an app update.

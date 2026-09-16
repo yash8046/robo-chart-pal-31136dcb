@@ -1,0 +1,263 @@
+// Browsable A-Z directories. Every public research page on AlgoInsight is
+// reachable by clicking from /directory — no page exists only inside the
+// sitemap. Paginated with real crawlable URLs (/directory/:slug/page/2)
+// rather than query strings, and rendered by the prerenderer as static HTML.
+
+import { Navigate, Link, useParams } from "react-router-dom";
+import { SeoLayout } from "./SeoLayout";
+import { SeoHead } from "./SeoHead";
+import { InternalLinkGrid } from "./seoPrimitives";
+import { canonicalUrl } from "@/lib/seo/seoConfig";
+import { breadcrumbSchema, organizationSchema } from "@/lib/seo/schema";
+import type { InternalLink } from "@/lib/seo/relatedLinks";
+import {
+  CRYPTO_ASSETS,
+  ETF_ASSETS,
+  EXCHANGES,
+  INDEX_ASSETS,
+  INDIA_TOP_STOCKS,
+  INDICATORS,
+  SECTORS,
+  STRATEGIES,
+} from "@/lib/seo/assetCatalog";
+import { US_STOCK_UNIVERSE } from "@/data/usStockUniverse";
+
+const PAGE_SIZE = 60;
+
+interface DirectoryDef {
+  slug: string;
+  title: string;
+  heading: string;
+  description: string;
+  intro: string;
+  items: () => InternalLink[];
+}
+
+const sortByLabel = (a: InternalLink, b: InternalLink) => a.label.localeCompare(b.label);
+
+export const DIRECTORIES: DirectoryDef[] = [
+  {
+    slug: "stocks-india",
+    title: "All Indian Stocks (NSE) — Live Prices, Charts and Analysis Directory",
+    heading: "Indian stocks (NSE) directory",
+    description:
+      "A-Z directory of every Indian NSE stock covered on AlgoInsight, with live prices, charts, technical analysis and non-advisory AI insight on each page.",
+    intro:
+      "These are the NSE-listed companies covered on AlgoInsight, including the NIFTY 50 and SENSEX heavyweights. Each page carries the live quote in rupees, day and 52-week ranges, market capitalisation, sector context, exchange mechanics and an observational AI Insight. Indian equities trade 09:15–15:30 IST on a T+1 settlement cycle.",
+    items: () =>
+      INDIA_TOP_STOCKS.map((s) => ({
+        href: `/stocks/${s.ticker}`,
+        label: s.name,
+        sub: `${s.symbol.replace(".NS", "")} · ${s.sector ?? "NSE"}`,
+      })).sort(sortByLabel),
+  },
+  {
+    slug: "stocks-us",
+    title: "All US Stocks — Live Prices, Charts and Analysis Directory",
+    heading: "US stocks directory",
+    description:
+      "A-Z directory of every US-listed stock covered on AlgoInsight, with live prices, charts, technical analysis and non-advisory AI insight on each page.",
+    intro:
+      "These are the NASDAQ and NYSE-listed companies covered on AlgoInsight, spanning mega-cap index constituents through mid-caps. Each page carries the live quote, day and 52-week ranges, market capitalisation and valuation statistics, sector drivers and an observational AI Insight. US equities trade 09:30–16:00 ET, with pre-market and after-hours sessions either side.",
+    items: () =>
+      US_STOCK_UNIVERSE.map((s) => ({
+        href: `/stocks/${s.symbol.toLowerCase()}`,
+        label: s.name,
+        sub: `${s.symbol} · ${s.sector ?? "US"}`,
+      })).sort(sortByLabel),
+  },
+  {
+    slug: "crypto",
+    title: "All Cryptocurrencies — Live Prices, Charts and Analysis Directory",
+    heading: "Cryptocurrency directory",
+    description:
+      "Directory of every cryptocurrency covered on AlgoInsight, with live prices in rupees and dollars, charts, technical context and non-advisory AI insight.",
+    intro:
+      "Cryptocurrency pages use Binance spot market data and trade continuously — 24 hours a day, every day, with no market holidays. Prices are shown converted to Indian rupees at live mid-market rates. Volatility here is materially higher than in equities, and these markets are unregulated in many jurisdictions.",
+    items: () =>
+      CRYPTO_ASSETS.map((c) => ({
+        href: `/crypto-asset/${c.slug}`,
+        label: c.name,
+        sub: c.symbol,
+      })).sort(sortByLabel),
+  },
+  {
+    slug: "etf",
+    title: "ETF Directory — Live Prices, Holdings Context and Charts",
+    heading: "ETF directory",
+    description:
+      "Directory of exchange-traded funds covered on AlgoInsight, with live prices, charts and plain-language explanations of what each fund tracks.",
+    intro:
+      "Exchange-traded funds trade intraday like a single stock while holding a basket of underlying assets. Each page covers the live price, the range, and what the fund is designed to track — always read the fund's own prospectus for holdings, expense ratio and index methodology.",
+    items: () =>
+      ETF_ASSETS.map((e) => ({ href: `/etf/${e.ticker}`, label: e.name, sub: e.symbol })).sort(sortByLabel),
+  },
+  {
+    slug: "indices",
+    title: "Market Index Directory — NIFTY, SENSEX, S&P 500, NASDAQ and More",
+    heading: "Index directory",
+    description:
+      "Directory of Indian and global market indices tracked on AlgoInsight, with live levels, charts and constituent context.",
+    intro:
+      "Indices measure a market rather than a company: they cannot be bought directly, and their level reflects the weighted movement of their constituents. These pages show the live level, the range, and how the index is built.",
+    items: () =>
+      INDEX_ASSETS.map((i) => ({ href: `/indices/${i.slug}`, label: i.name, sub: i.symbol })).sort(sortByLabel),
+  },
+  {
+    slug: "sectors",
+    title: "Sector Directory — Stocks Grouped by Industry",
+    heading: "Sector directory",
+    description:
+      "Browse stocks by sector on AlgoInsight — technology, financials, healthcare, energy, consumer, industrials and more, each with the drivers that move it.",
+    intro:
+      "Sector pages group companies that respond to the same forces — interest rates for financials, crude prices for energy, product cycles for technology. Reading a stock alongside its sector explains far more of its movement than the chart alone.",
+    items: () => SECTORS.map((s) => ({ href: `/sector/${s.slug}`, label: s.name })).sort(sortByLabel),
+  },
+  {
+    slug: "exchanges",
+    title: "Exchange Directory — NSE, BSE, NASDAQ and NYSE",
+    heading: "Exchange directory",
+    description:
+      "Trading hours, settlement cycles, holidays and listed coverage for the NSE, BSE, NASDAQ and NYSE on AlgoInsight.",
+    intro:
+      "Each exchange page sets out trading hours, settlement, the regulator, holiday behaviour and the assets we cover on it.",
+    items: () => EXCHANGES.map((e) => ({ href: `/exchange/${e.slug}`, label: e.name })).sort(sortByLabel),
+  },
+  {
+    slug: "indicators",
+    title: "Technical Indicator Guides — RSI, MACD, Bollinger Bands and More",
+    heading: "Indicator directory",
+    description:
+      "Plain-language guides to technical indicators: what each one measures, how it is calculated, how it is read and where it fails.",
+    intro:
+      "Indicators are measurements, not instructions. Each guide explains what the indicator actually computes, the settings in common use, how traders read it, and — importantly — the market conditions in which it misleads.",
+    items: () =>
+      INDICATORS.map((i) => ({ href: `/indicator/${i.slug}`, label: i.name, sub: i.category })).sort(sortByLabel),
+  },
+  {
+    slug: "strategies",
+    title: "Trading Strategy Guides — Crossovers, Breakouts and Reversals",
+    heading: "Strategy directory",
+    description:
+      "Educational explanations of rule-based trading strategies, how to backtest them on AlgoInsight, and their known weaknesses.",
+    intro:
+      "These guides describe how a rule-based setup is defined and tested. They are educational descriptions, not recommendations, and every one of them fails in some market conditions — which is exactly why the backtester exists.",
+    items: () => STRATEGIES.map((s) => ({ href: `/strategy/${s.slug}`, label: s.name })).sort(sortByLabel),
+  },
+];
+
+function findDirectory(slug?: string) {
+  return DIRECTORIES.find((d) => d.slug === slug) ?? null;
+}
+
+export function DirectoryIndexPage() {
+  const pathname = "/directory";
+  const breadcrumbs = [
+    { name: "Home", url: canonicalUrl("/") },
+    { name: "Directory", url: canonicalUrl(pathname) },
+  ];
+  return (
+    <SeoLayout breadcrumbs={breadcrumbs}>
+      <SeoHead
+        title="Directory — Every Stock, Crypto, ETF and Index on AlgoInsight"
+        description="Browse every research page on AlgoInsight: Indian NSE stocks, US stocks, cryptocurrencies, ETFs, indices, sectors, exchanges, indicator guides and strategy guides."
+        pathname={pathname}
+        schemas={[organizationSchema(), breadcrumbSchema(breadcrumbs)]}
+      />
+      <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Full directory</h1>
+      <p className="mt-3 max-w-3xl text-muted-foreground">
+        Everything published on AlgoInsight, listed. Pick a market to browse it A-Z, or a learning section to start
+        with the mechanics. Each asset page carries live pricing, the statistics for that asset, how and where it
+        trades, what tends to move it, and an observational AI Insight — never a recommendation.
+      </p>
+
+      <InternalLinkGrid
+        heading="Browse by market"
+        items={DIRECTORIES.slice(0, 7).map((d) => ({
+          href: `/directory/${d.slug}`,
+          label: d.heading.replace(" directory", ""),
+          sub: `${d.items().length} pages`,
+        }))}
+      />
+
+      <InternalLinkGrid
+        heading="Learn"
+        items={DIRECTORIES.slice(7).map((d) => ({
+          href: `/directory/${d.slug}`,
+          label: d.heading.replace(" directory", ""),
+          sub: `${d.items().length} guides`,
+        }))}
+      />
+
+      <InternalLinkGrid
+        heading="Markets overview"
+        items={[
+          { href: "/market/india", label: "Indian market", sub: "NSE & BSE" },
+          { href: "/market/us", label: "US market", sub: "NASDAQ & NYSE" },
+          { href: "/market/crypto", label: "Crypto market", sub: "24/7" },
+          { href: "/learn", label: "Learn hub", sub: "Indicators & strategies" },
+        ]}
+      />
+    </SeoLayout>
+  );
+}
+
+export function DirectoryListPage() {
+  const { slug, page } = useParams();
+  const dir = findDirectory(slug);
+  const pageNum = Math.max(1, Number(page ?? 1) || 1);
+
+  if (!dir) return <Navigate to="/directory" replace />;
+
+  const all = dir.items();
+  const totalPages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+  if (pageNum > totalPages) return <Navigate to={`/directory/${dir.slug}`} replace />;
+
+  const items = all.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE);
+  const pathname = pageNum === 1 ? `/directory/${dir.slug}` : `/directory/${dir.slug}/page/${pageNum}`;
+  const suffix = pageNum > 1 ? ` — Page ${pageNum}` : "";
+
+  const breadcrumbs = [
+    { name: "Home", url: canonicalUrl("/") },
+    { name: "Directory", url: canonicalUrl("/directory") },
+    { name: dir.heading, url: canonicalUrl(`/directory/${dir.slug}`) },
+  ];
+
+  return (
+    <SeoLayout breadcrumbs={breadcrumbs}>
+      <SeoHead
+        title={`${dir.title}${suffix}`}
+        description={dir.description}
+        pathname={pathname}
+        schemas={[organizationSchema(), breadcrumbSchema(breadcrumbs)]}
+      />
+      <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
+        {dir.heading}
+        {suffix}
+      </h1>
+      <p className="mt-3 max-w-3xl text-muted-foreground">{dir.intro}</p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {all.length} pages{totalPages > 1 ? ` · page ${pageNum} of ${totalPages}` : ""}
+      </p>
+
+      <InternalLinkGrid heading="All pages" items={items} />
+
+      {totalPages > 1 && (
+        <nav aria-label="Pagination" className="mt-8 flex flex-wrap gap-2 text-sm">
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+            <Link
+              key={n}
+              to={n === 1 ? `/directory/${dir.slug}` : `/directory/${dir.slug}/page/${n}`}
+              aria-current={n === pageNum ? "page" : undefined}
+              className={`rounded-md border px-3 py-1.5 ${
+                n === pageNum ? "border-primary text-primary font-semibold" : "border-border/60 hover:bg-muted/50"
+              }`}
+            >
+              {n}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </SeoLayout>
+  );
+}

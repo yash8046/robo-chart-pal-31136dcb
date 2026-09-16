@@ -24,6 +24,7 @@ const BASE_URL = "https://algoinsight.in";
 // Route prefixes the SSR entry can render. Everything else in the sitemap
 // (SPA-only app routes) is skipped.
 const SSR_PREFIXES = [
+  "/directory/",
   "/stocks/",
   "/crypto-asset/",
   "/etf/",
@@ -35,7 +36,7 @@ const SSR_PREFIXES = [
   "/market/",
   "/compare/",
 ];
-const SSR_EXACT = ["/learn"];
+const SSR_EXACT = ["/", "/learn", "/about", "/contact", "/editorial-policy", "/privacy", "/terms", "/disclaimer", "/directory"];
 
 function isRenderable(path: string) {
   return SSR_EXACT.includes(path) || SSR_PREFIXES.some((p) => path.startsWith(p));
@@ -155,6 +156,8 @@ async function main() {
     logLevel: "warn",
   });
 
+  const MIN_WORDS = Number(process.env.MIN_PRERENDER_WORDS ?? 250);
+  const thin: string[] = [];
   let ok = 0;
   let failed = 0;
   try {
@@ -165,7 +168,12 @@ async function main() {
       try {
         const { html: body, head } = render(path);
         const out = inject(template, head, body, path);
-        const file = resolve(DIST, `.${path}/index.html`);
+        const text = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        const words = text ? text.split(" ").length : 0;
+        if (words < MIN_WORDS) {
+          thin.push(`${path} (${words} words)`);
+        }
+        const file = path === "/" ? resolve(DIST, "index.html") : resolve(DIST, `.${path}/index.html`);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, out);
         ok++;
@@ -181,6 +189,13 @@ async function main() {
   }
 
   console.log(`[prerender-seo] prerendered ${ok} pages (${failed} failed)`);
+  if (thin.length) {
+    console.warn(
+      `[prerender-seo] WARNING: ${thin.length} page(s) rendered below ${MIN_WORDS} words — first 10:\n  ${thin
+        .slice(0, 10)
+        .join("\n  ")}`,
+    );
+  }
 }
 
 try {

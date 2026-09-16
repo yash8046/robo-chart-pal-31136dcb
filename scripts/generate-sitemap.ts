@@ -20,7 +20,6 @@ interface SitemapEntry {
 const legacyEntries: SitemapEntry[] = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/learn", changefreq: "weekly", priority: "0.7" },
-  { path: "/login", changefreq: "monthly", priority: "0.5" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
   { path: "/disclaimer", changefreq: "yearly", priority: "0.3" },
@@ -130,16 +129,45 @@ async function buildEntries(): Promise<SitemapEntry[]> {
   SECTOR_SLUGS.forEach((s) => entries.push(urlEntry(`/sector/${s}`, { changefreq: "weekly", priority: "0.6" })));
   EXCHANGE_SLUGS.forEach((s) => entries.push(urlEntry(`/exchange/${s}`, { changefreq: "weekly", priority: "0.6" })));
 
+  // Trust / policy pages — required for advertising review and for humans.
+  ["/about", "/contact", "/editorial-policy"].forEach((p) =>
+    entries.push(urlEntry(p, { changefreq: "monthly", priority: "0.6" })),
+  );
+
+  // Browsable directories (must mirror DIRECTORIES in src/pages/seo/DirectoryPages.tsx)
+  const DIRECTORY_SIZES: Record<string, number> = {
+    "stocks-india": INDIA_TOP_TICKERS.length,
+    "stocks-us": usTickers.length,
+    crypto: CRYPTO_SLUGS.length,
+    etf: ETF_TICKERS.length,
+    indices: INDEX_SLUGS.length,
+    sectors: SECTOR_SLUGS.length,
+    exchanges: EXCHANGE_SLUGS.length,
+    indicators: INDICATOR_SLUGS.length,
+    strategies: STRATEGY_SLUGS.length,
+  };
+  const DIRECTORY_PAGE_SIZE = 60;
+  entries.push(urlEntry("/directory", { changefreq: "weekly", priority: "0.8" }));
+  Object.entries(DIRECTORY_SIZES).forEach(([slug, count]) => {
+    entries.push(urlEntry(`/directory/${slug}`, { changefreq: "weekly", priority: "0.7" }));
+    const pages = Math.ceil(count / DIRECTORY_PAGE_SIZE);
+    for (let p = 2; p <= pages; p++) {
+      entries.push(urlEntry(`/directory/${slug}/page/${p}`, { changefreq: "weekly", priority: "0.5" }));
+    }
+  });
+
   return entries;
 }
 
 function generateSitemap(entries: SitemapEntry[]) {
-  const today = new Date().toISOString().split("T")[0];
+  // No <lastmod>: we have no authoritative, page-specific "last significant
+  // change" timestamp, and stamping the generation date on every URL is a
+  // false signal that crawlers learn to ignore.
   const urls = entries.map((e) =>
     [
       `  <url>`,
       `    <loc>${BASE_URL}${e.path}</loc>`,
-      `    <lastmod>${e.lastmod ?? today}</lastmod>`,
+      e.lastmod ? `    <lastmod>${e.lastmod}</lastmod>` : null,
       e.changefreq ? `    <changefreq>${e.changefreq}</changefreq>` : null,
       e.priority ? `    <priority>${e.priority}</priority>` : null,
       `  </url>`,
