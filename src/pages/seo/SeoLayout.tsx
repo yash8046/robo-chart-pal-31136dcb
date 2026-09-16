@@ -29,15 +29,15 @@ export function SeoLayout({
           collapses into a horizontally scrollable pill row. */}
       <header className="sticky top-0 z-40 px-2 pt-2 sm:px-4 sm:pt-3">
         <div className="mx-auto max-w-6xl">
-          <div className="glass-nav flex items-center gap-2 rounded-[22px] px-2.5 py-2 sm:gap-4 sm:rounded-full sm:px-4 sm:py-2.5">
-            <Link to="/" className="flex shrink-0 items-center gap-2">
-              <BrandLogo className="h-7 w-7 rounded-[9px] sm:h-8 sm:w-8" priority />
-              <BrandWordmark className="text-[15px] sm:text-base" />
+          <div className="glass-nav grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2 rounded-[18px] px-2.5 py-2 sm:flex sm:gap-4 sm:rounded-full sm:px-4 sm:py-2.5">
+            <Link to="/" className="flex min-w-0 items-center gap-2">
+              <BrandLogo className="h-8 w-8 shrink-0 rounded-[9px]" priority />
+              <BrandWordmark className="truncate text-[15px] sm:text-base" />
             </Link>
 
             <nav
               aria-label="Primary"
-              className="glass-scroll -mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1 text-[12.5px] sm:justify-center sm:gap-1.5 sm:text-[13px]"
+              className="glass-scroll col-span-2 -mx-0.5 flex min-w-0 items-center gap-1 overflow-x-auto border-t border-border/50 px-0.5 pt-2 text-[12px] sm:order-none sm:col-auto sm:mx-0 sm:flex-1 sm:justify-center sm:border-0 sm:px-0 sm:pt-0 sm:text-[13px]"
             >
               {[
                 { to: "/market/india", label: "Indian market" },
@@ -50,7 +50,7 @@ export function SeoLayout({
                 <Link
                   key={l.to}
                   to={l.to}
-                  className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                  className="shrink-0 whitespace-nowrap rounded-full px-3 py-2 font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground sm:px-2.5 sm:py-1.5"
                 >
                   {l.label}
                 </Link>
@@ -59,14 +59,14 @@ export function SeoLayout({
 
             <a
               href={ctaHref}
-              className="glass-cta hidden shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-primary-foreground sm:inline-flex"
+              className="glass-cta hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-primary-foreground sm:inline-flex"
             >
               {ctaLabel}
             </a>
             <a
               href={ctaHref}
               aria-label={ctaLabel}
-              className="glass-cta inline-flex shrink-0 items-center rounded-full px-3.5 py-2 text-[12.5px] font-semibold text-primary-foreground sm:hidden"
+              className="glass-cta inline-flex min-h-10 shrink-0 items-center rounded-full px-4 py-2 text-[12.5px] font-semibold text-primary-foreground sm:hidden"
             >
               Open app
             </a>

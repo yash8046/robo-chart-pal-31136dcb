@@ -74,7 +74,9 @@ export function isSeoPath(pathname: string): boolean {
  */
 export function isSeoRoot(pathname: string, hash: string): boolean {
   const h = (hash || "").replace(/^#/, "");
-  return pathname === "/" && (h === "" || h === "/");
+  // `/#/` is the authenticated app's home route. Only a genuinely hashless
+  // root URL belongs to the public website shell.
+  return pathname === "/" && h === "";
 }
 
 /** True when the web build should mount the public content shell. */
