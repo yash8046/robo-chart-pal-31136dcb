@@ -87,8 +87,10 @@ export default function NativeAdSlot({
   const gated = areAdSlotsSuppressed();
 
   // Tell the wrapper whether this slot takes up any room at all, so paddings /
-  // margins around it collapse for ad-free users and on no-fill.
-  const empty = gated || failed;
+  // margins around it collapse for ad-free users, before the ad exists, and on
+  // no-fill. Nothing is reserved until a real ad reports itself loaded — that
+  // removes the pulsing placeholder and the load-time height jump.
+  const empty = gated || failed || !loaded;
   useEffect(() => {
     onEmpty?.(empty);
   }, [empty, onEmpty]);
