@@ -379,6 +379,37 @@ Deno.serve(async (req) => {
     return handlePreview(req)
   }
 
+  // Read-only Resend configuration check (sender identity + domain verification).
+  if (url.pathname.endsWith('/resend-status')) {
+    const apiKey = Deno.env.get('LOVABLE_API_KEY')
+    if (!apiKey || req.headers.get('Authorization') !== `Bearer ${apiKey}`) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const resendKey = Deno.env.get('RESEND_API_KEY')
+    if (!resendKey) {
+      return new Response(JSON.stringify({ error: 'RESEND_API_KEY not configured' }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const domainsRes = await fetch('https://api.resend.com/domains', {
+      headers: { Authorization: `Bearer ${resendKey}` },
+    })
+    const domainsBody = await domainsRes.text()
+    return new Response(
+      JSON.stringify({
+        from_address: Deno.env.get('RESEND_FROM_ADDRESS') || `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
+        from_address_secret_set: Boolean(Deno.env.get('RESEND_FROM_ADDRESS')),
+        resend_status: domainsRes.status,
+        domains: domainsBody,
+      }),
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  }
+
   // Main webhook handler
   try {
     return await handleWebhook(req)
