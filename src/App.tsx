@@ -125,6 +125,7 @@ const adminImports = {
   aiModels: () => import("./pages/admin/AdminAIModelsPage.tsx"),
   broadcasts: () => import("./pages/admin/AdminBroadcastsPage.tsx"),
   security: () => import("./pages/admin/AdminSecurityPage.tsx"),
+  deletions: () => import("./pages/admin/AdminDeletionsPage.tsx"),
   credits: () => import("./pages/admin/AdminCreditsPage.tsx"),
   revenue: () => import("./pages/admin/AdminRevenuePage.tsx"),
   health: () => import("./pages/admin/AdminHealthPage.tsx"),
