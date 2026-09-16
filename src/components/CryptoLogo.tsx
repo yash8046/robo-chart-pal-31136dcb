@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { LOGO_ASSET_VERSION } from '@/components/StockLogo';
 
 // Module-level in-memory cache — keeps decoded bitmaps alive across navigations.
 const cryptoImageMemoryCache = new Map<string, HTMLImageElement>();
@@ -26,12 +27,23 @@ interface Props {
 const BUCKET = 'stock-logos';
 const STORAGE_KEY = 'crypto-logo-resolved-v1';
 const STORAGE_STAGE_COUNT = 4;
+/** Version marker stored alongside the asset→URL entries under STORAGE_KEY. */
+const VERSION_FIELD = '__logoVersion';
 
+// Same invalidation contract as StockLogo: the persisted map remembers which
+// logo asset version produced it, and is dropped when that version changes.
 const resolved: Record<string, string> = (() => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch { return {}; }
+    const parsed = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== 'object') return { [VERSION_FIELD]: LOGO_ASSET_VERSION };
+    if (parsed[VERSION_FIELD] !== LOGO_ASSET_VERSION) {
+      const fresh = { [VERSION_FIELD]: LOGO_ASSET_VERSION };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); } catch {}
+      return fresh;
+    }
+    return parsed;
+  } catch { return { [VERSION_FIELD]: LOGO_ASSET_VERSION }; }
 })();
 
 const serverSeedRequested = new Set<string>();
@@ -50,7 +62,7 @@ function cleanAsset(asset: string) {
 
 function storageUrlsFor(asset: string) {
   return ['png', 'svg', 'jpg', 'webp'].map(
-    ext => supabase.storage.from(BUCKET).getPublicUrl(`crypto/${asset}.${ext}`).data.publicUrl
+    ext => `${supabase.storage.from(BUCKET).getPublicUrl(`crypto/${asset}.${ext}`).data.publicUrl}?v=${encodeURIComponent(`${LOGO_ASSET_VERSION}-${asset}`)}`
   );
 }
 
@@ -162,7 +174,9 @@ function CryptoLogoBase({ baseAsset, size = 36, className = '', neutralBackgroun
       {showImage && (
         <img
           key={`${sources[stage]}-${reloadKey}`}
-          src={stage < STORAGE_STAGE_COUNT ? `${sources[stage]}?v=${reloadKey}` : sources[stage]}
+          // Storage URLs already carry the ?v= asset version, so the retry
+          // counter is appended as an extra param instead of a second "?".
+          src={stage < STORAGE_STAGE_COUNT ? `${sources[stage]}${sources[stage].includes('?') ? '&' : '?'}r=${reloadKey}` : sources[stage]}
           alt={asset}
           width={size}
           height={size}
