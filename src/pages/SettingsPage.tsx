@@ -8,6 +8,7 @@ import DesktopLayout from '@/components/DesktopLayout';
 import TopBar from '@/components/TopBar';
 import NotificationsMarketsSection from '@/components/settings/NotificationsMarketsSection';
 import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection';
+import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
 
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
@@ -236,6 +237,9 @@ export default function SettingsPage() {
               ))}
             </div>
           </section>
+
+          {/* ─── Account & Data (deletion) ─── */}
+          <DeleteAccountSection />
 
         </main>
 

@@ -24,26 +24,53 @@ export function SeoLayout({
 }: SeoLayoutProps) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border/60 bg-background/80 backdrop-blur sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2">
-            <BrandLogo className="h-7 w-7 rounded-md" priority />
-            <BrandWordmark />
-          </Link>
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-5 text-sm text-muted-foreground">
-            <Link to="/market/india" className="hover:text-foreground">Indian market</Link>
-            <Link to="/market/us" className="hover:text-foreground">US market</Link>
-            <Link to="/market/crypto" className="hover:text-foreground">Crypto</Link>
-            <Link to="/learn" className="hover:text-foreground">Learn</Link>
-            <Link to="/directory" className="hover:text-foreground">Directory</Link>
-            <Link to="/about" className="hover:text-foreground">About</Link>
-          </nav>
-          <a
-            href={ctaHref}
-            className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
-          >
-            {ctaLabel}
-          </a>
+      {/* Liquid-glass floating header: a translucent, blurred capsule that sits
+          above the content instead of a flat bordered bar. On mobile the nav
+          collapses into a horizontally scrollable pill row. */}
+      <header className="sticky top-0 z-40 px-2 pt-2 sm:px-4 sm:pt-3">
+        <div className="mx-auto max-w-6xl">
+          <div className="glass-nav flex items-center gap-2 rounded-[22px] px-2.5 py-2 sm:gap-4 sm:rounded-full sm:px-4 sm:py-2.5">
+            <Link to="/" className="flex shrink-0 items-center gap-2">
+              <BrandLogo className="h-7 w-7 rounded-[9px] sm:h-8 sm:w-8" priority />
+              <BrandWordmark className="text-[15px] sm:text-base" />
+            </Link>
+
+            <nav
+              aria-label="Primary"
+              className="glass-scroll -mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1 text-[12.5px] sm:justify-center sm:gap-1.5 sm:text-[13px]"
+            >
+              {[
+                { to: "/market/india", label: "Indian market" },
+                { to: "/market/us", label: "US market" },
+                { to: "/market/crypto", label: "Crypto" },
+                { to: "/learn", label: "Learn" },
+                { to: "/directory", label: "Directory" },
+                { to: "/about", label: "About" },
+              ].map((l) => (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
+
+            <a
+              href={ctaHref}
+              className="glass-cta hidden shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-primary-foreground sm:inline-flex"
+            >
+              {ctaLabel}
+            </a>
+            <a
+              href={ctaHref}
+              aria-label={ctaLabel}
+              className="glass-cta inline-flex shrink-0 items-center rounded-full px-3.5 py-2 text-[12.5px] font-semibold text-primary-foreground sm:hidden"
+            >
+              Open app
+            </a>
+          </div>
         </div>
       </header>
 

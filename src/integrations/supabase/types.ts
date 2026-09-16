@@ -98,6 +98,57 @@ export type Database = {
         }
         Relationships: []
       }
+      account_deletion_requests: {
+        Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          completed_at: string | null
+          created_at: string
+          email: string | null
+          id: string
+          platform: string | null
+          reason: string | null
+          requested_at: string
+          scheduled_purge_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          completed_at?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          platform?: string | null
+          reason?: string | null
+          requested_at?: string
+          scheduled_purge_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          completed_at?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          platform?: string | null
+          reason?: string | null
+          requested_at?: string
+          scheduled_purge_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       ad_system_config: {
         Row: {
           config: Json
@@ -4006,6 +4057,10 @@ export type Database = {
         Args: { _expires_at?: string; _reason?: string; _user_id: string }
         Returns: Json
       }
+      admin_cancel_deletion_request: {
+        Args: { _reason?: string; _request_id: string }
+        Returns: boolean
+      }
       admin_credits_summary: { Args: never; Returns: Json }
       admin_daily_stats_series: { Args: { p_days?: number }; Returns: Json }
       admin_delete_experiment: { Args: { _id: string }; Returns: undefined }
@@ -4066,6 +4121,23 @@ export type Database = {
           id: string
           read_count: number
           title: string
+        }[]
+      }
+      admin_list_deletion_requests: {
+        Args: { _status?: string }
+        Returns: {
+          cancelled_at: string
+          completed_at: string
+          days_remaining: number
+          display_name: string
+          email: string
+          id: string
+          platform: string
+          reason: string
+          requested_at: string
+          scheduled_purge_at: string
+          status: string
+          user_id: string
         }[]
       }
       admin_list_experiments: { Args: never; Returns: Json }
@@ -4424,6 +4496,7 @@ export type Database = {
         Args: { _order_id: string; _user_id: string }
         Returns: Json
       }
+      cancel_my_account_deletion: { Args: never; Returns: boolean }
       check_ai_daily_token_quota: {
         Args: {
           _max_requests?: number
@@ -4708,6 +4781,31 @@ export type Database = {
         }
         Returns: number
       }
+      my_account_deletion_request: {
+        Args: never
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          completed_at: string | null
+          created_at: string
+          email: string | null
+          id: string
+          platform: string | null
+          reason: string | null
+          requested_at: string
+          scheduled_purge_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "account_deletion_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       normalize_timezone: { Args: { _tz: string }; Returns: string }
       not_banned: { Args: { _user_id?: string }; Returns: boolean }
       place_bracket_order: {
@@ -4977,6 +5075,31 @@ export type Database = {
         Returns: undefined
       }
       renew_monthly_credits_for_all: { Args: never; Returns: Json }
+      request_account_deletion: {
+        Args: { _platform?: string; _reason?: string }
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          completed_at: string | null
+          created_at: string
+          email: string | null
+          id: string
+          platform: string | null
+          reason: string | null
+          requested_at: string
+          scheduled_purge_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "account_deletion_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       reroll_daily_mission: {
         Args: {
           _mission_db_id: string
