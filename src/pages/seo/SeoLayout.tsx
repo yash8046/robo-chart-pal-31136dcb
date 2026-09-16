@@ -37,20 +37,20 @@ export function SeoLayout({
 
             <nav
               aria-label="Primary"
-              className="glass-scroll col-span-2 -mx-0.5 flex min-w-0 items-center gap-1 overflow-x-auto border-t border-border/50 px-0.5 pt-2 text-[12px] sm:order-none sm:col-auto sm:mx-0 sm:flex-1 sm:justify-center sm:border-0 sm:px-0 sm:pt-0 sm:text-[13px]"
+              className="glass-scroll order-3 col-span-2 -mx-0.5 grid min-w-0 grid-cols-4 items-center gap-1 border-t border-border/50 px-0.5 pt-2 text-[11.5px] sm:order-none sm:col-auto sm:mx-0 sm:flex sm:flex-1 sm:justify-center sm:border-0 sm:px-0 sm:pt-0 sm:text-[13px]"
             >
               {[
-                { to: "/market/india", label: "Indian market" },
+                { to: "/market/india", label: "India" },
                 { to: "/market/us", label: "US market" },
                 { to: "/market/crypto", label: "Crypto" },
                 { to: "/learn", label: "Learn" },
-                { to: "/directory", label: "Directory" },
-                { to: "/about", label: "About" },
+                { to: "/directory", label: "Directory", desktopOnly: true },
+                { to: "/about", label: "About", desktopOnly: true },
               ].map((l) => (
                 <Link
                   key={l.to}
                   to={l.to}
-                  className="shrink-0 whitespace-nowrap rounded-full px-3 py-2 font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground sm:px-2.5 sm:py-1.5"
+                  className={`${l.desktopOnly ? "hidden sm:block" : "block"} min-w-0 whitespace-nowrap rounded-full px-1.5 py-2 text-center font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground sm:shrink-0 sm:px-2.5 sm:py-1.5`}
                 >
                   {l.label}
                 </Link>
@@ -59,14 +59,14 @@ export function SeoLayout({
 
             <a
               href={ctaHref}
-              className="glass-cta hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-primary-foreground sm:inline-flex"
+              className="glass-cta hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-primary-foreground sm:order-none sm:inline-flex"
             >
               {ctaLabel}
             </a>
             <a
               href={ctaHref}
               aria-label={ctaLabel}
-              className="glass-cta inline-flex min-h-10 shrink-0 items-center rounded-full px-4 py-2 text-[12.5px] font-semibold text-primary-foreground sm:hidden"
+              className="glass-cta order-2 inline-flex min-h-10 shrink-0 items-center rounded-full px-4 py-2 text-[12.5px] font-semibold text-primary-foreground sm:hidden"
             >
               Open app
             </a>
