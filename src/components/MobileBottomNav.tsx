@@ -29,6 +29,8 @@ export default function MobileBottomNav() {
     (!user && !isGuest) ||
     hiddenRoutes.includes(location.pathname) ||
     location.pathname.startsWith('/admin') ||
+    // Full-screen vertical insight feed owns the whole viewport.
+    location.pathname.startsWith('/insights') ||
     location.pathname.startsWith('/stock/') ||
     /^\/crypto\/[^/]+/.test(location.pathname);
 
