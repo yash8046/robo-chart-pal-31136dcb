@@ -28,6 +28,7 @@ import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotificat
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { DiscoverMoreCrypto } from '@/components/DiscoverMore';
+import AssetResearchNotes from '@/components/AssetResearchNotes';
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
