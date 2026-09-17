@@ -3,7 +3,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence } from '@/lib/technicalIndicators';
 import { supabase } from '@/integrations/supabase/client';
 import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
-import { getSmartTTL, isOnCooldown, setCooldown } from '@/lib/cacheUtils';
+import { getSmartTTL, isOnCooldown, setCooldown, pruneStoredCache } from '@/lib/cacheUtils';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
