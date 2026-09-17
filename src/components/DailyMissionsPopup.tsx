@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import type { DailyMission } from '@/hooks/useDailyMissions';
-import { Target, Zap, Check, TrendingUp, Eye, Bot, LineChart, BookOpen, Flame, Trophy, Sparkles } from 'lucide-react';
+import { Target, Zap, Check, TrendingUp, Eye, Bot, LineChart, BookOpen, Flame, Trophy, Sparkles, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 function pickMissionIcon(m: DailyMission) {
   const s = `${m.id} ${m.title} ${m.description}`.toLowerCase();
@@ -19,9 +20,10 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   missions: DailyMission[];
+  bonusAwarded: boolean;
 }
 
-export default function DailyMissionsPopup({ open, onOpenChange, missions }: Props) {
+export default function DailyMissionsPopup({ open, onOpenChange, missions, bonusAwarded }: Props) {
   const completed = missions.filter(m => m.completed).length;
   const totalXp = missions.reduce((s, m) => s + (m.completed ? m.xpReward : 0), 0);
   const possibleXp = missions.reduce((s, m) => s + m.xpReward, 0);
@@ -48,10 +50,40 @@ export default function DailyMissionsPopup({ open, onOpenChange, missions }: Pro
                 {completed}/{missions.length} done · +{totalXp}/{possibleXp} XP
               </p>
             </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onOpenChange(false)}
+              className="h-11 w-11 shrink-0 rounded-full"
+              aria-label="Skip daily missions"
+              title="Skip for now"
+            >
+              <X />
+            </Button>
           </div>
         </DrawerHeader>
 
         <div className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto -mt-1">
+          {missions.length >= 3 && (
+            <div
+              className="mb-3 flex items-center justify-center gap-2 rounded-2xl px-3 py-3"
+              style={{
+                background: bonusAwarded ? 'hsl(172 66% 50% / 0.12)' : 'hsl(var(--card) / 0.75)',
+                border: `1px solid hsl(${bonusAwarded ? '172 66% 50% / 0.28' : 'var(--border) / 0.55'})`,
+              }}
+            >
+              {bonusAwarded ? <Check className="w-4 h-4 text-primary" strokeWidth={3} /> : <Sparkles className="w-4 h-4 text-primary" />}
+              <p className="text-xs font-bold text-foreground">
+                {bonusAwarded
+                  ? 'Reward added: +2 AI credits'
+                  : allDone
+                    ? 'Adding your +2 AI credits…'
+                    : 'Complete all 3 missions for +2 AI credits'}
+              </p>
+            </div>
+          )}
+
           {missions.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground/60">
               No missions yet — check back soon.
@@ -123,21 +155,6 @@ export default function DailyMissionsPopup({ open, onOpenChange, missions }: Pro
                   </div>
                 </div>
               ))}
-            </div>
-          )}
-
-          {missions.length >= 3 && (
-            <div
-              className="mt-3 flex items-center justify-center gap-2 rounded-2xl px-3 py-2.5"
-              style={{
-                background: allDone ? 'hsl(172 66% 50% / 0.08)' : 'hsl(var(--card) / 0.6)',
-                border: `1px solid hsl(${allDone ? '172 66% 50% / 0.2' : 'var(--border) / 0.45'})`,
-              }}
-            >
-              {allDone ? <Check className="w-3.5 h-3.5 text-primary" strokeWidth={3} /> : <Sparkles className="w-3.5 h-3.5 text-primary" />}
-              <p className="text-[11px] font-semibold text-foreground">
-                {allDone ? 'Bonus earned: +2 AI credits' : 'Finish all 3 missions for +2 AI credits'}
-              </p>
             </div>
           )}
 

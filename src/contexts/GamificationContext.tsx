@@ -15,6 +15,7 @@ interface GamificationContextType extends GamificationState {
   xpGainEvent: XPGainEvent | null;
   streak: StreakState;
   missions: DailyMission[];
+  bonusAwarded: boolean;
   awardXP: (action: XPAction) => Promise<void>;
   unlockAchievement: (id: string) => Promise<void>;
   dismissCelebration: () => void;
@@ -49,6 +50,7 @@ export function useGamificationContext() {
       celebration: null, xpGainEvent: null,
       streak: { currentStreak: 0, longestStreak: 0, lastLoginDate: '', todayCheckedIn: false } as any,
       missions: [],
+      bonusAwarded: false,
       awardXP: async () => {}, unlockAchievement: async () => {},
       dismissCelebration: () => {}, dismissXPGain: () => {},
       allAchievements: [] as any,

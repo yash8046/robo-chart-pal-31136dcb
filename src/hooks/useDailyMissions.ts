@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { MISSION_POOL, pickDailyMissions, type MissionTemplate } from '@/lib/gamificationEngine';
 import { recoverBadSession } from '@/lib/sessionRecovery';
 import { toast } from 'sonner';
+import { refreshCredits } from '@/hooks/useCredits';
 
 function getLocalDateString() {
   const now = new Date();
@@ -59,9 +60,11 @@ export function useDailyMissions() {
       const result = data as { success?: boolean; replayed?: boolean } | null;
       if (error || !result?.success) {
         bonusRef.current = null;
+        toast.error('Could not add your mission bonus. Please try again.');
         return;
       }
       setBonusAwarded(true);
+      await refreshCredits();
       let alreadySeen = false;
       try { alreadySeen = localStorage.getItem(seenKey) === '1'; } catch {}
       if (!alreadySeen && !result.replayed) {
