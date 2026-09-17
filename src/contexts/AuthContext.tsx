@@ -236,11 +236,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)
       if (event === 'SIGNED_IN' && newUserId) {
         setLoading(true);
+        // Claim the id SYNCHRONOUSLY: a second auth event can arrive before the
+        // deferred work below runs, and a stale prevUserId there would either
+        // wipe the new account's state or skip the reset on a real switch.
+        prevUserId = newUserId;
         // Defer ban check so it doesn't deadlock the auth callback.
         setTimeout(async () => {
           const banned = await enforceBanIfNeeded();
           if (banned) return;
-          prevUserId = newUserId;
           try {
             if (session?.user) await ensureAuthenticatedAccount(session.user);
           } catch (error) {
