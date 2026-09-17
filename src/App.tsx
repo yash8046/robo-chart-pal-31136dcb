@@ -110,6 +110,7 @@ const CreditsPage = lazyWithRetry(() => import("./pages/CreditsPage.tsx"));
 const ShareRedirectPage = lazyWithRetry(() => import("./pages/ShareRedirectPage.tsx"));
 const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
 const SettingsPage = lazyWithRetry(() => import("./pages/SettingsPage.tsx"));
+const InsightsFeedPage = lazyWithRetry(() => import("./pages/InsightsFeedPage.tsx"));
 // Admin chunks: bundled together via webpackChunkName-style magic comment
 // and preloaded eagerly when any /admin route is hit (see preloadAdminChunks).
 const adminImports = {
@@ -554,6 +555,8 @@ const App = () => {
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
               <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+              <Route path="/insights" element={<ProtectedRoute><InsightsFeedPage /></ProtectedRoute>} />
+              <Route path="/insights/:startId" element={<ProtectedRoute><InsightsFeedPage /></ProtectedRoute>} />
               <Route path="/admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
                 <Route index element={<AdminDashboardPage />} />
                 <Route path="statistics" element={<AdminGuard require={["admin", "analyst"]}><AdminStatisticsPage /></AdminGuard>} />
