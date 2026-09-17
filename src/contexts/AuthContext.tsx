@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -63,6 +63,17 @@ function resetUserScopedState() {
     // Clear ad-free entitlement cache so next account gets fresh ad state
     localStorage.removeItem('__backend_ad_free_entitlement');
     localStorage.removeItem('__billing_subs');
+
+    // Feature caches that are NOT user-scoped in their own module. Without
+    // these the next account briefly sees the previous account's alerts,
+    // credit balance, pinned tools and saved chart drawings.
+    localStorage.removeItem('price_alerts');
+    localStorage.removeItem('algoinsight_credits_cache');
+    localStorage.removeItem('algoinsight_pinned_tools');
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('chart_drawings')) localStorage.removeItem(key);
+    }
   } catch {}
 
   // Reset in-memory zustand state to defaults
@@ -225,11 +236,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)
       if (event === 'SIGNED_IN' && newUserId) {
         setLoading(true);
+        // Claim the id SYNCHRONOUSLY: a second auth event can arrive before the
+        // deferred work below runs, and a stale prevUserId there would either
+        // wipe the new account's state or skip the reset on a real switch.
+        prevUserId = newUserId;
         // Defer ban check so it doesn't deadlock the auth callback.
         setTimeout(async () => {
           const banned = await enforceBanIfNeeded();
           if (banned) return;
-          prevUserId = newUserId;
           try {
             if (session?.user) await ensureAuthenticatedAccount(session.user);
           } catch (error) {
@@ -383,9 +397,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .subscribe();
 
     // Fallback for mobile/background sessions if realtime delivery is delayed.
+    // The realtime channel above is the primary signal, so this only needs to
+    // be a slow safety net — a 1-minute poll burned a request per minute per
+    // signed-in device for the whole session (battery + backend load).
     const interval = window.setInterval(() => {
+      if (document.hidden) return; // never poll while backgrounded
       enforceBanIfNeeded();
-    }, 60_000);
+    }, 5 * 60_000);
 
     return () => {
       window.clearInterval(interval);
@@ -393,18 +411,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [enforceBanIfNeeded, user?.id]);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     const currentUserId = user?.id;
     await import('@/lib/pushNotifications').then(m => m.detachPushNotifications(currentUserId)).catch(() => {});
     supabase.removeAllChannels();
     resetUserScopedState();
     setGuestMode(false);
     await supabase.auth.signOut();
-  };
+  }, [user?.id]);
 
-  return (
-    <AuthContext.Provider value={{ user, session, loading, isGuest, enterGuestMode, signOut }}>
-      {children}
-    </AuthContext.Provider>
+  // Stable identity: without this every consumer of useAuth() re-rendered on
+  // any provider state change (including silent token refreshes).
+  const value = useMemo(
+    () => ({ user, session, loading, isGuest, enterGuestMode, signOut }),
+    [user, session, loading, isGuest, enterGuestMode, signOut],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
