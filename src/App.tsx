@@ -555,6 +555,8 @@ const App = () => {
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
               <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+              <Route path="/insights" element={<ProtectedRoute><InsightsFeedPage /></ProtectedRoute>} />
+              <Route path="/insights/:startId" element={<ProtectedRoute><InsightsFeedPage /></ProtectedRoute>} />
               <Route path="/admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
                 <Route index element={<AdminDashboardPage />} />
                 <Route path="statistics" element={<AdminGuard require={["admin", "analyst"]}><AdminStatisticsPage /></AdminGuard>} />
