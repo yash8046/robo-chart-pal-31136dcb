@@ -217,12 +217,28 @@ async function main() {
   }
 }
 
+// Hard wall-clock budget. If rendering ever stalls (a hung SSR module, an
+// esbuild worker deadlock), exit successfully instead of hanging the release
+// build until the platform's deadline kills it. dist/ is already complete.
+const BUDGET_MS = Number(process.env.PRERENDER_BUDGET_MS ?? 8 * 60 * 1000);
+const watchdog = setTimeout(() => {
+  console.warn(`[prerender-seo] budget of ${BUDGET_MS}ms exceeded — exiting.`);
+  process.exit(0);
+}, BUDGET_MS);
+watchdog.unref?.();
+
+const startedAt = Date.now();
 try {
   await main();
+  console.log(`[prerender-seo] done in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
 } catch (err) {
   // Prerendering is a best-effort SEO enhancement. The SPA bundle in dist/ is
   // already complete at this point, so a transform/esbuild crash here (often
   // an out-of-memory in constrained CI runners) must never fail the release.
   console.warn("[prerender-seo] skipped due to error:", (err as Error)?.message ?? err);
-  process.exitCode = 0;
 }
+
+// The SSR modules and Vite's own workers leave handles/timers open, so Node
+// never reaches a natural exit and the build appears to hang forever. Force it.
+clearTimeout(watchdog);
+process.exit(0);
