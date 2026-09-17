@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers } from 'lightweight-charts';
 import { addPriceSeries, applyPriceData, isScalarChartType, transformCandles, type ChartType } from '@/lib/chartTypes';
@@ -84,7 +85,15 @@ export default function TradingChart({
 }) {
   const navigate = useNavigate();
   const chartRef = useRef<HTMLDivElement>(null);
-  const store = useTradingStore();
+  // Narrow subscription: the chart must not re-render on every watchlist price
+  // tick written by updatePrice — only on the fields it actually reads.
+  const store = useTradingStore(useShallow((s) => ({
+    selectedSymbol: s.selectedSymbol,
+    selectedTimeframe: s.selectedTimeframe,
+    marketRegion: s.marketRegion,
+    updatePrice: s.updatePrice,
+    setSelectedTimeframe: s.setSelectedTimeframe,
+  })));
   const selectedSymbol = symbolOverride ?? store.selectedSymbol;
   const selectedTimeframe = timeframeOverride ?? store.selectedTimeframe;
   const marketRegion = marketRegionOverride ?? store.marketRegion;
