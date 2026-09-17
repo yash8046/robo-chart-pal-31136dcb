@@ -5,7 +5,8 @@
  * Three states: fresh · expiring soon · expired (see analysisExpiry.ts).
  * Purely presentational — validity is computed by the expiry engine.
  */
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
+import { useSecondTick } from '@/hooks/useSecondTick';
 import { Clock, AlertTriangle, RefreshCw, Info } from 'lucide-react';
 import {
   formatClockTime,
