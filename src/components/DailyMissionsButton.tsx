@@ -6,7 +6,7 @@ import DailyMissionsPopup from '@/components/DailyMissionsPopup';
 
 export default function DailyMissionsButton() {
   const { user } = useAuth();
-  const { missions } = useGamificationContext();
+  const { missions, bonusAwarded } = useGamificationContext();
   const [missionsOpen, setMissionsOpen] = useState(false);
 
   useEffect(() => {
@@ -52,7 +52,12 @@ export default function DailyMissionsButton() {
           </span>
         )}
       </button>
-      <DailyMissionsPopup open={missionsOpen} onOpenChange={setMissionsOpen} missions={missions} />
+      <DailyMissionsPopup
+        open={missionsOpen}
+        onOpenChange={setMissionsOpen}
+        missions={missions}
+        bonusAwarded={bonusAwarded}
+      />
     </>
   );
 }

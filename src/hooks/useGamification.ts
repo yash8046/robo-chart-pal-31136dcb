@@ -81,7 +81,7 @@ export function useGamification() {
   }, []);
 
   const { streak, streakXPEarned } = useStreak();
-  const { missions, trackAction: trackMissionAction, refetch: refetchMissions } = useDailyMissions();
+  const { missions, trackAction: trackMissionAction, refetch: refetchMissions, bonusAwarded } = useDailyMissions();
   const { checkAndIncrement } = useDailyXPCap();
 
   // Fetch user level + achievements
@@ -393,6 +393,7 @@ export function useGamification() {
     xpGainEvent,
     streak,
     missions,
+    bonusAwarded,
     awardXP,
     trackFeatureUse,
     unlockAchievement,
