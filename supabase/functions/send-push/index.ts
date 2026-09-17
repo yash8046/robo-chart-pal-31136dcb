@@ -66,7 +66,8 @@ async function getAccessToken(serviceAccount: any): Promise<string> {
 
 async function sendFcm(
   projectId: string, accessToken: string, token: string,
-  title: string, body: string, data: Record<string, string>
+  title: string, body: string, data: Record<string, string>,
+  badge = 1,
 ) {
   const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
   const message = {
@@ -77,9 +78,12 @@ async function sendFcm(
       android: { priority: 'HIGH', notification: { sound: 'default' } },
       // iOS needs an explicit APNs block: without apns-priority + a sound/badge
       // aps payload, APNs silently throttles or drops the alert.
+      // `badge` MUST be the user's CURRENT unread count (server is the source of
+      // truth) — APNs overwrites the icon badge with this exact number, so a
+      // hardcoded 1 pinned every iPhone badge at 1 no matter how many arrived.
       apns: {
         headers: { 'apns-priority': '10' },
-        payload: { aps: { sound: 'default', badge: 1, 'mutable-content': 1 } },
+        payload: { aps: { sound: 'default', badge, 'mutable-content': 1 } },
       },
       webpush: { headers: { Urgency: 'high' } },
     },
