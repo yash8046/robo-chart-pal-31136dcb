@@ -28,7 +28,6 @@ import StockLogo from '@/components/StockLogo';
 import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
 import RecommendedForYou from '@/components/RecommendedForYou';
-import MarketInsightsSection from '@/components/MarketInsightsSection';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import { promptAuth } from '@/lib/guestMode';
 
@@ -637,7 +636,6 @@ function DesktopExploreTab() {
   return (
     <div className="space-y-6">
       <RecentlyViewedStocks />
-      <MarketInsightsSection />
       <RecommendedForYou />
       <ExploreStocks />
       
@@ -651,7 +649,6 @@ function ExploreTab() {
       {/* Primary banner: below the Explore/Watchlist/Holdings control, above Recently Viewed. */}
       <BannerAdSlot placement="home_primary" />
       <RecentlyViewedStocks />
-      <MarketInsightsSection />
       <RecommendedForYou />
       {/* ExploreStocks renders its own per-market banner (movers_in_top /
           movers_us_top) — no extra slot here, or India shows two. */}
