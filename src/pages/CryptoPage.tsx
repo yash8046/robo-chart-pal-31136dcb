@@ -98,24 +98,47 @@ function CryptoSummary() {
     .filter((o) => o.status === 'pending' && o.side === 'buy')
     .reduce((sum, o) => sum + (o.lockedAmountInr || 0), 0);
 
+  // Holdings prices come from the SHARED live feed (one Binance socket for the
+  // whole app) instead of a second 30s ticker poll of the same pairs.
+  const heldPairs = useMemo(
+    () => Array.from(new Set(positions.map((p) => p.pair))),
+    [positions.map((p) => p.pair).join(',')],
+  );
+  const livePairQuotes = useLiveCryptoPrices(heldPairs);
+
   useEffect(() => {
-    if (positions.length === 0) return;
+    for (const pair of heldPairs) {
+      const quote = livePairQuotes[pair.toUpperCase()];
+      if (quote && quote.price > 0) updatePositionPrice(pair, quote.price);
+    }
+  }, [heldPairs, livePairQuotes, updatePositionPrice]);
+
+  // Fallback only: if the shared feed has no quote for a held pair (socket not
+  // yet connected, or a pair the stream does not carry), fetch just those pairs
+  // at the original cadence so holdings and P&L are never left stale.
+  useEffect(() => {
+    if (heldPairs.length === 0) return;
 
     let active = true;
-    const symbols = Array.from(new Set(positions.map((position) => position.pair)));
-    const refreshPositionPrices = async () => {
-      const tickers = await fetchAllTickers(symbols);
+    const fillGaps = async () => {
+      const quotes = useLiveMarketStore.getState().cryptoPrices;
+      const stale = heldPairs.filter((p) => {
+        const q = quotes[p.toUpperCase()];
+        return !q || !(q.price > 0) || Date.now() - q.ts > 60_000;
+      });
+      if (stale.length === 0) return;
+      const tickers = await fetchAllTickers(stale);
       if (!active) return;
-      symbols.forEach((symbol) => {
+      stale.forEach((symbol) => {
         const ticker = tickers.get(symbol.toUpperCase());
         if (ticker) updatePositionPrice(symbol, parseFloat(ticker.lastPrice));
       });
     };
 
-    refreshPositionPrices().catch(() => {});
-    const interval = window.setInterval(() => refreshPositionPrices().catch(() => {}), 30_000);
+    fillGaps().catch(() => {});
+    const interval = window.setInterval(() => fillGaps().catch(() => {}), 30_000);
     return () => { active = false; window.clearInterval(interval); };
-  }, [positions.map((position) => position.pair).join(','), updatePositionPrice]);
+  }, [heldPairs, updatePositionPrice]);
 
 
   return (
