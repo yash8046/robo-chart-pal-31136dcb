@@ -113,7 +113,7 @@ function fmtMoney(price: number, currency: 'INR' | 'USD'): string {
 type Candidate =
   | { type: 'stock'; ticker: string; symbol: string; name: string; sector: string; region: 'india' | 'us' }
   | { type: 'crypto'; slug: string; pair: string; symbol: string; name: string }
-  | { type: 'index'; slug: string; symbol: string; name: string; region: 'us' | 'india' }
+  | { type: 'index'; slug: string; symbol: string; name: string; region: 'us' | 'india' | 'global' }
   | { type: 'sector'; slug: string; name: string }
   | { type: 'indicator'; slug: string; name: string; summary: string; category: string }
   | { type: 'strategy'; slug: string; name: string; summary: string };
@@ -121,21 +121,21 @@ type Candidate =
 /** Built once per session — plain array references, nothing loaded eagerly. */
 function candidatePool(): Candidate[] {
   const stocks: Candidate[] = INDIA_TOP_STOCKS.slice(0, 18).map((s) => ({
-    type: 'stock', ticker: s.ticker, symbol: s.symbol, name: s.name, sector: s.sector, region: 'india',
+    type: 'stock' as const, ticker: s.ticker, symbol: s.symbol, name: s.name, sector: s.sector, region: 'india' as const,
   }));
   const us: Candidate[] = topUsStocks(14).map((s: any) => ({
-    type: 'stock',
+    type: 'stock' as const,
     ticker: String(s.ticker ?? s.symbol ?? '').toLowerCase(),
     symbol: String(s.symbol ?? s.ticker ?? '').toUpperCase(),
     name: String(s.name ?? s.symbol ?? ''),
     sector: String(s.sector ?? ''),
-    region: 'us',
-  })).filter((s: any) => s.symbol);
+    region: 'us' as const,
+  })).filter((s) => Boolean(s.symbol));
   const crypto: Candidate[] = CRYPTO_ASSETS.slice(0, 12).map((c) => ({
-    type: 'crypto', slug: c.slug, pair: c.pair, symbol: c.symbol, name: c.name,
+    type: 'crypto' as const, slug: c.slug, pair: c.pair, symbol: c.symbol, name: c.name,
   }));
   const indices: Candidate[] = INDEX_ASSETS.map((i) => ({
-    type: 'index', slug: i.slug, symbol: i.symbol, name: i.name, region: i.region,
+    type: 'index' as const, slug: i.slug, symbol: i.symbol, name: i.name, region: i.region,
   }));
   const sectors: Candidate[] = SECTORS.map((s) => ({ type: 'sector', slug: s.slug, name: s.name }));
   const indicators: Candidate[] = INDICATORS.map((i) => ({
