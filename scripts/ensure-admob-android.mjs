@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TEST_ADMOB_APP_ID = 'ca-app-pub-8367984144739081~1142050331';
+// PRODUCTION AdMob app id for Android (publisher 8367984144739081). The name
+// used to say TEST, which read like a bug during audits — it is the live id.
+const ANDROID_ADMOB_APP_ID = 'ca-app-pub-8367984144739081~1142050331';
 
 const manifestPath = path.resolve('android/app/src/main/AndroidManifest.xml');
 const stringsPath = path.resolve('android/app/src/main/res/values/strings.xml');
@@ -40,12 +42,12 @@ function ensureStringsXml() {
   if (stringsXml.includes('name="admob_app_id"')) {
     stringsXml = stringsXml.replace(
       /<string name="admob_app_id">[\s\S]*?<\/string>/,
-      `<string name="admob_app_id">${TEST_ADMOB_APP_ID}</string>`
+      `<string name="admob_app_id">${ANDROID_ADMOB_APP_ID}</string>`
     );
   } else {
     stringsXml = stringsXml.replace(
       /<resources>/,
-      `<resources>\n    <string name="admob_app_id">${TEST_ADMOB_APP_ID}</string>`
+      `<resources>\n    <string name="admob_app_id">${ANDROID_ADMOB_APP_ID}</string>`
     );
   }
 
@@ -57,5 +59,5 @@ const manifestUpdated = ensureAndroidManifest();
 const stringsUpdated = ensureStringsXml();
 
 if (manifestUpdated && stringsUpdated) {
-  console.log('[AdMob Android Patch] Verified required test AdMob app ID for Android startup.');
+  console.log('[AdMob Android Patch] Verified production AdMob app ID for Android startup.');
 }
