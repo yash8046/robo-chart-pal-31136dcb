@@ -397,9 +397,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .subscribe();
 
     // Fallback for mobile/background sessions if realtime delivery is delayed.
+    // The realtime channel above is the primary signal, so this only needs to
+    // be a slow safety net — a 1-minute poll burned a request per minute per
+    // signed-in device for the whole session (battery + backend load).
     const interval = window.setInterval(() => {
+      if (document.hidden) return; // never poll while backgrounded
       enforceBanIfNeeded();
-    }, 60_000);
+    }, 5 * 60_000);
 
     return () => {
       window.clearInterval(interval);
@@ -407,18 +411,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [enforceBanIfNeeded, user?.id]);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     const currentUserId = user?.id;
     await import('@/lib/pushNotifications').then(m => m.detachPushNotifications(currentUserId)).catch(() => {});
     supabase.removeAllChannels();
     resetUserScopedState();
     setGuestMode(false);
     await supabase.auth.signOut();
-  };
+  }, [user?.id]);
 
-  return (
-    <AuthContext.Provider value={{ user, session, loading, isGuest, enterGuestMode, signOut }}>
-      {children}
-    </AuthContext.Provider>
+  // Stable identity: without this every consumer of useAuth() re-rendered on
+  // any provider state change (including silent token refreshes).
+  const value = useMemo(
+    () => ({ user, session, loading, isGuest, enterGuestMode, signOut }),
+    [user, session, loading, isGuest, enterGuestMode, signOut],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
