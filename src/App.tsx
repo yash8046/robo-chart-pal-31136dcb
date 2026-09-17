@@ -371,7 +371,11 @@ function StatusBarGuard() {
       .channel('paper-trades-sync')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'paper_trades', filter: `user_id=eq.${user.id}` },
+        // No server-side user filter on purpose: paper_trades uses the default
+        // replica identity, so DELETE payloads carry only the primary key and a
+        // user_id filter would silently drop them. Row visibility is already
+        // limited to the signed-in user by RLS.
+        { event: '*', schema: 'public', table: 'paper_trades' },
         (payload) => {
           const market = typeof payload.new === 'object' && payload.new && 'market' in payload.new
             ? (payload.new as { market?: string }).market
