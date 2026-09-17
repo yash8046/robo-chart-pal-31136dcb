@@ -467,7 +467,7 @@ export function buildForensicPrompt(pick: ForensicPick): string {
   const exchangeLine =
     pick.market === 'IN' ? 'Listed on NSE (India).'
     : pick.market === 'US' ? 'Listed on US exchanges (NYSE/NASDAQ).'
-    : 'Traded on Binance (USDT pair).';
+    : 'Traded on global crypto spot markets (USDT pair).';
 
   if (isCrypto) {
     return `Run a forensic risk audit on the ${assetWord} **${pick.label}** (symbol: ${pick.resolvedSymbol}). ${exchangeLine}

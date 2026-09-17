@@ -57,7 +57,7 @@ const HOME_FAQS = [
   },
   {
     q: "Where do the prices come from?",
-    a: "Stock, ETF and index data comes from public market-data feeds, primarily Yahoo Finance. Cryptocurrency data comes from Binance public market data. Foreign assets are converted to Indian rupees using live mid-market exchange rates. Data can be delayed, so confirm any price with your own broker before acting on it.",
+    a: "Stock, ETF and index data comes from public market-data feeds. Cryptocurrency data comes from public spot-market feeds. Foreign assets are converted to Indian rupees using live mid-market exchange rates. Data can be delayed, so confirm any price with your own broker before acting on it.",
   },
   {
     q: "How is the analysis on each page written?",

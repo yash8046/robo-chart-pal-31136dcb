@@ -201,8 +201,8 @@ public class NativeAdPlugin extends Plugin {
                 lp.leftMargin = 0;
                 lp.topMargin = 0;
                 host.setLayoutParams(lp);
-                host.setX(webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density));
-                host.setY(webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density));
+                host.setX(webLocation[0] - rootLocation[0] + x.floatValue() * density);
+                host.setY(webLocation[1] - rootLocation[1] + y.floatValue() * density);
                 applyTheme(adView, theme);
                 applyClip(host, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);
 
@@ -589,8 +589,11 @@ public class NativeAdPlugin extends Plugin {
             if (webView == null) return;
             webView.getLocationInWindow(webLocation);
             root.getLocationInWindow(rootLocation);
-            int absoluteLeft = webLocation[0] - rootLocation[0] + Math.round(x.floatValue() * density);
-            int absoluteTop = webLocation[1] - rootLocation[1] + Math.round(y.floatValue() * density);
+            // SUB-PIXEL: rounding the scroll-dependent offset to whole device
+            // pixels makes the overlay step while the WebView content scrolls
+            // smoothly — the visible wiggle. setX/setY take floats.
+            float absoluteLeft = webLocation[0] - rootLocation[0] + x.floatValue() * density;
+            float absoluteTop = webLocation[1] - rootLocation[1] + y.floatValue() * density;
 
             // SIZE changes are the only thing that may trigger a layout pass, and
             // they happen on rotation/resize only — not while scrolling.
@@ -605,8 +608,8 @@ public class NativeAdPlugin extends Plugin {
             // POSITION is an absolute assignment derived from the DOM anchor.
             // setX/setY write translation on the render node: no measure, no
             // layout, no accumulated deltas, so no drift.
-            if (v.getX() != absoluteLeft) v.setX(absoluteLeft);
-            if (v.getY() != absoluteTop) v.setY(absoluteTop);
+            if (Math.abs(v.getX() - absoluteLeft) > 0.01f) v.setX(absoluteLeft);
+            if (Math.abs(v.getY() - absoluteTop) > 0.01f) v.setY(absoluteTop);
 
             applyTheme(v, theme);
             applyClip(v, pw, ph, clipTop.floatValue() * density, clipBottom.floatValue() * density, exclusions, density);

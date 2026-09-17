@@ -36,6 +36,24 @@ export function getWebAppleCallbackUrl(origin = window.location.origin): string 
   return `${origin.replace(/\/$/, '')}/auth/callback`;
 }
 
+/** Published site the installed apps bounce their OAuth callback through. */
+export const NATIVE_BRIDGE_ORIGIN = 'https://algoinsight.in';
+
+/**
+ * Callback used by the INSTALLED apps for hosted OAuth (Apple on Android).
+ *
+ * A custom-scheme `redirectTo` (com.algo.insight://…) is only honoured when the
+ * scheme is present in the backend's redirect allow-list; otherwise the backend
+ * falls back to the Site URL and the sign-in silently completes on the website
+ * instead of returning to the app. Going through the https callback — which is
+ * always allow-listed — and having that page forward the tokens to the app's
+ * deep link is the same route Google sign-in already uses on Android, so the
+ * session is established INSIDE the app, never on the website.
+ */
+export function getNativeBridgeCallbackUrl(origin = NATIVE_BRIDGE_ORIGIN): string {
+  return `${getWebAppleCallbackUrl(origin)}?native=1`;
+}
+
 const debugAppleAuth = (milestone: string, details?: Record<string, unknown>) => {
   if (!import.meta.env.DEV) return;
   console.info(`[AppleAuth] ${milestone}`, details ?? {});

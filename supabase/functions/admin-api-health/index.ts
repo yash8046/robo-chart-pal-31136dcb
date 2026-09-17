@@ -140,7 +140,7 @@ async function checkResend(): Promise<CheckResult> {
 
 async function checkYahoo(): Promise<CheckResult> {
   return probe({
-    name: "Yahoo Finance", category: "market",
+    name: "Equity market data", category: "market",
     endpoint: "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=1d&interval=1d",
     init: { headers: { "User-Agent": "Mozilla/5.0" } },
     okDetail: () => "Chart endpoint reachable",
@@ -149,7 +149,7 @@ async function checkYahoo(): Promise<CheckResult> {
 
 async function checkBinance(): Promise<CheckResult> {
   return probe({
-    name: "Binance", category: "market",
+    name: "Crypto market data", category: "market",
     endpoint: "https://api.binance.com/api/v3/ping",
     okDetail: () => "Ping OK",
   });

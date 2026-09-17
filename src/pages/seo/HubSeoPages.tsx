@@ -47,7 +47,7 @@ export function MarketSeoPage() {
     : US_STOCK_UNIVERSE.slice(0, 60).map((s) => ({ href: `/stocks/${s.symbol.toLowerCase()}`, label: s.name, sub: s.symbol }));
 
   const faqs: FaqItem[] = [
-    { q: isCrypto ? "How does AlgoInsight track crypto prices?" : "How does AlgoInsight source these prices?", a: isCrypto ? "Prices stream from Binance in real time via a WebSocket connection." : "Prices are sourced from Yahoo Finance and other primary providers, typically refreshing within a few seconds during market hours." },
+    { q: isCrypto ? "How does AlgoInsight track crypto prices?" : "How does AlgoInsight source these prices?", a: isCrypto ? "Prices stream from public crypto spot-market feeds in real time over a live connection." : "Prices are sourced from public market-data feeds, typically refreshing within a few seconds during market hours." },
     { q: "Can I trade real money on AlgoInsight?", a: "No. AlgoInsight is a research and paper-trading platform. Every user starts with virtual capital and can practise long or short positions risk-free." },
     { q: "Does AlgoInsight give buy or sell recommendations?", a: "No. All AI Insights are observational — framed as BULLISH / BEARISH / NEUTRAL BIAS. AlgoInsight is not a SEBI-registered investment advisor or SEC-registered broker-dealer." },
   ];
@@ -272,7 +272,7 @@ export function CompareSeoPage() {
   const breadcrumbs = [{ name: "Home", url: canonicalUrl("/") }, { name: `${aSym} vs ${bSym}`, url }];
   const faqs: FaqItem[] = [
     { q: `Should I buy ${aSym} or ${bSym}?`, a: `AlgoInsight does not make buy or sell recommendations. This page shows an observational comparison of live prices and technical context for both — the decision remains yours.` },
-    { q: `How are these prices sourced?`, a: `Stock prices come from Yahoo Finance; crypto prices from Binance. Both refresh in near real time on the individual asset pages linked below.` },
+    { q: `How are these prices sourced?`, a: `Stock prices come from public market-data feeds; crypto prices from public spot-market feeds. Both refresh in near real time on the individual asset pages linked below.` },
     { q: `Can I paper-trade both on AlgoInsight?`, a: `Yes. Every AlgoInsight user starts with virtual capital and can practise trades on ${aSym}, ${bSym}, and thousands of other tickers risk-free.` },
   ];
   const schemas = [organizationSchema(), breadcrumbSchema(breadcrumbs), faqSchema(faqs), articleSchema({ headline: title, description, url })];

@@ -11,7 +11,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
 import BrandLogo from '@/components/BrandLogo';
 import BrandWordmark from '@/components/BrandWordmark';
-import { appleAuthErrorMessage, debugAppleAuth, getAppleAuthRuntime, getWebAppleCallbackUrl } from '@/lib/appleAuthFlow';
+import { appleAuthErrorMessage, debugAppleAuth, getAppleAuthRuntime, getNativeBridgeCallbackUrl, getWebAppleCallbackUrl } from '@/lib/appleAuthFlow';
 
 // ReDoS-safe input validation with bounded length caps.
 // zod's .email() uses a linear-time matcher; we additionally cap length
@@ -149,14 +149,18 @@ export default function AuthPage() {
         toast.success('Signed in with Apple!');
       } else if (runtime === 'android-native') {
         // Android uses the project's configured Apple Services ID through the
-        // backend, then returns to this installed app via its custom scheme.
+        // backend, then returns to THIS installed app.
+        //
+        // The custom scheme is not used as `redirectTo`: unless the scheme is in
+        // the backend redirect allow-list the backend falls back to the Site URL
+        // and sign-in finishes on the website. The https callback page is always
+        // allow-listed and immediately forwards the tokens to
+        // com.algo.insight://auth/callback, which the manifest intent-filter
+        // hands to this app — the identical route Google sign-in already uses.
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'apple',
           options: {
-            // Deep link straight back into the installed app. Sending the
-            // browser to the website instead finished sign-in on the website
-            // and never returned to the app.
-            redirectTo: 'com.algo.insight://auth/callback',
+            redirectTo: getNativeBridgeCallbackUrl(),
             skipBrowserRedirect: true,
           },
         });

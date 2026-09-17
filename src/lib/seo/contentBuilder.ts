@@ -129,7 +129,7 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
   if (a.marketCap || a.peRatio || a.dividendYield !== undefined) {
     sections.push({
       heading: `Key statistics`,
-      body: `Market capitalization: ${fmtLarge(a.marketCap, currency)}. P/E ratio: ${a.peRatio ? a.peRatio.toFixed(2) : "—"}. Dividend yield: ${a.dividendYield !== undefined ? `${a.dividendYield.toFixed(2)}%` : "—"}. These metrics evolve with earnings, corporate actions, and market conditions — AlgoInsight refreshes them from Yahoo Finance and other primary sources.`,
+      body: `Market capitalization: ${fmtLarge(a.marketCap, currency)}. P/E ratio: ${a.peRatio ? a.peRatio.toFixed(2) : "—"}. Dividend yield: ${a.dividendYield !== undefined ? `${a.dividendYield.toFixed(2)}%` : "—"}. These metrics evolve with earnings, corporate actions, and market conditions — AlgoInsight refreshes them from public market-data feeds.`,
     });
   }
 
@@ -211,7 +211,7 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
       q: `Where does ${a.symbol} trade?`,
       a: a.exchange
         ? `${a.symbol} trades on ${a.exchange}${a.region === "india" ? " during Indian market hours (09:15–15:30 IST)" : a.region === "us" ? " during US market hours (09:30–16:00 ET)" : ""}.`
-        : `${a.symbol} is tracked on AlgoInsight with data sourced from Yahoo Finance and other primary providers.`,
+        : `${a.symbol} is tracked on AlgoInsight with data sourced from public market-data feeds.`,
     },
     {
       q: `Can I paper-trade ${a.symbol} on AlgoInsight?`,
@@ -223,7 +223,7 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
     },
     {
       q: `How accurate is the ${a.name} price shown here?`,
-      a: `Prices are pulled from public market-data providers (Yahoo Finance for stocks and ETFs, Binance for crypto) and typically refresh within a few seconds during market hours. Small delays and vendor gaps can occur — always confirm against your broker before acting on real money.`,
+      a: `Prices are pulled from public market-data feeds for stocks and ETFs and from public crypto spot-market feeds, and typically refresh within a few seconds during market hours. Small delays and vendor gaps can occur — always confirm against your broker before acting on real money.`,
     },
     {
       q: `What are ${a.symbol} trading hours?`,

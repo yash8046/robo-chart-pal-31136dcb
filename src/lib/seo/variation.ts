@@ -55,7 +55,7 @@ const US: ExchangeProfile = {
 };
 
 const CRYPTO: ExchangeProfile = {
-  name: "global crypto exchanges (spot data sourced from Binance)",
+  name: "global crypto exchanges (public spot-market data)",
   regulator:
     "no single securities regulator; rules vary by jurisdiction and, in India, gains are taxed under the VDA regime",
   hours: "24 hours a day, 7 days a week, including weekends and public holidays",
