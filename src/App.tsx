@@ -110,6 +110,7 @@ const CreditsPage = lazyWithRetry(() => import("./pages/CreditsPage.tsx"));
 const ShareRedirectPage = lazyWithRetry(() => import("./pages/ShareRedirectPage.tsx"));
 const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
 const SettingsPage = lazyWithRetry(() => import("./pages/SettingsPage.tsx"));
+const InsightsFeedPage = lazyWithRetry(() => import("./pages/InsightsFeedPage.tsx"));
 // Admin chunks: bundled together via webpackChunkName-style magic comment
 // and preloaded eagerly when any /admin route is hit (see preloadAdminChunks).
 const adminImports = {
