@@ -5,7 +5,8 @@
  * Three states: fresh · expiring soon · expired (see analysisExpiry.ts).
  * Purely presentational — validity is computed by the expiry engine.
  */
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
+import { useSecondTick } from '@/hooks/useSecondTick';
 import { Clock, AlertTriangle, RefreshCw, Info } from 'lucide-react';
 import {
   formatClockTime,
@@ -65,11 +66,8 @@ function AnalysisFreshnessImpl({
   regenerating,
   className = '',
 }: Props) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  // Shared app-wide 1s heartbeat instead of a per-instance interval.
+  const now = useSecondTick();
 
   const state = freshnessState(generatedAt, expiresAt, now);
   const s = stateStyles[state];

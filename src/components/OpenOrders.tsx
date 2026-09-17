@@ -1,4 +1,5 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useSecondTick } from '@/hooks/useSecondTick';
 import { useShallow } from 'zustand/react/shallow';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
@@ -140,14 +141,9 @@ export default function OpenOrders() {
 
   // Re-render every second so the countdowns tick down live.
   // Hook must run unconditionally before any early-return for valid Rules-of-Hooks behavior.
-  const [now, setNow] = useState(() => Date.now());
+  const now = useSecondTick(openOrders.length > 0 || bracketGroups.length > 0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editPrice, setEditPrice] = useState('');
-  useEffect(() => {
-    if (openOrders.length === 0 && bracketGroups.length === 0) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [openOrders.length, bracketGroups.length]);
 
   if (isGuest || (openOrders.length === 0 && bracketGroups.length === 0)) return null;
 

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
+import { useLiveMarketStore } from '@/stores/liveMarketStore';
 import { useSipHoldings, type SipHolding } from '@/hooks/useSipData';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
@@ -103,13 +105,60 @@ export function useSipHoldingsLive() {
   const { data: chargesMap } = useSipChargesByHolding();
   const [prices, setPrices] = useState<Record<string, number>>({});
 
+  // Crypto SIP holdings read from the SHARED live feed (the single Binance
+  // socket the rest of the app already uses) instead of one extra REST request
+  // per holding every 20s. Same INR conversion as fetchPrice() below.
+  const cryptoPairs = useMemo(() => {
+    const list = (holdings || [])
+      .filter((h) => h.asset_type === 'crypto')
+      .map((h) => (h.symbol.endsWith('USDT') ? h.symbol : `${h.symbol}USDT`));
+    return Array.from(new Set(list));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(holdings || []).filter((h) => h.asset_type === 'crypto').map((h) => h.symbol).join(',')]);
+  const liveCrypto = useLiveCryptoPrices(cryptoPairs);
+
+  useEffect(() => {
+    const cryptoHoldings = (holdings || []).filter((h) => h.asset_type === 'crypto');
+    if (cryptoHoldings.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const usdToInr = await getUsdToInrRate();
+      if (cancelled) return;
+      setPrices((prev) => {
+        const next = { ...prev };
+        let mutated = false;
+        for (const h of cryptoHoldings) {
+          const pair = h.symbol.endsWith('USDT') ? h.symbol : `${h.symbol}USDT`;
+          const quote = liveCrypto[pair.toUpperCase()];
+          if (quote && quote.price > 0) {
+            const inr = quote.price * usdToInr;
+            const key = `crypto:${h.symbol}`;
+            if (next[key] !== inr) { next[key] = inr; mutated = true; }
+          }
+        }
+        return mutated ? next : prev;
+      });
+    })();
+    return () => { cancelled = true; };
+  }, [holdings, liveCrypto]);
+
   useEffect(() => {
     if (!holdings?.length) return;
     let cancelled = false;
 
     const refresh = async () => {
+      // Skip anything the shared feed already covers with a fresh quote; only
+      // fall back to a direct fetch when it does not.
+      const sharedQuotes = useLiveMarketStore.getState().cryptoPrices;
+      const pending = holdings.filter((h) => {
+        if (h.asset_type !== 'crypto') return true;
+        const pair = h.symbol.endsWith('USDT') ? h.symbol : `${h.symbol}USDT`;
+        const q = sharedQuotes[pair.toUpperCase()];
+        return !q || !(q.price > 0) || Date.now() - q.ts > 60_000;
+      });
+      if (pending.length === 0) return;
       const entries = await Promise.all(
-        holdings.map(async (h) => {
+        pending.map(async (h) => {
           const p = await fetchPrice(h.symbol, h.asset_type);
           return [`${h.asset_type}:${h.symbol}`, p] as const;
         })
