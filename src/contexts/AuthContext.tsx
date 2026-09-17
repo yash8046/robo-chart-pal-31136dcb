@@ -63,6 +63,17 @@ function resetUserScopedState() {
     // Clear ad-free entitlement cache so next account gets fresh ad state
     localStorage.removeItem('__backend_ad_free_entitlement');
     localStorage.removeItem('__billing_subs');
+
+    // Feature caches that are NOT user-scoped in their own module. Without
+    // these the next account briefly sees the previous account's alerts,
+    // credit balance, pinned tools and saved chart drawings.
+    localStorage.removeItem('price_alerts');
+    localStorage.removeItem('algoinsight_credits_cache');
+    localStorage.removeItem('algoinsight_pinned_tools');
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('chart_drawings')) localStorage.removeItem(key);
+    }
   } catch {}
 
   // Reset in-memory zustand state to defaults
