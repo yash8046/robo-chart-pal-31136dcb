@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
+import { useLiveMarketStore } from '@/stores/liveMarketStore';
 import { useSipHoldings, type SipHolding } from '@/hooks/useSipData';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
