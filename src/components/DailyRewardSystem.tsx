@@ -281,6 +281,7 @@ export function DailyRewardPopup() {
     if (!canClaimDaily || claimedDay === currentDayIndex) return;
 
     const optimisticAmount = DAILY_REWARD_AMOUNTS[currentDayIndex];
+    setClaiming(true);
 
     // Optimistic: the reward reads as claimed and becomes dismissible the
     // instant the user taps. The network call continues in the background and
@@ -289,7 +290,6 @@ export function DailyRewardPopup() {
     setSpark(true);
     if (seenKey) localStorage.setItem(seenKey, '1');
     window.setTimeout(() => setSpark(false), 1800);
-    window.setTimeout(() => setOpen(false), 1200);
 
     try {
       const { data, error } = await supabase.functions.invoke('claim-daily-credits');
@@ -307,6 +307,7 @@ export function DailyRewardPopup() {
         return;
       }
 
+      window.setTimeout(() => setOpen(false), 1200);
       if (!data?.claimed) {
         toast.success(`Claimed ${data?.added ?? optimisticAmount} credits!`);
       }
@@ -317,6 +318,8 @@ export function DailyRewardPopup() {
       setSpark(false);
       if (seenKey) localStorage.removeItem(seenKey);
       toast.error('Could not claim credits. Try again later.');
+    } finally {
+      setClaiming(false);
     }
   }, [claiming, canClaimDaily, claimedDay, currentDayIndex, fetchCredits, refetch, seenKey]);
 
