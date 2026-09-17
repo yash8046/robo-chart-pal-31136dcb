@@ -627,6 +627,16 @@ Deno.serve(async (req) => {
 
     const accessToken = await getAccessToken(serviceAccount);
 
+    // iOS badge = current unread count from the database (computed AFTER the
+    // notification-center rows above were written, so this send is included).
+    const unreadByUser = await computeUnreadCounts(admin, uids as string[]);
+    const badgeFor = (uid: string) => {
+      const n = unreadByUser.get(uid) ?? 0;
+      // Deliveries that intentionally skip the notification center (e.g. price
+      // alerts) leave no unread row — keep at least 1 so the icon still marks it.
+      return skip_center && n < 1 ? 1 : n;
+    };
+
     let sent = 0, failed = 0;
     const stale: string[] = [];
     const transient: { token_id: string; error: string }[] = [];
@@ -642,6 +652,7 @@ Deno.serve(async (req) => {
           personalizeTitle(title, row.user_id),
           personalizeBody(body, row.user_id),
           stringData,
+          badgeFor(row.user_id),
         ))
       );
       results.forEach((r, idx) => {
