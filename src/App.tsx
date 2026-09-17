@@ -320,31 +320,73 @@ function StatusBarGuard() {
     }
   }, [loading, location.pathname, user]);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel('global-paper-trades-sync')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'paper_trades' }, (payload) => {
-        const market = typeof payload.new === 'object' && payload.new && 'market' in payload.new
-          ? (payload.new as { market?: string }).market
-          : typeof payload.old === 'object' && payload.old && 'market' in payload.old
-            ? (payload.old as { market?: string }).market
-            : undefined;
+  // Live trade sync is only needed on screens that actually display trades,
+  // positions, balances or orders. Screens like Settings, Credits, Admin and
+  // the market lists used to hold the same subscription open for the whole
+  // session and reload the full portfolio dataset on every event.
+  const needsTradeSync = tradeSyncRoute(location.pathname);
 
-        if (market === 'crypto') {
-          if (cryptoEnabled) loadCryptoDB();
+  useEffect(() => {
+    if (!user || !needsTradeSync) return;
+
+    let cancelled = false;
+    let stockTimer: number | undefined;
+    let cryptoTimer: number | undefined;
+
+    // Coalesce bursts (a bracket fill writes several rows) into one reload.
+    const reloadStock = () => {
+      window.clearTimeout(stockTimer);
+      stockTimer = window.setTimeout(() => { if (!cancelled) loadStockDB(); }, 400);
+    };
+    const reloadCrypto = () => {
+      if (!cryptoEnabled) return;
+      window.clearTimeout(cryptoTimer);
+      cryptoTimer = window.setTimeout(() => { if (!cancelled) loadCryptoDB(); }, 400);
+    };
+
+    // Catch up on anything that changed while this screen had no subscription.
+    loadStockDB();
+    reloadCrypto();
+
+    const channel = supabase
+      .channel('paper-trades-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'paper_trades', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          const market = typeof payload.new === 'object' && payload.new && 'market' in payload.new
+            ? (payload.new as { market?: string }).market
+            : typeof payload.old === 'object' && payload.old && 'market' in payload.old
+              ? (payload.old as { market?: string }).market
+              : undefined;
+
+          if (market === 'crypto') reloadCrypto();
+          else if (market === 'stock') reloadStock();
+          else {
+            reloadStock();
+            reloadCrypto();
+          }
         }
-        else if (market === 'stock') loadStockDB();
-        else {
-          loadStockDB();
-          if (cryptoEnabled) loadCryptoDB();
-        }
-      })
+      )
       .subscribe();
 
+    // Realtime can drop delivery while the app is backgrounded on mobile;
+    // resync once on return instead of polling.
+    const onVisible = () => {
+      if (document.hidden) return;
+      reloadStock();
+      reloadCrypto();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
+      cancelled = true;
+      window.clearTimeout(stockTimer);
+      window.clearTimeout(cryptoTimer);
+      document.removeEventListener('visibilitychange', onVisible);
       supabase.removeChannel(channel);
     };
-  }, [cryptoEnabled, loadCryptoDB, loadStockDB]);
+  }, [cryptoEnabled, loadCryptoDB, loadStockDB, needsTradeSync, user?.id]);
 
   return null;
 }
