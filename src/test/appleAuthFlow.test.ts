@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Capacitor } from '@capacitor/core';
-import { appleAuthErrorMessage, getAppleAuthRuntime, getWebAppleCallbackUrl, readOAuthParams } from '@/lib/appleAuthFlow';
+import { getNativeBridgeCallbackUrl, appleAuthErrorMessage, getAppleAuthRuntime, getWebAppleCallbackUrl, readOAuthParams } from '@/lib/appleAuthFlow';
 
 describe('Apple OAuth callback handling', () => {
   it('uses the public same-origin callback without exposing a client id', () => {
@@ -54,5 +54,10 @@ describe('Apple OAuth callback handling', () => {
     expect(appleAuthErrorMessage('profile setup failed')).toBe(
       "Authentication succeeded, but we couldn't finish setting up your account.",
     );
+  });
+});
+describe('native bridge callback', () => {
+  it('returns the app to the installed shell through the allow-listed https callback', () => {
+    expect(getNativeBridgeCallbackUrl()).toBe('https://algoinsight.in/auth/callback?native=1');
   });
 });
