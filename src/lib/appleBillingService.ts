@@ -369,9 +369,17 @@ export async function initAppleBilling(): Promise<void> {
   }
   await recoverAppleTransactions();
   if (!recoveryTimer) {
+    // Unchanged recovery logic — just not while backgrounded, plus an immediate
+    // retry when the app comes back to the foreground.
     recoveryTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       recoverAppleTransactions().catch(() => {});
     }, 30_000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) recoverAppleTransactions().catch(() => {});
+      });
+    }
   }
   silentRestoreOnce().catch(() => {});
 }
