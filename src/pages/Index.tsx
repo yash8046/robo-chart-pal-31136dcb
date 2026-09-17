@@ -28,6 +28,7 @@ import StockLogo from '@/components/StockLogo';
 import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
 import RecommendedForYou from '@/components/RecommendedForYou';
+import MarketInsightsSection from '@/components/MarketInsightsSection';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import { promptAuth } from '@/lib/guestMode';
 
