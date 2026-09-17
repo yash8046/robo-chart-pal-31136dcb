@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { lookupYahooSymbol } from '@/lib/symbolDirectory';
+import { capMapCache } from '@/lib/cacheUtils';
 
 export interface YahooCandle {
   time: number;
@@ -305,6 +306,7 @@ export async function fetchYahooFinanceData(
   }
 
   dataCache.set(cacheKey, { data: result, ts: Date.now() });
+  capMapCache(dataCache, MAX_CACHED_SERIES);
   return result;
 }
 
