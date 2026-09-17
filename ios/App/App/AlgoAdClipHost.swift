@@ -40,23 +40,35 @@ final class AlgoAdClipHost: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// Apply the full (stable) ad frame and the visible clipping window.
+    ///
+    /// Called once per scroll frame, so it must be animation-free and must not
+    /// run a constraint pass unless a constant actually changed. Implicit
+    /// CoreAnimation actions on `frame`/`mask` interpolate the overlay towards
+    /// each new scroll position, which reads on screen as the ad shaking a
+    /// fraction of a frame behind the page.
     func apply(fullFrame: CGRect, visible: CGRect, exclusions: [AlgoAdExclusion] = []) {
-        frame = visible
-        contentLeading.constant = fullFrame.minX - visible.minX
-        contentTop.constant = fullFrame.minY - visible.minY
-        contentWidth.constant = fullFrame.width
-        contentHeight.constant = fullFrame.height
-        isHidden = visible.height < 24 || visible.width < 24
-        // Exclusions arrive relative to the full ad frame; move them into the
-        // clip host's own coordinate space.
         let dx = fullFrame.minX - visible.minX
         let dy = fullFrame.minY - visible.minY
-        self.exclusions = exclusions.map {
-            AlgoAdExclusion(rect: $0.rect.offsetBy(dx: dx, dy: dy), radius: $0.radius)
+        let hidden = visible.height < 24 || visible.width < 24
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        UIView.performWithoutAnimation {
+            if frame != visible { frame = visible }
+            if isHidden != hidden { isHidden = hidden }
+            var needsLayout = false
+            if contentLeading.constant != dx { contentLeading.constant = dx; needsLayout = true }
+            if contentTop.constant != dy { contentTop.constant = dy; needsLayout = true }
+            if contentWidth.constant != fullFrame.width { contentWidth.constant = fullFrame.width; needsLayout = true }
+            if contentHeight.constant != fullFrame.height { contentHeight.constant = fullFrame.height; needsLayout = true }
+            // Exclusions arrive relative to the full ad frame; move them into the
+            // clip host's own coordinate space.
+            self.exclusions = exclusions.map {
+                AlgoAdExclusion(rect: $0.rect.offsetBy(dx: dx, dy: dy), radius: $0.radius)
+            }
+            AlgoAdMask.apply(maskLayer, to: self, exclusions: self.exclusions)
+            if needsLayout { layoutIfNeeded() }
         }
-        AlgoAdMask.apply(maskLayer, to: self, exclusions: self.exclusions)
-        setNeedsLayout()
-        layoutIfNeeded()
+        CATransaction.commit()
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

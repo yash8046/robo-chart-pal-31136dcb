@@ -4,13 +4,13 @@ Here’s a high-quality Lovable prompt you can directly paste to generate your a
 
 🚀 Lovable Prompt — Algo Trading Platform (Stocks + Crypto + AI Ready)
 
-Build a modern, scalable Algo Trading Web Platform with support for both Stock Market (Yahoo Finance API) and Cryptocurrency (Binance API). The platform should be production-ready in architecture but initially support paper trading (simulation mode only).
+Build a modern, scalable Algo Trading Web Platform with support for both Stock Market (public market-data feeds) and Cryptocurrency (public spot-market feeds). The platform should be production-ready in architecture but initially support paper trading (simulation mode only).
 
 🎯 Core Features
 
 1. 📊 Market Data Integration
 
-Integrate Yahoo Finance API for stock market data:
+Integrate public market-data feeds for stock market data:
 
 OHLC (Open, High, Low, Close)
 
@@ -18,7 +18,7 @@ Historical candles
 
 Volume
 
-Integrate Binance API for crypto:
+Integrate public crypto spot-market feeds:
 
 Real-time price streaming (WebSocket preferred)
 
@@ -212,9 +212,9 @@ Export trade history
 
 Build a TradingView-like platform that supports:
 
-Stocks (Yahoo Finance)
+Stocks (market-data feeds)
 
-Crypto (Binance)
+Crypto (spot-market feeds)
 
 Paper trading
 

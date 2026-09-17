@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
   showNativeAd,
@@ -83,8 +83,11 @@ export default function NativeAdSlot({
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  // Global gates — same logic as the interstitial/rewarded path.
-  const gated = areAdSlotsSuppressed();
+  // Global gates — same logic as the interstitial/rewarded path. Resolved once
+  // per mount: the checks read cached entitlement + feature-flag state, and the
+  // parent re-renders on every live price tick, so calling them on each render
+  // put avoidable work on the main thread during scrolling.
+  const gated = useMemo(() => areAdSlotsSuppressed(), []);
 
   // Tell the wrapper whether this slot takes up any room at all, so paddings /
   // margins around it collapse for ad-free users, before the ad exists, and on
@@ -164,10 +167,16 @@ export default function NativeAdSlot({
 
     const measure = (): NativeAdRect => {
       const r = el.getBoundingClientRect();
-      const top = Math.round(r.top);
-      const left = Math.round(r.left);
-      const width = Math.round(r.width);
-      const height = Math.round(r.height);
+      // SUB-PIXEL on purpose. Rounding the scroll-dependent Y to whole CSS px
+      // made the native overlay step by 1 CSS px (2–3 device px) at arbitrary
+      // moments during a smooth scroll — that step, against smoothly scrolling
+      // WebView content, is exactly the visible wiggle. Fractional values are
+      // passed straight through to the native layer, which positions in
+      // floating point.
+      const top = r.top;
+      const left = r.left;
+      const width = r.width;
+      const height = r.height;
       const right = left + width;
       const bottomEdge = top + height;
 
@@ -216,8 +225,8 @@ export default function NativeAdSlot({
         y: top,
         width,
         height,
-        clipTop: Math.max(0, Math.round(topBoundary) - top),
-        clipBottom: Math.max(0, bottomEdge - Math.round(boundary)),
+        clipTop: Math.max(0, topBoundary - top),
+        clipBottom: Math.max(0, bottomEdge - boundary),
         exclusions,
         theme: resolveTheme(),
       };
@@ -229,14 +238,16 @@ export default function NativeAdSlot({
         .map((e) => `${Math.round(e.left)},${Math.round(e.top)},${Math.round(e.right)},${Math.round(e.bottom)}`)
         .join('|');
 
+    // Sub-pixel epsilon: with fractional geometry a 0.5 px dead band would hold
+    // the overlay back until the error grew, then snap it — the wiggle again.
     const same = (a: NativeAdRect | null, b: NativeAdRect) =>
       !!a &&
-      Math.abs(a.x - b.x) < 0.5 &&
-      Math.abs(a.y - b.y) < 0.5 &&
-      Math.abs(a.width - b.width) < 0.5 &&
-      Math.abs(a.height - b.height) < 0.5 &&
-      Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.5 &&
-      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.5 &&
+      Math.abs(a.x - b.x) < 0.02 &&
+      Math.abs(a.y - b.y) < 0.02 &&
+      Math.abs(a.width - b.width) < 0.02 &&
+      Math.abs(a.height - b.height) < 0.02 &&
+      Math.abs((a.clipTop ?? 0) - (b.clipTop ?? 0)) < 0.02 &&
+      Math.abs((a.clipBottom ?? 0) - (b.clipBottom ?? 0)) < 0.02 &&
       a.theme === b.theme &&
       exKey(a) === exKey(b);
 

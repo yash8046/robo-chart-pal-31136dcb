@@ -74,7 +74,7 @@ export const DIRECTORIES: DirectoryDef[] = [
     description:
       "Directory of every cryptocurrency covered on AlgoInsight, with live prices in rupees and dollars, charts, technical context and non-advisory AI insight.",
     intro:
-      "Cryptocurrency pages use Binance spot market data and trade continuously — 24 hours a day, every day, with no market holidays. Prices are shown converted to Indian rupees at live mid-market rates. Volatility here is materially higher than in equities, and these markets are unregulated in many jurisdictions.",
+      "Cryptocurrency pages use public spot-market data and trade continuously — 24 hours a day, every day, with no market holidays. Prices are shown converted to Indian rupees at live mid-market rates. Volatility here is materially higher than in equities, and these markets are unregulated in many jurisdictions.",
     items: () =>
       CRYPTO_ASSETS.map((c) => ({
         href: `/crypto-asset/${c.slug}`,
@@ -212,8 +212,8 @@ export function DirectoryIndexPage() {
 
       <SeoSection heading="How this content is produced">
         <p>
-          Prices and statistics come from market-data providers — Yahoo Finance for equities, ETFs and indices, Binance for
-          cryptocurrencies — and refresh when the page loads and while it stays open. The written context around them is
+          Prices and statistics come from public market-data feeds for equities, ETFs and indices, and from public crypto
+          spot-market feeds — and refresh when the page loads and while it stays open. The written context around them is
           assembled from that live data together with reference material about the exchange, sector and asset type. AI
           Insights are labelled as such and are observational: they describe directional pressure as a bias, never as a
           buy, sell or price target. Our{" "}

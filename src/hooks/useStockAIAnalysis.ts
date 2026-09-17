@@ -3,7 +3,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence } from '@/lib/technicalIndicators';
 import { supabase } from '@/integrations/supabase/client';
 import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
-import { getSmartTTL, isOnCooldown, setCooldown } from '@/lib/cacheUtils';
+import { getSmartTTL, isOnCooldown, setCooldown, pruneStoredCache } from '@/lib/cacheUtils';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
@@ -74,8 +74,13 @@ function lsGet(key: string): { result: StockAIResult; expiry: number } | null {
     return parsed;
   } catch { return null; }
 }
+const MAX_STORED_ANALYSES = 30;
 function lsSet(key: string, entry: { result: StockAIResult; expiry: number }) {
   try { localStorage.setItem(LS_PREFIX + key, JSON.stringify(entry)); } catch {}
+  // Expired analyses used to stay in storage forever, one key per
+  // symbol+timeframe. Every read/write then paid for them on the WebView's
+  // synchronous storage. Pruning keeps the cache useful but bounded.
+  pruneStoredCache(LS_PREFIX, MAX_STORED_ANALYSES);
 }
 function readCache(key: string) {
   const mem = cache.get(key);

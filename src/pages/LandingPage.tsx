@@ -19,7 +19,7 @@ const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.algo.insight
 const FAQS = [
   { q: 'Is AlgoInsight free?', a: 'Yes — core features are free. Optional credits unlock advanced AI insights and higher usage limits.' },
   { q: 'Is this real trading?', a: 'No. AlgoInsight is paper trading only. All P&L is simulated against live market prices for educational purposes.' },
-  { q: 'Which markets are supported?', a: 'Indian equities (NSE), US equities, and the top crypto pairs from Binance, all converted to INR.' },
+  { q: 'Which markets are supported?', a: 'Indian equities (NSE), US equities, and the top global crypto pairs, all converted to INR.' },
   { q: 'Do you give buy/sell calls?', a: 'No. AlgoInsight is strictly non‑advisory. AI output is observational and labelled as "AI Insight".' },
   { q: 'Is my data safe?', a: 'We never ask for brokerage credentials and never connect to real funds. Auth is handled by industry‑standard providers.' },
 ];
@@ -41,7 +41,7 @@ const CAPABILITIES = [
 const TESTIMONIALS = [
   { name: 'Rohan S.', role: 'Beginner trader', quote: 'Finally a place to practice strategies without burning real money. The AI commentary is genuinely insightful.' },
   { name: 'Priya M.', role: 'Finance student', quote: 'Cleanest charts I have used on mobile. The backtesting feature is criminally underrated.' },
-  { name: 'Arjun K.', role: 'Crypto enthusiast', quote: 'INR conversion on Binance pairs is a small detail that makes a huge difference day‑to‑day.' },
+  { name: 'Arjun K.', role: 'Crypto enthusiast', quote: 'INR conversion on crypto pairs is a small detail that makes a huge difference day‑to‑day.' },
 ];
 
 function PlayIcon({ className = 'w-4 h-4' }: { className?: string }) {
@@ -473,7 +473,7 @@ export default function LandingPage() {
                 </h3>
                 <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
                   Run multi‑leg strategies over years of history, then read the equity curve, drawdown and
-                  trade log side by side. Crypto pairs from Binance are covered 24/7 in INR.
+                  trade log side by side. Global crypto pairs are covered 24/7 in INR.
                 </p>
               </Reveal>
               <Reveal className="lg:order-1"><BacktestPreview /></Reveal>

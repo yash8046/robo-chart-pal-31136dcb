@@ -75,3 +75,64 @@ export function getCooldownRemaining(key: string): number {
   if (!last) return 0;
   return Math.max(0, COOLDOWN_MS - (Date.now() - last));
 }
+
+/* -------------------------------------------------------------------------
+ * Bounded caches
+ *
+ * Long WebView sessions (the installed iOS/Android app is never reloaded) turn
+ * an unbounded cache into a memory leak: every visited symbol/timeframe keeps
+ * its full candle array alive, and every expired localStorage entry keeps
+ * costing time on the synchronous storage the WebView uses. Both helpers cap
+ * growth without removing any useful caching.
+ * ---------------------------------------------------------------------- */
+
+/** Drop expired entries, then the oldest, until `max` remain. */
+export function capMapCache<K, V extends { ts?: number; expiry?: number }>(
+  map: Map<K, V>,
+  max: number,
+): void {
+  const now = Date.now();
+  for (const [k, v] of map) {
+    if (v.expiry !== undefined && v.expiry <= now) map.delete(k);
+  }
+  if (map.size <= max) return;
+  // Map preserves insertion order, so the head is the least recently written.
+  const overflow = map.size - max;
+  let i = 0;
+  for (const k of map.keys()) {
+    if (i++ >= overflow) break;
+    map.delete(k);
+  }
+}
+
+/**
+ * Remove expired entries under `prefix` and keep at most `max` of the rest
+ * (oldest `expiry` evicted first). Cheap: runs only when a cache is written.
+ */
+export function pruneStoredCache(prefix: string, max: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const now = Date.now();
+    const alive: { key: string; expiry: number }[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix)) continue;
+      let expiry = 0;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+        expiry = Number(parsed?.expiry ?? parsed?.t ?? 0);
+      } catch { expiry = 0; }
+      if (!expiry || expiry <= now) {
+        alive.push({ key, expiry: -1 }); // expired / unreadable → remove first
+      } else {
+        alive.push({ key, expiry });
+      }
+    }
+    const expired = alive.filter((e) => e.expiry === -1);
+    for (const e of expired) localStorage.removeItem(e.key);
+    const remaining = alive.filter((e) => e.expiry > 0).sort((a, b) => a.expiry - b.expiry);
+    for (let i = 0; i < remaining.length - max; i++) localStorage.removeItem(remaining[i].key);
+  } catch {
+    /* storage unavailable / quota — caching is best-effort */
+  }
+}

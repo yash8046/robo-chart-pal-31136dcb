@@ -86,8 +86,8 @@ export function AboutPage() {
 
       <h2>Where the data comes from</h2>
       <ul>
-        <li>Equity, ETF and index prices and fundamentals: public market-data feeds, primarily Yahoo Finance.</li>
-        <li>Cryptocurrency prices and order-book depth: Binance public market data.</li>
+        <li>Equity, ETF and index prices and fundamentals: public market-data feeds.</li>
+        <li>Cryptocurrency prices and order-book depth: public crypto spot-market feeds.</li>
         <li>Currency conversion: live mid-market exchange rates, refreshed continuously, so foreign assets can be displayed in Indian rupees.</li>
         <li>AI Insights: large language models applied to the market data above, constrained to observational language only.</li>
       </ul>
@@ -185,8 +185,8 @@ export function EditorialPolicyPage() {
       <p>
         Every asset page begins with market data: last price, day range, 52-week range, volume, market
         capitalisation and, where published, valuation ratios and dividend yield. Equity, ETF and index data comes
-        from public market-data feeds (primarily Yahoo Finance); cryptocurrency data comes from Binance public
-        market data. Missing values are shown as a dash — we never substitute an estimate for a number the provider
+        from public market-data feeds; cryptocurrency data comes from public crypto spot-market
+        feeds. Missing values are shown as a dash — we never substitute an estimate for a number the provider
         did not publish.
       </p>
 
@@ -361,7 +361,7 @@ export function PublicPrivacyPage() {
       <ul>
         <li>Cloud database, authentication and serverless functions (hosting our backend).</li>
         <li>Google (sign-in, Firebase analytics and messaging, advertising) and Apple (sign-in, push delivery, in-app purchases).</li>
-        <li>Market-data providers (Yahoo Finance, Binance) — these receive asset requests, not your identity.</li>
+        <li>Market-data providers for equity and crypto prices — these receive asset requests, not your identity.</li>
         <li>AI model providers, which receive market data and your prompt text for a single request and are not permitted to train on it.</li>
         <li>Payment processors for subscriptions. Card details never reach our servers.</li>
       </ul>

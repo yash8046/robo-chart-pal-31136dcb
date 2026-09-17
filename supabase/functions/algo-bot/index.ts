@@ -54,7 +54,7 @@ Navigation (5-tab bottom bar):
 - Home: market overview, watchlist, top movers, AI signals, recently viewed.
 - Portfolio: paper-trading positions, P&L, performance charts, trade history, open/limit orders, SIPs, price alerts.
 - Charts: full TradingView-style charting with 63 drawing tools, 30+ indicators, multi-timeframes, magnet mode, fullscreen, multi-chart split-screen comparison.
-- Crypto: Binance-powered live crypto with watchlists, top movers, paper trading, fundamentals.
+- Crypto: live crypto spot-market data with watchlists, top movers, paper trading, fundamentals.
 - Profile: account, gamification (XP, levels, achievements, daily missions, streaks), credits, region toggle (India/US), settings, notifications.
 
 Paper Trading:

@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { lookupYahooSymbol } from '@/lib/symbolDirectory';
+import { capMapCache } from '@/lib/cacheUtils';
 
 export interface YahooCandle {
   time: number;
@@ -77,7 +78,14 @@ const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }>
   '5Y':  { interval: '1wk', range: '5y' },
 };
 
-// In-memory cache for fast reloads
+// In-memory cache for fast reloads.
+//
+// BOUNDED on purpose: one entry can hold tens of thousands of candles (the
+// backtest ranges go up to 30 years), and the installed app keeps a single
+// WebView alive for days. Without a cap, browsing symbols/timeframes grew the
+// JS heap for the whole session, which is what pushed iOS into memory pressure
+// and stuttering. `capMapCache` keeps the most recently written entries.
+const MAX_CACHED_SERIES = 24;
 const dataCache = new Map<string, { data: YahooResponse; ts: number }>();
 let cacheDateKey = new Date().toISOString().slice(0, 10);
 const CACHE_TTL: Record<string, number> = {
@@ -298,6 +306,7 @@ export async function fetchYahooFinanceData(
   }
 
   dataCache.set(cacheKey, { data: result, ts: Date.now() });
+  capMapCache(dataCache, MAX_CACHED_SERIES);
   return result;
 }
 

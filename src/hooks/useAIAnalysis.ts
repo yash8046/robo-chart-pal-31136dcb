@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence, type TradeSignal } from '@/lib/technicalIndicators';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { capMapCache, pruneStoredCache } from '@/lib/cacheUtils';
 import { getCurrentLang } from '@/i18n';
 import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
@@ -94,9 +95,12 @@ function readCache(key: string): { result: AIAnalysisResult; expiry: number } | 
     return parsed;
   } catch { return null; }
 }
+const MAX_STORED_ANALYSES = 30;
 function writeCache(key: string, entry: { result: AIAnalysisResult; expiry: number }) {
   cache.set(key, entry);
+  capMapCache(cache, MAX_STORED_ANALYSES);
   try { localStorage.setItem(LS_PREFIX + key, JSON.stringify(entry)); } catch {}
+  pruneStoredCache(LS_PREFIX, MAX_STORED_ANALYSES);
 }
 const CACHE_TTL = 10 * 60 * 1000; // 10 min (was 5m)
 

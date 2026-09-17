@@ -17,7 +17,7 @@ export async function fetchKlines(
 ): Promise<BinanceCandle[]> {
   const url = `${BINANCE_REST}/klines?symbol=${symbol.toUpperCase()}&interval=${interval}&limit=${limit}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Binance API error: ${res.status}`);
+  if (!res.ok) throw new Error(`Crypto market data error: ${res.status}`);
   const data = await res.json();
 
   return data.map((k: any[]) => ({
@@ -32,7 +32,7 @@ export async function fetchKlines(
 
 export async function fetchTicker(symbol: string) {
   const res = await fetch(`${BINANCE_REST}/ticker/24hr?symbol=${symbol.toUpperCase()}`);
-  if (!res.ok) throw new Error(`Binance ticker error: ${res.status}`);
+  if (!res.ok) throw new Error(`Crypto quote error: ${res.status}`);
   return res.json();
 }
 
@@ -40,7 +40,7 @@ export async function fetchLiveTicker(symbol: string): Promise<{ lastPrice: stri
   const res = await fetch(`${BINANCE_REST}/ticker/24hr?symbol=${symbol.toUpperCase()}&_=${Date.now()}`, {
     cache: 'no-store',
   });
-  if (!res.ok) throw new Error(`Binance ticker error: ${res.status}`);
+  if (!res.ok) throw new Error(`Crypto quote error: ${res.status}`);
   return res.json();
 }
 
@@ -66,7 +66,7 @@ export async function fetchAllTickers(symbols: string[]): Promise<Map<string, an
 
   const symbolParam = JSON.stringify(requested);
   const res = await fetch(`${BINANCE_REST}/ticker/24hr?symbols=${encodeURIComponent(symbolParam)}`);
-  if (!res.ok) throw new Error(`Binance batch ticker error: ${res.status}`);
+  if (!res.ok) throw new Error(`Crypto quote batch error: ${res.status}`);
   const data = await res.json();
 
   // Merge into cache so subsequent calls for any of these symbols are served from cache

@@ -647,9 +647,19 @@ export async function recoverPendingPurchases(): Promise<boolean> {
 export function startPurchaseRecovery() {
   if (!isNative() || recoveryTimer) return;
   recoverPendingPurchases().catch((error) => purchaseLog('recovery_error', { error: error instanceof Error ? error.message : String(error) }));
+  const tick = () => recoverPendingPurchases().catch((error) => purchaseLog('recovery_error', { error: error instanceof Error ? error.message : String(error) }));
+  // Recovery logic itself is unchanged; it simply does not run while the app is
+  // in the background (where the WebView is frozen and the wake-ups pile up).
+  // A pending purchase is retried immediately on return to the foreground.
   recoveryTimer = setInterval(() => {
-    recoverPendingPurchases().catch((error) => purchaseLog('recovery_error', { error: error instanceof Error ? error.message : String(error) }));
+    if (typeof document !== 'undefined' && document.hidden) return;
+    void tick();
   }, 30_000);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void tick();
+    });
+  }
 }
 
 /**

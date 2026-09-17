@@ -2,7 +2,7 @@
 
 > AI-powered market research and paper trading for Indian (NSE) and US stocks plus crypto. Educational only. Not financial advice.
 
-AlgoInsight is a mobile-first web and Android app for practicing paper trading, analyzing live charts, and reading non-advisory AI market observations. Users track Indian equities, US equities, and 100+ crypto pairs from Binance — all auto-converted to INR — with virtual capital. No real-money trading, no brokerage credentials, and no buy/sell recommendations are provided. SEBI/SEC-compliant disclaimers accompany every AI insight.
+AlgoInsight is a mobile-first web and Android app for practicing paper trading, analyzing live charts, and reading non-advisory AI market observations. Users track Indian equities, US equities, and 100+ global crypto pairs — all auto-converted to INR — with virtual capital. No real-money trading, no brokerage credentials, and no buy/sell recommendations are provided. SEBI/SEC-compliant disclaimers accompany every AI insight.
 
 ## Legal
 

@@ -419,21 +419,30 @@ final class AlgoNativeAdView: UIView {
     /// Host clip view = visible window; the GADNativeAdView inside always keeps
     /// its full size and simply slides under the clip, so partially scrolled
     /// ads stay visible without compressing any registered asset.
+    /// Runs once per scroll frame: no implicit animation (which would visibly
+    /// trail/shake the overlay behind the page) and no constraint pass unless a
+    /// constant really changed.
     func apply(fullFrame: CGRect, visible: CGRect, exclusions: [AlgoAdExclusion] = []) {
-        frame = visible
-        adLeading.constant = fullFrame.minX - visible.minX
-        adTop.constant = fullFrame.minY - visible.minY
-        adWidth.constant = fullFrame.width
-        adHeight.constant = fullFrame.height
-        isHidden = visible.height < 24 || visible.width < 24
         let dx = fullFrame.minX - visible.minX
         let dy = fullFrame.minY - visible.minY
-        self.exclusions = exclusions.map {
-            AlgoAdExclusion(rect: $0.rect.offsetBy(dx: dx, dy: dy), radius: $0.radius)
+        let hidden = visible.height < 24 || visible.width < 24
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        UIView.performWithoutAnimation {
+            if frame != visible { frame = visible }
+            if isHidden != hidden { isHidden = hidden }
+            var needsLayout = false
+            if adLeading.constant != dx { adLeading.constant = dx; needsLayout = true }
+            if adTop.constant != dy { adTop.constant = dy; needsLayout = true }
+            if adWidth.constant != fullFrame.width { adWidth.constant = fullFrame.width; needsLayout = true }
+            if adHeight.constant != fullFrame.height { adHeight.constant = fullFrame.height; needsLayout = true }
+            self.exclusions = exclusions.map {
+                AlgoAdExclusion(rect: $0.rect.offsetBy(dx: dx, dy: dy), radius: $0.radius)
+            }
+            AlgoAdMask.apply(maskLayer, to: self, exclusions: self.exclusions)
+            if needsLayout { layoutIfNeeded() }
         }
-        AlgoAdMask.apply(maskLayer, to: self, exclusions: self.exclusions)
-        setNeedsLayout()
-        layoutIfNeeded()
+        CATransaction.commit()
     }
 
     /// The overlay lives ABOVE the WebView, so swallowing every touch turns the

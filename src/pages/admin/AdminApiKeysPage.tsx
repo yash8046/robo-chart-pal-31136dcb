@@ -22,7 +22,7 @@ interface ApiSetting {
 const CATEGORY_META: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; description: string }> = {
   razorpay: { label: 'Razorpay', icon: KeyRound, description: 'Payment gateway credentials. Switch test/live mode without redeploying.' },
   ai: { label: 'AI Providers', icon: Brain, description: 'Keys for Lovable AI Gateway, Gemini, OpenAI used by analysis & chat.' },
-  market: { label: 'Market Data', icon: LineChart, description: 'Yahoo Finance, Binance and rate-limit configuration.' },
+  market: { label: 'Market Data', icon: LineChart, description: 'Market-data feeds and rate-limit configuration.' },
   push: { label: 'Push & FCM', icon: Bell, description: 'Firebase Cloud Messaging and Web Push (VAPID) keys.' },
   email: { label: 'Email (Resend)', icon: Mail, description: 'Transactional email keys and From address.' },
 };

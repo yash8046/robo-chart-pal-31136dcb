@@ -340,7 +340,7 @@ export default function CryptoDetailPage() {
         <CryptoLogo baseAsset={pairInfo?.baseAsset || pair.replace(/USDT$/, '')} size={36} />
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-bold text-foreground truncate">{pairInfo?.label || pair}</h1>
-          <p className="text-[10px] text-muted-foreground/50 font-mono">{pairInfo?.baseAsset || pair} · Binance</p>
+          <p className="text-[10px] text-muted-foreground/50 font-mono">{pairInfo?.baseAsset || pair} · Crypto spot</p>
         </div>
         <button
           onClick={toggleFav}
@@ -552,7 +552,7 @@ export default function CryptoDetailPage() {
               symbol: pairInfo?.baseAsset || pair.replace(/USDT$/, ''),
               kind: 'crypto',
               region: 'global',
-              exchange: 'Binance',
+              exchange: 'global crypto spot markets',
               price: stats?.lastPrice,
               currency: 'USD',
               changePct: stats?.changePct,
