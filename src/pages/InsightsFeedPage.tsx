@@ -105,10 +105,10 @@ function InsightScreen({
               {item.asset?.label ?? item.sourceName ?? 'Market'}
             </p>
             <p className="truncate text-[10px] text-muted-foreground/60">
-              {item.asset?.name ?? 'AlgoInsight research'}
+              {item.asset?.name ?? (item.sourceName ? 'Market news' : 'AlgoInsight research')}
             </p>
           </div>
-          <span className={`rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide ${CATEGORY_STYLES[item.category]}`}>
+          <span className={`rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide whitespace-nowrap ${CATEGORY_STYLES[item.category]}`}>
             {item.category}
           </span>
         </div>

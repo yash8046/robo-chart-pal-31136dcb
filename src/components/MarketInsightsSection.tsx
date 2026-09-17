@@ -65,10 +65,10 @@ function InsightCard({ item, onOpen }: { item: InsightItem; onOpen: () => void }
             {item.asset?.label ?? 'Market'}
           </p>
           <p className="truncate text-[9px] text-muted-foreground/60">
-            {item.asset?.name ?? item.sourceName ?? 'AlgoInsight research'}
+            {item.asset?.name ?? (item.sourceName ? 'Market news' : 'AlgoInsight research')}
           </p>
         </div>
-        <span className={`rounded-full px-2 py-0.5 text-[8px] font-semibold uppercase tracking-wide ${CATEGORY_STYLES[item.category]}`}>
+        <span className={`rounded-full px-2 py-0.5 text-[8px] font-semibold uppercase tracking-wide whitespace-nowrap ${CATEGORY_STYLES[item.category]}`}>
           {item.category}
         </span>
       </div>
