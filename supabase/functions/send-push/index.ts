@@ -66,7 +66,8 @@ async function getAccessToken(serviceAccount: any): Promise<string> {
 
 async function sendFcm(
   projectId: string, accessToken: string, token: string,
-  title: string, body: string, data: Record<string, string>
+  title: string, body: string, data: Record<string, string>,
+  badge = 1,
 ) {
   const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
   const message = {
@@ -77,9 +78,12 @@ async function sendFcm(
       android: { priority: 'HIGH', notification: { sound: 'default' } },
       // iOS needs an explicit APNs block: without apns-priority + a sound/badge
       // aps payload, APNs silently throttles or drops the alert.
+      // `badge` MUST be the user's CURRENT unread count (server is the source of
+      // truth) — APNs overwrites the icon badge with this exact number, so a
+      // hardcoded 1 pinned every iPhone badge at 1 no matter how many arrived.
       apns: {
         headers: { 'apns-priority': '10' },
-        payload: { aps: { sound: 'default', badge: 1, 'mutable-content': 1 } },
+        payload: { aps: { sound: 'default', badge, 'mutable-content': 1 } },
       },
       webpush: { headers: { Urgency: 'high' } },
     },
@@ -164,6 +168,64 @@ async function isDuplicateBroadcast(
 
   const { count } = await query;
   return (count ?? 0) > 0;
+}
+
+// ─── iOS badge: the server-side unread count is the single source of truth ───
+// Mirrors exactly what the in-app notification center counts as unread
+// (src/hooks/useNotifications.ts): unread personal rows within the 7-day
+// retention window + broadcasts in that window the user hasn't read yet.
+const NOTIFICATION_RETENTION_DAYS = 7;
+
+async function computeUnreadCounts(admin: any, userIds: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  for (const id of userIds) counts.set(id, 0);
+  if (!userIds.length) return counts;
+
+  const cutoff = new Date(Date.now() - NOTIFICATION_RETENTION_DAYS * 86_400_000).toISOString();
+
+  try {
+    // Personal unread rows (chunked so a large fan-out stays within URL limits).
+    for (let i = 0; i < userIds.length; i += 200) {
+      const slice = userIds.slice(i, i + 200);
+      const { data: rows, error } = await admin
+        .from('notifications')
+        .select('user_id')
+        .in('user_id', slice)
+        .eq('read', false)
+        .gte('created_at', cutoff);
+      if (error) throw error;
+      for (const r of rows || []) counts.set(r.user_id, (counts.get(r.user_id) || 0) + 1);
+    }
+
+    // Broadcasts in the window, minus each user's read receipts.
+    const { data: bRows } = await admin
+      .from('broadcast_notifications')
+      .select('id')
+      .gte('created_at', cutoff);
+    const broadcastIds = (bRows || []).map((r: any) => r.id);
+    if (broadcastIds.length) {
+      const readCounts = new Map<string, number>();
+      for (let i = 0; i < userIds.length; i += 200) {
+        const slice = userIds.slice(i, i + 200);
+        const { data: readRows } = await admin
+          .from('broadcast_notification_reads')
+          .select('user_id, broadcast_id')
+          .in('user_id', slice)
+          .in('broadcast_id', broadcastIds);
+        for (const r of readRows || []) readCounts.set(r.user_id, (readCounts.get(r.user_id) || 0) + 1);
+      }
+      for (const id of userIds) {
+        const unreadBroadcasts = Math.max(0, broadcastIds.length - (readCounts.get(id) || 0));
+        counts.set(id, (counts.get(id) || 0) + unreadBroadcasts);
+      }
+    }
+  } catch (e) {
+    // Never let badge maths block delivery — fall back to 1 (previous behaviour).
+    console.warn('[send-push] unread count failed, using fallback badge', e);
+    for (const id of userIds) if (!counts.get(id)) counts.set(id, 1);
+  }
+
+  return counts;
 }
 
 Deno.serve(async (req) => {
@@ -565,6 +627,16 @@ Deno.serve(async (req) => {
 
     const accessToken = await getAccessToken(serviceAccount);
 
+    // iOS badge = current unread count from the database (computed AFTER the
+    // notification-center rows above were written, so this send is included).
+    const unreadByUser = await computeUnreadCounts(admin, uids as string[]);
+    const badgeFor = (uid: string) => {
+      const n = unreadByUser.get(uid) ?? 0;
+      // Deliveries that intentionally skip the notification center (e.g. price
+      // alerts) leave no unread row — keep at least 1 so the icon still marks it.
+      return skip_center && n < 1 ? 1 : n;
+    };
+
     let sent = 0, failed = 0;
     const stale: string[] = [];
     const transient: { token_id: string; error: string }[] = [];
@@ -580,6 +652,7 @@ Deno.serve(async (req) => {
           personalizeTitle(title, row.user_id),
           personalizeBody(body, row.user_id),
           stringData,
+          badgeFor(row.user_id),
         ))
       );
       results.forEach((r, idx) => {
