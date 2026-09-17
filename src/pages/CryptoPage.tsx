@@ -1,4 +1,5 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { useEffect, useRef, useState } from 'react';
@@ -82,8 +83,8 @@ function useIsCompactDesktop() {
 
 function CryptoSummary() {
   useActiveCurrency();
-  const { positions, trades, updatePositionPrice, limitOrders } = useCryptoStore();
-  const { positions: stockPositions, balance, initialBalance, trades: stockTrades } = useTradingStore();
+  const { positions, trades, updatePositionPrice, limitOrders } = useCryptoStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, updatePositionPrice: s.updatePositionPrice, limitOrders: s.limitOrders })));
+  const { positions: stockPositions, balance, initialBalance, trades: stockTrades } = useTradingStore(useShallow((s) => ({ positions: s.positions, balance: s.balance, initialBalance: s.initialBalance, trades: s.trades })));
 
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
@@ -163,7 +164,7 @@ function CryptoSummary() {
 
 export default function CryptoPage() {
   useAndroidStatusBar();
-  const { loadExchangeRate, loadFromDB, setSelectedPair, usdToInr } = useCryptoStore();
+  const { loadExchangeRate, loadFromDB, setSelectedPair, usdToInr } = useCryptoStore(useShallow((s) => ({ loadExchangeRate: s.loadExchangeRate, loadFromDB: s.loadFromDB, setSelectedPair: s.setSelectedPair, usdToInr: s.usdToInr })));
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();

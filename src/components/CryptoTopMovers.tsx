@@ -1,4 +1,5 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -31,7 +32,7 @@ function persistSparkCache() {
 }
 
 export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: string) => void }) {
-  const { setSelectedPair, usdToInr } = useCryptoStore();
+  const { setSelectedPair, usdToInr } = useCryptoStore(useShallow((s) => ({ setSelectedPair: s.setSelectedPair, usdToInr: s.usdToInr })));
   const allSymbols = useMemo(() => CRYPTO_PAIRS.map((p) => p.symbol), []);
   const priceMap = useLiveCryptoPrices(allSymbols);
 

@@ -1,4 +1,5 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useShallow } from 'zustand/react/shallow';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
@@ -99,7 +100,7 @@ function ViewMoreCard({ items, visibleCount, onClick }: { items: CryptoCardItem[
 export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbol: string) => void }) {
   const navigate = useNavigate();
   const { recommendations } = useCryptoPersonalization();
-  const { usdToInr } = useCryptoStore();
+  const { usdToInr } = useCryptoStore(useShallow((s) => ({ usdToInr: s.usdToInr })));
   const symbolList = useMemo(() => recommendations.map((c) => c.symbol), [recommendations]);
   const priceMap = useLiveCryptoPrices(symbolList);
   const pricedItems: CryptoCardItem[] = useMemo(

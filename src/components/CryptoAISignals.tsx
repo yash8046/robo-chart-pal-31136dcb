@@ -1,4 +1,5 @@
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Shield, Target, AlertTriangle, Sparkles, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { readKeyFactors, formatKeyFactor } from '@/lib/analysis/keyFactors';
 import type { AnalysisOutput } from '@/lib/analysis/types';
 import AiTierBadge from '@/components/AiTierBadge';
@@ -388,7 +389,7 @@ function TechnicalSummarySection({ candles }: { candles: OHLCV[] }) {
 
 export default function CryptoAISignals() {
   useActiveCurrency(); // re-render when display currency toggles
-  const { selectedPair, selectedInterval } = useCryptoStore();
+  const { selectedPair, selectedInterval } = useCryptoStore(useShallow((s) => ({ selectedPair: s.selectedPair, selectedInterval: s.selectedInterval })));
 
   const { candles } = useCryptoData(selectedPair, selectedInterval);
   const { analysis, loading, error, analyze, isStale, meta, jobStatus } = useAIAnalysis(selectedPair, selectedInterval);

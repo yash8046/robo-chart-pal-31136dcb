@@ -1,4 +1,5 @@
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -34,7 +35,7 @@ const formatPrice = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFrac
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
+  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore(useShallow((s) => ({ selectedSymbol: s.selectedSymbol, watchlist: s.watchlist, executeTrade: s.executeTrade, placeLimitBuyOrder: s.placeLimitBuyOrder, placeBracketOrder: s.placeBracketOrder, balance: s.balance, lockedBalance: s.lockedBalance, positions: s.positions, loadUserWatchlist: s.loadUserWatchlist, currentChartPrice: s.currentChartPrice, marketRegion: s.marketRegion })));
   const [quantity, setQuantity] = useState('1');
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [orderType, setOrderType] = useState<OrderMode>('market');

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { formatPrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
@@ -123,7 +124,7 @@ const Index = () => {
   useActiveCurrency();
   useAndroidStatusBar();
   const navigate = useNavigate();
-  const { loadFromDB, checkLimitOrders, positions, trades, watchlist, marketRegion } = useTradingStore();
+  const { loadFromDB, checkLimitOrders, positions, trades, watchlist, marketRegion } = useTradingStore(useShallow((s) => ({ loadFromDB: s.loadFromDB, checkLimitOrders: s.checkLimitOrders, positions: s.positions, trades: s.trades, watchlist: s.watchlist, marketRegion: s.marketRegion })));
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();

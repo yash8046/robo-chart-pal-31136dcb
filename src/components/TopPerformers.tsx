@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { useShallow } from 'zustand/react/shallow';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
@@ -6,7 +7,7 @@ import { StockCard, type StockGridItem } from '@/components/StockGridSection';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 
 export default function TopPerformers() {
-  const { watchlist } = useTradingStore();
+  const { watchlist } = useTradingStore(useShallow((s) => ({ watchlist: s.watchlist })));
   const navigate = useNavigate();
   useActiveCurrency();
 

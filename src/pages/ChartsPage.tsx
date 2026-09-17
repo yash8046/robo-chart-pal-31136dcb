@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import DesktopLayout from '@/components/DesktopLayout';
 import { useLocation } from 'react-router-dom';
 import TradingChart from '@/components/TradingChart';
@@ -64,8 +65,8 @@ export default function ChartsPage() {
   const location = useLocation();
   const navState = location.state as { mode?: ChartMode; symbol?: string; yahooSymbol?: string; region?: 'IN' | 'US'; timeframe?: string; fullscreen?: boolean } | null;
   const [mode, setMode] = useState<ChartMode>(() => navState?.mode || loadPreferredChartMode());
-  const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion, setMarketRegion } = useTradingStore();
-  const { selectedPair, setSelectedPair, selectedInterval, setSelectedInterval } = useCryptoStore();
+  const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion, setMarketRegion } = useTradingStore(useShallow((s) => ({ watchlist: s.watchlist, selectedSymbol: s.selectedSymbol, setSelectedSymbol: s.setSelectedSymbol, selectedTimeframe: s.selectedTimeframe, setSelectedTimeframe: s.setSelectedTimeframe, marketRegion: s.marketRegion, setMarketRegion: s.setMarketRegion })));
+  const { selectedPair, setSelectedPair, selectedInterval, setSelectedInterval } = useCryptoStore(useShallow((s) => ({ selectedPair: s.selectedPair, setSelectedPair: s.setSelectedPair, selectedInterval: s.selectedInterval, setSelectedInterval: s.setSelectedInterval })));
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [fullscreen, setFullscreen] = useState(false);

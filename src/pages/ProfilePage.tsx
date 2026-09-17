@@ -1,4 +1,5 @@
 import { ArrowLeft, Trophy, Zap, Check, Lock, Flame, ChevronDown, ChevronUp } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import DesktopLayout from '@/components/DesktopLayout';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -43,8 +44,8 @@ export default function ProfilePage() {
   } = useGamificationContext();
   // Single source of truth for user-visible streak (see useRewardState).
   const { streak: rewardStreak } = useRewardState();
-  const { trades, positions, watchlist } = useTradingStore();
-  const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
+  const { trades, positions, watchlist } = useTradingStore(useShallow((s) => ({ trades: s.trades, positions: s.positions, watchlist: s.watchlist })));
+  const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore(useShallow((s) => ({ trades: s.trades, positions: s.positions })));
   const { data: sipTransactions = [] } = useSipTransactions();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});

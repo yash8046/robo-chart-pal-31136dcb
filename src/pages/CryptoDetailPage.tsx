@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -50,7 +51,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
   pair: string; interval: string; onIntervalChange: (i: string) => void; onOpenFullChart: () => void;
 }) {
   const { candles } = useCryptoData(pair, interval);
-  const { usdToInr } = useCryptoStore();
+  const { usdToInr } = useCryptoStore(useShallow((s) => ({ usdToInr: s.usdToInr })));
   const activeCcy = useActiveCurrency();
   // Crypto prices come from Binance in USD. Convert to INR ONLY when the user's
   // active display currency is INR. Global / US users see raw USD prices.
@@ -204,7 +205,7 @@ export default function CryptoDetailPage() {
   const { pair: routePair } = useParams<{ pair: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { setSelectedPair, usdToInr, loadExchangeRate } = useCryptoStore();
+  const { setSelectedPair, usdToInr, loadExchangeRate } = useCryptoStore(useShallow((s) => ({ setSelectedPair: s.setSelectedPair, usdToInr: s.usdToInr, loadExchangeRate: s.loadExchangeRate })));
   const [stats, setStats] = useState<Stats | null>(null);
   const [range52w, setRange52w] = useState<{ high: number; low: number } | null>(null);
   const [interval, setInterval] = useState('1m');

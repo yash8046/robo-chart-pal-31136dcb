@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { ChevronDown } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
@@ -14,7 +15,7 @@ const MARKETS = [
 ];
 
 export default function MarketRegionToggle() {
-  const { marketRegion, setMarketRegion } = useTradingStore();
+  const { marketRegion, setMarketRegion } = useTradingStore(useShallow((s) => ({ marketRegion: s.marketRegion, setMarketRegion: s.setMarketRegion })));
   const [open, setOpen] = useState(false);
   const [exchange, setExchange] = useState<Exchange>('NSE');
   const ref = useRef<HTMLDivElement>(null);

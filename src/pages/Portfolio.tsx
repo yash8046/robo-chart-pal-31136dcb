@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { useShallow } from 'zustand/react/shallow';
 import DesktopLayout from '@/components/DesktopLayout';
 import { cryptoStoredPriceToUsd, useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
@@ -36,8 +37,8 @@ export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
   useActiveCurrency();
-  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders } = useTradingStore();
-  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, limitOrders: cryptoLimitOrders } = useCryptoStore();
+  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders } = useTradingStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, watchlist: s.watchlist, loadFromDB: s.loadFromDB, balance: s.balance, initialBalance: s.initialBalance, limitOrders: s.limitOrders })));
+  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, limitOrders: cryptoLimitOrders } = useCryptoStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, loadFromDB: s.loadFromDB, usdToInr: s.usdToInr, limitOrders: s.limitOrders })));
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
   const [activeTab, setActiveTab] = useState<'positions' | 'sips'>('positions');

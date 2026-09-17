@@ -1,4 +1,5 @@
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { useEffect, useMemo, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
@@ -22,8 +23,8 @@ interface Props {
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {}) {
-  const { selectedPair, positions, executeTrade, usdToInr, trades: cryptoTrades, placeLimitOrder, placeSellBracketOnHolding } = useCryptoStore();
-  const { balance, lockedBalance, trades: stockTrades } = useTradingStore();
+  const { selectedPair, positions, executeTrade, usdToInr, trades: cryptoTrades, placeLimitOrder, placeSellBracketOnHolding } = useCryptoStore(useShallow((s) => ({ selectedPair: s.selectedPair, positions: s.positions, executeTrade: s.executeTrade, usdToInr: s.usdToInr, trades: s.trades, placeLimitOrder: s.placeLimitOrder, placeSellBracketOnHolding: s.placeSellBracketOnHolding })));
+  const { balance, lockedBalance, trades: stockTrades } = useTradingStore(useShallow((s) => ({ balance: s.balance, lockedBalance: s.lockedBalance, trades: s.trades })));
   const { livePrice } = useCryptoData(selectedPair, '1m');
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();

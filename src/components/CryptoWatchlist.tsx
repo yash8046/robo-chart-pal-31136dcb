@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Star, Search, X, Plus, Trash2 } from 'lucide-react';
 import { motion, useMotionValue, useTransform, AnimatePresence } from 'framer-motion';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
@@ -125,7 +126,7 @@ function CryptoCard({ ticker, onSelect, onRemove }: { ticker: PairTicker; onSele
 }
 
 export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: string) => void }) {
-  const { setSelectedPair, usdToInr } = useCryptoStore();
+  const { setSelectedPair, usdToInr } = useCryptoStore(useShallow((s) => ({ setSelectedPair: s.setSelectedPair, usdToInr: s.usdToInr })));
   const [favorites, setFavorites] = useState<string[]>(loadFavorites);
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState('');

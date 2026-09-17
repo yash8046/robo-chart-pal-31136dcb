@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { ArrowLeft, BarChart3, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -11,7 +12,7 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 export default function StockPerformancePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { positions, loadFromDB } = useTradingStore();
+  const { positions, loadFromDB } = useTradingStore(useShallow((s) => ({ positions: s.positions, loadFromDB: s.loadFromDB })));
   const { holdings: sipHoldings, isLoading } = useSipHoldingsLive();
 
   useEffect(() => {

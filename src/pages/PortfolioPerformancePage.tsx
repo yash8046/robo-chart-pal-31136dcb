@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { ArrowLeft, BarChart3, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -13,8 +14,8 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 export default function PortfolioPerformancePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { positions, loadFromDB: loadStockDB } = useTradingStore();
-  const { positions: cryptoPositions, loadFromDB: loadCryptoDB } = useCryptoStore();
+  const { positions, loadFromDB: loadStockDB } = useTradingStore(useShallow((s) => ({ positions: s.positions, loadFromDB: s.loadFromDB })));
+  const { positions: cryptoPositions, loadFromDB: loadCryptoDB } = useCryptoStore(useShallow((s) => ({ positions: s.positions, loadFromDB: s.loadFromDB })));
   const { holdings: sipHoldings, totals: sipTotals, isLoading } = useSipHoldingsLive();
 
   useEffect(() => {

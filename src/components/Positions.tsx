@@ -1,4 +1,5 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useShallow } from 'zustand/react/shallow';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
@@ -13,7 +14,7 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 
 
 export default function Positions() {
-  const { positions, limitOrders } = useTradingStore();
+  const { positions, limitOrders } = useTradingStore(useShallow((s) => ({ positions: s.positions, limitOrders: s.limitOrders })));
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   usePositionPriceRefresh({ stocks: true, crypto: false });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');

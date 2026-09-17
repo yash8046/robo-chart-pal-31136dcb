@@ -1,4 +1,5 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useShallow } from 'zustand/react/shallow';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useMemo } from 'react';
 import { Sparkles } from 'lucide-react';
@@ -26,7 +27,7 @@ const getChangeAmount = (price: number, changePercent: number) => {
 };
 
 export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: string) => void }) {
-  const { setSelectedPair, usdToInr } = useCryptoStore();
+  const { setSelectedPair, usdToInr } = useCryptoStore(useShallow((s) => ({ setSelectedPair: s.setSelectedPair, usdToInr: s.usdToInr })));
   const symbols = useMemo(() => FAVORITES.map((f) => f.symbol), []);
   const priceMap = useLiveCryptoPrices(symbols);
   const tickers = useMemo(() => {
