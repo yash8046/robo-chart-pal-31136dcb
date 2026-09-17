@@ -268,6 +268,25 @@ const standaloneRouteMap = {
   '/support': <SupportPage />,
 } as const;
 
+/**
+ * Screens that display trades, positions, balances or orders and therefore need
+ * the live paper_trades subscription. Everything else (Settings, Credits,
+ * Admin, market lists, backtest) does not.
+ */
+function tradeSyncRoute(pathname: string): boolean {
+  return (
+    pathname === '/' ||
+    pathname === '/portfolio' ||
+    pathname.startsWith('/portfolio/') ||
+    pathname === '/crypto' ||
+    pathname.startsWith('/crypto/') ||
+    pathname.startsWith('/stock/') ||
+    pathname === '/charts' ||
+    pathname === '/sip' ||
+    pathname === '/profile'
+  );
+}
+
 /** Re-applies native status bar config on every route change */
 function StatusBarGuard() {
   useAndroidStatusBar(false);
