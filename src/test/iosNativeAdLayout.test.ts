@@ -21,6 +21,26 @@ describe('iOS native ad validator invariants', () => {
     expect(source).not.toContain('height: max(0, h - clipTop - clipBottom)');
     expect(source).toContain('func apply(fullFrame: CGRect, visible: CGRect, exclusions: [AlgoAdExclusion] = [])');
     expect(source).toContain('adHeight.constant = fullFrame.height');
-    expect(source).toContain('isHidden = visible.height < 24 || visible.width < 24');
+    expect(source).toContain('let hidden = visible.height < 24 || visible.width < 24');
+  });
+
+  it('repositions without implicit animation so the overlay cannot jitter while scrolling', () => {
+    for (const file of ['ios/App/App/NativeAdPlugin.swift', 'ios/App/App/AlgoAdClipHost.swift']) {
+      const src = readFileSync(file, 'utf8');
+      expect(src).toContain('CATransaction.setDisableActions(true)');
+      expect(src).toContain('UIView.performWithoutAnimation');
+      // A layout pass only when a constant really changed.
+      expect(src).toContain('if needsLayout { layoutIfNeeded() }');
+    }
+  });
+});
+
+describe('web-side ad geometry', () => {
+  const slot = readFileSync('src/components/ads/NativeAdSlot.tsx', 'utf8');
+
+  it('sends sub-pixel geometry so the overlay never steps against smooth scrolling', () => {
+    expect(slot).not.toContain('const top = Math.round(r.top);');
+    expect(slot).toContain('const top = r.top;');
+    expect(slot).toContain('Math.abs(a.y - b.y) < 0.02');
   });
 });
