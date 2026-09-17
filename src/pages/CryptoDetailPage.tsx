@@ -28,6 +28,7 @@ import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotificat
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { DiscoverMoreCrypto } from '@/components/DiscoverMore';
+import AssetResearchNotes from '@/components/AssetResearchNotes';
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
@@ -544,6 +545,24 @@ export default function CryptoDetailPage() {
               </div>
             </>
           )}
+
+          <AssetResearchNotes
+            asset={{
+              name: pairInfo?.label || pair,
+              symbol: pairInfo?.baseAsset || pair.replace(/USDT$/, ''),
+              kind: 'crypto',
+              region: 'global',
+              exchange: 'Binance',
+              price: stats?.lastPrice,
+              currency: 'USD',
+              changePct: stats?.changePct,
+              dayHigh: stats?.high || undefined,
+              dayLow: stats?.low || undefined,
+              weekHigh52: range52w?.high,
+              weekLow52: range52w?.low,
+              volume: stats?.volume || undefined,
+            }}
+          />
 
           <DiscoverMoreCrypto currentPair={pair} />
         </div>
