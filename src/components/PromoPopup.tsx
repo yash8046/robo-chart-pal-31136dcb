@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSecondTick } from '@/hooks/useSecondTick';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
@@ -52,12 +53,7 @@ function formatCountdown(ms: number) {
 
 function useCountdown(endsAt?: string | null) {
   const endMs = useMemo(() => (endsAt ? new Date(endsAt).getTime() : 0), [endsAt]);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!endMs) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [endMs]);
+  const now = useSecondTick(!!endMs);
   if (!endMs) return null;
   return formatCountdown(endMs - now);
 }

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSecondTick } from '@/hooks/useSecondTick';
 import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Loader2, Check, X, AlertTriangle, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw, Timer, Gift, Flame, CalendarCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -498,6 +499,7 @@ export default function CreditsPage() {
   const streakDay = reward.dayIndex;
   const displayStreak = reward.streak;
 
+  const tickNow = useSecondTick();
   const [countdown, setCountdown] = useState('');
   useEffect(() => {
     const tick = () => {
@@ -514,9 +516,7 @@ export default function CreditsPage() {
       setCountdown(`${pad(h)}:${pad(m)}:${pad(s)}`);
     };
     tick();
-    const iv = setInterval(tick, 1000);
-    return () => clearInterval(iv);
-  }, []);
+  }, [tickNow]);
 
   useEffect(() => {
     recoverPendingPurchases()

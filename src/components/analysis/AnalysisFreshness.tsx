@@ -65,11 +65,8 @@ function AnalysisFreshnessImpl({
   regenerating,
   className = '',
 }: Props) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  // Shared app-wide 1s heartbeat instead of a per-instance interval.
+  const now = useSecondTick();
 
   const state = freshnessState(generatedAt, expiresAt, now);
   const s = stateStyles[state];
