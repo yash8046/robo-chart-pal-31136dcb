@@ -1,4 +1,5 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useShallow } from 'zustand/react/shallow';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -112,7 +113,7 @@ const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
 
 export default function OpenOrders() {
   const navigate = useNavigate();
-  const { limitOrders, cancelLimitOrder, modifySlTp } = useTradingStore();
+  const { limitOrders, cancelLimitOrder, modifySlTp } = useTradingStore(useShallow((s) => ({ limitOrders: s.limitOrders, cancelLimitOrder: s.cancelLimitOrder, modifySlTp: s.modifySlTp })));
   const { isGuest } = useAuth();
   const goToStock = (symbol: string) => {
     if (!symbol) return;

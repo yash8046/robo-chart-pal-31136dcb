@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
 import { FlaskConical, Download, Check, ChevronRight, Lock } from 'lucide-react';
@@ -13,7 +14,7 @@ function formatINR(val: number) {
 }
 
 export default function TradeHistory() {
-  const { trades, loadFromDB } = useTradingStore();
+  const { trades, loadFromDB } = useTradingStore(useShallow((s) => ({ trades: s.trades, loadFromDB: s.loadFromDB })));
   const navigate = useNavigate();
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { formatMoneyINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
@@ -50,8 +51,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   useActiveCurrency();
   const { user, signOut } = useAuth();
   const { xp, level, tag, progress, xpInLevel, xpToNext, streak } = useGamificationContext();
-  const { trades, positions, loadFromDB: loadStockDB } = useTradingStore();
-  const { trades: cryptoTrades, positions: cryptoPositions, loadFromDB: loadCryptoDB } = useCryptoStore();
+  const { trades, positions, loadFromDB: loadStockDB } = useTradingStore(useShallow((s) => ({ trades: s.trades, positions: s.positions, loadFromDB: s.loadFromDB })));
+  const { trades: cryptoTrades, positions: cryptoPositions, loadFromDB: loadCryptoDB } = useCryptoStore(useShallow((s) => ({ trades: s.trades, positions: s.positions, loadFromDB: s.loadFromDB })));
   const { totals: sipTotals } = useSipHoldingsLive();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { credits } = useCredits();

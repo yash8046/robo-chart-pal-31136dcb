@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useShallow } from 'zustand/react/shallow';
 import { Clock3, Hourglass, XCircle, Target, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import CryptoLogo from '@/components/CryptoLogo';
@@ -34,7 +35,7 @@ function groupOrders(orders: CryptoLimitOrder[]): Group[] {
 }
 
 export default function CryptoOpenOrders() {
-  const { limitOrders, cancelLimitOrder } = useCryptoStore();
+  const { limitOrders, cancelLimitOrder } = useCryptoStore(useShallow((s) => ({ limitOrders: s.limitOrders, cancelLimitOrder: s.cancelLimitOrder })));
   const { isGuest } = useAuth();
   const navigate = useNavigate();
   const openLimitOrders = limitOrders.filter((o) => o.status === 'pending');

@@ -1,4 +1,5 @@
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
@@ -115,8 +116,8 @@ function ConfettiCanvas({ active }: { active: boolean }) {
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSymbol, price, stockName }: Props) {
-  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion, limitOrders } = useTradingStore();
-  const { trades: cryptoTrades } = useCryptoStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion, limitOrders } = useTradingStore(useShallow((s) => ({ balance: s.balance, lockedBalance: s.lockedBalance, positions: s.positions, executeTrade: s.executeTrade, placeLimitBuyOrder: s.placeLimitBuyOrder, placeBracketOrder: s.placeBracketOrder, loadFromDB: s.loadFromDB, trades: s.trades, watchlist: s.watchlist, marketRegion: s.marketRegion, limitOrders: s.limitOrders })));
+  const { trades: cryptoTrades } = useCryptoStore(useShallow((s) => ({ trades: s.trades })));
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
   const [quantity, setQuantity] = useState('1');

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, CandlestickSeries, HistogramSeries, createSeriesMarkers, type IChartApi } from 'lightweight-charts';
 import { addPriceSeries, applyPriceData, isScalarChartType, type ChartType } from '@/lib/chartTypes';
@@ -89,7 +90,15 @@ export default function CryptoChart({
   smartPaneLabel?: string;
 }) {
   const navigate = useNavigate();
-  const store = useCryptoStore();
+  // Narrow subscription: keep the chart off the position/price update path.
+  const store = useCryptoStore(useShallow((s) => ({
+    selectedPair: s.selectedPair,
+    selectedInterval: s.selectedInterval,
+    setSelectedPair: s.setSelectedPair,
+    setSelectedInterval: s.setSelectedInterval,
+    updatePositionPrice: s.updatePositionPrice,
+    usdToInr: s.usdToInr,
+  })));
   const selectedPair = pairOverride ?? store.selectedPair;
   const selectedInterval = intervalOverride ?? store.selectedInterval;
   const setSelectedPair = store.setSelectedPair;

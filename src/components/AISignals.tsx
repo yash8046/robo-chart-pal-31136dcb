@@ -1,4 +1,5 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { useShallow } from 'zustand/react/shallow';
 import { readKeyFactors, formatKeyFactor } from '@/lib/analysis/keyFactors';
 import type { AnalysisOutput } from '@/lib/analysis/types';
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -431,7 +432,7 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
 }
 
 export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, guidedTour = false }: { symbol?: string; yahooSymbol?: string; timeframe?: string; guidedTour?: boolean } = {}) {
-  const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
+  const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore(useShallow((s) => ({ selectedSymbol: s.selectedSymbol, selectedTimeframe: s.selectedTimeframe, marketRegion: s.marketRegion })));
   useActiveCurrency(); // re-render when display currency toggles
   const analysisSymbol = symbolProp || selectedSymbol;
   const analysisTimeframe = timeframe || selectedTimeframe;

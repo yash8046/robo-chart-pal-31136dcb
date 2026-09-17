@@ -1,4 +1,5 @@
 import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useShallow } from 'zustand/react/shallow';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useMemo } from 'react';
 import { ArrowLeft } from 'lucide-react';
@@ -49,7 +50,7 @@ function CryptoListRow({ crypto, onClick }: { crypto: CryptoListItem; onClick: (
 export default function CryptoListPage() {
   const navigate = useNavigate();
   const { recommendations } = useCryptoPersonalization();
-  const { usdToInr } = useCryptoStore();
+  const { usdToInr } = useCryptoStore(useShallow((s) => ({ usdToInr: s.usdToInr })));
   const symbols = useMemo(() => recommendations.map((c) => c.symbol), [recommendations]);
   const priceMap = useLiveCryptoPrices(symbols);
   const items: CryptoListItem[] = useMemo(

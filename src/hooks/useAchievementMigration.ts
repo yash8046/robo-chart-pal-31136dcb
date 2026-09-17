@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
@@ -39,8 +40,8 @@ export function useAchievementMigration({
   streak,
 }: AchievementMigrationArgs) {
   const { user } = useAuth();
-  const { trades, positions, watchlist, watchlistLoaded } = useTradingStore();
-  const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
+  const { trades, positions, watchlist, watchlistLoaded } = useTradingStore(useShallow((s) => ({ trades: s.trades, positions: s.positions, watchlist: s.watchlist, watchlistLoaded: s.watchlistLoaded })));
+  const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore(useShallow((s) => ({ trades: s.trades, positions: s.positions })));
   const profitWatermark = useAchievementProfit();
   const { data: sipTransactions = [] } = useSipTransactions();
   const syncingRef = useRef(false);

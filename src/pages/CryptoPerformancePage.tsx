@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { ArrowLeft, BarChart3, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -12,7 +13,7 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 export default function CryptoPerformancePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { positions, loadFromDB, loadExchangeRate } = useCryptoStore();
+  const { positions, loadFromDB, loadExchangeRate } = useCryptoStore(useShallow((s) => ({ positions: s.positions, loadFromDB: s.loadFromDB, loadExchangeRate: s.loadExchangeRate })));
   const { holdings: sipHoldings, isLoading } = useSipHoldingsLive();
 
   useEffect(() => {

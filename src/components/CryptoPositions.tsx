@@ -1,4 +1,5 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { useShallow } from 'zustand/react/shallow';
 import { cryptoStoredPriceToUsd, useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
@@ -12,7 +13,7 @@ import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 
 
 export default function CryptoPositions() {
-  const { positions, usdToInr } = useCryptoStore();
+  const { positions, usdToInr } = useCryptoStore(useShallow((s) => ({ positions: s.positions, usdToInr: s.usdToInr })));
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   usePositionPriceRefresh({ stocks: false, crypto: true });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');

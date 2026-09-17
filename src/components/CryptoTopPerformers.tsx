@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
@@ -24,7 +25,7 @@ interface Ticker {
 }
 
 export default function CryptoTopPerformers({ onSelect }: { onSelect?: (symbol: string) => void }) {
-  const { usdToInr } = useCryptoStore();
+  const { usdToInr } = useCryptoStore(useShallow((s) => ({ usdToInr: s.usdToInr })));
   const favorites = useMemo(() => loadFavorites(), []);
   const priceMap = useLiveCryptoPrices(favorites);
 

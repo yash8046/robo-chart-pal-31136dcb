@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { useNavigate } from 'react-router-dom';
 import { TrendingUp, TrendingDown, Activity, BarChart3, Zap, BookOpen, Star, ChevronRight, ArrowUpRight, ArrowDownRight } from 'lucide-react';
@@ -128,7 +129,7 @@ interface DiscoveryFeedProps {
 }
 
 export default function DiscoveryFeed({ gainers, losers, loading }: DiscoveryFeedProps) {
-  const { watchlist, marketRegion } = useTradingStore();
+  const { watchlist, marketRegion } = useTradingStore(useShallow((s) => ({ watchlist: s.watchlist, marketRegion: s.marketRegion })));
   // Movers are quoted in their own market's currency; display converts to the
   // account's active currency (region setting).
   const sourceCurrency: 'INR' | 'USD' = marketRegion === 'IN' ? 'INR' : 'USD';

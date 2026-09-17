@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck, Maximize2, Share2 } from 'lucide-react';
 import { shareAsset } from '@/lib/shareAsset';
@@ -587,7 +588,7 @@ export default function StockDetailPage() {
   // previous close (1D + intraday). Set => period start price (1W…5Y).
   const periodRefRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
-  const { marketRegion, setSelectedSymbol, setMarketRegion, watchlist, loadUserWatchlist, positions } = useTradingStore();
+  const { marketRegion, setSelectedSymbol, setMarketRegion, watchlist, loadUserWatchlist, positions } = useTradingStore(useShallow((s) => ({ marketRegion: s.marketRegion, setSelectedSymbol: s.setSelectedSymbol, setMarketRegion: s.setMarketRegion, watchlist: s.watchlist, loadUserWatchlist: s.loadUserWatchlist, positions: s.positions })));
   useActiveCurrency(); // re-render fundamentals/grid when display currency (INR/USD) changes
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);

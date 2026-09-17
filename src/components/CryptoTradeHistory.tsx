@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
 import { formatINR } from '@/lib/exchangeRate';
@@ -10,7 +11,7 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import CryptoLogo from '@/components/CryptoLogo';
 
 export default function CryptoTradeHistory() {
-  const { trades, loadFromDB } = useCryptoStore();
+  const { trades, loadFromDB } = useCryptoStore(useShallow((s) => ({ trades: s.trades, loadFromDB: s.loadFromDB })));
   const navigate = useNavigate();
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);

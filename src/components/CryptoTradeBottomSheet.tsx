@@ -1,4 +1,5 @@
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
+import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Brain, Shield, Target, Info } from 'lucide-react';
@@ -107,8 +108,8 @@ async function triggerHaptic() {
 }
 
 export default function CryptoTradeBottomSheet({ open, onClose, side, pair, priceUsd, cryptoName, baseAsset }: Props) {
-  const { positions, executeTrade, loadFromDB, trades, usdToInr, placeLimitOrder, placeSellBracketOnHolding } = useCryptoStore();
-  const { balance, trades: stockTrades } = useTradingStore();
+  const { positions, executeTrade, loadFromDB, trades, usdToInr, placeLimitOrder, placeSellBracketOnHolding } = useCryptoStore(useShallow((s) => ({ positions: s.positions, executeTrade: s.executeTrade, loadFromDB: s.loadFromDB, trades: s.trades, usdToInr: s.usdToInr, placeLimitOrder: s.placeLimitOrder, placeSellBracketOnHolding: s.placeSellBracketOnHolding })));
+  const { balance, trades: stockTrades } = useTradingStore(useShallow((s) => ({ balance: s.balance, trades: s.trades })));
   const { data: sipTransactions = [] } = useSipTransactions();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [quantity, setQuantity] = useState('1');

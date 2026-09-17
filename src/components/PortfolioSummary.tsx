@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { useShallow } from 'zustand/react/shallow';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
 import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -9,7 +10,7 @@ import { formatCompactINR as formatCompact, formatCashINR } from '@/lib/exchange
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 export default function PortfolioSummary() {
-  const { positions, balance, lockedBalance, initialBalance, trades } = useTradingStore();
+  const { positions, balance, lockedBalance, initialBalance, trades } = useTradingStore(useShallow((s) => ({ positions: s.positions, balance: s.balance, lockedBalance: s.lockedBalance, initialBalance: s.initialBalance, trades: s.trades })));
   const isMobile = useIsMobile();
   // STOCKS-ONLY summary (this component is only mounted on the Stocks tab in
   // Index.tsx — see https://lov.dev for the holdings bug context).

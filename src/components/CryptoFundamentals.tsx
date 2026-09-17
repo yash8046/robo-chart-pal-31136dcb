@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useLiveCryptoPrice } from '@/hooks/useLivePrice';
 import { formatINR, formatCompactINR as formatCompactINRBase, getActiveCurrency } from '@/lib/exchangeRate';
@@ -18,7 +19,7 @@ interface Stats {
 }
 
 export default function CryptoFundamentals() {
-  const { selectedPair, usdToInr } = useCryptoStore();
+  const { selectedPair, usdToInr } = useCryptoStore(useShallow((s) => ({ selectedPair: s.selectedPair, usdToInr: s.usdToInr })));
   const pair = CRYPTO_PAIRS.find(p => p.symbol === selectedPair);
   useActiveCurrency();
 

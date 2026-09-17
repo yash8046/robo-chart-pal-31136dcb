@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { BarChart3, RefreshCw, Info, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp } from 'lucide-react';
 import InfoButton from '@/components/InfoButton';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -21,7 +22,7 @@ const signalDot: Record<SignalType, string> = { Bullish: 'bg-gain', Bearish: 'bg
 const signalText: Record<SignalType, string> = { Bullish: 'text-gain', Bearish: 'text-loss', Neutral: 'text-warning' };
 
 export default function TechnicalSummaryPanel() {
-  const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
+  const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore(useShallow((s) => ({ selectedSymbol: s.selectedSymbol, selectedTimeframe: s.selectedTimeframe, marketRegion: s.marketRegion })));
   const { result, loading, error, analyze } = useTechnicalSummary(selectedSymbol, selectedTimeframe, marketRegion);
   const [expanded, setExpanded] = useState(false);
 

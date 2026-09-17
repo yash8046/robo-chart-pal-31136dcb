@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
@@ -36,7 +37,7 @@ const REGION_TABS: { key: RegionFilter; label: string; flag?: string }[] = [
 ];
 
 export default function Watchlist() {
-  const { watchlist, updatePrice, loadUserWatchlist, watchlistLoaded } = useTradingStore();
+  const { watchlist, updatePrice, loadUserWatchlist, watchlistLoaded } = useTradingStore(useShallow((s) => ({ watchlist: s.watchlist, updatePrice: s.updatePrice, loadUserWatchlist: s.loadUserWatchlist, watchlistLoaded: s.watchlistLoaded })));
   const activeCurrency = useActiveCurrency();
   const navigate = useNavigate();
   const [showSearchModal, setShowSearchModal] = useState(false);
