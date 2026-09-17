@@ -19,7 +19,13 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   const location = useLocation();
   const nudged = useRef(false);
 
-  const deepLinkedContent = PUBLIC_CONTENT_ROUTE.test(location.pathname);
+  // "Open app" links from the public website carry ?app=1 — that visitor asked
+  // for the app itself, so open it in guest mode instead of the landing page.
+  const forceApp = (() => {
+    try { return new URLSearchParams(window.location.search).get('app') === '1'; } catch { return false; }
+  })();
+
+  const deepLinkedContent = PUBLIC_CONTENT_ROUTE.test(location.pathname) || forceApp;
   const shouldAutoGuest = !loading && !user && !isGuest && deepLinkedContent;
 
   useEffect(() => {
