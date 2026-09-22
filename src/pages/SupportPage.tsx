@@ -86,13 +86,13 @@ export default function SupportPage() {
 
             {signedIn && <DeleteAccountSection />}
 
-            <Section icon={<LifeBuoy className="w-4 h-4 text-primary" />} title="What we cannot help with">
-              <p>
-                Algo Insight is an educational paper-trading and observational market-analysis app. We cannot give
-                investment advice, price targets, or recommendations to buy or sell any asset. See the{' '}
-                <Link to="/disclaimer" className="text-primary underline">Disclaimer</Link>.
-              </p>
-            </Section>
+              <Section icon={<LifeBuoy className="w-4 h-4 text-primary" />} title="What we cannot help with">
+                <p>
+                  Algo Insight is an educational paper-trading and observational market-analysis app. We cannot give
+                  investment advice, price targets, or recommendations to buy or sell any asset. See the{' '}
+                  <Link to="/disclaimer" className="text-primary underline">Disclaimer</Link>.
+                </p>
+              </Section>
             </div>
 
             <p className="text-xs text-muted-foreground">
