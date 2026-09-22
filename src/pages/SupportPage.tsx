@@ -1,11 +1,16 @@
 import TopBar from '@/components/TopBar';
 import DesktopLayout from '@/components/DesktopLayout';
-import { LifeBuoy, ArrowLeft, Mail, ShieldCheck, CreditCard, Bug } from 'lucide-react';
+import { LifeBuoy, ArrowLeft, Mail, ShieldCheck, CreditCard, Bug, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
 
 const SUPPORT_EMAIL = 'hello@algoinsight.in';
 
 export default function SupportPage() {
+  const { user, isGuest } = useAuth();
+  const signedIn = !!user && !isGuest;
+
   return (
     <DesktopLayout>
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
@@ -49,6 +54,37 @@ export default function SupportPage() {
                   <Link to="/terms" className="text-primary underline">Terms of Service</Link> for the rules of use.
                 </p>
               </Section>
+
+            <div className="bg-card rounded-lg border border-border p-5 sm:p-6">
+              <Section icon={<Trash2 className="w-4 h-4 text-loss" />} title="Delete your account">
+                {signedIn ? (
+                  <p>
+                    You can permanently delete your Algo Insight account and all associated data (profile,
+                    watchlists, simulated portfolio, trade history, credits and notification settings) using the
+                    button below. Deletion happens 30 days after you request it, and signing back in during that
+                    window cancels the request.
+                  </p>
+                ) : (
+                  <p>
+                    You can permanently delete your Algo Insight account and all associated data. Open the app,
+                    sign in, and go to <span className="text-foreground font-semibold">Profile → Settings → Delete
+                    account</span>, or sign in below to request deletion from this page. Deletion happens 30 days
+                    after you request it, and signing back in during that window cancels the request.
+                  </p>
+                )}
+                {!signedIn && (
+                  <Link
+                    to="/auth"
+                    className="mt-3 inline-flex items-center gap-2 rounded-md border border-loss/40 bg-loss/10 px-4 py-2 text-sm font-semibold text-loss hover:opacity-90 transition-opacity"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Sign in to delete your account
+                  </Link>
+                )}
+              </Section>
+            </div>
+
+            {signedIn && <DeleteAccountSection />}
 
               <Section icon={<LifeBuoy className="w-4 h-4 text-primary" />} title="What we cannot help with">
                 <p>
