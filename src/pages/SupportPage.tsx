@@ -55,13 +55,44 @@ export default function SupportPage() {
                 </p>
               </Section>
 
-              <Section icon={<LifeBuoy className="w-4 h-4 text-primary" />} title="What we cannot help with">
-                <p>
-                  Algo Insight is an educational paper-trading and observational market-analysis app. We cannot give
-                  investment advice, price targets, or recommendations to buy or sell any asset. See the{' '}
-                  <Link to="/disclaimer" className="text-primary underline">Disclaimer</Link>.
-                </p>
+            <div className="bg-card rounded-lg border border-border p-5 sm:p-6">
+              <Section icon={<Trash2 className="w-4 h-4 text-loss" />} title="Delete your account">
+                {signedIn ? (
+                  <p>
+                    You can permanently delete your Algo Insight account and all associated data (profile,
+                    watchlists, simulated portfolio, trade history, credits and notification settings) using the
+                    button below. Deletion happens 30 days after you request it, and signing back in during that
+                    window cancels the request.
+                  </p>
+                ) : (
+                  <p>
+                    You can permanently delete your Algo Insight account and all associated data. Open the app,
+                    sign in, and go to <span className="text-foreground font-semibold">Profile → Settings → Delete
+                    account</span>, or sign in below to request deletion from this page. Deletion happens 30 days
+                    after you request it, and signing back in during that window cancels the request.
+                  </p>
+                )}
+                {!signedIn && (
+                  <Link
+                    to="/auth"
+                    className="mt-3 inline-flex items-center gap-2 rounded-md border border-loss/40 bg-loss/10 px-4 py-2 text-sm font-semibold text-loss hover:opacity-90 transition-opacity"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Sign in to delete your account
+                  </Link>
+                )}
               </Section>
+            </div>
+
+            {signedIn && <DeleteAccountSection />}
+
+            <Section icon={<LifeBuoy className="w-4 h-4 text-primary" />} title="What we cannot help with">
+              <p>
+                Algo Insight is an educational paper-trading and observational market-analysis app. We cannot give
+                investment advice, price targets, or recommendations to buy or sell any asset. See the{' '}
+                <Link to="/disclaimer" className="text-primary underline">Disclaimer</Link>.
+              </p>
+            </Section>
             </div>
 
             <p className="text-xs text-muted-foreground">
