@@ -31,15 +31,41 @@ fi
 
 echo "[ci_post_clone] node $(node -v) / npm $(npm -v)"
 
+# Capacitor's CLI and the sync scripts live in devDependencies; a CI image that
+# exports NODE_ENV=production would skip them and `npx cap` would then try to
+# fetch the CLI interactively (and fail). Force dev deps and non-interactive npx.
+unset NODE_ENV || true
+export npm_config_yes=true
+
 if [ -f package-lock.json ]; then
-  npm ci
+  npm ci --include=dev
 else
-  npm install
+  npm install --include=dev
 fi
 
 # Build the web assets Capacitor copies into the iOS app bundle,
 # then regenerate the iOS platform (plugin list + SPM package refs).
 npm run build:native
+
+if [ ! -f dist/index.html ]; then
+  echo "[ci_post_clone] ERROR: dist/index.html missing after build:native" >&2
+  exit 1
+fi
+
 npm run ios:sync
+
+# Swift package resolution is pinned by the committed Package.resolved. `cap sync`
+# must never leave it missing, otherwise Xcode Cloud (automatic resolution
+# disabled) fails with "a resolved file is required".
+RESOLVED="ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+if [ ! -f "$RESOLVED" ]; then
+  echo "[ci_post_clone] restoring $RESOLVED from git"
+  git checkout -- "$RESOLVED"
+fi
+if [ ! -f "$RESOLVED" ]; then
+  echo "[ci_post_clone] ERROR: $RESOLVED is not present in the repository" >&2
+  exit 1
+fi
+echo "[ci_post_clone] Package.resolved present ($(grep -c '"identity"' "$RESOLVED") pins)"
 
 echo "[ci_post_clone] done"
