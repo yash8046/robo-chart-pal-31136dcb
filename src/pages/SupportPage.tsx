@@ -1,11 +1,16 @@
 import TopBar from '@/components/TopBar';
 import DesktopLayout from '@/components/DesktopLayout';
-import { LifeBuoy, ArrowLeft, Mail, ShieldCheck, CreditCard, Bug } from 'lucide-react';
+import { LifeBuoy, ArrowLeft, Mail, ShieldCheck, CreditCard, Bug, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
 
 const SUPPORT_EMAIL = 'hello@algoinsight.in';
 
 export default function SupportPage() {
+  const { user, isGuest } = useAuth();
+  const signedIn = !!user && !isGuest;
+
   return (
     <DesktopLayout>
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
