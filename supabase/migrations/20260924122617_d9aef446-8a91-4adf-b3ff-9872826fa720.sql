@@ -1,0 +1,1 @@
+ALTER FUNCTION public.enforce_onboarding_profile_completeness() SET search_path = public;
