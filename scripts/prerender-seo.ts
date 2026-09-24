@@ -152,7 +152,7 @@ function installBrowserShims() {
  */
 async function seedStockQuotes(
   paths: string[],
-  resolveStockTicker: (t: string) => { symbol: string } | null,
+  resolveStockTicker: (t: string) => { symbol: string; region: "us" | "india" } | null,
   seedFromRaw: (symbol: string, data: unknown) => unknown,
 ) {
   const out = new Map<string, { symbol: string; seed: unknown }>();
@@ -177,7 +177,9 @@ async function seedStockQuotes(
         const res = await fetch(`${url}/functions/v1/yahoo-finance`, {
           method: "POST",
           headers: { "Content-Type": "application/json", apikey: key!, Authorization: `Bearer ${key}` },
-          body: JSON.stringify({ symbol, interval: "1d", range: "1y", skipCache: false }),
+          // Without region the function assumes an Indian listing and appends ".NS"
+          // (AAPL -> AAPL.NS, "No data found"), so US tickers must say so.
+          body: JSON.stringify({ symbol, region: job.meta!.region === "us" ? "US" : "IN", interval: "1d", range: "1y", skipCache: false }),
           signal: AbortSignal.timeout(10_000),
         });
         if (!res.ok) continue;
@@ -191,7 +193,7 @@ async function seedStockQuotes(
       }
     }
   }
-  await Promise.all(Array.from({ length: 8 }, worker));
+  await Promise.all(Array.from({ length: 6 }, worker));
   (globalThis as any).__SEO_QUOTE_SEED__ = map;
   console.log(`[prerender-seo] seeded ${out.size}/${jobs.length} stock quotes`);
   return out;
