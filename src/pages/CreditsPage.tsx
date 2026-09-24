@@ -1026,6 +1026,15 @@ export default function CreditsPage() {
                   {restoring ? 'Restoring purchases…' : 'Restore Purchases'}
                 </button>
               )}
+              <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
+                Subscriptions (Monthly or Yearly) renew automatically at the price shown for each plan unless
+                cancelled at least 24 hours before the end of the current period. Payment is charged to your
+                {isAppleStore() ? ' Apple ID' : ' account'} at confirmation. Manage or cancel anytime in your
+                {isAppleStore() ? ' App Store account settings' : ' store account settings'}.{' '}
+                <Link to="/terms" className="underline text-foreground">Terms of Use (EULA)</Link>
+                {' · '}
+                <Link to="/privacy" className="underline text-foreground">Privacy Policy</Link>
+              </p>
             </div>
 
 
