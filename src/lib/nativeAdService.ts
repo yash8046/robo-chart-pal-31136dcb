@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { Capacitor, registerPlugin, PluginListenerHandle } from '@capacitor/core';
 import { logEvent } from '@/lib/analytics';
 
@@ -125,6 +126,9 @@ function hookAnalyticsOnce() {
 export async function waitForAdsSdkReady(timeoutMs = 8000): Promise<void> {
   if (!isNative()) return;
   try {
+    // iOS: no JS timeout — native readiness waits for the user's App Tracking
+    // Transparency answer, so ads never load while the prompt is showing.
+    if (Capacitor.getPlatform() === 'ios') { await NativeAd.whenAdsReady(); return; }
     await Promise.race([
       NativeAd.whenAdsReady(),
       new Promise((resolve) => setTimeout(resolve, timeoutMs)),
