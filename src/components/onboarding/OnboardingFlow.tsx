@@ -22,6 +22,10 @@ import { COUNTRIES_193 } from '@/lib/countries';
 import { haptics } from '@/lib/haptics';
 import { isPlausiblePhone, minPhoneDigits } from '@/lib/phoneValidation';
 import BrandWordmark from '@/components/BrandWordmark';
+import { Capacitor } from '@capacitor/core';
+
+// Apple 5.1.1(v): phone must be optional on iOS. Required on Android/web.
+const PHONE_OPTIONAL = Capacitor.getPlatform() === 'ios';
 
 const COUNTRIES = COUNTRIES_193;
 
@@ -235,7 +239,8 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       // we must NOT mark onboarding complete with a blank profile.
       const parsedAge = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
       const ageOk = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 120;
-      const phoneOk = isPlausiblePhone(profile.contact_number, profile.country);
+      const phoneBlank = profile.contact_number.replace(/\D/g, '') === '';
+      const phoneOk = (PHONE_OPTIONAL && phoneBlank) || isPlausiblePhone(profile.contact_number, profile.country);
       const countryOk = (profile.country ?? '').trim().length >= 2;
       const profileComplete =
         profile.full_name.trim().length >= 2 &&
@@ -264,7 +269,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       const { error: profileErr } = await supabase.from('profiles').update({
         full_name: profile.full_name.trim(),
         gender: profile.gender,
-        contact_number: cleanedPhone,
+        contact_number: cleanedPhone || null,
         country: profile.country || null,
         notification_timezone: profile.timezone,
         age: parsedAge,
@@ -315,7 +320,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   const goBack = () => { haptics.medium(); setStep(s => Math.max(s - 1, 0)); };
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
-  const phoneValid = isPlausiblePhone(phoneDigits, profile.country);
+  const phoneValid = (PHONE_OPTIONAL && phoneDigits === '') || isPlausiblePhone(phoneDigits, profile.country);
   const ageNum = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
   const ageValid = Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120;
   const canAdvance = (() => {
@@ -735,7 +740,7 @@ function StepProfile({
           </div>
         </Field>
 
-        <Field label="Contact number" required>
+        <Field label={PHONE_OPTIONAL ? "Contact number (optional)" : "Contact number"} required={!PHONE_OPTIONAL}>
           <input
             type="tel"
             inputMode="tel"
