@@ -79,6 +79,7 @@ function inject(template: string, head: string, body: string, canonicalPath: str
     head += `\n    <link rel="canonical" href="${BASE_URL}${canonicalPath}" />\n    <meta property="og:url" content="${BASE_URL}${canonicalPath}" />`;
   }
 
+  if (/name="robots"/.test(head)) html = html.replace(/<meta name="robots"[^>]*>/i, "");
   html = html.replace("</head>", `    ${head}\n  </head>`);
 
   html = html.replace(
