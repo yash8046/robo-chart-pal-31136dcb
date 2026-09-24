@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import { Capacitor, registerPlugin, PluginListenerHandle } from '@capacitor/core';
 import { logEvent } from '@/lib/analytics';
 
