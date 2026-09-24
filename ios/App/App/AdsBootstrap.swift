@@ -1,5 +1,6 @@
 import AppTrackingTransparency
 import Foundation
+import UIKit
 import GoogleMobileAds
 
 /**
@@ -42,16 +43,17 @@ import GoogleMobileAds
         // starts (and therefore before any ad identifier is collected).
         requestTrackingThenStartAds()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + readinessFallbackSeconds) {
-            // Bounded fallback: release waiters if the SDK never called back.
-            if !self.isReady { self.markReady(reason: "timeout-fallback") }
-        }
     }
 
     private func requestTrackingThenStartAds() {
         let startSdk = {
             NSLog("[Startup] AdMob initialization started")
             MobileAds.shared.start { _ in self.markReady(reason: "sdk") }
+            // Bounded fallback, armed only AFTER the ATT decision so no ad
+            // can load while the tracking prompt is still pending.
+            DispatchQueue.main.asyncAfter(deadline: .now() + self.readinessFallbackSeconds) {
+                if !self.isReady { self.markReady(reason: "timeout-fallback") }
+            }
         }
         guard #available(iOS 14, *) else { DispatchQueue.main.async(execute: startSdk); return }
         // The system prompt is silently ignored unless the app is .active,
