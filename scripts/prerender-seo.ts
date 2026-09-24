@@ -156,7 +156,7 @@ async function seedStockQuotes(
 ) {
   const out = new Map<string, { symbol: string; seed: unknown }>();
   if (process.env.SEO_SKIP_QUOTES === "1") return out;
-  const env = readFileSync(resolve(".env"), "utf8");
+  const env = existsSync(resolve(".env")) ? readFileSync(resolve(".env"), "utf8") : "";
   const url = process.env.VITE_SUPABASE_URL ?? env.match(/VITE_SUPABASE_URL="?([^"\n]+)/)?.[1];
   const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? env.match(/VITE_SUPABASE_PUBLISHABLE_KEY="?([^"\n]+)/)?.[1];
   if (!url || !key) return out;
