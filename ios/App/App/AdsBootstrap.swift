@@ -1,3 +1,4 @@
+import AppTrackingTransparency
 import Foundation
 import GoogleMobileAds
 
@@ -37,16 +38,44 @@ import GoogleMobileAds
         startedAt = CFAbsoluteTimeGetCurrent()
         lock.unlock()
 
-        NSLog("[Startup] AdMob initialization started")
-        DispatchQueue.main.async {
-            MobileAds.shared.start { _ in
-                self.markReady(reason: "sdk")
-            }
-        }
+        // Apple 2.1 / ATT: ask for tracking permission BEFORE the ads SDK
+        // starts (and therefore before any ad identifier is collected).
+        requestTrackingThenStartAds()
 
         DispatchQueue.main.asyncAfter(deadline: .now() + readinessFallbackSeconds) {
             // Bounded fallback: release waiters if the SDK never called back.
             if !self.isReady { self.markReady(reason: "timeout-fallback") }
+        }
+    }
+
+    private func requestTrackingThenStartAds() {
+        let startSdk = {
+            NSLog("[Startup] AdMob initialization started")
+            MobileAds.shared.start { _ in self.markReady(reason: "sdk") }
+        }
+        guard #available(iOS 14, *) else { DispatchQueue.main.async(execute: startSdk); return }
+        // The system prompt is silently ignored unless the app is .active,
+        // so wait for activation (important on iOS 17+/27).
+        func ask() {
+            ATTrackingManager.requestTrackingAuthorization { status in
+                NSLog("[ATT] status=\(status.rawValue)")
+                DispatchQueue.main.async(execute: startSdk)
+            }
+        }
+        DispatchQueue.main.async {
+            if ATTrackingManager.trackingAuthorizationStatus != .notDetermined { startSdk(); return }
+            if UIApplication.shared.applicationState == .active {
+                // Small delay so the prompt isn't swallowed during launch.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { ask() }
+            } else {
+                var token: NSObjectProtocol?
+                token = NotificationCenter.default.addObserver(
+                    forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+                ) { _ in
+                    if let t = token { NotificationCenter.default.removeObserver(t) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { ask() }
+                }
+            }
         }
     }
 
