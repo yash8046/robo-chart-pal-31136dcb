@@ -3,7 +3,9 @@
 // FAQs, and internal links. Never a "thin" page — content is gated behind
 // wordCount and adds noindex when data is unavailable.
 
-import { useParams, Navigate, Link } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
+import { getSeedQuote } from "@/lib/seo/quoteSeed";
 import { useEffect, useState } from "react";
 import { SeoLayout } from "./SeoLayout";
 import { SeoHead } from "./SeoHead";
@@ -32,15 +34,21 @@ import {
 export default function StockSeoPage() {
   const { ticker = "" } = useParams();
   const meta = resolveStockTicker(ticker);
-  const [quote, setQuote] = useState<SeoQuote | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  // Build-time seed (last daily close) so the initial HTML carries a real price.
+  const [seed] = useState(() => getSeedQuote(meta?.symbol));
+  const [quote, setQuote] = useState<SeoQuote | null>(seed);
+  const [isLive, setIsLive] = useState(false);
+  const [loaded, setLoaded] = useState(!!seed);
 
   useEffect(() => {
     if (!meta) return;
     let cancel = false;
     fetchSeoQuote(meta.symbol).then((q) => {
       if (!cancel) {
-        setQuote(q);
+        if (q) {
+          setQuote(q);
+          setIsLive(true);
+        }
         setLoaded(true);
       }
     });
@@ -49,7 +57,7 @@ export default function StockSeoPage() {
     };
   }, [meta?.symbol]);
 
-  if (!meta) return <Navigate to="/" replace />;
+  if (!meta) return <StockNotFound ticker={ticker} />;
 
   const currency = meta.region === "india" ? "INR" : "USD";
   const overview = {
@@ -149,6 +157,13 @@ export default function StockSeoPage() {
       <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{content.h1}</h1>
       <p className="mt-3 text-muted-foreground max-w-3xl">{content.intro}</p>
       <StatGrid items={stats} />
+      {!isLive && seed?.asOf && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Last available daily close as of{" "}
+          {new Date(seed.asOf * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.
+          Live prices load in the app.
+        </p>
+      )}
 
       <div className="mt-6 flex flex-wrap gap-2">
         <a
@@ -197,6 +212,23 @@ export default function StockSeoPage() {
       />
 
       <FaqBlock items={content.faqs} id="faq" />
+    </SeoLayout>
+  );
+}
+
+function StockNotFound({ ticker }: { ticker: string }) {
+  return (
+    <SeoLayout breadcrumbs={[{ name: "Home", url: canonicalUrl("/") }]} ctaHref="/#/" ctaLabel="Open app">
+      <Helmet>
+        <title>Stock not found | AlgoInsight</title>
+        <meta name="robots" content="noindex,follow" />
+      </Helmet>
+      <h1 className="text-3xl font-bold tracking-tight">Stock not found</h1>
+      <p className="mt-3 text-muted-foreground">
+        We don't have a page for "{ticker.toUpperCase()}". Browse the{" "}
+        <Link className="underline" to="/directory/stocks-india">Indian stock directory</Link> or the{" "}
+        <Link className="underline" to="/directory/stocks-us">US stock directory</Link>.
+      </p>
     </SeoLayout>
   );
 }

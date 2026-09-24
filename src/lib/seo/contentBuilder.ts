@@ -100,8 +100,15 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
   const kindLabel =
     a.kind === "crypto" ? "cryptocurrency" : a.kind === "etf" ? "exchange-traded fund" : a.kind === "index" ? "market index" : "stock";
 
-  const seoTitle = `${a.name} (${a.symbol}) ${a.kind === "index" ? "Live Level" : "Stock Price"}, Chart & AI Analysis — AlgoInsight`;
-  const metaDescription = `${a.name} (${a.symbol}) live ${priceStr} (${changeStr}). Interactive chart, technical indicators, financial data and non-advisory AI insight on AlgoInsight.`;
+  const hasPrice = a.price !== undefined && a.price !== null;
+  const seoTitle =
+    a.kind === "stock"
+      ? `${a.name} (${a.symbol}) Share Price & Chart | AlgoInsight`
+      : `${a.name} (${a.symbol}) ${a.kind === "index" ? "Live Level" : "Stock Price"}, Chart & AI Analysis — AlgoInsight`;
+  const metaDescription =
+    a.kind === "stock"
+      ? `${a.name} (${a.symbol})${a.exchange ? ` on ${a.exchange}` : ""}${a.sector ? `, ${a.sector} sector` : ""}.${hasPrice ? ` Last close ${priceStr} (${changeStr} on the day)${a.weekLow52 !== undefined && a.weekHigh52 !== undefined ? `, 52-week range ${a.weekLow52.toFixed(2)}–${a.weekHigh52.toFixed(2)}` : ""}.` : ""} Chart, indicators and non-advisory AI insight.`
+      : `${a.name} (${a.symbol}) live ${priceStr} (${changeStr}). Interactive chart, technical indicators, financial data and non-advisory AI insight on AlgoInsight.`;
 
   const seed = `${a.symbol}|${a.kind}`;
   const ex = exchangeProfile(a.kind, a.region);

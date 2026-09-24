@@ -79,6 +79,7 @@ function inject(template: string, head: string, body: string, canonicalPath: str
     head += `\n    <link rel="canonical" href="${BASE_URL}${canonicalPath}" />\n    <meta property="og:url" content="${BASE_URL}${canonicalPath}" />`;
   }
 
+  if (/name="robots"/.test(head)) html = html.replace(/<meta name="robots"[^>]*>/i, "");
   html = html.replace("</head>", `    ${head}\n  </head>`);
 
   html = html.replace(
@@ -144,6 +145,58 @@ function installBrowserShims() {
   }
 }
 
+/**
+ * Fetch the last daily close for every main stock page from the existing
+ * market-data function, and expose it to SSR via globalThis. Failures simply
+ * leave that page without a seed (it then shows "—" as before).
+ */
+async function seedStockQuotes(
+  paths: string[],
+  resolveStockTicker: (t: string) => { symbol: string } | null,
+  seedFromRaw: (symbol: string, data: unknown) => unknown,
+) {
+  const out = new Map<string, { symbol: string; seed: unknown }>();
+  if (process.env.SEO_SKIP_QUOTES === "1") return out;
+  const env = existsSync(resolve(".env")) ? readFileSync(resolve(".env"), "utf8") : "";
+  const url = process.env.VITE_SUPABASE_URL ?? env.match(/VITE_SUPABASE_URL="?([^"\n]+)/)?.[1];
+  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? env.match(/VITE_SUPABASE_PUBLISHABLE_KEY="?([^"\n]+)/)?.[1];
+  if (!url || !key) return out;
+
+  const jobs = paths
+    .filter((p) => /^\/stocks\/[^/]+$/.test(p))
+    .map((p) => ({ path: p, meta: resolveStockTicker(p.split("/")[2]) }))
+    .filter((j) => j.meta);
+  const map: Record<string, unknown> = {};
+  let i = 0;
+  const started = Date.now();
+  async function worker() {
+    while (i < jobs.length && Date.now() - started < 120_000) {
+      const job = jobs[i++];
+      const symbol = job.meta!.symbol;
+      try {
+        const res = await fetch(`${url}/functions/v1/yahoo-finance`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: key!, Authorization: `Bearer ${key}` },
+          body: JSON.stringify({ symbol, interval: "1d", range: "1y", skipCache: false }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) continue;
+        const seed = seedFromRaw(symbol, await res.json());
+        if (seed) {
+          map[symbol] = seed;
+          out.set(job.path, { symbol, seed });
+        }
+      } catch {
+        /* leave unseeded */
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 8 }, worker));
+  (globalThis as any).__SEO_QUOTE_SEED__ = map;
+  console.log(`[prerender-seo] seeded ${out.size}/${jobs.length} stock quotes`);
+  return out;
+}
+
 async function main() {
   // Native (Capacitor) builds ship no crawlable pages — prerendering 1000+
   // routes there only makes the Android/iOS build slow.
@@ -160,12 +213,11 @@ async function main() {
   }
 
   const MAX_PRERENDER_PAGES = Number(process.env.MAX_PRERENDER_PAGES ?? 1500);
-  const paths = readSitemapPaths().slice(0, MAX_PRERENDER_PAGES);
-  if (!paths.length) {
+  const sitemapPaths = readSitemapPaths();
+  if (!sitemapPaths.length) {
     console.warn("[prerender-seo] no renderable sitemap paths — skipping.");
     return;
   }
-
 
   const template = readFileSync(TEMPLATE_PATH, "utf8");
 
@@ -180,12 +232,34 @@ async function main() {
   let ok = 0;
   let failed = 0;
   try {
+    const catalog = await vite.ssrLoadModule("/src/lib/seo/assetCatalog.ts");
+    const universe = await vite.ssrLoadModule("/src/data/usStockUniverse.ts");
+    const seedMod = await vite.ssrLoadModule("/src/lib/seo/quoteSeed.ts");
+
+    // Sub-analysis pages are out of the sitemap (noindex) but must still be
+    // prerendered so users and crawlers following links get real HTML.
+    const usTop = (universe.US_STOCK_UNIVERSE as { symbol: string }[]).slice(0, 30).map((s) => s.symbol.toLowerCase());
+    const india = (catalog.INDIA_TOP_STOCKS as { ticker: string }[]).map((s) => s.ticker);
+    const subPaths = [...new Set([...usTop, ...india])].flatMap((t) =>
+      (catalog.STOCK_SUB_ANALYSIS as readonly string[]).map((topic) => `/stocks/${t}/${topic}`),
+    );
+    const paths = [...new Set([...sitemapPaths, ...subPaths])].slice(0, MAX_PRERENDER_PAGES);
+
+    const seeds = await seedStockQuotes(sitemapPaths, catalog.resolveStockTicker, seedMod.seedFromRaw);
+
     const mod = await vite.ssrLoadModule("/src/entry-seo-ssr.tsx");
     const render = mod.render as (url: string) => { html: string; head: string };
 
     for (const path of paths) {
       try {
-        const { html: body, head } = render(path);
+        const { html: body, head: pageHead } = render(path);
+        let head = pageHead;
+        const s = seeds.get(path);
+        if (s) {
+          // Same seed for the browser's first render; it then fetches live.
+          const json = JSON.stringify({ [s.symbol]: s.seed }).replace(/</g, "\\u003c");
+          head += `\n    <script>window.__SEO_QUOTE_SEED__=${json}</script>`;
+        }
         const out = inject(template, head, body, path);
         const text = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
         const words = text ? text.split(" ").length : 0;

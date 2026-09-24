@@ -149,7 +149,9 @@ export default function StockSubAnalysisPage() {
 
   return (
     <SeoLayout breadcrumbs={breadcrumbs} ctaHref={`/#/stock/${encodeURIComponent(meta.symbol)}`} ctaLabel="Open in app">
-      <SeoHead title={title} description={description} pathname={pathname} schemas={schemas} />
+      {/* Kept for users but not a search landing page: thin per-ticker variant
+          of the indicator explainer. Excluded from the sitemap too. */}
+      <SeoHead title={title} description={description} pathname={pathname} schemas={schemas} noindex />
       <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{`${meta.name} (${sym}) — ${sub.title}`}</h1>
       <p className="mt-3 text-muted-foreground max-w-3xl">{sub.explainer}</p>
       <StatGrid items={stats} />

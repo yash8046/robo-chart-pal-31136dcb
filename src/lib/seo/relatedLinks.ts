@@ -17,24 +17,43 @@ export interface InternalLink {
   sub?: string;
 }
 
-/** Related stock tickers in the same sector as `symbol`. */
-export function relatedStocks(symbol: string, limit = 6): InternalLink[] {
+/**
+ * Take the `limit` entries that follow `selfIdx` in `list`, wrapping around.
+ * Because every stock links to its successors in the same sector, every stock
+ * also receives links from its predecessors — no page in a sector is orphaned.
+ */
+function cyclicNeighbours<T>(list: T[], selfIdx: number, limit: number): T[] {
+  const out: T[] = [];
+  for (let i = 1; i < list.length && out.length < limit; i++) {
+    out.push(list[(selfIdx + i) % list.length]);
+  }
+  return out;
+}
+
+/** Related stock tickers in the same sector as `symbol` (padded with same-market peers). */
+export function relatedStocks(symbol: string, limit = 8): InternalLink[] {
   const sym = symbol.toUpperCase();
   const us = US_STOCK_UNIVERSE.find((s) => s.symbol === sym);
   if (us) {
-    return US_STOCK_UNIVERSE.filter((s) => s.sector === us.sector && s.symbol !== sym)
-      .slice(0, limit)
-      .map((s) => ({
-        href: `/stocks/${s.symbol.toLowerCase()}`,
-        label: s.name,
-        sub: s.symbol,
-      }));
+    const sector = US_STOCK_UNIVERSE.filter((s) => s.sector === us.sector);
+    let picks = cyclicNeighbours(sector, sector.indexOf(us), limit);
+    if (picks.length < limit) {
+      const rest = US_STOCK_UNIVERSE.filter((s) => s.sector !== us.sector);
+      const start = US_STOCK_UNIVERSE.indexOf(us) % Math.max(rest.length, 1);
+      picks = picks.concat(cyclicNeighbours(rest, start - 1 < 0 ? rest.length - 1 : start - 1, limit - picks.length + 1).slice(0, limit - picks.length));
+    }
+    return picks.map((s) => ({ href: `/stocks/${s.symbol.toLowerCase()}`, label: s.name, sub: s.symbol }));
   }
   const ind = INDIA_TOP_STOCKS.find((s) => s.symbol === sym);
   if (ind) {
-    return INDIA_TOP_STOCKS.filter((s) => s.sector === ind.sector && s.symbol !== sym)
-      .slice(0, limit)
-      .map((s) => ({ href: `/stocks/${s.ticker}`, label: s.name, sub: s.symbol.replace(".NS", "") }));
+    const sector = INDIA_TOP_STOCKS.filter((s) => s.sector === ind.sector);
+    let picks = cyclicNeighbours(sector, sector.indexOf(ind), limit);
+    if (picks.length < limit) {
+      const rest = INDIA_TOP_STOCKS.filter((s) => s.sector !== ind.sector);
+      const start = INDIA_TOP_STOCKS.indexOf(ind) % Math.max(rest.length, 1);
+      picks = picks.concat(cyclicNeighbours(rest, start - 1 < 0 ? rest.length - 1 : start - 1, limit - picks.length + 1).slice(0, limit - picks.length));
+    }
+    return picks.map((s) => ({ href: `/stocks/${s.ticker}`, label: s.name, sub: s.symbol.replace(".NS", "") }));
   }
   return [];
 }
