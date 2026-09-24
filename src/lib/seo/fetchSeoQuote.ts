@@ -24,9 +24,12 @@ export interface SeoQuote {
 }
 
 export async function fetchSeoQuote(symbol: string): Promise<SeoQuote | null> {
+  // Indian symbols carry ".NS"; anything else is a US listing. Without an
+  // explicit region the function would append ".NS" to US tickers.
+  const region = symbol.endsWith(".NS") || symbol.endsWith(".BO") ? "IN" : "US";
   try {
     const { data, error } = await supabase.functions.invoke("yahoo-finance", {
-      body: { symbol, interval: "1d", range: "1y", skipCache: false },
+      body: { symbol, region, interval: "1d", range: "1y", skipCache: false },
     });
     if (error || !data || !data.regularMarketPrice) return null;
     const changePct =
