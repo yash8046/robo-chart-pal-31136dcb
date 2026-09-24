@@ -115,14 +115,10 @@ async function buildEntries(): Promise<SitemapEntry[]> {
   usTickers.forEach((t) => entries.push(urlEntry(`/stocks/${t}`, { changefreq: "daily", priority: "0.7" })));
   INDIA_TOP_TICKERS.forEach((t) => entries.push(urlEntry(`/stocks/${t}`, { changefreq: "daily", priority: "0.8" })));
 
-  // Sub-analysis pages for a curated set (top ~30 US + all India) to avoid
-  // sitemap bloat while still exposing the deep pages to Google.
-  const primaryStocks = new Set<string>([...usTickers.slice(0, 30), ...INDIA_TOP_TICKERS]);
-  primaryStocks.forEach((t) => {
-    STOCK_SUB_ANALYSIS.forEach((topic) =>
-      entries.push(urlEntry(`/stocks/${t}/${topic}`, { changefreq: "weekly", priority: "0.5" })),
-    );
-  });
+  // Per-ticker sub-analysis pages (/stocks/{t}/{topic}) are intentionally NOT
+  // listed: they are thin variants of the indicator explainers and carry
+  // `noindex,follow`. scripts/prerender-seo.ts still renders them for users.
+  void STOCK_SUB_ANALYSIS;
 
   INDICATOR_SLUGS.forEach((s) => entries.push(urlEntry(`/indicator/${s}`, { changefreq: "monthly", priority: "0.6" })));
   STRATEGY_SLUGS.forEach((s) => entries.push(urlEntry(`/strategy/${s}`, { changefreq: "monthly", priority: "0.6" })));

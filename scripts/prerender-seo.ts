@@ -160,12 +160,11 @@ async function main() {
   }
 
   const MAX_PRERENDER_PAGES = Number(process.env.MAX_PRERENDER_PAGES ?? 1500);
-  const paths = readSitemapPaths().slice(0, MAX_PRERENDER_PAGES);
-  if (!paths.length) {
+  const sitemapPaths = readSitemapPaths();
+  if (!sitemapPaths.length) {
     console.warn("[prerender-seo] no renderable sitemap paths — skipping.");
     return;
   }
-
 
   const template = readFileSync(TEMPLATE_PATH, "utf8");
 
@@ -180,8 +179,22 @@ async function main() {
   let ok = 0;
   let failed = 0;
   try {
-    const mod = await vite.ssrLoadModule("/src/entry-seo-ssr.tsx");
-    const render = mod.render as (url: string) => { html: string; head: string };
+    const catalog = await vite.ssrLoadModule("/src/lib/seo/assetCatalog.ts");
+    const universe = await vite.ssrLoadModule("/src/data/usStockUniverse.ts");
+    const seedMod = await vite.ssrLoadModule("/src/lib/seo/quoteSeed.ts");
+
+    // Sub-analysis pages are out of the sitemap (noindex) but must still be
+    // prerendered so users and crawlers following links get real HTML.
+    const usTop = (universe.US_STOCK_UNIVERSE as { symbol: string }[]).slice(0, 30).map((s) => s.symbol.toLowerCase());
+    const india = (catalog.INDIA_TOP_STOCKS as { ticker: string }[]).map((s) => s.ticker);
+    const subPaths = [...new Set([...usTop, ...india])].flatMap((t) =>
+      (catalog.STOCK_SUB_ANALYSIS as readonly string[]).map((topic) => `/stocks/${t}/${topic}`),
+    );
+    const paths = [...new Set([...sitemapPaths, ...subPaths])].slice(0, MAX_PRERENDER_PAGES);
+
+    await seedStockQuotes(sitemapPaths, catalog.resolveStockTicker, seedMod.seedFromRaw);
+
+    const render = mod_render(await vite.ssrLoadModule("/src/entry-seo-ssr.tsx"));
 
     for (const path of paths) {
       try {
