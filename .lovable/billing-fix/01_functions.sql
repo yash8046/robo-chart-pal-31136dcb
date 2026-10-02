@@ -1,14 +1,9 @@
--- DRAFT (not applied). Google Play billing fix: no access/credits from unverified purchases, store expiry authoritative, ON_HOLD = no access, refill only within store-confirmed period.
-CREATE OR REPLACE FUNCTION public.process_google_play_payment(
-  _user_id uuid, _product_id text, _verified_product_id text, _product_type text,
-  _purchase_token text, _order_id text, _purchase_state text,
-  _acknowledged boolean, _consumed boolean, _expires_at timestamptz, _credits integer,
-  _plan text DEFAULT NULL, _monthly_credits integer DEFAULT NULL, _daily_credits integer DEFAULT NULL,
-  _credit_type text DEFAULT 'topup', _credit_bucket text DEFAULT 'topup',
-  _credit_source text DEFAULT 'google_play_topup', _credit_reference_id text DEFAULT NULL,
-  _raw_response jsonb DEFAULT '{}'::jsonb, _purchase_time timestamptz DEFAULT now(),
-  _quantity integer DEFAULT 1
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $function$
+CREATE OR REPLACE FUNCTION public.process_google_play_payment(_user_id uuid, _product_id text, _verified_product_id text, _product_type text, _purchase_token text, _order_id text, _purchase_state text, _acknowledged boolean, _consumed boolean, _expires_at timestamp with time zone, _credits integer, _plan text DEFAULT NULL::text, _monthly_credits integer DEFAULT NULL::integer, _daily_credits integer DEFAULT NULL::integer, _credit_type text DEFAULT 'topup'::text, _credit_bucket text DEFAULT 'topup'::text, _credit_source text DEFAULT 'google_play_topup'::text, _credit_reference_id text DEFAULT NULL::text, _raw_response jsonb DEFAULT '{}'::jsonb, _purchase_time timestamp with time zone DEFAULT now(), _quantity integer DEFAULT 1)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE
   _existing public.google_play_purchases%ROWTYPE;
   _existing_purchase public.purchases%ROWTYPE;
@@ -183,8 +178,8 @@ BEGIN
   _balance_json := jsonb_build_object('daily', COALESCE(_balance.daily_credits, 0), 'monthly', COALESCE(_balance.monthly_credits, 0), 'topup', COALESCE(_balance.topup_credits, 0), 'bonus', COALESCE(_balance.bonus_credits, 0), 'total', COALESCE(_balance.daily_credits, 0) + COALESCE(_balance.monthly_credits, 0) + COALESCE(_balance.topup_credits, 0) + COALESCE(_balance.bonus_credits, 0));
   _subscription_active := _product_type = 'subs' AND _effective_expires_at > now();
 
-  INSERT INTO public.purchases (user_id, product_id, purchase_token, order_id, type, amount, quantity, purchase_time, expiry_time, status, raw_response)
-  VALUES (_user_id, _verified_product_id, _purchase_token, _order_id, _purchase_kind, _credits_added, _safe_quantity, _effective_purchase_time,
+  INSERT INTO public.purchases (user_id, product_id, purchase_token, order_id, type, amount, paid_amount, quantity, purchase_time, expiry_time, status, raw_response)
+  VALUES (_user_id, _verified_product_id, _purchase_token, _order_id, _purchase_kind, _credits_added, public.product_inr_price(_verified_product_id) * _safe_quantity, _safe_quantity, _effective_purchase_time,
     CASE WHEN _product_type = 'subs' THEN _effective_expires_at ELSE NULL END,
     CASE
       WHEN _is_trial THEN 'active_trial'
@@ -237,6 +232,7 @@ BEGIN
   );
 END;
 $function$;
+
 CREATE OR REPLACE FUNCTION public.mark_google_play_entitlement_state(_user_id uuid, _purchase_token text, _product_id text, _plan text, _google_state text, _expiry_time timestamp with time zone, _auto_renewing boolean, _cancel_reason text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -374,6 +370,7 @@ BEGIN
   RETURN jsonb_build_object('kept_premium', false, 'status', _local_status, 'expiry', _expiry_time, 'google_state', _google_state, 'downgraded', true);
 END;
 $function$;
+
 CREATE OR REPLACE FUNCTION public.ensure_credit_balance(_user_id uuid)
 RETURNS void
 LANGUAGE plpgsql
