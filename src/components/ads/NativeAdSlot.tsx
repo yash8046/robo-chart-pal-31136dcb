@@ -95,7 +95,11 @@ export default function NativeAdSlot({
   // removes the pulsing placeholder and the load-time height jump.
   // Reserve the banner box as soon as the slot is eligible (not only after
   // load) so the native view is never measured against a 0px placeholder.
-  const empty = gated || failed;
+  // Banners: no visible space while loading; the slot opens only once the ad
+  // has loaded, and the native view is shown after that layout commits
+  // (prepareRect below) — so it never sees a 0px rect. Native cards keep
+  // their always-reserved box.
+  const empty = gated || failed || (variant === 'banner' && !loaded);
   useEffect(() => {
     onEmpty?.(empty);
   }, [empty, onEmpty]);
@@ -307,7 +311,20 @@ export default function NativeAdSlot({
       };
       const handle =
         variant === 'banner'
-          ? await showBannerAd(placement, rect, rect.width || el.clientWidth)
+          ? await showBannerAd(placement, rect, rect.width || el.clientWidth, async (h) => {
+              if (cancelled) return null;
+              setBannerHeight(h);
+              setLoaded(true);
+              // Wait for React to commit and the browser to lay out the opened
+              // slot (frame-synced, not a timer), then measure a real rect.
+              for (let i = 0; i < 6; i++) {
+                await new Promise<void>((r) => requestAnimationFrame(() => r()));
+                if (cancelled) return null;
+                const m = measure();
+                if (m.height >= 1 && m.width >= 1) return { ...m, revision: ++revision };
+              }
+              return null;
+            })
           : await showNativeAd(
               PRODUCTION_NATIVE_AD_UNIT_ID,
               TEST_NATIVE_AD_UNIT_ID,
@@ -400,7 +417,7 @@ export default function NativeAdSlot({
 
   // Banner-sized from mount (stable while loading); collapses only on no-fill.
   void loaded;
-  const reservedHeight = failed ? 0 : slotHeight;
+  const reservedHeight = failed || (variant === 'banner' && !loaded) ? 0 : slotHeight;
 
   return (
     <div
