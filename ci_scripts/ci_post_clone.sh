@@ -20,16 +20,27 @@ fi
 echo "[ci_post_clone] repository: $REPO_ROOT"
 cd "$REPO_ROOT"
 
-# Xcode Cloud images do not ship Node.js.
-if ! command -v node >/dev/null 2>&1; then
-  echo "[ci_post_clone] installing Node.js via Homebrew"
+# @capacitor/cli 8 requires Node.js >= 22. Xcode Cloud images do not ship
+# Node.js (or may ship an older one), so install Homebrew's node@22 and put it
+# first on PATH before any npm/npx/Capacitor command runs.
+REQUIRED_NODE_MAJOR=22
+node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
+
+if ! command -v node >/dev/null 2>&1 || [ "$(node_major)" -lt "$REQUIRED_NODE_MAJOR" ]; then
+  echo "[ci_post_clone] installing Node.js $REQUIRED_NODE_MAJOR via Homebrew"
   export HOMEBREW_NO_AUTO_UPDATE=1
   export HOMEBREW_NO_INSTALL_CLEANUP=1
-  brew install node@20
-  export PATH="$(brew --prefix node@20)/bin:$PATH"
+  brew install node@22
+  export PATH="$(brew --prefix node@22)/bin:$PATH"
 fi
 
-echo "[ci_post_clone] node $(node -v) / npm $(npm -v)"
+if [ "$(node_major)" -lt "$REQUIRED_NODE_MAJOR" ]; then
+  echo "[ci_post_clone] ERROR: Node.js >= $REQUIRED_NODE_MAJOR required, active is $(node -v 2>/dev/null || echo none) at $(command -v node || echo none)" >&2
+  exit 1
+fi
+
+echo "[ci_post_clone] node $(node -v) at $(command -v node)"
+echo "[ci_post_clone] npm $(npm -v) at $(command -v npm) / npx at $(command -v npx)"
 
 # Capacitor's CLI and the sync scripts live in devDependencies; a CI image that
 # exports NODE_ENV=production would skip them and `npx cap` would then try to
