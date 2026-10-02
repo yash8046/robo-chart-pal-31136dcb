@@ -215,8 +215,15 @@ export async function isAdFreeUser(): Promise<boolean> {
 }
 
 export function setBackendAdFreeCached(adFree: boolean, userId?: string): void {
+  let prev: boolean | null = null;
+  try { prev = isBackendAdFreeCached(); } catch {}
   try {
     localStorage.setItem(BACKEND_AD_FREE_KEY, JSON.stringify({ adFree, userId, ts: Date.now() }));
+  } catch {}
+  // Notify banner eligibility only on a real change (not on every refresh).
+  try {
+    const next = isBackendAdFreeCached();
+    if (next !== prev) window.dispatchEvent(new Event('adfree-changed'));
   } catch {}
 }
 

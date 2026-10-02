@@ -76,6 +76,12 @@ export async function showBannerAd(
   placement: string,
   rect: NativeAdRect,
   widthDp: number,
+  /**
+   * Optional: called after the ad has LOADED but before it is shown. The
+   * caller opens the visible slot and returns the committed, non-zero rect
+   * (or null to abort). Lets the page show no gap while loading.
+   */
+  prepareRect?: (heightDp: number) => Promise<NativeAdRect | null>,
 ): Promise<BannerAdHandle | null> {
   if (!isNative()) return null;
   const { prod, test } = getBannerAdUnits();
@@ -89,7 +95,16 @@ export async function showBannerAd(
     if (!res.loaded || !res.token) return null;
     const token = res.token;
     const heightDp = res.heightDp && res.heightDp > 0 ? res.heightDp : DEFAULT_BANNER_HEIGHT_DP;
-    await Bridge.showNative({ token, ...rect, height: heightDp });
+    let showRect: NativeAdRect = rect;
+    if (prepareRect) {
+      const prepared = await prepareRect(heightDp);
+      if (!prepared || prepared.height < 1) {
+        try { await Bridge.destroyNative({ token }); } catch {}
+        return null;
+      }
+      showRect = prepared;
+    }
+    await Bridge.showNative({ token, ...showRect, height: prepareRect ? showRect.height : heightDp });
 
     let destroyed = false;
     let inFlight = false;

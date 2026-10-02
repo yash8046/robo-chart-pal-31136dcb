@@ -32,9 +32,20 @@ export default function BannerAdSlot({
   // and it collapses again on no-fill. Ad-free users never render anything.
   const [empty, setEmpty] = useState(true);
 
-  useEffect(() => subscribeBannerAllowed(setAllowed), []);
+  // Eligibility is state, not a per-render check: read once (cached/local
+  // status, so ad-free users never see a flash), then updated only when the
+  // ad-free status actually changes or the lifecycle gate flips (account switch).
+  const [suppressed, setSuppressed] = useState(() => areAdSlotsSuppressed());
 
-  if (!showBanner || !allowed || areAdSlotsSuppressed()) return null;
+  useEffect(() => subscribeBannerAllowed(setAllowed), []);
+  useEffect(() => {
+    const recheck = () => setSuppressed(areAdSlotsSuppressed());
+    recheck();
+    window.addEventListener('adfree-changed', recheck);
+    return () => window.removeEventListener('adfree-changed', recheck);
+  }, [allowed]);
+
+  if (!showBanner || !allowed || suppressed) return null;
 
   return (
     <div className={empty ? undefined : `py-2.5 ${className}`} style={empty ? { display: 'contents' } : undefined}>
