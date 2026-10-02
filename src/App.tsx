@@ -322,8 +322,8 @@ function StatusBarGuard() {
   // Show interstitial ad every 3rd authenticated route change.
   // Defer to after the new route has painted — running synchronously on
   // pathname change blocks the first frame of the new screen on Android WebView.
-  // Every navigation temporarily disables banners so no banner instance can
-  // survive a transition and paint on a screen that does not allow ads.
+  // Re-evaluate banner gates on navigation (tears down instantly on blocked
+  // routes such as /login; does not recreate banners on allowed routes).
   useEffect(() => {
     markRouteTransition();
   }, [location.pathname]);
