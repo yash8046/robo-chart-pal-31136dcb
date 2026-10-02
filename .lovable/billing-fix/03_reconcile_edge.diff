@@ -1,0 +1,4 @@
+supabase/functions/reconcile-play-subscriptions/index.ts line 44:
+-      "purchase_state.in.(grace,on_hold,paused,cancelled)",
++      "purchase_state.in.(grace,on_hold,paused,cancelled,pending_verification,credited_pending_verification)",
+(so unverified purchases are re-checked with Google every run and granted once confirmed)
