@@ -11,8 +11,6 @@ const OnboardingFlow = lazy(() => import('./OnboardingFlow'));
 /**
  * Renders the first-time onboarding wizard above the app whenever the signed-in
  * user has not yet completed it. We additionally:
- *   • wait for the guided tour to finish before showing region selection
- *     (so the tour can introduce the app first)
  *   • flag the ad engine as "onboarding active" so no ads run while the user
  *     is in the welcome/region flow.
  *   • suppress the native App Open Ad — otherwise on Android (Capacitor) the
