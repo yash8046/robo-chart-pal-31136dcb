@@ -10,11 +10,11 @@ WITH g AS (
   WHERE e.source = 'google_play' AND e.current_period_end > now()
     AND (g.store_end IS NULL OR e.current_period_end > g.store_end + interval '1 hour')
 ), logged AS (
-  INSERT INTO public.admin_audit_logs (action, target_user_id, details)
-  SELECT 'billing_fix_expiry_correction', user_id,
+  INSERT INTO public.admin_audit_logs (action, target_type, target_id, metadata)
+  SELECT 'billing_fix_expiry_correction', 'user', user_id::text,
          jsonb_build_object('internal_expiry', internal_end, 'google_confirmed_expiry', store_end,
                             'discrepancy_days', round(extract(epoch FROM internal_end - COALESCE(store_end, now()))/86400, 2))
-  FROM m RETURNING target_user_id
+  FROM m RETURNING target_id
 )
 UPDATE public.user_entitlements e
    SET current_period_end = COALESCE(m.store_end, now()), updated_at = now()
