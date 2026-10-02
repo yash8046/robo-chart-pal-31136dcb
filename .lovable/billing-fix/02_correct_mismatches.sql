@@ -1,4 +1,4 @@
--- DRAFT (not applied). Run after 01_functions.sql. No purchase or credit history is deleted.
+-- APPLIED 2026-10-02. Run after 01_functions.sql. No purchase or credit history is deleted.
 -- Case A: Google Play entitlement with NO store-confirmed purchase -> revoke premium,
 --         leave the stored date untouched (no expiry is invented or extended).
 -- Case B: store-confirmed, but our expiry is later than Google's -> cap at Google's expiry.
