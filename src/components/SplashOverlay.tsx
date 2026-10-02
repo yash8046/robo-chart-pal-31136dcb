@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { setSplashFinished } from '@/lib/adLifecycle';
 import { Capacitor } from '@capacitor/core';
@@ -256,20 +256,27 @@ export default function SplashOverlay() {
     return () => { cancelled = true; window.clearTimeout(ceiling); };
   }, [loading, user, isNative]);
 
-  // Drop the native shield as soon as React has committed its first frame.
-  // No two-phase handoff — the native splash icon is transparent, so the
-  // animated overlay can take over immediately without any visual jump.
+  // Release the native solid-colour shield only after the React splash has
+  // painted. Waiting for two frames prevents native auto-hide from briefly
+  // exposing the inline boot logo before the matching React surface is ready.
   const hideDone = useRef(false);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (hideDone.current) return;
     hideDone.current = true;
     if (!Capacitor.isNativePlatform()) return;
 
-    requestAnimationFrame(() => {
-      CapSplashScreen.hide({ fadeOutDuration: 200 }).catch((e) =>
-        console.error('Splash hide failed:', e)
-      );
+    const firstFrame = requestAnimationFrame(() => {
+      const secondFrame = requestAnimationFrame(() => {
+        CapSplashScreen.hide({ fadeOutDuration: 250 }).catch((e) =>
+          console.error('Splash hide failed:', e)
+        );
+      });
+      (window as any).__nativeSplashSecondFrame = secondFrame;
     });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame((window as any).__nativeSplashSecondFrame || 0);
+    };
   }, []);
 
   // Tear down the inline #boot-splash AFTER React has painted its first frame

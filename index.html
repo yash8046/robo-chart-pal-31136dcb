@@ -103,7 +103,7 @@
       background: radial-gradient(circle, rgba(45,212,191,0.40) 0%, rgba(45,212,191,0.08) 45%, transparent 70%);
     }
 
-    /* Logo tile — same 22px radius / padding as React splash */
+    /* Logo tile — same 96px footprint as the React splash. */
     #boot-splash .bs-logo {
       position: relative;
       display: flex; flex-direction: column; align-items: center;
@@ -114,17 +114,11 @@
       will-change: transform, opacity;
     }
     #boot-splash .bs-tile {
-      padding: 20px;
       border-radius: 22px;
-      border: 1px solid rgba(20,184,166,0.35);
-      background: linear-gradient(135deg, rgba(20,184,166,0.18), rgba(45,212,191,0.08));
+      overflow: hidden;
       display: flex; align-items: center; justify-content: center;
       animation: bs-glow 2400ms ease-in-out 600ms infinite alternate;
       will-change: box-shadow;
-    }
-    html.bs-dark #boot-splash .bs-tile {
-      border-color: rgba(45,212,191,0.30);
-      background: linear-gradient(135deg, rgba(45,212,191,0.22), rgba(20,184,166,0.10));
     }
     #boot-splash .bs-tile img {
       width: 96px; height: 96px;
