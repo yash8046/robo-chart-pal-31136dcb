@@ -41,7 +41,8 @@ Deno.serve(async (req) => {
     .eq("product_type", "subs")
     .or([
       // Grace / hold / paused / cancelled — always re-check.
-      "purchase_state.in.(grace,on_hold,paused,cancelled)",
+      // Unverified purchases (store unreachable) — retry until Google confirms.
+      "purchase_state.in.(grace,on_hold,paused,cancelled,pending_verification,credited_pending_verification)",
       // Nearing expiry.
       `and(expires_at.gte.${now.toISOString()},expires_at.lte.${lookAheadIso})`,
       // Recently expired — catch missed RTDN.
