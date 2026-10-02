@@ -166,3 +166,20 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// Launcher icons ship as PNG (mipmap-*/ic_launcher.png, ic_launcher_round.png).
+// Android Studio / asset generators can leave same-named .webp copies in a local
+// checkout, which makes :app:mergeDebugResources fail with duplicate resources.
+// Remove only a .webp that duplicates an existing .png; the PNG icon is kept.
+tasks.register('removeDuplicateLauncherWebp') {
+    doLast {
+        fileTree('src/main/res') { include 'mipmap-*/*.webp' }.each { File webp ->
+            File png = new File(webp.parentFile, webp.name.replaceAll(/\.webp$/, '.png'))
+            if (png.exists()) {
+                println "Removing duplicate launcher resource: ${webp.parentFile.name}/${webp.name}"
+                webp.delete()
+            }
+        }
+    }
+}
+preBuild.dependsOn removeDuplicateLauncherWebp
