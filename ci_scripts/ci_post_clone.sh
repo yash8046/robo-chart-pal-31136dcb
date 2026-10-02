@@ -67,5 +67,8 @@ if [ ! -f "$RESOLVED" ]; then
   exit 1
 fi
 echo "[ci_post_clone] Package.resolved present ($(grep -c '"identity"' "$RESOLVED") pins)"
+# Fail with a clear message (instead of Xcode's resolver error) if a plugin
+# added/changed a Swift package that the committed Package.resolved lacks.
+node scripts/check-ios-spm-pins.mjs
 
 echo "[ci_post_clone] done"
