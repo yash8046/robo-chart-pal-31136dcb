@@ -93,7 +93,9 @@ export default function NativeAdSlot({
   // margins around it collapse for ad-free users, before the ad exists, and on
   // no-fill. Nothing is reserved until a real ad reports itself loaded — that
   // removes the pulsing placeholder and the load-time height jump.
-  const empty = gated || failed || !loaded;
+  // Reserve the banner box as soon as the slot is eligible (not only after
+  // load) so the native view is never measured against a 0px placeholder.
+  const empty = gated || failed;
   useEffect(() => {
     onEmpty?.(empty);
   }, [empty, onEmpty]);
@@ -270,6 +272,8 @@ export default function NativeAdSlot({
       if (nowOffscreen && offscreen) return;
       offscreen = nowOffscreen;
       const rect = measure();
+      // Never push a collapsed rect to an active native view; wait for layout.
+      if (rect.height < 1 || rect.width < 1) return;
       if (same(lastSent, rect)) return;
       lastSent = rect;
       void h.updateRect({ ...rect, revision: ++revision });
@@ -295,7 +299,12 @@ export default function NativeAdSlot({
       if (loadStarted || cancelled) return;
       loadStarted = true;
       // Measure at the moment of attach so the overlay appears already in place.
-      const rect = { ...measure(), revision: ++revision };
+      const m0 = measure();
+      const rect = {
+        ...m0,
+        height: m0.height >= 1 ? m0.height : (variant === 'banner' ? DEFAULT_BANNER_HEIGHT_DP : AD_HEIGHT_DP),
+        revision: ++revision,
+      };
       const handle =
         variant === 'banner'
           ? await showBannerAd(placement, rect, rect.width || el.clientWidth)
@@ -324,8 +333,9 @@ export default function NativeAdSlot({
         void handle.setHidden(true);
         return;
       }
-      // Sync against the rect as of the frame the overlay actually attached.
-      void handle.updateRect({ ...measure(), revision: ++revision });
+      // Re-sync AFTER React commits the adaptive height: one rAF-coalesced,
+      // deduped, non-zero measurement instead of a synchronous stale one.
+      schedulePositionSync();
     };
 
 
@@ -388,10 +398,9 @@ export default function NativeAdSlot({
 
   if (gated) return null;
 
-  // Zero height until an ad actually exists (no skeleton, no pulse, no blank
-  // block). Once loaded the box takes exactly the height the ad reported and
-  // never resizes again, so the native overlay stays glued to it.
-  const reservedHeight = loaded && !failed ? slotHeight : 0;
+  // Banner-sized from mount (stable while loading); collapses only on no-fill.
+  void loaded;
+  const reservedHeight = failed ? 0 : slotHeight;
 
   return (
     <div
