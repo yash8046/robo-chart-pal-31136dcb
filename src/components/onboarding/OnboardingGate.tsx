@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
@@ -7,7 +7,6 @@ import { syncAppOpenAdFree } from '@/lib/adService';
 
 const OnboardingFlow = lazy(() => import('./OnboardingFlow'));
 
-const TOUR_KEY = 'tour_completed_v7';
 
 /**
  * Renders the first-time onboarding wizard above the app whenever the signed-in
@@ -28,29 +27,9 @@ const TOUR_KEY = 'tour_completed_v7';
 export default function OnboardingGate() {
   const { user } = useAuth();
   const { needsOnboarding, refetch } = useOnboardingStatus();
-  const [tourDone, setTourDone] = useState<boolean>(
-    () => !!localStorage.getItem(TOUR_KEY),
-  );
-
-  // Re-evaluate the tour flag whenever the signed-in user changes. The flag
-  // is per-device (localStorage), so a second user on the same device should
-  // not be forced through the tour again, but we still re-read it defensively
-  // in case the previous session toggled it mid-flight.
-  useEffect(() => {
-    setTourDone(!!localStorage.getItem(TOUR_KEY));
-  }, [user?.id]);
-
-  // Poll for tour completion (the tour writes localStorage on finish).
-  useEffect(() => {
-    if (tourDone || !needsOnboarding) return;
-    const id = window.setInterval(() => {
-      if (localStorage.getItem(TOUR_KEY)) {
-        setTourDone(true);
-        window.clearInterval(id);
-      }
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [tourDone, needsOnboarding]);
+  // No guided-tour prerequisite: the tour is guest-only, so a signed-in user
+  // would never set its flag and the wizard would never open. needsOnboarding
+  // already requires a resolved session + loaded profile (guests → false).
 
   // Suppress ads while onboarding (or while we're still waiting for the tour)
   // is pending — covers the entire pre-region-selection window.
@@ -71,7 +50,6 @@ export default function OnboardingGate() {
   }, [needsOnboarding]);
 
   if (!needsOnboarding) return null;
-  if (!tourDone) return null; // wait for the guided tour to complete first
   return (
     <Suspense fallback={null}>
       {/* key={user.id} guarantees a fresh component tree per account, so the
