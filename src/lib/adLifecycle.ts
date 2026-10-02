@@ -13,12 +13,13 @@
  *   • we are not mid-navigation between two screens
  *   • first-run onboarding / guided tour is not active
  *
- * Interstitial contract: `beginFullscreenAd()` flips banners off immediately
- * (all mounted banners unmount and destroy their native views), and
- * `endFullscreenAd()` re-evaluates only after the current screen is known.
+ * Interstitial contract: `beginFullscreenAd()` hides every native banner view
+ * (ad stays loaded, slot keeps its height); `endFullscreenAd()` shows them again
+ * in place — no destroy/re-request, so no 60px → 0 → 60px jump.
  */
 import { Capacitor } from '@capacitor/core';
 import { isOnboardingActive } from '@/services/adDecisionEngine';
+import { blockNativeAdOverlay } from '@/lib/nativeAdOverlayVisibility';
 
 export type AdAppState =
   | 'SPLASH'
@@ -42,10 +43,8 @@ const state = {
   authenticated: false,
   fullscreenAdDepth: 0,
   foreground: true,
-  transitionUntil: 0,
 };
 
-let transitionTimer: number | undefined;
 let lastAllowed = false;
 
 /** Routes that must NEVER host a banner. */
@@ -60,9 +59,10 @@ function onBlockedRoute(): boolean {
 export function isBannerAllowed(): boolean {
   if (!state.splashFinished) return false;
   if (!state.authResolved || !state.authenticated) return false;
-  if (state.fullscreenAdDepth > 0) return false;
+  // Full-screen ads no longer unmount banners: the native banner view is
+  // hidden (ad kept loaded) via blockNativeAdOverlay, so the reserved slot and
+  // page layout stay stable and no new ad request is made afterwards.
   if (!state.foreground) return false;
-  if (Date.now() < state.transitionUntil) return false;
   if (onBlockedRoute()) return false;
   try { if (isOnboardingActive()) return false; } catch {}
   return true;
@@ -101,39 +101,46 @@ export function setSplashFinished(done: boolean) {
 
 /** Called by the auth layer once the session state is known. */
 export function setAdAuthState(authenticated: boolean) {
+  // Idempotent: session restore reports the same state through several auth
+  // paths; a repeat must not touch mounted banners. A real sign-out flips
+  // `authenticated` → banners unmount synchronously via emit().
+  if (state.authResolved && state.authenticated === authenticated) return;
   state.authResolved = true;
   state.authenticated = authenticated;
-  // Signing out / in is a transition: keep banners off briefly so a stale
-  // instance can never survive into the destination screen.
-  markRouteTransition();
   emit();
 }
 
 /** A full-screen ad (interstitial / rewarded / app-open) is about to show. */
+let releaseOverlayBlock: (() => void) | null = null;
 export function beginFullscreenAd() {
   state.fullscreenAdDepth++;
+  // Hide (not destroy) every native banner while the full-screen ad shows.
+  if (!releaseOverlayBlock) releaseOverlayBlock = blockNativeAdOverlay();
   emit();
 }
 
 /** The full-screen ad has been completely dismissed. */
 export function endFullscreenAd() {
   state.fullscreenAdDepth = Math.max(0, state.fullscreenAdDepth - 1);
-  // Give the dismissal animation a beat before any banner is re-created.
-  markRouteTransition(400);
+  if (state.fullscreenAdDepth === 0 && releaseOverlayBlock) {
+    // Same banner instances reappear in place and re-measure; no re-request.
+    releaseOverlayBlock();
+    releaseOverlayBlock = null;
+  }
   emit();
 }
 
 export function isFullscreenAdShowing() { return state.fullscreenAdDepth > 0; }
 
-/** Disable banners while navigating; re-enabled once the destination settles. */
-export function markRouteTransition(ms = 250) {
-  state.transitionUntil = Math.max(state.transitionUntil, Date.now() + ms);
+/**
+ * Navigation hook. Re-evaluates the gates (blocked route, onboarding)
+ * synchronously so a banner leaving for /login is torn down immediately, but
+ * never opens a timed "off" window — that destroyed and re-requested every
+ * banner on each navigation/auth event. Repeat calls are free (emit dedupes).
+ * `_ms` kept for call-site compatibility.
+ */
+export function markRouteTransition(_ms = 0) {
   emit();
-  if (transitionTimer) window.clearTimeout(transitionTimer);
-  transitionTimer = window.setTimeout(() => {
-    transitionTimer = undefined;
-    emit();
-  }, ms + 20);
 }
 
 export function setAdForeground(fg: boolean) {
