@@ -2,10 +2,14 @@
 <resources>
 
     <!-- Cold start must show NO branding: a plain solid colour that follows the
-         device theme (white on light, black on dark). No windowSplashScreenAnimatedIcon
-         here on purpose — that is what drew the logo on Android 12+. -->
+         device theme (white on light, black on dark). Android 12+ draws the
+         LAUNCHER ICON whenever windowSplashScreenAnimatedIcon is omitted, so it
+         is explicitly set to a 1dp transparent drawable. That was the extra
+         cold-start logo seen before the app's own splash. -->
     <style name="Theme.AlgoInsight.Launch.Light" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/algo_splash_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_light</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="android:windowBackground">@color/algo_splash_light</item>
         <item name="android:colorBackground">@color/algo_splash_light</item>
@@ -14,6 +18,8 @@
 
     <style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/algo_splash_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_dark</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="android:windowBackground">@color/algo_splash_dark</item>
         <item name="android:colorBackground">@color/algo_splash_dark</item>

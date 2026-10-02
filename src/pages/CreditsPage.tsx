@@ -969,8 +969,8 @@ export default function CreditsPage() {
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-bold text-foreground">Credits & Subscription</h1>
-              <p className="text-[11px] text-muted-foreground">Manage rewards, balance and plan</p>
+              <h1 className="truncate text-lg font-bold text-foreground">Credits</h1>
+              <p className="text-[11px] text-muted-foreground">Buy credits or subscribe to unlock more AI analysis</p>
             </div>
           </div>
 
@@ -992,7 +992,7 @@ export default function CreditsPage() {
               {isLowCredits && credits !== null && (
                 <div className="mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] text-warning" style={{ background: 'hsl(var(--warning) / 0.08)', borderColor: 'hsl(var(--warning) / 0.20)' }}>
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  Low balance — claim or earn more credits.
+                  Low balance — buy a pack or subscribe for more credits.
                 </div>
               )}
               {(isNative || isAppleStore()) && (
@@ -1038,81 +1038,64 @@ export default function CreditsPage() {
             </div>
 
 
-            <GlassSection>
-              <div className="mb-4 flex items-center justify-between gap-3">
+            {/* Section 1 — Credit Packs (one-time purchases, shown first) */}
+            <section aria-labelledby="credit-packs-title">
+              <div className="mb-3 flex items-end justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-bold text-foreground">Credit Usage</h2>
-                  <p className="text-[10px] text-muted-foreground">Daily → Monthly → Purchased → Bonus</p>
+                  <h2 id="credit-packs-title" className="flex items-center gap-2 text-base font-black text-foreground">
+                    <ShoppingCart className="h-4 w-4 text-primary" /> Credit Packs
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground">One-time purchase · never expires</p>
                 </div>
-                <Zap className="h-4 w-4 text-primary" />
               </div>
-
-              <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
-                {segments.map((segment) => (
-                  <div key={segment.key} className="min-w-0 rounded-2xl border px-2.5 py-2.5" style={{ background: 'hsl(var(--background) / 0.36)', borderColor: 'hsl(var(--border) / 0.45)' }}>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                        <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: segmentStyles[segment.key] }} />
-                        <span className="truncate">{segment.label}</span>
-                      </div>
-                      <div className="shrink-0 font-mono text-[11px] font-bold text-foreground">{segment.text}</div>
-                    </div>
-                    <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'hsl(var(--muted) / 0.38)' }}>
-                      <div
-                        className="h-full rounded-full transition-all duration-700"
-                        style={{
-                          width: `${clampPercent(segment.value, segment.max)}%`,
-                          background: segmentStyles[segment.key],
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </GlassSection>
-
-            <GlassSection className="p-0 shadow-2xl">
-              <div className="relative overflow-hidden p-5" style={{ background: 'linear-gradient(145deg, hsl(var(--card) / 0.74), hsl(var(--primary) / 0.14), hsl(var(--gain) / 0.10), hsl(190 90% 72% / 0.08))' }}>
-                <div className="pointer-events-none absolute -right-10 -top-14 h-32 w-32 rounded-full blur-3xl" style={{ background: 'hsl(var(--primary) / 0.24)' }} />
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="flex items-center gap-2 text-xl font-black tracking-normal text-foreground">
-                      <span className="grid h-10 w-10 place-items-center rounded-2xl" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--gain) / 0.16))', boxShadow: '0 0 24px hsl(var(--primary) / 0.16)' }}>
-                        <Gift className="h-4 w-4 text-gain" />
-                      </span>
-                      Daily Rewards
-                    </h2>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {displayStreak > 0 && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--warning) / 0.24)' }}>
-                          <Flame className="h-3.5 w-3.5 text-warning" /> {displayStreak} Day Streak
+              <div className="grid grid-cols-3 gap-2.5">
+                {CREDIT_PACKS.map((pack) => {
+                  const perCredit = pack.priceReady && pack.amountMajor > 0
+                    ? (pack.amountMajor / pack.credits).toFixed(2)
+                    : null;
+                  const symbol = pricingPayload?.country.currency_symbol || '₹';
+                  const busy = billingLoading === pack.productId;
+                  return (
+                    <button
+                      key={pack.credits}
+                      onClick={() => handleTopUp(pack)}
+                      disabled={busy}
+                      className={`relative flex min-h-[9.5rem] min-w-0 flex-col items-center justify-between rounded-3xl border px-2 pb-2.5 pt-5 text-center backdrop-blur-xl transition-all active:scale-95 disabled:opacity-80 ${pack.best ? 'ring-1 ring-primary/40' : ''}`}
+                      style={{
+                        background: pack.best
+                          ? 'linear-gradient(165deg, hsl(var(--primary) / 0.18), hsl(var(--gain) / 0.08) 70%, hsl(var(--card) / 0.6))'
+                          : 'linear-gradient(165deg, hsl(var(--card) / 0.78), hsl(var(--background) / 0.45))',
+                        borderColor: pack.best ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--border) / 0.55)',
+                        boxShadow: pack.best ? '0 8px 28px hsl(var(--primary) / 0.18)' : 'none',
+                      }}
+                    >
+                      {pack.best && (
+                        <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-primary-foreground">
+                          Popular
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
-                        <Gift className="h-3.5 w-3.5 text-primary" /> Next Reward: +{DAILY_REWARD_AMOUNTS[streakDay]}
+                      <span className="flex flex-col items-center">
+                        <span className="font-mono text-2xl font-black leading-none text-foreground">{pack.credits}</span>
+                        <span className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">credits</span>
                       </span>
-                    </div>
-                  </div>
-                  <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
-                </div>
-
-                <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaimDaily} claiming={claiming} />
-
-                <div className="mt-4">
-                  <WeeklyProgressTimeline currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} />
-                </div>
-
-                <button
-                  onClick={handleClaimDaily}
-                  disabled={!canClaimDaily || claiming}
-                  className="reward-claim-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
-                >
-                  {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : canClaimDaily ? <Gift className="h-4 w-4" /> : <CalendarCheck className="h-4 w-4" />}
-                  {claiming ? 'Claiming…' : canClaimDaily ? 'Claim Reward' : `Next reward in ${countdown}`}
-                </button>
+                      <span className="mt-2 block text-sm font-extrabold text-foreground">{pack.price}</span>
+                      {perCredit && (
+                        <span className="text-[9px] text-muted-foreground">{symbol}{perCredit}/credit</span>
+                      )}
+                      <span
+                        className={`mt-2 flex h-8 w-full items-center justify-center rounded-2xl text-[11px] font-bold ${pack.best ? 'bg-primary text-primary-foreground' : 'border text-foreground'}`}
+                        style={pack.best ? undefined : { borderColor: 'hsl(var(--border) / 0.7)', background: 'hsl(var(--background) / 0.4)' }}
+                      >
+                        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buy'}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            </GlassSection>
+            </section>
 
+            {/* Section 2 — Subscription */}
+            <div className="rounded-[28px] border p-4" style={{ background: 'linear-gradient(160deg, hsl(var(--primary) / 0.06), hsl(var(--card) / 0.35))', borderColor: 'hsl(var(--primary) / 0.18)' }}>
             <section>
 
               {/* Intro */}
@@ -1468,6 +1451,43 @@ export default function CreditsPage() {
               </div>
 
 
+            </div>
+
+            {/* Section 3 — Credit usage */}
+            <GlassSection>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-foreground">Credit Usage</h2>
+                  <p className="text-[10px] text-muted-foreground">Credits power AI Insight, Explain Chart and AI Bot · used Daily → Monthly → Purchased → Bonus</p>
+                </div>
+                <Zap className="h-4 w-4 text-primary" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+                {segments.map((segment) => (
+                  <div key={segment.key} className="min-w-0 rounded-2xl border px-2.5 py-2.5" style={{ background: 'hsl(var(--background) / 0.36)', borderColor: 'hsl(var(--border) / 0.45)' }}>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                        <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: segmentStyles[segment.key] }} />
+                        <span className="truncate">{segment.label}</span>
+                      </div>
+                      <div className="shrink-0 font-mono text-[11px] font-bold text-foreground">{segment.text}</div>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'hsl(var(--muted) / 0.38)' }}>
+                      <div
+                        className="h-full rounded-full transition-all duration-700"
+                        style={{
+                          width: `${clampPercent(segment.value, segment.max)}%`,
+                          background: segmentStyles[segment.key],
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </GlassSection>
+
+
             {Capacitor.isNativePlatform() && (
               <GlassSection data-tour="watch-ads" className="p-0">
                 <button
@@ -1531,36 +1551,6 @@ export default function CreditsPage() {
             )}
 
 
-
-            <GlassSection className="p-3.5">
-              <div className="mb-3 flex items-center justify-between gap-3 text-sm font-bold text-foreground">
-                <div className="flex items-center gap-2">
-                  <ShoppingCart className="h-4 w-4 text-primary" />
-                  Credit Packs
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {CREDIT_PACKS.map((pack) => (
-                  <button
-                    key={pack.credits}
-                    onClick={() => handleTopUp(pack)}
-                    disabled={billingLoading === pack.productId}
-                    className="relative min-h-24 min-w-0 rounded-3xl border p-2 text-center transition-all active:scale-95"
-                    style={{
-                      background: pack.best ? 'linear-gradient(160deg, hsl(var(--primary) / 0.13), hsl(var(--gain) / 0.08))' : 'hsl(var(--background) / 0.38)',
-                      borderColor: pack.best ? 'hsl(var(--primary) / 0.30)' : 'hsl(var(--border) / 0.55)',
-                    }}
-                  >
-                    {pack.best && <span className="mb-1 block text-[7px] font-black uppercase text-primary">Best</span>}
-                    <span className="block font-mono text-xl font-black text-foreground">
-                      {billingLoading === pack.productId ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : pack.credits}
-                    </span>
-                    <span className="block text-[8px] text-muted-foreground">credits</span>
-                    <span className="mt-1 block text-xs font-extrabold text-primary">{pack.price}</span>
-                  </button>
-                ))}
-              </div>
-            </GlassSection>
 
           </div>
         </main>
