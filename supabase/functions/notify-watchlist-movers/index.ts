@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
   // Skip when both markets are closed.
   const inOpen = isMarketOpenNow("IN");
   const usOpen = isMarketOpenNow("US");
-  if (!inOpen && !usOpen && reqBody?.force_open !== true) {
+  if (!inOpen && !usOpen && !(dryRun && reqBody?.force_open === true)) {
     return json({ skipped: "all-markets-closed" });
   }
 
