@@ -13,16 +13,223 @@ const corsHeaders = {
 
 const BROADCAST_CATEGORIES = new Set(['market_insight', 'education', 'top_gainers', 'top_losers', 'crypto_movers']);
 
-// Runs an .in() query in slices of 150 ids and concatenates rows; throws on error
-// so a failed lookup is never mistaken for "no rows".
-async function chunkedIn(ids: string[], run: (slice: string[]) => PromiseLike<{ data: any[] | null; error: any }>): Promise<any[]> {
+// Runs an .in() query over an explicit caller-supplied id list in slices and
+// concatenates rows; throws on error so a failed lookup is never mistaken for
+// "no rows". All-user sends do not use this — they page in the database.
+async function chunkedIn(ids: string[], run: (slice: string[]) => PromiseLike<{ data: any[] | null; error: any }>, size = 150): Promise<any[]> {
   const out: any[] = [];
-  for (let i = 0; i < ids.length; i += 150) {
-    const { data, error } = await run(ids.slice(i, i + 150));
-    if (error) throw new Error(`lookup failed: ${error.message ?? error}`);
+  for (let i = 0; i < ids.length; i += size) {
+    const { data, error } = await run(ids.slice(i, i + size));
+    if (error) throw new Error(`lookup_failed: ${error.message ?? error}`);
     if (data) out.push(...data);
   }
   return out;
+}
+
+const PREF_COLUMN: Record<string, string> = {
+  price_alert: 'price_alerts', sip: 'sip_updates', announcement: 'announcements',
+  market_insight: 'market_insights', education: 'education', portfolio_update: 'portfolio_updates',
+  market_session: 'market_open', market_open: 'market_open', market_close: 'market_close',
+  watchlist: 'watchlist_alerts', top_gainers: 'market_insights', top_losers: 'market_insights',
+  crypto_movers: 'market_insights', ai_insight: 'ai_insights', breaking_news: 'breaking_news',
+  major_price_move: 'major_price_moves', daily_summary: 'daily_summary', limit_filled: 'limit_filled',
+  stop_loss_hit: 'stop_loss_hit', take_profit_hit: 'take_profit_hit', sip_update: 'sip_updates',
+  sip_sell_filled: 'sip_updates',
+};
+
+function preferenceColumn(category: string | undefined, data: any): string | null {
+  if (!category) return null;
+  let col = PREF_COLUMN[category] ?? null;
+  if (category === 'market_session') {
+    const s = typeof data?.preference_category === 'string' ? data.preference_category : undefined;
+    if (s && ['market_open', 'market_close', 'daily_summary'].includes(s)) col = s;
+  }
+  return col;
+}
+
+const ALL_USERS_PAGE = 500; // users per page; device join stays in the database
+
+const jsonResponse = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), {
+  status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+});
+
+// All-user fan-out: eligible users come from an indexed keyset query that
+// already applies the category + market opt-in and joins devices, one page at a
+// time. A failed page is reported as targeting_failed — never "0 recipients".
+async function sendToAllEligible(admin: any, o: {
+  projectId: string; serviceAccount: any; title: string; body: string; data: any;
+  category?: string; phase?: string; skip_push: boolean; skip_center: boolean;
+  ignore_daily_cap: boolean; market_region?: string; isBroadcast: boolean;
+  dry_run: boolean; simulate_lookup_failure: boolean;
+}): Promise<Response> {
+  const started = Date.now();
+  const col = preferenceColumn(o.category, o.data);
+  const market = o.market_region && ['IN', 'US', 'CRYPTO'].includes(o.market_region) ? o.market_region : null;
+  const stats = {
+    status: 'completed' as string, category: o.category ?? null, phase: o.phase ?? null,
+    preference_column: col, market, pages: 0, eligible_users: 0, devices: 0,
+    users_without_devices: 0, sent: 0, failed: 0, stale: 0, retry_queued: 0,
+    center_written: 0, broadcast: o.isBroadcast, dry_run: o.dry_run,
+  };
+
+  if (!o.isBroadcast && !o.skip_center && !o.ignore_daily_cap) {
+    return jsonResponse({ error: 'all_users personal sends must set ignore_daily_cap or skip_center' }, 400);
+  }
+
+  const notifData = { ...(o.data || {}), ...(o.phase ? { phase: o.phase } : {}) };
+  const notifPayload = Object.keys(notifData).length ? notifData : null;
+  const storedCategory = (() => {
+    if (o.category === 'market_session') {
+      const s = typeof o.data?.preference_category === 'string' ? o.data.preference_category : undefined;
+      if (s && ['market_open', 'market_close', 'daily_summary'].includes(s)) return s;
+    }
+    return o.category || 'announcement';
+  })();
+
+  // Broadcast feed row: one global row, written once before fan-out (unchanged behaviour).
+  if (o.isBroadcast && !o.skip_center && !o.dry_run) {
+    const { error } = await admin.from('broadcast_notifications').insert({
+      category: storedCategory, title: o.title, body: o.body, data: notifPayload,
+    });
+    if (error && error.code !== '23505') console.warn('[send-push] broadcast insert err', error);
+    stats.center_written = 1;
+  }
+
+  let after: string | null = null;
+  try {
+    for (;;) {
+      const res: any = o.simulate_lookup_failure
+        ? { data: null, error: { message: 'simulated lookup failure (dry run)' } }
+        : await admin.rpc('notif_eligible_devices', {
+            p_col: col, p_market: market, p_after: after, p_limit: ALL_USERS_PAGE,
+          });
+      if (res.error) throw new Error(`lookup_failed: eligible users page ${stats.pages + 1}: ${res.error.message ?? res.error}`);
+      const rows: any[] = res.data ?? [];
+      if (!rows.length) break;
+      stats.pages++;
+
+      const users = new Set<string>();
+      const withDevice = new Set<string>();
+      const nameByUser = new Map<string, string>();
+      const tokenRows: any[] = [];
+      for (const r of rows) {
+        users.add(r.user_id);
+        if (r.first_name) nameByUser.set(r.user_id, r.first_name);
+        if (r.token_id && r.token) {
+          tokenRows.push({ id: r.token_id, user_id: r.user_id, token: r.token, platform: r.platform });
+          withDevice.add(r.user_id);
+        }
+      }
+      stats.eligible_users += users.size;
+      stats.devices += tokenRows.length;
+      stats.users_without_devices += users.size - withDevice.size;
+
+      if (!o.isBroadcast && !o.skip_center && !o.dry_run) {
+        const centerRows = [...users].map((uid) => ({ user_id: uid, category: storedCategory, title: o.title, body: o.body, data: notifPayload }));
+        const { error } = await admin.from('notifications').insert(centerRows);
+        if (error && error.code !== '23505') console.warn('[send-push] notif insert err', error);
+        stats.center_written += centerRows.length;
+      }
+
+      if (!o.skip_push && !o.dry_run && tokenRows.length) {
+        const r = await deliverTokens(admin, {
+          projectId: o.projectId, serviceAccount: o.serviceAccount, title: o.title, body: o.body,
+          notifData, category: o.category, skip_center: o.skip_center,
+        }, tokenRows, nameByUser);
+        stats.sent += r.sent; stats.failed += r.failed; stats.stale += r.stale; stats.retry_queued += r.retry_queued;
+      }
+
+      after = rows[rows.length - 1].user_id;
+      if (users.size < ALL_USERS_PAGE) break;
+    }
+  } catch (e) {
+    stats.status = 'targeting_failed';
+    const msg = String((e as any)?.message || e);
+    console.error(JSON.stringify({ fn: 'send-push', mode: 'all_users', ...stats, error: msg, ms: Date.now() - started }));
+    return jsonResponse({ error: msg, ...stats, ms: Date.now() - started }, 500);
+  }
+
+  let why: string | undefined;
+  if (stats.eligible_users === 0) {
+    const { count, error } = await admin.from('notification_preferences').select('id', { count: 'exact', head: true });
+    why = error
+      ? `no eligible users; preference row count unavailable: ${error.message}`
+      : `no eligible users: 0 of ${count ?? 0} preference rows have ${col ?? '(any)'} on${market ? ` with market ${market} selected` : ''}`;
+  }
+  const out = { ...stats, ...(why ? { why_zero: why } : {}), ms: Date.now() - started };
+  console.log(JSON.stringify({ fn: 'send-push', mode: 'all_users', ...out }));
+  return jsonResponse(out);
+}
+
+// Personalises, sends via FCM, removes dead tokens and queues transient retries.
+async function deliverTokens(admin: any, c: {
+  projectId: string; serviceAccount: any; title: string; body: string;
+  notifData: Record<string, any>; category?: string; skip_center: boolean;
+}, tokenRows: any[], nameByUser: Map<string, string>) {
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const personalizeTitle = (raw: string, uid: string) => {
+    const name = nameByUser.get(uid) || '';
+    const t = (raw || '').split('{name}').join(name || 'there').trim();
+    if (!name || !t) return t;
+    if (new RegExp(`\\b${escapeRe(name)}\\b`, 'i').test(t)) return t;
+    const head = t.charAt(0);
+    const firstWord = t.split(/\s+/)[0] || '';
+    const lead = firstWord === firstWord.toUpperCase() && firstWord.length > 1 ? head : head.toLowerCase();
+    return `${name}, ${lead}${t.slice(1)}`;
+  };
+  const personalizeBody = (raw: string, uid: string) => (raw || '').split('{name}').join(nameByUser.get(uid) || 'there');
+
+  const accessToken = await getAccessToken(c.serviceAccount);
+  const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id))) as string[];
+  const unreadByUser = await computeUnreadCounts(admin, uids);
+  const badgeFor = (uid: string) => {
+    const n = unreadByUser.get(uid) ?? 0;
+    return c.skip_center && n < 1 ? 1 : n;
+  };
+
+  let sent = 0, failed = 0;
+  const stale: string[] = [];
+  const transient: { token_id: string; error: string }[] = [];
+  const stringData: Record<string, string> = {};
+  for (const [k, v] of Object.entries(c.notifData)) stringData[k] = String(v);
+  if (c.category) stringData.category = c.category;
+
+  for (let i = 0; i < tokenRows.length; i += 50) {
+    const batch = tokenRows.slice(i, i + 50);
+    const results = await Promise.all(batch.map((row: any) => sendFcm(
+      c.projectId, accessToken, row.token,
+      personalizeTitle(c.title, row.user_id), personalizeBody(c.body, row.user_id),
+      stringData, badgeFor(row.user_id),
+    )));
+    results.forEach((r, idx) => {
+      if (r.ok) { sent++; return; }
+      failed++;
+      // Only delete a token when FCM explicitly says the registration is gone.
+      const unregistered =
+        r.status === 404 || r.status === 410 ||
+        /UNREGISTERED|registration-token-not-registered|NOT_FOUND/i.test(r.body || '') ||
+        (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(r.body || ''));
+      if (unregistered) stale.push(batch[idx].id);
+      else if (r.status === 0 || r.status >= 500 || r.status === 429) {
+        transient.push({ token_id: batch[idx].id, error: `${r.status}: ${r.body?.slice(0, 200) || ''}` });
+      } else {
+        console.warn(`[send-push] non-token failure ${r.status}: ${(r.body || '').slice(0, 300)}`);
+      }
+    });
+  }
+
+  for (let i = 0; i < stale.length; i += 150) {
+    await admin.from('device_tokens').delete().in('id', stale.slice(i, i + 150));
+  }
+  if (transient.length) {
+    const rows = transient.map((t) => ({
+      token_id: t.token_id, title: c.title, body: c.body, data: stringData,
+      next_retry_at: new Date(Date.now() + 60_000).toISOString(), last_error: t.error,
+    }));
+    try { await admin.from('pending_push_notifications').insert(rows); }
+    catch (e) { console.warn('[send-push] failed to queue retries', e); }
+  }
+  return { sent, failed, stale: stale.length, retry_queued: transient.length };
 }
 
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -350,18 +557,19 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ─── Resolve target user IDs ───
-    let targetUserIds: string[] = [];
+    // ─── All-user sends: database-filtered keyset pages, never "load everyone" ───
     if (all_users) {
-      const [{ data: prefRows }, { data: tokenRows }] = await Promise.all([
-        admin.from('notification_preferences').select('user_id'),
-        admin.from('device_tokens').select('user_id'),
-      ]);
-      const idSet = new Set<string>();
-      for (const r of prefRows || []) idSet.add(r.user_id);
-      for (const r of tokenRows || []) idSet.add(r.user_id);
-      targetUserIds = Array.from(idSet);
-    } else if (Array.isArray(user_ids) && user_ids.length) {
+      return await sendToAllEligible(admin, {
+        projectId, serviceAccount, title, body, data, category, phase,
+        skip_push, skip_center, ignore_daily_cap, market_region,
+        isBroadcast: !!isBroadcast, dry_run: payload?.dry_run === true,
+        simulate_lookup_failure: payload?.dry_run === true && payload?.simulate_lookup_failure === true,
+      });
+    }
+
+    // ─── Resolve target user IDs (explicit list) ───
+    let targetUserIds: string[] = [];
+    if (Array.isArray(user_ids) && user_ids.length) {
       targetUserIds = user_ids;
     }
 
@@ -372,15 +580,15 @@ Deno.serve(async (req) => {
     }
 
     // ─── Personal dedupe: only remove users who already got THIS key. ───
-    if (category && !all_users && data?.dedupe_key && targetUserIds.length) {
+    if (category && data?.dedupe_key && targetUserIds.length) {
       const since = new Date(Date.now() - dedupe_window_minutes * 60_000).toISOString();
-      const { data: dupRows } = await admin
+      const dupRows = await chunkedIn(targetUserIds, (slice) => admin
         .from('notifications')
         .select('user_id')
-        .in('user_id', targetUserIds)
+        .in('user_id', slice)
         .eq('category', category)
         .contains('data', { dedupe_key: data.dedupe_key })
-        .gte('created_at', since);
+        .gte('created_at', since));
       const dupUsers = new Set((dupRows || []).map((r: any) => r.user_id));
       targetUserIds = targetUserIds.filter((id) => !dupUsers.has(id));
       if (!targetUserIds.length) {
@@ -412,38 +620,7 @@ Deno.serve(async (req) => {
 
     // ─── Filter by category opt-in ───
     if (category) {
-      const catColumn: Record<string, string> = {
-        price_alert: 'price_alerts',
-        sip: 'sip_updates',
-        announcement: 'announcements',
-        market_insight: 'market_insights',
-        education: 'education',
-        portfolio_update: 'portfolio_updates',
-        market_session: 'market_open',
-        market_open: 'market_open',
-        market_close: 'market_close',
-        watchlist: 'watchlist_alerts',
-        top_gainers: 'market_insights',
-        top_losers: 'market_insights',
-        crypto_movers: 'market_insights',
-        ai_insight: 'ai_insights',
-        breaking_news: 'breaking_news',
-        major_price_move: 'major_price_moves',
-        daily_summary: 'daily_summary',
-        limit_filled: 'limit_filled',
-        stop_loss_hit: 'stop_loss_hit',
-        take_profit_hit: 'take_profit_hit',
-        sip: 'sip_updates',
-        sip_update: 'sip_updates',
-        sip_sell_filled: 'sip_updates',
-      };
-      let col = catColumn[category];
-      if (category === 'market_session') {
-        const sessionPref = typeof data?.preference_category === 'string' ? data.preference_category : undefined;
-        if (sessionPref && ['market_open', 'market_close', 'daily_summary'].includes(sessionPref)) {
-          col = sessionPref;
-        }
-      }
+      const col = preferenceColumn(category, data);
 
       if (col) {
         // F-06: require an explicit pref row with the category opted-in.
@@ -484,11 +661,13 @@ Deno.serve(async (req) => {
       const d = istParts.find(p => p.type === 'day')!.value;
       // IST midnight = 18:30 UTC previous day
       const startOfDay = new Date(`${y}-${m}-${d}T00:00:00+05:30`);
-      const { data: todayCounts } = await admin
+      // Small slices keep each response well under the 1,000-row cap
+      // (rows per slice ≈ users × today's notifications).
+      const todayCounts = await chunkedIn(targetUserIds, (slice) => admin
         .from('notifications')
         .select('user_id')
-        .in('user_id', targetUserIds)
-        .gte('created_at', startOfDay.toISOString());
+        .in('user_id', slice)
+        .gte('created_at', startOfDay.toISOString()), 40);
       const counts = new Map<string, number>();
       for (const row of todayCounts || []) {
         counts.set(row.user_id, (counts.get(row.user_id) || 0) + 1);
@@ -600,119 +779,24 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    // ─── Fetch display names so every push feels personal ───
-    // We always look up names (not just when {name} appears) so titles like
-    // "Top Gainers Today" become "Yash, top gainers today" on device.
+    // ─── Display names (chunked explicit list) ───
     const nameByUser = new Map<string, string>();
-    const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id)));
-    if (uids.length) {
-      // profiles PK is `id` (auth.users.id), NOT `user_id`. Previously this
-      // query returned zero rows, so every push title said "there," instead
-      // of the user's first name.
-      const { data: profileRows } = await admin
-        .from('profiles')
-        .select('id, full_name')
-        .in('id', uids);
-      for (const p of profileRows || []) {
-        const full = (p as any).full_name?.trim();
-        if (full) nameByUser.set((p as any).id, full.split(/\s+/)[0]);
-      }
+    const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id))) as string[];
+    const profileRows = await chunkedIn(uids, (slice) => admin
+      .from('profiles').select('id, full_name').in('id', slice));
+    for (const p of profileRows || []) {
+      const full = (p as any).full_name?.trim();
+      if (full) nameByUser.set((p as any).id, full.split(/\s+/)[0]);
     }
 
-    // Replace literal {name} tokens AND, when the user's name isn't already
-    // present in the title, prepend "Name, " so push titles always feel
-    // addressed to the user (e.g. "Yash, Today's Top Losers").
-    const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const personalizeTitle = (raw: string, uid: string) => {
-      const name = nameByUser.get(uid) || '';
-      const t = (raw || '').split('{name}').join(name || 'there').trim();
-      if (!name || !t) return t;
-      if (new RegExp(`\\b${escapeRe(name)}\\b`, 'i').test(t)) return t;
-      const head = t.charAt(0);
-      const firstWord = t.split(/\s+/)[0] || '';
-      const lead = firstWord === firstWord.toUpperCase() && firstWord.length > 1 ? head : head.toLowerCase();
-      return `${name}, ${lead}${t.slice(1)}`;
-    };
-    const personalizeBody = (raw: string, uid: string) => {
-      const name = nameByUser.get(uid) || 'there';
-      return (raw || '').split('{name}').join(name);
-    };
+    const r = await deliverTokens(admin, {
+      projectId, serviceAccount, title, body, notifData, category, skip_center,
+    }, tokenRows, nameByUser);
 
-
-    const accessToken = await getAccessToken(serviceAccount);
-
-    // iOS badge = current unread count from the database (computed AFTER the
-    // notification-center rows above were written, so this send is included).
-    const unreadByUser = await computeUnreadCounts(admin, uids as string[]);
-    const badgeFor = (uid: string) => {
-      const n = unreadByUser.get(uid) ?? 0;
-      // Deliveries that intentionally skip the notification center (e.g. price
-      // alerts) leave no unread row — keep at least 1 so the icon still marks it.
-      return skip_center && n < 1 ? 1 : n;
-    };
-
-    let sent = 0, failed = 0;
-    const stale: string[] = [];
-    const transient: { token_id: string; error: string }[] = [];
-    const stringData: Record<string, string> = {};
-    for (const [k, v] of Object.entries(notifData)) stringData[k] = String(v);
-    if (category) stringData.category = category;
-
-    for (let i = 0; i < tokenRows.length; i += 50) {
-      const batch = tokenRows.slice(i, i + 50);
-      const results = await Promise.all(
-        batch.map((row: any) => sendFcm(
-          projectId, accessToken, row.token,
-          personalizeTitle(title, row.user_id),
-          personalizeBody(body, row.user_id),
-          stringData,
-          badgeFor(row.user_id),
-        ))
-      );
-      results.forEach((r, idx) => {
-        if (r.ok) sent++;
-        else {
-          failed++;
-          // Only delete a token when FCM explicitly says the registration is
-          // gone. A blanket INVALID_ARGUMENT match used to nuke healthy tokens
-          // whenever the PAYLOAD was malformed, silently killing push for
-          // everyone until they signed out and back in.
-          const unregistered =
-            r.status === 404 ||
-            r.status === 410 ||
-            /UNREGISTERED|registration-token-not-registered|NOT_FOUND/i.test(r.body || '') ||
-            (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(r.body || ''));
-          if (unregistered) {
-            stale.push(batch[idx].id);
-          } else if (r.status === 0 || r.status >= 500 || r.status === 429) {
-            // F-17: transient (network / server / rate-limit) — queue for retry.
-            transient.push({ token_id: batch[idx].id, error: `${r.status}: ${r.body?.slice(0, 200) || ''}` });
-          } else {
-            console.warn(`[send-push] non-token failure ${r.status}: ${(r.body || '').slice(0, 300)}`);
-          }
-        }
-      });
-
-    }
-
-    if (stale.length) await admin.from('device_tokens').delete().in('id', stale);
-
-    if (transient.length) {
-      const rows = transient.map((t) => ({
-        token_id: t.token_id,
-        title, body,
-        data: stringData,
-        next_retry_at: new Date(Date.now() + 60_000).toISOString(),
-        last_error: t.error,
-      }));
-      try { await admin.from('pending_push_notifications').insert(rows); }
-      catch (e) { console.warn('[send-push] failed to queue retries', e); }
-    }
-
-    console.log(`[send-push] ${category}/${phase || '-'}: sent=${sent} failed=${failed} stale=${stale.length} center=${skip_center ? 0 : (isBroadcast ? '1 broadcast' : targetUserIds.length)} users=${targetUserIds.length} ts=${new Date().toISOString()}`);
+    console.log(`[send-push] ${category}/${phase || '-'}: users=${targetUserIds.length} devices=${tokenRows.length} sent=${r.sent} failed=${r.failed} stale=${r.stale} retry=${r.retry_queued} center=${skip_center ? 0 : targetUserIds.length}`);
 
     return new Response(JSON.stringify({
-      sent, failed, stale: stale.length,
+      sent: r.sent, failed: r.failed, stale: r.stale, devices: tokenRows.length,
       center_written: skip_center ? 0 : (isBroadcast ? 1 : targetUserIds.length),
       broadcast: isBroadcast,
       skipped_quiet: targetUserIds.length - pushTargets.length,

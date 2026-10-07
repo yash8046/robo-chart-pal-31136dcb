@@ -5,6 +5,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { getBinanceBase } from "../_shared/apiSettings.ts";
 import { cryptoMoversCopy } from "../_shared/notificationCopy.ts";
+import { startJobRun, invokeSendPush } from "../_shared/notifications/jobRun.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -106,11 +107,14 @@ Deno.serve(async (req) => {
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
+  const dryRun = body.dry_run === true;
+  const run = await startJobRun(supabase, "notify-crypto-movers", { type, dry_run: dryRun });
   try {
     const all = await fetchBinance24h();
     all.sort((a, b) => type === "gainers" ? b.change - a.change : a.change - b.change);
     const top = all.slice(0, 3);
     if (top.length === 0) {
+      await run.complete({ reason: "no_market_data" });
       return new Response(JSON.stringify({ status: "no_data" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -118,38 +122,49 @@ Deno.serve(async (req) => {
 
     const { title, body: bodyText } = cryptoMoversCopy(type, top.map(t => ({ base: t.base, change: t.change })));
 
-
     // Standout = best gainer or worst loser (top[0] after sort)
     const star = top[0];
     const deepLink = star ? `/crypto/${encodeURIComponent(star.symbol)}` : undefined;
     const ctaLabel = `Tap to view ${star?.base ?? ''} analysis`;
 
-    const { data: pushResult, error } = await supabase.functions.invoke("send-push", {
-      body: {
-        all_users: true,
-        title,
-        body: bodyText,
-        // P0 fix: use the specific category so users can opt out of crypto
-        // movers without disabling all market insights.
-        category: "crypto_movers",
-        phase: `crypto_${type}`,
-        market_region: "CRYPTO",
-        data: {
-          type: `crypto_${type}`,
-          url: deepLink,
-          deep_link: deepLink,
-          cta: ctaLabel,
-          dedupe_key: `crypto_${type}:${new Date().toISOString().slice(0, 13)}`,
-        },
+    // Throws on transport/function error or targeting_failed — never a silent 0.
+    const pushResult = await invokeSendPush(supabase, {
+      all_users: true,
+      title,
+      body: bodyText,
+      // P0 fix: use the specific category so users can opt out of crypto
+      // movers without disabling all market insights.
+      category: "crypto_movers",
+      phase: `crypto_${type}`,
+      market_region: "CRYPTO",
+      dry_run: dryRun,
+      simulate_lookup_failure: dryRun && body.simulate_lookup_failure === true,
+      data: {
+        type: `crypto_${type}`,
+        url: deepLink,
+        deep_link: deepLink,
+        cta: ctaLabel,
+        dedupe_key: `crypto_${type}:${new Date().toISOString().slice(0, 13)}`,
       },
     });
 
+    const c = run.counters;
+    c.recipients_found = pushResult?.eligible_users ?? 0;
+    c.devices_found = pushResult?.devices ?? 0;
+    c.notifications_queued = pushResult?.devices ?? 0;
+    c.sent = pushResult?.sent ?? 0;
+    c.failed = pushResult?.failed ?? 0;
+    c.records_examined = pushResult?.eligible_users ?? 0;
+    c.records_processed = pushResult?.eligible_users ?? 0;
+    await run.complete({ push: pushResult });
+
     return new Response(JSON.stringify({
-      status: "sent", type, count: top.length, top, pushResult, error: error?.message,
+      status: pushResult?.skipped === "dedup" ? "dedup" : "sent", type, count: top.length, top, pushResult,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (err) {
     console.error("notify-crypto-movers error:", err);
-    return new Response(JSON.stringify({ error: String(err) }), {
+    await run.fail(err);
+    return new Response(JSON.stringify({ status: "failed", error: String((err as any)?.message || err) }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

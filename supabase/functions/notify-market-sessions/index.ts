@@ -12,6 +12,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { marketSlotCopy, hourlyMoversCopy, cryptoSlotCopy } from "../_shared/notificationCopy.ts";
 import { isTradingDay, getHolidayName } from "../_shared/tradingCalendar.ts";
+import { startJobRun, invokeSendPush, must } from "../_shared/notifications/jobRun.ts";
+
+const SESSION_PAGE = 500;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,7 +37,7 @@ function partsInZone(ms: number, zone: string) {
     hour: "2-digit", minute: "2-digit", weekday: "short",
   }).formatToParts(new Date(ms));
   const out: Record<string, string> = {};
-  for (const p of f.parts ?? f) (out as any)[p.type] = p.value;
+  for (const p of ((f as any).parts ?? f)) (out as any)[p.type] = p.value;
   // formatToParts returns array directly; above .parts is a safety, fall back:
   return out.year ? out : (() => {
     const o: Record<string, string> = {};
@@ -195,15 +198,6 @@ Deno.serve(async (req) => {
   };
   console.log("[nms] market status", JSON.stringify(marketStatus));
 
-  const { data: users, error } = await supabase
-    .from("notification_preferences")
-    .select("user_id, user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, quiet_hours_start, quiet_hours_end")
-    .eq("notifications_enabled", true);
-
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  }
-
   // Must match src/lib/marketHours.ts CRYPTO_SCHEDULED_SLOTS exactly.
   // Anchored in IST below, so 8:30 IST → morning brief at the user-facing
   // time advertised in Settings / Onboarding.
@@ -221,7 +215,38 @@ Deno.serve(async (req) => {
   // Date string (UTC) for dedupe-key uniqueness across days.
   const dateKey = new Date(now).toISOString().slice(0, 10);
 
-  for (const u of users || []) {
+  // Cheap pre-check: every slot is anchored to a market/IST clock (not the
+  // user's), so if nothing is due right now no user can match — skip the
+  // database entirely. Most 5-minute runs end here.
+  const slotDueNow = (() => {
+    for (const m of ["IN", "US"] as Market[]) {
+      const info = getZoneInfo(now, MARKETS[m].zone);
+      if (slotsForMarket(m).some((s) => Math.abs(info.minutesOfDay - s.minute) <= TOLERANCE)) return true;
+      if (hourlyShouldFire(m, info.minutesOfDay)) return true;
+    }
+    const ist = getZoneInfo(now, "Asia/Kolkata");
+    return CRYPTO_SLOTS.some((s) => Math.abs(ist.minutesOfDay - s.minute) <= TOLERANCE);
+  })();
+  if (!slotDueNow) {
+    return new Response(JSON.stringify({ ok: true, skipped: "no_slot_due" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const run = await startJobRun(supabase, "notify-market-sessions", { market_status: marketStatus });
+  const c = run.counters;
+  let usersScanned = 0, pages = 0;
+  try {
+  let after: string | null = null;
+  for (;;) {
+    const users = must("market_session_users", await supabase.rpc("market_session_users", {
+      p_after: after, p_limit: SESSION_PAGE,
+    })) as any[];
+    if (!users.length) break;
+    pages++;
+    usersScanned += users.length;
+
+    for (const u of users) {
     const selected: string[] = u.selected_notification_markets || [];
     const stockMarkets: Market[] = selected.filter((m: string) => m === "IN" || m === "US") as Market[];
     const wantsCrypto = selected.includes("CRYPTO");
@@ -304,6 +329,18 @@ Deno.serve(async (req) => {
     }
   }
 
+    after = users[users.length - 1].user_id;
+    if (users.length < SESSION_PAGE) break;
+  }
+  } catch (e) {
+    console.error("[nms] targeting failed", String(e));
+    await run.fail(e, { users_scanned: usersScanned, pages });
+    return new Response(JSON.stringify({ status: "failed", error: String((e as any)?.message || e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  c.records_examined = usersScanned;
+
   // Map a per-slot id to the top-level Notification-types preference column
   // so each Settings toggle (Market open reminder / Market close reminder /
   // Daily market summary) independently gates delivery. The cron has already
@@ -347,9 +384,21 @@ Deno.serve(async (req) => {
     return "/crypto";
   };
 
-  // Fan out — one invoke per bucket, all in parallel.
+  // Fan out — one invoke per bucket chunk; failures are counted, not hidden.
   const tasks: Promise<any>[] = [];
-  let pushed = 0;
+  let pushed = 0, bucketErrors = 0;
+  const pushChunks = async (ids: string[], body: Record<string, unknown>) => {
+    for (let i = 0; i < ids.length; i += SESSION_PAGE) {
+      const slice = ids.slice(i, i + SESSION_PAGE);
+      c.recipients_found += slice.length;
+      const r = await invokeSendPush(supabase, { ...body, user_ids: slice });
+      pushed += slice.length;
+      c.notifications_queued += slice.length;
+      c.sent += r?.sent ?? 0;
+      c.failed += r?.failed ?? 0;
+      c.devices_found += r?.devices ?? 0;
+    }
+  };
 
   for (const { market, slot, userIds } of stockBuckets.values()) {
     if (!userIds.length) continue;
@@ -358,14 +407,11 @@ Deno.serve(async (req) => {
       const { title, body } = marketSlotCopy(slot.id, MARKETS[market], snapToMover(snap));
       const dedupeKey = `${market}_${slot.id}_${dateKey}`;
       const deepLink = stockDeepLink(market, snap);
-      await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: "market_session",
+      await pushChunks(userIds, { title, body, category: "market_session",
                 market_region: market,
                 data: sessionData(market, slot.id, dedupeKey, deepLink),
-                ignore_daily_cap: true },
-      });
-      pushed += userIds.length;
-    })().catch((e) => console.error("[nms] stock bucket err", market, slot.id, String(e))));
+                ignore_daily_cap: true });
+    })().catch((e) => { bucketErrors++; console.error("[nms] stock bucket err", market, slot.id, String(e)); }));
   }
 
   for (const { market, bucket, userIds } of hourlyBuckets.values()) {
@@ -375,14 +421,11 @@ Deno.serve(async (req) => {
       const { title, body } = hourlyMoversCopy(MARKETS[market], snapToMover(snap));
       const dedupeKey = `${market}_hourly_${dateKey}_${bucket}`;
       const deepLink = stockDeepLink(market, snap);
-      await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: "market_session",
+      await pushChunks(userIds, { title, body, category: "market_session",
                 market_region: market,
                 data: sessionData(market, "hourly", dedupeKey, deepLink),
-                ignore_daily_cap: true },
-      });
-      pushed += userIds.length;
-    })().catch((e) => console.error("[nms] hourly bucket err", market, bucket, String(e))));
+                ignore_daily_cap: true });
+    })().catch((e) => { bucketErrors++; console.error("[nms] hourly bucket err", market, bucket, String(e)); }));
   }
 
   for (const { slot, userIds } of cryptoBuckets.values()) {
@@ -392,14 +435,11 @@ Deno.serve(async (req) => {
       const { title, body } = cryptoSlotCopy(slot.id, snapToMover(snap));
       const dedupeKey = `CRYPTO_${slot.id}_${dateKey}`;
       const deepLink = cryptoDeepLink(snap);
-      await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: "market_session",
+      await pushChunks(userIds, { title, body, category: "market_session",
                 market_region: "CRYPTO",
                 data: sessionData("CRYPTO", slot.id, dedupeKey, deepLink),
-                ignore_daily_cap: true },
-      });
-      pushed += userIds.length;
-    })().catch((e) => console.error("[nms] crypto bucket err", slot.id, String(e))));
+                ignore_daily_cap: true });
+    })().catch((e) => { bucketErrors++; console.error("[nms] crypto bucket err", slot.id, String(e)); }));
   }
 
 
@@ -407,11 +447,15 @@ Deno.serve(async (req) => {
 
   await Promise.all(tasks);
 
-  return new Response(JSON.stringify({
-    ok: true,
-    users: users?.length ?? 0,
+  const summary = {
+    users: usersScanned, pages,
     buckets: { stock: stockBuckets.size, hourly: hourlyBuckets.size, crypto: cryptoBuckets.size },
-    pushed,
-  }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    pushed, bucket_errors: bucketErrors,
+  };
+  if (bucketErrors) await run.fail(new Error(`${bucketErrors} bucket send(s) failed`), summary);
+  else await run.complete(summary);
+  return new Response(JSON.stringify({ ok: bucketErrors === 0, ...summary }), {
+    status: bucketErrors ? 500 : 200,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
 });
-
