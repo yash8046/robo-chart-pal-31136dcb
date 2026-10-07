@@ -29,23 +29,58 @@ const PORTFOLIO_THRESHOLDS: Threshold[] = [
   { key: "portfolio_1Cr", inr: 1_00_00_000, label: "₹1 Crore portfolio" },
 ];
 
-async function fetchUsdInr(): Promise<number> {
-  try {
-    const r = await fetch("https://open.er-api.com/v6/latest/USD");
-    if (r.ok) {
-      const d = await r.json();
-      const rate = Number(d?.rates?.INR);
-      if (rate > 50 && rate < 200) return rate;
-    }
-  } catch (_) { /* ignore */ }
-  return 85.5;
+// USD→INR for milestone valuation. Never substitutes a hardcoded rate:
+// live sources first, then a cached rate no older than RATE_MAX_AGE_MS,
+// otherwise "unavailable" and USD-dependent evaluation is deferred.
+const RATE_MAX_AGE_MS = 6 * 60 * 60_000;
+const RATE_CACHE_KEY = "usd_inr_rate";
+const RATE_SOURCES: { name: string; url: string; parse: (d: any) => unknown }[] = [
+  { name: "open.er-api.com", url: "https://open.er-api.com/v6/latest/USD", parse: (d) => d?.rates?.INR },
+  { name: "fawazahmed0/currency-api", url: "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json", parse: (d) => d?.usd?.inr },
+];
+
+interface RateInfo {
+  status: "live" | "cached" | "unavailable";
+  rate: number | null; source: string | null; fetched_at: string | null;
+  age_seconds: number | null; errors: string[];
 }
 
-function toInr(amount: number, currency: string | null | undefined, usdInr: number): number {
-  const n = Number(amount) || 0;
-  if (!currency) return n;
-  const c = String(currency).toUpperCase();
-  return c === "USD" ? n * usdInr : n;
+async function getUsdInr(supabase: any, opts: { simulateLiveFailure?: boolean; nowMs?: number } = {}): Promise<RateInfo> {
+  const errors: string[] = [];
+  const now = opts.nowMs ?? Date.now();
+  if (!opts.simulateLiveFailure) {
+    for (const src of RATE_SOURCES) {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 5000);
+      try {
+        const r = await fetch(src.url, { signal: ctl.signal });
+        if (!r.ok) { errors.push(`${src.name}: HTTP ${r.status}`); continue; }
+        const rate = Number(src.parse(await r.json()));
+        if (!(rate > 50 && rate < 200)) { errors.push(`${src.name}: implausible rate ${rate}`); continue; }
+        const fetched_at = new Date(now).toISOString();
+        const { error } = await supabase.from("system_settings")
+          .upsert({ key: RATE_CACHE_KEY, value: { rate, source: src.name, fetched_at }, updated_at: fetched_at });
+        if (error) errors.push(`cache write: ${error.message}`);
+        return { status: "live", rate, source: src.name, fetched_at, age_seconds: 0, errors };
+      } catch (e) {
+        errors.push(`${src.name}: ${String(e).slice(0, 120)}`);
+      } finally { clearTimeout(t); }
+    }
+  } else errors.push("live sources skipped (simulated failure)");
+
+  const { data, error } = await supabase.from("system_settings").select("value").eq("key", RATE_CACHE_KEY).maybeSingle();
+  if (error) errors.push(`cache read: ${error.message}`);
+  const v = data?.value;
+  const rate = Number(v?.rate);
+  const ts = v?.fetched_at ? Date.parse(v.fetched_at) : NaN;
+  if (rate > 50 && rate < 200 && Number.isFinite(ts)) {
+    const age = now - ts;
+    if (age >= 0 && age <= RATE_MAX_AGE_MS) {
+      return { status: "cached", rate, source: `cache:${v.source}`, fetched_at: v.fetched_at, age_seconds: Math.round(age / 1000), errors };
+    }
+    errors.push(`cached rate too old (${Math.round(age / 60000)} min > ${RATE_MAX_AGE_MS / 60000} min)`);
+  } else if (!error) errors.push("no cached rate");
+  return { status: "unavailable", rate: null, source: null, fetched_at: v?.fetched_at ?? null, age_seconds: Number.isFinite(ts) ? Math.round((now - ts) / 1000) : null, errors };
 }
 
 const PAGE = 500;
@@ -111,7 +146,12 @@ Deno.serve(async (req) => {
   };
 
   try {
-    const usdInr = await fetchUsdInr();
+    const rateInfo = await getUsdInr(supabase, {
+      simulateLiveFailure: dryRun && reqBody?.simulate_rate_failure === true,
+      nowMs: dryRun && reqBody?.simulate_now ? Date.parse(String(reqBody.simulate_now)) : undefined,
+    });
+    const usdInr = rateInfo.rate; // null => USD-dependent evaluation is deferred
+    let deferredProfit = 0, deferredPortfolio = 0;
 
     // ── Profit milestones: incremental. Only users with trades since the last
     // successful checkpoint; their totals are summed in the database.
@@ -129,7 +169,9 @@ Deno.serve(async (req) => {
       for (const r of rows) {
         profitUsers++;
         const existing = new Set<string>(r.existing_keys || []);
-        const realized = (Number(r.realized_native) || 0) + (Number(r.realized_usd) || 0) * usdInr;
+        const usdPart = Number(r.realized_usd) || 0;
+        if (usdPart !== 0 && usdInr === null) { deferredProfit++; continue; }
+        const realized = (Number(r.realized_native) || 0) + usdPart * (usdInr ?? 0);
         for (const t of PROFIT_THRESHOLDS) {
           if (realized >= t.inr && !existing.has(t.key)) await fire(r.user_id, t, realized, "💰");
         }
@@ -152,8 +194,9 @@ Deno.serve(async (req) => {
       for (const r of rows) {
         portfolioUsers++;
         const existing = new Set<string>(r.existing_keys || []);
-        const value = (Number(r.bal_native) || 0) + (Number(r.bal_usd) || 0) * usdInr
-          + (Number(r.pos_native) || 0) + (Number(r.pos_usd) || 0) * usdInr;
+        const usdPart = (Number(r.bal_usd) || 0) + (Number(r.pos_usd) || 0);
+        if (usdPart !== 0 && usdInr === null) { deferredPortfolio++; continue; }
+        const value = (Number(r.bal_native) || 0) + (Number(r.pos_native) || 0) + usdPart * (usdInr ?? 0);
         for (const t of PORTFOLIO_THRESHOLDS) {
           if (value >= t.inr && !existing.has(t.key)) await fire(r.user_id, t, value, "🏆");
         }
@@ -164,18 +207,22 @@ Deno.serve(async (req) => {
 
     c.records_examined = profitUsers + portfolioUsers;
     c.recipients_found = c.records_processed;
-    const extra = { since, until, profit_users: profitUsers, profit_pages: profitPages, portfolio_users: portfolioUsers, portfolio_pages: portfolioPages, fired, push_failed: pushFailed };
+    const extra = { since, until, profit_users: profitUsers, profit_pages: profitPages, portfolio_users: portfolioUsers, portfolio_pages: portfolioPages, fired, push_failed: pushFailed,
+      exchange_rate: rateInfo, deferred_usd_profit_users: deferredProfit, deferred_usd_portfolio_users: deferredPortfolio };
+    // Deferred profit users would fall out of the incremental window, so the
+    // checkpoint also holds when any were deferred.
+    const advance = !dryRun && pushFailed === 0 && deferredProfit === 0;
 
     // Advance the checkpoint only after a fully successful pass. Failed pushes
     // were un-recorded above, but their users would not reappear in the next
     // incremental window, so hold the checkpoint back when any push failed.
-    if (!dryRun && pushFailed === 0) {
+    if (advance) {
       must("checkpoint write", await supabase.from("notification_job_checkpoints")
         .upsert({ job: JOB, cursor_at: until, updated_at: new Date().toISOString() }));
     }
-    await run.complete({ ...extra, checkpoint_advanced: !dryRun && pushFailed === 0 });
+    await run.complete({ ...extra, checkpoint_advanced: advance });
     console.log(`[notify-milestones] ${JSON.stringify(extra)}`);
-    return json({ users: profitUsers + portfolioUsers, ...extra, dry_run: dryRun });
+    return json({ users: profitUsers + portfolioUsers, ...extra, checkpoint_advanced: advance, dry_run: dryRun });
   } catch (err) {
     console.error("[notify-milestones]", err);
     await run.fail(err, { fired });

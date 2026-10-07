@@ -134,13 +134,17 @@ Deno.serve(async (req) => {
     const yyyymmddHH = new Date().toISOString().slice(0, 13); // dedupe per hour
     let after: string | null = null, pages = 0;
     const evaluated: { user_id: string; movers: string[] }[] = [];
+    let ineligible = 0;
     for (;;) {
-      const rows = must("watchlist_mover_subscribers", await admin.rpc("watchlist_mover_subscribers", {
-        p_symbols: moverRaw, p_after: after, p_limit: PAGE,
+      // Two-step page: ids from the symbol index first, then eligibility +
+      // symbols for that page only. Ineligible ids still advance the cursor.
+      const rows = must("watchlist_mover_subscribers_page", await admin.rpc("watchlist_mover_subscribers_page", {
+        p_symbols: moverRaw.map((s) => s.trim().toUpperCase()), p_after: after, p_limit: PAGE,
       })) as any[];
       if (!rows.length) break;
       pages++;
       for (const row of rows) {
+        if (!row.eligible) { ineligible++; continue; }
         c.recipients_found++;
         const seen = new Set<string>();
         const movers: Quote[] = [];
@@ -176,7 +180,7 @@ Deno.serve(async (req) => {
       if (rows.length < PAGE) break;
     }
 
-    const extra: Record<string, unknown> = { symbols_watched: rawSymbols.length, quotes: allQuotes.length, movers: moverRaw.length, mover_symbols: [...new Set(moverRaw.map(toYahoo))], pages, price_lookup: priceLookup, price_lookup_partial: qr.missing.length > 0 };
+    const extra: Record<string, unknown> = { symbols_watched: rawSymbols.length, quotes: allQuotes.length, movers: moverRaw.length, mover_symbols: [...new Set(moverRaw.map(toYahoo))], pages, watchers_not_eligible: ineligible, price_lookup: priceLookup, price_lookup_partial: qr.missing.length > 0 };
     if (dryRun) extra.evaluated_users = evaluated.slice(0, 200);
     await run.complete(extra);
     return json({ ok: true, users: c.records_processed, ...c, ...extra, dry_run: dryRun });

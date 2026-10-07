@@ -2934,6 +2934,92 @@ export type Database = {
         }
         Relationships: []
       }
+      push_alerts: {
+        Row: {
+          alert_key: string
+          attempts: number
+          category: string | null
+          completed_at: string | null
+          created_at: string
+          last_error: string | null
+          stats: Json | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          alert_key: string
+          attempts?: number
+          category?: string | null
+          completed_at?: string | null
+          created_at?: string
+          last_error?: string | null
+          stats?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          alert_key?: string
+          attempts?: number
+          category?: string | null
+          completed_at?: string | null
+          created_at?: string
+          last_error?: string | null
+          stats?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      push_deliveries: {
+        Row: {
+          alert_key: string
+          attempt_count: number
+          created_at: string
+          device_id: string
+          id: string
+          last_error: string | null
+          provider_message_id: string | null
+          sent_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          alert_key: string
+          attempt_count?: number
+          created_at?: string
+          device_id: string
+          id?: string
+          last_error?: string | null
+          provider_message_id?: string | null
+          sent_at?: string | null
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          alert_key?: string
+          attempt_count?: number
+          created_at?: string
+          device_id?: string
+          id?: string
+          last_error?: string | null
+          provider_message_id?: string | null
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_deliveries_alert_key_fkey"
+            columns: ["alert_key"]
+            isOneToOne: false
+            referencedRelation: "push_alerts"
+            referencedColumns: ["alert_key"]
+          },
+        ]
+      }
       role_permissions: {
         Row: {
           created_at: string
@@ -5342,6 +5428,14 @@ export type Database = {
       watchlist_mover_subscribers: {
         Args: { p_after: string; p_limit: number; p_symbols: string[] }
         Returns: {
+          symbols: string[]
+          user_id: string
+        }[]
+      }
+      watchlist_mover_subscribers_page: {
+        Args: { p_after: string; p_limit: number; p_symbols: string[] }
+        Returns: {
+          eligible: boolean
           symbols: string[]
           user_id: string
         }[]
