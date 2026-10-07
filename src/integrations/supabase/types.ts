@@ -1827,6 +1827,24 @@ export type Database = {
           },
         ]
       }
+      notification_job_checkpoints: {
+        Row: {
+          cursor_at: string | null
+          job: string
+          updated_at: string
+        }
+        Insert: {
+          cursor_at?: string | null
+          job: string
+          updated_at?: string
+        }
+        Update: {
+          cursor_at?: string | null
+          job?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notification_job_meta: {
         Row: {
           category: string
@@ -1851,6 +1869,60 @@ export type Database = {
           job_name?: string
           label?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      notification_job_runs: {
+        Row: {
+          completed_at: string | null
+          details: Json | null
+          devices_found: number
+          error: string | null
+          failed: number
+          id: string
+          job: string
+          notifications_queued: number
+          recipients_found: number
+          records_examined: number
+          records_processed: number
+          sent: number
+          started_at: string
+          status: string
+          suppressed: number
+        }
+        Insert: {
+          completed_at?: string | null
+          details?: Json | null
+          devices_found?: number
+          error?: string | null
+          failed?: number
+          id?: string
+          job: string
+          notifications_queued?: number
+          recipients_found?: number
+          records_examined?: number
+          records_processed?: number
+          sent?: number
+          started_at?: string
+          status?: string
+          suppressed?: number
+        }
+        Update: {
+          completed_at?: string | null
+          details?: Json | null
+          devices_found?: number
+          error?: string | null
+          failed?: number
+          id?: string
+          job?: string
+          notifications_queued?: number
+          recipients_found?: number
+          records_examined?: number
+          records_processed?: number
+          sent?: number
+          started_at?: string
+          status?: string
+          suppressed?: number
         }
         Relationships: []
       }
@@ -4770,6 +4842,40 @@ export type Database = {
         }
         Returns: Json
       }
+      market_session_users: {
+        Args: { p_after: string; p_limit: number }
+        Returns: {
+          market_schedule_preferences: Json
+          selected_notification_markets: string[]
+          user_id: string
+          user_timezone: string
+        }[]
+      }
+      milestone_portfolio_candidates: {
+        Args: { p_after: string; p_limit: number }
+        Returns: {
+          bal_native: number
+          bal_usd: number
+          existing_keys: string[]
+          pos_native: number
+          pos_usd: number
+          user_id: string
+        }[]
+      }
+      milestone_profit_candidates: {
+        Args: {
+          p_after: string
+          p_limit: number
+          p_since: string
+          p_until: string
+        }
+        Returns: {
+          existing_keys: string[]
+          realized_native: number
+          realized_usd: number
+          user_id: string
+        }[]
+      }
       modify_sl_tp: {
         Args: { _new_price: number; _order_id: string; _user_id: string }
         Returns: Json
@@ -4810,6 +4916,21 @@ export type Database = {
       }
       normalize_timezone: { Args: { _tz: string }; Returns: string }
       not_banned: { Args: { _user_id?: string }; Returns: boolean }
+      notif_eligible_devices: {
+        Args: {
+          p_after: string
+          p_col: string
+          p_limit: number
+          p_market: string
+        }
+        Returns: {
+          first_name: string
+          platform: string
+          token: string
+          token_id: string
+          user_id: string
+        }[]
+      }
       place_bracket_order: {
         Args: {
           _entry_price: number
@@ -4878,6 +4999,22 @@ export type Database = {
             }
             Returns: Json
           }
+      portfolio_alert_symbols: {
+        Args: never
+        Returns: {
+          kind: string
+          symbol: string
+        }[]
+      }
+      portfolio_mover_holders: {
+        Args: { p_after: string; p_limit: number; p_symbols: string[] }
+        Returns: {
+          holdings: Json
+          markets: string[]
+          tz: string
+          user_id: string
+        }[]
+      }
       preview_sip_fifo_sell: {
         Args: { _holding_id: string; _quantity: number }
         Returns: Json
@@ -5186,6 +5323,19 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      watchlist_alert_symbols: {
+        Args: never
+        Returns: {
+          symbol: string
+        }[]
+      }
+      watchlist_mover_subscribers: {
+        Args: { p_after: string; p_limit: number; p_symbols: string[] }
+        Returns: {
+          symbols: string[]
+          user_id: string
+        }[]
       }
       write_admin_audit: {
         Args: {
