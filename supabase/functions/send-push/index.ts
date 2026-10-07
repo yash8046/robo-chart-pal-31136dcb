@@ -50,6 +50,7 @@ function preferenceColumn(category: string | undefined, data: any): string | nul
 const ALL_USERS_PAGE = 500; // users per page; device join stays in the database
 const MAX_DEVICE_ATTEMPTS = 3; // per alert+device
 const MAX_ALERT_ATTEMPTS = 4;  // initial run + 3 resumes
+const ALERT_LEASE_SECONDS = 900; // > edge wall-clock limit; a crashed owner's claim can be taken over after this
 
 const jsonResponse = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -65,6 +66,8 @@ async function sendToAllEligible(admin: any, o: {
   dry_run: boolean; simulate_lookup_failure: boolean;
   /** Idempotent per-device tracking key (category:dedupe_key); null = untracked. */
   alertKey?: string | null;
+  /** Owner token from push_alert_claim; status writes only apply while we still own the claim. */
+  claimToken?: string | null;
   test?: { pageSize: number; failPage: number | null; transientEvery: number; attempt: number } | null;
 }): Promise<Response> {
   const started = Date.now();
@@ -75,7 +78,7 @@ async function sendToAllEligible(admin: any, o: {
     preference_column: col, market, pages: 0, eligible_users: 0, devices: 0,
     users_without_devices: 0, sent: 0, failed: 0, stale: 0, retry_queued: 0,
     center_written: 0, broadcast: o.isBroadcast, dry_run: o.dry_run,
-    alert_key: o.alertKey ?? null, skipped_already_sent: 0, skipped_retry_exhausted: 0, retried_devices: 0, retryable_failed: 0,
+    alert_key: o.alertKey ?? null, skipped_already_sent: 0, skipped_retry_exhausted: 0, retried_devices: 0, retryable_failed: 0, permanent: 0, inline_retried: 0,
   };
   const pageSize = o.test?.pageSize ?? ALL_USERS_PAGE;
   const track = !!o.alertKey && !o.dry_run;
@@ -166,7 +169,7 @@ async function sendToAllEligible(admin: any, o: {
         toSend = tokenRows.filter((t) => {
           const p = prev.get(t.id);
           if (!p) return true;
-          if (p.status === 'sent' || p.status === 'stale') { stats.skipped_already_sent++; return false; }
+          if (p.status === 'sent' || p.status === 'stale' || p.status === 'permanent') { stats.skipped_already_sent++; return false; }
           if (p.attempt_count >= MAX_DEVICE_ATTEMPTS) { stats.skipped_retry_exhausted++; return false; }
           stats.retried_devices++;
           return true;
@@ -177,8 +180,8 @@ async function sendToAllEligible(admin: any, o: {
         const r = await deliverTokens(admin, {
           projectId: o.projectId, serviceAccount: o.serviceAccount, title: o.title, body: o.body,
           notifData, category: o.category, skip_center: o.skip_center,
-        }, toSend, nameByUser, { send: testSend, queueTransient: !track });
-        stats.sent += r.sent; stats.failed += r.failed; stats.stale += r.stale; stats.retry_queued += r.retry_queued;
+        }, toSend, nameByUser, { send: testSend, retryInline: !track && !o.test });
+        stats.sent += r.sent; stats.failed += r.failed; stats.stale += r.stale; stats.permanent += r.permanent; stats.inline_retried += r.inline_retried;
         if (track) {
           const nowIso = new Date().toISOString();
           const recs = r.outcomes.map((x) => {
@@ -207,7 +210,7 @@ async function sendToAllEligible(admin: any, o: {
   } catch (e) {
     stats.status = 'targeting_failed';
     const msg = String((e as any)?.message || e);
-    if (track) await admin.from('push_alerts').update({ status: 'failed', last_error: msg.slice(0, 500), stats, updated_at: new Date().toISOString() }).eq('alert_key', o.alertKey);
+    if (track) await admin.from('push_alerts').update({ status: 'failed', last_error: msg.slice(0, 500), stats, updated_at: new Date().toISOString() }).eq('alert_key', o.alertKey).eq('claim_token', o.claimToken);
     console.error(JSON.stringify({ fn: 'send-push', mode: 'all_users', ...stats, error: msg, ms: Date.now() - started }));
     return jsonResponse({ error: msg, ...stats, ms: Date.now() - started }, 500);
   }
@@ -225,7 +228,7 @@ async function sendToAllEligible(admin: any, o: {
     await admin.from('push_alerts').update({
       status, stats, last_error: null, updated_at: new Date().toISOString(),
       completed_at: status === 'completed' ? new Date().toISOString() : null,
-    }).eq('alert_key', o.alertKey);
+    }).eq('alert_key', o.alertKey).eq('claim_token', o.claimToken);
   }
   const out = { ...stats, ...(why ? { why_zero: why } : {}), ms: Date.now() - started };
   console.log(JSON.stringify({ fn: 'send-push', mode: 'all_users', ...out }));
@@ -647,27 +650,26 @@ Deno.serve(async (req) => {
     const alertKey = all_users && category && dedupeKeyStr && payload?.dry_run !== true
       ? `${testMode ? 'test:' : ''}${category}:${dedupeKeyStr}` : null;
     let alertAttempt = 1;
+    let claimToken: string | null = null;
     if (alertKey) {
       const { data: existing, error: aErr } = await admin.from('push_alerts')
-        .select('status, attempts').eq('alert_key', alertKey).maybeSingle();
+        .select('status').eq('alert_key', alertKey).maybeSingle();
       if (aErr) return jsonResponse({ error: `lookup_failed: push_alerts: ${aErr.message}` }, 500);
-      if (existing) {
-        if (existing.status === 'completed') return jsonResponse({ sent: 0, skipped: 'dedup', alert_key: alertKey });
-        if (existing.attempts >= MAX_ALERT_ATTEMPTS) return jsonResponse({ sent: 0, skipped: 'retry_limit', alert_key: alertKey, attempts: existing.attempts });
-        alertAttempt = existing.attempts + 1;
-        const { error: uErr } = await admin.from('push_alerts').update({ status: 'in_progress', attempts: alertAttempt, updated_at: new Date().toISOString() }).eq('alert_key', alertKey);
-        if (uErr) return jsonResponse({ error: `push_alerts update: ${uErr.message}` }, 500);
-      } else {
-        if (!testMode && await isDuplicateBroadcast(admin, category, phase, dedupeKeyStr, dedupe_window_minutes)) {
-          // Sent before delivery tracking existed — keep legacy dedupe.
-          return jsonResponse({ sent: 0, skipped: 'dedup' });
-        }
-        const { error: iErr } = await admin.from('push_alerts').insert({ alert_key: alertKey, category, status: 'in_progress', attempts: 1 });
-        if (iErr) {
-          if (iErr.code === '23505') return jsonResponse({ sent: 0, skipped: 'concurrent_send_in_progress', alert_key: alertKey });
-          return jsonResponse({ error: `push_alerts insert: ${iErr.message}` }, 500);
-        }
+      if (!existing && !testMode && await isDuplicateBroadcast(admin, category, phase, dedupeKeyStr, dedupe_window_minutes)) {
+        // Sent before delivery tracking existed — keep legacy dedupe.
+        return jsonResponse({ sent: 0, skipped: 'dedup' });
       }
+      // Atomic claim (insert-or-conditional-update under row lock): exactly one
+      // concurrent caller owns the run; others exit without sending.
+      claimToken = crypto.randomUUID();
+      const { data: cl, error: cErr } = await admin.rpc('push_alert_claim', {
+        p_key: alertKey, p_category: category, p_token: claimToken,
+        p_max_attempts: MAX_ALERT_ATTEMPTS, p_lease_seconds: ALERT_LEASE_SECONDS,
+      });
+      if (cErr) return jsonResponse({ error: `push_alert_claim: ${cErr.message}` }, 500);
+      const c0 = Array.isArray(cl) ? cl[0] : cl;
+      if (!c0?.claimed) return jsonResponse({ sent: 0, skipped: c0?.reason ?? 'not_claimed', alert_key: alertKey, attempts: c0?.attempts ?? null });
+      alertAttempt = c0.attempts;
     }
 
     // ─── Broadcast dedupe: global categories should only publish once per phase/key. ───
@@ -688,7 +690,7 @@ Deno.serve(async (req) => {
         skip_push, skip_center, ignore_daily_cap, market_region,
         isBroadcast: !!isBroadcast, dry_run: payload?.dry_run === true,
         simulate_lookup_failure: payload?.dry_run === true && payload?.simulate_lookup_failure === true,
-        alertKey,
+        alertKey, claimToken,
         test: testMode ? {
           pageSize: Math.min(Math.max(Number(payload?.test_page_size) || 100, 10), 500),
           failPage: Number(payload?.test_fail_page) || null,
@@ -922,12 +924,12 @@ Deno.serve(async (req) => {
 
     const r = await deliverTokens(admin, {
       projectId, serviceAccount, title, body, notifData, category, skip_center,
-    }, tokenRows, nameByUser);
+    }, tokenRows, nameByUser, { retryInline: true });
 
-    console.log(`[send-push] ${category}/${phase || '-'}: users=${targetUserIds.length} devices=${tokenRows.length} sent=${r.sent} failed=${r.failed} stale=${r.stale} retry=${r.retry_queued} center=${skip_center ? 0 : targetUserIds.length}`);
+    console.log(`[send-push] ${category}/${phase || '-'}: users=${targetUserIds.length} devices=${tokenRows.length} sent=${r.sent} failed=${r.failed} stale=${r.stale} permanent=${r.permanent} inline_retried=${r.inline_retried} center=${skip_center ? 0 : targetUserIds.length}`);
 
     return new Response(JSON.stringify({
-      sent: r.sent, failed: r.failed, stale: r.stale, devices: tokenRows.length,
+      sent: r.sent, failed: r.failed, stale: r.stale, permanent: r.permanent, inline_retried: r.inline_retried, devices: tokenRows.length,
       center_written: skip_center ? 0 : (isBroadcast ? 1 : targetUserIds.length),
       broadcast: isBroadcast,
       skipped_quiet: targetUserIds.length - pushTargets.length,
