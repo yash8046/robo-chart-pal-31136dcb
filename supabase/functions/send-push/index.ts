@@ -810,119 +810,24 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    // ─── Fetch display names so every push feels personal ───
-    // We always look up names (not just when {name} appears) so titles like
-    // "Top Gainers Today" become "Yash, top gainers today" on device.
+    // ─── Display names (chunked explicit list) ───
     const nameByUser = new Map<string, string>();
-    const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id)));
-    if (uids.length) {
-      // profiles PK is `id` (auth.users.id), NOT `user_id`. Previously this
-      // query returned zero rows, so every push title said "there," instead
-      // of the user's first name.
-      const { data: profileRows } = await admin
-        .from('profiles')
-        .select('id, full_name')
-        .in('id', uids);
-      for (const p of profileRows || []) {
-        const full = (p as any).full_name?.trim();
-        if (full) nameByUser.set((p as any).id, full.split(/\s+/)[0]);
-      }
+    const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id))) as string[];
+    const profileRows = await chunkedIn(uids, (slice) => admin
+      .from('profiles').select('id, full_name').in('id', slice));
+    for (const p of profileRows || []) {
+      const full = (p as any).full_name?.trim();
+      if (full) nameByUser.set((p as any).id, full.split(/\s+/)[0]);
     }
 
-    // Replace literal {name} tokens AND, when the user's name isn't already
-    // present in the title, prepend "Name, " so push titles always feel
-    // addressed to the user (e.g. "Yash, Today's Top Losers").
-    const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const personalizeTitle = (raw: string, uid: string) => {
-      const name = nameByUser.get(uid) || '';
-      const t = (raw || '').split('{name}').join(name || 'there').trim();
-      if (!name || !t) return t;
-      if (new RegExp(`\\b${escapeRe(name)}\\b`, 'i').test(t)) return t;
-      const head = t.charAt(0);
-      const firstWord = t.split(/\s+/)[0] || '';
-      const lead = firstWord === firstWord.toUpperCase() && firstWord.length > 1 ? head : head.toLowerCase();
-      return `${name}, ${lead}${t.slice(1)}`;
-    };
-    const personalizeBody = (raw: string, uid: string) => {
-      const name = nameByUser.get(uid) || 'there';
-      return (raw || '').split('{name}').join(name);
-    };
+    const r = await deliverTokens(admin, {
+      projectId, serviceAccount, title, body, notifData, category, skip_center,
+    }, tokenRows, nameByUser);
 
-
-    const accessToken = await getAccessToken(serviceAccount);
-
-    // iOS badge = current unread count from the database (computed AFTER the
-    // notification-center rows above were written, so this send is included).
-    const unreadByUser = await computeUnreadCounts(admin, uids as string[]);
-    const badgeFor = (uid: string) => {
-      const n = unreadByUser.get(uid) ?? 0;
-      // Deliveries that intentionally skip the notification center (e.g. price
-      // alerts) leave no unread row — keep at least 1 so the icon still marks it.
-      return skip_center && n < 1 ? 1 : n;
-    };
-
-    let sent = 0, failed = 0;
-    const stale: string[] = [];
-    const transient: { token_id: string; error: string }[] = [];
-    const stringData: Record<string, string> = {};
-    for (const [k, v] of Object.entries(notifData)) stringData[k] = String(v);
-    if (category) stringData.category = category;
-
-    for (let i = 0; i < tokenRows.length; i += 50) {
-      const batch = tokenRows.slice(i, i + 50);
-      const results = await Promise.all(
-        batch.map((row: any) => sendFcm(
-          projectId, accessToken, row.token,
-          personalizeTitle(title, row.user_id),
-          personalizeBody(body, row.user_id),
-          stringData,
-          badgeFor(row.user_id),
-        ))
-      );
-      results.forEach((r, idx) => {
-        if (r.ok) sent++;
-        else {
-          failed++;
-          // Only delete a token when FCM explicitly says the registration is
-          // gone. A blanket INVALID_ARGUMENT match used to nuke healthy tokens
-          // whenever the PAYLOAD was malformed, silently killing push for
-          // everyone until they signed out and back in.
-          const unregistered =
-            r.status === 404 ||
-            r.status === 410 ||
-            /UNREGISTERED|registration-token-not-registered|NOT_FOUND/i.test(r.body || '') ||
-            (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(r.body || ''));
-          if (unregistered) {
-            stale.push(batch[idx].id);
-          } else if (r.status === 0 || r.status >= 500 || r.status === 429) {
-            // F-17: transient (network / server / rate-limit) — queue for retry.
-            transient.push({ token_id: batch[idx].id, error: `${r.status}: ${r.body?.slice(0, 200) || ''}` });
-          } else {
-            console.warn(`[send-push] non-token failure ${r.status}: ${(r.body || '').slice(0, 300)}`);
-          }
-        }
-      });
-
-    }
-
-    if (stale.length) await admin.from('device_tokens').delete().in('id', stale);
-
-    if (transient.length) {
-      const rows = transient.map((t) => ({
-        token_id: t.token_id,
-        title, body,
-        data: stringData,
-        next_retry_at: new Date(Date.now() + 60_000).toISOString(),
-        last_error: t.error,
-      }));
-      try { await admin.from('pending_push_notifications').insert(rows); }
-      catch (e) { console.warn('[send-push] failed to queue retries', e); }
-    }
-
-    console.log(`[send-push] ${category}/${phase || '-'}: sent=${sent} failed=${failed} stale=${stale.length} center=${skip_center ? 0 : (isBroadcast ? '1 broadcast' : targetUserIds.length)} users=${targetUserIds.length} ts=${new Date().toISOString()}`);
+    console.log(`[send-push] ${category}/${phase || '-'}: users=${targetUserIds.length} devices=${tokenRows.length} sent=${r.sent} failed=${r.failed} stale=${r.stale} retry=${r.retry_queued} center=${skip_center ? 0 : targetUserIds.length}`);
 
     return new Response(JSON.stringify({
-      sent, failed, stale: stale.length,
+      sent: r.sent, failed: r.failed, stale: r.stale, devices: tokenRows.length,
       center_written: skip_center ? 0 : (isBroadcast ? 1 : targetUserIds.length),
       broadcast: isBroadcast,
       skipped_quiet: targetUserIds.length - pushTargets.length,
