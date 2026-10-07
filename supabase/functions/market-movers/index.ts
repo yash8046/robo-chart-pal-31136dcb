@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { getYahooBase } from "../_shared/apiSettings.ts";
+import { getBatchStockQuotes } from "../_shared/market/batchQuotes.ts";
 import { US_POOL as US_POOL_SHARED, US_NAMES as US_NAMES_SHARED } from "../_shared/usStockUniverse.ts";
 
 const corsHeaders = {
@@ -69,7 +70,6 @@ const NSE_NAMES: Record<string, string> = {
 // Popular US stocks (~250 names — shared with frontend universe).
 const US_POOL = US_POOL_SHARED;
 const US_NAMES = US_NAMES_SHARED;
-const US_SPARK_CHUNK = 50;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -86,73 +86,44 @@ serve(async (req) => {
     const names = isUS ? US_NAMES : NSE_NAMES;
     const suffix = isUS ? '' : '.NS';
 
-    // Chunk requests so the URL doesn't blow up for the 250-symbol US pool.
-    const chunkSize = isUS ? US_SPARK_CHUNK : pool.length;
-    const chunks: string[][] = [];
-    for (let i = 0; i < pool.length; i += chunkSize) chunks.push(pool.slice(i, i + chunkSize));
+    // Shared batched helper: <=20 symbols per provider request, one retry,
+    // explicit missing symbols. The full pool is still requested.
+    const qr = await getBatchStockQuotes(pool.map((s) => `${s}${suffix}`), { interval: "5m", withSeries: true });
+    const priceLookup = { requested: qr.requested, received: qr.received, missing: qr.missing, provider_requests: qr.provider_requests, symbols_per_request: qr.symbols_per_request, failed_batches: qr.failures.length };
 
-    const yahooBase = await getYahooBase();
-    const chunkResults = await Promise.allSettled(chunks.map(async (chunk) => {
-      const symbols = chunk.map(s => `${s}${suffix}`).join(",");
-      const url = `${yahooBase}/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
-      const resp = await fetchWithTimeout(url);
-      if (!resp.ok) throw new Error(`spark http ${resp.status}`);
-      return resp.json();
-    }));
-
-    const allEntries: any[] = [];
-    chunkResults.forEach((r) => {
-      if (r.status === 'fulfilled') {
-        const arr = r.value?.spark?.result || [];
-        allEntries.push(...arr);
-      }
-    });
-
-    if (allEntries.length === 0) {
-      console.log("Spark API empty across chunks, using individual chart fallback");
+    if (qr.received === 0) {
+      console.log("[market-movers] batched quotes empty, using individual chart fallback", JSON.stringify(priceLookup));
       const results = await fetchIndividual(pool.slice(0, 30), suffix, names);
       results.sort((a: any, b: any) => b.change - a.change);
       const losers = [...results].reverse().filter((r: any) => r.change < 0).slice(0, count);
-      return jsonResponse({ gainers: results.slice(0, count), losers, fallback: true });
+      return jsonResponse({ gainers: results.slice(0, count), losers, fallback: true, price_lookup: priceLookup });
     }
+    if (qr.missing.length || qr.failures.length) console.log("[market-movers] partial quotes", JSON.stringify(priceLookup));
 
     const results: any[] = [];
-
     for (const sym of pool) {
-      const yahooSym = `${sym}${suffix}`;
-      const sparkData = allEntries.find((r: any) => r.symbol === yahooSym);
-      if (!sparkData?.response?.[0]) continue;
-
-      const meta = sparkData.response[0].meta;
-      const price = meta?.regularMarketPrice;
-      const prevClose = meta?.previousClose || meta?.chartPreviousClose;
-
-      // Pull the intraday close series for the sparkline (downsample to ≤32 points).
-      const closes: (number | null)[] = sparkData.response[0]?.indicators?.quote?.[0]?.close || [];
-      const cleanCloses = closes.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      const q = qr.quotes.get(`${sym}${suffix}`.toUpperCase());
+      if (!q) continue;
+      const cleanCloses = q.closes || [];
       let spark: number[] = cleanCloses;
       if (cleanCloses.length > 32) {
         const step = Math.ceil(cleanCloses.length / 32);
         spark = cleanCloses.filter((_, i) => i % step === 0);
       }
-
-      if (price && prevClose && prevClose > 0) {
-        const change = ((price - prevClose) / prevClose) * 100;
-        results.push({
-          symbol: sym,
-          name: names[sym] || sym,
-          price,
-          changeAmount: Math.round((price - prevClose) * 100) / 100,
-          change: Math.round(change * 100) / 100,
-          spark,
-        });
-      }
+      results.push({
+        symbol: sym,
+        name: names[sym] || sym,
+        price: q.price,
+        changeAmount: Math.round((q.price - q.previousClose) * 100) / 100,
+        change: Math.round(q.changePct * 100) / 100,
+        spark,
+      });
     }
 
     results.sort((a, b) => b.change - a.change);
     const losers = [...results].reverse().filter(r => r.change < 0).slice(0, count);
 
-    return jsonResponse({ gainers: results.slice(0, count), losers, fallback: false });
+    return jsonResponse({ gainers: results.slice(0, count), losers, fallback: false, price_lookup: priceLookup });
   } catch (e) {
     console.error("market-movers error:", e);
     return jsonResponse({ error: "SERVICE_UNAVAILABLE", fallback: true, gainers: [], losers: [] });

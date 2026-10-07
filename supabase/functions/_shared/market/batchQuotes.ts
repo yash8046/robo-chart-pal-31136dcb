@@ -16,7 +16,14 @@ const HEADERS = {
   "Accept": "application/json,text/plain,*/*",
 };
 
-export interface BatchQuote { symbol: string; price: number; previousClose: number; changePct: number }
+export interface BatchQuote { symbol: string; price: number; previousClose: number; changePct: number; closes?: number[] }
+
+export interface BatchQuoteOptions {
+  /** Provider bar interval; "1d" (default) for change-only, "5m" for an intraday series. */
+  interval?: "1d" | "5m";
+  /** Include the cleaned close series on each quote. */
+  withSeries?: boolean;
+}
 
 export interface BatchFailure {
   batch: number; symbols: string[]; status: number | null; error: string; at: string; attempts: number;
@@ -36,30 +43,34 @@ export interface BatchQuoteResult {
   all_failed: boolean;
 }
 
-function parseSpark(json: any, out: Map<string, BatchQuote>) {
+function parseSpark(json: any, out: Map<string, BatchQuote>, withSeries = false) {
   // Two observed shapes: { SYM: {...} } and { spark: { result: [{symbol, response:[{meta}]}] } }
-  const add = (sym: string, price: unknown, prev: unknown) => {
+  const clean = (a: unknown) => Array.isArray(a) ? a.filter((v): v is number => typeof v === "number" && Number.isFinite(v)) : [];
+  const add = (sym: string, price: unknown, prev: unknown, closes: unknown) => {
     const p = Number(price), pc = Number(prev);
     if (!sym || !Number.isFinite(p) || p <= 0 || !Number.isFinite(pc) || pc <= 0) return;
-    out.set(sym.toUpperCase(), { symbol: sym.toUpperCase(), price: p, previousClose: pc, changePct: ((p - pc) / pc) * 100 });
+    const q: BatchQuote = { symbol: sym.toUpperCase(), price: p, previousClose: pc, changePct: ((p - pc) / pc) * 100 };
+    if (withSeries) q.closes = clean(closes);
+    out.set(q.symbol, q);
   };
   if (json?.spark?.result) {
     for (const r of json.spark.result || []) {
-      const meta = r?.response?.[0]?.meta;
-      if (meta) add(r.symbol, meta.regularMarketPrice, meta.chartPreviousClose ?? meta.previousClose);
+      const resp = r?.response?.[0];
+      const meta = resp?.meta;
+      if (meta) add(r.symbol, meta.regularMarketPrice, meta.previousClose ?? meta.chartPreviousClose, resp?.indicators?.quote?.[0]?.close);
     }
     return;
   }
   for (const [k, v] of Object.entries(json || {})) {
     const e = v as any;
     if (!e || typeof e !== "object") continue;
-    const price = e.fulldayPrice ?? (Array.isArray(e.close) ? e.close.filter((x: any) => Number.isFinite(x)).at(-1) : null);
-    add(e.symbol || k, price, e.chartPreviousClose ?? e.previousClose);
+    const price = e.fulldayPrice ?? clean(e.close).at(-1) ?? null;
+    add(e.symbol || k, price, e.previousClose ?? e.chartPreviousClose, e.close);
   }
 }
 
-async function fetchBatch(base: string, symbols: string[]): Promise<{ ok: true; json: any } | { ok: false; status: number | null; error: string; retryable: boolean }> {
-  const url = `${base}/v8/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=1d&interval=1d`;
+async function fetchBatch(base: string, symbols: string[], interval: string): Promise<{ ok: true; json: any } | { ok: false; status: number | null; error: string; retryable: boolean }> {
+  const url = `${base}/v8/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=1d&interval=${interval}`;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
@@ -74,7 +85,8 @@ async function fetchBatch(base: string, symbols: string[]): Promise<{ ok: true; 
 }
 
 /** Deduplicated, chunked, bounded-concurrency quote fetch with one retry for transient errors. */
-export async function getBatchStockQuotes(symbols: Iterable<string>): Promise<BatchQuoteResult> {
+export async function getBatchStockQuotes(symbols: Iterable<string>, opts: BatchQuoteOptions = {}): Promise<BatchQuoteResult> {
+  const interval = opts.interval ?? "1d";
   const uniq = [...new Set([...symbols].map((s) => String(s || "").trim().toUpperCase()).filter(Boolean))];
   const chunks: string[][] = [];
   for (let i = 0; i < uniq.length; i += SPARK_BATCH_LIMIT) chunks.push(uniq.slice(i, i + SPARK_BATCH_LIMIT));
@@ -91,8 +103,8 @@ export async function getBatchStockQuotes(symbols: Iterable<string>): Promise<Ba
       let attempts = 0;
       for (;;) {
         attempts++; providerRequests++;
-        const r = await fetchBatch(base, chunk);
-        if (r.ok) { parseSpark(r.json, quotes); okBatches++; break; }
+        const r = await fetchBatch(base, chunk, interval);
+        if (r.ok) { parseSpark(r.json, quotes, !!opts.withSeries); okBatches++; break; }
         if (r.retryable && attempts < 2) { await new Promise((s) => setTimeout(s, 400)); continue; }
         failures.push({ batch: idx + 1, symbols: chunk, status: r.status, error: r.error, at: new Date().toISOString(), attempts });
         break;
