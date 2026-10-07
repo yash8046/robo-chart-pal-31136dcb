@@ -5432,6 +5432,14 @@ export type Database = {
           user_id: string
         }[]
       }
+      watchlist_mover_subscribers_page: {
+        Args: { p_after: string; p_limit: number; p_symbols: string[] }
+        Returns: {
+          eligible: boolean
+          symbols: string[]
+          user_id: string
+        }[]
+      }
       write_admin_audit: {
         Args: {
           _action: string
