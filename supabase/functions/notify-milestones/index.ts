@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
     }
     await run.complete({ ...extra, checkpoint_advanced: !dryRun && pushFailed === 0 });
     console.log(`[notify-milestones] ${JSON.stringify(extra)}`);
-    return json({ users: profitUsers + portfolioUsers, fired, ...extra, dry_run: dryRun });
+    return json({ users: profitUsers + portfolioUsers, ...extra, dry_run: dryRun });
   } catch (err) {
     console.error("[notify-milestones]", err);
     await run.fail(err, { fired });

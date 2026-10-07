@@ -37,7 +37,7 @@ function partsInZone(ms: number, zone: string) {
     hour: "2-digit", minute: "2-digit", weekday: "short",
   }).formatToParts(new Date(ms));
   const out: Record<string, string> = {};
-  for (const p of f.parts ?? f) (out as any)[p.type] = p.value;
+  for (const p of ((f as any).parts ?? f)) (out as any)[p.type] = p.value;
   // formatToParts returns array directly; above .parts is a safety, fall back:
   return out.year ? out : (() => {
     const o: Record<string, string> = {};

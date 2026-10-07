@@ -620,38 +620,7 @@ Deno.serve(async (req) => {
 
     // ─── Filter by category opt-in ───
     if (category) {
-      const catColumn: Record<string, string> = {
-        price_alert: 'price_alerts',
-        sip: 'sip_updates',
-        announcement: 'announcements',
-        market_insight: 'market_insights',
-        education: 'education',
-        portfolio_update: 'portfolio_updates',
-        market_session: 'market_open',
-        market_open: 'market_open',
-        market_close: 'market_close',
-        watchlist: 'watchlist_alerts',
-        top_gainers: 'market_insights',
-        top_losers: 'market_insights',
-        crypto_movers: 'market_insights',
-        ai_insight: 'ai_insights',
-        breaking_news: 'breaking_news',
-        major_price_move: 'major_price_moves',
-        daily_summary: 'daily_summary',
-        limit_filled: 'limit_filled',
-        stop_loss_hit: 'stop_loss_hit',
-        take_profit_hit: 'take_profit_hit',
-        sip: 'sip_updates',
-        sip_update: 'sip_updates',
-        sip_sell_filled: 'sip_updates',
-      };
-      let col = catColumn[category];
-      if (category === 'market_session') {
-        const sessionPref = typeof data?.preference_category === 'string' ? data.preference_category : undefined;
-        if (sessionPref && ['market_open', 'market_close', 'daily_summary'].includes(sessionPref)) {
-          col = sessionPref;
-        }
-      }
+      const col = preferenceColumn(category, data);
 
       if (col) {
         // F-06: require an explicit pref row with the category opted-in.
