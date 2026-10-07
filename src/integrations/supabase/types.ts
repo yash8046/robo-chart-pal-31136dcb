@@ -2939,6 +2939,8 @@ export type Database = {
           alert_key: string
           attempts: number
           category: string | null
+          claim_token: string | null
+          claimed_at: string | null
           completed_at: string | null
           created_at: string
           last_error: string | null
@@ -2950,6 +2952,8 @@ export type Database = {
           alert_key: string
           attempts?: number
           category?: string | null
+          claim_token?: string | null
+          claimed_at?: string | null
           completed_at?: string | null
           created_at?: string
           last_error?: string | null
@@ -2961,6 +2965,8 @@ export type Database = {
           alert_key?: string
           attempts?: number
           category?: string | null
+          claim_token?: string | null
+          claimed_at?: string | null
           completed_at?: string | null
           created_at?: string
           last_error?: string | null
@@ -4719,6 +4725,10 @@ export type Database = {
       cleanup_old_notifications: { Args: never; Returns: undefined }
       cleanup_order_execution_events: { Args: never; Returns: undefined }
       cleanup_pg_net_responses: { Args: never; Returns: undefined }
+      cleanup_push_delivery_retention: {
+        Args: { p_batch?: number; p_max_batches?: number }
+        Returns: number
+      }
       cleanup_stock_quotes_cache: { Args: never; Returns: undefined }
       consume_credits: {
         Args: {
@@ -5211,6 +5221,20 @@ export type Database = {
             Returns: Json
           }
       product_inr_price: { Args: { _product_id: string }; Returns: number }
+      push_alert_claim: {
+        Args: {
+          p_category: string
+          p_key: string
+          p_lease_seconds: number
+          p_max_attempts: number
+          p_token: string
+        }
+        Returns: {
+          attempts: number
+          claimed: boolean
+          reason: string
+        }[]
+      }
       queue_sip_sell_order: {
         Args: { _holding_id: string; _limit_price: number; _quantity: number }
         Returns: Json
