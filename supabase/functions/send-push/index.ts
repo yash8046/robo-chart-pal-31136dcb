@@ -350,18 +350,19 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ─── Resolve target user IDs ───
-    let targetUserIds: string[] = [];
+    // ─── All-user sends: database-filtered keyset pages, never "load everyone" ───
     if (all_users) {
-      const [{ data: prefRows }, { data: tokenRows }] = await Promise.all([
-        admin.from('notification_preferences').select('user_id'),
-        admin.from('device_tokens').select('user_id'),
-      ]);
-      const idSet = new Set<string>();
-      for (const r of prefRows || []) idSet.add(r.user_id);
-      for (const r of tokenRows || []) idSet.add(r.user_id);
-      targetUserIds = Array.from(idSet);
-    } else if (Array.isArray(user_ids) && user_ids.length) {
+      return await sendToAllEligible(admin, {
+        projectId, serviceAccount, title, body, data, category, phase,
+        skip_push, skip_center, ignore_daily_cap, market_region,
+        isBroadcast: !!isBroadcast, dry_run: payload?.dry_run === true,
+        simulate_lookup_failure: payload?.dry_run === true && payload?.simulate_lookup_failure === true,
+      });
+    }
+
+    // ─── Resolve target user IDs (explicit list) ───
+    let targetUserIds: string[] = [];
+    if (Array.isArray(user_ids) && user_ids.length) {
       targetUserIds = user_ids;
     }
 
@@ -372,15 +373,15 @@ Deno.serve(async (req) => {
     }
 
     // ─── Personal dedupe: only remove users who already got THIS key. ───
-    if (category && !all_users && data?.dedupe_key && targetUserIds.length) {
+    if (category && data?.dedupe_key && targetUserIds.length) {
       const since = new Date(Date.now() - dedupe_window_minutes * 60_000).toISOString();
-      const { data: dupRows } = await admin
+      const dupRows = await chunkedIn(targetUserIds, (slice) => admin
         .from('notifications')
         .select('user_id')
-        .in('user_id', targetUserIds)
+        .in('user_id', slice)
         .eq('category', category)
         .contains('data', { dedupe_key: data.dedupe_key })
-        .gte('created_at', since);
+        .gte('created_at', since));
       const dupUsers = new Set((dupRows || []).map((r: any) => r.user_id));
       targetUserIds = targetUserIds.filter((id) => !dupUsers.has(id));
       if (!targetUserIds.length) {
