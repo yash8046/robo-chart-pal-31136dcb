@@ -9,6 +9,11 @@
 
 import { US_POOL } from "../usStockUniverse.ts";
 
+/** Stock master stores some symbols URL-encoded (e.g. "M%26M.NS"); store/compare decoded. */
+export function decodeSymbol(s: string): string {
+  try { return decodeURIComponent(s).toUpperCase(); } catch { return s.toUpperCase(); }
+}
+
 export type StockRegion = "IN" | "US";
 
 const INDIAN_INDICES = new Set(["^NSEI", "^BSESN", "^NSEBANK", "^CNXIT", "^CNXAUTO", "^CNXPHARMA", "^CNXFMCG", "^CNXMETAL", "^CNXENERGY", "^CNXREALTY"]);
@@ -46,14 +51,14 @@ export async function resolveStockSymbols(admin: any, raws: Iterable<string>): P
   const map = new Map<string, string>();
   const bare: string[] = [];
   for (const r of new Set([...raws].map((s) => String(s || "").trim()).filter(Boolean))) {
-    if (isQualifiedSymbol(r)) map.set(r, r.toUpperCase());
+    if (isQualifiedSymbol(r)) map.set(r, decodeSymbol(r));
     else bare.push(r);
   }
   for (let i = 0; i < bare.length; i += 150) {
     const { data, error } = await admin.from("watchlist_stocks")
       .select("symbol, yahoo_symbol").in("symbol", bare.slice(i, i + 150));
     if (error) throw new Error(`lookup_failed: watchlist_stocks: ${error.message || error}`);
-    for (const m of data || []) if (m.yahoo_symbol) map.set(m.symbol, String(m.yahoo_symbol).toUpperCase());
+    for (const m of data || []) if (m.yahoo_symbol) map.set(m.symbol, decodeSymbol(String(m.yahoo_symbol)));
   }
   const unresolved: string[] = [];
   for (const r of bare) {
