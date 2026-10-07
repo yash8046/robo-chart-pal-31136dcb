@@ -9,6 +9,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { isTradingDay, type MarketRegion } from "../_shared/tradingCalendar.ts";
 import { portfolioCopy } from "../_shared/notificationCopy.ts";
 import { startJobRun, invokeSendPush, must } from "../_shared/notifications/jobRun.ts";
+import { resolveStockSymbols, providerRegion, displaySymbol } from "../_shared/market/symbols.ts";
+import { getBatchStockQuotes, quoteStats } from "../_shared/market/batchQuotes.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,36 +45,6 @@ function isMarketOpenNow(region: MarketRegion): boolean {
 const quoteErrors: string[] = [];
 
 interface Quote { symbol: string; changePct: number; price: number }
-
-async function fetchYahooQuotes(symbols: string[]): Promise<Map<string, Quote>> {
-  const out = new Map<string, Quote>();
-  if (!symbols.length) return out;
-  try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/yahoo-finance`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
-      body: JSON.stringify({ symbols, action: "quote" }),
-    });
-    if (!res.ok) {
-      quoteErrors.push(`stock quotes HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
-      return out;
-    }
-    const data = await res.json();
-    const list = Array.isArray(data) ? data : data?.quotes || data?.results || [];
-    for (const q of list) {
-      const sym = q.symbol || q.ticker;
-      if (!sym) continue;
-      const price = Number(q.price ?? q.regularMarketPrice ?? 0);
-      const changePct = Number(q.changePercent ?? q.regularMarketChangePercent ?? q.change_percent ?? 0);
-      if (!Number.isFinite(changePct) || !Number.isFinite(price) || price <= 0) continue;
-      out.set(sym, { symbol: sym, price, changePct });
-    }
-  } catch (e) {
-    console.warn("[portfolio-movers] yahoo fetch failed", e);
-    quoteErrors.push(`stock quotes threw: ${String(e)}`);
-  }
-  return out;
-}
 
 async function fetchBinanceQuotes(bases: string[]): Promise<Map<string, Quote>> {
   const out = new Map<string, Quote>();
@@ -153,8 +125,10 @@ Deno.serve(async (req) => {
   try { reqBody = await req.json(); } catch { /* cron sends {} */ }
   const dryRun = reqBody?.dry_run === true;
 
-  const inOpen = isMarketOpenNow("IN");
-  const usOpen = isMarketOpenNow("US");
+  const forceOpen = dryRun && reqBody?.force_open === true;
+  const inOpen = forceOpen || isMarketOpenNow("IN");
+  const usOpen = forceOpen || isMarketOpenNow("US");
+  const threshold = dryRun && Number.isFinite(Number(reqBody?.threshold)) ? Number(reqBody.threshold) : MOVE_THRESHOLD;
   // Crypto trades 24/7 — always considered open.
 
   quoteErrors.length = 0;
@@ -177,25 +151,33 @@ Deno.serve(async (req) => {
     }
     c.records_examined = held.length;
 
-    // 2) One quote fetch per provider for the held universe.
-    const stockCandidates: string[] = [];
-    for (const s of stockKeys) { stockCandidates.push(s); stockCandidates.push(`${s}.NS`); }
-    const [stockQuoteMap, cryptoQuotes] = await Promise.all([
-      stockCandidates.length ? fetchYahooQuotes(stockCandidates) : Promise.resolve(new Map<string, Quote>()),
+    // 2) Canonical stock resolution, then one batched fetch per provider.
+    const resolution = await resolveStockSymbols(admin, stockKeys);
+    const stockProvider = new Set<string>();
+    for (const s of stockKeys) {
+      const ys = resolution.map.get(s);
+      if (ys && (providerRegion(ys) === "IN" ? inOpen : usOpen)) stockProvider.add(ys);
+    }
+    const [qr, cryptoQuotes] = await Promise.all([
+      getBatchStockQuotes(stockProvider),
       cryptoKeys.size ? fetchBinanceQuotes([...cryptoKeys]) : Promise.resolve(new Map<string, Quote>()),
     ]);
-
-    const stockFailed = stockCandidates.length > 0 && quoteErrors.some((e) => e.startsWith("stock"));
+    const stockQuoteMap = qr.quotes;
+    const priceLookup = { stocks: { ...quoteStats(qr), unresolved_symbols: resolution.unresolved }, crypto_errors: [...quoteErrors] };
+    const stockFailed = qr.all_failed;
     const cryptoFailed = cryptoKeys.size > 0 && quoteErrors.some((e) => e.startsWith("crypto"));
-    if ((stockFailed || !stockCandidates.length) && (cryptoFailed || !cryptoKeys.size) && (stockFailed || cryptoFailed)) {
-      throw new Error(`lookup_failed: quotes: ${quoteErrors.join("; ")}`);
+    // Both requested providers failed -> run failed (never "no movers").
+    if ((stockFailed || !stockProvider.size) && (cryptoFailed || !cryptoKeys.size) && (stockFailed || cryptoFailed)) {
+      await run.fail(new Error("price_lookup_failed"), { price_lookup: priceLookup });
+      return json({ status: "price_lookup_failed", price_lookup: priceLookup }, 502);
     }
 
-    // 3) Symbols that can produce a mover for at least one market selection.
-    const moving = (q?: Quote) => !!q && Math.abs(q.changePct) >= MOVE_THRESHOLD;
+    // 3) Symbols that can produce a mover.
+    const moving = (q?: Quote | { changePct: number }) => !!q && Math.abs(q.changePct) >= threshold;
     const affectedRaw = new Set<string>();
     for (const s of stockKeys) {
-      if ((inOpen && moving(stockQuoteMap.get(`${s}.NS`))) || (usOpen && moving(stockQuoteMap.get(s)))) {
+      const ys = resolution.map.get(s);
+      if (ys && stockProvider.has(ys) && moving(stockQuoteMap.get(ys))) {
         for (const raw of rawByKey.get(`stock:${s}`) || []) affectedRaw.add(raw);
       }
     }
@@ -203,13 +185,14 @@ Deno.serve(async (req) => {
       if (moving(cryptoQuotes.get(b))) for (const raw of rawByKey.get(`crypto:${b}`) || []) affectedRaw.add(raw);
     }
     if (!affectedRaw.size) {
-      await run.complete({ held_symbols: held.length, movers: 0, quote_errors: [...quoteErrors] });
-      return json({ ok: true, users: 0, held_symbols: held.length, movers: 0, quote_errors: quoteErrors });
+      await run.complete({ held_symbols: held.length, movers: 0, price_lookup: priceLookup });
+      return json({ ok: true, users: 0, held_symbols: held.length, movers: 0, price_lookup: priceLookup });
     }
 
     // 4) Only holders of an affected symbol, keyset-paged in the database.
     const yyyymmddHH = new Date().toISOString().slice(0, 13);
     let after: string | null = null, pages = 0, skippedNightHours = 0;
+    const evaluated: { user_id: string; movers: string[] }[] = [];
     for (;;) {
       const rows = must("portfolio_mover_holders", await admin.rpc("portfolio_mover_holders", {
         p_symbols: [...affectedRaw], p_after: after, p_limit: PAGE,
@@ -232,28 +215,24 @@ Deno.serve(async (req) => {
         type Mover = { display: string; changePct: number; region: "IN" | "US" | "CRYPTO" };
         const movers: Mover[] = [];
         for (const s of stocks) {
-          const us = markets.includes("US") ? stockQuoteMap.get(s) : undefined;
-          const inq = markets.includes("IN") ? stockQuoteMap.get(`${s}.NS`) : undefined;
-          const pick = (inq && Math.abs(inq.changePct) >= MOVE_THRESHOLD) ? { q: inq, region: "IN" as const }
-            : (us && Math.abs(us.changePct) >= MOVE_THRESHOLD) ? { q: us, region: "US" as const }
-            : inq ? { q: inq, region: "IN" as const }
-            : us ? { q: us, region: "US" as const }
-            : null;
-          if (!pick) continue;
-          if (pick.region === "IN" && !inOpen) continue;
-          if (pick.region === "US" && !usOpen) continue;
-          if (Math.abs(pick.q.changePct) < MOVE_THRESHOLD) continue;
-          movers.push({ display: s, changePct: pick.q.changePct, region: pick.region });
+          const ys = resolution.map.get(s);
+          if (!ys || !stockProvider.has(ys)) continue;
+          const region = providerRegion(ys);
+          if (!markets.includes(region)) continue;
+          const q = stockQuoteMap.get(ys);
+          if (!moving(q)) continue;
+          movers.push({ display: displaySymbol(ys), changePct: q!.changePct, region });
         }
         if (markets.includes("CRYPTO")) {
           for (const base of crypto) {
             const q = cryptoQuotes.get(base);
-            if (!q || Math.abs(q.changePct) < MOVE_THRESHOLD) continue;
+            if (!moving(q)) continue;
             movers.push({ display: base, changePct: q.changePct, region: "CRYPTO" });
           }
         }
         if (!movers.length) continue;
         c.records_processed++;
+        if (dryRun) evaluated.push({ user_id: p.user_id, movers: movers.map((m) => `${m.region}:${m.display}`) });
 
         movers.sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
         const top = movers.slice(0, PER_USER_MAX);
@@ -274,7 +253,8 @@ Deno.serve(async (req) => {
       if (rows.length < PAGE) break;
     }
 
-    const extra = { held_symbols: held.length, affected_symbols: affectedRaw.size, pages, skipped_night_hours: skippedNightHours, quote_errors: [...quoteErrors] };
+    const extra: Record<string, unknown> = { held_symbols: held.length, affected_symbols: affectedRaw.size, affected: [...affectedRaw].slice(0, 100), pages, skipped_night_hours: skippedNightHours, price_lookup: priceLookup, price_lookup_partial: qr.missing.length > 0 };
+    if (dryRun) extra.evaluated_users = evaluated.slice(0, 200);
     await run.complete(extra);
     return json({ ok: true, users: c.records_processed, ...c, ...extra, dry_run: dryRun });
   } catch (e) {

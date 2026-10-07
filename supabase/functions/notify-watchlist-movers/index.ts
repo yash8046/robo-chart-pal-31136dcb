@@ -18,17 +18,10 @@ const corsHeaders = {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 
 const MOVE_THRESHOLD = 3.0; // percent
 const PER_USER_MAX = 3;     // max symbols mentioned per push
 
-const INDIAN_INDICES = new Set(["^NSEI", "^BSESN", "^NSEBANK"]);
-function symbolRegion(symbol: string): MarketRegion {
-  if (!symbol) return "US";
-  if (symbol.endsWith(".NS") || symbol.endsWith(".BO") || INDIAN_INDICES.has(symbol)) return "IN";
-  return "US";
-}
 
 // Hour in given IANA zone.
 function hourIn(zone: string): number {
