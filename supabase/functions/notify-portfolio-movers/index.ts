@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
         if (markets.includes("CRYPTO")) {
           for (const base of crypto) {
             const q = cryptoQuotes.get(base);
-            if (!moving(q)) continue;
+            if (!q || !moving(q)) continue;
             movers.push({ display: base, changePct: q.changePct, region: "CRYPTO" });
           }
         }
