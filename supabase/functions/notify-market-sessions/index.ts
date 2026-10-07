@@ -185,7 +185,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
-  const now = Date.now();
+  let reqBody: any = {};
+  try { reqBody = await req.json(); } catch { /* cron sends {} */ }
+  // Dry run: evaluate targeting at an optional instant, compare against the
+  // legacy full scan, and never send.
+  const dryRun = reqBody?.dry_run === true;
+  const atMs = dryRun && reqBody?.at ? Date.parse(String(reqBody.at)) : NaN;
+  const now = Number.isFinite(atMs) ? atMs : Date.now();
   // Cron now runs every 5 minutes. Keep tolerance tight so a slot labelled
   // 8:30 fires around 8:30 — never at the neighbouring 9:00/9:15 slot.
   const TOLERANCE = 2; // minutes
@@ -233,15 +239,33 @@ Deno.serve(async (req) => {
     });
   }
 
-  const run = await startJobRun(supabase, "notify-market-sessions", { market_status: marketStatus });
+  // Due-slot conditions -> the database returns only users whose saved
+  // schedule matches something due now (slots use exchange/IST clocks).
+  const conds: { kind: string; market: string; pref: string }[] = [];
+  for (const m of ["IN", "US"] as Market[]) {
+    const info = getZoneInfo(now, MARKETS[m].zone);
+    for (const s of slotsForMarket(m)) {
+      if (Math.abs(info.minutesOfDay - s.minute) <= TOLERANCE) {
+        conds.push({ kind: "stock", market: m, pref: s.id }, { kind: "sub", market: m, pref: s.id });
+      }
+    }
+    if (hourlyShouldFire(m, info.minutesOfDay)) conds.push({ kind: "stock", market: m, pref: "hourly" });
+  }
+  {
+    const ist = getZoneInfo(now, "Asia/Kolkata");
+    for (const s of CRYPTO_SLOTS) if (Math.abs(ist.minutesOfDay - s.minute) <= TOLERANCE) conds.push({ kind: "crypto", market: "CRYPTO", pref: s.id });
+  }
+  const useLegacyScan = dryRun && reqBody?.legacy === true;
+
+  const run = await startJobRun(supabase, "notify-market-sessions", { market_status: marketStatus, dry_run: dryRun, at: new Date(now).toISOString(), due_conditions: conds, targeting: useLegacyScan ? "legacy_full_scan" : "due_users" });
   const c = run.counters;
   let usersScanned = 0, pages = 0;
   try {
   let after: string | null = null;
   for (;;) {
-    const users = must("market_session_users", await supabase.rpc("market_session_users", {
-      p_after: after, p_limit: SESSION_PAGE,
-    })) as any[];
+    const users = (useLegacyScan
+      ? must("market_session_users", await supabase.rpc("market_session_users", { p_after: after, p_limit: SESSION_PAGE }))
+      : must("market_session_due_users", await supabase.rpc("market_session_due_users", { p_conds: conds, p_after: after, p_limit: SESSION_PAGE }))) as any[];
     if (!users.length) break;
     pages++;
     usersScanned += users.length;
@@ -340,6 +364,13 @@ Deno.serve(async (req) => {
     });
   }
   c.records_examined = usersScanned;
+  if (dryRun) {
+    const summarize = (m: Map<string, { userIds: string[] }>) =>
+      Object.fromEntries([...m].map(([k, v]) => [k, { count: v.userIds.length, ids_hash: [...v.userIds].sort().join(",").length + ":" + [...v.userIds].sort().slice(0, 3).join(",") }]));
+    const out = { dry_run: true, at: new Date(now).toISOString(), targeting: useLegacyScan ? "legacy_full_scan" : "due_users", users_scanned: usersScanned, pages, stock: summarize(stockBuckets), hourly: summarize(hourlyBuckets), crypto: summarize(cryptoBuckets) };
+    await run.complete(out);
+    return new Response(JSON.stringify(out), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
 
   // Map a per-slot id to the top-level Notification-types preference column
   // so each Settings toggle (Market open reminder / Market close reminder /
