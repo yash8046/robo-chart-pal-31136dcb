@@ -29,6 +29,13 @@
       "when": 1791395832197,
       "tag": "0003_targeting_query_plan_improvements",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791398191821,
+      "tag": "0004_push_reliability_and_portfolio_holders",
+      "breakpoints": true
     }
   ]
 }

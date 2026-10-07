@@ -53,7 +53,7 @@ export const US_STOCK_POOL: UsStockMini[] = [
   { symbol: "PGR", name: "Progressive" }, { symbol: "ICE", name: "ICE" },
   { symbol: "CME", name: "CME Group" }, { symbol: "SPGI", name: "S&P Global" },
   { symbol: "MCO", name: "Moody's" }, { symbol: "AON", name: "Aon" },
-  { symbol: "MMC", name: "Marsh McLennan" },
+  { symbol: "MRSH", name: "Marsh McLennan" }, // NYSE ticker MMC -> MRSH on 2026-01-14
   { symbol: "UNH", name: "UnitedHealth" }, { symbol: "JNJ", name: "J&J" },
   { symbol: "LLY", name: "Eli Lilly" }, { symbol: "PFE", name: "Pfizer" },
   { symbol: "MRK", name: "Merck" }, { symbol: "ABBV", name: "AbbVie" },
@@ -88,7 +88,7 @@ export const US_STOCK_POOL: UsStockMini[] = [
   { symbol: "COP", name: "ConocoPhillips" }, { symbol: "SLB", name: "Schlumberger" },
   { symbol: "EOG", name: "EOG Resources" }, { symbol: "PSX", name: "Phillips 66" },
   { symbol: "MPC", name: "Marathon Petroleum" }, { symbol: "VLO", name: "Valero" },
-  { symbol: "OXY", name: "Occidental" }, { symbol: "HES", name: "Hess" },
+  { symbol: "OXY", name: "Occidental" }, // HES removed: acquired by Chevron, delisted 2025-07-18
   { symbol: "WMB", name: "Williams" }, { symbol: "KMI", name: "Kinder Morgan" },
   { symbol: "NEE", name: "NextEra Energy" }, { symbol: "DUK", name: "Duke Energy" },
   { symbol: "SO", name: "Southern Co" }, { symbol: "D", name: "Dominion" },
@@ -125,7 +125,7 @@ export const US_STOCK_POOL: UsStockMini[] = [
   { symbol: "SPG", name: "Simon Property" }, { symbol: "WELL", name: "Welltower" },
   { symbol: "ACN", name: "Accenture" }, { symbol: "AVB", name: "AvalonBay" },
   { symbol: "CDNS", name: "Cadence" }, { symbol: "SNPS", name: "Synopsys" },
-  { symbol: "ANSS", name: "Ansys" }, { symbol: "FTV", name: "Fortive" },
+  { symbol: "FTV", name: "Fortive" }, // ANSS removed: acquired by Synopsys, delisted 2025-07-17
   { symbol: "ROP", name: "Roper" }, { symbol: "TYL", name: "Tyler Tech" },
   { symbol: "PAYX", name: "Paychex" }, { symbol: "GLW", name: "Corning" },
   { symbol: "HPQ", name: "HP" }, { symbol: "DELL", name: "Dell" },

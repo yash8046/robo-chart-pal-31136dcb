@@ -50,6 +50,7 @@ function preferenceColumn(category: string | undefined, data: any): string | nul
 const ALL_USERS_PAGE = 500; // users per page; device join stays in the database
 const MAX_DEVICE_ATTEMPTS = 3; // per alert+device
 const MAX_ALERT_ATTEMPTS = 4;  // initial run + 3 resumes
+const ALERT_LEASE_SECONDS = 900; // > edge wall-clock limit; a crashed owner's claim can be taken over after this
 
 const jsonResponse = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -65,6 +66,8 @@ async function sendToAllEligible(admin: any, o: {
   dry_run: boolean; simulate_lookup_failure: boolean;
   /** Idempotent per-device tracking key (category:dedupe_key); null = untracked. */
   alertKey?: string | null;
+  /** Owner token from push_alert_claim; status writes only apply while we still own the claim. */
+  claimToken?: string | null;
   test?: { pageSize: number; failPage: number | null; transientEvery: number; attempt: number } | null;
 }): Promise<Response> {
   const started = Date.now();
@@ -75,7 +78,7 @@ async function sendToAllEligible(admin: any, o: {
     preference_column: col, market, pages: 0, eligible_users: 0, devices: 0,
     users_without_devices: 0, sent: 0, failed: 0, stale: 0, retry_queued: 0,
     center_written: 0, broadcast: o.isBroadcast, dry_run: o.dry_run,
-    alert_key: o.alertKey ?? null, skipped_already_sent: 0, skipped_retry_exhausted: 0, retried_devices: 0, retryable_failed: 0,
+    alert_key: o.alertKey ?? null, skipped_already_sent: 0, skipped_retry_exhausted: 0, retried_devices: 0, retryable_failed: 0, permanent: 0, inline_retried: 0,
   };
   const pageSize = o.test?.pageSize ?? ALL_USERS_PAGE;
   const track = !!o.alertKey && !o.dry_run;
@@ -166,7 +169,7 @@ async function sendToAllEligible(admin: any, o: {
         toSend = tokenRows.filter((t) => {
           const p = prev.get(t.id);
           if (!p) return true;
-          if (p.status === 'sent' || p.status === 'stale') { stats.skipped_already_sent++; return false; }
+          if (p.status === 'sent' || p.status === 'stale' || p.status === 'permanent') { stats.skipped_already_sent++; return false; }
           if (p.attempt_count >= MAX_DEVICE_ATTEMPTS) { stats.skipped_retry_exhausted++; return false; }
           stats.retried_devices++;
           return true;
@@ -177,8 +180,8 @@ async function sendToAllEligible(admin: any, o: {
         const r = await deliverTokens(admin, {
           projectId: o.projectId, serviceAccount: o.serviceAccount, title: o.title, body: o.body,
           notifData, category: o.category, skip_center: o.skip_center,
-        }, toSend, nameByUser, { send: testSend, queueTransient: !track });
-        stats.sent += r.sent; stats.failed += r.failed; stats.stale += r.stale; stats.retry_queued += r.retry_queued;
+        }, toSend, nameByUser, { send: testSend, retryInline: !track && !o.test });
+        stats.sent += r.sent; stats.failed += r.failed; stats.stale += r.stale; stats.permanent += r.permanent; stats.inline_retried += r.inline_retried;
         if (track) {
           const nowIso = new Date().toISOString();
           const recs = r.outcomes.map((x) => {
@@ -207,7 +210,7 @@ async function sendToAllEligible(admin: any, o: {
   } catch (e) {
     stats.status = 'targeting_failed';
     const msg = String((e as any)?.message || e);
-    if (track) await admin.from('push_alerts').update({ status: 'failed', last_error: msg.slice(0, 500), stats, updated_at: new Date().toISOString() }).eq('alert_key', o.alertKey);
+    if (track) await admin.from('push_alerts').update({ status: 'failed', last_error: msg.slice(0, 500), stats, updated_at: new Date().toISOString() }).eq('alert_key', o.alertKey).eq('claim_token', o.claimToken);
     console.error(JSON.stringify({ fn: 'send-push', mode: 'all_users', ...stats, error: msg, ms: Date.now() - started }));
     return jsonResponse({ error: msg, ...stats, ms: Date.now() - started }, 500);
   }
@@ -225,20 +228,37 @@ async function sendToAllEligible(admin: any, o: {
     await admin.from('push_alerts').update({
       status, stats, last_error: null, updated_at: new Date().toISOString(),
       completed_at: status === 'completed' ? new Date().toISOString() : null,
-    }).eq('alert_key', o.alertKey);
+    }).eq('alert_key', o.alertKey).eq('claim_token', o.claimToken);
   }
   const out = { ...stats, ...(why ? { why_zero: why } : {}), ms: Date.now() - started };
   console.log(JSON.stringify({ fn: 'send-push', mode: 'all_users', ...out }));
   return jsonResponse(out);
 }
 
-// Personalises, sends via FCM, removes dead tokens and queues transient retries.
+// FCM v1 response classification.
+//  ok            2xx
+//  invalid_token 404/410, UNREGISTERED, invalid registration token, SENDER_ID_MISMATCH → device removed, never retried
+//  transient     network (0), 429 rate limit, 5xx provider unavailable → bounded retry
+//  permanent     other 4xx except 401/403 auth (e.g. INVALID_ARGUMENT payload) → not retried for this alert
+//  unknown       401/403 auth/config and anything else → bounded retry (could be our credentials)
+export function classifyFcm(r: { ok: boolean; status: number; body: string }): 'ok' | 'invalid_token' | 'transient' | 'permanent' | 'unknown' {
+  if (r.ok) return 'ok';
+  const b = r.body || '';
+  if (r.status === 404 || r.status === 410 || /UNREGISTERED|registration-token-not-registered|SENDER_ID_MISMATCH/i.test(b) ||
+      (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(b))) return 'invalid_token';
+  if (r.status === 0 || r.status === 429 || r.status >= 500) return 'transient';
+  if (r.status === 401 || r.status === 403) return 'unknown';
+  if (r.status >= 400 && r.status < 500) return 'permanent';
+  return 'unknown';
+}
+
+// Personalises, sends via FCM and removes permanently invalid tokens.
 async function deliverTokens(admin: any, c: {
   projectId: string; serviceAccount: any; title: string; body: string;
   notifData: Record<string, any>; category?: string; skip_center: boolean;
 }, tokenRows: any[], nameByUser: Map<string, string>, opts: {
   send?: (row: any) => Promise<{ ok: boolean; status: number; body: string }>;
-  queueTransient?: boolean;
+  retryInline?: boolean;
 } = {}) {
   const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const personalizeTitle = (raw: string, uid: string) => {
@@ -261,56 +281,51 @@ async function deliverTokens(admin: any, c: {
     return c.skip_center && n < 1 ? 1 : n;
   };
 
-  let sent = 0, failed = 0;
+  let sent = 0, failed = 0, inlineRetried = 0, permanent = 0;
   const stale: string[] = [];
-  const transient: { token_id: string; error: string }[] = [];
-  const outcomes: { row: any; result: 'sent' | 'stale' | 'failed'; status: number; body: string; transient: boolean }[] = [];
+  const outcomes: { row: any; result: 'sent' | 'stale' | 'failed' | 'permanent'; status: number; body: string; transient: boolean }[] = [];
   const stringData: Record<string, string> = {};
   for (const [k, v] of Object.entries(c.notifData)) stringData[k] = String(v);
   if (c.category) stringData.category = c.category;
 
+  const doSend = (row: any) => opts.send ? opts.send(row) : sendFcm(
+    c.projectId, accessToken, row.token,
+    personalizeTitle(c.title, row.user_id), personalizeBody(c.body, row.user_id),
+    stringData, badgeFor(row.user_id),
+  );
+  // Untracked sends (personal alerts, untracked all-user sends) get ONE bounded
+  // inline retry for transient errors. Tracked broadcasts retry via resume.
+  const retryInline = opts.retryInline === true;
+
   for (let i = 0; i < tokenRows.length; i += 50) {
     const batch = tokenRows.slice(i, i + 50);
-    const results = await Promise.all(batch.map((row: any) => opts.send ? opts.send(row) : sendFcm(
-      c.projectId, accessToken, row.token,
-      personalizeTitle(c.title, row.user_id), personalizeBody(c.body, row.user_id),
-      stringData, badgeFor(row.user_id),
-    )));
-    results.forEach((r, idx) => {
-      const isTransient = !r.ok && (r.status === 0 || r.status >= 500 || r.status === 429);
-      const isStale = !r.ok && (r.status === 404 || r.status === 410 ||
-        /UNREGISTERED|registration-token-not-registered|NOT_FOUND/i.test(r.body || '') ||
-        (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(r.body || '')));
-      outcomes.push({ row: batch[idx], result: r.ok ? 'sent' : isStale ? 'stale' : 'failed', status: r.status, body: r.body || '', transient: isTransient });
-      if (r.ok) { sent++; return; }
-      failed++;
-      // Only delete a token when FCM explicitly says the registration is gone.
-      const unregistered =
-        r.status === 404 || r.status === 410 ||
-        /UNREGISTERED|registration-token-not-registered|NOT_FOUND/i.test(r.body || '') ||
-        (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(r.body || ''));
-      if (unregistered) stale.push(batch[idx].id);
-      else if (r.status === 0 || r.status >= 500 || r.status === 429) {
-        transient.push({ token_id: batch[idx].id, error: `${r.status}: ${r.body?.slice(0, 200) || ''}` });
-      } else {
-        console.warn(`[send-push] non-token failure ${r.status}: ${(r.body || '').slice(0, 300)}`);
+    const results = await Promise.all(batch.map(async (row: any) => {
+      let r = await doSend(row);
+      if (retryInline && classifyFcm(r) === 'transient') {
+        inlineRetried++;
+        await new Promise((res) => setTimeout(res, 1500 + Math.floor(Math.random() * 1000)));
+        r = await doSend(row);
       }
+      return r;
+    }));
+    results.forEach((r, idx) => {
+      const kind = classifyFcm(r);
+      const result = kind === 'ok' ? 'sent' : kind === 'invalid_token' ? 'stale' : kind === 'permanent' ? 'permanent' : 'failed';
+      outcomes.push({ row: batch[idx], result, status: r.status, body: r.body || '', transient: kind === 'transient' });
+      if (kind === 'ok') { sent++; return; }
+      failed++;
+      if (kind === 'invalid_token') stale.push(batch[idx].id);
+      else if (kind === 'permanent') { permanent++; console.warn(`[send-push] permanent failure ${r.status}: ${(r.body || '').slice(0, 300)}`); }
+      else console.warn(`[send-push] ${kind} failure ${r.status}: ${(r.body || '').slice(0, 200)}`);
     });
   }
 
+  // Permanently invalid tokens: the device row is removed (device_tokens has no active flag).
   for (let i = 0; i < stale.length; i += 150) {
     if (opts.send) break; // test sender never deletes real tokens
     await admin.from('device_tokens').delete().in('id', stale.slice(i, i + 150));
   }
-  if (transient.length && opts.queueTransient !== false) {
-    const rows = transient.map((t) => ({
-      token_id: t.token_id, title: c.title, body: c.body, data: stringData,
-      next_retry_at: new Date(Date.now() + 60_000).toISOString(), last_error: t.error,
-    }));
-    try { await admin.from('pending_push_notifications').insert(rows); }
-    catch (e) { console.warn('[send-push] failed to queue retries', e); }
-  }
-  return { sent, failed, stale: stale.length, retry_queued: opts.queueTransient === false ? 0 : transient.length, outcomes };
+  return { sent, failed, stale: stale.length, permanent, inline_retried: inlineRetried, retry_queued: 0, outcomes };
 }
 
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -635,27 +650,26 @@ Deno.serve(async (req) => {
     const alertKey = all_users && category && dedupeKeyStr && payload?.dry_run !== true
       ? `${testMode ? 'test:' : ''}${category}:${dedupeKeyStr}` : null;
     let alertAttempt = 1;
+    let claimToken: string | null = null;
     if (alertKey) {
       const { data: existing, error: aErr } = await admin.from('push_alerts')
-        .select('status, attempts').eq('alert_key', alertKey).maybeSingle();
+        .select('status').eq('alert_key', alertKey).maybeSingle();
       if (aErr) return jsonResponse({ error: `lookup_failed: push_alerts: ${aErr.message}` }, 500);
-      if (existing) {
-        if (existing.status === 'completed') return jsonResponse({ sent: 0, skipped: 'dedup', alert_key: alertKey });
-        if (existing.attempts >= MAX_ALERT_ATTEMPTS) return jsonResponse({ sent: 0, skipped: 'retry_limit', alert_key: alertKey, attempts: existing.attempts });
-        alertAttempt = existing.attempts + 1;
-        const { error: uErr } = await admin.from('push_alerts').update({ status: 'in_progress', attempts: alertAttempt, updated_at: new Date().toISOString() }).eq('alert_key', alertKey);
-        if (uErr) return jsonResponse({ error: `push_alerts update: ${uErr.message}` }, 500);
-      } else {
-        if (!testMode && await isDuplicateBroadcast(admin, category, phase, dedupeKeyStr, dedupe_window_minutes)) {
-          // Sent before delivery tracking existed — keep legacy dedupe.
-          return jsonResponse({ sent: 0, skipped: 'dedup' });
-        }
-        const { error: iErr } = await admin.from('push_alerts').insert({ alert_key: alertKey, category, status: 'in_progress', attempts: 1 });
-        if (iErr) {
-          if (iErr.code === '23505') return jsonResponse({ sent: 0, skipped: 'concurrent_send_in_progress', alert_key: alertKey });
-          return jsonResponse({ error: `push_alerts insert: ${iErr.message}` }, 500);
-        }
+      if (!existing && !testMode && await isDuplicateBroadcast(admin, category, phase, dedupeKeyStr, dedupe_window_minutes)) {
+        // Sent before delivery tracking existed — keep legacy dedupe.
+        return jsonResponse({ sent: 0, skipped: 'dedup' });
       }
+      // Atomic claim (insert-or-conditional-update under row lock): exactly one
+      // concurrent caller owns the run; others exit without sending.
+      claimToken = crypto.randomUUID();
+      const { data: cl, error: cErr } = await admin.rpc('push_alert_claim', {
+        p_key: alertKey, p_category: category, p_token: claimToken,
+        p_max_attempts: MAX_ALERT_ATTEMPTS, p_lease_seconds: ALERT_LEASE_SECONDS,
+      });
+      if (cErr) return jsonResponse({ error: `push_alert_claim: ${cErr.message}` }, 500);
+      const c0 = Array.isArray(cl) ? cl[0] : cl;
+      if (!c0?.claimed) return jsonResponse({ sent: 0, skipped: c0?.reason ?? 'not_claimed', alert_key: alertKey, attempts: c0?.attempts ?? null });
+      alertAttempt = c0.attempts;
     }
 
     // ─── Broadcast dedupe: global categories should only publish once per phase/key. ───
@@ -676,7 +690,7 @@ Deno.serve(async (req) => {
         skip_push, skip_center, ignore_daily_cap, market_region,
         isBroadcast: !!isBroadcast, dry_run: payload?.dry_run === true,
         simulate_lookup_failure: payload?.dry_run === true && payload?.simulate_lookup_failure === true,
-        alertKey,
+        alertKey, claimToken,
         test: testMode ? {
           pageSize: Math.min(Math.max(Number(payload?.test_page_size) || 100, 10), 500),
           failPage: Number(payload?.test_fail_page) || null,
@@ -910,12 +924,12 @@ Deno.serve(async (req) => {
 
     const r = await deliverTokens(admin, {
       projectId, serviceAccount, title, body, notifData, category, skip_center,
-    }, tokenRows, nameByUser);
+    }, tokenRows, nameByUser, { retryInline: true });
 
-    console.log(`[send-push] ${category}/${phase || '-'}: users=${targetUserIds.length} devices=${tokenRows.length} sent=${r.sent} failed=${r.failed} stale=${r.stale} retry=${r.retry_queued} center=${skip_center ? 0 : targetUserIds.length}`);
+    console.log(`[send-push] ${category}/${phase || '-'}: users=${targetUserIds.length} devices=${tokenRows.length} sent=${r.sent} failed=${r.failed} stale=${r.stale} permanent=${r.permanent} inline_retried=${r.inline_retried} center=${skip_center ? 0 : targetUserIds.length}`);
 
     return new Response(JSON.stringify({
-      sent: r.sent, failed: r.failed, stale: r.stale, devices: tokenRows.length,
+      sent: r.sent, failed: r.failed, stale: r.stale, permanent: r.permanent, inline_retried: r.inline_retried, devices: tokenRows.length,
       center_written: skip_center ? 0 : (isBroadcast ? 1 : targetUserIds.length),
       broadcast: isBroadcast,
       skipped_quiet: targetUserIds.length - pushTargets.length,
