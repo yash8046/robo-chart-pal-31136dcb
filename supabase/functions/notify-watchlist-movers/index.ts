@@ -53,6 +53,8 @@ function isMarketOpenNow(region: MarketRegion): boolean {
   return mins >= 9 * 60 + 30 && mins <= 16 * 60;
 }
 
+let lastQuoteError: string | null = null;
+
 interface Quote { symbol: string; changePct: number; price: number; name?: string }
 
 async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
@@ -64,7 +66,10 @@ async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
       headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
       body: JSON.stringify({ symbols, action: "quote" }),
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      lastQuoteError = `quote service HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`;
+      return [];
+    }
     const data = await res.json();
     const list = Array.isArray(data) ? data : data?.quotes || data?.results || [];
     return list.map((q: any) => ({
@@ -75,6 +80,7 @@ async function fetchQuotes(symbols: string[]): Promise<Quote[]> {
     })).filter((q: Quote) => q.symbol);
   } catch (e) {
     console.warn("[watchlist-movers] fetchQuotes failed", e);
+    lastQuoteError = `quote fetch threw: ${String(e)}`;
     return [];
   }
 }
@@ -142,7 +148,10 @@ Deno.serve(async (req) => {
       const ys = toYahoo(raw);
       if (symbolRegion(ys) === "IN" ? inOpen : usOpen) openYahoo.add(ys);
     }
+    lastQuoteError = null;
     const allQuotes = openYahoo.size ? await fetchQuotes([...openYahoo]) : [];
+    // A failed price lookup is a failure, not "no movers".
+    if (lastQuoteError) throw new Error(`lookup_failed: quotes: ${lastQuoteError}`);
     const quoteMap = new Map<string, Quote>();
     for (const q of allQuotes) quoteMap.set(q.symbol, q);
     const moverRaw = rawSymbols.filter((raw) => {

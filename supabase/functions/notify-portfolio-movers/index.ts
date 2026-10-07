@@ -39,6 +39,9 @@ function isMarketOpenNow(region: MarketRegion): boolean {
   return mins >= 9 * 60 + 30 && mins <= 16 * 60;
 }
 
+// Price-lookup failures for this run; surfaced in the run record, never hidden.
+const quoteErrors: string[] = [];
+
 interface Quote { symbol: string; changePct: number; price: number }
 
 async function fetchYahooQuotes(symbols: string[]): Promise<Map<string, Quote>> {
@@ -50,7 +53,10 @@ async function fetchYahooQuotes(symbols: string[]): Promise<Map<string, Quote>> 
       headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
       body: JSON.stringify({ symbols, action: "quote" }),
     });
-    if (!res.ok) return out;
+    if (!res.ok) {
+      quoteErrors.push(`stock quotes HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
+      return out;
+    }
     const data = await res.json();
     const list = Array.isArray(data) ? data : data?.quotes || data?.results || [];
     for (const q of list) {
@@ -63,6 +69,7 @@ async function fetchYahooQuotes(symbols: string[]): Promise<Map<string, Quote>> 
     }
   } catch (e) {
     console.warn("[portfolio-movers] yahoo fetch failed", e);
+    quoteErrors.push(`stock quotes threw: ${String(e)}`);
   }
   return out;
 }
@@ -72,7 +79,7 @@ async function fetchBinanceQuotes(bases: string[]): Promise<Map<string, Quote>> 
   if (!bases.length) return out;
   try {
     const res = await fetch("https://api.binance.com/api/v3/ticker/24hr");
-    if (!res.ok) return out;
+    if (!res.ok) { quoteErrors.push(`crypto quotes HTTP ${res.status}`); return out; }
     const data = await res.json();
     const want = new Set(bases.map((b) => b.toUpperCase()));
     for (const t of data) {
@@ -87,6 +94,7 @@ async function fetchBinanceQuotes(bases: string[]): Promise<Map<string, Quote>> 
     }
   } catch (e) {
     console.warn("[portfolio-movers] binance fetch failed", e);
+    quoteErrors.push(`crypto quotes threw: ${String(e)}`);
   }
   return out;
 }
@@ -149,6 +157,7 @@ Deno.serve(async (req) => {
   const usOpen = isMarketOpenNow("US");
   // Crypto trades 24/7 — always considered open.
 
+  quoteErrors.length = 0;
   const run = await startJobRun(admin, "notify-portfolio-movers", { dry_run: dryRun, inOpen, usOpen });
   const c = run.counters;
   try {
@@ -176,6 +185,12 @@ Deno.serve(async (req) => {
       cryptoKeys.size ? fetchBinanceQuotes([...cryptoKeys]) : Promise.resolve(new Map<string, Quote>()),
     ]);
 
+    const stockFailed = stockCandidates.length > 0 && quoteErrors.some((e) => e.startsWith("stock"));
+    const cryptoFailed = cryptoKeys.size > 0 && quoteErrors.some((e) => e.startsWith("crypto"));
+    if ((stockFailed || !stockCandidates.length) && (cryptoFailed || !cryptoKeys.size) && (stockFailed || cryptoFailed)) {
+      throw new Error(`lookup_failed: quotes: ${quoteErrors.join("; ")}`);
+    }
+
     // 3) Symbols that can produce a mover for at least one market selection.
     const moving = (q?: Quote) => !!q && Math.abs(q.changePct) >= MOVE_THRESHOLD;
     const affectedRaw = new Set<string>();
@@ -188,8 +203,8 @@ Deno.serve(async (req) => {
       if (moving(cryptoQuotes.get(b))) for (const raw of rawByKey.get(`crypto:${b}`) || []) affectedRaw.add(raw);
     }
     if (!affectedRaw.size) {
-      await run.complete({ held_symbols: held.length, movers: 0 });
-      return json({ ok: true, users: 0, held_symbols: held.length, movers: 0 });
+      await run.complete({ held_symbols: held.length, movers: 0, quote_errors: [...quoteErrors] });
+      return json({ ok: true, users: 0, held_symbols: held.length, movers: 0, quote_errors: quoteErrors });
     }
 
     // 4) Only holders of an affected symbol, keyset-paged in the database.
@@ -259,7 +274,7 @@ Deno.serve(async (req) => {
       if (rows.length < PAGE) break;
     }
 
-    const extra = { held_symbols: held.length, affected_symbols: affectedRaw.size, pages, skipped_night_hours: skippedNightHours };
+    const extra = { held_symbols: held.length, affected_symbols: affectedRaw.size, pages, skipped_night_hours: skippedNightHours, quote_errors: [...quoteErrors] };
     await run.complete(extra);
     return json({ ok: true, users: c.records_processed, ...c, ...extra, dry_run: dryRun });
   } catch (e) {
