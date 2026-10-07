@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
     const { data, error } = await admin.functions.invoke("send-push", {
       body: {
         all_users: true, category: "crypto_movers", title: "TEST", body: "TEST",
-        test_mode: true, test_page_size: 100, test_fail_page: 3, test_transient_every: 7,
+        test_mode: true, test_page_size: 150, test_fail_page: 2, test_transient_every: 7,
         data: { dedupe_key: key },
       },
     });
