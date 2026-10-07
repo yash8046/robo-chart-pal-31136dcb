@@ -238,7 +238,7 @@ async function deliverTokens(admin: any, c: {
   notifData: Record<string, any>; category?: string; skip_center: boolean;
 }, tokenRows: any[], nameByUser: Map<string, string>, opts: {
   send?: (row: any) => Promise<{ ok: boolean; status: number; body: string }>;
-  queueTransient?: boolean;
+  retryInline?: boolean;
 } = {}) {
   const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const personalizeTitle = (raw: string, uid: string) => {
@@ -261,56 +261,51 @@ async function deliverTokens(admin: any, c: {
     return c.skip_center && n < 1 ? 1 : n;
   };
 
-  let sent = 0, failed = 0;
+  let sent = 0, failed = 0, inlineRetried = 0, permanent = 0;
   const stale: string[] = [];
-  const transient: { token_id: string; error: string }[] = [];
-  const outcomes: { row: any; result: 'sent' | 'stale' | 'failed'; status: number; body: string; transient: boolean }[] = [];
+  const outcomes: { row: any; result: 'sent' | 'stale' | 'failed' | 'permanent'; status: number; body: string; transient: boolean }[] = [];
   const stringData: Record<string, string> = {};
   for (const [k, v] of Object.entries(c.notifData)) stringData[k] = String(v);
   if (c.category) stringData.category = c.category;
 
+  const doSend = (row: any) => opts.send ? opts.send(row) : sendFcm(
+    c.projectId, accessToken, row.token,
+    personalizeTitle(c.title, row.user_id), personalizeBody(c.body, row.user_id),
+    stringData, badgeFor(row.user_id),
+  );
+  // Untracked sends (personal alerts, untracked all-user sends) get ONE bounded
+  // inline retry for transient errors. Tracked broadcasts retry via resume.
+  const retryInline = opts.retryInline === true;
+
   for (let i = 0; i < tokenRows.length; i += 50) {
     const batch = tokenRows.slice(i, i + 50);
-    const results = await Promise.all(batch.map((row: any) => opts.send ? opts.send(row) : sendFcm(
-      c.projectId, accessToken, row.token,
-      personalizeTitle(c.title, row.user_id), personalizeBody(c.body, row.user_id),
-      stringData, badgeFor(row.user_id),
-    )));
-    results.forEach((r, idx) => {
-      const isTransient = !r.ok && (r.status === 0 || r.status >= 500 || r.status === 429);
-      const isStale = !r.ok && (r.status === 404 || r.status === 410 ||
-        /UNREGISTERED|registration-token-not-registered|NOT_FOUND/i.test(r.body || '') ||
-        (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(r.body || '')));
-      outcomes.push({ row: batch[idx], result: r.ok ? 'sent' : isStale ? 'stale' : 'failed', status: r.status, body: r.body || '', transient: isTransient });
-      if (r.ok) { sent++; return; }
-      failed++;
-      // Only delete a token when FCM explicitly says the registration is gone.
-      const unregistered =
-        r.status === 404 || r.status === 410 ||
-        /UNREGISTERED|registration-token-not-registered|NOT_FOUND/i.test(r.body || '') ||
-        (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(r.body || ''));
-      if (unregistered) stale.push(batch[idx].id);
-      else if (r.status === 0 || r.status >= 500 || r.status === 429) {
-        transient.push({ token_id: batch[idx].id, error: `${r.status}: ${r.body?.slice(0, 200) || ''}` });
-      } else {
-        console.warn(`[send-push] non-token failure ${r.status}: ${(r.body || '').slice(0, 300)}`);
+    const results = await Promise.all(batch.map(async (row: any) => {
+      let r = await doSend(row);
+      if (retryInline && classifyFcm(r) === 'transient') {
+        inlineRetried++;
+        await new Promise((res) => setTimeout(res, 1500 + Math.floor(Math.random() * 1000)));
+        r = await doSend(row);
       }
+      return r;
+    }));
+    results.forEach((r, idx) => {
+      const kind = classifyFcm(r);
+      const result = kind === 'ok' ? 'sent' : kind === 'invalid_token' ? 'stale' : kind === 'permanent' ? 'permanent' : 'failed';
+      outcomes.push({ row: batch[idx], result, status: r.status, body: r.body || '', transient: kind === 'transient' });
+      if (kind === 'ok') { sent++; return; }
+      failed++;
+      if (kind === 'invalid_token') stale.push(batch[idx].id);
+      else if (kind === 'permanent') { permanent++; console.warn(`[send-push] permanent failure ${r.status}: ${(r.body || '').slice(0, 300)}`); }
+      else console.warn(`[send-push] ${kind} failure ${r.status}: ${(r.body || '').slice(0, 200)}`);
     });
   }
 
+  // Permanently invalid tokens: the device row is removed (device_tokens has no active flag).
   for (let i = 0; i < stale.length; i += 150) {
     if (opts.send) break; // test sender never deletes real tokens
     await admin.from('device_tokens').delete().in('id', stale.slice(i, i + 150));
   }
-  if (transient.length && opts.queueTransient !== false) {
-    const rows = transient.map((t) => ({
-      token_id: t.token_id, title: c.title, body: c.body, data: stringData,
-      next_retry_at: new Date(Date.now() + 60_000).toISOString(), last_error: t.error,
-    }));
-    try { await admin.from('pending_push_notifications').insert(rows); }
-    catch (e) { console.warn('[send-push] failed to queue retries', e); }
-  }
-  return { sent, failed, stale: stale.length, retry_queued: opts.queueTransient === false ? 0 : transient.length, outcomes };
+  return { sent, failed, stale: stale.length, permanent, inline_retried: inlineRetried, retry_queued: 0, outcomes };
 }
 
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
