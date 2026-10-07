@@ -83,13 +83,6 @@ async function getUsdInr(supabase: any, opts: { simulateLiveFailure?: boolean; n
   return { status: "unavailable", rate: null, source: null, fetched_at: v?.fetched_at ?? null, age_seconds: Number.isFinite(ts) ? Math.round((now - ts) / 1000) : null, errors };
 }
 
-function toInr(amount: number, currency: string | null | undefined, usdInr: number): number {
-  const n = Number(amount) || 0;
-  if (!currency) return n;
-  const c = String(currency).toUpperCase();
-  return c === "USD" ? n * usdInr : n;
-}
-
 const PAGE = 500;
 const JOB = "notify-milestones";
 // Trades newer than this are left for the next run so a late-committing insert
