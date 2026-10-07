@@ -13,6 +13,18 @@ const corsHeaders = {
 
 const BROADCAST_CATEGORIES = new Set(['market_insight', 'education', 'top_gainers', 'top_losers', 'crypto_movers']);
 
+// Runs an .in() query in slices of 150 ids and concatenates rows; throws on error
+// so a failed lookup is never mistaken for "no rows".
+async function chunkedIn(ids: string[], run: (slice: string[]) => PromiseLike<{ data: any[] | null; error: any }>): Promise<any[]> {
+  const out: any[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await run(ids.slice(i, i + 150));
+    if (error) throw new Error(`lookup failed: ${error.message ?? error}`);
+    if (data) out.push(...data);
+  }
+  return out;
+}
+
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const IST_OFFSET_MIN = 330;
 
@@ -379,18 +391,20 @@ Deno.serve(async (req) => {
     }
 
     // ─── Load preferences ───
-    const { data: prefs } = await admin
+    // Chunked: a single .in() with hundreds of UUIDs exceeds the request URL
+    // limit, returns no rows, and silently filtered every user as opted-out.
+    const prefs = await chunkedIn(targetUserIds, (slice) => admin
       .from('notification_preferences')
       .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, portfolio_updates, market_open, market_close, daily_summary, watchlist_alerts, limit_filled, stop_loss_hit, take_profit_hit, breaking_news, major_price_moves, quiet_hours_start, quiet_hours_end, daily_cap, notifications_enabled, selected_notification_markets')
-      .in('user_id', targetUserIds);
+      .in('user_id', slice));
     const prefMap = new Map<string, any>((prefs || []).map((p: any) => [p.user_id, p]));
 
     // H2 fix: also load per-user notification_timezone from profiles so quiet
     // hours can be evaluated in the user's local zone (was hardcoded IST).
-    const { data: profileTzRows } = await admin
+    const profileTzRows = await chunkedIn(targetUserIds, (slice) => admin
       .from('profiles')
       .select('id, notification_timezone')
-      .in('id', targetUserIds);
+      .in('id', slice));
     const tzMap = new Map<string, string>(
       (profileTzRows || []).map((r: any) => [r.id, r.notification_timezone || 'Asia/Kolkata']),
     );
@@ -573,10 +587,10 @@ Deno.serve(async (req) => {
     }
 
     // ─── Fetch tokens ───
-    const { data: tokenRows } = await admin
+    const tokenRows = await chunkedIn(pushTargets, (slice) => admin
       .from('device_tokens')
       .select('id, user_id, token, platform')
-      .in('user_id', pushTargets);
+      .in('user_id', slice));
 
     if (!tokenRows?.length) {
       console.log(`[send-push] ${category}/${phase || '-'}: no device tokens found`);
