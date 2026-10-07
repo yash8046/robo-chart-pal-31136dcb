@@ -8,6 +8,13 @@
       "when": 1791387340098,
       "tag": "0000_scalable_notification_targeting",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791388971662,
+      "tag": "0001_market_session_due_users",
+      "breakpoints": true
     }
   ]
 }

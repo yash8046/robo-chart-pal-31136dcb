@@ -4842,6 +4842,15 @@ export type Database = {
         }
         Returns: Json
       }
+      market_session_due_users: {
+        Args: { p_after: string; p_conds: Json; p_limit: number }
+        Returns: {
+          market_schedule_preferences: Json
+          selected_notification_markets: string[]
+          user_id: string
+          user_timezone: string
+        }[]
+      }
       market_session_users: {
         Args: { p_after: string; p_limit: number }
         Returns: {
