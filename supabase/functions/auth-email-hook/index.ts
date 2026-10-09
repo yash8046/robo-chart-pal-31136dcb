@@ -279,10 +279,12 @@ async function handleWebhook(req: Request): Promise<Response> {
 
     const from = Deno.env.get('RESEND_FROM_ADDRESS') || `${SITE_NAME} <noreply@${FROM_DOMAIN}>`
 
-    const resendRes = await fetch('https://api.resend.com/emails', {
+    const lovableKey = Deno.env.get('LOVABLE_API_KEY')
+    const resendRes = await fetch('https://connector-gateway.lovable.dev/resend/emails', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${resendKey}`,
+        Authorization: `Bearer ${lovableKey}`,
+        'X-Connection-Api-Key': resendKey,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
