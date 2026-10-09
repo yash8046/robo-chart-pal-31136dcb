@@ -605,7 +605,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
         if (Math.abs(actualLocked - currentLocked) > 0.01) {
           // Server recomputes the reserve from open orders (stocks + crypto).
-          (supabase as any).rpc('pt_resync_locked_balance', { _user_id: userId }).then(({ data }: any) => {
+          (supabase as any).rpc('pt_resync_locked_balance', {}).then(({ data }: any) => {
             const locked = Number(data?.locked_balance);
             if (Number.isFinite(locked)) set({ lockedBalance: locked });
           });
@@ -733,7 +733,6 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     await get().loadFromDB();
     set({ lastTradeOutcome: { ok: true, queued: false } });
     return true;
-  },
   },
 
   placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
@@ -1157,7 +1156,6 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     await get().loadFromDB();
     set({ lastTradeOutcome: { ok: true, queued: false } });
     return true;
-  },
   },
 
   placeBracketOrder: async (symbol, yahooSymbol, stockName, _entryPrice, quantity, stopLossPrice, targetPrice) => {
