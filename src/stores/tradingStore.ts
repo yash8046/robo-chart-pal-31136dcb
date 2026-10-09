@@ -1029,7 +1029,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       const placementFx = (order.priceCurrency === 'USD' && order.fxRateAtPlacement && order.fxRateAtPlacement > 0)
         ? order.fxRateAtPlacement
         : latestUsdToInr;
-      const currentPriceInr = isUS ? fresh.price * placementFx : fresh.price;
+      let currentPriceInr = isUS ? fresh.price * placementFx : fresh.price;
       if (currentPriceInr <= 0) return false;
 
 
