@@ -8,3 +8,4 @@ REVOKE EXECUTE ON FUNCTION public.execute_limit_buy_order(uuid,uuid,numeric,text
 REVOKE EXECUTE ON FUNCTION public.execute_limit_sell_order(uuid,uuid,numeric,text) FROM authenticated, anon;
 REVOKE EXECUTE ON FUNCTION public.execute_bracket_leg(uuid,uuid,numeric,text) FROM authenticated, anon;
 REVOKE EXECUTE ON FUNCTION public.sell_sip_units(uuid,uuid,numeric,numeric) FROM authenticated, anon;
+REVOKE EXECUTE ON FUNCTION public.place_bracket_order(uuid,text,text,text,numeric,numeric,numeric,numeric,text) FROM authenticated, anon;
