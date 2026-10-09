@@ -43,6 +43,13 @@
       "when": 1791561337539,
       "tag": "0005_harden_email_queue_and_trading_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791562927802,
+      "tag": "0006_server_trade_engine",
+      "breakpoints": true
     }
   ]
 }
