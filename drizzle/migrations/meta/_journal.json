@@ -36,6 +36,13 @@
       "when": 1791398191821,
       "tag": "0004_push_reliability_and_portfolio_holders",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791561337539,
+      "tag": "0005_harden_email_queue_and_trading_grants",
+      "breakpoints": true
     }
   ]
 }
