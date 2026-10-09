@@ -11,11 +11,25 @@ export default function ResetPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [isRecovery, setIsRecovery] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const hashParams = new URLSearchParams(window.location.hash.substring(1));
-    if (hashParams.get('type') === 'recovery') {
+    // Our reset links look like #/reset-password?token_hash=...&type=recovery.
+    const hash = window.location.hash;
+    const query = new URLSearchParams(hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : hash.substring(1));
+    const tokenHash = query.get('token_hash');
+    if (tokenHash && query.get('type') === 'recovery') {
+      supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' }).then(({ error }) => {
+        // Strip the one-time token from the address bar either way.
+        window.history.replaceState(null, '', `${window.location.pathname}#/reset-password`);
+        if (error) {
+          setLinkError('This reset link is invalid, expired or already used. Request a new one.');
+        } else {
+          setIsRecovery(true);
+        }
+      });
+    } else if (query.get('type') === 'recovery') {
       setIsRecovery(true);
     }
 
