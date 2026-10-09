@@ -8,7 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { isTradingDay, type MarketRegion } from "../_shared/tradingCalendar.ts";
 import { portfolioCopy } from "../_shared/notificationCopy.ts";
-import { startJobRun, invokeSendPush, must } from "../_shared/notifications/jobRun.ts";
+import { startJobRun, must, createPushBatcher } from "../_shared/notifications/jobRun.ts";
 import { resolveStockSymbols, providerRegion, displaySymbol } from "../_shared/market/symbols.ts";
 import { getBatchStockQuotes, quoteStats } from "../_shared/market/batchQuotes.ts";
 
@@ -70,9 +70,8 @@ async function fetchBinanceQuotes(bases: string[]): Promise<Map<string, Quote>> 
   return out;
 }
 
-async function sendPush(admin: any, userId: string, title: string, body: string, deepLink: string, dedupeKey: string) {
-  // Throws on failure so the run records it instead of a silent success.
-  return await invokeSendPush(admin, {
+function pushPayload(userId: string, title: string, body: string, deepLink: string, dedupeKey: string) {
+  return {
     user_ids: [userId],
     category: "portfolio_update",
     topic: "portfolio_movers",
@@ -83,7 +82,7 @@ async function sendPush(admin: any, userId: string, title: string, body: string,
     // market-session pushes eat the per-user daily cap.
     ignore_daily_cap: true,
     data: { deep_link: deepLink, dedupe_key: dedupeKey },
-  });
+  };
 }
 
 // Local-hour gate: an hourly "your holding moved" push is worthless (and
@@ -133,6 +132,7 @@ Deno.serve(async (req) => {
   quoteErrors.length = 0;
   const run = await startJobRun(admin, "notify-portfolio-movers", { dry_run: dryRun, inOpen, usOpen });
   const c = run.counters;
+  const batcher = createPushBatcher(admin, c, "portfolio-movers");
   try {
     // 1) Distinct symbols held by eligible users (bounded by symbol universe).
     const held = must("portfolio_alert_symbols", await admin.rpc("portfolio_alert_symbols")) as any[];
@@ -237,27 +237,21 @@ Deno.serve(async (req) => {
         const top = movers.slice(0, PER_USER_MAX);
         const { title, body } = portfolioCopy(top.map((m) => ({ display: m.display, changePct: m.changePct })));
         if (dryRun) { c.notifications_queued++; continue; }
-        try {
-          const r = await sendPush(admin, p.user_id, title, body, "/#/portfolio", `portfolio_movers:${yyyymmddHH}`);
-          c.notifications_queued++;
-          c.sent += r?.sent ?? 0;
-          c.failed += r?.failed ?? 0;
-          c.devices_found += r?.devices ?? 0;
-        } catch (e) {
-          c.failed++;
-          console.warn("[portfolio-movers] send failed", p.user_id, String(e));
-        }
+        await batcher.add(pushPayload(p.user_id, title, body, "/#/portfolio", `portfolio_movers:${yyyymmddHH}`));
       }
       after = rows[rows.length - 1].user_id;
       if (rows.length < PAGE) break;
     }
 
-    const extra: Record<string, unknown> = { held_symbols: held.length, affected_symbols: affectedRaw.size, affected: [...affectedRaw].slice(0, 100), pages, skipped_night_hours: skippedNightHours, price_lookup: priceLookup, price_lookup_partial: qr.missing.length > 0 };
+    await batcher.flush();
+    const extra: Record<string, unknown> = { send_push_calls: batcher.calls, held_symbols: held.length, affected_symbols: affectedRaw.size, affected: [...affectedRaw].slice(0, 100), pages, skipped_night_hours: skippedNightHours, price_lookup: priceLookup, price_lookup_partial: qr.missing.length > 0 };
     if (dryRun) extra.evaluated_users = evaluated.slice(0, 200);
     await run.complete(extra);
     return json({ ok: true, users: c.records_processed, ...c, ...extra, dry_run: dryRun });
   } catch (e) {
     console.error("[portfolio-movers]", String(e));
+    // Deliver anything already queued (e.g. inserted milestone rows) before failing the run.
+    try { await batcher.flush(); } catch (fe) { console.warn("flush on failure threw", String(fe)); }
     await run.fail(e);
     return json({ status: "failed", error: String((e as any)?.message || e) }, 500);
   }

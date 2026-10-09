@@ -1,0 +1,15 @@
+import { assertEquals } from "jsr:@std/assert@1";
+import { classifyFcm } from "./fcmClassify.ts";
+const r = (status: number, body = "") => ({ ok: status >= 200 && status < 300, status, body });
+Deno.test("success", () => assertEquals(classifyFcm(r(200, '{"name":"x"}')), "ok"));
+Deno.test("unregistered 404", () => assertEquals(classifyFcm(r(404, '{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}')), "invalid_token"));
+Deno.test("gone 410", () => assertEquals(classifyFcm(r(410)), "invalid_token"));
+Deno.test("invalid token 400", () => assertEquals(classifyFcm(r(400, '{"error":{"message":"The registration token is not a valid FCM registration token"}}')), "invalid_token"));
+Deno.test("other project 403", () => assertEquals(classifyFcm(r(403, '{"error":{"details":[{"errorCode":"SENDER_ID_MISMATCH"}]}}')), "invalid_token"));
+Deno.test("rate limit 429", () => assertEquals(classifyFcm(r(429)), "transient"));
+Deno.test("5xx", () => { assertEquals(classifyFcm(r(500)), "transient"); assertEquals(classifyFcm(r(503)), "transient"); });
+Deno.test("network 0", () => assertEquals(classifyFcm(r(0, "connection reset")), "transient"));
+Deno.test("payload 400", () => assertEquals(classifyFcm(r(400, '{"error":{"status":"INVALID_ARGUMENT","message":"Invalid value at message.data"}}')), "permanent"));
+Deno.test("auth 401", () => assertEquals(classifyFcm(r(401, '{"error":{"status":"UNAUTHENTICATED"}}')), "unknown"));
+Deno.test("perm 403 no mismatch", () => assertEquals(classifyFcm(r(403, '{"error":{"status":"PERMISSION_DENIED"}}')), "unknown"));
+Deno.test("other 4xx", () => assertEquals(classifyFcm(r(413)), "permanent"));

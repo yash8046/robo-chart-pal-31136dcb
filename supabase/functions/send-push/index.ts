@@ -11,6 +11,7 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+import { classifyFcm } from './fcmClassify.ts';
 const BROADCAST_CATEGORIES = new Set(['market_insight', 'education', 'top_gainers', 'top_losers', 'crypto_movers']);
 
 // Runs an .in() query over an explicit caller-supplied id list in slices and
@@ -50,6 +51,7 @@ function preferenceColumn(category: string | undefined, data: any): string | nul
 const ALL_USERS_PAGE = 500; // users per page; device join stays in the database
 const MAX_DEVICE_ATTEMPTS = 3; // per alert+device
 const MAX_ALERT_ATTEMPTS = 4;  // initial run + 3 resumes
+const MAX_BATCH_ITEMS = 50;
 const ALERT_LEASE_SECONDS = 900; // > edge wall-clock limit; a crashed owner's claim can be taken over after this
 
 const jsonResponse = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), {
@@ -233,23 +235,6 @@ async function sendToAllEligible(admin: any, o: {
   const out = { ...stats, ...(why ? { why_zero: why } : {}), ms: Date.now() - started };
   console.log(JSON.stringify({ fn: 'send-push', mode: 'all_users', ...out }));
   return jsonResponse(out);
-}
-
-// FCM v1 response classification.
-//  ok            2xx
-//  invalid_token 404/410, UNREGISTERED, invalid registration token, SENDER_ID_MISMATCH → device removed, never retried
-//  transient     network (0), 429 rate limit, 5xx provider unavailable → bounded retry
-//  permanent     other 4xx except 401/403 auth (e.g. INVALID_ARGUMENT payload) → not retried for this alert
-//  unknown       401/403 auth/config and anything else → bounded retry (could be our credentials)
-export function classifyFcm(r: { ok: boolean; status: number; body: string }): 'ok' | 'invalid_token' | 'transient' | 'permanent' | 'unknown' {
-  if (r.ok) return 'ok';
-  const b = r.body || '';
-  if (r.status === 404 || r.status === 410 || /UNREGISTERED|registration-token-not-registered|SENDER_ID_MISMATCH/i.test(b) ||
-      (r.status === 400 && /valid FCM registration token|Invalid registration token|"token"/i.test(b))) return 'invalid_token';
-  if (r.status === 0 || r.status === 429 || r.status >= 500) return 'transient';
-  if (r.status === 401 || r.status === 403) return 'unknown';
-  if (r.status >= 400 && r.status < 500) return 'permanent';
-  return 'unknown';
 }
 
 // Personalises, sends via FCM and removes permanently invalid tokens.
@@ -543,163 +528,12 @@ async function computeUnreadCounts(admin: any, userIds: string[]): Promise<Map<s
   return counts;
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-
-  try {
-    const SERVICE_ACCOUNT_RAW = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON');
-    const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-    const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || '';
-
-    // F-07: function deploys with verify_jwt=false. Reject unauthenticated
-    // callers — at minimum require the anon key (or a logged-in user JWT, or
-    // service role). Broadcast / cross-user sends require service role to
-    // prevent push spam via a leaked function URL.
-    const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
-    const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
-    const apikey = req.headers.get('apikey') || '';
-    const isServiceRole = !!bearer && bearer === SERVICE_ROLE;
-    const hasAnyKey = isServiceRole
-      || (!!bearer && (bearer === SUPABASE_ANON_KEY || bearer.split('.').length === 3))
-      || (!!apikey && (apikey === SUPABASE_ANON_KEY || apikey === SERVICE_ROLE));
-    if (!hasAnyKey) {
-      return new Response(JSON.stringify({ error: 'unauthorized' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    if (!SERVICE_ACCOUNT_RAW) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON not set');
-
-    let serviceAccountText = SERVICE_ACCOUNT_RAW.trim();
-    if (!serviceAccountText.startsWith('{')) {
-      try { serviceAccountText = atob(serviceAccountText); }
-      catch { throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is neither valid JSON nor valid base64'); }
-    }
-    const serviceAccount = JSON.parse(serviceAccountText);
-    const projectId = serviceAccount.project_id;
-
-    const payload = await req.json();
-    const {
-      user_ids, all_users, title, body, data = {}, category, phase,
-      skip_push = false, skip_center = false,
-      ignore_quiet_hours = false, ignore_daily_cap = false,
-      dedupe_window_minutes = 360,
-      market_region,
-    } = payload || {};
-
-    if (!title || !body) {
-      return new Response(JSON.stringify({ error: 'title and body required' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
-
-    // F-07: only service role (or admin user) may broadcast or push to
-    // arbitrary user_ids. Authenticated users may only push to themselves.
-    if (!isServiceRole) {
-      let callerUid: string | null = null;
-      let callerIsAdmin = false;
-      try {
-        const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-          global: { headers: { Authorization: `Bearer ${bearer}` } },
-        });
-        const { data: ures } = await userClient.auth.getUser();
-        callerUid = ures?.user?.id || null;
-        if (callerUid) {
-          const { data: roleOk } = await admin.rpc('is_admin', { _user_id: callerUid });
-          callerIsAdmin = !!roleOk;
-        }
-      } catch { /* ignore — handled below */ }
-
-      if (all_users && !callerIsAdmin) {
-        return new Response(JSON.stringify({ error: 'admin required for broadcast push' }), {
-          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      if (Array.isArray(user_ids) && user_ids.length > 0 && !callerIsAdmin) {
-        const onlySelf = callerUid && user_ids.length === 1 && user_ids[0] === callerUid;
-        if (!onlySelf) {
-          return new Response(JSON.stringify({ error: 'can only push to self without service role' }), {
-            status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          });
-        }
-      }
-    }
-
-
-    const { data: pushFlag } = await admin
-      .from('feature_flags')
-      .select('enabled')
-      .eq('key', 'push_notifications_enabled')
-      .maybeSingle();
-    if (pushFlag?.enabled === false) {
-      return new Response(JSON.stringify({ sent: 0, skipped: 'feature_disabled' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const isBroadcast = all_users && category && BROADCAST_CATEGORIES.has(category);
-
-    // ─── Idempotent all-user sends keyed by category + dedupe_key ───
-    // A completed alert is never re-sent; a failed/partial one resumes and only
-    // delivers to devices without a successful delivery record.
-    const testMode = isServiceRole && payload?.test_mode === true;
-    const dedupeKeyStr = typeof data?.dedupe_key === 'string' && data.dedupe_key ? data.dedupe_key : null;
-    const alertKey = all_users && category && dedupeKeyStr && payload?.dry_run !== true
-      ? `${testMode ? 'test:' : ''}${category}:${dedupeKeyStr}` : null;
-    let alertAttempt = 1;
-    let claimToken: string | null = null;
-    if (alertKey) {
-      const { data: existing, error: aErr } = await admin.from('push_alerts')
-        .select('status').eq('alert_key', alertKey).maybeSingle();
-      if (aErr) return jsonResponse({ error: `lookup_failed: push_alerts: ${aErr.message}` }, 500);
-      if (!existing && !testMode && await isDuplicateBroadcast(admin, category, phase, dedupeKeyStr, dedupe_window_minutes)) {
-        // Sent before delivery tracking existed — keep legacy dedupe.
-        return jsonResponse({ sent: 0, skipped: 'dedup' });
-      }
-      // Atomic claim (insert-or-conditional-update under row lock): exactly one
-      // concurrent caller owns the run; others exit without sending.
-      claimToken = crypto.randomUUID();
-      const { data: cl, error: cErr } = await admin.rpc('push_alert_claim', {
-        p_key: alertKey, p_category: category, p_token: claimToken,
-        p_max_attempts: MAX_ALERT_ATTEMPTS, p_lease_seconds: ALERT_LEASE_SECONDS,
-      });
-      if (cErr) return jsonResponse({ error: `push_alert_claim: ${cErr.message}` }, 500);
-      const c0 = Array.isArray(cl) ? cl[0] : cl;
-      if (!c0?.claimed) return jsonResponse({ sent: 0, skipped: c0?.reason ?? 'not_claimed', alert_key: alertKey, attempts: c0?.attempts ?? null });
-      alertAttempt = c0.attempts;
-    }
-
-    // ─── Broadcast dedupe: global categories should only publish once per phase/key. ───
-    if (category && all_users && !alertKey) {
-      const dup = await isDuplicateBroadcast(admin, category, phase, data?.dedupe_key, dedupe_window_minutes);
-      if (dup) {
-        console.log(`[send-push] DEDUP: ${category}/${data?.dedupe_key || phase || 'all'} already sent recently, skipping.`);
-        return new Response(JSON.stringify({ sent: 0, skipped: 'dedup' }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-    }
-
-    // ─── All-user sends: database-filtered keyset pages, never "load everyone" ───
-    if (all_users) {
-      return await sendToAllEligible(admin, {
-        projectId, serviceAccount, title, body, data, category, phase,
-        skip_push, skip_center, ignore_daily_cap, market_region,
-        isBroadcast: !!isBroadcast, dry_run: payload?.dry_run === true,
-        simulate_lookup_failure: payload?.dry_run === true && payload?.simulate_lookup_failure === true,
-        alertKey, claimToken,
-        test: testMode ? {
-          pageSize: Math.min(Math.max(Number(payload?.test_page_size) || 100, 10), 500),
-          failPage: Number(payload?.test_fail_page) || null,
-          transientEvery: Number(payload?.test_transient_every) || 0,
-          attempt: alertAttempt,
-        } : null,
-      });
-    }
-
+// Personal (explicit user_ids) send. Behaviour identical to the former inline path;
+// extracted so `batch` requests can run several personal sends in one invocation.
+async function personalSend(ctx: any): Promise<Response> {
+    const { admin, projectId, serviceAccount, user_ids, title, body, data = {}, category, phase,
+      skip_push = false, skip_center = false, ignore_daily_cap = false,
+      dedupe_window_minutes = 360, market_region, isBroadcast } = ctx;
     // ─── Resolve target user IDs (explicit list) ───
     let targetUserIds: string[] = [];
     if (Array.isArray(user_ids) && user_ids.length) {
@@ -934,6 +768,186 @@ Deno.serve(async (req) => {
       broadcast: isBroadcast,
       skipped_quiet: targetUserIds.length - pushTargets.length,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+}
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  try {
+    const SERVICE_ACCOUNT_RAW = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON');
+    const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+    const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || '';
+
+    // F-07: function deploys with verify_jwt=false. Reject unauthenticated
+    // callers — at minimum require the anon key (or a logged-in user JWT, or
+    // service role). Broadcast / cross-user sends require service role to
+    // prevent push spam via a leaked function URL.
+    const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
+    const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const apikey = req.headers.get('apikey') || '';
+    const isServiceRole = !!bearer && bearer === SERVICE_ROLE;
+    const hasAnyKey = isServiceRole
+      || (!!bearer && (bearer === SUPABASE_ANON_KEY || bearer.split('.').length === 3))
+      || (!!apikey && (apikey === SUPABASE_ANON_KEY || apikey === SERVICE_ROLE));
+    if (!hasAnyKey) {
+      return new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (!SERVICE_ACCOUNT_RAW) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON not set');
+
+    let serviceAccountText = SERVICE_ACCOUNT_RAW.trim();
+    if (!serviceAccountText.startsWith('{')) {
+      try { serviceAccountText = atob(serviceAccountText); }
+      catch { throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is neither valid JSON nor valid base64'); }
+    }
+    const serviceAccount = JSON.parse(serviceAccountText);
+    const projectId = serviceAccount.project_id;
+
+    const payload = await req.json();
+    const {
+      user_ids, all_users, title, body, data = {}, category, phase,
+      skip_push = false, skip_center = false,
+      ignore_quiet_hours = false, ignore_daily_cap = false,
+      dedupe_window_minutes = 360,
+      market_region,
+    } = payload || {};
+
+    if (!Array.isArray(payload?.batch) && (!title || !body)) {
+      return new Response(JSON.stringify({ error: 'title and body required' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
+    // F-07: only service role (or admin user) may broadcast or push to
+    // arbitrary user_ids. Authenticated users may only push to themselves.
+    if (!isServiceRole) {
+      let callerUid: string | null = null;
+      let callerIsAdmin = false;
+      try {
+        const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          global: { headers: { Authorization: `Bearer ${bearer}` } },
+        });
+        const { data: ures } = await userClient.auth.getUser();
+        callerUid = ures?.user?.id || null;
+        if (callerUid) {
+          const { data: roleOk } = await admin.rpc('is_admin', { _user_id: callerUid });
+          callerIsAdmin = !!roleOk;
+        }
+      } catch { /* ignore — handled below */ }
+
+      if (all_users && !callerIsAdmin) {
+        return new Response(JSON.stringify({ error: 'admin required for broadcast push' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (Array.isArray(user_ids) && user_ids.length > 0 && !callerIsAdmin) {
+        const onlySelf = callerUid && user_ids.length === 1 && user_ids[0] === callerUid;
+        if (!onlySelf) {
+          return new Response(JSON.stringify({ error: 'can only push to self without service role' }), {
+            status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      }
+    }
+
+
+    const { data: pushFlag } = await admin
+      .from('feature_flags')
+      .select('enabled')
+      .eq('key', 'push_notifications_enabled')
+      .maybeSingle();
+    if (pushFlag?.enabled === false) {
+      return new Response(JSON.stringify({ sent: 0, skipped: 'feature_disabled' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const isBroadcast = all_users && category && BROADCAST_CATEGORIES.has(category);
+
+    // ─── Idempotent all-user sends keyed by category + dedupe_key ───
+    // A completed alert is never re-sent; a failed/partial one resumes and only
+    // delivers to devices without a successful delivery record.
+    const testMode = isServiceRole && payload?.test_mode === true;
+    const dedupeKeyStr = typeof data?.dedupe_key === 'string' && data.dedupe_key ? data.dedupe_key : null;
+    const alertKey = all_users && category && dedupeKeyStr && payload?.dry_run !== true
+      ? `${testMode ? 'test:' : ''}${category}:${dedupeKeyStr}` : null;
+    let alertAttempt = 1;
+    let claimToken: string | null = null;
+    if (alertKey) {
+      const { data: existing, error: aErr } = await admin.from('push_alerts')
+        .select('status').eq('alert_key', alertKey).maybeSingle();
+      if (aErr) return jsonResponse({ error: `lookup_failed: push_alerts: ${aErr.message}` }, 500);
+      if (!existing && !testMode && await isDuplicateBroadcast(admin, category, phase, dedupeKeyStr, dedupe_window_minutes)) {
+        // Sent before delivery tracking existed — keep legacy dedupe.
+        return jsonResponse({ sent: 0, skipped: 'dedup' });
+      }
+      // Atomic claim (insert-or-conditional-update under row lock): exactly one
+      // concurrent caller owns the run; others exit without sending.
+      claimToken = crypto.randomUUID();
+      const { data: cl, error: cErr } = await admin.rpc('push_alert_claim', {
+        p_key: alertKey, p_category: category, p_token: claimToken,
+        p_max_attempts: MAX_ALERT_ATTEMPTS, p_lease_seconds: ALERT_LEASE_SECONDS,
+      });
+      if (cErr) return jsonResponse({ error: `push_alert_claim: ${cErr.message}` }, 500);
+      const c0 = Array.isArray(cl) ? cl[0] : cl;
+      if (!c0?.claimed) return jsonResponse({ sent: 0, skipped: c0?.reason ?? 'not_claimed', alert_key: alertKey, attempts: c0?.attempts ?? null });
+      alertAttempt = c0.attempts;
+    }
+
+    // ─── Broadcast dedupe: global categories should only publish once per phase/key. ───
+    if (category && all_users && !alertKey) {
+      const dup = await isDuplicateBroadcast(admin, category, phase, data?.dedupe_key, dedupe_window_minutes);
+      if (dup) {
+        console.log(`[send-push] DEDUP: ${category}/${data?.dedupe_key || phase || 'all'} already sent recently, skipping.`);
+        return new Response(JSON.stringify({ sent: 0, skipped: 'dedup' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+    }
+
+    // ─── All-user sends: database-filtered keyset pages, never "load everyone" ───
+    if (all_users) {
+      return await sendToAllEligible(admin, {
+        projectId, serviceAccount, title, body, data, category, phase,
+        skip_push, skip_center, ignore_daily_cap, market_region,
+        isBroadcast: !!isBroadcast, dry_run: payload?.dry_run === true,
+        simulate_lookup_failure: payload?.dry_run === true && payload?.simulate_lookup_failure === true,
+        alertKey, claimToken,
+        test: testMode ? {
+          pageSize: Math.min(Math.max(Number(payload?.test_page_size) || 100, 10), 500),
+          failPage: Number(payload?.test_fail_page) || null,
+          transientEvery: Number(payload?.test_transient_every) || 0,
+          attempt: alertAttempt,
+        } : null,
+      });
+    }
+
+    if (Array.isArray(payload?.batch)) {
+      // Batch of independent personal sends (service role only). Each item runs the
+      // exact personal path; one item failing never aborts the others. Exists because
+      // the platform rate-limits function-to-function calls (~30 per trace), which
+      // silently dropped per-user mover alerts after the 30th call.
+      if (!isServiceRole) return jsonResponse({ error: "service role required for batch" }, 403);
+      const items = payload.batch as any[];
+      if (items.length > MAX_BATCH_ITEMS) return jsonResponse({ error: `batch too large (max ${MAX_BATCH_ITEMS})` }, 400);
+      const results: any[] = [];
+      for (const it of items) {
+        if (!it || it.all_users || !Array.isArray(it.user_ids) || !it.title || !it.body) { results.push({ error: "invalid batch item" }); continue; }
+        try {
+          const res = await personalSend({ ...it, admin, projectId, serviceAccount, isBroadcast: false });
+          const j = await res.json();
+          results.push(res.ok ? j : { error: j?.error ?? `status ${res.status}` });
+        } catch (e) { results.push({ error: String((e as any)?.message || e) }); }
+      }
+      return jsonResponse({ batch: true, results });
+    }
+
+    return await personalSend({ admin, projectId, serviceAccount, user_ids, title, body, data, category, phase,
+      skip_push, skip_center, ignore_daily_cap, dedupe_window_minutes, market_region, isBroadcast });
   } catch (err) {
     console.error('[send-push]', err);
     return new Response(JSON.stringify({ error: String((err as any)?.message || err) }), {

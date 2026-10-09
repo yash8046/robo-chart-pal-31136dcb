@@ -3,7 +3,7 @@
 // Idempotent via UNIQUE(user_id, milestone_key) on public.user_milestones.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { startJobRun, invokeSendPush, must, LookupFailedError } from "../_shared/notifications/jobRun.ts";
+import { startJobRun, must, LookupFailedError, createPushBatcher } from "../_shared/notifications/jobRun.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -105,6 +105,7 @@ Deno.serve(async (req) => {
   const run = await startJobRun(supabase, JOB, { dry_run: dryRun });
   const c = run.counters;
   let fired = 0, pushFailed = 0;
+  const batcher = createPushBatcher(supabase, c, "notify-milestones");
 
   // Insert the milestone row first (race-safe via UNIQUE). If the push then
   // fails, remove the row so the next run retries instead of losing it.
@@ -118,31 +119,25 @@ Deno.serve(async (req) => {
       if ((insErr as any).code === "23505") return; // already fired elsewhere
       throw new LookupFailedError("user_milestones insert", insErr);
     }
-    try {
-      const r = await invokeSendPush(supabase, {
-        user_ids: [uid],
-        title: `${emoji} Milestone unlocked!`,
-        body: `You crossed ${t.label}. Keep going!`,
-        category: "announcement",
-        ignore_daily_cap: true,
-        data: {
-          type: "milestone",
-          milestone_key: t.key,
-          value_inr: String(value),
-          dedupe_key: `milestone:${t.key}`,
-          url: "/portfolio",
-        },
-      });
-      fired++;
-      c.notifications_queued++;
-      c.sent += r?.sent ?? 0;
-      c.devices_found += r?.devices ?? 0;
-    } catch (e) {
+    await batcher.add({
+      user_ids: [uid],
+      title: `${emoji} Milestone unlocked!`,
+      body: `You crossed ${t.label}. Keep going!`,
+      category: "announcement",
+      ignore_daily_cap: true,
+      data: {
+        type: "milestone",
+        milestone_key: t.key,
+        value_inr: String(value),
+        dedupe_key: `milestone:${t.key}`,
+        url: "/portfolio",
+      },
+    }, async (ok) => {
+      if (ok) { fired++; return; }
       pushFailed++;
-      c.failed++;
-      console.error(`[notify-milestones] push failed for ${uid}/${t.key}`, String(e));
+      console.error(`[notify-milestones] push failed for ${uid}/${t.key}`);
       await supabase.from("user_milestones").delete().eq("user_id", uid).eq("milestone_key", t.key);
-    }
+    });
   };
 
   try {
@@ -205,9 +200,10 @@ Deno.serve(async (req) => {
       if (rows.length < PAGE) break;
     }
 
+    await batcher.flush(); // must precede the checkpoint decision (pushFailed)
     c.records_examined = profitUsers + portfolioUsers;
     c.recipients_found = c.records_processed;
-    const extra = { since, until, profit_users: profitUsers, profit_pages: profitPages, portfolio_users: portfolioUsers, portfolio_pages: portfolioPages, fired, push_failed: pushFailed,
+    const extra = { since, until, profit_users: profitUsers, profit_pages: profitPages, portfolio_users: portfolioUsers, portfolio_pages: portfolioPages, fired, push_failed: pushFailed, send_push_calls: batcher.calls,
       exchange_rate: rateInfo, deferred_usd_profit_users: deferredProfit, deferred_usd_portfolio_users: deferredPortfolio };
     // Deferred profit users would fall out of the incremental window, so the
     // checkpoint also holds when any were deferred.
@@ -225,6 +221,8 @@ Deno.serve(async (req) => {
     return json({ users: profitUsers + portfolioUsers, ...extra, checkpoint_advanced: advance, dry_run: dryRun });
   } catch (err) {
     console.error("[notify-milestones]", err);
+    // Deliver anything already queued (e.g. inserted milestone rows) before failing the run.
+    try { await batcher.flush(); } catch (fe) { console.warn("flush on failure threw", String(fe)); }
     await run.fail(err, { fired });
     return json({ status: "failed", error: String((err as any)?.message || err) }, 500);
   }
