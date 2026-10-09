@@ -512,6 +512,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       }
       merged.sort((a, b) => b.timestamp - a.timestamp);
       set({ trades: merged });
+      await get().loadLimitOrders();
 
     } catch (e) {
       console.error('Failed to load crypto data from DB:', e);
