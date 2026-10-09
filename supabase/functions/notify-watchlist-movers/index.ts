@@ -7,7 +7,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { isTradingDay, type MarketRegion } from "../_shared/tradingCalendar.ts";
 import { watchlistCopy } from "../_shared/notificationCopy.ts";
-import { startJobRun, invokeSendPush, must } from "../_shared/notifications/jobRun.ts";
+import { startJobRun, must, createPushBatcher } from "../_shared/notifications/jobRun.ts";
 import { resolveStockSymbols, providerRegion, displaySymbol } from "../_shared/market/symbols.ts";
 import { getBatchStockQuotes, quoteStats } from "../_shared/market/batchQuotes.ts";
 
@@ -50,9 +50,8 @@ function isMarketOpenNow(region: MarketRegion): boolean {
 
 interface Quote { symbol: string; changePct: number; price: number }
 
-async function sendPush(admin: any, userId: string, title: string, body: string, deepLink: string, dedupeKey: string) {
-  // Throws on failure so the run counts it instead of reporting a silent success.
-  return await invokeSendPush(admin, {
+function pushPayload(userId: string, title: string, body: string, deepLink: string, dedupeKey: string) {
+  return {
     user_ids: [userId],
     category: "price_alert",
     topic: "watchlist_movers",
@@ -60,7 +59,7 @@ async function sendPush(admin: any, userId: string, title: string, body: string,
     title,
     body,
     data: { deep_link: deepLink, dedupe_key: dedupeKey },
-  });
+  };
 }
 
 const PAGE = 500;
@@ -90,6 +89,7 @@ Deno.serve(async (req) => {
 
   const run = await startJobRun(admin, "notify-watchlist-movers", { dry_run: dryRun, inOpen, usOpen });
   const c = run.counters;
+  const batcher = createPushBatcher(admin, c, "watchlist-movers");
   try {
     // 1) Symbols watched by eligible users (bounded by the symbol universe).
     const symRows = must("watchlist_alert_symbols", await admin.rpc("watchlist_alert_symbols")) as any[];
@@ -164,28 +164,21 @@ Deno.serve(async (req) => {
           top.map((m) => ({ display: displaySymbol(m.symbol), changePct: m.changePct })),
         );
         if (dryRun) { c.notifications_queued++; continue; }
-        try {
-          const r = await sendPush(admin, row.user_id, title, body, "/", `watchlist_movers:${yyyymmddHH}`);
-          c.notifications_queued++;
-          c.sent += r?.sent ?? 0;
-          c.failed += r?.failed ?? 0;
-          c.devices_found += r?.devices ?? 0;
-          if (r?.skipped) c.suppressed++;
-        } catch (e) {
-          c.failed++;
-          console.warn("[watchlist-movers] send failed", row.user_id, String(e));
-        }
+        await batcher.add(pushPayload(row.user_id, title, body, "/", `watchlist_movers:${yyyymmddHH}`), (ok, r) => { if (ok && r?.skipped) c.suppressed++; });
       }
       after = rows[rows.length - 1].user_id;
       if (rows.length < PAGE) break;
     }
 
-    const extra: Record<string, unknown> = { symbols_watched: rawSymbols.length, quotes: allQuotes.length, movers: moverRaw.length, mover_symbols: [...new Set(moverRaw.map(toYahoo))], pages, watchers_not_eligible: ineligible, price_lookup: priceLookup, price_lookup_partial: qr.missing.length > 0 };
+    await batcher.flush();
+    const extra: Record<string, unknown> = { send_push_calls: batcher.calls, symbols_watched: rawSymbols.length, quotes: allQuotes.length, movers: moverRaw.length, mover_symbols: [...new Set(moverRaw.map(toYahoo))], pages, watchers_not_eligible: ineligible, price_lookup: priceLookup, price_lookup_partial: qr.missing.length > 0 };
     if (dryRun) extra.evaluated_users = evaluated.slice(0, 200);
     await run.complete(extra);
     return json({ ok: true, users: c.records_processed, ...c, ...extra, dry_run: dryRun });
   } catch (e) {
     console.error("[watchlist-movers]", String(e));
+    // Deliver anything already queued (e.g. inserted milestone rows) before failing the run.
+    try { await batcher.flush(); } catch (fe) { console.warn("flush on failure threw", String(fe)); }
     await run.fail(e);
     return json({ status: "failed", error: String((e as any)?.message || e) }, 500);
   }

@@ -62,3 +62,52 @@ export async function invokeSendPush(admin: any, body: Record<string, unknown>):
   if (data?.error) throw new Error(`send-push failed: ${data.error}`);
   return data;
 }
+
+/**
+ * Collects per-user personal sends and delivers them through send-push `batch`
+ * requests (max 50 items each). The platform rate-limits function-to-function
+ * calls (~30 per trace); one invoke per user silently failed every send after
+ * the 30th. Each item keeps its exact personal-send semantics in send-push.
+ */
+export const PUSH_BATCH_SIZE = 50;
+export function createPushBatcher(admin: any, c: JobCounters, label: string) {
+  type Item = { payload: Record<string, unknown>; onResult?: (ok: boolean, r: any) => Promise<void> | void };
+  let queue: Item[] = [];
+  let calls = 0;
+  const flush = async () => {
+    while (queue.length) {
+      const chunk = queue.slice(0, PUSH_BATCH_SIZE);
+      queue = queue.slice(PUSH_BATCH_SIZE);
+      calls++;
+      let results: any[] | null = null;
+      let transportErr: string | null = null;
+      try {
+        const data = await invokeSendPush(admin, { batch: chunk.map((i) => i.payload) });
+        results = Array.isArray(data?.results) ? data.results : null;
+        if (!results || results.length !== chunk.length) transportErr = "send-push batch returned malformed results";
+      } catch (e) { transportErr = String((e as any)?.message ?? e); }
+      for (let k = 0; k < chunk.length; k++) {
+        const r = transportErr ? null : results![k];
+        const ok = !transportErr && !r?.error;
+        if (ok) {
+          c.notifications_queued++;
+          c.sent += r?.sent ?? 0;
+          c.failed += r?.failed ?? 0;
+          c.devices_found += r?.devices ?? 0;
+        } else {
+          c.failed++;
+          console.warn(`[${label}] send failed`, String(transportErr ?? r?.error).slice(0, 300));
+        }
+        try { await chunk[k].onResult?.(ok, r); } catch (e) { console.warn(`[${label}] onResult threw`, String(e)); }
+      }
+    }
+  };
+  return {
+    add: async (payload: Record<string, unknown>, onResult?: Item["onResult"]) => {
+      queue.push({ payload, onResult });
+      if (queue.length >= PUSH_BATCH_SIZE) await flush();
+    },
+    flush,
+    get calls() { return calls; },
+  };
+}
