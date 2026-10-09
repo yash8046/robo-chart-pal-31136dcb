@@ -123,13 +123,7 @@ export function useUserRegion() {
     // Global mode. So both India and Global users get ₹1 crore (10,000,000 INR)
     // which renders as ≈ $120,000 in USD display. This keeps a single source of
     // truth and avoids the double-conversion bug we hit when seeding in USD.
-    const INR_SEED = 10_000_000;
-    await (supabase as any)
-      .from('portfolio_balance')
-      .upsert(
-        { user_id: user.id, market: 'stock', balance: INR_SEED, initial_balance: INR_SEED, currency: 'INR' },
-        { onConflict: 'user_id,market', ignoreDuplicates: true },
-      );
+    await (supabase as any).rpc('pt_ensure_balance', {});
     setState((s) => ({ ...s, ...patch } as UserRegionState));
   }, [user]);
 

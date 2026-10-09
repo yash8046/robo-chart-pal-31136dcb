@@ -609,27 +609,13 @@ export default function CreditsPage() {
       // portfolio_balance has a single shared cash pool keyed by market='stock'
       // (a DB trigger rejects market='crypto'). Crypto trading reads the same
       // row, so topping up 'stock' tops up both surfaces.
-      const { data: rows, error: readErr } = await supabase
-        .from('portfolio_balance')
-        .select('market, balance, initial_balance')
-        .eq('user_id', user.id)
-        .eq('market', 'stock');
-      if (readErr) throw readErr;
-
-      const row = rows?.[0];
-      const curBal = Number(row?.balance ?? 10_000_000);
-      const curInit = Number(row?.initial_balance ?? 10_000_000);
-
-      const { error: upErr } = await supabase
-        .from('portfolio_balance')
-        .upsert([{
-          user_id: user.id,
-          market: 'stock',
-          balance: curBal + delta,
-          initial_balance: curInit + delta, // bump both so P&L is unchanged
-          currency: 'INR' as const,
-        }], { onConflict: 'user_id,market' });
+      // Server credits the fixed reward amount (daily-limited) atomically.
+      const { data: claim, error: upErr } = await (supabase as any).rpc('pt_claim_cash_reward', { _amount: delta });
       if (upErr) throw upErr;
+      if (claim?.error) {
+        toast.error(claim.error === 'daily_limit_reached' ? 'Daily cash reward limit reached.' : 'Could not add reward cash.');
+        return;
+      }
 
       // Refresh in-memory stores so dashboards reflect the new cash immediately.
       await Promise.all([
