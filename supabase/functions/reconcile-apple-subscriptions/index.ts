@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 /**
  * Safety-net reconciler for Apple subscriptions (mirrors reconcile-play-subscriptions).
  * Re-queries the App Store Server API for every tracked subscription that is
@@ -13,6 +14,11 @@ import {
 } from "../_shared/apple-payments.ts";
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const admin = appleAdmin();

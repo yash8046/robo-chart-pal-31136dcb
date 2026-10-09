@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // Nightly milestone sweep — fires push + in-app notification when a user
 // crosses a realized-profit or portfolio-value threshold for the first time.
 // Idempotent via UNIQUE(user_id, milestone_key) on public.user_milestones.
@@ -90,6 +91,11 @@ const JOB = "notify-milestones";
 const SETTLE_MS = 5 * 60_000;
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), {
     status, headers: { ...corsHeaders, "Content-Type": "application/json" },

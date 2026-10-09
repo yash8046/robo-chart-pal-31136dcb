@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // Hourly portfolio movers push notifier.
 // For each user with notifications_enabled + portfolio_updates on, looks at
 // their holdings (paper_positions + sip_holdings), checks today's % change,
@@ -113,6 +114,11 @@ function holdingKey(sym: string, kind: string): { kind: "crypto" | "stock"; key:
 }
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), {
     status, headers: { ...corsHeaders, "Content-Type": "application/json" },

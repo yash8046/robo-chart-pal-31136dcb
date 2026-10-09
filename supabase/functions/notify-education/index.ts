@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // Daily 6:30 PM IST learning tip — rotates through a curated list (1 per day, deterministic by day-of-year).
 // Includes deduplication via phase='education_daily' in send-push.
 
@@ -30,6 +31,11 @@ const TIPS: { title: string; body: string }[] = [
 ];
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {

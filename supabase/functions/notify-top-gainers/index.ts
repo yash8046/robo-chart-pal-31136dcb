@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { topMoversCopy, topMoversClosingHint } from "../_shared/notificationCopy.ts";
 import { isTradingDay } from "../_shared/tradingCalendar.ts";
@@ -99,6 +100,11 @@ function getClosingBellSuffix(region: "IN" | "US", istHour: number): string {
 }
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }

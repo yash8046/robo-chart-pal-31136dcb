@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // Per-user, timezone-aware market session reminders.
 // Runs every 5 minutes via pg_cron. For each (user, market, slot), checks if
 // the current time in the market's local zone matches the slot (±2 min) and
@@ -182,6 +183,11 @@ function snapToMover(s: Snap | null) {
 }
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
