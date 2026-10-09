@@ -79,11 +79,14 @@ export default function AuthPage() {
     }
     setForgotLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-        redirectTo: `${window.location.origin}/#/reset-password`,
-      });
-      if (error) throw error;
-      toast.success('Password reset link sent! Check your inbox.');
+      // Algo Insight reset email, delivered through Resend (not the default account email).
+      const { data, error } = await supabase.functions.invoke('request-password-reset', { body: { email: parsed.data } });
+      if (error) {
+        let msg = 'Failed to send reset link';
+        try { msg = (await (error as any).context?.json?.())?.message || msg; } catch { /* ignore */ }
+        throw new Error(msg);
+      }
+      toast.success(data?.message || 'If an account exists for this email, a reset link is on its way.');
       setShowForgot(false);
       setForgotEmail('');
     } catch (err: any) {
