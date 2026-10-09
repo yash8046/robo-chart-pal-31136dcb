@@ -894,6 +894,27 @@ export type Database = {
         }
         Relationships: []
       }
+      cash_reward_claims: {
+        Row: {
+          amount: number
+          claimed_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          claimed_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          claimed_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       contact_requests: {
         Row: {
           company: string | null
@@ -1084,6 +1105,78 @@ export type Database = {
           plan?: string | null
           previous_month_key?: string | null
           reason?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      crypto_limit_orders: {
+        Row: {
+          account_price_inr: number
+          bracket_group_id: string | null
+          cancel_reason: string | null
+          created_at: string
+          display_currency: string
+          expires_at: string
+          fill_price_usd: number | null
+          filled_at: string | null
+          id: string
+          limit_price_usd: number
+          locked_amount: number
+          order_category: string
+          pair: string
+          parent_order_id: string | null
+          quantity: number
+          side: string
+          status: string
+          stop_loss_price_usd: number | null
+          target_price_usd: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_price_inr: number
+          bracket_group_id?: string | null
+          cancel_reason?: string | null
+          created_at?: string
+          display_currency?: string
+          expires_at: string
+          fill_price_usd?: number | null
+          filled_at?: string | null
+          id?: string
+          limit_price_usd: number
+          locked_amount?: number
+          order_category?: string
+          pair: string
+          parent_order_id?: string | null
+          quantity: number
+          side: string
+          status?: string
+          stop_loss_price_usd?: number | null
+          target_price_usd?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_price_inr?: number
+          bracket_group_id?: string | null
+          cancel_reason?: string | null
+          created_at?: string
+          display_currency?: string
+          expires_at?: string
+          fill_price_usd?: number | null
+          filled_at?: string | null
+          id?: string
+          limit_price_usd?: number
+          locked_amount?: number
+          order_category?: string
+          pair?: string
+          parent_order_id?: string | null
+          quantity?: number
+          side?: string
+          status?: string
+          stop_loss_price_usd?: number | null
+          target_price_usd?: number | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -5221,6 +5314,83 @@ export type Database = {
             Returns: Json
           }
       product_inr_price: { Args: { _product_id: string }; Returns: number }
+      pt_claim_cash_reward: { Args: { _amount: number }; Returns: Json }
+      pt_crypto_cancel_order: {
+        Args: {
+          _order_id: string
+          _reason: string
+          _status?: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      pt_crypto_fill_order: {
+        Args: {
+          _breakdown: Json
+          _charges: number
+          _fill_account_price_inr: number
+          _fill_price_usd: number
+          _order_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      pt_crypto_place_order: {
+        Args: {
+          _account_price_inr: number
+          _bracket_group_id: string
+          _category: string
+          _display_currency: string
+          _expires_at: string
+          _limit_price_usd: number
+          _lock_amount: number
+          _order_id: string
+          _pair: string
+          _parent_order_id: string
+          _quantity: number
+          _side: string
+          _stop_usd: number
+          _target_usd: number
+          _user_id: string
+        }
+        Returns: Json
+      }
+      pt_ensure_balance: { Args: never; Returns: Json }
+      pt_market_buy: {
+        Args: {
+          _breakdown: Json
+          _charges: number
+          _currency: string
+          _market: string
+          _position_id: string
+          _price: number
+          _quantity: number
+          _release_order_amount?: number
+          _symbol: string
+          _trade_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      pt_market_sell: {
+        Args: {
+          _breakdown: Json
+          _charges: number
+          _market: string
+          _position_id: string
+          _price: number
+          _quantity: number
+          _symbol: string
+          _trade_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      pt_release_legacy_crypto_lock: {
+        Args: { _claimed: number; _user_id: string }
+        Returns: Json
+      }
+      pt_resync_locked_balance: { Args: never; Returns: Json }
       push_alert_claim: {
         Args: {
           p_category: string
