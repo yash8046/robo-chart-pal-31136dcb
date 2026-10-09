@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // Daily job: permanently delete accounts whose 30-day deletion window elapsed.
 // Requested via public.account_deletion_requests (status='pending').
 // Users who sign back in have their request cancelled, so they are skipped here.
@@ -19,6 +20,11 @@ const CLEANUP_TABLES = [
 ];
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const url = Deno.env.get("SUPABASE_URL")!;

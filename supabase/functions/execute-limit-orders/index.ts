@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { getYahooBase } from "../_shared/apiSettings.ts";
 import { isTradingDay } from "../_shared/tradingCalendar.ts";
@@ -251,6 +252,11 @@ function logTrace(payload: Record<string, unknown>) {
 }
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const url = new URL(req.url);

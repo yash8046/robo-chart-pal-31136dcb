@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // Hourly watchlist movers push notifier.
 // For each user with notifications_enabled + watchlist_alerts on, fetches their
 // watchlist symbols, checks today's % change via yahoo-finance, and sends a push
@@ -65,6 +66,11 @@ function pushPayload(userId: string, title: string, body: string, deepLink: stri
 const PAGE = 500;
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), {
     status, headers: { ...corsHeaders, "Content-Type": "application/json" },

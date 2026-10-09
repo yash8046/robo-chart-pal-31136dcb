@@ -1,3 +1,4 @@
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // Crypto top gainers/losers notifications using Binance public 24h ticker API.
 // Cron-driven: alternates gainers/losers per call. Crypto trades 24/7, so this
 // is intentionally scheduled in "dormant" hours when stock markets are closed.
@@ -89,6 +90,11 @@ function scheduledType(istHour: number, _istDay: number): "gainers" | "losers" |
 }
 
 Deno.serve(async (req) => {
+  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
+  if (req.method !== "OPTIONS") {
+    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (denied) return denied;
+  }
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
