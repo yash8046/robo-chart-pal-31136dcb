@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { paperTrade, PaperTradeError } from '@/lib/paperTradeApi';
 import { persist } from 'zustand/middleware';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -603,15 +604,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         set({ limitOrders: mappedOrders });
 
         if (Math.abs(actualLocked - currentLocked) > 0.01) {
-          console.warn(`[tradingStore] Locked balance mismatch: DB=${currentLocked}, actual pending=${actualLocked}. Correcting.`);
-          set({ lockedBalance: actualLocked });
-          // Also update DB
-          supabase
-            .from('portfolio_balance')
-            .update({ locked_balance: actualLocked } as any)
-            .eq('user_id', userId)
-            .eq('market', 'stock')
-            .then(() => {});
+          // Server recomputes the reserve from open orders (stocks + crypto).
+          (supabase as any).rpc('pt_resync_locked_balance', { _user_id: userId }).then(({ data }: any) => {
+            const locked = Number(data?.locked_balance);
+            if (Number.isFinite(locked)) set({ lockedBalance: locked });
+          });
         }
       }
     } catch (e) {
@@ -717,122 +714,26 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       return placed;
     }
 
-    const fresh = assertFreshStockQuote(liveQuote, resolvedYahoo, resolvedRegion);
-    price = isUS ? fresh.price * latestUsdToInr : fresh.price;
-    logTradePrice({ market: 'stock', symbol, side, price, timestamp: fresh.timestamp, source: fresh.source });
-    const total = price * quantity;
-    const market: ChargeMarket = isUS ? 'us_stock' : 'in_stock';
-    const charges = calculateCharges({ market, notional: total, mode: 'regular' });
-
-    if (side === 'buy' && total + charges.total > state.balance) return false;
-
-    const trade: Trade = {
-      id: crypto.randomUUID(),
-      symbol, side, price, quantity, total,
-      timestamp: Date.now(),
-      charges: charges.total,
-      netAmount: side === 'buy' ? total + charges.total : total - charges.total,
-      mode: 'regular',
-    };
-
-    if (side === 'buy') {
-      const position: Position = {
-        id: crypto.randomUUID(),
-        symbol, side: 'long', entryPrice: price, quantity, currentPrice: price,
-        timestamp: Date.now(),
-        totalBuyCharges: charges.total,
-      };
-      const newBalance = state.balance - (total + charges.total);
-      set({
-        balance: newBalance,
-        positions: [...state.positions, position],
-        trades: [trade, ...state.trades],
+    // The server fetches the live price, re-checks market hours and available
+    // cash (excluding cash reserved for pending orders) and records the trade.
+    const pos = side === 'sell' ? state.positions.find(p => p.symbol === symbol) : undefined;
+    if (side === 'sell' && (!pos || quantity > pos.quantity)) return false;
+    let res;
+    try {
+      res = await paperTrade({
+        action: 'stock_market', side, symbol, yahoo_symbol: fetchSymbol || null, quantity,
+        position_id: pos?.id ?? null, trade_id: crypto.randomUUID(),
       });
-
-      const results = await Promise.all([
-        supabase.from('paper_trades').insert({
-          id: trade.id, symbol, side, price, quantity, total,
-          charges: charges.total,
-          charges_breakdown: { brokerage: charges.brokerage, exchange: charges.exchange, gst: charges.gst, slippage: charges.slippage },
-          net_amount: trade.netAmount,
-          mode: 'regular',
-          market: 'stock', currency: 'INR', user_id: userId,
-        } as any),
-        supabase.from('paper_positions').insert({
-          id: position.id, symbol, side: 'long', entry_price: price, quantity, current_price: price,
-          total_buy_charges: charges.total,
-          market: 'stock', currency: 'INR', user_id: userId,
-        } as any),
-        supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
-      ]);
-      const failed = results.find(r => r.error);
-      if (failed?.error) throw failed.error;
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
-      await get().loadFromDB();
-      set({ lastTradeOutcome: { ok: true, queued: false } });
-      return true;
-    } else {
-      const pos = state.positions.find(p => p.symbol === symbol);
-      if (!pos) return false;
-      if (quantity > pos.quantity) return false;
-
-      const sellTotal = price * quantity;
-      const proRataBuyCharges = pos.totalBuyCharges
-        ? pos.totalBuyCharges * (quantity / pos.quantity)
-        : 0;
-      const pnl = calculateRealizedPnL({
-        quantity, avgBuyPrice: pos.entryPrice, sellPrice: price,
-        proRataBuyCharges, sellCharges: charges.total,
-      });
-      const netCredit = sellTotal - charges.total;
-      trade.pnl = pnl;
-      trade.total = sellTotal;
-      trade.netAmount = netCredit;
-      const remainingQty = pos.quantity - quantity;
-      const remainingBuyCharges = pos.totalBuyCharges ? pos.totalBuyCharges - proRataBuyCharges : 0;
-      const newBalance = state.balance + netCredit;
-      const tradeRowBase = {
-        id: trade.id, symbol, side, price, quantity, total: sellTotal, pnl,
-        charges: charges.total,
-        charges_breakdown: { brokerage: charges.brokerage, exchange: charges.exchange, gst: charges.gst, slippage: charges.slippage },
-        net_amount: netCredit,
-        mode: 'regular',
-        market: 'stock', currency: 'INR', user_id: userId,
-      } as any;
-
-      if (remainingQty <= 0) {
-        set({
-          balance: newBalance,
-          positions: state.positions.filter(p => p.id !== pos.id),
-          trades: [trade, ...state.trades],
-        });
-        const results = await Promise.all([
-          supabase.from('paper_trades').insert(tradeRowBase),
-          supabase.from('paper_positions').delete().eq('id', pos.id),
-          supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
-        ]);
-        const failed = results.find(r => r.error);
-        if (failed?.error) throw failed.error;
-        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
-      } else {
-        set({
-          balance: newBalance,
-          positions: state.positions.map(p => p.id === pos.id ? { ...p, quantity: remainingQty, totalBuyCharges: remainingBuyCharges } : p),
-          trades: [trade, ...state.trades],
-        });
-        const results = await Promise.all([
-          supabase.from('paper_trades').insert(tradeRowBase),
-          supabase.from('paper_positions').update({ quantity: remainingQty, total_buy_charges: remainingBuyCharges } as any).eq('id', pos.id),
-          supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
-        ]);
-        const failed = results.find(r => r.error);
-        if (failed?.error) throw failed.error;
-        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
-      }
-      await get().loadFromDB();
-      set({ lastTradeOutcome: { ok: true, queued: false } });
-      return true;
+    } catch (e) {
+      if (e instanceof PaperTradeError && (e.code === 'insufficient_balance' || e.code === 'insufficient_quantity')) return false;
+      throw e;
     }
+    logTradePrice({ market: 'stock', symbol, side, price: Number(res.price), timestamp: Date.now(), source: 'live-api' });
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: Number(res.balance) } }));
+    await get().loadFromDB();
+    set({ lastTradeOutcome: { ok: true, queued: false } });
+    return true;
+  },
   },
 
   placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
@@ -1143,16 +1044,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
         if (!bracketTriggered) return false;
 
-        const reason = order.orderCategory === 'stop_loss' ? 'stop_loss_triggered' : 'target_triggered';
         logTradePrice({ market: 'stock', symbol: order.symbol, side: order.side, price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
 
-        const { data: result, error } = await (supabase as any).rpc('execute_bracket_leg', {
-          _user_id: userId,
-          _order_id: order.id,
-          _current_price: currentPriceInr,
-          _reason: reason,
-        });
-        if (error) throw error;
+        const result = await paperTrade({ action: 'stock_fill_order', order_id: order.id });
+        if (result?.fill_price) currentPriceInr = Number(result.fill_price);
         const filled = result?.result === 'success';
         if (filled) {
           const label = order.orderCategory === 'stop_loss' ? 'Stop Loss' : 'Target Profit';
@@ -1204,16 +1099,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       }
 
       const reason = useFallback ? (timedOut ? 'timeout_market_fill' : 'market_fallback') : 'limit_triggered';
-      logTradePrice({ market: 'stock', symbol: order.symbol, side: order.side, price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
-
-      const rpcName = order.side === 'sell' ? 'execute_limit_sell_order' : 'execute_limit_buy_order';
-      const { data: result, error } = await (supabase as any).rpc(rpcName, {
-        _user_id: userId,
-        _order_id: order.id,
-        _current_price: currentPriceInr,
-        _reason: reason,
-      });
-      if (error) throw error;
+      // The server re-fetches the price and re-checks the trigger before filling.
+      const result = await paperTrade({ action: 'stock_fill_order', order_id: order.id });
+      if (result?.fill_price) currentPriceInr = Number(result.fill_price);
+      logTradePrice({ market: 'stock', symbol: order.symbol, side: order.side, price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source, reason } as any);
       const filled = result?.result === 'success';
       if (filled) {
         if (useFallback) {
@@ -1262,71 +1151,24 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       set({ lastTradeOutcome: { ok: placed, queued: placed, reason } });
       return placed;
     }
-    const fresh = assertFreshStockQuote(data, pos.yahooSymbol || data.symbol);
-    const exitPrice = pos.yahooSymbol && !isIndianYahooSymbol(pos.yahooSymbol) ? fresh.price * latestUsdToInr : fresh.price;
-    logTradePrice({ market: 'stock', symbol: pos.symbol, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });
-    const sellTotal = exitPrice * pos.quantity;
-    const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
-    const charges = calculateCharges({ market: isUS ? 'us_stock' : 'in_stock', notional: sellTotal, mode: 'regular' });
-    const pnl = calculateRealizedPnL({
-      quantity: pos.quantity, avgBuyPrice: pos.entryPrice, sellPrice: exitPrice,
-      proRataBuyCharges: pos.totalBuyCharges || 0, sellCharges: charges.total,
-    });
-    const netCredit = sellTotal - charges.total;
-    const trade: Trade = {
-      id: crypto.randomUUID(),
-      symbol: pos.symbol, side: 'sell',
-      price: exitPrice, quantity: pos.quantity,
-      total: sellTotal,
-      timestamp: Date.now(), pnl,
-      charges: charges.total, netAmount: netCredit, mode: 'regular',
-    };
-    const newBalance = state.balance + netCredit;
-    set({
-      balance: newBalance,
-      positions: state.positions.filter(p => p.id !== positionId),
-      trades: [trade, ...state.trades],
-    });
-
-    const results = await Promise.all([
-      supabase.from('paper_trades').insert({
-        id: trade.id, symbol: pos.symbol, side: 'sell', price: exitPrice, quantity: pos.quantity,
-        total: sellTotal, pnl,
-        charges: charges.total,
-        charges_breakdown: { brokerage: charges.brokerage, exchange: charges.exchange, gst: charges.gst, slippage: charges.slippage },
-        net_amount: netCredit, mode: 'regular',
-        market: 'stock', currency: 'INR', user_id: userId,
-      } as any),
-      supabase.from('paper_positions').delete().eq('id', positionId),
-      supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
-    ]);
-    const failed = results.find(r => r.error);
-    if (failed?.error) throw failed.error;
-    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+    const res = await paperTrade({ action: 'stock_close', position_id: positionId, trade_id: crypto.randomUUID() });
+    logTradePrice({ market: 'stock', symbol: pos.symbol, side: 'sell', price: Number(res.price), timestamp: Date.now(), source: 'live-api' });
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: Number(res.balance) } }));
     await get().loadFromDB();
     set({ lastTradeOutcome: { ok: true, queued: false } });
     return true;
   },
+  },
 
-  placeBracketOrder: async (symbol, yahooSymbol, stockName, entryPrice, quantity, stopLossPrice, targetPrice) => {
+  placeBracketOrder: async (symbol, yahooSymbol, stockName, _entryPrice, quantity, stopLossPrice, targetPrice) => {
     if (!requireAuth('Bracket Orders', 'Sign in to place bracket orders.')) return false;
     const userId = await getUserId();
     if (!userId) return false;
-
-    const { data, error } = await (supabase as any).rpc('place_bracket_order', {
-      _user_id: userId,
-      _symbol: symbol,
-      _yahoo_symbol: yahooSymbol || '',
-      _stock_name: stockName || symbol,
-      _entry_price: entryPrice,
-      _quantity: quantity,
-      _stop_loss_price: stopLossPrice,
-      _target_price: targetPrice,
-      _side: 'sell',
+    // Server prices the entry itself; only the user's SL/TP levels are sent.
+    await paperTrade({
+      action: 'stock_bracket', symbol, yahoo_symbol: yahooSymbol || null, stock_name: stockName || symbol,
+      quantity, stop_loss_price: stopLossPrice, target_price: targetPrice,
     });
-    if (error) throw error;
-    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
-
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
     return true;
