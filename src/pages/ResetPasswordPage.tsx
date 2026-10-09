@@ -72,6 +72,19 @@ export default function ResetPasswordPage() {
     }
   };
 
+  if (linkError) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 text-center space-y-4">
+          <p className="text-sm text-foreground">{linkError}</p>
+          <button onClick={() => navigate('/auth')} className="w-full h-11 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
+            Back to sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!isRecovery) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
