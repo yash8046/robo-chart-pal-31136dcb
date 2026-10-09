@@ -8,6 +8,7 @@ import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { calculateCharges, calculateRealizedPnL } from '@/lib/tradingCharges';
 import { requireAuth } from '@/lib/guestMode';
+import { paperTrade, isTradeSuccess } from '@/lib/paperTradeApi';
 
 export interface CryptoPosition {
   id: string;
@@ -83,6 +84,101 @@ function inferCryptoPositionCurrency(position: Pick<CryptoPosition, 'displayCurr
   return position?.displayCurrency === 'USD' ? 'USD' : getActiveCurrency();
 }
 
+
+
+function applyServerBalance(res: Record<string, any>) {
+  const balance = Number(res?.balance);
+  const locked = Number(res?.locked_balance);
+  if (!Number.isFinite(balance)) return;
+  const patch: Record<string, number> = { balance };
+  if (Number.isFinite(locked)) patch.lockedBalance = locked;
+  useTradingStore.setState(patch as any);
+  useCryptoStore.setState({ balance });
+  window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: patch }));
+}
+
+function mapServerCryptoOrder(o: any): CryptoLimitOrder {
+  const status = o.status === 'failed' ? 'cancelled' : o.status;
+  return {
+    id: o.id,
+    pair: o.pair,
+    side: o.side,
+    limitPriceUsd: Number(o.limit_price_usd),
+    limitPriceInr: Number(o.account_price_inr),
+    quantity: Number(o.quantity),
+    status,
+    createdAt: new Date(o.created_at).getTime(),
+    expiresAt: new Date(o.expires_at).getTime(),
+    filledAt: o.filled_at ? new Date(o.filled_at).getTime() : undefined,
+    filledPriceUsd: o.fill_price_usd == null ? undefined : Number(o.fill_price_usd),
+    cancelReason: o.cancel_reason ?? undefined,
+    lockedAmountInr: Number(o.locked_amount) || undefined,
+    accountPriceInr: Number(o.account_price_inr),
+    displayCurrency: o.display_currency === 'USD' ? 'USD' : 'INR',
+    orderCategory: o.order_category,
+    bracketGroupId: o.bracket_group_id ?? undefined,
+    parentOrderId: o.parent_order_id ?? undefined,
+    stopLossPriceUsd: o.stop_loss_price_usd == null ? undefined : Number(o.stop_loss_price_usd),
+    targetPriceUsd: o.target_price_usd == null ? undefined : Number(o.target_price_usd),
+  };
+}
+
+/**
+ * Older app versions kept crypto limit orders only on the device. Move any
+ * still-pending ones to the server once; the server releases at most the cash
+ * those orders really reserved before re-reserving it for the moved order.
+ */
+async function migrateLegacyDeviceOrders(get: () => CryptoState, set: (p: Partial<CryptoState>) => void) {
+  const userId = await getUserId();
+  if (!userId) return;
+  const flag = `crypto-orders-migrated:${userId}`;
+  try { if (localStorage.getItem(flag)) return; } catch { return; }
+  const legacy = get().limitOrders.filter((o) => o.status === 'pending');
+  for (const o of legacy) {
+    try {
+      await paperTrade({
+        action: 'crypto_place_order', order_id: o.id, pair: o.pair,
+        side: o.orderCategory === 'bracket' ? 'buy' : o.side,
+        category: o.orderCategory ?? 'limit', limit_price_usd: o.limitPriceUsd, quantity: o.quantity,
+        ttl_ms: Math.max(60_000, Math.min(o.expiresAt - Date.now(), 30 * 86400_000)),
+        display_currency: o.displayCurrency, stop_loss_price_usd: o.stopLossPriceUsd, target_price_usd: o.targetPriceUsd,
+        bracket_group_id: o.orderCategory === 'bracket' ? undefined : o.bracketGroupId,
+        legacy_locked_amount: o.side === 'buy' ? (o.lockedAmountInr || 0) : 0,
+      });
+    } catch (e) {
+      console.warn('[crypto] legacy order not migrated', o.id, e);
+    }
+  }
+  set({ limitOrders: [] });
+  try { localStorage.setItem(flag, '1'); } catch { /* ignore */ }
+}
+
+function notifyCryptoFill(order: CryptoLimitOrder, res: Record<string, any>) {
+  getUserId().then((userId) => {
+    if (!userId) return;
+    const cat = order.orderCategory;
+    const eventId = cat === 'stop_loss' ? 'stop_loss_hit' : cat === 'target' ? 'take_profit_hit' : 'limit_executed';
+    const label = cat === 'stop_loss' ? 'Stop loss hit' : cat === 'target' ? 'Take profit hit' : 'Limit order executed';
+    const pushCategory = cat === 'stop_loss' ? 'stop_loss_hit' : cat === 'target' ? 'take_profit_hit' : 'limit_filled';
+    const fillUsd = Number(res.fill_price_usd);
+    const fillInr = Number(res.price);
+    const usdView = (order.displayCurrency || getActiveCurrency()) === 'USD';
+    supabase.functions.invoke('send-push', {
+      body: {
+        user_ids: [userId],
+        title: `${label}: ${order.pair}`,
+        body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ ${usdView ? `$${fillUsd.toFixed(2)}` : `₹${fillInr.toFixed(2)}`}`,
+        category: pushCategory,
+        ignore_quiet_hours: true,
+        ignore_daily_cap: true,
+        data: {
+          type: 'crypto_order_filled', crypto_event: eventId, pair: order.pair, orderId: order.id,
+          dedupe_key: `crypto_fill:${order.id}`, url: `/crypto/${encodeURIComponent(order.pair)}`,
+        },
+      },
+    }).catch(() => {});
+  }).catch(() => {});
+}
 
 export interface CryptoPair {
   symbol: string;
@@ -281,6 +377,7 @@ interface CryptoState {
   placeSellBracketOnHolding: (pair: string, quantity: number, stopLossPriceUsd: number, targetPriceUsd: number, ttlMs?: number) => Promise<CryptoLimitOrder | null>;
   cancelLimitOrder: (id: string, reason?: string) => Promise<void>;
   checkLimitOrders: () => Promise<void>;
+  loadLimitOrders: () => Promise<void>;
 
 }
 
@@ -415,6 +512,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       }
       merged.sort((a, b) => b.timestamp - a.timestamp);
       set({ trades: merged });
+      await get().loadLimitOrders();
 
     } catch (e) {
       console.error('Failed to load crypto data from DB:', e);
@@ -432,177 +530,39 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     }));
   },
 
-  executeTrade: async (pair, side, price, quantity, options) => {
+  executeTrade: async (pair, side, _price, quantity, options) => {
     if (!requireAuth('Crypto Trading', 'Sign in to place crypto paper trades.')) return false;
     if (!isFeatureEnabled('crypto_enabled', true) || isFeatureEnabled('paper_trading_kill', false)) return false;
     const userId = await getUserId();
     if (!userId) return false;
-
     const state = get();
-    const sharedBalance = useTradingStore.getState().balance;
-    const displayCurrency = options?.executionDisplayCurrency ?? inferCryptoPositionCurrency(state.positions.find((p) => p.pair === pair));
-    const forcedPrice = Number(options?.executionPriceUsd);
-    const fresh = Number.isFinite(forcedPrice) && forcedPrice > 0
-      ? { price: forcedPrice, timestamp: Date.now(), source: 'live-api' as const }
-      : await fetchLiveTicker(pair)
-        .then(assertFreshCryptoTicker)
-        .catch((err) => {
-          if (Number.isFinite(price) && price > 0) {
-            console.warn('[TradeExecutionPrice] live crypto ticker unavailable, using current UI live price', { pair, err });
-            return { price, timestamp: Date.now(), source: 'live-websocket' as const };
-          }
-          throw err;
-        });
-    const accountPrice = Number(options?.executionAccountPriceInr);
-    const inrPrice = Number.isFinite(accountPrice) && accountPrice > 0
-      ? accountPrice
-      : cryptoAccountPriceInr(fresh.price, displayCurrency, state.usdToInr);
-    logTradePrice({ market: 'crypto', symbol: pair, side, price: inrPrice, timestamp: fresh.timestamp, source: fresh.source });
-    const total = inrPrice * quantity;
-    const charges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
-    if (side === 'buy' && total + charges.total > sharedBalance) return false;
-
-    const trade: CryptoTrade = {
-      id: crypto.randomUUID(),
-      pair, side, price: inrPrice, quantity, total,
-      timestamp: Date.now(),
-      charges: charges.total,
-      netAmount: side === 'buy' ? total + charges.total : total - charges.total,
-      mode: 'regular',
-    };
-
-    const chargeCols = {
-      charges: charges.total,
-      charges_breakdown: { brokerage: charges.brokerage, exchange: charges.exchange, gst: charges.gst, slippage: charges.slippage },
-      mode: 'regular',
-    } as any;
-
-    if (side === 'buy') {
-      const pos: CryptoPosition = {
-        id: crypto.randomUUID(),
-        pair, side: 'long', entryPrice: inrPrice, quantity, currentPrice: inrPrice,
-        timestamp: Date.now(),
-        totalBuyCharges: charges.total,
-        displayCurrency,
-      };
-      const newBalance = sharedBalance - (total + charges.total);
-      set({
-        balance: newBalance,
-        positions: [...state.positions, pos],
-        trades: [trade, ...state.trades],
-      });
-
-      const results = await Promise.all([
-        supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total, net_amount: trade.netAmount, market: 'crypto', currency: displayCurrency, user_id: userId, ...chargeCols } as any),
-        supabase.from('paper_positions').insert({ id: pos.id, symbol: pair, side: 'long', entry_price: inrPrice, quantity, current_price: inrPrice, total_buy_charges: charges.total, market: 'crypto', currency: displayCurrency, user_id: userId } as any),
-        supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
-      ]);
-      const failed = results.find(r => r.error);
-      if (failed?.error) throw failed.error;
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
-      await get().loadFromDB();
-      return true;
-    } else {
-      const pos = state.positions.find((p) => p.pair === pair);
-      if (!pos) return false;
-      if (quantity > pos.quantity) return false;
-
-      const sellTotal = inrPrice * quantity;
-      const proRataBuyCharges = pos.totalBuyCharges ? pos.totalBuyCharges * (quantity / pos.quantity) : 0;
-      const pnl = calculateRealizedPnL({
-        quantity, avgBuyPrice: pos.entryPrice, sellPrice: inrPrice,
-        proRataBuyCharges, sellCharges: charges.total,
-      });
-      const netCredit = sellTotal - charges.total;
-      trade.pnl = pnl;
-      trade.total = sellTotal;
-      trade.netAmount = netCredit;
-      const remainingQty = pos.quantity - quantity;
-      const remainingBuyCharges = pos.totalBuyCharges ? pos.totalBuyCharges - proRataBuyCharges : 0;
-      const newBalance = sharedBalance + netCredit;
-      const tradeRow = { id: trade.id, symbol: pair, side, price: inrPrice, quantity, total: sellTotal, pnl, net_amount: netCredit, market: 'crypto', currency: displayCurrency, user_id: userId, ...chargeCols } as any;
-
-      if (remainingQty <= 0) {
-        set({
-          balance: newBalance,
-          positions: state.positions.filter((p) => p.id !== pos.id),
-          trades: [trade, ...state.trades],
-        });
-        const results = await Promise.all([
-          supabase.from('paper_trades').insert(tradeRow),
-          supabase.from('paper_positions').delete().eq('id', pos.id),
-          supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
-        ]);
-        const failed = results.find(r => r.error);
-        if (failed?.error) throw failed.error;
-        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
-      } else {
-        set({
-          balance: newBalance,
-          positions: state.positions.map(p => p.id === pos.id ? { ...p, quantity: remainingQty, totalBuyCharges: remainingBuyCharges } : p),
-          trades: [trade, ...state.trades],
-        });
-        const results = await Promise.all([
-          supabase.from('paper_trades').insert(tradeRow),
-          supabase.from('paper_positions').update({ quantity: remainingQty, total_buy_charges: remainingBuyCharges } as any).eq('id', pos.id),
-          supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
-        ]);
-        const failed = results.find(r => r.error);
-        if (failed?.error) throw failed.error;
-        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
-      }
-      await get().loadFromDB();
-      return true;
-    }
+    const pos = side === 'sell' ? state.positions.find((p) => p.pair === pair) : undefined;
+    if (side === 'sell' && (!pos || quantity > pos.quantity)) return false;
+    const displayCurrency = options?.executionDisplayCurrency ?? inferCryptoPositionCurrency(pos);
+    // The server fetches the live price and checks available cash / holdings.
+    const res = await paperTrade({
+      action: 'crypto_market', side, pair, quantity,
+      display_currency: displayCurrency,
+      position_id: pos?.id ?? null,
+      trade_id: crypto.randomUUID(),
+    });
+    if (!isTradeSuccess(res)) return false;
+    logTradePrice({ market: 'crypto', symbol: pair, side, price: Number(res.price), timestamp: Date.now(), source: 'live-api' });
+    applyServerBalance(res);
+    await get().loadFromDB();
+    return true;
   },
 
   closePosition: async (id) => {
     if (!isFeatureEnabled('crypto_enabled', true) || isFeatureEnabled('paper_trading_kill', false)) return false;
     const userId = await getUserId();
     if (!userId) return false;
-
-    const state = get();
-    const pos = state.positions.find((p) => p.id === id);
+    const pos = get().positions.find((p) => p.id === id);
     if (!pos) return false;
-    const displayCurrency = inferCryptoPositionCurrency(pos);
-    const fresh = await fetchLiveTicker(pos.pair)
-      .then(assertFreshCryptoTicker)
-      .catch((err) => {
-        const fallbackUsdPrice = displayCurrency === 'USD'
-          ? pos.currentPrice / VIRTUAL_USD_INR_RATE
-          : state.usdToInr > 0 ? pos.currentPrice / state.usdToInr : 0;
-        if (Date.now() - pos.timestamp <= 60_000 && fallbackUsdPrice > 0) {
-          console.warn('[TradeExecutionPrice] live crypto ticker unavailable, using recent position price', { pair: pos.pair, err });
-          return { price: fallbackUsdPrice, timestamp: pos.timestamp, source: 'live-websocket' as const };
-        }
-        throw err;
-      });
-    const exitPrice = cryptoAccountPriceInr(fresh.price, displayCurrency, state.usdToInr);
-    logTradePrice({ market: 'crypto', symbol: pos.pair, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });
-    const pnl = (exitPrice - pos.entryPrice) * pos.quantity;
-    const trade: CryptoTrade = {
-      id: crypto.randomUUID(),
-      pair: pos.pair, side: 'sell',
-      price: exitPrice, quantity: pos.quantity,
-      total: exitPrice * pos.quantity,
-      timestamp: Date.now(), pnl,
-    };
-    const sharedBalance = useTradingStore.getState().balance;
-    const newBalance = sharedBalance + trade.total;
-    set({
-      balance: newBalance,
-      positions: state.positions.filter((p) => p.id !== id),
-      trades: [trade, ...state.trades],
-    });
-
-    const results = await Promise.all([
-      supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.pair, side: 'sell', price: exitPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'crypto', currency: displayCurrency, user_id: userId }),
-      supabase.from('paper_positions').delete().eq('id', id),
-      supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
-    ]);
-    const failed = results.find(r => r.error);
-    if (failed?.error) throw failed.error;
-    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+    const res = await paperTrade({ action: 'crypto_close', position_id: id, trade_id: crypto.randomUUID() });
+    if (!isTradeSuccess(res)) return false;
+    logTradePrice({ market: 'crypto', symbol: pos.pair, side: 'sell', price: Number(res.price), timestamp: Date.now(), source: 'live-api' });
+    applyServerBalance(res);
     await get().loadFromDB();
     return true;
   },
@@ -610,417 +570,134 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   placeLimitOrder: async (pair, limitPriceUsd, quantity, ttlMs = 7 * 24 * 60 * 60 * 1000, side = 'buy') => {
     if (!requireAuth('Limit Orders', 'Sign in to place crypto limit orders.')) return null;
     if (!(limitPriceUsd > 0) || !(quantity > 0)) return null;
-    const state = get();
-    const displayCurrency = getActiveCurrency();
-    const limitPriceInr = limitPriceUsd * state.usdToInr;
-    const accountPriceInr = displayCurrency === 'USD' ? limitPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
-    const orderValueInr = accountPriceInr * quantity;
-    const estimatedCharges = side === 'buy'
-      ? calculateCharges({ market: 'crypto', notional: orderValueInr, mode: 'regular' }).total
-      : 0;
-    const lockedAmountInr = side === 'buy' ? orderValueInr + estimatedCharges : 0;
-
-    // Cash-lock for BUY limit orders: deduct from shared trading balance AND
-    // bump the locked-cash counter so the Portfolio "Locked" tile reflects it.
-    // Mirrors the stock RPC `place_limit_buy_order` (balance ↓, locked ↑).
-    if (side === 'buy') {
-      const userId = await getUserId();
-      const sharedBalance = useTradingStore.getState().balance;
-      if (lockedAmountInr > sharedBalance) return null;
-      const newBalance = sharedBalance - lockedAmountInr;
-      const newLocked = useTradingStore.getState().lockedBalance + lockedAmountInr;
-      set({ balance: newBalance });
-      useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
-      if (userId) {
-        await supabase.from('portfolio_balance')
-          .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
-          .eq('market', 'stock').eq('user_id', userId);
-      }
+    const id = crypto.randomUUID();
+    try {
+      const res = await paperTrade({
+        action: 'crypto_place_order', order_id: id, pair, side, category: 'limit',
+        limit_price_usd: limitPriceUsd, quantity, ttl_ms: ttlMs, display_currency: getActiveCurrency(),
+      });
+      if (!isTradeSuccess(res)) return null;
+      applyServerBalance(res);
+    } catch (e) {
+      console.warn('[crypto] limit order rejected', e);
+      return null;
     }
-
-    const order: CryptoLimitOrder = {
-      id: crypto.randomUUID(),
-      pair,
-      side,
-      limitPriceUsd,
-      limitPriceInr,
-      quantity,
-      status: 'pending',
-      createdAt: Date.now(),
-      expiresAt: Date.now() + ttlMs,
-      lockedAmountInr: lockedAmountInr || undefined,
-      accountPriceInr,
-      displayCurrency,
-      orderCategory: 'limit',
-    };
-    set({ limitOrders: [order, ...get().limitOrders] });
-    // Kick off an immediate check so orders fire instantly if the limit
-    // is already satisfied at placement time.
+    await get().loadLimitOrders();
     setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
-    return order;
+    return get().limitOrders.find((o) => o.id === id) ?? null;
   },
 
   placeBracketOrder: async (pair, entryPriceUsd, quantity, stopLossPriceUsd, targetPriceUsd, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
     if (!requireAuth('Bracket Orders', 'Sign in to place crypto bracket orders.')) return null;
-    if (!(entryPriceUsd > 0) || !(quantity > 0)) return null;
-    if (!(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
-    // Bracket invariants (BUY entry only): SL < entry < TP.
+    if (!(entryPriceUsd > 0) || !(quantity > 0) || !(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
     if (!(stopLossPriceUsd < entryPriceUsd && entryPriceUsd < targetPriceUsd)) return null;
-
-    const state = get();
-    const displayCurrency = getActiveCurrency();
-    const limitPriceInr = entryPriceUsd * state.usdToInr;
-    const accountPriceInr = displayCurrency === 'USD' ? entryPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
-    const lockedAmountInr = accountPriceInr * quantity;
-
-    const userId = await getUserId();
-    const sharedBalance = useTradingStore.getState().balance;
-    if (lockedAmountInr > sharedBalance) return null;
-    const newBalance = sharedBalance - lockedAmountInr;
-    const newLocked = useTradingStore.getState().lockedBalance + lockedAmountInr;
-    set({ balance: newBalance });
-    useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
-    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
-    if (userId) {
-      await supabase.from('portfolio_balance')
-        .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
-        .eq('market', 'stock').eq('user_id', userId);
+    const id = crypto.randomUUID();
+    try {
+      const res = await paperTrade({
+        action: 'crypto_place_order', order_id: id, pair, side: 'buy', category: 'bracket',
+        limit_price_usd: entryPriceUsd, quantity, ttl_ms: ttlMs, display_currency: getActiveCurrency(),
+        stop_loss_price_usd: stopLossPriceUsd, target_price_usd: targetPriceUsd,
+      });
+      if (!isTradeSuccess(res)) return null;
+      applyServerBalance(res);
+    } catch (e) {
+      console.warn('[crypto] bracket order rejected', e);
+      return null;
     }
-
-    const bracketGroupId = crypto.randomUUID();
-    const order: CryptoLimitOrder = {
-      id: crypto.randomUUID(),
-      pair,
-      side: 'buy',
-      limitPriceUsd: entryPriceUsd,
-      limitPriceInr,
-      quantity,
-      status: 'pending',
-      createdAt: Date.now(),
-      expiresAt: Date.now() + ttlMs,
-      lockedAmountInr,
-      accountPriceInr,
-      displayCurrency,
-      orderCategory: 'bracket',
-      bracketGroupId,
-      stopLossPriceUsd,
-      targetPriceUsd,
-    };
-    set({ limitOrders: [order, ...get().limitOrders] });
+    await get().loadLimitOrders();
     setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
-    return order;
+    return get().limitOrders.find((o) => o.id === id) ?? null;
   },
 
-  // SL+TP exit on an existing held position. Mirrors the stock sell-bracket:
-  // spawns two pending sell children (stop_loss + target) sharing a bracket
-  // group id. checkLimitOrders already handles OCO between them.
+  // SL+TP exit on an existing held position: two pending sell legs sharing one group (OCO).
   placeSellBracketOnHolding: async (pair, quantity, stopLossPriceUsd, targetPriceUsd, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
     if (!requireAuth('Bracket Orders', 'Sign in to place crypto bracket orders.')) return null;
     if (!(quantity > 0) || !(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
-    const state = get();
-    const pos = state.positions.find((p) => p.pair === pair);
+    const pos = get().positions.find((p) => p.pair === pair);
     if (!pos || pos.quantity < quantity) return null;
-    const bracketGroupId = crypto.randomUUID();
-    const now = Date.now();
-    const expiresAt = now + ttlMs;
-    const slChild: CryptoLimitOrder = {
-      id: crypto.randomUUID(), pair, side: 'sell',
-      limitPriceUsd: stopLossPriceUsd, limitPriceInr: stopLossPriceUsd * state.usdToInr,
-      quantity, status: 'pending', createdAt: now, expiresAt,
-      orderCategory: 'stop_loss', bracketGroupId,
-    };
-    const tpChild: CryptoLimitOrder = {
-      id: crypto.randomUUID(), pair, side: 'sell',
-      limitPriceUsd: targetPriceUsd, limitPriceInr: targetPriceUsd * state.usdToInr,
-      quantity, status: 'pending', createdAt: now, expiresAt,
-      orderCategory: 'target', bracketGroupId,
-    };
-    set({ limitOrders: [slChild, tpChild, ...state.limitOrders] });
+    const groupId = crypto.randomUUID();
+    const tpId = crypto.randomUUID();
+    try {
+      const base = { action: 'crypto_place_order', pair, side: 'sell', quantity, ttl_ms: ttlMs, bracket_group_id: groupId };
+      const sl = await paperTrade({ ...base, category: 'stop_loss', limit_price_usd: stopLossPriceUsd });
+      if (!isTradeSuccess(sl)) return null;
+      await paperTrade({ ...base, order_id: tpId, category: 'target', limit_price_usd: targetPriceUsd });
+    } catch (e) {
+      console.warn('[crypto] sell bracket rejected', e);
+      await get().loadLimitOrders();
+      return null;
+    }
+    await get().loadLimitOrders();
     setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
-    return tpChild;
+    return get().limitOrders.find((o) => o.id === tpId) ?? null;
   },
 
   cancelLimitOrder: async (id, reason) => {
+    const userId = await getUserId();
+    if (!userId) return;
+    const { data, error } = await (supabase as any).rpc('pt_crypto_cancel_order', {
+      _user_id: userId, _order_id: id, _reason: reason ?? 'user_cancelled', _status: 'cancelled',
+    });
+    if (error) throw error;
+    if (Number(data?.released) > 0) await useTradingStore.getState().loadFromDB();
+    await get().loadLimitOrders();
+  },
 
-    const order = get().limitOrders.find((o) => o.id === id);
-    if (!order || order.status !== 'pending') {
-      set((s) => ({
-        limitOrders: s.limitOrders.map((o) =>
-          o.id === id && o.status === 'pending'
-            ? { ...o, status: 'cancelled', cancelReason: reason }
-            : o,
-        ),
-      }));
-      return;
-    }
-    // Refund locked cash for BUY orders (incl. bracket parents).
-    if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
-      const userId = await getUserId();
-      const sharedBalance = useTradingStore.getState().balance;
-      const newBalance = sharedBalance + (order.lockedAmountInr || 0);
-      const newLocked = Math.max(0, useTradingStore.getState().lockedBalance - (order.lockedAmountInr || 0));
-      set({ balance: newBalance });
-      useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
-      if (userId) {
-        await supabase.from('portfolio_balance')
-          .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
-          .eq('market', 'stock').eq('user_id', userId);
-      }
-    }
-    // Cancel ALL pending siblings in the same bracket group (OCO).
-    const groupId = order.bracketGroupId;
-    set((s) => ({
-      limitOrders: s.limitOrders.map((o) => {
-        if (o.id === id) return { ...o, status: 'cancelled', cancelReason: reason };
-        if (groupId && o.bracketGroupId === groupId && o.status === 'pending') {
-          return { ...o, status: 'cancelled', cancelReason: reason || 'bracket_sibling_cancelled' };
-        }
-        return o;
-      }),
-    }));
+  loadLimitOrders: async () => {
+    const userId = await getUserId();
+    if (!userId) return;
+    await migrateLegacyDeviceOrders(get, set);
+    const { data, error } = await (supabase as any)
+      .from('crypto_limit_orders')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error || !data) return;
+    set({ limitOrders: (data as any[]).map(mapServerCryptoOrder) });
   },
 
   checkLimitOrders: async () => {
-    // BUG-08 fix: serialize concurrent checkLimitOrders invocations.
-    // Multiple triggers (timer + post-place setTimeout + manual refresh) could
-    // overlap and race on the same `pending` order, causing double-fills.
-    // We use a module-level in-flight promise as a mutex.
+    // Serialize overlapping triggers (timer, post-place, manual refresh).
     if (cryptoCheckInFlight) return cryptoCheckInFlight;
     cryptoCheckInFlight = (async () => {
-    const state = get();
-    const pending = state.limitOrders.filter((o) => o.status === 'pending');
-    if (pending.length === 0) return;
-
-    const now = Date.now();
-    const expired = pending.filter((o) => o.expiresAt <= now);
-    if (expired.length > 0) {
-      // Refund cash + decrement locked counter for expired BUY orders.
-      for (const o of expired) {
-        if (o.side === 'buy' && (o.lockedAmountInr || 0) > 0) {
-          const userId = await getUserId();
-          const sharedBalance = useTradingStore.getState().balance;
-          const newBalance = sharedBalance + (o.lockedAmountInr || 0);
-          const newLocked = Math.max(0, useTradingStore.getState().lockedBalance - (o.lockedAmountInr || 0));
-          set({ balance: newBalance });
-          useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
-          window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
-          if (userId) {
-            await supabase.from('portfolio_balance')
-              .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
-              .eq('market', 'stock').eq('user_id', userId);
+      const pending = get().limitOrders.filter((o) => o.status === 'pending');
+      if (pending.length === 0) return;
+      const now = Date.now();
+      // Expired orders: the server releases reserved cash when asked to fill an expired order.
+      const due: CryptoLimitOrder[] = pending.filter((o) => o.expiresAt <= now);
+      const active = pending.filter((o) => o.expiresAt > now);
+      if (active.length > 0) {
+        let tickers: Map<string, any> | null = null;
+        try { tickers = await fetchAllTickers(Array.from(new Set(active.map((o) => o.pair)))); } catch { tickers = null; }
+        if (tickers) {
+          for (const order of active) {
+            const last = Number(tickers.get(order.pair.toUpperCase())?.lastPrice);
+            if (!Number.isFinite(last) || last <= 0) continue;
+            // Cheap local pre-check so we only ask the server when a trigger looks likely.
+            const hit = order.orderCategory === 'stop_loss' ? last <= order.limitPriceUsd
+              : order.side === 'sell' ? last >= order.limitPriceUsd : last <= order.limitPriceUsd;
+            if (hit) due.push(order);
           }
         }
       }
-      const expiredIds = expired.map((o) => o.id);
-      set((s) => ({
-        limitOrders: s.limitOrders.map((o) =>
-          expiredIds.includes(o.id) ? { ...o, status: 'expired' } : o,
-        ),
-      }));
-    }
-    const active = pending.filter((o) => o.expiresAt > now);
-    if (active.length === 0) return;
-
-    const pairs = Array.from(new Set(active.map((o) => o.pair)));
-    let tickers: Map<string, any>;
-    try {
-      tickers = await fetchAllTickers(pairs);
-    } catch {
-      return;
-    }
-
-    for (const order of active) {
-      // Skip if this order was cancelled by a sibling earlier in the loop.
-      const live = get().limitOrders.find((o) => o.id === order.id);
-      if (!live || live.status !== 'pending') continue;
-
-      const ticker = tickers.get(order.pair.toUpperCase());
-      const lastPriceUsd = ticker ? Number(ticker.lastPrice) : NaN;
-      if (!Number.isFinite(lastPriceUsd) || lastPriceUsd <= 0) continue;
-
-      // Trigger rules:
-      //   BUY limit / bracket parent: market <= entry → fill
-      //   SELL limit (incl. TP child):  market >= limit → fill
-      //   SL child (sell stop):         market <= limit → fill
-      let triggered: boolean;
-      if (order.orderCategory === 'stop_loss') {
-        triggered = lastPriceUsd <= order.limitPriceUsd;
-      } else if (order.side === 'sell') {
-        triggered = lastPriceUsd >= order.limitPriceUsd;
-      } else {
-        triggered = lastPriceUsd <= order.limitPriceUsd;
-      }
-      if (!triggered) continue;
-
-      try {
-        // Refund locked cash BEFORE executeTrade so the buy can debit cleanly.
-        if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
-          const userId = await getUserId();
-          const sharedBalance = useTradingStore.getState().balance;
-          const refundedBalance = sharedBalance + (order.lockedAmountInr || 0);
-          const newLocked = Math.max(0, useTradingStore.getState().lockedBalance - (order.lockedAmountInr || 0));
-          set({ balance: refundedBalance });
-          useTradingStore.setState({ balance: refundedBalance, lockedBalance: newLocked });
-          if (userId) {
-            await supabase.from('portfolio_balance')
-              .update({ balance: refundedBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
-              .eq('market', 'stock').eq('user_id', userId);
+      let changed = false;
+      for (const order of due) {
+        try {
+          const res = await paperTrade({ action: 'crypto_fill_order', order_id: order.id });
+          if (res?.result === 'success' && res?.order_id) {
+            changed = true;
+            notifyCryptoFill(order, res);
+          } else if (res?.released !== undefined || res?.result === 'already_final_or_not_found') {
+            changed = true;
           }
+        } catch {
+          // Skip; retried on the next tick.
         }
-        // Fill at the actual market price when it is BETTER than (or equal to)
-        // the limit — never worse. Sell limit @10 while market trades at 11 →
-        // fills at 11. Buy limit @10 while market trades at 9 → fills at 9.
-        // Stop-loss (sell stop) fills at market too, capped at the trigger.
-        const fillPriceUsd = order.orderCategory === 'stop_loss'
-          ? Math.min(order.limitPriceUsd, lastPriceUsd)
-          : order.side === 'sell'
-            ? Math.max(order.limitPriceUsd, lastPriceUsd)
-            : Math.min(order.limitPriceUsd, lastPriceUsd);
-        // Scale the snapshotted account-currency price by the same improvement
-        // ratio so INR/USD account math stays consistent with the fill.
-        const improvement = order.limitPriceUsd > 0 ? fillPriceUsd / order.limitPriceUsd : 1;
-        const snapshotAccountInr = order.accountPriceInr
-          || (order.side === 'buy' && order.lockedAmountInr && order.quantity > 0 ? order.lockedAmountInr / order.quantity : 0);
-        const fillAccountPriceInr = snapshotAccountInr
-          ? snapshotAccountInr * improvement
-          : (order.side === 'buy'
-            ? cryptoAccountPriceInr(fillPriceUsd, order.displayCurrency === 'USD' ? 'USD' : 'INR', get().usdToInr)
-            : cryptoAccountPriceInr(fillPriceUsd, inferCryptoPositionCurrency(get().positions.find((p) => p.pair === order.pair)), get().usdToInr));
-
-        const ok = await get().executeTrade(order.pair, order.side, fillPriceUsd, order.quantity, {
-          executionPriceUsd: fillPriceUsd,
-          executionAccountPriceInr: fillAccountPriceInr,
-          executionDisplayCurrency: order.side === 'buy' ? order.displayCurrency : undefined,
-        });
-        if (ok) {
-          set((s) => ({
-            limitOrders: s.limitOrders.map((o) =>
-              o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now(), filledPriceUsd: fillPriceUsd } : o,
-            ),
-          }));
-
-          // Fire an event-driven push notification (limit / SL / TP fill).
-          // Gated server-side by user preferences in send-push.
-          try {
-            const userId = await getUserId();
-            if (userId) {
-              const cat = order.orderCategory;
-              const eventId = cat === 'stop_loss' ? 'stop_loss_hit'
-                : cat === 'target' ? 'take_profit_hit'
-                : 'limit_executed';
-              const label = cat === 'stop_loss' ? 'Stop loss hit'
-                : cat === 'target' ? 'Take profit hit'
-                : 'Limit order executed';
-              const fillInr = fillAccountPriceInr;
-              // Map to the user-facing preference column so each Settings
-              // toggle ("Limit order filled" / "Stop loss" / "Take profit")
-              // independently gates delivery.
-              const pushCategory =
-                cat === 'stop_loss' ? 'stop_loss_hit'
-                  : cat === 'target' ? 'take_profit_hit'
-                  : 'limit_filled';
-              supabase.functions.invoke('send-push', {
-                body: {
-                  user_ids: [userId],
-                  title: `${label}: ${order.pair}`,
-                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ ${(order.displayCurrency || getActiveCurrency()) === 'USD' ? `$${fillPriceUsd.toFixed(2)}` : `₹${fillInr.toFixed(2)}`}`,
-                  category: pushCategory,
-                  ignore_quiet_hours: true,
-                  ignore_daily_cap: true,
-                  data: {
-                    type: 'crypto_order_filled',
-                    crypto_event: eventId,
-                    pair: order.pair,
-                    orderId: order.id,
-                    dedupe_key: `crypto_fill:${order.id}`,
-                    url: `/crypto/${encodeURIComponent(order.pair)}`,
-                  },
-                },
-              }).catch(() => {});
-            }
-          } catch { /* best-effort */ }
-
-
-
-          // Bracket parent just filled → spawn SL + TP children.
-          // H3 FIX: snapshot the parent's FX ratio + displayCurrency into each child
-          // so their eventual fill math + notification currency don't drift with live FX.
-          if (order.orderCategory === 'bracket' && order.bracketGroupId && order.stopLossPriceUsd && order.targetPriceUsd) {
-            const ttl = order.expiresAt - order.createdAt;
-            const expiresAt = Date.now() + ttl;
-            // Derive parent's locked FX ratio: accountPriceInr / limitPriceUsd. Falls back
-            // to live rate only if the parent somehow lacks the snapshot.
-            const parentFxRate = (order.accountPriceInr && order.limitPriceUsd > 0)
-              ? order.accountPriceInr / order.limitPriceUsd
-              : get().usdToInr;
-            const slAccountInr = order.stopLossPriceUsd * parentFxRate;
-            const tpAccountInr = order.targetPriceUsd * parentFxRate;
-            const slChild: CryptoLimitOrder = {
-              id: crypto.randomUUID(),
-              pair: order.pair,
-              side: 'sell',
-              limitPriceUsd: order.stopLossPriceUsd,
-              limitPriceInr: slAccountInr,
-              quantity: order.quantity,
-              status: 'pending',
-              createdAt: Date.now(),
-              expiresAt,
-              orderCategory: 'stop_loss',
-              bracketGroupId: order.bracketGroupId,
-              parentOrderId: order.id,
-              accountPriceInr: slAccountInr,
-              displayCurrency: order.displayCurrency,
-            };
-            const tpChild: CryptoLimitOrder = {
-              id: crypto.randomUUID(),
-              pair: order.pair,
-              side: 'sell',
-              limitPriceUsd: order.targetPriceUsd,
-              limitPriceInr: tpAccountInr,
-              quantity: order.quantity,
-              status: 'pending',
-              createdAt: Date.now(),
-              expiresAt,
-              orderCategory: 'target',
-              bracketGroupId: order.bracketGroupId,
-              parentOrderId: order.id,
-              accountPriceInr: tpAccountInr,
-              displayCurrency: order.displayCurrency,
-            };
-            set((s) => ({ limitOrders: [slChild, tpChild, ...s.limitOrders] }));
-          }
-
-          // OCO: a bracket child just filled → cancel its sibling.
-          if ((order.orderCategory === 'stop_loss' || order.orderCategory === 'target') && order.bracketGroupId) {
-            const groupId = order.bracketGroupId;
-            set((s) => ({
-              limitOrders: s.limitOrders.map((o) =>
-                o.bracketGroupId === groupId && o.id !== order.id && o.status === 'pending'
-                  ? { ...o, status: 'cancelled', cancelReason: 'bracket_sibling_filled' }
-                  : o,
-              ),
-            }));
-          }
-        } else if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
-          // Trade failed — re-lock.
-          const userId = await getUserId();
-          const sharedBalance = useTradingStore.getState().balance;
-          const reLocked = sharedBalance - (order.lockedAmountInr || 0);
-          const newLocked = useTradingStore.getState().lockedBalance + (order.lockedAmountInr || 0);
-          set({ balance: reLocked });
-          useTradingStore.setState({ balance: reLocked, lockedBalance: newLocked });
-          if (userId) {
-            await supabase.from('portfolio_balance')
-              .update({ balance: reLocked, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
-              .eq('market', 'stock').eq('user_id', userId);
-          }
-        }
-      } catch (e) {
-        // Skip; will retry on next tick.
       }
-    }
+      if (changed) {
+        await Promise.all([get().loadLimitOrders(), get().loadFromDB(), useTradingStore.getState().loadFromDB()]);
+      }
     })().finally(() => { cryptoCheckInFlight = null; });
     return cryptoCheckInFlight;
   },

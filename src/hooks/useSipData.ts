@@ -1,3 +1,4 @@
+import { paperTrade } from '@/lib/paperTradeApi';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { syncCounterMax } from '@/lib/trackCounter';
 import { useEffect } from 'react';
@@ -299,13 +300,9 @@ export function useSellSipUnits() {
   return useMutation({
     mutationFn: async ({ holdingId, quantity, price }: { holdingId: string; quantity: number; price: number }) => {
       if (!user) throw new Error('Not authenticated');
-      const { data, error } = await supabase.rpc('sell_sip_units' as never, {
-        _user_id: user.id,
-        _holding_id: holdingId,
-        _quantity: quantity,
-        _price: price,
-      } as never);
-      if (error) throw error;
+      // Server prices the sale itself; the client price is display-only.
+      void price;
+      const data = await paperTrade({ action: 'sip_sell', holding_id: holdingId, quantity });
       const result = data as { result?: string; reason?: string; proceeds?: number } | null;
       if (result?.result !== 'success') throw new Error(result?.reason || 'Could not sell SIP units');
       return result;

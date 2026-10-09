@@ -70,3 +70,6 @@ project_id = "wfqgedgfwyfnqporblww"
 
   [functions.purge-account-deletions]
     verify_jwt = false
+
+[functions.paper-trade]
+  verify_jwt = false

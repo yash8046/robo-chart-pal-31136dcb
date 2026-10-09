@@ -7,3 +7,9 @@
 - [ ] Block direct client writes to balance/positions/trades; non-negative available-cash invariant
 - [ ] Negative-cash accounts: full trace + dry-run correction report (no data change until approved)
 - [ ] Credit history: record daily/monthly resets so reconciliation works
+
+## Trade engine status
+- [x] Server trade path built and tested (rejections, tiny real buy/sell, double-click, parallel sells, order reserve/cancel)
+- [x] Web app switched to server path (stocks, crypto, crypto orders, SIP sell, cash reward, starting balance)
+- [ ] Block direct balance/holding edits — waits on: new Android/iOS build reaching users (old installed apps still write directly)
+- [ ] Repair two negative-cash accounts — waits on: user's choice
