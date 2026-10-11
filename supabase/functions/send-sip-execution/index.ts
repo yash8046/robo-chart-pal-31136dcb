@@ -1,4 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { sendTemplateViaResend } from "../_shared/resendEmail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -52,22 +53,21 @@ Deno.serve(async (req) => {
 
     const userName = profile.full_name || profile.email.split("@")[0];
 
-    const { data, error } = await supabase.functions.invoke("send-transactional-email", {
-      body: {
-        templateName: "sip-execution",
-        recipientEmail: profile.email,
-        idempotencyKey: `sip-exec-${userId}-${symbol}-${new Date().toISOString().slice(0, 10)}`,
-        templateData: { userName, symbol, amount, price, quantity, nextDate },
-      },
+    // Delivered through the project's Resend account.
+    const sent = await sendTemplateViaResend(supabase, {
+      templateName: "sip-execution",
+      to: profile.email,
+      idempotencyKey: `sip-exec-${userId}-${symbol}-${new Date().toISOString().slice(0, 10)}`,
+      data: { userName, symbol, amount, price, quantity, nextDate },
     });
-
-    if (error) {
-      console.warn("[send-sip-execution] enqueue failed (soft):", error.message);
+    if (!sent.ok) {
+      console.warn("[send-sip-execution] send failed (soft):", sent.skipped || sent.error);
       return new Response(
-        JSON.stringify({ success: false, skipped: true, reason: error.message }),
+        JSON.stringify({ success: false, skipped: true, reason: sent.skipped || sent.error }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
+    const data = { provider: "resend" };
 
     return new Response(JSON.stringify({ success: true, ...data }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
