@@ -14,6 +14,18 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     const handleCallback = async () => {
+      // Android Apple PKCE handoff: forward ONLY the one-time code to the app.
+      // The verifier lives in the app, so this page cannot (and must not)
+      // exchange it, and no tokens ever appear in the deep link.
+      const early = readOAuthParams();
+      if (isNativeBridge && early.code && !early.accessToken && !early.error) {
+        const isAndroid = /android/i.test(navigator.userAgent);
+        const deepLink = buildNativeAppLink({ code: early.code }, isAndroid);
+        setStatus('redirecting');
+        setAppLink(deepLink);
+        window.location.replace(deepLink);
+        return;
+      }
       try {
         const session = await completeOAuthCallback();
         const accessToken = session.access_token;
