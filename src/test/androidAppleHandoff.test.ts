@@ -36,3 +36,13 @@ describe('Android Apple sign-in hand-back', () => {
     expect(buildNativeAppLink({ error: 'x' }, false)).toBe('com.algo.insight://auth/callback?error=x');
   });
 });
+
+describe('Android Apple PKCE handoff', () => {
+  it('forwards only a one-time code, never tokens', () => {
+    const link = buildNativeAppLink({ code: 'abc-123' }, true);
+    const q = new URLSearchParams(link.split('?')[1].split('#')[0]);
+    expect(q.get('code')).toBe('abc-123');
+    expect(q.get('access_token')).toBeNull();
+    expect(q.get('refresh_token')).toBeNull();
+  });
+});
