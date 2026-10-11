@@ -13,7 +13,8 @@ export async function sendTemplateViaResend(
     body: {
       templateName: opts.templateName,
       recipientEmail: opts.to,
-      idempotencyKey: opts.idempotencyKey,
+      // Keys allow A-Z a-z 0-9 : . _ - only (symbols like M&M or ^NSEI are mapped).
+      idempotencyKey: opts.idempotencyKey.replace(/[^A-Za-z0-9:._-]/g, '_').slice(0, 200),
       templateData: opts.data,
     },
   })

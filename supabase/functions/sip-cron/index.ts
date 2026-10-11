@@ -329,7 +329,7 @@ async function processSip(
         .eq("id", planId);
       try {
         await supabase.functions.invoke("send-sip-failure", {
-          body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable or market closed" },
+          body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable or market closed", planId, cycleDate: currentTargetYmd, reasonCode: "market_data_unavailable" },
         });
         await supabase.functions.invoke("send-push", {
           body: {
@@ -391,7 +391,7 @@ async function processSip(
       if (allocation?.reason === "Insufficient balance") {
         try {
           await supabase.functions.invoke("send-sip-failure", {
-            body: { userId, symbol, amount: monthlyBudget, reason: "Insufficient balance" },
+            body: { userId, symbol, amount: monthlyBudget, reason: "Insufficient balance", planId, cycleDate: currentTargetYmd, reasonCode: "insufficient_balance" },
           });
           await supabase.functions.invoke("send-push", {
             body: {
