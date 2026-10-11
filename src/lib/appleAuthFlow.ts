@@ -60,11 +60,12 @@ export function getNativeBridgeCallbackUrl(origin = NATIVE_BRIDGE_ORIGIN): strin
  * bound to the app package after async work; iOS uses the custom scheme.
  */
 export function buildNativeAppLink(
-  result: { accessToken?: string; refreshToken?: string; error?: string },
+  result: { accessToken?: string; refreshToken?: string; code?: string; error?: string },
   isAndroid: boolean,
 ): string {
   const q = new URLSearchParams()
   if (result.error) q.set('error', result.error.slice(0, 200))
+  else if (result.code) q.set('code', result.code)
   else {
     q.set('access_token', result.accessToken ?? '')
     q.set('refresh_token', result.refreshToken ?? '')

@@ -269,8 +269,13 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
     // PKCE flow (iOS Google browser sign-in) returns ?code=...
     if (!accessToken && code) {
       try {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) throw error;
+        const { hasPendingAndroidApplePkce, completeAndroidApplePkce } = await import('@/lib/androidApplePkce');
+        if (Capacitor.getPlatform() === 'android' && hasPendingAndroidApplePkce()) {
+          await completeAndroidApplePkce(code);
+        } else {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+        }
         const { data } = await supabase.auth.getUser();
         if (!data.user) throw new Error('Apple authentication failed. Please try again.');
         await ensureAuthenticatedAccount(data.user);

@@ -160,15 +160,10 @@ export default function AuthPage() {
         // allow-listed and immediately forwards the tokens to
         // com.algo.insight://auth/callback, which the manifest intent-filter
         // hands to this app — the identical route Google sign-in already uses.
-        const { data, error } = await supabase.auth.signInWithOAuth({
-          provider: 'apple',
-          options: {
-            redirectTo: getNativeBridgeCallbackUrl(),
-            skipBrowserRedirect: true,
-          },
-        });
-        if (error) throw error;
-        if (!data.url) throw new Error('Apple sign-in could not be started.');
+        // PKCE: only a one-time code returns via the deep link; the verifier
+        // never leaves this device (see androidApplePkce.ts).
+        const { startAndroidApplePkce } = await import('@/lib/androidApplePkce');
+        const data = { url: await startAndroidApplePkce() };
         waitingForAndroidCallback = true;
         // If the user closes the sign-in tab without finishing, release the
         // button instead of leaving it stuck on "Signing in...".
