@@ -170,6 +170,15 @@ export default function AuthPage() {
         if (error) throw error;
         if (!data.url) throw new Error('Apple sign-in could not be started.');
         waitingForAndroidCallback = true;
+        // If the user closes the sign-in tab without finishing, release the
+        // button instead of leaving it stuck on "Signing in...".
+        const finished = await Browser.addListener('browserFinished', () => {
+          void finished.remove();
+          window.setTimeout(async () => {
+            const { data: current } = await supabase.auth.getSession();
+            if (!current.session) setAppleLoading(false);
+          }, 1500);
+        });
         await Browser.open({ url: data.url, presentationStyle: 'popover' });
       } else {
         // Every browser, including Safari on iPhone/iPad, uses standard hosted

@@ -206,8 +206,10 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
   if (!isNative() || deepLinkListenerStarted) return;
   deepLinkListenerStarted = true;
 
+  const handledAuthUrls = new Set<string>();
   const handleUrl = async (url: string) => {
-    console.log('[CapacitorAuth] appUrlOpen:', url);
+    // Never log callback URLs: they carry access/refresh tokens.
+    console.log('[CapacitorAuth] appUrlOpen:', url.split('?')[0]);
 
     // ── Asset deep links: com.algo.insight://stock/SYMBOL or crypto/PAIR ──
     const assetMatch = url.match(
@@ -227,6 +229,10 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
     }
 
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
+    // Cold start delivers the same URL through getLaunchUrl() AND appUrlOpen;
+    // process each callback exactly once.
+    if (handledAuthUrls.has(url)) return;
+    handledAuthUrls.add(url);
 
     const safeDispatch = (name: string, message?: string) => {
       window.dispatchEvent(new CustomEvent(name, { detail: message ? { message } : undefined }));
