@@ -292,63 +292,53 @@ Deno.serve(async (req) => {
       ? template.subject(templateData)
       : template.subject
 
-  // 5. Enqueue the pre-rendered email for async processing by the dispatcher.
-  // The dispatcher (process-email-queue) handles sending, retries, and rate-limit backoff.
+  // 5. Deliver directly through the project's Resend account (connector gateway).
+  const unsubscribeUrl = `https://www.algoinsight.in/#/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`
+  const footerHtml = `<div style="font-family:Arial,sans-serif;font-size:11px;color:#9ca3af;text-align:center;padding:16px 0">You received this email because of activity on your Algo Insight account. <a href="${unsubscribeUrl}" style="color:#6b7280">Unsubscribe</a></div>`
+  const finalHtml = html.includes('</body>') ? html.replace('</body>', `${footerHtml}</body>`) : html + footerHtml
+  const finalText = `${plainText}\n\nUnsubscribe: ${unsubscribeUrl}`
 
-  // Log pending BEFORE enqueue so we have a record even if enqueue crashes
-  await supabase.from('email_send_log').insert({
-    message_id: messageId,
-    template_name: templateName,
-    recipient_email: effectiveRecipient,
-    status: 'pending',
-  })
-
-  const { error: enqueueError } = await supabase.rpc('enqueue_email', {
-    queue_name: 'transactional_emails',
-    payload: {
-      message_id: messageId,
-      to: effectiveRecipient,
-      from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
-      sender_domain: SENDER_DOMAIN,
-      subject: resolvedSubject,
-      html,
-      text: plainText,
-      purpose: 'transactional',
-      label: templateName,
-      idempotency_key: idempotencyKey,
-      unsubscribe_token: unsubscribeToken,
-      queued_at: new Date().toISOString(),
-    },
-  })
-
-  if (enqueueError) {
-    console.error('Failed to enqueue email', {
-      error: enqueueError,
-      templateName,
-      effectiveRecipient,
+  const lovableKey = Deno.env.get('LOVABLE_API_KEY')
+  const resendKey = Deno.env.get('RESEND_API_KEY')
+  const logRow = (status: string, error_message?: string) =>
+    supabase.from('email_send_log').insert({
+      message_id: messageId, template_name: templateName, recipient_email: effectiveRecipient, status, error_message,
     })
-
-    await supabase.from('email_send_log').insert({
-      message_id: messageId,
-      template_name: templateName,
-      recipient_email: effectiveRecipient,
-      status: 'failed',
-      error_message: 'Failed to enqueue email',
-    })
-
-    return new Response(JSON.stringify({ error: 'Failed to enqueue email' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  if (!lovableKey || !resendKey) {
+    await logRow('failed', 'email provider not configured')
+    return new Response(JSON.stringify({ error: 'Email provider not configured' }), {
+      status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }
 
-  console.log('Transactional email enqueued', { templateName, effectiveRecipient })
-
-  return new Response(
-    JSON.stringify({ success: true, queued: true }),
-    {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    }
-  )
+  const resendRes = await fetch('https://connector-gateway.lovable.dev/resend/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${lovableKey}`,
+      'X-Connection-Api-Key': resendKey,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': String(idempotencyKey).slice(0, 256),
+    },
+    body: JSON.stringify({
+      from: Deno.env.get('RESEND_FROM_ADDRESS') || `${SITE_NAME} <noreply@algoinsight.in>`,
+      to: [effectiveRecipient],
+      subject: resolvedSubject,
+      html: finalHtml,
+      text: finalText,
+      headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>` },
+    }),
+  })
+  const resendBody = await resendRes.text()
+  if (!resendRes.ok) {
+    console.error(`Resend send failed [${resendRes.status}]: ${resendBody}`, { templateName })
+    await logRow('failed', `Resend ${resendRes.status}: ${resendBody}`.slice(0, 500))
+    return new Response(
+      JSON.stringify({ error: 'Failed to send email', status: resendRes.status, details: resendBody }),
+      { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+    )
+  }
+  await logRow('sent')
+  return new Response(JSON.stringify({ success: true, provider: 'resend' }), {
+    status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
 })
