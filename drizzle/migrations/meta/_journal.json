@@ -57,6 +57,13 @@
       "when": 1791563191792,
       "tag": "0007_sip_sell_service_and_order_symbol_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791743079049,
+      "tag": "0008_email_dispatch_idempotency",
+      "breakpoints": true
     }
   ]
 }

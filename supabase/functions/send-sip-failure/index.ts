@@ -11,6 +11,9 @@ interface Payload {
   symbol: string;
   amount: number;
   reason: string;
+  planId?: string;
+  cycleDate?: string;
+  reasonCode?: string;
 }
 
 function parseJwtClaims(token: string): Record<string, unknown> | null {
@@ -34,7 +37,21 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { userId, symbol, amount, reason } = (await req.json()) as Payload;
+    const { userId, symbol, amount, reason, planId, cycleDate, reasonCode } = (await req.json()) as Payload;
+    const UUID = /^[0-9a-f-]{36}$/i;
+    if (!UUID.test(String(userId)) || typeof symbol !== "string" || !symbol || symbol.length > 40
+      || !Number.isFinite(Number(amount)) || typeof reason !== "string" || reason.length > 300
+      || (planId !== undefined && !UUID.test(String(planId)))
+      || (cycleDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(cycleDate)))) {
+      return new Response(JSON.stringify({ error: "Invalid payload" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    // One logical failure email per SIP plan, cycle and failure kind. Retries
+    // of the same cycle reuse this key, so they never send a second email.
+    const idempotencyKey = planId && cycleDate
+      ? `sip-failure:${planId}:${cycleDate}:${reasonCode || "failed"}`
+      : `sip-fail-${userId}-${symbol}-${new Date().toISOString().slice(0, 10)}`;
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -55,7 +72,7 @@ Deno.serve(async (req) => {
     const sent = await sendTemplateViaResend(supabase, {
       templateName: "sip-failure",
       to: profile.email,
-      idempotencyKey: `sip-fail-${userId}-${symbol}-${new Date().toISOString().slice(0, 10)}`,
+      idempotencyKey,
       data: { userName, symbol, amount, reason },
     });
     if (!sent.ok) {
