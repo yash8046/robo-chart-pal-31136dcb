@@ -54,6 +54,41 @@ export function getNativeBridgeCallbackUrl(origin = NATIVE_BRIDGE_ORIGIN): strin
   return `${getWebAppleCallbackUrl(origin)}?native=1`;
 }
 
+/**
+ * Deep link the hosted callback page uses to hand an OAuth result back to the
+ * installed app. Android Chrome / Custom Tabs only honour an `intent://` URL
+ * bound to the app package after async work; iOS uses the custom scheme.
+ */
+export function buildNativeAppLink(
+  result: { accessToken?: string; refreshToken?: string; error?: string },
+  isAndroid: boolean,
+): string {
+  const q = new URLSearchParams()
+  if (result.error) q.set('error', result.error.slice(0, 200))
+  else {
+    q.set('access_token', result.accessToken ?? '')
+    q.set('refresh_token', result.refreshToken ?? '')
+  }
+  const query = q.toString()
+  return isAndroid
+    ? `intent://auth/callback?${query}#Intent;scheme=com.algo.insight;package=com.algo.insight;end`
+    : `com.algo.insight://auth/callback?${query}`
+}
+
+/**
+ * Removes the browser's local copy of a session that was just handed to the
+ * app. Deliberately does NOT call signOut: that would revoke the very session
+ * the app is about to adopt.
+ */
+export function clearBrowserBridgeSession(): void {
+  try { void supabase.auth.stopAutoRefresh() } catch { /* ignore */ }
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (/^sb-.*-auth-token/.test(key)) window.localStorage.removeItem(key)
+    }
+  } catch { /* storage unavailable */ }
+}
+
 const debugAppleAuth = (milestone: string, details?: Record<string, unknown>) => {
   if (!import.meta.env.DEV) return;
   console.info(`[AppleAuth] ${milestone}`, details ?? {});

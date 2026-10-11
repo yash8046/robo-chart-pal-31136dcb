@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import BrandLogo from '@/components/BrandLogo';
-import { appleAuthErrorMessage, completeOAuthCallback, debugAppleAuth } from '@/lib/appleAuthFlow';
+import { appleAuthErrorMessage, buildNativeAppLink, clearBrowserBridgeSession, completeOAuthCallback, debugAppleAuth, readOAuthParams } from '@/lib/appleAuthFlow';
 
 export default function AuthCallbackPage() {
   const [status, setStatus] = useState<'processing' | 'redirecting' | 'error'>('processing');
@@ -39,17 +39,12 @@ export default function AuthCallbackPage() {
 
         if (isNativeBridge) {
           setStatus('redirecting');
-          const tokens = `access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
-          // Chrome / Custom Tabs on Android silently ignore a script-initiated
-          // jump to a bare custom scheme once the page finished async work, so
-          // the user was left on the website. An Android `intent://` URL bound
-          // to the app package is honoured, and the visible button below gives
-          // a user-gesture fallback. Tokens go in the query because the
-          // fragment is reserved for the Intent parameters.
           const isAndroid = /android/i.test(navigator.userAgent);
-          const deepLink = isAndroid
-            ? `intent://auth/callback?${tokens}#Intent;scheme=com.algo.insight;package=com.algo.insight;end`
-            : `com.algo.insight://auth/callback#${tokens}`;
+          const deepLink = buildNativeAppLink({ accessToken, refreshToken }, isAndroid);
+          // The installed app owns this session from here on. Drop the browser
+          // copy (without revoking it) so this tab can never refresh — and
+          // thereby rotate — the refresh token the app is about to use.
+          clearBrowserBridgeSession();
           debugAppleAuth('deep link handoff', { isAndroid });
           setAppLink(deepLink);
           window.location.replace(deepLink);
@@ -60,6 +55,19 @@ export default function AuthCallbackPage() {
         window.location.replace('/#/');
       } catch (e: any) {
         const message = appleAuthErrorMessage(e);
+        if (isNativeBridge) {
+          // Cancelled / failed sign-in: hand the error back to the installed
+          // app so it returns to its login screen instead of stranding the
+          // user on the website.
+          const isAndroid = /android/i.test(navigator.userAgent);
+          const raw = readOAuthParams().error || message;
+          const deepLink = buildNativeAppLink({ error: raw }, isAndroid);
+          setAppLink(deepLink);
+          setErrorMsg(message);
+          setStatus('error');
+          window.location.replace(deepLink);
+          return;
+        }
         if (import.meta.env.DEV) console.error('[AppleAuth] callback failed', { message });
         setErrorMsg(message);
         setStatus('error');
@@ -97,6 +105,11 @@ export default function AuthCallbackPage() {
         <>
           <p className="text-sm text-destructive font-medium">Sign-in failed</p>
           <p className="text-xs text-muted-foreground text-center max-w-xs">{errorMsg}</p>
+          {appLink && (
+            <a href={appLink} className="mt-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium">
+              Back to Algo Insight app
+            </a>
+          )}
         </>
       )}
     </div>
