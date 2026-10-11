@@ -77,7 +77,10 @@ Deno.serve(async (req) => {
   let user: { id: string; email: string } | null = null
   if (!isServer) {
     const { data, error } = await supabase.auth.getUser(token)
-    if (error || !data.user?.email) return json(401, { error: 'Unauthorized' })
+    if (error || !data.user?.email) {
+      console.warn('rejected caller', { role: jwtClaims(token)?.role ?? null, tokenKind: token.startsWith('sb_') ? token.slice(0, 10) : 'jwt-or-other', envKind: serviceKey.startsWith('sb_') ? 'sb' : 'jwt' })
+      return json(401, { error: 'Unauthorized' })
+    }
     user = { id: data.user.id, email: data.user.email }
   }
 
