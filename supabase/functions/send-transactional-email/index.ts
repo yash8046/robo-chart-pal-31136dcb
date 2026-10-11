@@ -32,6 +32,13 @@ function jwtClaims(token: string): Record<string, unknown> | null {
   } catch { return null }
 }
 
+function safeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
 function generateToken(): string {
   const bytes = new Uint8Array(32)
   crypto.getRandomValues(bytes)
@@ -70,10 +77,16 @@ Deno.serve(async (req) => {
   // ── 1. Authenticate (before parsing or touching the provider) ──────────
   // verify_jwt=true makes the platform reject unsigned/forged tokens, so the
   // role claim of a token that reaches us is trustworthy.
+  // Server callers may present the service-role key as a Bearer token or (new
+  // sb_secret keys via supabase-js) only in the apikey header.
   const auth = req.headers.get('Authorization') || ''
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : ''
-  if (!token) return json(401, { error: 'Unauthorized' })
-  const isServer = token === serviceKey || jwtClaims(token)?.role === 'service_role'
+  const apikey = (req.headers.get('apikey') || '').trim()
+  const isServer = safeEqual(token, serviceKey) || safeEqual(apikey, serviceKey) || jwtClaims(token)?.role === 'service_role'
+  if (!isServer && !token) {
+    console.warn('rejected caller: no bearer token')
+    return json(401, { error: 'Unauthorized' })
+  }
   let user: { id: string; email: string } | null = null
   if (!isServer) {
     const { data, error } = await supabase.auth.getUser(token)
