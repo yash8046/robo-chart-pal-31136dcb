@@ -1316,6 +1316,54 @@ export type Database = {
         }
         Relationships: []
       }
+      email_dispatches: {
+        Row: {
+          attempts: number
+          first_attempt_at: string
+          idempotency_key: string
+          last_error: string | null
+          lease_until: string | null
+          owner_token: string | null
+          payload_hash: string
+          provider_message_id: string | null
+          recipient_email: string
+          sent_at: string | null
+          status: string
+          template_name: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          first_attempt_at?: string
+          idempotency_key: string
+          last_error?: string | null
+          lease_until?: string | null
+          owner_token?: string | null
+          payload_hash: string
+          provider_message_id?: string | null
+          recipient_email: string
+          sent_at?: string | null
+          status: string
+          template_name: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          first_attempt_at?: string
+          idempotency_key?: string
+          last_error?: string | null
+          lease_until?: string | null
+          owner_token?: string | null
+          payload_hash?: string
+          provider_message_id?: string | null
+          recipient_email?: string
+          sent_at?: string | null
+          status?: string
+          template_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
@@ -4861,6 +4909,27 @@ export type Database = {
         Returns: undefined
       }
       effective_paid_plan: { Args: { _user_id: string }; Returns: string }
+      email_dispatch_claim: {
+        Args: {
+          _key: string
+          _lease_seconds?: number
+          _owner: string
+          _payload_hash: string
+          _recipient: string
+          _template: string
+        }
+        Returns: string
+      }
+      email_dispatch_finish: {
+        Args: {
+          _error?: string
+          _key: string
+          _owner: string
+          _provider_message_id?: string
+          _status: string
+        }
+        Returns: boolean
+      }
       email_has_onboarded_profile: {
         Args: { _email: string }
         Returns: boolean
