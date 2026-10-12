@@ -78,6 +78,20 @@
       "when": 1791781447939,
       "tag": "0010_ki14_server_only_rpcs",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791783160421,
+      "tag": "0011_news_feed",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791783386963,
+      "tag": "0012_news_lock_grants",
+      "breakpoints": true
     }
   ]
 }
