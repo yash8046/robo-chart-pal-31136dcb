@@ -134,7 +134,7 @@ Not executed against write functions (would change real data). "Exploitable" bel
 | `is_admin`, `has_permission`, `is_user_banned`, `current_plan_id` | Used inside RLS policies on ~50 tables (incl. anon-readable `watchlist_stocks`, `app_releases`, `ad_system_config`, `promo_campaigns`); revoking EXECUTE would break those reads. Leak a yes/no or plan name per user id. | Intentionally public (low info leak) |
 | `resolve_user_price_country(uuid,…)` | Returns a country code for any user id (minor leak). Caller `_shared/regionalPricing.ts` (service role) | Uncertain — low; revoke from anon/authenticated is safe |
 
-Count check: 8 vulnerable + 11 low/scheduler (counting each name) + 11 triggers + 5 helper/public = 35 in the list + `admin_ban_info` (KI-13) = 36. `auto_ban_user` is an extra find.
+Count check: 7 confirmed (V1, V2, V4–V8) + 12 low/scheduler + 11 triggers + 5 helpers/lookup + `admin_ban_info` (KI-13) = 36. V3 `auto_ban_user` is an extra find outside the 36.
 
 ### Proposed fixes, by severity (not applied — awaiting approval)
 1. **V1, V2, V3, V4:** `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated; GRANT EXECUTE ... TO service_role`. All legit callers use the service role or run inside definer functions/triggers, so nothing should break. No client-version dependency.

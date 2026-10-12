@@ -30,5 +30,5 @@ Source of truth: root `AGENTS.md`. Summary:
 ## KI-13 — `admin_ban_info` callable without sign-in (RESOLVED 2026-10-12, migration 0009; see doc 11 §F) [LIVE]
 SECURITY DEFINER, no permission check, anon EXECUTE. Returns ban reason, detection signals, banned_by for any user id. No app caller. Fix: revoke EXECUTE from anon/authenticated (or add assert_permission).
 
-## KI-14 — 36 anon-callable SECURITY DEFINER functions (OPEN — reviewed, 8 confirmed vulnerabilities incl. free paid plan via mark_google_play_entitlement_state; plus auto_ban_user; fixes proposed in doc 11 §G, not applied) [LIVE]
+## KI-14 — 36 anon-callable SECURITY DEFINER functions (OPEN — reviewed, 7 confirmed vulnerabilities (+ auto_ban_user) incl. free paid plan via mark_google_play_entitlement_state; plus auto_ban_user; fixes proposed in doc 11 §G, not applied) [LIVE]
 List and priority in doc 11 §B. Needs line review, then revoke for server-only functions. Billing/credit ones first.
