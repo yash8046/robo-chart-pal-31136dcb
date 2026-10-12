@@ -5,8 +5,11 @@
 - [ ] Server trade path: server prices + atomic cash/position RPCs (stocks, crypto, SIP sell, bracket, limit fill)
 - [ ] Switch app to server trade path; test
 - [ ] Block direct client writes to balance/positions/trades; non-negative available-cash invariant
-- [ ] Negative-cash accounts: full trace + dry-run correction report (no data change until approved)
-- [ ] Credit history: record daily/monthly resets so reconciliation works
+- [x] Negative-cash accounts corrected to 0 (forensic audit F-02, 2026-10-12)
+- [x] Credit history: daily/monthly refills now write idempotent credit_ledger entries (F-04)
+- [x] Rate limiter fail-open fixed with bounded in-memory fallback (F-09)
+- [x] Dead retry-push cron job removed (F-10); SIP execution email key now per-execution (F-11)
+- [ ] Resend delivery webhook (F-12) — waits on: signing secret from Resend dashboard
 
 ## Trade engine status
 - [x] Server trade path built and tested (rejections, tiny real buy/sell, double-click, parallel sells, order reserve/cancel)

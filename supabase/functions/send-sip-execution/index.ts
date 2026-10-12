@@ -13,6 +13,10 @@ interface Payload {
   price: number;
   quantity: number;
   nextDate: string;
+  // Unique per SIP execution (sip_transactions.execution_key). Preferred for
+  // the idempotency key so two plans on the same symbol/day both email, and a
+  // retried execution never double-sends.
+  executionKey?: string;
 }
 
 function parseJwtClaims(token: string): Record<string, unknown> | null {
@@ -36,7 +40,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { userId, symbol, amount, price, quantity, nextDate } = (await req.json()) as Payload;
+    const { userId, symbol, amount, price, quantity, nextDate, executionKey } = (await req.json()) as Payload;
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -57,7 +61,9 @@ Deno.serve(async (req) => {
     const sent = await sendTemplateViaResend(supabase, {
       templateName: "sip-execution",
       to: profile.email,
-      idempotencyKey: `sip-exec-${userId}-${symbol}-${new Date().toISOString().slice(0, 10)}`,
+      idempotencyKey: executionKey
+        ? `sip-exec-${executionKey}`
+        : `sip-exec-${userId}-${symbol}-${new Date().toISOString().slice(0, 10)}`,
       data: { userName, symbol, amount, price, quantity, nextDate },
     });
     if (!sent.ok) {

@@ -144,6 +144,31 @@ export interface RateLimitResult {
   retryAfterSeconds?: number;
 }
 
+// Bounded fail-closed fallback: when the check_rate_limit RPC is unreachable
+// (DB outage), enforce the same limits against an in-memory per-isolate window
+// instead of allowing everything. This keeps a protective control in place
+// during infra failures without permanently blocking users — the fallback is
+// approximate (per-isolate) but bounded by the same max/window.
+const fallbackWindows = new Map<string, { resetAt: number; count: number }>();
+
+function fallbackRateLimit(opts: RateLimitOpts): RateLimitResult {
+  const now = Date.now();
+  const k = `${opts.scope}:${opts.key}`;
+  const w = fallbackWindows.get(k);
+  if (!w || w.resetAt <= now) {
+    fallbackWindows.set(k, { resetAt: now + opts.windowSeconds * 1000, count: 1 });
+    return { allowed: true, count: 1, limit: opts.max };
+  }
+  w.count += 1;
+  const allowed = w.count <= opts.max;
+  return {
+    allowed,
+    count: w.count,
+    limit: opts.max,
+    retryAfterSeconds: allowed ? undefined : Math.ceil((w.resetAt - now) / 1000),
+  };
+}
+
 export async function rateLimitCheck(opts: RateLimitOpts): Promise<RateLimitResult> {
   try {
     const { data, error } = await adminClient().rpc("check_rate_limit", {
@@ -153,14 +178,13 @@ export async function rateLimitCheck(opts: RateLimitOpts): Promise<RateLimitResu
       _window_seconds: opts.windowSeconds,
     });
     if (error || !data) {
-      // Fail-open: never block users on telemetry/limit infra issues.
-      console.error("[rateLimit] rpc error:", error);
-      return { allowed: true, count: 0, limit: opts.max };
+      console.error("[rateLimit] rpc error, using bounded in-memory fallback:", error);
+      return fallbackRateLimit(opts);
     }
     return data as RateLimitResult;
   } catch (e) {
-    console.error("[rateLimit] threw:", e);
-    return { allowed: true, count: 0, limit: opts.max };
+    console.error("[rateLimit] threw, using bounded in-memory fallback:", e);
+    return fallbackRateLimit(opts);
   }
 }
 
