@@ -85,8 +85,12 @@ async function imageOk(u: string | null): Promise<string | null> {
 function numbersGrounded(out: string, src: string): boolean {
   const norm = (s: string) => s.replace(/,/g, "");
   const srcN = new Set((norm(src).match(/\d+(?:\.\d+)?/g) ?? []));
-  return (norm(out).match(/\d+(?:\.\d+)?/g) ?? []).every((n) => srcN.has(n));
+  if (!(norm(out).match(/\d+(?:\.\d+)?/g) ?? []).every((n) => srcN.has(n))) return false;
+  // Spelled-out quantities must also come from the source (blocks "thirty million" evasion).
+  const srcL = src.toLowerCase();
+  return (out.toLowerCase().match(NUMBER_WORDS) ?? []).every((w) => srcL.includes(w));
 }
+const NUMBER_WORDS = /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|trillion|lakh|crore|half|double|triple)\b/g;
 
 const SCHEMA = {
   type: "object", additionalProperties: false,
@@ -102,7 +106,7 @@ const SCHEMA = {
 };
 
 const SYSTEM = `You rewrite financial news for a non-advisory market app.
-Use ONLY facts in the provided source title and excerpt. Never add prices, figures, quotes, dates or events not present in the source.
+Use ONLY facts in the provided source title and excerpt. Write every number with digits exactly as in the source; never spell numbers out. Never add prices, figures, quotes, dates or events not present in the source.
 headline: original wording, max 14 words. summary: neutral, factual, 45-70 words, third person, no advice, no buy/sell/target/stop-loss language, no speculation.
 symbols: exchange tickers (e.g. RELIANCE, TCS, AAPL, BTC) ONLY for companies/coins explicitly named in the source; otherwise [].
 freshness: breaking (fast-moving intraday market move), routine (market update), earnings (results/corporate announcement), macro (central bank, inflation, GDP, policy).
