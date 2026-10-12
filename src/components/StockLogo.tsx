@@ -487,7 +487,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     BTC: 'btc', BTCUSDT: 'btc', ETH: 'eth', ETHUSDT: 'eth', BNB: 'bnb', BNBUSDT: 'bnb',
     SOL: 'sol', SOLUSDT: 'sol', DOGE: 'doge', DOGEUSDT: 'doge',
     XRP: 'xrp', XRPUSDT: 'xrp', ADA: 'ada', ADAUSDT: 'ada',
-    MATIC: 'matic', MATICUSDT: 'matic',
+    MATIC: 'matic', MATICUSDT: 'matic', POL: 'matic', POLUSDT: 'matic',
     // ---- 50 more (batch 3) ----
     ULTRACEMCO: 'ultracem', BRITANNIA: 'britannia', HEROMOTOCO: 'hero', EICHERMOT: 'eicher',
     TVSMOTOR: 'tvs', MOTHERSON: 'motherson', INDUSINDBK: 'indusind', INDIGO: 'indigo',

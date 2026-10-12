@@ -58,7 +58,7 @@ export const CRYPTO_ASSETS: CryptoAsset[] = [
   { slug: "dogecoin", pair: "DOGEUSDT", name: "Dogecoin", symbol: "DOGE" },
   { slug: "avalanche", pair: "AVAXUSDT", name: "Avalanche", symbol: "AVAX" },
   { slug: "polkadot", pair: "DOTUSDT", name: "Polkadot", symbol: "DOT" },
-  { slug: "polygon", pair: "MATICUSDT", name: "Polygon", symbol: "MATIC" },
+  { slug: "polygon", pair: "POLUSDT", name: "Polygon", symbol: "POL" },
   { slug: "chainlink", pair: "LINKUSDT", name: "Chainlink", symbol: "LINK" },
   { slug: "tron", pair: "TRXUSDT", name: "TRON", symbol: "TRX" },
   { slug: "litecoin", pair: "LTCUSDT", name: "Litecoin", symbol: "LTC" },
