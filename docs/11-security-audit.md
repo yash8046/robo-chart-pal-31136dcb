@@ -90,3 +90,58 @@ Not tested: the ban → 403 path, and rate limit → 429 (`check_rate_limit` fai
 - The rate limiter fails open, so a database outage would allow unthrottled AI calls.
 - The `retry-push-every-15min` cron job targets a function `retry-push` that doesn't exist (dead job, harmless).
 - The 17 Google Play purchases that failed verification need investigation (doc 08).
+
+## F. KI-13 — resolved 2026-10-12
+- Function: `public.admin_ban_info(uuid)` (database RPC; no Edge Function wrapper). Callers: none in `src/` or `supabase/functions/`, none in SQL functions or pg_cron [REPO+LIVE]; only the generated types file references it.
+- Fix (`drizzle/migrations/0009_ki13_lock_admin_ban_info.sql`): body now calls `assert_permission('panel.read.bans')` (same permission as `admin_list_bans`); EXECUTE revoked from PUBLIC and anon; granted to authenticated and service_role.
+- Live tests: no key → 401; anon key → 401 `permission denied for function admin_ban_info`; forged JWT → 401; super_admin session → 200 (returns null — there are currently 0 ban rows); `admin_list_bans` still 200 for the admin.
+- Ordinary signed-in user: **not executed live** (needs a second test account). Code evidence: `assert_permission` raises 42501 when `has_permission(auth.uid(), 'panel.read.bans')` is false.
+- Alternate paths checked: `admin_list_bans` anon → 401; `admin_user_detail` anon EXECUTE false; `check_my_ban_status` returns only the caller's own ban (anon gets `is_banned:false`); `user_bans` table RLS = admin or own row. `is_user_banned(uuid)` still reveals a yes/no ban flag for any id (KI-14, low).
+
+## G. KI-14 — authorization audit of the 36 flagged functions (report only, no changes)
+
+All 36 are SECURITY DEFINER in `public`, EXECUTE granted to anon **and** authenticated [LIVE `has_function_privilege`]. The database API is reachable with the public key: anon call to `is_admin` returned 200 [LIVE]. Source: database only (`supabase/migrations` / Drizzle); no per-function file path beyond the migration history.
+
+Not executed against write functions (would change real data). "Exploitable" below = privilege confirmed live + write path confirmed in the function body.
+
+### Confirmed vulnerabilities
+| # | Function | What an anonymous caller can do | Legit callers | Severity |
+|---|---|---|---|---|
+| V1 | `mark_google_play_entitlement_state(uuid,…)` | Pass any user id, state `SUBSCRIPTION_STATE_ACTIVE` and a future expiry → writes `user_entitlements` + `user_subscriptions.billing_cycle_end` = free paid plan. No Google verification inside the function. | `_shared/payments/reconcileGooglePlay.ts` (service role, after Google API) | **Critical** |
+| V2 | `record_abuse_event(uuid,…)` | Insert fake abuse events for any user; trigger `trg_detect_abuse_event` → `detect_abuse_event` → `auto_ban_user` can ban the victim 24 h and notify/email all admins. | `_shared/edgeGuard.ts` (service role) | **High** |
+| V3 | `auto_ban_user(uuid,…)` (found during review; not in the 36 because it calls `is_admin`) | Ban any non-admin user directly for 24 h; spams admins with push + email. | SQL: `detect_abuse_event`, `detect_rapid_trades` (definer — unaffected by revoke) | **High** |
+| V4 | `claim_billing_events(int)` | Claims up to 100 `retry_pending` payment events → status `processing`, attempt +1; repeated calls exhaust the 12-attempt limit so purchases never activate. | `_shared/payments/eventInbox.ts` (service role) | **High** |
+| V5 | `check_ai_daily_token_quota(uuid,…)` | Burn any user's daily AI quota (DoS). | `edgeGuard.ts` (service role) | Medium |
+| V6 | `check_rate_limit(text,text,int,int)` | Fill any rate-limit key → lock users out of AI/logo features; unbounded table inserts. | `edgeGuard.ts` (service role) | Medium |
+| V7 | `log_user_ip(uuid,…)` | Forge IP/UA history for any user (feeds multi-account abuse signals). | `edgeGuard.ts` (service role) | Medium |
+| V8 | `get_order_system_diagnostics()` | Reads cron job commands (220 chars), last 20 HTTP responses (240 chars of body), order counts, duplicate device-token prefixes. Info leak. | `src/pages/AdminDiagnosticsPage.tsx` (signed-in admin, client) | Medium |
+
+### Low-impact / should be scheduler-only (not exploitable for gain)
+| Function | Effect if called by anyone | Legit caller | Class |
+|---|---|---|---|
+| `expire_lapsed_plans()` | Runs the hourly downgrade early; only already-expired, non-Google, non-grace plans | cron `expire-lapsed-plans-hourly` | Confirmed (low) |
+| `expire_overdue_subscriptions()` | Same, daily job | cron `expire-overdue-subscriptions-daily` | Confirmed (low) |
+| `allocate_daily_subscription_credits(uuid)` | Applies the normal once-per-day refill for any user; no extra credits | none found | Confirmed (low) |
+| `ensure_credit_balance(uuid)` | Idempotent normalisation/refill per plan for any user | 14 SQL functions + claim-daily-credits, manage-credits, aiCredits (service role) | Uncertain — 4.6 KB body, monthly-refill branch needs a line review |
+| `ai_analysis_reap_stale(uuid,text)` | Marks jobs >5 min old as expired | SQL `ai_analysis_latest`, `ai_analysis_start_job` | Confirmed (low) |
+| `cleanup_diagnostic_retention`, `cleanup_old_notifications`, `delete_expired_notifications`, `cleanup_pg_net_responses`, `cleanup_stock_quotes_cache` | Run retention deletes early (only rows past retention) | their cron jobs | Confirmed (low) |
+| `cleanup_cron_job_run_details`, `cleanup_order_execution_events` | Same; deletes job/run history older than 2–7 days | no cron job found (unused?) | Confirmed (low) |
+
+### Protected or intentionally public
+| Function(s) | Reason | Class |
+|---|---|---|
+| 11 trigger functions: `abuse_events_immutable`, `app_releases_single_active`, `auto_claim_orphan_play_purchase`, `enforce_sip_plan_limit`, `handle_new_user`, `log_limit_order_fill_notification`, `log_profile_onboarding_change`, `sync_user_credits_to_balance`, `sync_user_subscriptions_bonus_to_balance`, `tag_tester_purchase`, `trg_recalc_achievement_on_trade` | Return type `trigger`; Postgres refuses direct calls ("trigger functions can only be called as triggers") | Protected |
+| `is_admin`, `has_permission`, `is_user_banned`, `current_plan_id` | Used inside RLS policies on ~50 tables (incl. anon-readable `watchlist_stocks`, `app_releases`, `ad_system_config`, `promo_campaigns`); revoking EXECUTE would break those reads. Leak a yes/no or plan name per user id. | Intentionally public (low info leak) |
+| `resolve_user_price_country(uuid,…)` | Returns a country code for any user id (minor leak). Caller `_shared/regionalPricing.ts` (service role) | Uncertain — low; revoke from anon/authenticated is safe |
+
+Count check: 7 confirmed (V1, V2, V4–V8) + 12 low/scheduler + 11 triggers + 5 helpers/lookup + `admin_ban_info` (KI-13) = 36. V3 `auto_ban_user` is an extra find outside the 36.
+
+### Proposed fixes, by severity (not applied — awaiting approval)
+1. **V1, V2, V3, V4:** `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated; GRANT EXECUTE ... TO service_role`. All legit callers use the service role or run inside definer functions/triggers, so nothing should break. No client-version dependency.
+2. **V5, V6, V7:** same revoke (callers are all `edgeGuard.ts` with service role).
+3. **V8:** add `assert_permission('panel.read.admin')` (or `is_admin(auth.uid())`) inside the function, revoke anon; keep authenticated for the admin page.
+4. Scheduler/cleanup functions + `allocate_daily_subscription_credits`, `ai_analysis_reap_stale`, `resolve_user_price_country`: revoke from anon/authenticated; pg_cron runs as postgres and is unaffected.
+5. `ensure_credit_balance`: line review first, then revoke from anon/authenticated (all callers are definer SQL or service role).
+6. Leave policy helpers granted; optionally make them return false unless `_user_id = auth.uid()` or caller is admin — needs a separate policy review.
+
+Tests after the fix: anon/authenticated → 401/permission denied on each; service-role call path verified by running reconcile-google-play, process-billing-events, an AI explanation (edgeGuard) and the cleanup cron jobs.

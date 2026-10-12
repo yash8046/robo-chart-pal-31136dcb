@@ -34,7 +34,7 @@ Date: 2026-10-12. The audit is **documented, not complete**: items below marked 
 | Backup/DR | — | — | none visible | backups unconfirmed, no drill |
 
 ## 4. Open items
-KI-11 Play purchases failing verification · KI-12 dead cron job · KI-13 `admin_ban_info` open to anon · KI-14 review 36 unguarded definer functions · direct-write lock (waits on build 57) · 2 negative-cash accounts (waits on your choice) · Android Apple device test · website publish (callback + signature logo) · backups confirmation · Resend delivery webhook · welcome email test.
+KI-11 Play purchases failing verification · KI-12 dead cron job · KI-13 resolved (ordinary-user live test pending) · KI-14 reviewed: 7 confirmed + auto_ban_user, fixes awaiting approval · direct-write lock (waits on build 57) · 2 negative-cash accounts (waits on your choice) · Android Apple device test · website publish (callback + signature logo) · backups confirmation · Resend delivery webhook · welcome email test.
 
 ## 5. Not done
 Per-file review of all 1,162 files; restore drill; migration-off-Lovable rehearsal.
