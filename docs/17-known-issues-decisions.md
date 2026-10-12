@@ -30,5 +30,8 @@ Source of truth: root `AGENTS.md`. Summary:
 ## KI-13 — `admin_ban_info` callable without sign-in (RESOLVED 2026-10-12, migration 0009; see doc 11 §F) [LIVE]
 SECURITY DEFINER, no permission check, anon EXECUTE. Returns ban reason, detection signals, banned_by for any user id. No app caller. Fix: revoke EXECUTE from anon/authenticated (or add assert_permission).
 
-## KI-14 — 36 anon-callable SECURITY DEFINER functions (OPEN — reviewed, 7 confirmed vulnerabilities (+ auto_ban_user) incl. free paid plan via mark_google_play_entitlement_state; plus auto_ban_user; fixes proposed in doc 11 §G, not applied) [LIVE]
-List and priority in doc 11 §B. Needs line review, then revoke for server-only functions. Billing/credit ones first.
+## KI-14 — anon-callable SECURITY DEFINER functions (FIXED 2026-10-12, migration 0010; doc 11 §H)
+21 functions locked to the server (20 server-only + admin guard on diagnostics) plus `auto_ban_user`. Blocking live-tested for all; legit paths live-tested for pricing, credits, AI rate limit, billing worker, purchase retry. Open follow-ups: confirm Google Play mark step on next real purchase/reconcile; confirm daily cleanup/expiry jobs on next run; non-admin user test pending a second test account. 4 RLS helper functions intentionally left callable (low info leak).
+
+## KI-11 update — pending Google Play purchases (2026-10-12) [LIVE logs]
+The retry job's failures are Google HTTP 410 "subscription purchase is no longer available ... expired for too long" — these tokens are long-expired subscriptions, not live unrecognised payments. They can be parked as expired after review.

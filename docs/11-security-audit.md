@@ -145,3 +145,50 @@ Count check: 7 confirmed (V1, V2, V4–V8) + 12 low/scheduler + 11 triggers + 5 
 6. Leave policy helpers granted; optionally make them return false unless `_user_id = auth.uid()` or caller is admin — needs a separate policy review.
 
 Tests after the fix: anon/authenticated → 401/permission denied on each; service-role call path verified by running reconcile-google-play, process-billing-events, an AI explanation (edgeGuard) and the cleanup cron jobs.
+
+## H. KI-14 remediation — applied 2026-10-12 (migration `drizzle/migrations/0010_ki14_server_only_rpcs.sql`)
+
+### Change
+- 20 functions: `REVOKE ALL FROM PUBLIC, anon, authenticated; GRANT EXECUTE TO service_role` — `mark_google_play_entitlement_state`, `record_abuse_event`, `auto_ban_user`, `claim_billing_events`, `check_ai_daily_token_quota`, `check_rate_limit`, `log_user_ip`, `expire_lapsed_plans`, `expire_overdue_subscriptions`, `allocate_daily_subscription_credits`, `ensure_credit_balance`, `ai_analysis_reap_stale`, `cleanup_diagnostic_retention`, `cleanup_old_notifications`, `delete_expired_notifications`, `cleanup_pg_net_responses`, `cleanup_stock_quotes_cache`, `cleanup_cron_job_run_details`, `cleanup_order_execution_events`, `resolve_user_price_country`. Function bodies unchanged.
+- `get_order_system_diagnostics()`: admin guard added at the top of the body (`auth.uid()` must satisfy `is_admin`), anon EXECUTE revoked; authenticated kept for the admin page.
+- Not changed (by decision): `is_admin`, `has_permission`, `is_user_banned`, `current_plan_id` — used in RLS policies, including on anon-readable tables; revoking would break those reads. 11 trigger functions — not directly callable.
+- No payment records, entitlements, balances or trades were edited.
+
+### Why legitimate callers are unaffected [REPO+LIVE]
+- Edge callers all use the service-role client: `_shared/edgeGuard.ts` (`adminClient()` for rate limit, abuse event, IP log, AI quota), `_shared/payments/eventInbox.ts`, `_shared/payments/reconcileGooglePlay.ts`, `_shared/regionalPricing.ts` (`opts.admin`), `claim-daily-credits`, `manage-credits`, `_shared/aiCredits.ts`.
+- SQL callers (`detect_abuse_event`, `detect_rapid_trades`, `ai_analysis_latest`, `ai_analysis_start_job`, 14 credit/payment functions calling `ensure_credit_balance`) are all SECURITY DEFINER owned by `postgres`, so they run with the owner's rights.
+- All pg_cron jobs run as `postgres` [LIVE `cron.job.username`].
+- `ensure_credit_balance` full body reviewed: refills daily credits once per IST day and monthly credits once per billing-period key (Google Play only within a Google-verified period); idempotent, logs to `credit_refill_audit`. Revoking client access does not change refill timing.
+
+### Live verification
+| Test | Result |
+|---|---|
+| Catalog: anon / authenticated EXECUTE on the 20 functions | all false; service_role true [LIVE] |
+| No key, public key, forged JWT → each of the 21 modified functions | 401 for all 21 (public key: `permission denied for function`) [LIVE] |
+| Signed-in super_admin → the 20 server-only functions | 403 permission denied for all 20 (a signed-in user can't call them either) [LIVE] |
+| Signed-in super_admin → `get_order_system_diagnostics` | 200 with data [LIVE] |
+| `get-pricing` (uses `resolve_user_price_country`) | 200, India pricing [LIVE] |
+| `manage-credits` `get` (uses `ensure_credit_balance`, own test account) | 200, balance returned [LIVE] |
+| `ai-explanation` (uses `check_rate_limit` via edgeGuard) | 200, AI answer; 4 new rate-limit rows written by the server [LIVE] |
+| pg_cron runs after the change (05:05–05:16 UTC): billing events ×3, purchase retry, limit orders, market sessions, SIP | all succeeded; process-billing-events summaries `errors: 0` [LIVE] |
+| Function and database logs for permission errors (last 15 min) | none found [LIVE] |
+
+Write payloads in tests used the all-zero user id and were rejected before execution; no data changed.
+
+### Not live-verified
+- Ordinary (non-admin) signed-in user against diagnostics and KI-13 — no second test account; code path is the same `is_admin` / `assert_permission` check.
+- Successful `mark_google_play_entitlement_state` through reconciliation: the 05:15 purchase retry ran but every pending purchase failed earlier at Google (HTTP 410 "expired for too long"), so the mark step was not reached. Next real Play purchase or reconcile run confirms it.
+- `claim_billing_events` with real queued events (queue empty: `scanned: 0`).
+- Hourly/daily expiry and cleanup jobs — next scheduled runs (expire-lapsed-plans hourly; others daily) confirm.
+- AI daily quota and IP log calls from edgeGuard were not separately observed.
+
+### Status of all 36 (+1) actions
+| Action(s) | Status |
+|---|---|
+| `admin_ban_info` | Fixed (KI-13), live-tested |
+| V1–V7 (`mark_google_play_entitlement_state`, `record_abuse_event`, `claim_billing_events`, `check_ai_daily_token_quota`, `check_rate_limit`, `log_user_ip`) + `auto_ban_user` | Fixed; blocking live-tested; legit path live-tested for rate limit, others code-reviewed |
+| V8 `get_order_system_diagnostics` | Fixed; anon blocked + admin allowed live-tested |
+| 12 scheduler/cleanup/credit (`expire_*`, `allocate_daily_subscription_credits`, `ensure_credit_balance`, `ai_analysis_reap_stale`, 7 cleanup) | Fixed; blocking live-tested; `ensure_credit_balance` legit path live-tested; others await next cron run |
+| `resolve_user_price_country` | Fixed; blocking + legit path live-tested |
+| `is_admin`, `has_permission`, `is_user_banned`, `current_plan_id` | Unchanged — required by RLS; low info leak accepted |
+| 11 trigger functions | Unchanged — protected (not callable directly) |
