@@ -76,6 +76,3 @@ project_id = "wfqgedgfwyfnqporblww"
 
 [functions.request-password-reset]
 verify_jwt = false
-
-[functions.news-ingest]
-verify_jwt = false

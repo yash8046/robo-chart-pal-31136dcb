@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks, Newspaper } from 'lucide-react';
+import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks } from 'lucide-react';
 import { promptAuth } from '@/lib/guestMode';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -28,7 +28,6 @@ export default function TopBar() {
     { to: '/portfolio', label: 'Portfolio', icon: BarChart3 },
     { to: '/backtest', label: 'Backtest', icon: FlaskConical },
     { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
-    { to: '/news', label: 'News', icon: Newspaper },
   ];
 
   const avatarPresetId = getCurrentAvatarPresetId(user);
