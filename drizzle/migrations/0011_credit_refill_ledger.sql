@@ -1,0 +1,8 @@
+-- 0011_credit_refill_ledger.sql (applied 2026-10-12 via SQL editor)
+-- F-04: allocate_daily_credits_for_all + ensure_credit_balance now write
+-- idempotent credit_ledger entries (keys daily-refill:<ist-date> and
+-- monthly-refill:<period_key>) so refill history is fully explainable.
+-- F-10: cron job 129 (retry-push-every-15min, dead target) unscheduled.
+-- F-02: two negative practice-cash balances (d865c6f4-..., d426d2f7-...)
+-- floored to 0; both predate the server-side trading engine.
+-- Full function bodies applied live; see docs/17-known-issues-decisions.md.
