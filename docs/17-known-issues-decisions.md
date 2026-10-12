@@ -1,0 +1,25 @@
+# 17 — Known Issues & Decisions
+
+## Open issues
+| ID | Issue | Impact | Blocker / next step | Evidence |
+|---|---|---|---|---|
+| KI-1 | Clients can still INSERT/UPDATE/DELETE `portfolio_balance`, `paper_positions`, `paper_trades` | Fake balances possible from modified clients | Apply `docs/pending-lock-direct-trade-writes.sql` after build 57 is live and `app_releases.minimum_supported_build = 57` | [REPO] |
+| KI-2 | Two accounts with negative virtual cash | Incorrect leaderboard/portfolio | Owner decision on correction | [LIVE] |
+| KI-3 | Android Apple Sign-In untested on device; v5.6 broken | Android Apple users land on website | Ship 5.7, device test, then raise minimum build | [REPO] |
+| KI-4 | Credit resets not recorded in `credit_ledger` | Ledger ≠ balance reconciliation | Record daily/monthly resets as ledger entries | [REPO] |
+| KI-5 | SIP execution/confirmation emails use day-based idempotency keys | Possible duplicate/missed emails across cycles | Switch to per-cycle key like `send-sip-failure` | [REPO] |
+| KI-6 | Resend delivery webhook not wired | "delivered" never recorded | Add webhook + signing secret | [REPO] |
+| KI-7 | No backend automated tests | Regressions caught only manually | See doc 13 (Batch 4) | [REPO] |
+| KI-8 | No staging environment | Changes hit production directly | See doc 14/16 (Batch 4) | [LIVE] |
+| KI-9 | Two migration directories | Risk of double-applying | Rules in doc 05 (Batch 2) | [REPO] |
+
+## Decisions (why things are the way they are)
+Source of truth: root `AGENTS.md`. Summary:
+- Trades only via `paper-trade` / server RPCs that set prices themselves — client prices allowed fake fills.
+- Scheduler-only functions require service-role or `x-cron-secret` (`cronGuard.ts`) — anon key ships in every bundle.
+- App email only via `send-transactional-email` with `email_dispatches` claim/lease — prevents duplicates and abuse.
+- Google Play entitlement derives only from Google-confirmed expiry — stored dates are not proof of renewal.
+- Push: keyset-paged targeting RPCs, run records in `notification_job_runs`, batch `send-push` (≤50) — function-to-function rate limits.
+- Android Apple Sign-In via PKCE with https bridge; only the one-time code crosses the deep link.
+- HashRouter for app, BrowserRouter only for SEO shell — Capacitor WebView compatibility.
+- Delisted Binance pairs removed; positions in them closed at last known price (2026-10).

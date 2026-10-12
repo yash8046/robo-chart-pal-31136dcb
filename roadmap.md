@@ -13,3 +13,10 @@
 - [x] Web app switched to server path (stocks, crypto, crypto orders, SIP sell, cash reward, starting balance)
 - [ ] Block direct balance/holding edits — ready in docs/pending-lock-direct-trade-writes.sql; waits on: build 57 (v5.7) live in stores + minimum_supported_build set to 57
 - [ ] Repair two negative-cash accounts — waits on: user's choice
+
+## Engineering handbook (docs/)
+- [x] Batch 1: 00, 01, 02 (+ inventory/files.csv), 17
+- [ ] Batch 2: 03, 04, 05
+- [ ] Batch 3: 06–10
+- [ ] Batch 4: 11–16
+- [ ] Batch 5: verification + coverage report
