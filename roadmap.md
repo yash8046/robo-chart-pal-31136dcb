@@ -19,4 +19,5 @@
 - [x] Batch 2: 03, 04, 05
 - [x] Batch 3: 06–10
 - [x] Batch 4: 12–16 written (11 still KI-10 section only — full security audit in Batch 5)
-- [ ] Batch 5: verification + coverage report
+- [x] Batch 5: verification + coverage report (docs/18)
+- [ ] KI-13/KI-14 security fixes — waits on: user go-ahead
