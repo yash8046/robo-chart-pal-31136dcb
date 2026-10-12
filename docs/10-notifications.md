@@ -29,7 +29,7 @@ select status, count(*) from push_alerts group by 1;
 Expired leases are re-claimable on the next run; no manual unlock needed unless the job is disabled.
 
 ## Email [REPO][LIVE-tested 2026-10]
-- Sender: Resend via connector gateway, from `alerts@algoinsight.in`, domain verified.
+- Sender: Resend, called directly at `api.resend.com` with the `RESEND_API_KEY` secret (no workspace connector connection required), from `alerts@algoinsight.in`, domain verified.
 - Paths: `send-transactional-email` (all app emails; rejects anon key; signed-in users may only trigger their own welcome email; 20 distinct emails/address/hour), `request-password-reset`, `auth-email-hook` (auth emails via pgmq `auth_emails` + `process-email-queue`).
 - Idempotency: `email_dispatches` row per logical email keyed by event-derived key; owner token + lease; states pending → sent (with Resend id) / unknown / failed; unknown outcomes never re-sent after Resend's 24 h dedupe window; Resend `Idempotency-Key` also sent.
 - Logs: `email_send_log`; suppression: `suppressed_emails`; unsubscribe: `email_unsubscribe_tokens`, `/#/unsubscribe?token=…`.
