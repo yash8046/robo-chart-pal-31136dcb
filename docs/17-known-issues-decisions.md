@@ -11,8 +11,10 @@
 | KI-6 | Resend delivery webhook not wired | "delivered" never recorded | Add webhook + signing secret | [REPO] |
 | KI-7 | No backend automated tests | Regressions caught only manually | See doc 13 (Batch 4) | [REPO] |
 | KI-8 | No staging environment | Changes hit production directly | See doc 14/16 (Batch 4) | [LIVE] |
+| KI-11 | 17 pending Google Play purchases fail verification (surfaced once retry job was fixed) | Possible unpaid/unrecognised purchases | Review in doc 08 | [LIVE] |
+| KI-12 | Cron job `retry-push-every-15min` targets non-existent function | Wasted calls, noise | Unschedule | [LIVE] |
 | KI-9 | Two migration directories | Risk of double-applying | Rules in doc 05 (Batch 2) | [REPO] |
-| KI-10 | 7 functions use service role or paid AI with no caller check (F-06-1) | Abuse / AI cost / data writes by anyone | Add cronGuard or requireUser | [REPO] |
+| KI-10 | RESOLVED 2026-10-12: 7 functions lacked caller checks; payment workers misaligned | — | Fixed and live-tested, see doc 11 | [LIVE] |
 
 ## Decisions (why things are the way they are)
 Source of truth: root `AGENTS.md`. Summary:

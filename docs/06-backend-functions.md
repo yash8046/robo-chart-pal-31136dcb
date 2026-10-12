@@ -13,7 +13,7 @@ Caller check legend: **cron** = cronGuard · **svc** = service-role claim · **u
 | paper-trade | user | Yahoo, Binance | All client trades; server sets price |
 | execute-limit-orders | cron, svc | Yahoo | Fill limit/bracket orders (every 5 min) |
 | sip-cron | svc, user | Yahoo | SIP allocations and sell orders |
-| refresh-paper-position-prices | **none** | Yahoo, Binance | Updates `current_price` (service role inside) |
+| refresh-paper-position-prices | cron (doc 11) | Yahoo, Binance | Updates `current_price` (service role inside) |
 | send-push | svc, user | FCM | Push; batch mode ≤50 items service-role only |
 | notify-crypto-movers / education / market-sessions / milestones / plan-expiry / portfolio-movers / top-gainers / watchlist-movers | cron | Yahoo/Binance | Scheduled pushes |
 | send-transactional-email | user (+svc) | Resend gateway | Only app email path; `email_dispatches` claim |
@@ -35,16 +35,16 @@ Caller check legend: **cron** = cronGuard · **svc** = service-role claim · **u
 | purge-account-deletions | cron | — | Daily |
 | claim-daily-credits, manage-credits, get-pricing, detect-country | user | — | Credits/pricing |
 | ai-analysis, algo-bot, compare-charts, explain-chart, explain-trade, nl-to-strategy | user | AI gateway | Credit-metered AI |
-| **ai-explanation** | **none** | AI gateway | AI text — unauthenticated cost exposure |
+| ai-explanation | fixed (doc 11) | AI gateway | AI text — unauthenticated cost exposure |
 | admin-user-delete | admin | — | |
 | admin-api-health, admin-api-settings-env, admin-reset-password, admin-user-ban | user (+ role check in body/RPC — UNVERIFIED) | various | Admin tools |
 | yahoo-finance, yahoo-finance-fundamentals, market-movers | none (public data proxy) | Yahoo | |
 | og-image, share-preview, render-seo-page, version-check, landing-contact | none (public by design) | Yahoo/Binance | |
-| **seed-logo, fetch-stock-logos, backfill-stock-fundamentals, validate-stock-fundamentals, seo-keyword-expansion** | **none** | Yahoo / GSC | Maintenance jobs that write with service role |
+| seed-logo, fetch-stock-logos, backfill-stock-fundamentals, validate-stock-fundamentals, seo-keyword-expansion | fixed (doc 11) | Yahoo / GSC | Maintenance jobs that write with service role |
 
 ## Findings (to be fixed outside this documentation task)
-- F-06-1: 7 functions use the service role or paid AI with **no caller check**: `ai-explanation`, `refresh-paper-position-prices`, `seed-logo`, `fetch-stock-logos`, `backfill-stock-fundamentals`, `validate-stock-fundamentals`, `seo-keyword-expansion`. Recommended: gate with `cronGuard.ts` (scheduler-only) or `requireUser` (ai-explanation). [REPO, not runtime-tested]
-- F-06-2: `process-billing-events` and `retry-pending-purchases` use their own shared-secret headers instead of `cronGuard.ts`; consolidate.
+- F-06-1 (RESOLVED 2026-10-12, see doc 11): 7 functions use the service role or paid AI with **no caller check**: `ai-explanation`, `refresh-paper-position-prices`, `seed-logo`, `fetch-stock-logos`, `backfill-stock-fundamentals`, `validate-stock-fundamentals`, `seo-keyword-expansion`. Recommended: gate with `cronGuard.ts` (scheduler-only) or `requireUser` (ai-explanation). [REPO, not runtime-tested]
+- F-06-2 (RESOLVED: both accept cronGuard; legacy secrets kept for existing callers): `process-billing-events` and `retry-pending-purchases` use their own shared-secret headers instead of `cronGuard.ts`; consolidate.
 - F-06-3: admin function role checks need line-level review (doc 11).
 
 ## Deploy
