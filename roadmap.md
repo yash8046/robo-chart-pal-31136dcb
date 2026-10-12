@@ -17,6 +17,6 @@
 ## Engineering handbook (docs/)
 - [x] Batch 1: 00, 01, 02 (+ inventory/files.csv), 17
 - [x] Batch 2: 03, 04, 05
-- [ ] Batch 3: 06–10
+- [x] Batch 3: 06–10
 - [ ] Batch 4: 11–16
 - [ ] Batch 5: verification + coverage report

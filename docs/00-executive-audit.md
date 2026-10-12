@@ -44,7 +44,7 @@ See `17-known-issues-decisions.md` for the full register.
 | 01 | system-architecture | 1 | done |
 | 02 | repository-file-catalog | 1 | done |
 | 03–05 | database schema / operations / migrations | 2 | done |
-| 06–10 | backend, trading, auth+payments, market+AI, notifications | 3 | pending |
+| 06–10 | backend, trading, auth+payments, market+AI, notifications | 3 | done |
 | 11–16 | security, perf/cost, testing, deployment, backup/DR, Lovable independence | 4 | pending |
 | 17 | known-issues-decisions | 1 | done |
 | — | coverage report | 5 | pending |

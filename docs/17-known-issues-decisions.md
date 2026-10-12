@@ -12,6 +12,7 @@
 | KI-7 | No backend automated tests | Regressions caught only manually | See doc 13 (Batch 4) | [REPO] |
 | KI-8 | No staging environment | Changes hit production directly | See doc 14/16 (Batch 4) | [LIVE] |
 | KI-9 | Two migration directories | Risk of double-applying | Rules in doc 05 (Batch 2) | [REPO] |
+| KI-10 | 7 functions use service role or paid AI with no caller check (F-06-1) | Abuse / AI cost / data writes by anyone | Add cronGuard or requireUser | [REPO] |
 
 ## Decisions (why things are the way they are)
 Source of truth: root `AGENTS.md`. Summary:
