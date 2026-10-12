@@ -211,7 +211,7 @@ Deno.serve(async (req) => {
 
       const srcUpper = src.toUpperCase();
       const symbols = [...new Set((out.symbols ?? []).map((s) => s.toUpperCase().replace(/\.(NS|BO)$/, "").trim()))]
-        .filter((s) => /^[A-Z0-9&-]{1,15}$/.test(s) && (srcUpper.includes(s) || s.length >= 3)).slice(0, 5);
+        .filter((s) => /^[A-Z0-9&-]{1,15}$/.test(s) && srcUpper.includes(s)).slice(0, 5);
       const fresh = FRESHNESS.includes(out.freshness as never) ? out.freshness : "routine";
       const category = CATEGORIES.includes(out.category as never) ? out.category : p.category;
       const expires = new Date(new Date(p.published_at).getTime() + (expiry[fresh] ?? 10) * 3600_000);
