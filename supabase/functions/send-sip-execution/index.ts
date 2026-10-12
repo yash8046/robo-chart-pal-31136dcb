@@ -13,6 +13,10 @@ interface Payload {
   price: number;
   quantity: number;
   nextDate: string;
+  // Unique per SIP execution (sip_transactions.execution_key). Preferred for
+  // the idempotency key so two plans on the same symbol/day both email, and a
+  // retried execution never double-sends.
+  executionKey?: string;
 }
 
 function parseJwtClaims(token: string): Record<string, unknown> | null {
