@@ -1,0 +1,43 @@
+# 07 — Trading Domain
+
+## Model
+Virtual (paper) money only. Per user and market: `portfolio_balance` (`balance`, `locked_balance` reserved for pending orders). Holdings: `paper_positions`. History: `paper_trades` (price, quantity, total, pnl, charges, charges_breakdown, net_amount). Crypto prices are USD from Binance, converted to INR with a live rate; Indian stocks need `.NS`.
+
+## Server trade path [REPO][LIVE-tested 2026-10]
+`src/lib/paperTradeApi.ts` → `paper-trade` function. Actions: `stock_market`, `stock_close`, `stock_bracket`, `stock_fill_order`, `crypto_market`, `crypto_close`, `crypto_place_order`, `crypto_fill_order`, `sip_sell`.
+
+The function:
+1. Authenticates the user.
+2. Fetches the price itself (Yahoo for stocks; Binance `ticker/24hr` with `data-api.binance.vision` fallback; price must be > 0 and fresh ≤ 60 s). Client-sent prices are ignored. Unknown symbol → 400; no fresh price → 503.
+3. Checks market hours for stocks.
+4. Calls a service-role-only RPC (`pt_market_buy`, `pt_market_sell`, `pt_crypto_place_order`, `pt_crypto_fill_order`, `pt_crypto_cancel_order`, `place_bracket_order`, `execute_bracket_leg`, `sell_sip_units`).
+
+## Invariants and how they are enforced
+| Invariant | Mechanism |
+|---|---|
+| No fake prices | Server price fetch; RPCs not executable by clients (after KI-1 lock) |
+| Cash ≥ 0 / free cash = balance − locked | RPC locks `portfolio_balance … FOR UPDATE`, checks free cash before buy |
+| Can't sell more than held | `pt_market_sell` sums long positions under lock, FIFO reduce/delete |
+| Idempotency (double tap / retry) | Client supplies a trade id; inside the lock, an existing `paper_trades.id` returns `result: duplicate` without moving money (`0006_server_trade_engine.sql`) |
+| Concurrent orders | Row lock serialises per user+market; parallel closes test → one success [LIVE] |
+| Limit orders reserve cash | `locked_balance` increased on place, released on cancel/fill |
+| Charges | `_shared/tradingCharges.ts` (mirrors `src/lib/tradingCharges.ts`, covered by `tradingCharges.test.ts`) |
+
+## Known gaps
+- KI-1: clients can still write the three tables directly until the lock SQL is applied.
+- KI-2: two negative-cash accounts predate the server path.
+- Delisted crypto: pairs in `BREAK` status on Binance yield 503; such positions were closed at last known price (2026-10). Re-check `exchangeInfo` periodically.
+
+## Reconciliation queries
+```sql
+-- cash invariant
+select * from portfolio_balance where balance < 0 or locked_balance < 0 or locked_balance > balance;
+-- reserved cash vs open orders (stocks)
+select b.user_id, b.locked_balance, coalesce(sum(o.reserved_amount),0) open_reserved
+from portfolio_balance b left join limit_orders o on o.user_id=b.user_id and o.status='pending'
+where b.market='stock' group by 1,2 having b.locked_balance <> coalesce(sum(o.reserved_amount),0);
+```
+`reserved_amount` / `status` column names: confirm in `types.ts` before running [UNVERIFIED].
+
+## SIP
+`sip-cron` executes `execute_sip_allocation` and `fill_sip_sell_order`; emails via `send-sip-*`. Failure emails use a per-cycle idempotency key; confirmation/execution still day-based (KI-5).
