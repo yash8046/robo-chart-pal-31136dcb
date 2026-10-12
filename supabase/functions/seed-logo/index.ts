@@ -3,6 +3,7 @@
 // Raster results are AI-upscaled to crisp 512x512 PNGs via Lovable AI (Gemini image)
 // before being uploaded to the public 'stock-logos' bucket as {SYMBOL}.png|svg
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { authenticateRequest, enforceLimits } from "../_shared/edgeGuard.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -135,6 +136,20 @@ async function tryWikipedia(companyName: string): Promise<string | null> {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  // Signed-in users only, checked before any paid AI / storage work.
+  const auth = await authenticateRequest(req, corsHeaders);
+  if (auth.error) return auth.error;
+  const limited = await enforceLimits([
+    { scope: "user:seed-logo:burst", key: auth.userId!, max: 10, windowSeconds: 60 },
+    { scope: "user:seed-logo", key: auth.userId!, max: 30, windowSeconds: 3600 },
+  ]);
+  if (limited) {
+    return new Response(JSON.stringify({ error: "Too many requests", retryAfterSeconds: limited.result.retryAfterSeconds ?? 60 }), {
+      status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
 
   try {
     const { symbol, domain, name, assetType = 'stock', sourceUrls = [] } = await req.json();
