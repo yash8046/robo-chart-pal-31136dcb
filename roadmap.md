@@ -23,3 +23,5 @@
 - [x] KI-13 fixed (migration 0009), tested anon/forged/admin
 - [x] KI-14 fixes applied (migration 0010) and tested
 - [ ] KI-14 follow-ups — waits on: next real Play purchase/reconcile, next daily cron runs, a second (non-admin) test account
+
+- [x] Financial news feed (News tab, ingest every 30 min, hourly cleanup)
