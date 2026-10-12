@@ -26,3 +26,9 @@ Source of truth: root `AGENTS.md`. Summary:
 - Android Apple Sign-In via PKCE with https bridge; only the one-time code crosses the deep link.
 - HashRouter for app, BrowserRouter only for SEO shell — Capacitor WebView compatibility.
 - Delisted Binance pairs removed; positions in them closed at last known price (2026-10).
+
+## KI-13 — `admin_ban_info` callable without sign-in (open, 2026-10-12) [LIVE]
+SECURITY DEFINER, no permission check, anon EXECUTE. Returns ban reason, detection signals, banned_by for any user id. No app caller. Fix: revoke EXECUTE from anon/authenticated (or add assert_permission).
+
+## KI-14 — 36 anon-callable SECURITY DEFINER functions without visible caller checks (open) [LIVE]
+List and priority in doc 11 §B. Needs line review, then revoke for server-only functions. Billing/credit ones first.
