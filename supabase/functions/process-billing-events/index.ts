@@ -17,6 +17,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { corsHeaders, jsonResponse } from "../_shared/google-play-payments.ts";
+import { isTrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 import { claimBatch, markProcessed, markRetryPending, markPermanent, type InboxRow } from "../_shared/payments/eventInbox.ts";
 import { processRazorpayEvent, resolveUserForSubscription } from "../_shared/payments/razorpayProcessor.ts";
 import type { RazorpaySubscription } from "../_shared/payments/razorpay.ts";
@@ -24,15 +25,16 @@ import type { RazorpaySubscription } from "../_shared/payments/razorpay.ts";
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-function requireSecret(req: Request): boolean {
-  // Optional shared-secret gate. When BILLING_EVENTS_WORKER_SECRET is set,
-  // the caller must present it as `x-worker-secret`. When unset, the
-  // endpoint is open — but processing is inherently safe: it only drains
-  // queued events, and every credit grant is cycle-idempotent (Phase B),
-  // so anonymous invocation cannot double-credit or exfiltrate data.
-  const expected = Deno.env.get("BILLING_EVENTS_WORKER_SECRET");
-  if (!expected) return true;
-  return req.headers.get("x-worker-secret") === expected;
+async function isAuthorizedWorker(req: Request): Promise<boolean> {
+  // Scheduler (x-cron-secret) or service-role backend, via the shared guard.
+  if (await isTrustedJobCaller(req)) return true;
+  // Legacy shared secret, still used by razorpay-create-subscription.
+  const expected = Deno.env.get("BILLING_EVENTS_WORKER_SECRET") ?? "";
+  const presented = req.headers.get("x-worker-secret") ?? "";
+  if (!expected || expected.length !== presented.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ presented.charCodeAt(i);
+  return diff === 0;
 }
 
 Deno.serve(async (req) => {
@@ -40,13 +42,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST" && req.method !== "GET") {
     return jsonResponse({ success: false, error: "Method not allowed" }, 405);
   }
-  // Only enforce the secret if the caller presents one and it's wrong.
-  // Absent header = allow (cron path).
-  const presented = req.headers.get("x-worker-secret");
-  if (presented && !requireSecret(req)) {
+  if (!(await isAuthorizedWorker(req))) {
     return jsonResponse({ success: false, error: "unauthorized" }, 401);
   }
-
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
 
