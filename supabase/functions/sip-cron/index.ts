@@ -482,6 +482,7 @@ async function processSip(
         body: JSON.stringify({
           userId, symbol, amount: monthlyBudget, price, quantity,
           nextDate: nextRunAt.split("T")[0],
+          executionKey,
         }),
       });
       if (!emailResp.ok) {
