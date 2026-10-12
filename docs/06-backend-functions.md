@@ -49,3 +49,6 @@ Caller check legend: **cron** = cronGuard · **svc** = service-role claim · **u
 
 ## Deploy
 Functions deploy automatically from Lovable on change. Outside Lovable: `supabase functions deploy <name>`; `verify_jwt` per `supabase/config.toml`.
+
+## Server-only database functions (KI-13/KI-14, 2026-10-12)
+These database functions can be called only with the service-role key (Edge Functions) or from pg_cron/other definer functions — never with the public key or a user session: `mark_google_play_entitlement_state`, `record_abuse_event`, `auto_ban_user`, `claim_billing_events`, `check_ai_daily_token_quota`, `check_rate_limit`, `log_user_ip`, `expire_lapsed_plans`, `expire_overdue_subscriptions`, `allocate_daily_subscription_credits`, `ensure_credit_balance`, `ai_analysis_reap_stale`, `resolve_user_price_country`, and the cleanup_* / `delete_expired_notifications` jobs. `admin_ban_info` requires `panel.read.bans`; `get_order_system_diagnostics` requires an admin session. New callers must use the service-role client.

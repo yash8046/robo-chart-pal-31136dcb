@@ -21,4 +21,5 @@
 - [x] Batch 4: 12–16 written (11 still KI-10 section only — full security audit in Batch 5)
 - [x] Batch 5: verification + coverage report (docs/18)
 - [x] KI-13 fixed (migration 0009), tested anon/forged/admin
-- [ ] KI-14 fixes (V1–V8 + auto_ban_user) — waits on: user approval
+- [x] KI-14 fixes applied (migration 0010) and tested
+- [ ] KI-14 follow-ups — waits on: next real Play purchase/reconcile, next daily cron runs, a second (non-admin) test account

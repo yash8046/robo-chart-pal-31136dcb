@@ -71,6 +71,13 @@
       "when": 1791781196214,
       "tag": "0009_ki13_lock_admin_ban_info",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791781447939,
+      "tag": "0010_ki14_server_only_rpcs",
+      "breakpoints": true
     }
   ]
 }
