@@ -209,9 +209,8 @@ Deno.serve(async (req) => {
   const footerHtml = `<div style="font-family:Arial,sans-serif;font-size:11px;color:#9ca3af;text-align:center;padding:16px 0">You received this email because of activity on your Algo Insight account. <a href="${unsubscribeUrl}" style="color:#6b7280">Unsubscribe</a></div>`
   const finalHtml = html.includes('</body>') ? html.replace('</body>', `${footerHtml}</body>`) : html + footerHtml
 
-  const lovableKey = Deno.env.get('LOVABLE_API_KEY')
   const resendKey = Deno.env.get('RESEND_API_KEY')
-  if (!lovableKey || !resendKey) return await fail('Email provider not configured', 503)
+  if (!resendKey) return await fail('Email provider not configured', 503)
 
   await log('pending')
 
@@ -221,12 +220,11 @@ Deno.serve(async (req) => {
   let res: Response
   let resBody = ''
   try {
-    res = await fetch('https://connector-gateway.lovable.dev/resend/emails', {
+    res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
       headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        'X-Connection-Api-Key': resendKey,
+        Authorization: `Bearer ${resendKey}`,
         'Content-Type': 'application/json',
         'Idempotency-Key': idempotencyKey,
       },
