@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,6 +11,11 @@ const corsHeaders = {
 // Refresh fundamentals for stocks that are pending, partial, or stale (>7 days).
 // Processes a small batch per invocation to stay within the function timeout.
 serve(async (req) => {
+  if (req.method !== "OPTIONS") {
+    const deny = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (deny) return deny;
+  }
+
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }

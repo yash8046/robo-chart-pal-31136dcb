@@ -12,6 +12,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -249,7 +250,12 @@ async function upsertRows(rows: SeoRow[]) {
   return { inserted: count ?? payload.length };
 }
 
-serve(async () => {
+serve(async (req) => {
+  if (req.method !== "OPTIONS") {
+    const deny = await rejectUntrustedJobCaller(req, {});
+    if (deny) return deny;
+  }
+
   const started = Date.now();
   const baseline = baselineRows();
   const baselineRes = await upsertRows(baseline);

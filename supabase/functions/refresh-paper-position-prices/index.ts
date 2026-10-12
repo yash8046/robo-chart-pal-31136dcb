@@ -13,6 +13,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getYahooBase, getBinanceBase } from "../_shared/apiSettings.ts";
+import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -102,6 +103,11 @@ async function usdToInrRate(): Promise<number | null> {
 }
 
 serve(async (req) => {
+  if (req.method !== "OPTIONS") {
+    const deny = await rejectUntrustedJobCaller(req, corsHeaders);
+    if (deny) return deny;
+  }
+
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const started = Date.now();

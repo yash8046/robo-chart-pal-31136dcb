@@ -8,6 +8,7 @@
 // =============================================================================
 
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { authenticateRequest, enforceLimits } from "../_shared/edgeGuard.ts";
 
 const FORBIDDEN = /\b(buy|sell|long|short|enter|exit|entry|target|stop[- ]?loss|take[- ]?profit|profit|guarantee|guaranteed|will\s+rise|will\s+fall|sure\s*shot)\b/gi;
 // Strip stray percentages and numeric scores — they must come from the engine.
@@ -26,6 +27,20 @@ function sanitizeArr(arr: unknown): string[] {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  // Signed-in users only, checked before any paid AI / storage work.
+  const auth = await authenticateRequest(req, corsHeaders);
+  if (auth.error) return auth.error;
+  const limited = await enforceLimits([
+    { scope: "user:ai-explanation:burst", key: auth.userId!, max: 10, windowSeconds: 60 },
+    { scope: "user:ai-explanation", key: auth.userId!, max: 60, windowSeconds: 3600 },
+  ]);
+  if (limited) {
+    return new Response(JSON.stringify({ error: "Too many requests", retryAfterSeconds: limited.result.retryAfterSeconds ?? 60 }), {
+      status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
 
   try {
     const apiKey = Deno.env.get('LOVABLE_API_KEY');

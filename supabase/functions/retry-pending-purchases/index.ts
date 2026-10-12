@@ -1,3 +1,4 @@
+import { isTrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { corsHeaders, jsonResponse, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
 
@@ -23,14 +24,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ success: false, error: "Method not allowed" }, 405);
 
-  // Shared-secret guard. Cron/admin callers pass x-retry-secret; anonymous
-  // callers cannot trigger Google Play verification loops.
-  const expectedSecret = Deno.env.get("RETRY_PENDING_PURCHASES_SECRET");
-  if (!expectedSecret) {
-    console.error("retry-pending-purchases rejected: RETRY_PENDING_PURCHASES_SECRET not configured");
-    return jsonResponse({ success: false, error: "not_configured" }, 500);
-  }
-  if (req.headers.get("x-retry-secret") !== expectedSecret) {
+  // Scheduler (x-cron-secret) / service role via the shared guard, or the
+  // legacy x-retry-secret for manual admin runs. Anyone else is rejected.
+  const legacySecret = Deno.env.get("RETRY_PENDING_PURCHASES_SECRET") ?? "";
+  const presented = req.headers.get("x-retry-secret") ?? "";
+  const legacyOk = legacySecret.length >= 16 && presented.length === legacySecret.length &&
+    [...legacySecret].reduce((d, ch, i) => d | (ch.charCodeAt(0) ^ presented.charCodeAt(i)), 0) === 0;
+  if (!legacyOk && !(await isTrustedJobCaller(req))) {
     return jsonResponse({ success: false, error: "unauthorized" }, 401);
   }
 
