@@ -1,0 +1,2 @@
+REVOKE ALL ON public.news_stories, public.news_sources, public.news_config FROM anon, authenticated;
+GRANT SELECT (id, title, summary, source_name, source_url, image_url, image_credit, category, related_symbols, published_at, expires_at, status) ON public.news_stories TO anon, authenticated;
