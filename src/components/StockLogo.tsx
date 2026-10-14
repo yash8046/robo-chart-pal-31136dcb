@@ -386,9 +386,18 @@ async function requestServerSeed(sym: string, domain: string | null, name?: stri
   if (serverSeedRequested.has(sym)) return;
   serverSeedRequested.add(sym);
   try {
-    const { data } = await supabase.functions.invoke('seed-logo', {
+    // seed-logo requires a valid signed-in session; skip otherwise (avoids 401s).
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess?.session?.access_token;
+    const exp = sess?.session?.expires_at ?? 0;
+    if (!token || exp * 1000 < Date.now() + 5000) {
+      serverSeedRequested.delete(sym);
+      return;
+    }
+    const { data, error } = await supabase.functions.invoke('seed-logo', {
       body: { symbol: sym, domain, name, assetType: 'stock' },
     });
+    if (error) return;
     if (data?.success) {
       // Bust cached fallback so the component re-renders and picks up Storage URL
       delete resolved[sym];
