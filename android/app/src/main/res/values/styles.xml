@@ -51,7 +51,11 @@
     <style name="AppTheme.NoActionBar" parent="Theme.AlgoInsight.Base.Light" />
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Light" />
 
-    <style name="Theme.AlgoInsight.Launch.Light" parent="Theme.AlgoInsight.Base.Light" />
-    <style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.AlgoInsight.Base.Dark" />
+    <style name="Theme.AlgoInsight.Launch.Light" parent="Theme.AlgoInsight.Base.Light">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
+    <style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.AlgoInsight.Base.Dark">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
 
 </resources>

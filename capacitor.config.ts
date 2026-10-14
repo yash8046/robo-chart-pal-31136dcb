@@ -34,7 +34,7 @@ const config: CapacitorConfig = {
       launchAutoHide: false,
       launchFadeOutDuration: 250,
       backgroundColor: '#000000',
-      // Solid, theme-aware colour only — no logo during cold start.
+      // Original brand logo on the launch theme's resolved light/dark surface.
       androidSplashResourceName: 'launch_background',
       // iOS uses the Splash image set in Assets.xcassets, which is now a plain
       // light/dark colour (no logo) matching the device theme.
