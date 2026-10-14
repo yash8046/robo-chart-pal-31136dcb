@@ -81,9 +81,19 @@ async function requestServerSeed(asset: string, sourceUrls: string[]) {
   if (serverSeedRequested.has(asset)) return;
   serverSeedRequested.add(asset);
   try {
-    const { data } = await supabase.functions.invoke('seed-logo', {
+    // seed-logo requires a valid signed-in session; skip silently otherwise
+    // so signed-out/expired visitors never trigger 401 runtime errors.
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess?.session?.access_token;
+    const exp = sess?.session?.expires_at ?? 0;
+    if (!token || exp * 1000 < Date.now() + 5000) {
+      serverSeedRequested.delete(asset);
+      return;
+    }
+    const { data, error } = await supabase.functions.invoke('seed-logo', {
       body: { symbol: asset, assetType: 'crypto', sourceUrls },
     });
+    if (error) return;
     if (data?.success) {
       delete resolved[asset];
       persist();
