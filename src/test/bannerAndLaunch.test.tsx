@@ -23,12 +23,15 @@ vi.mock('@/lib/featureFlags', () => ({ isFeatureEnabled: () => false }));
 vi.mock('@/lib/nativeAdOverlayVisibility', () => ({ subscribeAdOverlayHidden: () => () => {} }));
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.suppressed = false; vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); mocks.suppressed = false; vi.unstubAllGlobals(); });
 
 describe('banner loading', () => {
   it('starts eligible banners without waiting for intersection of a zero-height anchor', async () => {
     const observe = vi.fn();
     vi.stubGlobal('IntersectionObserver', class { observe = observe; disconnect = vi.fn(); });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, top: 0, bottom: 0, left: 0, right: 360, width: 360, height: 0, toJSON: () => ({}),
+    });
     const { container, rerender } = render(<NativeAdSlot placement="portfolio_holdings" variant="banner" />);
     expect(container.firstElementChild).toHaveStyle({ height: '0px' });
     await waitFor(() => expect(mocks.showBanner).toHaveBeenCalledTimes(1));

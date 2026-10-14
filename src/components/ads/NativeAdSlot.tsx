@@ -301,9 +301,12 @@ export default function NativeAdSlot({
     let loadStarted = false;
     const startLoad = async () => {
       if (loadStarted || cancelled) return;
-      loadStarted = true;
       // Measure at the moment of attach so the overlay appears already in place.
       const m0 = measure();
+      // A collapsed Custom Backtest pane has no width. Wait until it opens
+      // rather than requesting a 1dp adaptive ad that cannot fit the page.
+      if (variant === 'banner' && m0.width < 1) return;
+      loadStarted = true;
       const rect = {
         ...m0,
         height: m0.height >= 1 ? m0.height : (variant === 'banner' ? DEFAULT_BANNER_HEIGHT_DP : AD_HEIGHT_DP),
@@ -388,7 +391,10 @@ export default function NativeAdSlot({
     window.addEventListener('resize', schedulePositionSync, { passive: true });
     window.visualViewport?.addEventListener('resize', schedulePositionSync, { passive: true });
     document.addEventListener('visibilitychange', schedulePositionSync);
-    const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(schedulePositionSync) : null;
+    const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(() => {
+      if (variant === 'banner') void startLoad();
+      schedulePositionSync();
+    }) : null;
     resizeObserver?.observe(el);
     // Content ABOVE the slot (async price cards, charts, AI panels) changes the
     // slot's absolute Y without any scroll event. Observing the document body
