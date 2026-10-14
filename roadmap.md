@@ -2,8 +2,9 @@
 
 ## Banners and themed cold start (2026-10-14)
 - [x] Add Portfolio and Custom Backtest banner placements
-- [ ] Remove avoidable Android banner loading delays and verify
-- [ ] Restore theme-matched cold-start logo and verify
+- [x] Start eligible banners at mount once width is measurable; remove redundant Android dispatch; 11 regression tests passed
+- [x] Restore original cold-start logo with theme-resolved native resources; launch XML verified; signed-in Portfolio and Custom Backtest checked in browser
+- [ ] Android ad timing and light/dark cold-launch device checks — waits on: fresh native build and physical device/emulator unavailable in sandbox
 
 - [x] Gate scheduler-only functions (cron secret), verify real cron run
 - [x] Lock email-queue functions; retire legacy double-charge buy overload
