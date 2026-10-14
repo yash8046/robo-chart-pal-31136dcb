@@ -2,8 +2,6 @@ package com.algo.insight;
 
 import android.app.Activity;
 import android.content.Context;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -32,7 +30,6 @@ public class BannerAdManager {
     private static final String TAG = "BannerAdMgr";
 
     private final Context appContext;
-    private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, AdView> issued = new HashMap<>();
     private final AtomicInteger tokenSeq = new AtomicInteger(1);
 
@@ -48,7 +45,9 @@ public class BannerAdManager {
     public int activeAdCount() { return issued.size(); }
 
     public void load(@NonNull Activity activity, String adUnitId, int widthDp, @NonNull LoadCallback cb) {
-        main.post(() -> AdsInitializer.whenReady(appContext, () -> {
+        // whenReady is thread-safe and dispatches its callback on the main
+        // thread itself; do not add a second main-looper hop before loading.
+        AdsInitializer.whenReady(appContext, () -> {
             try {
                 AdSize size = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, Math.max(1, widthDp));
                 AdView adView = new AdView(activity);
@@ -80,7 +79,7 @@ public class BannerAdManager {
                 Log.e(TAG, "banner load exception", t);
                 cb.onFailed(t.getMessage() != null ? t.getMessage() : "banner load exception");
             }
-        }));
+        });
     }
 
     /** The AdView for an issued token, or null when unknown/destroyed. */

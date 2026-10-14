@@ -48,7 +48,7 @@ public class MainActivity extends BridgeActivity {
 
         // Paint the very first frame of the Activity window with the resolved
         // brand surface so users never see a black/white system default flash.
-        getWindow().setBackgroundDrawable(new ColorDrawable(brandBg));
+        getWindow().setBackgroundDrawable(getDrawable(R.drawable.launch_background));
 
         // Register custom plugins before super.onCreate
         registerPlugin(BillingPlugin.class);

@@ -2322,6 +2322,8 @@ export default function BacktestPage() {
               </div>
             )}
 
+            <BannerAdSlot placement="backtest_custom" className="mx-3" />
+
             {customResult ? (
               <div className="p-3 space-y-3 animate-fade-in">
                 {customDataTimestamp && (

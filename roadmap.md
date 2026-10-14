@@ -1,5 +1,10 @@
 # Roadmap
 
+## Banners and themed cold start (2026-10-14)
+- [x] Add Portfolio and Custom Backtest banner placements
+- [ ] Remove avoidable Android banner loading delays and verify
+- [ ] Restore theme-matched cold-start logo and verify
+
 - [x] Gate scheduler-only functions (cron secret), verify real cron run
 - [x] Lock email-queue functions; retire legacy double-charge buy overload
 - [ ] Server trade path: server prices + atomic cash/position RPCs (stocks, crypto, SIP sell, bracket, limit fill)

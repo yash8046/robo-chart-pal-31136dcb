@@ -356,9 +356,13 @@ export default function NativeAdSlot({
     };
 
 
-    // Lazy-load: request the ad only once the slot is near the viewport.
+    // Eligible banners begin loading at mount, before the user scrolls to
+    // their collapsed anchor. Native cards remain viewport-lazy. The wrapper
+    // has already enforced splash, session, consent and entitlement gates.
     let io: IntersectionObserver | null = null;
-    if ('IntersectionObserver' in window) {
+    if (variant === 'banner') {
+      void startLoad();
+    } else if ('IntersectionObserver' in window) {
       io = new IntersectionObserver(
         (entries) => {
           for (const e of entries) {

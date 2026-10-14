@@ -1,6 +1,7 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useShallow } from 'zustand/react/shallow';
 import DesktopLayout from '@/components/DesktopLayout';
+import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { cryptoStoredPriceToUsd, useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
@@ -204,6 +205,8 @@ export default function Portfolio() {
             ))}
           </div>
         </div>
+
+        <BannerAdSlot placement="portfolio_holdings" className="mx-4" />
 
         {/* ─── Tab Toggle ─── */}
           <div className="px-4 pb-3 space-y-2">
