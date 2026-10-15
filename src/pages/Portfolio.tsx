@@ -180,6 +180,8 @@ export default function Portfolio() {
           </div>
         </div>
 
+        <BannerAdSlot placement="portfolio_holdings" className="mx-4" />
+
         <div className="px-4 pb-5">
           <div className="space-y-2">
             {[
@@ -205,8 +207,6 @@ export default function Portfolio() {
             ))}
           </div>
         </div>
-
-        <BannerAdSlot placement="portfolio_holdings" className="mx-4" />
 
         {/* ─── Tab Toggle ─── */}
           <div className="px-4 pb-3 space-y-2">

@@ -2055,6 +2055,9 @@ export default function BacktestPage() {
 
       {/* ==================== CUSTOM MODE ==================== */}
       {mode === 'custom' && (
+        <BannerAdSlot placement="backtest_custom" className="mx-3" />
+      )}
+      {mode === 'custom' && (
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
           {/* Mobile: collapsible strategy header */}
           {isMobile && (
@@ -2321,8 +2324,6 @@ export default function BacktestPage() {
                 )}
               </div>
             )}
-
-            <BannerAdSlot placement="backtest_custom" className="mx-3" />
 
             {customResult ? (
               <div className="p-3 space-y-3 animate-fade-in">
