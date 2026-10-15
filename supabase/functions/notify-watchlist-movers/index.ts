@@ -59,7 +59,7 @@ function pushPayload(userId: string, title: string, body: string, deepLink: stri
     topic_key: dedupeKey,
     title,
     body,
-    data: { deep_link: deepLink, dedupe_key: dedupeKey },
+    data: { deep_link: deepLink, url: deepLink, dedupe_key: dedupeKey },
   };
 }
 
@@ -170,7 +170,8 @@ Deno.serve(async (req) => {
           top.map((m) => ({ display: displaySymbol(m.symbol), changePct: m.changePct })),
         );
         if (dryRun) { c.notifications_queued++; continue; }
-        await batcher.add(pushPayload(row.user_id, title, body, "/", `watchlist_movers:${yyyymmddHH}`), (ok, r) => { if (ok && r?.skipped) c.suppressed++; });
+        // Tapping opens the biggest mover named in the alert.
+        await batcher.add(pushPayload(row.user_id, title, body, `/stock/${encodeURIComponent(top[0].symbol)}`, `watchlist_movers:${yyyymmddHH}`), (ok, r) => { if (ok && r?.skipped) c.suppressed++; });
       }
       after = rows[rows.length - 1].user_id;
       if (rows.length < PAGE) break;

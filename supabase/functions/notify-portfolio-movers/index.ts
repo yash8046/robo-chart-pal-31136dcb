@@ -82,7 +82,7 @@ function pushPayload(userId: string, title: string, body: string, deepLink: stri
     // Portfolio movers are rare + high value: don't let a day of
     // market-session pushes eat the per-user daily cap.
     ignore_daily_cap: true,
-    data: { deep_link: deepLink, dedupe_key: dedupeKey },
+    data: { deep_link: deepLink, url: deepLink, dedupe_key: dedupeKey },
   };
 }
 
@@ -217,7 +217,7 @@ Deno.serve(async (req) => {
           (k.kind === "crypto" ? crypto : stocks).add(k.key);
         }
 
-        type Mover = { display: string; changePct: number; region: "IN" | "US" | "CRYPTO" };
+        type Mover = { display: string; changePct: number; region: "IN" | "US" | "CRYPTO"; link: string };
         const movers: Mover[] = [];
         for (const s of stocks) {
           const ys = resolution.map.get(s);
@@ -226,13 +226,13 @@ Deno.serve(async (req) => {
           if (!markets.includes(region)) continue;
           const q = stockQuoteMap.get(ys);
           if (!moving(q)) continue;
-          movers.push({ display: displaySymbol(ys), changePct: q!.changePct, region });
+          movers.push({ display: displaySymbol(ys), changePct: q!.changePct, region, link: `/stock/${encodeURIComponent(ys)}` });
         }
         if (markets.includes("CRYPTO")) {
           for (const base of crypto) {
             const q = cryptoQuotes.get(base);
             if (!q || !moving(q)) continue;
-            movers.push({ display: base, changePct: q.changePct, region: "CRYPTO" });
+            movers.push({ display: base, changePct: q.changePct, region: "CRYPTO", link: `/crypto/${encodeURIComponent(`${base}USDT`)}` });
           }
         }
         if (!movers.length) continue;
@@ -243,7 +243,8 @@ Deno.serve(async (req) => {
         const top = movers.slice(0, PER_USER_MAX);
         const { title, body } = portfolioCopy(top.map((m) => ({ display: m.display, changePct: m.changePct })));
         if (dryRun) { c.notifications_queued++; continue; }
-        await batcher.add(pushPayload(p.user_id, title, body, "/#/portfolio", `portfolio_movers:${yyyymmddHH}`));
+        // Tapping opens the biggest mover named in the alert, not just the portfolio list.
+        await batcher.add(pushPayload(p.user_id, title, body, top[0].link, `portfolio_movers:${yyyymmddHH}`));
       }
       after = rows[rows.length - 1].user_id;
       if (rows.length < PAGE) break;
