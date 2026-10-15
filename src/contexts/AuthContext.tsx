@@ -360,6 +360,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       import('@/lib/pushNotifications')
         .then(m => { if (!disposed) return m.ensurePushRegistration(uid); })
         .catch(() => {});
+      // Account region decides ₹ vs $ on every screen. Re-apply it on cold
+      // start and resume so a stale saved value (or opening straight into a
+      // stock from a notification) can never leave India accounts on $.
+      import('@/lib/accountCurrency')
+        .then(m => { if (!disposed) return m.syncAccountCurrency(uid); })
+        .catch(() => {});
     };
     ensure();
 
