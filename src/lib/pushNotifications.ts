@@ -8,21 +8,7 @@ type Platform = 'android' | 'ios' | 'web';
 
 const DAILY_REWARD_EVENT = 'algo:open-daily-reward';
 
-function normalizeDeepLink(link: string): string {
-  let path = String(link || '').trim();
-  if (!path) return '/';
-  if (/^https?:\/\//i.test(path)) {
-    try {
-      const u = new URL(path);
-      path = (u.hash ? u.hash.replace(/^#/, '') : u.pathname + u.search) || '/';
-    } catch { /* ignore */ }
-  }
-  path = path.replace(/^\/?#\/?/, '/');
-  if (path.startsWith('#')) path = path.slice(1);
-  if (!path.startsWith('/')) path = '/' + path;
-  path = path.replace(/^\/stocks\//i, '/stock/');
-  return path;
-}
+import { normalizeDeepLink } from './deepLink';
 
 function navigateToDeepLink(link: string) {
   if (!link) return;
@@ -266,7 +252,7 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
 
       PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
         const data = (action.notification as any)?.data || {};
-        const link = data.deep_link || data.deepLink || data.url;
+        const link = data.url || data.deep_link || data.deepLink;
         if (link) navigateToDeepLink(link);
       });
     } catch (e) {

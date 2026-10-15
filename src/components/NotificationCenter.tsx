@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayName } from '@/lib/displayName';
 import { IS_NATIVE } from '@/lib/isNative';
 import SwipeableNotification from '@/components/SwipeableNotification';
+import { notificationLink } from '@/lib/deepLink';
 
 
 function stripName(text: string | null | undefined, name: string): string {
@@ -159,8 +160,8 @@ const NotificationItem = memo(function NotificationItem({
           </div>
           <p className={`text-[13px] font-black text-foreground leading-snug ${expanded ? '' : 'line-clamp-1'}`}>{personalizeTitle(n.title, firstName)}</p>
           <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expanded ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{stripName(n.body, firstName)}</p>
-          {isActionableUrl(n.data?.url) && (
-            <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</p>
+          {isActionableUrl(notificationLink(n.data)) && (
+            <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to open'}</p>
           )}
         </div>
 
@@ -208,7 +209,7 @@ export default function NotificationCenter() {
   const onClick = useCallback((n: NotificationRow) => {
     const { markRead: mr, navigate: nav } = handlersRef.current;
     if (!n.read) mr(n.id);
-    const url = n.data?.url;
+    const url = notificationLink(n.data);
     if (isActionableUrl(url)) {
       setOpen(false);
       nav(url);
