@@ -1058,7 +1058,7 @@ export default function CreditsPage() {
                 currentDayIndex={streakDay}
                 canClaimDaily={canClaimDaily}
                 claimedDay={claimedDay}
-                compact
+                layout="popup"
                 onClaim={handleClaimDaily}
                 claiming={claiming}
               />
