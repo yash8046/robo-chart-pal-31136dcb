@@ -96,6 +96,14 @@ public class AppOpenAdPlugin extends Plugin {
 
     /** Safe diagnostics for the startup-ad state machine (no user data). */
     @PluginMethod
+    public void setSignedIn(PluginCall call) {
+        boolean value = Boolean.TRUE.equals(call.getBoolean("signedIn", false));
+        AppOpenAdManager m = manager();
+        if (m != null) m.setSignedIn(value);
+        call.resolve(new JSObject().put("signedIn", value));
+    }
+
+    @PluginMethod
     public void getState(PluginCall call) {
         AppOpenAdManager m = manager();
         call.resolve(new JSObject()

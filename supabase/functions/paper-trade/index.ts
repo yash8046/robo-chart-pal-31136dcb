@@ -352,6 +352,18 @@ Deno.serve(async (req) => {
   if (auth.error || !auth.userId) return auth.error ?? json({ error: "Unauthorized" }, 401);
   const userId = auth.userId;
 
+  // Sign-up is not finished until the onboarding wizard is completed. Older
+  // app builds never opened the wizard, so enforce it here, not only in the UI.
+  const { data: prof, error: profErr } = await admin
+    .from("profiles").select("onboarding_completed").eq("id", userId).maybeSingle();
+  if (profErr) return json({ error: "server_error", message: "Please try again." }, 503);
+  if (!prof?.onboarding_completed) {
+    return json({
+      error: "onboarding_required",
+      message: "Please finish setting up your profile before trading. Update the app if the setup screen does not appear.",
+    }, 403);
+  }
+
   let raw: unknown;
   try { raw = await req.json(); } catch { return json({ error: "invalid_json" }, 400); }
   const parsed = Body.safeParse(raw);

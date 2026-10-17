@@ -239,15 +239,17 @@ export default function AuthPage() {
           toast.error('New signups are temporarily disabled.');
           return;
         }
-        const { error } = await supabase.auth.signUp({
-          email: emailParsed.data,
-          password: passwordParsed.data,
-          options: {
-            data: { full_name: safeFullName },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-          },
+        // Custom verification: account + one-time link created server-side,
+        // email delivered through Resend (never the default sender).
+        const { data, error } = await supabase.functions.invoke('request-signup', {
+          body: { email: emailParsed.data, password: passwordParsed.data, full_name: safeFullName },
         });
-        if (error) throw error;
+        if (error) {
+          let msg = error.message;
+          try { msg = JSON.parse(await (error as any).context.text()).message || msg; } catch {}
+          throw new Error(msg);
+        }
+        if (data?.error) throw new Error(data.message || 'Sign up failed');
         if (emailVerificationEnabled) {
           toast.success('Check your inbox to verify your email!');
         } else {

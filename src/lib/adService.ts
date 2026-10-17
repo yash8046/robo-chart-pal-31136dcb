@@ -39,6 +39,8 @@ interface AppOpenAdPlugin {
   setAdFree(opts: { adFree: boolean }): Promise<{ adFree: boolean }>;
   setSuppressed(opts: { suppressed: boolean }): Promise<{ suppressed: boolean }>;
   setAutoShow(opts: { startup: boolean; resume: boolean }): Promise<{ startup: boolean; resume: boolean }>;
+  /** Native gate: no App Open ad ever shows unless this is true (persisted, default false). */
+  setSignedIn(opts: { signedIn: boolean }): Promise<{ signedIn: boolean }>;
 }
 const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
@@ -176,11 +178,26 @@ function setAnyAdShowing(showing: boolean) {
 let lastFullscreenAdEndedAt = 0;
 let adSuppressedUntil = 0;
 let isUnauthenticated = true;
+// True while the first-run onboarding wizard is open — sign-up is not complete.
+let onboardingIncomplete = false;
+
+function pushNativeSignedIn() {
+  if (!isNative()) return;
+  const signedIn = !isUnauthenticated && !onboardingIncomplete;
+  AppOpenAd.setSignedIn({ signedIn }).catch(() => {});
+}
 
 /** Called by AuthContext to gate ads on auth state. No ads when user is signed out. */
 export function setAuthenticatedForAds(authed: boolean) {
   isUnauthenticated = !authed;
+  pushNativeSignedIn();
   import('@/lib/adLifecycle').then((m) => m.setAdAuthState(authed)).catch(() => {});
+}
+
+/** Called by OnboardingGate: no ad of any kind until sign-up onboarding is finished. */
+export function setOnboardingIncompleteForAds(incomplete: boolean) {
+  onboardingIncomplete = incomplete;
+  pushNativeSignedIn();
 }
 let skipStartupAdsUntil = 0;
 
@@ -271,6 +288,7 @@ export function skipStartupAdsFor(ms: number) {
 /** Returns true if ads must NOT show right now (auth pages or timed suppression). */
 function isAdSuppressed(): boolean {
   if (isUnauthenticated) return true;
+  if (onboardingIncomplete) return true;
   if (Date.now() < adSuppressedUntil) return true;
   // STRICT: Never show ads on auth/login/signup pages
   const hash = (typeof window !== 'undefined' && window.location.hash) || '';
@@ -775,6 +793,7 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 }
 
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
+  if (isUnauthenticated || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
   const ignoreTimedSuppression = options.ignoreTimedSuppression === true;
   if (ignoreTimedSuppression) {
@@ -847,6 +866,7 @@ export async function preloadAppOpenAd(): Promise<void> {
 }
 
 async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult> {
+  if (isUnauthenticated || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
   if (!isNative()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   // Never cover a confirmation / payment / auth dialog.
@@ -955,6 +975,7 @@ export function getResumeAdFormat() { return placementFormat('resume'); }
  * Runs at most once per app session.
  */
 export async function showStartupAd(options: StartupAdOptions = {}): Promise<AdResult> {
+  if (isUnauthenticated || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
   if (!isNative()) return { granted: true, adShown: false, message: 'disabled' };
   if (startupAdConsumed) return { granted: true, adShown: false, message: 'startup-already-consumed' };
   if (fullscreenAdInFlight) return { granted: true, adShown: false, message: 'ad-in-flight' };

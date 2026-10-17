@@ -3,7 +3,7 @@ import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
 import { markRouteTransition } from '@/lib/adLifecycle';
-import { syncAppOpenAdFree } from '@/lib/adService';
+import { setOnboardingIncompleteForAds } from '@/lib/adService';
 
 const OnboardingFlow = lazy(() => import('./OnboardingFlow'));
 
@@ -37,12 +37,12 @@ export default function OnboardingGate() {
       setOnboardingActive(true);
       markRouteTransition(0);
       // Block the native AppOpenAd from popping over the wizard on Android.
-      syncAppOpenAdFree(true).catch(() => {});
+      setOnboardingIncompleteForAds(true);
       return () => {
         document.body.classList.remove('onboarding-flow-active');
         setOnboardingActive(false);
         markRouteTransition(300);
-        syncAppOpenAdFree(false).catch(() => {});
+        setOnboardingIncompleteForAds(false);
       };
     }
   }, [needsOnboarding]);
