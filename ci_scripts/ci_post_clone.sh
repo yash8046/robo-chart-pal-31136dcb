@@ -20,6 +20,14 @@ fi
 echo "[ci_post_clone] repository: $REPO_ROOT"
 cd "$REPO_ROOT"
 
+# Compatibility shim: an Xcode Cloud workflow may still reference the old
+# project path "ios/App/App.xcodeproj" after the rename to "Algo Insight".
+# Symlink the old path so the build finds the renamed project.
+if [ -d "ios/App/Algo Insight.xcodeproj" ] && [ ! -e "ios/App/App.xcodeproj" ]; then
+  echo "[ci_post_clone] adding App.xcodeproj symlink -> Algo Insight.xcodeproj"
+  ln -s "Algo Insight.xcodeproj" "ios/App/App.xcodeproj"
+fi
+
 # @capacitor/cli 8 requires Node.js >= 22. Xcode Cloud images do not ship
 # Node.js (or may ship an older one), so install Homebrew's node@22 and put it
 # first on PATH before any npm/npx/Capacitor command runs.
