@@ -4068,6 +4068,24 @@ export type Database = {
         }
         Relationships: []
       }
+      user_signup_platform: {
+        Row: {
+          first_seen_at: string
+          platform: string
+          user_id: string
+        }
+        Insert: {
+          first_seen_at?: string
+          platform: string
+          user_id: string
+        }
+        Update: {
+          first_seen_at?: string
+          platform?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_streaks: {
         Row: {
           current_streak: number
