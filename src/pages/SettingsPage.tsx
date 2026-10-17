@@ -42,8 +42,15 @@ export default function SettingsPage() {
     return () => { cancelled = true; };
   }, [confirmSwitch, user]);
 
+  // Cache-first: render the last saved preferences instantly from
+  // localStorage, then refresh from the server in the background.
+  const PREFS_CACHE_KEY = user ? `settings:notif-prefs:${user.id}` : null;
   useEffect(() => {
-    if (!user) return;
+    if (!user || !PREFS_CACHE_KEY) return;
+    try {
+      const cached = localStorage.getItem(PREFS_CACHE_KEY);
+      if (cached) setPrefs(JSON.parse(cached));
+    } catch {}
     let cancelled = false;
     (async () => {
       const { data } = await (supabase as any)
@@ -51,7 +58,10 @@ export default function SettingsPage() {
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
-      if (!cancelled && data) setPrefs(data);
+      if (!cancelled && data) {
+        setPrefs(data);
+        try { localStorage.setItem(PREFS_CACHE_KEY, JSON.stringify(data)); } catch {}
+      }
     })();
     return () => { cancelled = true; };
     // Keyed on user.id (not the user object) so token refreshes don't
