@@ -73,7 +73,7 @@ npm run ios:sync
 # Swift package resolution is pinned by the committed Package.resolved. `cap sync`
 # must never leave it missing, otherwise Xcode Cloud (automatic resolution
 # disabled) fails with "a resolved file is required".
-RESOLVED="ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+RESOLVED="ios/App/AlgoInsight.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 if [ ! -f "$RESOLVED" ]; then
   echo "[ci_post_clone] restoring $RESOLVED from git"
   git checkout -- "$RESOLVED"

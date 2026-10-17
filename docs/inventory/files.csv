@@ -116,9 +116,9 @@ index.html,config,13364,inventoried
 ios-native/README.md,config,2014,inventoried
 ios/.gitignore,ios-native,206,inventoried
 ios/APPLE_SETUP.md,ios-native,6294,inventoried
-ios/App/App.xcodeproj/project.pbxproj,ios-native,20194,inventoried
-ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist,ios-native,238,inventoried
-ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved,ios-native,6032,inventoried
+ios/App/AlgoInsight.xcodeproj/project.pbxproj,ios-native,20194,inventoried
+ios/App/AlgoInsight.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist,ios-native,238,inventoried
+ios/App/AlgoInsight.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved,ios-native,6032,inventoried
 ios/App/App/AdsBootstrap.swift,ios-native,4473,inventoried
 ios/App/App/AlgoAdClipHost.swift,ios-native,4613,inventoried
 ios/App/App/App.entitlements,ios-native,552,inventoried
