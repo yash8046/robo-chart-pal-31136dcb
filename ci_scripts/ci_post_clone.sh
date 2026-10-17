@@ -20,12 +20,14 @@ fi
 echo "[ci_post_clone] repository: $REPO_ROOT"
 cd "$REPO_ROOT"
 
-# Compatibility shim: an Xcode Cloud workflow may still reference the old
-# project path "ios/App/App.xcodeproj" after the rename to "Algo Insight".
-# Symlink the old path so the build finds the renamed project.
-if [ -d "ios/App/Algo Insight.xcodeproj" ] && [ ! -e "ios/App/App.xcodeproj" ]; then
-  echo "[ci_post_clone] adding App.xcodeproj symlink -> Algo Insight.xcodeproj"
-  ln -s "Algo Insight.xcodeproj" "ios/App/App.xcodeproj"
+# The Xcode Cloud workflow builds ios/App/App.xcodeproj with scheme "App".
+# The container file keeps that path; target/product are "Algo Insight" and
+# both shared schemes ("App" and "Algo Insight") build that same target.
+# Never symlink or rename the container here: xcodebuild crashed (exit 133) on
+# a symlinked .xcodeproj.
+if [ ! -d "ios/App/App.xcodeproj" ]; then
+  echo "[ci_post_clone] ERROR: ios/App/App.xcodeproj missing" >&2
+  exit 1
 fi
 
 # @capacitor/cli 8 requires Node.js >= 22. Xcode Cloud images do not ship
@@ -81,7 +83,7 @@ npm run ios:sync
 # Swift package resolution is pinned by the committed Package.resolved. `cap sync`
 # must never leave it missing, otherwise Xcode Cloud (automatic resolution
 # disabled) fails with "a resolved file is required".
-RESOLVED="ios/App/Algo Insight.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+RESOLVED="ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 if [ ! -f "$RESOLVED" ]; then
   echo "[ci_post_clone] restoring $RESOLVED from git"
   git checkout -- "$RESOLVED"

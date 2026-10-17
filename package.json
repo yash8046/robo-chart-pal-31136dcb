@@ -16,7 +16,7 @@
     "ios:build": "npm run build:native && npm run ios:sync",
     "ios:check-spm": "node scripts/check-ios-spm-pins.mjs",
     "ios:open": "npx cap open ios",
-    "ios:reset": "rm -rf ios/App/.swiftpm \"$HOME/Library/Developer/Xcode/DerivedData/Algo Insight-\"* && npm install && npm run build:native && npm run ios:sync",
+    "ios:reset": "rm -rf ios/App/.swiftpm \"$HOME/Library/Developer/Xcode/DerivedData/App-\"* && npm install && npm run build:native && npm run ios:sync",
     "android:run": "npm run build:native && npm run android:sync && npx cap run android",
     "lint": "eslint .",
     "preview": "vite preview",
