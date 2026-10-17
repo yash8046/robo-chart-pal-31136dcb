@@ -129,8 +129,8 @@ export function decodeJwsPayload<T = Record<string, unknown>>(jws: string): T {
   return JSON.parse(new TextDecoder().decode(b64uToBytes(parts[1]))) as T;
 }
 
-/** Parse the top-level pieces of an X.509 certificate. */
-function parseCertificate(der: Uint8Array) {
+/** Parse the top-level pieces of an X.509 certificate. Exported for tests. */
+export function parseCertificate(der: Uint8Array) {
   let pos = 0;
   const readLen = () => {
     let len = der[pos++];
@@ -150,7 +150,11 @@ function parseCertificate(der: Uint8Array) {
   const tbs = der.slice(tbsStart, pos);
   // signatureAlgorithm
   if (der[pos++] !== 0x30) throw new Error("bad signatureAlgorithm");
-  pos += readLen();
+  // NOTE: must read the length into a local first. `pos += readLen()` reads the
+  // OLD `pos` before readLen() advances it, landing one byte short — that bug
+  // made every Apple certificate fail with "unexpected unused bits".
+  const algLen = readLen();
+  pos += algLen;
   // signatureValue BIT STRING
   if (der[pos++] !== 0x03) throw new Error("bad signatureValue");
   const sigLen = readLen();
