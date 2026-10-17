@@ -17,8 +17,6 @@ const config: CapacitorConfig = {
     // The WebView must extend under the status bar / home indicator; the app
     // handles spacing itself with env(safe-area-inset-*).
     contentInset: 'never',
-    // Shared scheme of ios/App/Algo Insight.xcodeproj (used by cap run/build).
-    scheme: 'Algo Insight',
     // Native rubber-band scrolling on the outer WebView fights our own
     // scroll containers (charts, bottom sheets) — the page owns scrolling.
     scrollEnabled: true,

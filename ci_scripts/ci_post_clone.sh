@@ -20,24 +20,20 @@ fi
 echo "[ci_post_clone] repository: $REPO_ROOT"
 cd "$REPO_ROOT"
 
-# The workflow must build ios/App/Algo Insight.xcodeproj with scheme
-# "Algo Insight". Never symlink an old path to it: xcodebuild crashed (exit 133).
-if [ ! -d "ios/App/Algo Insight.xcodeproj" ]; then
-  echo "[ci_post_clone] ERROR: ios/App/Algo Insight.xcodeproj missing" >&2
+# Capacitor CLI and the Xcode Cloud workflow both require ios/App/App.xcodeproj
+# (scheme "App"). Never rename or symlink it.
+if [ ! -f "ios/App/App.xcodeproj/project.pbxproj" ]; then
+  echo "[ci_post_clone] ERROR: ios/App/App.xcodeproj/project.pbxproj missing" >&2
   exit 1
-fi
-if [ -e "ios/App/App.xcodeproj" ]; then
-  echo "[ci_post_clone] removing stale ios/App/App.xcodeproj" >&2
-  rm -rf "ios/App/App.xcodeproj"
 fi
 
 # Xcode Cloud can restore DerivedData / SwiftPM state cached from builds of the
-# old "App" project and target. Clear it so package resolution starts clean.
+# previous builds. Clear it so package resolution starts clean.
 if [ -n "${CI_DERIVED_DATA_PATH:-}" ] && [ -d "$CI_DERIVED_DATA_PATH" ]; then
   echo "[ci_post_clone] clearing cached DerivedData at $CI_DERIVED_DATA_PATH"
   find "$CI_DERIVED_DATA_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true
 fi
-rm -rf ios/App/.swiftpm "ios/App/Algo Insight.xcodeproj/project.xcworkspace/xcuserdata" || true
+rm -rf ios/App/.swiftpm "ios/App/App.xcodeproj/project.xcworkspace/xcuserdata" || true
 
 # @capacitor/cli 8 requires Node.js >= 22. Xcode Cloud images do not ship
 # Node.js (or may ship an older one), so install Homebrew's node@22 and put it
@@ -92,7 +88,7 @@ npm run ios:sync
 # Swift package resolution is pinned by the committed Package.resolved. `cap sync`
 # must never leave it missing, otherwise Xcode Cloud (automatic resolution
 # disabled) fails with "a resolved file is required".
-RESOLVED="ios/App/Algo Insight.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+RESOLVED="ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 if [ ! -f "$RESOLVED" ]; then
   echo "[ci_post_clone] restoring $RESOLVED from git"
   git checkout -- "$RESOLVED"
