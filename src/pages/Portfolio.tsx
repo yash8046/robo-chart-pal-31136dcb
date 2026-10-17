@@ -17,6 +17,7 @@ import {
 import { exportTradesToCSV } from '@/lib/csvExport';
 import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
+import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import TopBar from '@/components/TopBar';
 import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
@@ -42,6 +43,8 @@ export default function Portfolio() {
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, limitOrders: cryptoLimitOrders } = useCryptoStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, loadFromDB: s.loadFromDB, usdToInr: s.usdToInr, limitOrders: s.limitOrders })));
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
+  const { plan: subPlan } = useSubscription();
+  const hasFullHistory = PLAN_LIMITS[subPlan]?.fullHistory ?? false;
   const [activeTab, setActiveTab] = useState<'positions' | 'sips'>('positions');
   const [sipView, setSipView] = useState<'value' | 'profit'>('value');
   const [stockTrade, setStockTrade] = useState<{ side: 'buy' | 'sell'; symbol: string; price: number } | null>(null);
@@ -102,8 +105,11 @@ export default function Portfolio() {
   const loseTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) < 0).length;
   const winRate = totalTrades > 0 ? ((winTrades / (winTrades + loseTrades || 1)) * 100) : 0;
 
+  // Free plan: only the last 7 days of trades are viewable/exportable (same rule as TradeHistory).
+  const historyCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const recentTrades = [...trades.map(t => ({ ...t, market: 'Stock' })), ...cryptoTrades.map(t => ({ ...t, symbol: t.pair, market: 'Crypto' }))]
-    .sort((a, b) => b.timestamp - a.timestamp);
+    .filter(t => hasFullHistory || new Date(t.timestamp).getTime() >= historyCutoff)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
   const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
