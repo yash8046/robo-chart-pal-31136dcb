@@ -173,6 +173,7 @@ const AdminPromosPage = lazyWithRetry(adminImports.promos);
 const AdminPricingPage = lazyWithRetry(adminImports.pricing);
 const AdminUpdatesPage = lazyWithRetry(adminImports.updates);
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
+const VerifyEmailPage = lazyWithRetry(() => import("./pages/VerifyEmailPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
 const UnsubscribePage = lazyWithRetry(() => import("./pages/UnsubscribePage.tsx"));
@@ -585,6 +586,7 @@ const App = () => {
               <Route path="/login" element={<AuthRoute />} />
               <Route path="/auth" element={<AuthRoute />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route path="/banned" element={<BannedPage />} />
               {/* Public share redirect — tries app deep link, falls back to web */}
