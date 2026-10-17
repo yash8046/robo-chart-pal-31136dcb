@@ -565,7 +565,7 @@ export async function verifyAndProcessApplePurchase(input: {
   if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== input.userId.toLowerCase()) {
     const token = tx.appAccountToken.toLowerCase();
     const { data: owner } = /^[0-9a-f-]{36}$/.test(token)
-      ? await admin.from("profiles").select("user_id").eq("user_id", token).maybeSingle()
+      ? await admin.from("profiles").select("id").eq("id", token).maybeSingle()
       : { data: null };
     console.warn("apple appAccountToken mismatch", { transactionId: input.transactionId, ownerFound: Boolean(owner), userId: input.userId });
     if (!owner) {
@@ -600,7 +600,7 @@ export async function verifyAndProcessApplePurchase(input: {
   }
 
   const { data, error } = await admin.rpc("process_apple_payment", {
-    _user_id: input.userId,
+    _user_id: ownerUserId,
     _product_id: tx.productId,
     _product_type: productType,
     _transaction_id: tx.transactionId,
@@ -630,6 +630,14 @@ export async function verifyAndProcessApplePurchase(input: {
     ms: Date.now() - startedAt,
   });
 
+  if (creditedOtherAccount) {
+    // Terminal for this device (lets StoreKit finish it); credits went to the payer.
+    return structuredAppleResult({
+      status: "transaction_owned_by_other_user",
+      creditedToPurchasingAccount: true,
+      error: "These credits were added to the account that was signed in when you bought them.",
+    });
+  }
   return data as Record<string, unknown>;
 }
 
