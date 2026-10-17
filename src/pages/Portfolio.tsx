@@ -32,7 +32,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 import { getMarketStatus } from '@/lib/tradingCalendar';
 import { isMarketOpenNow, formatSipExecutionLabel, detectSipStockMarket } from '@/lib/sipSchedule';
-import { AlertTriangle, Clock } from 'lucide-react';
+import { AlertTriangle, Clock, Lock } from 'lucide-react';
 
 
 export default function Portfolio() {
@@ -107,9 +107,10 @@ export default function Portfolio() {
 
   // Free plan: only the last 7 days of trades are viewable/exportable (same rule as TradeHistory).
   const historyCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const recentTrades = [...trades.map(t => ({ ...t, market: 'Stock' })), ...cryptoTrades.map(t => ({ ...t, symbol: t.pair, market: 'Crypto' }))]
-    .filter(t => hasFullHistory || new Date(t.timestamp).getTime() >= historyCutoff)
+  const allTradesSorted = [...trades.map(t => ({ ...t, market: 'Stock' })), ...cryptoTrades.map(t => ({ ...t, symbol: t.pair, market: 'Crypto' }))]
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  const recentTrades = hasFullHistory ? allTradesSorted : allTradesSorted.filter(t => new Date(t.timestamp).getTime() >= historyCutoff);
+  const lockedTrades = hasFullHistory ? [] : allTradesSorted.filter(t => new Date(t.timestamp).getTime() < historyCutoff);
 
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
   const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
@@ -763,6 +764,36 @@ export default function Portfolio() {
               );
               })}
             </div>
+            {lockedTrades.length > 0 && (
+              <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/40 border border-border/30 relative mt-2">
+                {lockedTrades.slice(0, 3).map(t => (
+                  <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-3 select-none" aria-hidden>
+                    <div className="min-w-0 flex-1 blur-[5px] opacity-50">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[12px] font-semibold text-foreground/85">{t.market === 'Crypto' ? t.symbol : displayStockSymbol(t.symbol)}</span>
+                        <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-muted/40 text-muted-foreground/60">
+                          {t.side === 'buy' ? 'Buy' : 'Sell'}
+                        </span>
+                      </div>
+                      <p className="text-[9px] text-muted-foreground/35 mt-0.5 font-mono">
+                        {new Date(t.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
+                      </p>
+                    </div>
+                    <p className="text-[12px] font-mono font-medium text-foreground/70 blur-[5px] opacity-50">{formatCompact(t.total)}</p>
+                  </div>
+                ))}
+                <Link
+                  to="/credits"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-background/40 backdrop-blur-[1px]"
+                >
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold text-warning">
+                    <Lock className="w-3.5 h-3.5" />
+                    {lockedTrades.length} older trades locked
+                  </span>
+                  <span className="text-[10px] text-muted-foreground/70">Upgrade to view full history</span>
+                </Link>
+              </div>
+            )}
             {recentTrades.length > 5 && (
               <button
                 onClick={() => setShowAllTrades(!showAllTrades)}
