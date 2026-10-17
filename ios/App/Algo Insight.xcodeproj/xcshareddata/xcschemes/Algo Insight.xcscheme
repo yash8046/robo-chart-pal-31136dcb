@@ -16,7 +16,7 @@
                BlueprintIdentifier = "504EC3031FED79650016851F"
                BuildableName = "Algo Insight.app"
                BlueprintName = "Algo Insight"
-               ReferencedContainer = "container:App.xcodeproj">
+               ReferencedContainer = "container:Algo Insight.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -46,7 +46,7 @@
             BlueprintIdentifier = "504EC3031FED79650016851F"
             BuildableName = "Algo Insight.app"
             BlueprintName = "Algo Insight"
-            ReferencedContainer = "container:App.xcodeproj">
+            ReferencedContainer = "container:Algo Insight.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -62,7 +62,7 @@
             BlueprintIdentifier = "504EC3031FED79650016851F"
             BuildableName = "Algo Insight.app"
             BlueprintName = "Algo Insight"
-            ReferencedContainer = "container:App.xcodeproj">
+            ReferencedContainer = "container:Algo Insight.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

@@ -20,7 +20,7 @@ that conform to `CAPBridgedPlugin`.
 
 ## 3. Xcode capabilities
 
-In `ios/App/App.xcodeproj` → Signing & Capabilities, add:
+In `ios/App/Algo Insight.xcodeproj` → Signing & Capabilities, add:
 
 - **Sign in with Apple**
 - **In-App Purchase**
