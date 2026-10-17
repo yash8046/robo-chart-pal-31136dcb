@@ -107,7 +107,7 @@ const BUILTIN_PRESET_EXPLAINERS: Record<string, { about: string; works: string; 
   conservative: {
     about: 'Conservative filters out weaker setups and keeps risk smaller.',
     works: 'It requires higher signal confidence, risks only 1% per trade, and uses tighter targets/stops to prioritize drawdown control.',
-    bestFor: 'Lower-risk simulations and unstable market conditions.',
+    bestFor: 'Lower-risk tests and unstable market conditions.',
   },
   aggressive: {
     about: 'Aggressive accepts more trades and more volatility for higher upside attempts.',
