@@ -107,9 +107,10 @@ export default function Portfolio() {
 
   // Free plan: only the last 7 days of trades are viewable/exportable (same rule as TradeHistory).
   const historyCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const recentTrades = [...trades.map(t => ({ ...t, market: 'Stock' })), ...cryptoTrades.map(t => ({ ...t, symbol: t.pair, market: 'Crypto' }))]
-    .filter(t => hasFullHistory || new Date(t.timestamp).getTime() >= historyCutoff)
+  const allTradesSorted = [...trades.map(t => ({ ...t, market: 'Stock' })), ...cryptoTrades.map(t => ({ ...t, symbol: t.pair, market: 'Crypto' }))]
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  const recentTrades = hasFullHistory ? allTradesSorted : allTradesSorted.filter(t => new Date(t.timestamp).getTime() >= historyCutoff);
+  const lockedTrades = hasFullHistory ? [] : allTradesSorted.filter(t => new Date(t.timestamp).getTime() < historyCutoff);
 
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
   const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
