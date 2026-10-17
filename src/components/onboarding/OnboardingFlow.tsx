@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import {
@@ -104,6 +105,7 @@ const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] =>
   ids.map((m) => (m === 'IN' ? 'IN_STOCKS' : m === 'US' ? 'US_STOCKS' : 'CRYPTO'));
 
 export default function OnboardingFlow({ onComplete }: { onComplete: () => void }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { setTheme, theme: activeTheme } = useTheme();
   const userRegion = useUserRegion();
