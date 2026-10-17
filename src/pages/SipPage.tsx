@@ -173,7 +173,7 @@ export default function SipPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold text-foreground">SIP Planner</h1>
-            <p className="text-[10px] text-muted-foreground/50">Systematic Investment Simulation</p>
+            <p className="text-[10px] text-muted-foreground/50">Systematic Investment Plan</p>
           </div>
           <div className="flex gap-2">
             <Button
@@ -257,7 +257,7 @@ export default function SipPage() {
 
         {/* Disclaimer */}
         <p className="text-[9px] text-muted-foreground/30 text-center pb-2">
-          Virtual simulation only • Not financial advice • No real money involved
+          Virtual money • Not financial advice • No real money involved
         </p>
       </div>
 

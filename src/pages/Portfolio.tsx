@@ -116,13 +116,6 @@ export default function Portfolio() {
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
       <div className="md:hidden"><TopBar /></div>
 
-      {/* Minimal sim banner */}
-      <div className="flex items-center justify-between px-4 py-1.5 border-b border-border/40">
-        <div className="flex items-center gap-1.5">
-          <FlaskConical className="w-3 h-3 text-warning" />
-          <span className="text-[10px] text-warning/80 font-medium tracking-wide uppercase">Simulation · Virtual Money</span>
-        </div>
-      </div>
 
       <div className="flex-1 overflow-y-auto pb-36">
 

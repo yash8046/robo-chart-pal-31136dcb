@@ -17,8 +17,8 @@ export function DisclaimerPage() {
           <p>Nothing in this application constitutes financial advice, investment recommendation, or solicitation to buy or sell any financial instrument. All outputs are for informational and educational purposes only.</p>
         </section>
         <section>
-          <h3 className="text-foreground font-semibold mb-2">Simulation Mode</h3>
-          <p>All trading features operate in simulation mode using virtual currency. No real money is involved. Paper trading results do not reflect real market conditions including slippage, liquidity, and execution delays.</p>
+          <h3 className="text-foreground font-semibold mb-2">Practice Mode</h3>
+          <p>All trading features operate in practice mode using virtual currency. No real money is involved. Paper trading results do not reflect real market conditions including slippage, liquidity, and execution delays.</p>
         </section>
         <section>
           <h3 className="text-foreground font-semibold mb-2">AI Model Limitations</h3>
