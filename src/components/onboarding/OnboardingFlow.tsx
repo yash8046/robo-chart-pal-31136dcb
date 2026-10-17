@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import {
@@ -104,6 +105,7 @@ const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] =>
   ids.map((m) => (m === 'IN' ? 'IN_STOCKS' : m === 'US' ? 'US_STOCKS' : 'CRYPTO'));
 
 export default function OnboardingFlow({ onComplete }: { onComplete: () => void }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { setTheme, theme: activeTheme } = useTheme();
   const userRegion = useUserRegion();
@@ -229,7 +231,9 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     );
   };
 
-  const finish = async () => {
+  // `redirectTo`: when given, the app navigates there right after onboarding
+  // completes (used by the "View Plans" button on the final step).
+  const finish = async (redirectTo?: string) => {
     if (!user || saving) return;
     haptics.success();
     setSaving(true);
@@ -309,6 +313,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       }
       setTheme(theme);
       onComplete();
+      if (redirectTo) navigate(redirectTo);
     } catch (e) {
       console.warn('[onboarding] finish failed', e);
       toast.error('Could not save preferences. Please try again.');
@@ -500,6 +505,18 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
             {step === 7 ? (saving ? 'Finishing…' : 'Enter Algo Insight') : 'Continue'}
             <ArrowRight className="h-4 w-4" />
           </button>
+
+          {/* Final step secondary CTA: jump straight to the Credits page
+              (completes onboarding first so the wizard overlay lifts). */}
+          {step === 7 && (
+            <button
+              disabled={saving}
+              onClick={() => { haptics.medium(); void finish('/credits'); }}
+              className="mt-3 w-full h-12 rounded-2xl font-bold text-[14px] text-foreground active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100 border border-border/60 bg-card/60"
+            >
+              View Plans
+            </button>
+          )}
         </div>
       )}
 
