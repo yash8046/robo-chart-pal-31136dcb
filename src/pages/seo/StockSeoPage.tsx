@@ -220,7 +220,7 @@ function StockNotFound({ ticker }: { ticker: string }) {
   return (
     <SeoLayout breadcrumbs={[{ name: "Home", url: canonicalUrl("/") }]} ctaHref="/#/" ctaLabel="Open app">
       <Helmet>
-        <title>Stock not found | AlgoInsight</title>
+        <title>Stock not found | Algo Insight</title>
         <meta name="robots" content="noindex,follow" />
       </Helmet>
       <h1 className="text-3xl font-bold tracking-tight">Stock not found</h1>

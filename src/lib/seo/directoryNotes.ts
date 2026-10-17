@@ -41,7 +41,7 @@ export const DIRECTORY_NOTES: Record<string, DirectoryNote[]> = {
     {
       heading: "Volatility and regulatory status",
       body:
-        "Realised volatility in cryptocurrencies is materially higher than in most listed equities, and drawdowns of a size that would be extraordinary in a large-cap stock are ordinary here. Regulatory treatment differs by country and continues to change; in India, gains on virtual digital assets carry their own tax treatment. AlgoInsight does not provide tax advice and does not custody, exchange or transfer any cryptocurrency.",
+        "Realised volatility in cryptocurrencies is materially higher than in most listed equities, and drawdowns of a size that would be extraordinary in a large-cap stock are ordinary here. Regulatory treatment differs by country and continues to change; in India, gains on virtual digital assets carry their own tax treatment. Algo Insight does not provide tax advice and does not custody, exchange or transfer any cryptocurrency.",
     },
     {
       heading: "What drives prices on these pages",
@@ -131,14 +131,14 @@ export const DIRECTORY_NOTES: Record<string, DirectoryNote[]> = {
     {
       heading: "Where indicators mislead",
       body:
-        "Oscillators generate repeated overbought readings in a strong trend, and moving-average crossovers whipsaw in ranging markets. Testing more indicators until one appears to confirm a view is a well-known way to fool yourself. On AlgoInsight each indicator can be plotted on its own scale so oscillators do not distort the price axis, and the backtester lets you check a rule against past data instead of relying on impressions.",
+        "Oscillators generate repeated overbought readings in a strong trend, and moving-average crossovers whipsaw in ranging markets. Testing more indicators until one appears to confirm a view is a well-known way to fool yourself. On Algo Insight each indicator can be plotted on its own scale so oscillators do not distort the price axis, and the backtester lets you check a rule against past data instead of relying on impressions.",
     },
   ],
   strategies: [
     {
       heading: "How to read these strategy guides",
       body:
-        "Each guide states the rules a setup uses — entry condition, the data it needs and the market conditions it assumes — so that it can be tested rather than believed. They are educational descriptions of well-known approaches, not recommendations, and they deliberately avoid position sizing or targets, because those depend on circumstances AlgoInsight knows nothing about.",
+        "Each guide states the rules a setup uses — entry condition, the data it needs and the market conditions it assumes — so that it can be tested rather than believed. They are educational descriptions of well-known approaches, not recommendations, and they deliberately avoid position sizing or targets, because those depend on circumstances Algo Insight knows nothing about.",
     },
     {
       heading: "What backtesting can and cannot prove",

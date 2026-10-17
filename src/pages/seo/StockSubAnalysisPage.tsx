@@ -61,19 +61,19 @@ const SUB_TITLES: Record<string, { title: string; short: string; explainer: stri
     title: "Price Prediction Context",
     short: "AI Price Prediction Context",
     explainer:
-      "AlgoInsight does NOT publish price targets. This page shows the observational directional bias (BULLISH / BEARISH / NEUTRAL BIAS) from the current technical picture — not a forecast, and not investment advice.",
+      "Algo Insight does NOT publish price targets. This page shows the observational directional bias (BULLISH / BEARISH / NEUTRAL BIAS) from the current technical picture — not a forecast, and not investment advice.",
   },
   "paper-trading": {
     title: "Paper Trading Guide",
     short: "Paper Trading",
     explainer:
-      "Practise long or short positions with virtual capital, live prices and the same P&L math as a real broker. AlgoInsight resets your simulator any time so you can iterate strategies risk-free.",
+      "Practise long or short positions with virtual capital, live prices and the same P&L math as a real broker. Algo Insight resets your simulator any time so you can iterate strategies risk-free.",
   },
   backtest: {
     title: "Backtest Ideas",
     short: "Backtesting",
     explainer:
-      "Simulate a strategy on historical data to see how it would have performed. AlgoInsight's Backtest tab supports moving-average crossover, RSI, MACD and custom rule sets across multiple timeframes.",
+      "Simulate a strategy on historical data to see how it would have performed. Algo Insight's Backtest tab supports moving-average crossover, RSI, MACD and custom rule sets across multiple timeframes.",
   },
 };
 
@@ -111,13 +111,13 @@ export default function StockSubAnalysisPage() {
       ? "BEARISH"
       : "NEUTRAL";
 
-  const title = `${meta.name} (${sym}) ${sub.title} — AlgoInsight`;
-  const description = `${sub.short} for ${meta.name} (${sym}). Live price ${priceStr}, ${changeStr}. Educational, non-advisory analysis on AlgoInsight.`;
+  const title = `${meta.name} (${sym}) ${sub.title} — Algo Insight`;
+  const description = `${sub.short} for ${meta.name} (${sym}). Live price ${priceStr}, ${changeStr}. Educational, non-advisory analysis on Algo Insight.`;
 
   const faqs: FaqItem[] = [
     { q: `What does ${sub.short.split(" ")[0]} tell me about ${sym}?`, a: `${sub.explainer} On ${sym} specifically, the intraday move of ${changeStr} produces a ${bias} BIAS reading, which is directional context — not a trade signal.` },
-    { q: `Is ${sub.short} a buy or sell signal for ${sym}?`, a: `No. AlgoInsight explicitly does not publish buy/sell signals. Indicators like ${sub.short} are used alongside price action, volume and macro context to build a research view.` },
-    { q: `Where can I see live ${sub.short} on ${sym}?`, a: `Open ${sym} in the AlgoInsight app to view live ${sub.short} on any chart timeframe with 1D, 1W, 1M, 3M, 1Y and multi-year ranges.` },
+    { q: `Is ${sub.short} a buy or sell signal for ${sym}?`, a: `No. Algo Insight explicitly does not publish buy/sell signals. Indicators like ${sub.short} are used alongside price action, volume and macro context to build a research view.` },
+    { q: `Where can I see live ${sub.short} on ${sym}?`, a: `Open ${sym} in the Algo Insight app to view live ${sub.short} on any chart timeframe with 1D, 1W, 1M, 3M, 1Y and multi-year ranges.` },
   ];
 
   const breadcrumbs = [
@@ -157,11 +157,11 @@ export default function StockSubAnalysisPage() {
       <StatGrid items={stats} />
 
       <SeoSection heading="Observational bias, not a signal">
-        <p>The current {sub.short} context on {sym} maps to a <strong>{bias} BIAS</strong> based on the intraday move of {changeStr}. AlgoInsight surfaces these observations as research context. They are not price targets, buy or sell recommendations, or investment advice.</p>
+        <p>The current {sub.short} context on {sym} maps to a <strong>{bias} BIAS</strong> based on the intraday move of {changeStr}. Algo Insight surfaces these observations as research context. They are not price targets, buy or sell recommendations, or investment advice.</p>
       </SeoSection>
 
       <SeoSection heading={`How to read ${sub.short}`}>
-        <p>{sub.explainer} No single indicator is decisive; combine {sub.short} with price action, volume, and higher-timeframe trend to build a research view. Use the AlgoInsight paper-trading simulator to test how {sub.short} would behave on {sym} before ever risking real capital.</p>
+        <p>{sub.explainer} No single indicator is decisive; combine {sub.short} with price action, volume, and higher-timeframe trend to build a research view. Use the Algo Insight paper-trading simulator to test how {sub.short} would behave on {sym} before ever risking real capital.</p>
       </SeoSection>
 
       <InternalLinkGrid heading={`Other analysis for ${sym}`} items={otherIndicatorLinks} />

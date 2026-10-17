@@ -17,11 +17,11 @@ export function IndicatorSeoPage() {
   if (!meta) return <Navigate to="/learn" replace />;
   const pathname = `/indicator/${meta.slug}`;
   const url = canonicalUrl(pathname);
-  const title = `${meta.name} — Explained with Examples & Formula | AlgoInsight`;
-  const description = `Learn how ${meta.name} works, how to read it, common signals and how to apply it on live charts in AlgoInsight. Non-advisory technical analysis guide.`;
+  const title = `${meta.name} — Explained with Examples & Formula | Algo Insight`;
+  const description = `Learn how ${meta.name} works, how to read it, common signals and how to apply it on live charts in Algo Insight. Non-advisory technical analysis guide.`;
   const faqs: FaqItem[] = [
     { q: `What is ${meta.name}?`, a: meta.summary },
-    { q: `How do I use ${meta.name} on AlgoInsight?`, a: `Open any stock, ETF, index or crypto chart in the AlgoInsight app, tap Indicators, and add ${meta.name}. You can then adjust the parameters and read the values in real time.` },
+    { q: `How do I use ${meta.name} on Algo Insight?`, a: `Open any stock, ETF, index or crypto chart in the Algo Insight app, tap Indicators, and add ${meta.name}. You can then adjust the parameters and read the values in real time.` },
     { q: `Is ${meta.name} a buy or sell signal?`, a: `No single indicator is a buy or sell signal. ${meta.name} is one input among many — combine it with price action, higher-timeframe context and volume before drawing conclusions.` },
   ];
   const breadcrumbs = [
@@ -43,10 +43,10 @@ export function IndicatorSeoPage() {
         <p>{meta.summary} It belongs to the <strong>{meta.category.replace("-", " ")}</strong> family of indicators.</p>
       </SeoSection>
       <SeoSection heading="How to read it">
-        <p>Read the indicator in the context of the broader trend and volatility regime. Look for confluence with support/resistance, higher-timeframe direction, and volume — a single reading is rarely enough to act on. AlgoInsight lets you overlay {meta.name} on any timeframe from 1 minute to monthly.</p>
+        <p>Read the indicator in the context of the broader trend and volatility regime. Look for confluence with support/resistance, higher-timeframe direction, and volume — a single reading is rarely enough to act on. Algo Insight lets you overlay {meta.name} on any timeframe from 1 minute to monthly.</p>
       </SeoSection>
       <SeoSection heading="Applied on real charts">
-        <p>Open a live chart in AlgoInsight to see {meta.name} calculated in real time on the ticker of your choice. Practise reading it inside the paper-trading simulator before risking real capital anywhere else.</p>
+        <p>Open a live chart in Algo Insight to see {meta.name} calculated in real time on the ticker of your choice. Practise reading it inside the paper-trading simulator before risking real capital anywhere else.</p>
       </SeoSection>
       <InternalLinkGrid heading="Apply on popular stocks" items={applyLinks} />
       <InternalLinkGrid heading="Other indicators" items={INDICATORS.filter((i) => i.slug !== meta.slug).slice(0, 6).map((i) => ({ href: `/indicator/${i.slug}`, label: i.name }))} />
@@ -61,12 +61,12 @@ export function StrategySeoPage() {
   if (!meta) return <Navigate to="/learn" replace />;
   const pathname = `/strategy/${meta.slug}`;
   const url = canonicalUrl(pathname);
-  const title = `${meta.name} — Rules, Setup & Backtest Ideas | AlgoInsight`;
-  const description = `Understand ${meta.name}: entry & exit framework, signal filters and how to test it on live charts in AlgoInsight. Non-advisory strategy guide.`;
+  const title = `${meta.name} — Rules, Setup & Backtest Ideas | Algo Insight`;
+  const description = `Understand ${meta.name}: entry & exit framework, signal filters and how to test it on live charts in Algo Insight. Non-advisory strategy guide.`;
   const faqs: FaqItem[] = [
     { q: `What is the ${meta.name}?`, a: meta.summary },
     { q: `Does the ${meta.name} always work?`, a: `No strategy works in every market regime. The ${meta.name} performs best in specific conditions — trending vs. ranging, high vs. low volatility — and you should backtest it on the timeframe and asset you care about before drawing any conclusions.` },
-    { q: `Can I backtest the ${meta.name} in AlgoInsight?`, a: `Yes. Open the Backtest tab in the AlgoInsight app, pick the strategy template, tune the parameters, and run it across your chosen ticker and timeframe.` },
+    { q: `Can I backtest the ${meta.name} in Algo Insight?`, a: `Yes. Open the Backtest tab in the Algo Insight app, pick the strategy template, tune the parameters, and run it across your chosen ticker and timeframe.` },
   ];
   const breadcrumbs = [
     { name: "Home", url: canonicalUrl("/") },
@@ -83,10 +83,10 @@ export function StrategySeoPage() {
         <p>{meta.summary} Combine the trigger with a trend filter (higher-timeframe moving average, ADX &gt; 25) and an exit rule (opposite-side crossover, ATR trailing stop, or fixed-R take-profit) before considering it a full strategy.</p>
       </SeoSection>
       <SeoSection heading="Test before you trade">
-        <p>Run the {meta.name} through AlgoInsight&apos;s backtest engine on the asset and timeframe you actually plan to trade. Look at max drawdown, win rate, and equity-curve smoothness — not just the headline return.</p>
+        <p>Run the {meta.name} through Algo Insight&apos;s backtest engine on the asset and timeframe you actually plan to trade. Look at max drawdown, win rate, and equity-curve smoothness — not just the headline return.</p>
       </SeoSection>
       <SeoSection heading="Risk & disclaimer">
-        <p>Historical backtest performance does not guarantee future results. AlgoInsight is a research and paper-trading platform and does not provide investment advice.</p>
+        <p>Historical backtest performance does not guarantee future results. Algo Insight is a research and paper-trading platform and does not provide investment advice.</p>
       </SeoSection>
       <InternalLinkGrid heading="Other strategies" items={STRATEGIES.filter((s) => s.slug !== meta.slug).slice(0, 6).map((s) => ({ href: `/strategy/${s.slug}`, label: s.name }))} />
       <FaqBlock items={faqs} />

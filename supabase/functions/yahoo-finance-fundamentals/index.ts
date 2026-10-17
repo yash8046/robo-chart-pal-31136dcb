@@ -74,7 +74,7 @@ async function fetchScreenerFundamentals(symbol: string) {
   const base = symbol.replace(/\.NS$|\.BO$/i, "").replace(/&/g, "").replace(/[^A-Z0-9-]/gi, "").toUpperCase();
   if (!base || /^[A-Z]{1,5}$/.test(base)) return null;
   const res = await fetchWithTimeout(`https://www.screener.in/company/${encodeURIComponent(base)}/consolidated/`, {
-    headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" },
+    headers: { "User-Agent": "Mozilla/5.0 Algo InsightFundamentals/1.0" },
   });
   if (!res.ok) return null;
   const html = await res.text();
@@ -105,7 +105,7 @@ async function fetchStooqFundamentals(symbol: string) {
   // f=sp2pee — symbol, P/E, EPS. Then a separate call for marketCap (m1) + dividend (d).
   const url = `https://stooq.com/q/l/?s=${encodeURIComponent(stooqSymbol)}&f=sd2t2ohlcvpedym1&h&e=csv`;
   try {
-    const res = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" } });
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 Algo InsightFundamentals/1.0" } });
     if (!res.ok) return null;
     const text = await res.text();
     const lines = text.trim().split(/\r?\n/);
@@ -146,7 +146,7 @@ async function fetchYahooTimeseriesFundamentals(symbol: string) {
   const period2 = Math.floor(Date.now() / 1000);
   const period1 = period2 - 3 * 365 * 24 * 60 * 60;
   const url = `${await getYahooBase()}/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(cleanSymbol)}?type=${types}&merge=false&period1=${period1}&period2=${period2}`;
-  const data = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" } })
+  const data = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 Algo InsightFundamentals/1.0" } })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null);
   const result = data?.timeseries?.result;

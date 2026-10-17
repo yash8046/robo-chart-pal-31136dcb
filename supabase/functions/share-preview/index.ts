@@ -52,7 +52,7 @@ async function fetchStockMeta(symbol: string): Promise<{ name: string; price?: n
   try {
     const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbol)}`;
     const r = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (AlgoInsight share-preview)" },
+      headers: { "User-Agent": "Mozilla/5.0 (Algo Insight share-preview)" },
     });
     if (!r.ok) throw new Error("yahoo " + r.status);
     const j = await r.json();
@@ -110,7 +110,7 @@ function buildHtml(opts: {
 <meta name="description" content="${esc(description)}" />
 <link rel="canonical" href="${esc(canonical)}" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="AlgoInsight" />
+<meta property="og:site_name" content="Algo Insight" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(description)}" />
 <meta property="og:url" content="${esc(canonical)}" />
@@ -134,7 +134,7 @@ function buildHtml(opts: {
 <div>
   <h1 style="font-size:18px;font-weight:700;margin:0 0 8px;">${esc(title)}</h1>
   <p style="font-size:13px;color:#999;margin:0 0 16px;">${esc(description)}</p>
-  <a href="${esc(appUrl)}">Open in AlgoInsight →</a>
+  <a href="${esc(appUrl)}">Open in Algo Insight →</a>
 </div>
 <script>location.replace(${JSON.stringify(appUrl)});</script>
 </body>
@@ -189,11 +189,11 @@ serve(async (req) => {
       ? (meta.isIndian ? formatPriceINR(meta.price) : formatPriceUSD(meta.price))
       : "";
     title = priceText
-      ? `${meta.name} (${safeId}) — ${priceText} · AlgoInsight`
-      : `${meta.name} (${safeId}) · AlgoInsight`;
+      ? `${meta.name} (${safeId}) — ${priceText} · Algo Insight`
+      : `${meta.name} (${safeId}) · Algo Insight`;
     description = priceText
       ? `Live chart, AI insight & paper trading for ${meta.name}. Current price ${priceText}.`
-      : `Live chart, AI insight & paper trading for ${meta.name} on AlgoInsight.`;
+      : `Live chart, AI insight & paper trading for ${meta.name} on Algo Insight.`;
     // Use the stock logo if we have one bundled; otherwise stay on the brand banner.
     // We can't HEAD-check from here cheaply, so we just declare it — crawlers
     // that fail to fetch will fall back to the static og:image we already set
@@ -205,11 +205,11 @@ serve(async (req) => {
     const priceText = meta.price !== undefined ? formatPriceUSD(meta.price) : "";
     const pretty = safeId.replace(/USDT$/i, "/USDT").replace(/BUSD$/i, "/BUSD");
     title = priceText
-      ? `${pretty} — ${priceText} · AlgoInsight`
-      : `${pretty} · AlgoInsight`;
+      ? `${pretty} — ${priceText} · Algo Insight`
+      : `${pretty} · Algo Insight`;
     description = priceText
-      ? `Live ${pretty} chart, AI insight & paper trading on AlgoInsight. Current price ${priceText}.`
-      : `Live ${pretty} chart, AI insight & paper trading on AlgoInsight.`;
+      ? `Live ${pretty} chart, AI insight & paper trading on Algo Insight. Current price ${priceText}.`
+      : `Live ${pretty} chart, AI insight & paper trading on Algo Insight.`;
     ogImage = FALLBACK_OG_IMAGE;
   }
 

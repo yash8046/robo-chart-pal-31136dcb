@@ -16,7 +16,7 @@ export interface SectorProfile {
   terminology: { term: string; meaning: string }[];
   /** Honest risk and cyclicality notes. */
   risks: string;
-  /** Which AlgoInsight tools are genuinely useful for this sector. */
+  /** Which Algo Insight tools are genuinely useful for this sector. */
   research: string;
   faqs: { q: string; a: string }[];
 }
@@ -38,7 +38,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Technology carries concentration risk in two directions: a handful of very large companies dominate index weight, and many smaller firms depend on a few customers. Valuations are usually set on expected growth, so a modest guidance cut can produce an outsized price fall. Product obsolescence, export controls on advanced chips, and platform dependency — where a company's revenue relies on another company's app store or cloud — are structural risks with no chart signal.",
     research:
-      "On AlgoInsight each technology stock page shows the live quote, the day and 52-week ranges, market capitalisation and, where available, the price-to-earnings ratio, alongside an observational AI Insight. Because these names are often high-beta, the volatility and range-position sections of an asset page are more informative here than a single day's move.",
+      "On Algo Insight each technology stock page shows the live quote, the day and 52-week ranges, market capitalisation and, where available, the price-to-earnings ratio, alongside an observational AI Insight. Because these names are often high-beta, the volatility and range-position sections of an asset page are more informative here than a single day's move.",
     faqs: [
       { q: "Why do technology stocks fall when interest rates rise?", a: "Much of the value assigned to a fast-growing technology company comes from profits expected several years out. When rates rise, those distant profits are discounted more heavily, so the present value — and typically the share price — falls, even if current trading is unchanged." },
       { q: "Are Indian IT services stocks the same kind of business as US software companies?", a: "No. Indian IT services firms mainly sell contracted engineering and support work, so revenue scales with people and utilisation. US software companies typically sell subscriptions that scale with far less incremental cost. They react to different news and belong in the same sector only by convention." },
@@ -63,7 +63,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Financial firms are leveraged by design, so small changes in asset quality move equity value sharply. Loan losses appear late in a downturn, after the economic news has already turned. Confidence matters more here than in any other sector: a funding scare can become a solvency problem quickly for lenders that rely on short-term wholesale borrowing. Regulation can change payout ratios and capital requirements with little notice.",
     research:
-      "Financial-sector pages on AlgoInsight show live prices, ranges and market capitalisation with sector context, and the banking sub-sector has its own page. Because the group tends to move together on policy news, comparing a single bank against its index — for example against the NIFTY Bank index page — usually explains more than the stock chart alone.",
+      "Financial-sector pages on Algo Insight show live prices, ranges and market capitalisation with sector context, and the banking sub-sector has its own page. Because the group tends to move together on policy news, comparing a single bank against its index — for example against the NIFTY Bank index page — usually explains more than the stock chart alone.",
     faqs: [
       { q: "Why do bank shares react to central-bank announcements?", a: "Policy rates set both what a bank pays for funding and what it can charge borrowers. A change in expected rates changes expected lending margins across the whole sector at once, so prices adjust immediately rather than waiting for reported results." },
       { q: "What is the difference between a bank and an NBFC?", a: "A bank funds lending largely with customer deposits and is regulated accordingly. A non-banking financial company borrows from markets and other institutions instead, which usually means a higher cost of funds and more sensitivity to credit conditions." },
@@ -88,7 +88,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Binary outcomes are common: a trial result or a single inspection can move a share price further than a year of trading. Litigation over patents and product liability is routine. Price controls compress margins in ways a company cannot offset by selling more. For investors, the defensive reputation of the sector applies to demand, not to individual share prices, which can be highly volatile.",
     research:
-      "Healthcare pages on AlgoInsight carry the live quote, ranges and available valuation statistics with an observational AI Insight. Because approvals and inspections arrive as discrete events, gaps and single-session moves are frequent here — the 52-week range section on each page gives useful context for how unusual a given move is.",
+      "Healthcare pages on Algo Insight carry the live quote, ranges and available valuation statistics with an observational AI Insight. Because approvals and inspections arrive as discrete events, gaps and single-session moves are frequent here — the 52-week range section on each page gives useful context for how unusual a given move is.",
     faqs: [
       { q: "Why is healthcare called a defensive sector?", a: "Demand for medicines and treatment does not fall much when the economy weakens, so revenue tends to be steadier than in cyclical sectors. That says nothing about the volatility of individual share prices, which can be high." },
       { q: "Why do Indian pharmaceutical stocks react to US regulatory news?", a: "A large share of their revenue comes from exporting generics to the United States, so an approval accelerates revenue and an adverse plant inspection can stop shipments from that facility entirely." },
@@ -112,7 +112,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Earnings are cyclical and largely outside management control, because the selling price is a global commodity. Capital projects are long-dated and can be stranded if prices move against them. Policy risk is significant in both directions: fuel subsidies or price caps can cut margins, while emissions rules add costs. Longer-term, demand transition away from hydrocarbons is a genuine structural uncertainty rather than a trading signal.",
     research:
-      "Energy pages on AlgoInsight show live prices, ranges and market capitalisation with sector drivers spelled out. Because commodity linkage is strong, these charts often lead or lag the broad index — the chart tools let you mark the levels where price previously turned and keep them saved per symbol.",
+      "Energy pages on Algo Insight show live prices, ranges and market capitalisation with sector drivers spelled out. Because commodity linkage is strong, these charts often lead or lag the broad index — the chart tools let you mark the levels where price previously turned and keep them saved per symbol.",
     faqs: [
       { q: "Do all energy stocks rise when crude rises?", a: "No. Producers generally benefit from higher crude, while refiners may not: their margin comes from the spread between crude and refined product prices, which can narrow even as crude rises." },
       { q: "Why do Indian oil marketing companies react to government announcements?", a: "Retail fuel pricing and any compensation arrangements affect the margin they earn per litre, so policy statements can change their profitability without any move in global crude." },
@@ -137,7 +137,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Consumer companies frequently trade at high multiples because their earnings are predictable, which leaves little room for disappointment. Brand strength can erode slowly and invisibly. Discretionary names carry real cyclical risk, and retail models are exposed to lease commitments and inventory that cannot be cleared at full price. Regulation on labelling, advertising and product content varies by market.",
     research:
-      "Consumer stock pages on AlgoInsight show the live quote, ranges, market capitalisation, and where available the dividend yield — relevant because established staples companies often return cash steadily. Comparing a staples name with a discretionary one on the comparison pages shows how differently the two respond to the same market session.",
+      "Consumer stock pages on Algo Insight show the live quote, ranges, market capitalisation, and where available the dividend yield — relevant because established staples companies often return cash steadily. Comparing a staples name with a discretionary one on the comparison pages shows how differently the two respond to the same market session.",
     faqs: [
       { q: "What is the difference between consumer staples and consumer discretionary?", a: "Staples are routine purchases such as food and household products, so volumes hold up through a downturn. Discretionary purchases — apparel, jewellery, durables, dining out — can be postponed, so sales are more cyclical." },
       { q: "Why does the monsoon affect Indian consumer stocks?", a: "Rural incomes are closely tied to the agricultural season, and rural markets are a large share of volumes for many Indian consumer companies. A weak season reduces rural demand well before it shows in national data." },
@@ -162,7 +162,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Fixed-price contracts transfer cost inflation to the contractor. Execution risk, land and clearance delays, and slow payment from public-sector clients stretch working capital and can turn a profitable order into a cash problem. The sector is cyclical and leveraged to investment spending, so downturns are deeper here than in staples. Order announcements are not revenue until the work is executed and paid for.",
     research:
-      "Industrial stock pages on AlgoInsight carry live prices, ranges and capitalisation with liquidity context, which matters because many industrial names are mid-caps where order size affects execution. The paper-trading simulator is a reasonable place to watch how these names behave around results and order announcements before committing real capital elsewhere.",
+      "Industrial stock pages on Algo Insight carry live prices, ranges and capitalisation with liquidity context, which matters because many industrial names are mid-caps where order size affects execution. The paper-trading simulator is a reasonable place to watch how these names behave around results and order announcements before committing real capital elsewhere.",
     faqs: [
       { q: "Why is the order book more important than quarterly revenue for these companies?", a: "Revenue reflects work already executed, while the order book reflects contracted work still to come. A strong quarter with falling order inflow points to weaker future revenue, and the reverse is also true." },
       { q: "What makes industrials cyclical?", a: "Their customers buy equipment and commission projects when demand and financing conditions are favourable, and postpone when they are not. That investment decision is far more volatile than household consumption." },
@@ -187,7 +187,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Earnings are highly cyclical and depend on prices management cannot control. Plants are capital-intensive with high fixed costs, so a fall in volumes hits profit disproportionately. Mining and heavy processing carry environmental liabilities, licensing risk and community obligations. Cyclical peaks tempt the whole industry to add capacity at once, which then depresses prices for years.",
     research:
-      "Materials pages on AlgoInsight show live prices, ranges and market capitalisation with the sector's drivers described. These names are commodity-linked, so a move in the sector often reflects an overseas price print rather than company news — the AI Insight on each page is observational and will not tell you which of the two caused a move.",
+      "Materials pages on Algo Insight show live prices, ranges and market capitalisation with the sector's drivers described. These names are commodity-linked, so a move in the sector often reflects an overseas price print rather than company news — the AI Insight on each page is observational and will not tell you which of the two caused a move.",
     faqs: [
       { q: "Why are commodity producers so cyclical?", a: "They sell a standardised product at a market price. When demand rises, prices and margins expand quickly; when it falls, high fixed costs mean profits shrink faster than revenue." },
       { q: "Why does Chinese demand affect Indian metal stocks?", a: "China is a very large producer and consumer of industrial metals, so its construction activity and export behaviour move global benchmark prices, which then set what producers everywhere can realise." },
@@ -212,7 +212,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Regulatory risk is the central one: a tariff order can change allowed returns for years. Heavy leverage makes refinancing conditions material. Receivables from state distribution companies have historically been a real problem for Indian generators. The transition to renewable capacity requires large investment whose returns depend on assumptions about future demand and technology cost. Utilities are usually low-growth by nature, so total return leans on dividends.",
     research:
-      "Utility pages on AlgoInsight show the live quote, ranges, market capitalisation and dividend yield where the data provider supplies it — the yield is often the most relevant statistic in this sector. Because price moves are typically smaller than in cyclical sectors, longer chart timeframes usually read better than intraday ones.",
+      "Utility pages on Algo Insight show the live quote, ranges, market capitalisation and dividend yield where the data provider supplies it — the yield is often the most relevant statistic in this sector. Because price moves are typically smaller than in cyclical sectors, longer chart timeframes usually read better than intraday ones.",
     faqs: [
       { q: "Why are utilities considered defensive?", a: "Electricity, gas and water demand changes little with the economic cycle, and much of the revenue is regulated or contracted, so earnings are comparatively stable. Stability of earnings is not the same as stability of share price." },
       { q: "Why do utility share prices fall when bond yields rise?", a: "Investors often hold utilities for their dividend income. When safer bonds pay more, the relative appeal of that dividend falls, and utilities also pay more to service their substantial debt." },
@@ -237,7 +237,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Telecom is capital-hungry and usually carries substantial debt, with each technology generation demanding fresh investment before it earns anything. Price wars in concentrated markets can destroy sector profitability quickly. Advertising revenue falls early in a downturn. Regulatory intervention on tariffs, licence fees, content rules and competition is common and can arrive without warning.",
     research:
-      "Communication-sector pages on AlgoInsight show live prices, ranges and capitalisation with the sector drivers explained, and the media sub-sector has a separate page. Subscriber and tariff announcements tend to produce step changes rather than drifts, so the 52-week range context on each page is a useful reference point.",
+      "Communication-sector pages on Algo Insight show live prices, ranges and capitalisation with the sector drivers explained, and the media sub-sector has a separate page. Subscriber and tariff announcements tend to produce step changes rather than drifts, so the 52-week range context on each page is a useful reference point.",
     faqs: [
       { q: "Why is ARPU watched so closely for telecom companies?", a: "Subscriber numbers in mature markets grow slowly, so revenue growth depends mainly on what each user pays. A tariff increase that holds without heavy churn improves profitability far faster than adding customers." },
       { q: "Why are telecom operators heavily indebted?", a: "Spectrum licences and network build-outs require very large upfront payments that are recovered over many years of subscriber revenue, and each technology upgrade repeats the cycle." },
@@ -262,7 +262,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Real estate is cyclical, illiquid at the asset level and highly sensitive to interest rates. Projects can stall for reasons entirely outside the market: approvals, litigation, land title. Stated asset values rest on assumptions and are not marked to a live market the way listed shares are. Leverage amplifies both directions, and a downturn in sales can quickly become a funding problem for a developer mid-project.",
     research:
-      "Real-estate pages on AlgoInsight show live prices, ranges and capitalisation with sector drivers set out. These shares often move on interest-rate expectations before any company news, so it is worth reading them alongside the financials sector page and the relevant index.",
+      "Real-estate pages on Algo Insight show live prices, ranges and capitalisation with sector drivers set out. These shares often move on interest-rate expectations before any company news, so it is worth reading them alongside the financials sector page and the relevant index.",
     faqs: [
       { q: "Why are property developers so sensitive to interest rates?", a: "Rates set the monthly cost of a mortgage, which determines how much buyers can afford, and they also set the developer's own borrowing cost while a project is under construction." },
       { q: "How is a REIT different from a developer?", a: "A REIT owns completed, income-producing property and distributes most of the rent it collects. A developer builds and sells, so its cash flow is lumpy and tied to launches, approvals and collections." },
@@ -287,7 +287,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Automotive is capital-intensive and cyclical, with high fixed costs that magnify volume declines. Model cycles create winners and losers within the same market. Regulatory deadlines require investment whether or not demand supports it. The electric transition is a structural risk for suppliers whose products relate to internal combustion engines. Monthly volume data makes sentiment in this sector quick to shift.",
     research:
-      "Automotive pages on AlgoInsight carry live prices, ranges and capitalisation with sector drivers described. Monthly sales disclosures make these shares event-driven; the comparison pages are useful for reading a manufacturer against a supplier, since the two often diverge on the same news.",
+      "Automotive pages on Algo Insight carry live prices, ranges and capitalisation with sector drivers described. Monthly sales disclosures make these shares event-driven; the comparison pages are useful for reading a manufacturer against a supplier, since the two often diverge on the same news.",
     faqs: [
       { q: "Why are commercial vehicle sales watched as an economic indicator?", a: "Fleet operators buy trucks only when freight volumes and rates justify the investment, so orders tend to turn early in an industrial recovery and fall early in a slowdown." },
       { q: "What is the difference between wholesale and retail vehicle numbers?", a: "Wholesale counts vehicles dispatched to dealers; retail counts vehicles sold to customers. When wholesale runs ahead of retail, dealer inventory is building and production cuts or discounts often follow." },
@@ -312,7 +312,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Content spending is committed before anyone knows whether audiences will respond, so results are lumpy. Competition for attention is intense and switching costs are low, particularly in streaming. Accounting judgements about amortising content make profit comparisons between companies harder than usual. Exhibition depends on a release calendar that the exhibitor does not control.",
     research:
-      "Media pages on AlgoInsight show live prices, ranges and capitalisation with the sector's drivers explained; the broader communication services page covers the network and platform side. Because results here can swing on a single title or rights deal, the range-position and volatility context on each asset page is worth reading before drawing conclusions from one session.",
+      "Media pages on Algo Insight show live prices, ranges and capitalisation with the sector's drivers explained; the broader communication services page covers the network and platform side. Because results here can swing on a single title or rights deal, the range-position and volatility context on each asset page is worth reading before drawing conclusions from one session.",
     faqs: [
       { q: "Why is content spending treated differently from ordinary costs?", a: "Content earns revenue over years, so its cost is amortised across that period rather than charged in full when produced. Two companies with similar spending can therefore report quite different profits depending on their amortisation assumptions." },
       { q: "Why is media advertising revenue an early cyclical indicator?", a: "Advertising is one of the easiest budgets for a company to cut quickly, so media revenue often weakens before broader economic data confirms a slowdown." },
@@ -337,7 +337,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Many fintech businesses grew while prioritising scale over profit, so the path to sustained earnings is genuinely uncertain for some. Regulatory change is the largest single risk and can arrive abruptly. Digital lending carries real credit risk that only becomes visible in a downturn. Competition includes both incumbent banks and other well-funded platforms, and switching costs for consumers are often low. Data security and fraud losses are ongoing operational exposures.",
     research:
-      "Fintech pages on AlgoInsight show live prices, ranges and market capitalisation with sector drivers noted; the financials and banking pages cover the regulated lenders these companies compete with. Because valuations here often rest on growth expectations rather than current profit, the volatility context on each page tends to be as informative as the price itself.",
+      "Fintech pages on Algo Insight show live prices, ranges and market capitalisation with sector drivers noted; the financials and banking pages cover the regulated lenders these companies compete with. Because valuations here often rest on growth expectations rather than current profit, the volatility context on each page tends to be as informative as the price itself.",
     faqs: [
       { q: "Is a digital lender less risky than a bank because it is technology-led?", a: "No. Whoever bears the loan bears the credit risk, regardless of how the loan was originated. Digital lenders also typically borrow from markets rather than hold deposits, which usually means a higher cost of funds." },
       { q: "What does take rate mean?", a: "The share of processed transaction value a platform keeps as revenue. Small changes in take rate move profitability substantially because payment volumes are large and costs per transaction are thin." },
@@ -363,7 +363,7 @@ export const SECTOR_PROFILES: Record<string, SectorProfile> = {
     risks:
       "Banks are leveraged institutions, so a small deterioration in loan quality has a large effect on equity. Loan losses surface late, often after the economic news has already turned. Concentration in a single borrower group or sector can undo years of profit. Confidence and liquidity are inseparable for a bank, and equity raising to repair capital dilutes existing shareholders. Regulatory action on a specific bank — restrictions on new business, for example — is a real and unpredictable risk.",
     research:
-      "Bank pages on AlgoInsight show the live quote, day and 52-week ranges, market capitalisation and where available the price-to-earnings ratio, alongside an observational AI Insight. Reading an individual bank against the NIFTY Bank index page separates sector-wide policy moves from bank-specific news, and the broader financials page covers insurers, non-bank lenders and market infrastructure.",
+      "Bank pages on Algo Insight show the live quote, day and 52-week ranges, market capitalisation and where available the price-to-earnings ratio, alongside an observational AI Insight. Reading an individual bank against the NIFTY Bank index page separates sector-wide policy moves from bank-specific news, and the broader financials page covers insurers, non-bank lenders and market infrastructure.",
     faqs: [
       { q: "What is a non-performing asset?", a: "A loan on which repayment has stopped for a defined period, typically 90 days. Once classified, the bank must set aside provisions against it, which directly reduces reported profit." },
       { q: "Why is the CASA ratio important?", a: "Current and savings deposits are the cheapest and most stable funding available to a bank. A higher share of them supports lending margins and makes earnings less sensitive to rising market rates." },

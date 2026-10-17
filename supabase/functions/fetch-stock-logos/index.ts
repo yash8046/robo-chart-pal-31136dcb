@@ -117,7 +117,7 @@ async function validateLogoUrl(url: string): Promise<Validation> {
   if (!/^https:\/\//i.test(url)) return { ok: false, reason: 'non-https logo url' };
   if (looksBadLogoUrl(url)) return { ok: false, reason: 'favicon or placeholder url rejected' };
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 AlgoInsightLogoFetcher/1.0' }, redirect: 'follow' });
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 Algo InsightLogoFetcher/1.0' }, redirect: 'follow' });
     if (!res.ok) return { ok: false, reason: `logo http ${res.status}` };
     const blob = await res.blob();
     if (blob.size < MIN_BYTES) return { ok: false, reason: 'logo file too small' };
@@ -164,7 +164,7 @@ async function convertToPng(blob: Blob) {
 }
 
 async function fetchJson(url: string) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 AlgoInsightLogoFetcher/1.0' } });
+  const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 Algo InsightLogoFetcher/1.0' } });
   if (!res.ok) return null;
   return res.json().catch(() => null);
 }

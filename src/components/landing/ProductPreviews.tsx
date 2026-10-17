@@ -161,7 +161,7 @@ export function InsightPreview({ className }: { className?: string }) {
         ))}
       </div>
       <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
-        Observational only. AlgoInsight never issues buy or sell recommendations.
+        Observational only. Algo Insight never issues buy or sell recommendations.
       </p>
     </Frame>
   );

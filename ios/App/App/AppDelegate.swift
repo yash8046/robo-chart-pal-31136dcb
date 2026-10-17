@@ -44,7 +44,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Registering a syntactically valid placeholder app keeps that call a
         // no-op: Firebase features stay dead, but the app launches and every
         // non-Firebase feature works.
-        NSLog("[AlgoInsight] GoogleService-Info.plist is missing from the App target. "
+        NSLog("[Algo Insight] GoogleService-Info.plist is missing from the App target. "
             + "Firebase (push, analytics, native Google sign-in) is DISABLED. "
             + "Register an iOS app with bundle ID com.algo.insight in Firebase project "
             + "algo-insight-1049f, download GoogleService-Info.plist and add it to ios/App/App/.")

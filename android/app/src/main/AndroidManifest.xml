@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:name=".AlgoInsightApp"
+        android:name=".Algo InsightApp"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:largeHeap="true"

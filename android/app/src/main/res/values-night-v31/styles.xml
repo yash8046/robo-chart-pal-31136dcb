@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Dark" />
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.Algo Insight.Launch.Dark" />
 </resources>

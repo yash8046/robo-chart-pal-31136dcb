@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * THE single Google Mobile Ads SDK initialization path for the whole app.
  *
- * Before this class existed, {@link AlgoInsightApp} and {@link NativeAdManager}
+ * Before this class existed, {@link Algo InsightApp} and {@link NativeAdManager}
  * each called {@code MobileAds.initialize()} independently. The SDK's
  * initialize() does heavy work (disk IO, config fetch, mediation adapter
  * discovery) behind an internal lock — two concurrent callers meant the second

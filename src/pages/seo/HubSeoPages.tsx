@@ -29,15 +29,15 @@ export function MarketSeoPage() {
   const isCrypto = r === "crypto";
   const isIndia = r === "india";
   const title = isCrypto
-    ? "Cryptocurrency Prices, Charts & AI Insights — AlgoInsight"
+    ? "Cryptocurrency Prices, Charts & AI Insights — Algo Insight"
     : isIndia
     ? "Indian Stock Market (NSE / BSE) — Live Prices, Charts & AI Insights"
     : "US Stock Market — Live Prices, Charts & AI Insights";
   const description = isCrypto
-    ? "Live prices, interactive charts and non-advisory AI insights for the top cryptocurrencies. Paper-trade risk-free with AlgoInsight."
+    ? "Live prices, interactive charts and non-advisory AI insights for the top cryptocurrencies. Paper-trade risk-free with Algo Insight."
     : isIndia
-    ? "Live NSE / BSE prices, interactive charts, technicals and non-advisory AI insights for Indian stocks. Practise trading risk-free in AlgoInsight."
-    : "Live NASDAQ and NYSE prices, interactive charts, technicals and non-advisory AI insights for US stocks. Practise trading risk-free in AlgoInsight.";
+    ? "Live NSE / BSE prices, interactive charts, technicals and non-advisory AI insights for Indian stocks. Practise trading risk-free in Algo Insight."
+    : "Live NASDAQ and NYSE prices, interactive charts, technicals and non-advisory AI insights for US stocks. Practise trading risk-free in Algo Insight.";
   const pathname = `/market/${r}`;
   const url = canonicalUrl(pathname);
   const items = isCrypto
@@ -47,9 +47,9 @@ export function MarketSeoPage() {
     : US_STOCK_UNIVERSE.slice(0, 60).map((s) => ({ href: `/stocks/${s.symbol.toLowerCase()}`, label: s.name, sub: s.symbol }));
 
   const faqs: FaqItem[] = [
-    { q: isCrypto ? "How does AlgoInsight track crypto prices?" : "How does AlgoInsight source these prices?", a: isCrypto ? "Prices stream from public crypto spot-market feeds in real time over a live connection." : "Prices are sourced from public market-data feeds, typically refreshing within a few seconds during market hours." },
-    { q: "Can I trade real money on AlgoInsight?", a: "No. AlgoInsight is a research and paper-trading platform. Every user starts with virtual capital and can practise long or short positions risk-free." },
-    { q: "Does AlgoInsight give buy or sell recommendations?", a: "No. All AI Insights are observational — framed as BULLISH / BEARISH / NEUTRAL BIAS. AlgoInsight is not a SEBI-registered investment advisor or SEC-registered broker-dealer." },
+    { q: isCrypto ? "How does Algo Insight track crypto prices?" : "How does Algo Insight source these prices?", a: isCrypto ? "Prices stream from public crypto spot-market feeds in real time over a live connection." : "Prices are sourced from public market-data feeds, typically refreshing within a few seconds during market hours." },
+    { q: "Can I trade real money on Algo Insight?", a: "No. Algo Insight is a research and paper-trading platform. Every user starts with virtual capital and can practise long or short positions risk-free." },
+    { q: "Does Algo Insight give buy or sell recommendations?", a: "No. All AI Insights are observational — framed as BULLISH / BEARISH / NEUTRAL BIAS. Algo Insight is not a SEBI-registered investment advisor or SEC-registered broker-dealer." },
   ];
   const breadcrumbs = [{ name: "Home", url: canonicalUrl("/") }, { name: isCrypto ? "Crypto" : isIndia ? "Indian market" : "US market", url }];
   const schemas = [organizationSchema(), breadcrumbSchema(breadcrumbs), faqSchema(faqs), articleSchema({ headline: title, description, url })];
@@ -84,10 +84,10 @@ export function SectorSeoPage() {
   ];
   const pathname = `/sector/${sector.slug}`;
   const url = canonicalUrl(pathname);
-  const title = `${sector.name} Sector — What Moves It, Key Metrics & Stocks | AlgoInsight`;
+  const title = `${sector.name} Sector — What Moves It, Key Metrics & Stocks | Algo Insight`;
   const description = profile
-    ? `${profile.summary} Live prices, sector drivers, terminology and non-advisory AI insight for ${sector.name} stocks on AlgoInsight.`
-    : `Track ${sector.name} sector stocks across US and Indian markets. Live prices, technicals and non-advisory AI insights on AlgoInsight.`;
+    ? `${profile.summary} Live prices, sector drivers, terminology and non-advisory AI insight for ${sector.name} stocks on Algo Insight.`
+    : `Track ${sector.name} sector stocks across US and Indian markets. Live prices, technicals and non-advisory AI insights on Algo Insight.`;
   const breadcrumbs = [{ name: "Home", url: canonicalUrl("/") }, { name: `${sector.name} sector`, url }];
   const faqs: FaqItem[] = profile ? profile.faqs : [];
   const schemas = [
@@ -126,10 +126,10 @@ export function SectorSeoPage() {
           <SeoSection heading={`Risks and considerations`}>
             <p>{profile.risks}</p>
           </SeoSection>
-          <SeoSection heading={`Researching ${sector.name} on AlgoInsight`}>
+          <SeoSection heading={`Researching ${sector.name} on Algo Insight`}>
             <p>{profile.research}</p>
             <p className="mt-3">
-              AlgoInsight is a research and paper-trading platform, not an advisory service. Nothing on this page is a
+              Algo Insight is a research and paper-trading platform, not an advisory service. Nothing on this page is a
               recommendation to buy or sell any security. See the{" "}
               <a href="/editorial-policy" className="underline">editorial and AI content policy</a> for how this content is
               produced, and the <a href="/disclaimer" className="underline">disclaimer</a> for the limits of what we publish.
@@ -169,10 +169,10 @@ export function ExchangeSeoPage() {
   const detail = exchangeDetail(ex.slug);
   const pathname = `/exchange/${ex.slug}`;
   const url = canonicalUrl(pathname);
-  const title = `${ex.name} — Trading Hours, Settlement, Order Types & Listed Stocks | AlgoInsight`;
+  const title = `${ex.name} — Trading Hours, Settlement, Order Types & Listed Stocks | Algo Insight`;
   const description = detail
-    ? `${detail.summary} Sessions, settlement, order types and live prices for ${ex.name} coverage on AlgoInsight.`
-    : `Track ${ex.name} listed companies. Live prices, technicals and non-advisory AI insights on AlgoInsight.`;
+    ? `${detail.summary} Sessions, settlement, order types and live prices for ${ex.name} coverage on Algo Insight.`
+    : `Track ${ex.name} listed companies. Live prices, technicals and non-advisory AI insights on Algo Insight.`;
   const breadcrumbs = [{ name: "Home", url: canonicalUrl("/") }, { name: ex.name, url }];
   const faqs: FaqItem[] = detail ? detail.faqs : [];
   const schemas = [
@@ -218,10 +218,10 @@ export function ExchangeSeoPage() {
           <SeoSection heading="Practical considerations and risks">
             <p>{detail.considerations}</p>
           </SeoSection>
-          <SeoSection heading={`${ex.name} coverage on AlgoInsight`}>
+          <SeoSection heading={`${ex.name} coverage on Algo Insight`}>
             <p>{detail.research}</p>
             <p className="mt-3">
-              AlgoInsight is a research and paper-trading platform and does not execute real orders on this or any other
+              Algo Insight is a research and paper-trading platform and does not execute real orders on this or any other
               exchange. See the <a href="/editorial-policy" className="underline">editorial and AI content policy</a> and{" "}
               <a href="/disclaimer" className="underline">disclaimer</a>.
             </p>
@@ -229,7 +229,7 @@ export function ExchangeSeoPage() {
         </>
       ) : (
         <SeoSection heading={`Trading hours & context`}>
-          <p>{ex.region === "us" ? `${ex.name} operates during US market hours (09:30–16:00 ET, Monday–Friday, excluding US holidays).` : `${ex.name} operates during Indian market hours (09:15–15:30 IST, Monday–Friday, excluding Indian holidays).`} AlgoInsight tracks {ex.name}-listed companies in real time and offers a paper-trading simulator so you can practise without risking real capital.</p>
+          <p>{ex.region === "us" ? `${ex.name} operates during US market hours (09:30–16:00 ET, Monday–Friday, excluding US holidays).` : `${ex.name} operates during Indian market hours (09:15–15:30 IST, Monday–Friday, excluding Indian holidays).`} Algo Insight tracks {ex.name}-listed companies in real time and offers a paper-trading simulator so you can practise without risking real capital.</p>
         </SeoSection>
       )}
 
@@ -267,13 +267,13 @@ export function CompareSeoPage() {
 
   const pathname = `/compare/${a}-vs-${b}`;
   const url = canonicalUrl(pathname);
-  const title = `${aSym} vs ${bSym} — Side-by-side Comparison | AlgoInsight`;
-  const description = `Compare ${aName} (${aSym}) vs ${bName} (${bSym}). Live prices, technicals and non-advisory AI insights side by side on AlgoInsight.`;
+  const title = `${aSym} vs ${bSym} — Side-by-side Comparison | Algo Insight`;
+  const description = `Compare ${aName} (${aSym}) vs ${bName} (${bSym}). Live prices, technicals and non-advisory AI insights side by side on Algo Insight.`;
   const breadcrumbs = [{ name: "Home", url: canonicalUrl("/") }, { name: `${aSym} vs ${bSym}`, url }];
   const faqs: FaqItem[] = [
-    { q: `Should I buy ${aSym} or ${bSym}?`, a: `AlgoInsight does not make buy or sell recommendations. This page shows an observational comparison of live prices and technical context for both — the decision remains yours.` },
+    { q: `Should I buy ${aSym} or ${bSym}?`, a: `Algo Insight does not make buy or sell recommendations. This page shows an observational comparison of live prices and technical context for both — the decision remains yours.` },
     { q: `How are these prices sourced?`, a: `Stock prices come from public market-data feeds; crypto prices from public spot-market feeds. Both refresh in near real time on the individual asset pages linked below.` },
-    { q: `Can I paper-trade both on AlgoInsight?`, a: `Yes. Every AlgoInsight user starts with virtual capital and can practise trades on ${aSym}, ${bSym}, and thousands of other tickers risk-free.` },
+    { q: `Can I paper-trade both on Algo Insight?`, a: `Yes. Every Algo Insight user starts with virtual capital and can practise trades on ${aSym}, ${bSym}, and thousands of other tickers risk-free.` },
   ];
   const schemas = [organizationSchema(), breadcrumbSchema(breadcrumbs), faqSchema(faqs), articleSchema({ headline: title, description, url })];
 

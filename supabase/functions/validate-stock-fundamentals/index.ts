@@ -114,7 +114,7 @@ function extractRatio(html: string, label: string) {
 
 async function fetchJson(url: string) {
   const res = await fetch(url, {
-    headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentalsValidator/1.0" },
+    headers: { "User-Agent": "Mozilla/5.0 Algo InsightFundamentalsValidator/1.0" },
   });
   if (!res.ok) return null;
   return res.json().catch(() => null);
@@ -184,7 +184,7 @@ async function fetchFundamentals(candidate: string): Promise<FundamentalResult |
   const base = candidate.replace(/\.NS$|\.BO$/i, "").replace(/&/g, "").replace(/[^A-Z0-9-]/gi, "").toUpperCase();
   if (base && !/^[A-Z]{1,5}$/.test(base)) {
     const htmlRes = await fetch(`https://www.screener.in/company/${encodeURIComponent(base)}/consolidated/`, {
-      headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentalsValidator/1.0" },
+      headers: { "User-Agent": "Mozilla/5.0 Algo InsightFundamentalsValidator/1.0" },
     }).catch(() => null);
     if (htmlRes?.ok) {
       const html = await htmlRes.text();
@@ -214,7 +214,7 @@ async function fetchFundamentals(candidate: string): Promise<FundamentalResult |
     if (stooqBase && !/[^a-z0-9-]/.test(stooqBase)) {
       const url = `https://stooq.com/q/l/?s=${encodeURIComponent(stooqBase)}.us&f=sd2t2ohlcvpedym1&h&e=csv`;
       const csvRes = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentalsValidator/1.0" },
+        headers: { "User-Agent": "Mozilla/5.0 Algo InsightFundamentalsValidator/1.0" },
       }).catch(() => null);
       if (csvRes?.ok) {
         const text = await csvRes.text();

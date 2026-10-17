@@ -2,8 +2,8 @@
 // Keep BASE_URL in sync with the canonical project domain.
 
 export const SEO_BASE_URL = "https://algoinsight.in";
-export const SEO_SITE_NAME = "AlgoInsight";
-export const SEO_ORG_NAME = "AlgoInsight";
+export const SEO_SITE_NAME = "Algo Insight";
+export const SEO_ORG_NAME = "Algo Insight";
 export const SEO_ORG_LOGO = `${SEO_BASE_URL}/app-icon.png`;
 export const SEO_DEFAULT_OG_IMAGE = `${SEO_BASE_URL}/og-image.jpg?v=2`;
 

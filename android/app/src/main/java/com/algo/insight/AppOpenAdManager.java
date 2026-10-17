@@ -50,7 +50,7 @@ import java.lang.ref.WeakReference;
  *  5. FAILURE IS SILENT. Every SDK boundary is isolated; a throw degrades to
  *     "no ad" and the app continues.
  *
- * Only ONE instance may exist; it is owned by AlgoInsightApp.
+ * Only ONE instance may exist; it is owned by Algo InsightApp.
  */
 public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks, DefaultLifecycleObserver {
 

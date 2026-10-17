@@ -6,7 +6,7 @@ interface BrandLogoProps {
 
 export default function BrandLogo({
   className = 'h-8 w-8',
-  alt = 'AlgoInsight logo',
+  alt = 'Algo Insight logo',
   priority = false,
 }: BrandLogoProps) {
   return (

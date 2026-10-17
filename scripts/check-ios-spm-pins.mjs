@@ -10,7 +10,7 @@ import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const APP = path.join(ROOT, 'ios/App');
-const RESOLVED = path.join(APP, 'AlgoInsight.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved');
+const RESOLVED = path.join(APP, 'Algo Insight.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved');
 
 const V = (s) => {
   const m = /^v?(\d+)\.(\d+)(?:\.(\d+))?$/.exec(s || '');
@@ -38,10 +38,10 @@ for (const [, p] of cap.matchAll(/path:\s*"([^"]+)"/g)) {
   const f = path.join(APP, 'CapApp-SPM', p, 'Package.swift');
   if (fs.existsSync(f)) collect(fs.readFileSync(f, 'utf8'), p.split('node_modules/').pop());
 }
-const pbx = fs.readFileSync(path.join(APP, 'AlgoInsight.xcodeproj/project.pbxproj'), 'utf8');
+const pbx = fs.readFileSync(path.join(APP, 'Algo Insight.xcodeproj/project.pbxproj'), 'utf8');
 for (const [, url, kind, mv] of pbx.matchAll(/repositoryURL = "([^"]+)";\s*requirement = \{\s*kind = (\w+);\s*minimumVersion = ([\d.]+);/g)) {
   const v = V(mv);
-  reqs.push({ id: ident(url), url, range: [v, kind === 'upToNextMinorVersion' ? [v[0], v[1] + 1, 0] : [v[0] + 1, 0, 0]], src: 'AlgoInsight.xcodeproj' });
+  reqs.push({ id: ident(url), url, range: [v, kind === 'upToNextMinorVersion' ? [v[0], v[1] + 1, 0] : [v[0] + 1, 0, 0]], src: 'Algo Insight.xcodeproj' });
 }
 
 if (!fs.existsSync(RESOLVED)) { console.error(`[spm-check] missing ${RESOLVED}`); process.exit(1); }

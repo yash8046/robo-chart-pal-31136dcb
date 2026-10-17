@@ -20,9 +20,9 @@ Dependencies are managed with **Swift Package Manager** (no CocoaPods).
 
 | Item | Where |
 | --- | --- |
-| Bundle ID `com.algo.insight` | `AlgoInsight.xcodeproj` |
+| Bundle ID `com.algo.insight` | `Algo Insight.xcodeproj` |
 | Display name `Algo Insight` | `App/Info.plist` |
-| Deployment target iOS 15.0 | `AlgoInsight.xcodeproj` |
+| Deployment target iOS 15.0 | `Algo Insight.xcodeproj` |
 | Deep link scheme `com.algo.insight://` (OAuth callback, matches Android) | `App/Info.plist` |
 | Push notifications background mode | `App/Info.plist` |
 | Files-app access for CSV exports | `App/Info.plist` |
@@ -51,7 +51,7 @@ These are Android-only and now no-op on iOS instead of calling a missing plugin:
    In the Firebase console open the **same** project Android already uses,
    `algo-insight-1049f` (project number `824601819203`), then
    *Add app > iOS* with bundle ID **`com.algo.insight`** (it must match
-   `PRODUCT_BUNDLE_IDENTIFIER` in `AlgoInsight.xcodeproj` / `appId` in
+   `PRODUCT_BUNDLE_IDENTIFIER` in `Algo Insight.xcodeproj` / `appId` in
    `capacitor.config.ts`). Download `GoogleService-Info.plist` and save it as:
 
    ```
@@ -112,7 +112,7 @@ npx cap open ios
 ```
 
 Then in Xcode: File > Packages > Reset Package Caches, and
-File > Packages > Resolve Package Versions. Open `ios/App/AlgoInsight.xcodeproj`
+File > Packages > Resolve Package Versions. Open `ios/App/Algo Insight.xcodeproj`
 (there is no `.xcworkspace` — this project uses SPM, not CocoaPods).
 
 If it still fails, check Xcode's Report navigator for the *first* failing
@@ -144,4 +144,4 @@ then in Xcode: File > Packages > Reset Package Caches, then Resolve Package Vers
   once if JS never reports first paint (cold-start blank screen recovery).
 - Google login uses the native GoogleSignIn SDK via
   `@capacitor-firebase/authentication`; the browser flow is only a fallback.
-- GoogleMobileAds is wired as a remote Swift package in `AlgoInsight.xcodeproj`.
+- GoogleMobileAds is wired as a remote Swift package in `Algo Insight.xcodeproj`.

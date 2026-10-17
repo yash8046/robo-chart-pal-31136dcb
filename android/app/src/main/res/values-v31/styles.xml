@@ -3,26 +3,26 @@
 
     <!-- One explicit brand icon on the resolved light/dark launch surface.
          Never fall back to the system's implicitly masked launcher icon. -->
-    <style name="Theme.AlgoInsight.Launch.Light" parent="Theme.SplashScreen">
+    <style name="Theme.Algo Insight.Launch.Light" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/algo_splash_light</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_brand_icon</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_light</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="android:windowBackground">@color/algo_splash_light</item>
         <item name="android:colorBackground">@color/algo_splash_light</item>
-        <item name="postSplashScreenTheme">@style/Theme.AlgoInsight.Base.Light</item>
+        <item name="postSplashScreenTheme">@style/Theme.Algo Insight.Base.Light</item>
     </style>
 
-    <style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.SplashScreen">
+    <style name="Theme.Algo Insight.Launch.Dark" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/algo_splash_dark</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_brand_icon</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_dark</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="android:windowBackground">@color/algo_splash_dark</item>
         <item name="android:colorBackground">@color/algo_splash_dark</item>
-        <item name="postSplashScreenTheme">@style/Theme.AlgoInsight.Base.Dark</item>
+        <item name="postSplashScreenTheme">@style/Theme.Algo Insight.Base.Dark</item>
     </style>
 
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Light" />
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.Algo Insight.Launch.Light" />
 
 </resources>

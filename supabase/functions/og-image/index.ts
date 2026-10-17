@@ -31,7 +31,7 @@ async function fetchStock(symbol: string) {
   try {
     const r = await fetch(
       `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbol)}`,
-      { headers: { "User-Agent": "Mozilla/5.0 (AlgoInsight og-image)" } },
+      { headers: { "User-Agent": "Mozilla/5.0 (Algo Insight og-image)" } },
     );
     if (!r.ok) return null;
     const j = await r.json();
@@ -136,7 +136,7 @@ function buildSvg(opts: {
     </text>
     <g transform="translate(72, 560)">
       <circle cx="14" cy="14" r="14" fill="#3b82f6"/>
-      <text x="46" y="22" font-size="26" fill="#e2e8f0" font-weight="600">AlgoInsight</text>
+      <text x="46" y="22" font-size="26" fill="#e2e8f0" font-weight="600">Algo Insight</text>
       <text x="46" y="52" font-size="20" fill="#64748b" font-weight="500">algoinsight.in</text>
     </g>
   </g>
@@ -162,7 +162,7 @@ serve(async (req) => {
     });
   }
 
-  let title = titleParam || symbol || "AlgoInsight";
+  let title = titleParam || symbol || "Algo Insight";
   let subtitle = subtitleParam || "Live market intelligence";
   let price = "—";
   let change = { text: "", color: "#94a3b8" };

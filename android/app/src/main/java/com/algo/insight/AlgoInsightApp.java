@@ -25,7 +25,7 @@ import android.webkit.WebView;
  * the preloaded App Open Ad + nudge the WebView to free RAM when the OS
  * signals memory pressure.
  */
-public class AlgoInsightApp extends Application implements ComponentCallbacks2 {
+public class Algo InsightApp extends Application implements ComponentCallbacks2 {
 
     private static final String TAG = "STARTUP_AD";
 
