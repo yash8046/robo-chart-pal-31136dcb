@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -118,6 +119,24 @@ export default function AdminUsersPage() {
   }, []);
 
   useEffect(() => { loadCounts(); }, [loadCounts]);
+
+  // Deep link from other admin pages (e.g. Statistics): ?user=<id>&q=<email>
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const targetId = searchParams.get('user');
+    if (!targetId) return;
+    const q = searchParams.get('q') || targetId;
+    (async () => {
+      const { data } = await (supabase as any).rpc('admin_list_users', { _search: q, _limit: 10, _offset: 0 });
+      const rows: UserRow[] = data?.rows ?? data?.users ?? [];
+      const match = rows.find((r) => r.id === targetId);
+      if (match) setSelected({ ...match, plan: normalizePlan(match.plan) });
+      else toast({ title: 'User not found', variant: 'destructive' });
+      const next = new URLSearchParams(searchParams);
+      next.delete('user'); next.delete('q');
+      setSearchParams(next, { replace: true });
+    })();
+  }, [searchParams, setSearchParams]);
 
   // When filtering by plan we pull a larger batch and filter client-side so counts
   // are accurate without changing the RPC contract.

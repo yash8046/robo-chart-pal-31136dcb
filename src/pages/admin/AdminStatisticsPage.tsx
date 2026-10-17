@@ -616,10 +616,25 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
   );
 }
 
-function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
+export function userDetailHref(userId?: string | null, email?: string | null) {
+  if (!userId) return null;
+  const p = new URLSearchParams({ user: userId });
+  if (email) p.set('q', email);
+  return `/admin/users?${p.toString()}`;
+}
+
+function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone, userId, email }: any) {
   const toneClass = (t?: string) => t === 'pos' ? 'text-emerald-400' : t === 'neg' ? 'text-rose-400' : 'text-foreground';
+  const navigate = useNavigate();
+  const href = userDetailHref(userId, email ?? (typeof sub === 'string' && sub.includes('@') ? sub : null));
   return (
-    <div className="flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40">
+    <div
+      className={cn('flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40', href && 'cursor-pointer')}
+      role={href ? 'button' : undefined}
+      tabIndex={href ? 0 : undefined}
+      onClick={href ? () => navigate(href) : undefined}
+      onKeyDown={href ? (e) => { if (e.key === 'Enter') navigate(href); } : undefined}
+    >
       <div className={cn(
         'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold',
         rank === 1 ? 'bg-amber-500/20 text-amber-400'
