@@ -145,10 +145,6 @@ function CryptoSummary() {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1.5 px-1">
-        <FlaskConical className="w-3 h-3 text-warning/60" />
-        <span className="text-[9px] text-warning/70 font-medium tracking-wide uppercase">Simulation · Virtual Money</span>
-      </div>
 
       <div className="px-1">
         <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider mb-0.5">Holdings Value</p>

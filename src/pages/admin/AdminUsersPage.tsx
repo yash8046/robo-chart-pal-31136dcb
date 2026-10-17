@@ -54,6 +54,7 @@ interface UserRow {
   trade_count: number;
   open_positions: number;
   is_admin_user: boolean;
+  signup_platform?: string | null;
 }
 
 function formatExpiry(iso: string | null | undefined): { label: string; tone: 'ok' | 'soon' | 'expired' } | null {
@@ -276,7 +277,10 @@ export default function AdminUsersPage() {
                     </div>
                     <div className="truncate text-[12px] text-muted-foreground/80">{u.email}</div>
                   </div>
-                  <Badge variant="outline" className="shrink-0 text-[10px] px-2 py-0.5 border-border">{planLabel(u.plan)}</Badge>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-border">{planLabel(u.plan)}</Badge>
+                    <PlatformBadge platform={u.signup_platform} />
+                  </div>
                 </div>
 
                 {/* Stats grid */}
@@ -305,17 +309,17 @@ export default function AdminUsersPage() {
         </div>
 
         {/* Desktop: table */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="hidden md:block">
+          <table className="w-full table-fixed text-sm">
             <thead className="border-b border-border/50 bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 text-left font-medium">User</th>
-                <th className="px-4 py-3 text-left font-medium">Plan</th>
-                <th className="px-4 py-3 text-right font-medium">Credits</th>
-                <th className="px-4 py-3 text-right font-medium">Trades</th>
-                <th className="px-4 py-3 text-right font-medium">Positions</th>
-                <th className="px-4 py-3 text-left font-medium">Status</th>
-                <th className="px-4 py-3 text-left font-medium">Joined</th>
+                <th className="w-[34%] px-3 py-3 text-left font-medium">User</th>
+                <th className="px-3 py-3 text-left font-medium">Plan</th>
+                <th className="px-3 py-3 text-right font-medium">Credits</th>
+                <th className="px-3 py-3 text-right font-medium">Trades</th>
+                <th className="px-3 py-3 text-right font-medium">Positions</th>
+                <th className="px-3 py-3 text-left font-medium">Status</th>
+                <th className="px-3 py-3 text-left font-medium">Joined · Platform</th>
               </tr>
             </thead>
             <tbody>
@@ -331,13 +335,13 @@ export default function AdminUsersPage() {
                   onClick={() => setSelected(u)}
                   className="cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/40 last:border-0"
                 >
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
                       <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
                         {(u.full_name || u.email || '?').charAt(0).toUpperCase()}
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 truncate font-medium">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-1.5 truncate font-medium">
                           {u.full_name || u.email}
                           {u.is_admin_user && <Badge variant="outline" className="h-4 border-primary/40 px-1 text-[9px] uppercase tracking-wide text-primary">Admin</Badge>}
                         </div>
@@ -345,7 +349,7 @@ export default function AdminUsersPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3">
                     <div className="flex flex-col items-start gap-1">
                       <Badge variant="outline">{planLabel(u.plan)}</Badge>
                       {(() => {
@@ -364,18 +368,19 @@ export default function AdminUsersPage() {
                       })()}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{u.total_credits}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{u.trade_count}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{u.open_positions}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3 text-right tabular-nums">{u.total_credits}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{u.trade_count}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{u.open_positions}</td>
+                  <td className="px-3 py-3">
                     {u.is_banned ? (
                       <Badge className="bg-destructive/15 text-destructive">Banned</Badge>
                     ) : (
                       <Badge variant="outline" className="border-emerald-500/30 text-emerald-400">Active</Badge>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {new Date(u.created_at).toLocaleDateString('en-GB')}
+                  <td className="px-3 py-3 text-xs text-muted-foreground">
+                    <div>{new Date(u.created_at).toLocaleDateString('en-GB')}</div>
+                    <div className="mt-1"><PlatformBadge platform={u.signup_platform} /></div>
                   </td>
                 </tr>
               ))}
@@ -411,6 +416,12 @@ export default function AdminUsersPage() {
       )}
     </div>
   );
+}
+
+const PLATFORM_LABEL: Record<string, string> = { android: 'Android', ios: 'iOS', web: 'Website' };
+function PlatformBadge({ platform }: { platform?: string | null }) {
+  const label = PLATFORM_LABEL[(platform || '').toLowerCase()] || 'Unknown';
+  return <Badge variant="outline" className="h-4 shrink-0 px-1 text-[9px] uppercase tracking-wide text-muted-foreground">{label}</Badge>;
 }
 
 function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () => void; onMutated: (patch?: Partial<UserRow>) => void }) {
