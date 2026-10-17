@@ -84,6 +84,8 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
     private static final String PREFS_NAME = "admob_prefs";
     private static final String KEY_AD_FREE = "ad_free";
+    /** Persisted "signed in + sign-up finished". Default false: never an ad before login. */
+    private static final String KEY_SIGNED_IN = "ads_signed_in";
 
     private final Application application;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -109,6 +111,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
     private boolean adsSdkReady = false;
     private boolean adFree = false;
+    private boolean signedIn = false;
     /** Set by JS while another fullscreen ad (interstitial/rewarded) is on screen. */
     private boolean suppressed = false;
     /**
@@ -133,6 +136,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         try {
             SharedPreferences prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             cachedAdFree = prefs.getBoolean(KEY_AD_FREE, false);
+            this.signedIn = prefs.getBoolean(KEY_SIGNED_IN, false);
         } catch (Throwable t) {
             // Direct-boot / storage-not-ready. Default to "ads allowed"; the JS
             // entitlement sync corrects this within seconds.
@@ -198,6 +202,17 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
             if (state == State.NOT_INITIALIZED || state == State.INITIALIZING) state = State.INITIALIZED;
             Log.d(TAG, "initialization completed");
             loadAd();
+        });
+    }
+
+    /** Persist + apply the signed-in gate (JS: signed in AND onboarding finished). */
+    public void setSignedIn(boolean value) {
+        runOnMain(() -> {
+            this.signedIn = value;
+            try {
+                application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit().putBoolean(KEY_SIGNED_IN, value).apply();
+            } catch (Throwable ignored) {}
         });
     }
 
@@ -373,6 +388,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
     private boolean showOnMain() {
         if (adFree)                { Log.d(TAG, "show skipped: ad-free"); return false; }
+        if (!signedIn)             { Log.d(TAG, "show skipped: not signed in / sign-up incomplete"); return false; }
         if (suppressed)            { Log.d(TAG, "show skipped: other fullscreen ad"); return false; }
         if (state == State.SHOWING){ Log.d(TAG, "show skipped: already showing"); return false; }
         if (!foreground)           { Log.d(TAG, "show skipped: app not in foreground"); return false; }

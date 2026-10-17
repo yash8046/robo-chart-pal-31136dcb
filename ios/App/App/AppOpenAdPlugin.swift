@@ -27,7 +27,8 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
         CAPPluginMethod(name: "showAdIfAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setAdFree", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSuppressed", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setAutoShow", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setAutoShow", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setSignedIn", returnType: CAPPluginReturnPromise)
     ]
 
     /// Google's official iOS App Open TEST unit. Overridden from JS with the
@@ -42,6 +43,9 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
     private var isLoading = false
     private var isShowing = false
     private var adFree = false
+    /// Persisted "signed in + sign-up finished". Default false: never an ad before login.
+    private static let signedInKey = "algo_ads_signed_in"
+    private var signedIn = UserDefaults.standard.bool(forKey: AppOpenAdPlugin.signedInKey)
     private var suppressed = false
     private var autoShowStartup = false
     private var autoShowResume = false
@@ -76,6 +80,12 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
         adFree = call.getBool("adFree") ?? false
         if adFree { appOpenAd = nil }
         call.resolve(["adFree": adFree])
+    }
+
+    @objc func setSignedIn(_ call: CAPPluginCall) {
+        signedIn = call.getBool("signedIn") ?? false
+        UserDefaults.standard.set(signedIn, forKey: AppOpenAdPlugin.signedInKey)
+        call.resolve(["signedIn": signedIn])
     }
 
     @objc func setSuppressed(_ call: CAPPluginCall) {
@@ -123,7 +133,7 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
 
     @discardableResult
     private func showIfPossible() -> Bool {
-        if adFree || suppressed || isShowing { return false }
+        if adFree || !signedIn || suppressed || isShowing { return false }
         if let last = lastShownAt, Date().timeIntervalSince(last) < AppOpenAdPlugin.minIntervalSeconds { return false }
         guard isAdValid, let ad = appOpenAd else {
             NSLog("[iOS App Open Ad] not available — reloading")
