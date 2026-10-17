@@ -555,15 +555,27 @@ export async function verifyAndProcessApplePurchase(input: {
   if (tx.inAppOwnershipType && tx.inAppOwnershipType !== "PURCHASED") {
     return structuredAppleResult({ status: "not_purchaser", error: "Shared purchases cannot be redeemed for credits." });
   }
-  // appAccountToken is the Apple equivalent of Play's obfuscatedAccountId. When
-  // present it MUST match the signed-in user, otherwise the purchase belongs to
-  // a different account.
+  // appAccountToken is the Apple equivalent of Play's obfuscatedAccountId: the app
+  // sets it to the signed-in user's id at purchase time, and Apple signs it. It is
+  // the authoritative owner. If a different account later submits the transaction
+  // (e.g. user switched accounts before verification succeeded), credit the
+  // account that actually paid instead of dropping the purchase.
+  let ownerUserId = input.userId;
+  let creditedOtherAccount = false;
   if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== input.userId.toLowerCase()) {
-    console.warn("apple appAccountToken mismatch", { transactionId: input.transactionId, appAccountToken: tx.appAccountToken, userId: input.userId });
-    return structuredAppleResult({
-      status: "transaction_owned_by_other_user",
-      error: "This purchase is linked to a different account. Please sign in with that account to restore it.",
-    });
+    const token = tx.appAccountToken.toLowerCase();
+    const { data: owner } = /^[0-9a-f-]{36}$/.test(token)
+      ? await admin.from("profiles").select("user_id").eq("user_id", token).maybeSingle()
+      : { data: null };
+    console.warn("apple appAccountToken mismatch", { transactionId: input.transactionId, ownerFound: Boolean(owner), userId: input.userId });
+    if (!owner) {
+      return structuredAppleResult({
+        status: "transaction_owned_by_other_user",
+        error: "This purchase is linked to a different account. Please sign in with that account to restore it.",
+      });
+    }
+    ownerUserId = token;
+    creditedOtherAccount = true;
   }
 
   const isSubscription = tx.type === "Auto-Renewable Subscription";
