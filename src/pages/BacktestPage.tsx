@@ -1551,10 +1551,6 @@ export default function BacktestPage() {
                 Strategy Backtester
               </h1>
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[10.5px] px-2 py-0.5 rounded-md bg-warning/10 text-warning font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-warning/80" />
-                  Simulation Only
-                </span>
                 <span className="text-[11px] text-muted-foreground/70">Historical replay</span>
               </div>
             </div>
@@ -1567,6 +1563,9 @@ export default function BacktestPage() {
             </button>
           </div>
 
+
+          {/* Banner directly below the "Strategy Backtester" header. */}
+          <BannerAdSlot placement="backtest_mid" />
 
           {showExplainer && <BacktestExplainer onClose={() => setShowExplainer(false)} />}
 
@@ -1854,8 +1853,6 @@ export default function BacktestPage() {
             </div>
           </section>
 
-          {/* Banner at the natural break between configuration and parameters. */}
-          <BannerAdSlot placement="backtest_mid" />
 
           {/* Parameters — its own grouped card */}
           <section className="space-y-3">
@@ -2055,7 +2052,9 @@ export default function BacktestPage() {
 
       {/* ==================== CUSTOM MODE ==================== */}
       {mode === 'custom' && (
-        <BannerAdSlot placement="backtest_custom" className="mx-3" />
+        <div className="w-full min-w-0 shrink-0 overflow-hidden">
+          <BannerAdSlot placement="backtest_custom" />
+        </div>
       )}
       {mode === 'custom' && (
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
