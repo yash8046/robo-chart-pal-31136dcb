@@ -157,7 +157,9 @@ export function canShowAd(placement: AdPlacement, opts: { isAdFree?: boolean } =
     return { allow: false, reason: 'remote-flag' };
   }
 
-  if (cfg.requirePremiumUserFalse && opts.isAdFree) {
+  // Rewarded ads are opt-in (user taps "Watch ad" to earn), so a paid ad-free
+  // plan never blocks them — even if a saved remote config says otherwise.
+  if (cfg.adType !== 'rewarded' && cfg.requirePremiumUserFalse && opts.isAdFree) {
     logSkip(placement, 'premium-user');
     return { allow: false, reason: 'premium-user' };
   }

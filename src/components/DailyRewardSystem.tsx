@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Coins, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from "lucide-react";
 import { Capacitor } from '@capacitor/core';
@@ -482,7 +482,7 @@ export function DailyRewardPopup() {
 }
 
 
-export function CreditsHeaderTotal({ totalCredits, loading, planLabel }: { totalCredits: number; loading: boolean; planLabel: string }) {
+export function CreditsHeaderTotal({ totalCredits, loading, planLabel, children }: { totalCredits: number; loading: boolean; planLabel: string; children?: ReactNode }) {
   return (
     <div
       className="relative overflow-hidden rounded-[28px] border p-5"
@@ -510,6 +510,7 @@ export function CreditsHeaderTotal({ totalCredits, loading, planLabel }: { total
           <Coins className="h-8 w-8 text-primary-foreground" />
         </span>
       </div>
+      {children && <div className="relative z-10">{children}</div>}
     </div>
   );
 }
