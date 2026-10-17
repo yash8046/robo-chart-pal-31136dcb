@@ -13,3 +13,4 @@
 - App Open ads are gated natively by a persisted signed-in flag (default false) that JS sets only when a session exists and onboarding is complete, because the native manager shows ads before JS boots.
 - Email sign-up goes through the request-signup function (server-created unverified account + own verify page, Resend delivery), never supabase.auth.signUp, because the default sender bypassed our email system.
 - Onboarding status fails closed (retry, never "completed" on error) and paper-trade rejects users without onboarding_completed, because older builds never opened the wizard.
+- package-lock.json must stay in sync with package.json (regenerate with npm install --package-lock-only after bun dependency changes), because Xcode Cloud's ci_post_clone runs npm ci and a stale lock left every Capacitor plugin missing.
