@@ -48,10 +48,15 @@ echo "[ci_post_clone] npm $(npm -v) at $(command -v npm) / npx at $(command -v n
 unset NODE_ENV || true
 export npm_config_yes=true
 
-if [ -f package-lock.json ]; then
-  npm ci --include=dev
+# The editor manages dependencies with bun, so package-lock.json can fall out of
+# sync with package.json. `npm ci` then aborts ("Missing: ... from lock file")
+# and every Capacitor plugin is missing. Fall back to a normal install instead
+# of failing the whole archive.
+if [ -f package-lock.json ] && npm ci --include=dev; then
+  echo "[ci_post_clone] npm ci succeeded"
 else
-  npm install --include=dev
+  echo "[ci_post_clone] npm ci failed or no lockfile; falling back to npm install" >&2
+  npm install --include=dev --no-audit --no-fund
 fi
 
 # Build the web assets Capacitor copies into the iOS app bundle,
