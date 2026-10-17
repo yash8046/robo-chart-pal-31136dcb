@@ -32,7 +32,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 import { getMarketStatus } from '@/lib/tradingCalendar';
 import { isMarketOpenNow, formatSipExecutionLabel, detectSipStockMarket } from '@/lib/sipSchedule';
-import { AlertTriangle, Clock } from 'lucide-react';
+import { AlertTriangle, Clock, Lock } from 'lucide-react';
 
 
 export default function Portfolio() {
