@@ -35,4 +35,5 @@
 
 ## iOS payments + Xcode Cloud (Oct 17)
 - [x] Xcode Cloud build fix: package-lock.json re-synced with package.json; setup script falls back to npm install if npm ci fails
-- [ ] Apple credits/plans: Apple rejects the saved Issuer ID / Key ID / private key (401 in Production, Sandbox, App Store Connect) — waits on: new In-App Purchase key from user; then re-run apple-credentials-diagnose and delete it
+- [x] Apple keys accepted (Sandbox + App Store Connect OK); Production 401 now falls through to Sandbox
+- [ ] Confirm credits land — waits on: buyer opening the iPhone app or a new test purchase

@@ -355,6 +355,13 @@ async function appleApiGet(path: string): Promise<{ data: any; environment: "Pro
       if (environment === "Production" && /4040010|4040005|TransactionId not found|not found/i.test(body)) continue;
       throw new Error(`Apple API ${path} failed: ${resp.status} ${body}`);
     }
+    // Production answers 401 (not 404) for TestFlight/sandbox transactions while
+    // the same key works on Sandbox (live-verified 2026-10-17). Falling through is
+    // safe: the returned JWS is signature-verified and its signed `environment` is used.
+    if (resp.status === 401 && environment === "Production") {
+      await resp.text();
+      continue;
+    }
     if (!resp.ok) throw new Error(`Apple API ${path} failed: ${resp.status} ${await resp.text()}`);
     return { data: await resp.json(), environment };
   }
