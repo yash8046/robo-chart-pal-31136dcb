@@ -215,23 +215,12 @@ async function importEcPublicKey(spki: ArrayBuffer, curve: "P-256" | "P-384") {
 }
 
 /**
- * Apple Root CA - G3 public key, pinned by downloading Apple's published root
- * certificate once per isolate. Pinning the root is what makes the x5c chain
- * trustworthy: without it any self-signed chain would validate.
+ * SHA-256 of the SubjectPublicKeyInfo of Apple Root CA - G3
+ * (certificate SHA-256 63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:6F:30:17:B3:A8:C4:88:C3:65:3E:91:79,
+ * downloaded from https://www.apple.com/certificateauthority/AppleRootCA-G3.cer).
+ * Hard-pinned so verification never depends on a network fetch and never fails open.
  */
-let cachedRootSpki: string | null = null;
-async function appleRootSpkiFingerprint(): Promise<string | null> {
-  if (cachedRootSpki) return cachedRootSpki;
-  try {
-    const resp = await fetch("https://www.apple.com/certificateauthority/AppleRootCA-G3.cer");
-    if (!resp.ok) return null;
-    const der = new Uint8Array(await resp.arrayBuffer());
-    cachedRootSpki = await sha256Hex(spkiFromCertificate(der));
-    return cachedRootSpki;
-  } catch {
-    return null;
-  }
-}
+export const APPLE_ROOT_G3_SPKI_SHA256 = "9b219d0fbff36a5fb32090571906bceea68617c833a3f61b81e962a8e64db8af";
 
 async function sha256Hex(buf: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", buf);
@@ -244,10 +233,15 @@ async function sha256Hex(buf: ArrayBuffer): Promise<string> {
  *   1. alg must be ES256 (no "none"/RSA downgrade),
  *   2. the x5c chain must be leaf → intermediate → Apple Root CA - G3,
  *   3. every certificate must be signed by the next one in the chain,
- *   4. the root must match Apple's published root certificate,
+ *   4. the root must match the pinned Apple Root CA - G3 key,
  *   5. the JWS signature must validate against the leaf certificate key.
  */
-export async function verifyAppleJws(jws: string): Promise<boolean> {
+export function verifyAppleJws(jws: string): Promise<boolean> {
+  return verifyJwsAgainstRoot(jws, APPLE_ROOT_G3_SPKI_SHA256);
+}
+
+/** Same as verifyAppleJws with an explicit root pin (tests use a synthetic root). */
+export async function verifyJwsAgainstRoot(jws: string, expectedRootSpkiSha256: string): Promise<boolean> {
   try {
     const [rawHeader, rawPayload, rawSig] = jws.split(".");
     if (!rawHeader || !rawPayload || !rawSig) return false;
@@ -260,6 +254,13 @@ export async function verifyAppleJws(jws: string): Promise<boolean> {
     }
 
     const certs = chain.map((c) => parseCertificate(b64ToBytes(c)));
+
+    // 4 (checked first, cheapest): the root must be the pinned Apple root.
+    const actualRoot = await sha256Hex(certs[2].spki);
+    if (actualRoot !== expectedRootSpkiSha256) {
+      console.warn("apple_jws_root_mismatch");
+      return false;
+    }
 
     // 2/3: each cert is signed by its issuer (the next cert in the chain).
     for (let i = 0; i < certs.length - 1; i++) {
@@ -277,18 +278,6 @@ export async function verifyAppleJws(jws: string): Promise<boolean> {
         console.warn("apple_jws_chain_link_invalid", { index: i });
         return false;
       }
-    }
-
-    // 4: pin the root against Apple's published certificate.
-    const expectedRoot = await appleRootSpkiFingerprint();
-    if (expectedRoot) {
-      const actualRoot = await sha256Hex(certs[2].spki);
-      if (actualRoot !== expectedRoot) {
-        console.warn("apple_jws_root_mismatch");
-        return false;
-      }
-    } else {
-      console.warn("apple_root_ca_unavailable_skipping_pin");
     }
 
     // 5: the payload signature itself.
