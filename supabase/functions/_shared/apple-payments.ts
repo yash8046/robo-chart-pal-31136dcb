@@ -544,6 +544,26 @@ export async function verifyAndProcessApplePurchase(input: {
     });
   }
 
+  // StoreKit often re-delivers an older period of a subscription (sandbox renews
+  // every few minutes). If that period has ended, ask Apple for the latest signed
+  // period of the same subscription and grant that one instead of rejecting.
+  if (tx.type === "Auto-Renewable Subscription" && tx.expiresDate && tx.expiresDate <= Date.now()) {
+    try {
+      const latest = await lookupAppleSubscription(tx.originalTransactionId ?? tx.transactionId);
+      const lt = latest?.transaction;
+      if (
+        lt && (latest!.status === 1 || latest!.status === 4) && !lt.revocationDate &&
+        lt.expiresDate && lt.expiresDate > Date.now() &&
+        (lt.originalTransactionId ?? lt.transactionId) === (tx.originalTransactionId ?? tx.transactionId)
+      ) {
+        console.log("apple expired period replaced by latest", { from: tx.transactionId, to: lt.transactionId });
+        tx = { ...lt, environment: lt.environment ?? latest!.environment };
+      }
+    } catch (err) {
+      console.warn("apple latest-period lookup failed", { transactionId: tx.transactionId, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
   if (bundleId && tx.bundleId && tx.bundleId !== bundleId) {
     console.warn("apple bundle mismatch", { transactionId: input.transactionId, got: tx.bundleId });
     return structuredAppleResult({ status: "bundle_mismatch", error: "Invalid purchase for this app." });
