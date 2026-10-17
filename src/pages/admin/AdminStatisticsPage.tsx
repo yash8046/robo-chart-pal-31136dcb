@@ -13,6 +13,7 @@ import {
   CartesianGrid, BarChart, Bar, PieChart, Pie, Cell,
 } from 'recharts';
 import { cn } from '@/lib/utils';
+import { useNavigate } from 'react-router-dom';
 
 
 /* ──────────────────────────────── types ──────────────────────────────── */
@@ -80,6 +81,7 @@ const fmtINR = (n: number) =>
 /* ──────────────────────────────── page ──────────────────────────────── */
 
 export default function AdminStatisticsPage() {
+  const navigate = useNavigate();
   const [data, setData] = useState<Stats | null>(null);
   const [boards, setBoards] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -325,6 +327,8 @@ export default function AdminStatisticsPage() {
           {paginate(boards?.most_active_app || [], 'most_active_app').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
+              userId={r.user_id}
+              email={r.email}
               rank={pages.most_active_app * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || String(r.user_id).slice(0, 8)}
               sub={`Lvl ${r.level} · ${fmtInt(r.xp)} XP`}
@@ -342,6 +346,8 @@ export default function AdminStatisticsPage() {
           {paginate(boards?.most_active || [], 'most_active').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
+              userId={r.user_id}
+              email={r.email}
               rank={pages.most_active * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
@@ -377,6 +383,8 @@ export default function AdminStatisticsPage() {
           {paginate(boards?.top_profit || [], 'top_profit').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
+              userId={r.user_id}
+              email={r.email}
               rank={pages.top_profit * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
@@ -395,6 +403,8 @@ export default function AdminStatisticsPage() {
           {paginate(boards?.top_loss || [], 'top_loss').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
+              userId={r.user_id}
+              email={r.email}
               rank={pages.top_loss * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
@@ -413,6 +423,8 @@ export default function AdminStatisticsPage() {
           {paginate(boards?.top_levels || [], 'top_levels').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
+              userId={r.user_id}
+              email={r.email}
               rank={pages.top_levels * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email || r.tag}
@@ -430,6 +442,8 @@ export default function AdminStatisticsPage() {
           {paginate(boards?.top_streaks || [], 'top_streaks').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
+              userId={r.user_id}
+              email={r.email}
               rank={pages.top_streaks * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
@@ -468,7 +482,7 @@ export default function AdminStatisticsPage() {
                 {/* Top row: user + market */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-semibold leading-tight">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
+                    <div onClick={() => { const h = userDetailHref(t.user_id, t.email); if (h) navigate(h); }} className="cursor-pointer hover:underline truncate text-[13px] font-semibold leading-tight">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
                     <div className="truncate text-[11px] text-muted-foreground/80">{t.email}</div>
                   </div>
                   <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">{t.market}</span>
@@ -523,7 +537,7 @@ export default function AdminStatisticsPage() {
                 return (
                   <tr key={t.id} className="border-b border-border/50 last:border-0">
                     <td className="px-2 py-2">
-                      <div className="truncate font-medium">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
+                      <div onClick={() => { const h = userDetailHref(t.user_id, t.email); if (h) navigate(h); }} className="cursor-pointer hover:underline truncate font-medium">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
                       <div className="truncate text-xs text-muted-foreground">{t.email}</div>
                     </td>
                     <td className="px-2 py-2">
@@ -616,10 +630,25 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
   );
 }
 
-function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
+export function userDetailHref(userId?: string | null, email?: string | null) {
+  if (!userId) return null;
+  const p = new URLSearchParams({ user: userId });
+  if (email) p.set('q', email);
+  return `/admin/users?${p.toString()}`;
+}
+
+function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone, userId, email }: any) {
   const toneClass = (t?: string) => t === 'pos' ? 'text-emerald-400' : t === 'neg' ? 'text-rose-400' : 'text-foreground';
+  const navigate = useNavigate();
+  const href = userDetailHref(userId, email ?? (typeof sub === 'string' && sub.includes('@') ? sub : null));
   return (
-    <div className="flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40">
+    <div
+      className={cn('flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40', href && 'cursor-pointer')}
+      role={href ? 'button' : undefined}
+      tabIndex={href ? 0 : undefined}
+      onClick={href ? () => navigate(href) : undefined}
+      onKeyDown={href ? (e) => { if (e.key === 'Enter') navigate(href); } : undefined}
+    >
       <div className={cn(
         'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold',
         rank === 1 ? 'bg-amber-500/20 text-amber-400'
