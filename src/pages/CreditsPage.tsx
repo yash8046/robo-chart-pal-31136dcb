@@ -962,7 +962,35 @@ export default function CreditsPage() {
 
             <div key={String(forceUpdate)} className="credits-page space-y-5 overflow-x-hidden">
             <div className="relative">
-              <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel} />
+              <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel}>
+                <div className="mt-4 mb-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Credit Usage</span>
+                  <span className="truncate text-[10px] text-muted-foreground/80">Daily → Monthly → Purchased → Extra</span>
+                </div>
+              <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+                  {segments.map((segment) => (
+                    <div key={segment.key} className="min-w-0 rounded-2xl border px-2.5 py-2.5" style={{ background: 'hsl(var(--background) / 0.36)', borderColor: 'hsl(var(--border) / 0.45)' }}>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                          <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: segmentStyles[segment.key] }} />
+                          <span className="truncate">{segment.label}</span>
+                        </div>
+                        <div className="shrink-0 font-mono text-[11px] font-bold text-foreground">{segment.text}</div>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'hsl(var(--muted) / 0.38)' }}>
+                        <div
+                          className="h-full rounded-full transition-all duration-700"
+                          style={{
+                            width: `${clampPercent(segment.value, segment.max)}%`,
+                            background: segmentStyles[segment.key],
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                </CreditsHeaderTotal>
+
               {planExpiryInfo && (
                 <div
                   className={`mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] font-semibold ${planExpiryInfo.urgent ? 'text-warning' : 'text-muted-foreground'}`}
@@ -1012,17 +1040,40 @@ export default function CreditsPage() {
                   {restoring ? 'Restoring purchases…' : 'Restore Purchases'}
                 </button>
               )}
-              <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
-                Subscriptions (Monthly or Yearly) renew automatically at the price shown for each plan unless
-                cancelled at least 24 hours before the end of the current period. Payment is charged to your
-                {isAppleStore() ? ' Apple ID' : ' account'} at confirmation. Manage or cancel anytime in your
-                {isAppleStore() ? ' App Store account settings' : ' store account settings'}.{' '}
-                <Link to="/terms" className="underline text-foreground">Terms of Use (EULA)</Link>
-                {' · '}
-                <Link to="/privacy" className="underline text-foreground">Privacy Policy</Link>
-              </p>
             </div>
 
+
+            {/* Daily reward claim */}
+            <GlassSection>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-foreground">Daily Reward</h2>
+                  <p className="text-[10px] text-muted-foreground">
+                    {displayStreak > 0 ? `${displayStreak} day streak · ` : ''}Claim free credits every day
+                  </p>
+                </div>
+                <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily && claimedDay === null} />
+              </div>
+              <RewardStreakCards
+                currentDayIndex={streakDay}
+                canClaimDaily={canClaimDaily}
+                claimedDay={claimedDay}
+                compact
+                onClaim={handleClaimDaily}
+                claiming={claiming}
+              />
+              <button
+                type="button"
+                onClick={handleClaimDaily}
+                disabled={!canClaimDaily || claiming || claimedDay !== null}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-3 py-3 text-[13px] font-bold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-50"
+              >
+                {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+                {canClaimDaily && claimedDay === null
+                  ? `Claim ${DAILY_REWARD_AMOUNTS[streakDay]} credit${DAILY_REWARD_AMOUNTS[streakDay] === 1 ? '' : 's'}`
+                  : 'Claimed today · come back tomorrow'}
+              </button>
+            </GlassSection>
 
             {/* Section 1 — Credit Packs (one-time purchases, shown first) */}
             <section aria-labelledby="credit-packs-title">
@@ -1439,39 +1490,6 @@ export default function CreditsPage() {
 
             </div>
 
-            {/* Section 3 — Credit usage */}
-            <GlassSection>
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-foreground">Credit Usage</h2>
-                  <p className="text-[10px] text-muted-foreground">Credits power AI Insight, Explain Chart and AI Bot · used Daily → Monthly → Purchased → Bonus</p>
-                </div>
-                <Zap className="h-4 w-4 text-primary" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
-                {segments.map((segment) => (
-                  <div key={segment.key} className="min-w-0 rounded-2xl border px-2.5 py-2.5" style={{ background: 'hsl(var(--background) / 0.36)', borderColor: 'hsl(var(--border) / 0.45)' }}>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                        <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: segmentStyles[segment.key] }} />
-                        <span className="truncate">{segment.label}</span>
-                      </div>
-                      <div className="shrink-0 font-mono text-[11px] font-bold text-foreground">{segment.text}</div>
-                    </div>
-                    <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'hsl(var(--muted) / 0.38)' }}>
-                      <div
-                        className="h-full rounded-full transition-all duration-700"
-                        style={{
-                          width: `${clampPercent(segment.value, segment.max)}%`,
-                          background: segmentStyles[segment.key],
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </GlassSection>
 
 
             {Capacitor.isNativePlatform() && (
@@ -1538,6 +1556,17 @@ export default function CreditsPage() {
 
 
 
+            <div className="pt-2">
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                Subscriptions (Monthly or Yearly) renew automatically at the price shown for each plan unless
+                cancelled at least 24 hours before the end of the current period. Payment is charged to your
+                {isAppleStore() ? ' Apple ID' : ' account'} at confirmation. Manage or cancel anytime in your
+                {isAppleStore() ? ' App Store account settings' : ' store account settings'}.{' '}
+                <Link to="/terms" className="underline text-foreground">Terms of Use (EULA)</Link>
+                {' · '}
+                <Link to="/privacy" className="underline text-foreground">Privacy Policy</Link>
+              </p>
+            </div>
           </div>
         </main>
       </div>
