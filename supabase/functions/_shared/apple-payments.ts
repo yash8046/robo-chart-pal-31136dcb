@@ -154,6 +154,7 @@ export function parseCertificate(der: Uint8Array) {
   // OLD `pos` before readLen() advances it, landing one byte short — that bug
   // made every Apple certificate fail with "unexpected unused bits".
   const algLen = readLen();
+  const sigAlg = der.slice(pos, pos + algLen);
   pos += algLen;
   // signatureValue BIT STRING
   if (der[pos++] !== 0x03) throw new Error("bad signatureValue");
@@ -161,7 +162,11 @@ export function parseCertificate(der: Uint8Array) {
   const unused = der[pos++];
   if (unused !== 0) throw new Error("unexpected unused bits");
   const signature = der.slice(pos, pos + sigLen - 1);
-  return { tbs, signature, spki: spkiFromCertificate(der) };
+  // ecdsa-with-SHA384 = 1.2.840.10045.4.3.3, ecdsa-with-SHA256 = 1.2.840.10045.4.3.2
+  const sigHash: "SHA-256" | "SHA-384" = containsBytes(sigAlg, [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x03])
+    ? "SHA-384"
+    : "SHA-256";
+  return { tbs, signature, sigHash, spki: spkiFromCertificate(der) };
 }
 
 const P256_OID = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
@@ -269,7 +274,7 @@ export async function verifyJwsAgainstRoot(jws: string, expectedRootSpkiSha256: 
       const size = curve === "P-384" ? 48 : 32;
       const key = await importEcPublicKey(issuer.spki, curve);
       const ok = await crypto.subtle.verify(
-        { name: "ECDSA", hash: curve === "P-384" ? "SHA-384" : "SHA-256" },
+        { name: "ECDSA", hash: certs[i].sigHash },
         key,
         derSigToRaw(certs[i].signature, size),
         certs[i].tbs,
