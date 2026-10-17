@@ -20,15 +20,24 @@ fi
 echo "[ci_post_clone] repository: $REPO_ROOT"
 cd "$REPO_ROOT"
 
-# The Xcode Cloud workflow builds ios/App/Algo Insight.xcodeproj with scheme "App".
-# The container file keeps that path; target/product are "Algo Insight" and
-# both shared schemes ("App" and "Algo Insight") build that same target.
-# Never symlink or rename the container here: xcodebuild crashed (exit 133) on
-# a symlinked .xcodeproj.
+# The workflow must build ios/App/Algo Insight.xcodeproj with scheme
+# "Algo Insight". Never symlink an old path to it: xcodebuild crashed (exit 133).
 if [ ! -d "ios/App/Algo Insight.xcodeproj" ]; then
   echo "[ci_post_clone] ERROR: ios/App/Algo Insight.xcodeproj missing" >&2
   exit 1
 fi
+if [ -e "ios/App/App.xcodeproj" ]; then
+  echo "[ci_post_clone] removing stale ios/App/App.xcodeproj" >&2
+  rm -rf "ios/App/App.xcodeproj"
+fi
+
+# Xcode Cloud can restore DerivedData / SwiftPM state cached from builds of the
+# old "App" project and target. Clear it so package resolution starts clean.
+if [ -n "${CI_DERIVED_DATA_PATH:-}" ] && [ -d "$CI_DERIVED_DATA_PATH" ]; then
+  echo "[ci_post_clone] clearing cached DerivedData at $CI_DERIVED_DATA_PATH"
+  find "$CI_DERIVED_DATA_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true
+fi
+rm -rf ios/App/.swiftpm "ios/App/Algo Insight.xcodeproj/project.xcworkspace/xcuserdata" || true
 
 # @capacitor/cli 8 requires Node.js >= 22. Xcode Cloud images do not ship
 # Node.js (or may ship an older one), so install Homebrew's node@22 and put it
