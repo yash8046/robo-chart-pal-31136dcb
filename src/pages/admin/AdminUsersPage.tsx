@@ -379,7 +379,8 @@ export default function AdminUsersPage() {
                     )}
                   </td>
                   <td className="px-3 py-3 text-xs text-muted-foreground">
-                    {new Date(u.created_at).toLocaleDateString('en-GB')}
+                    <div>{new Date(u.created_at).toLocaleDateString('en-GB')}</div>
+                    <div className="mt-1"><PlatformBadge platform={u.signup_platform} /></div>
                   </td>
                 </tr>
               ))}
