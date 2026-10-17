@@ -217,7 +217,7 @@ const INTRO_OPENERS = [
   "This page is a research surface",
   "This page is a live research snapshot",
   "This page collects the market data",
-  "This is the Algo Insight research page",
+  "This is the AlgoInsight research page",
 ];
 
 export function introOpener(seed: string): string {

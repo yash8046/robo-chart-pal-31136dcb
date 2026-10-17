@@ -18,7 +18,7 @@ public class ThemePrefsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Posted when the user changes the theme so the on-screen view controller
     /// can update its trait override for the next cold start / splash frame.
-    public static let didChangeNotification = Notification.Name("Algo InsightThemePrefsDidChange")
+    public static let didChangeNotification = Notification.Name("AlgoInsightThemePrefsDidChange")
 
     public static func readTheme() -> String {
         let value = UserDefaults.standard.string(forKey: key) ?? "system"

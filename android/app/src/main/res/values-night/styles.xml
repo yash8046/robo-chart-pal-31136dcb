@@ -4,7 +4,7 @@
          pre-onCreate window frame uses the dark brand surface when the OS is
          in dark mode. MainActivity.setTheme(...) still swaps to the user's
          explicitly persisted in-app theme right after onCreate begins. -->
-    <style name="AppTheme" parent="Theme.Algo Insight.Base.Dark" />
-    <style name="AppTheme.NoActionBar" parent="Theme.Algo Insight.Base.Dark" />
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.Algo Insight.Launch.Dark" />
+    <style name="AppTheme" parent="Theme.AlgoInsight.Base.Dark" />
+    <style name="AppTheme.NoActionBar" parent="Theme.AlgoInsight.Base.Dark" />
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Dark" />
 </resources>

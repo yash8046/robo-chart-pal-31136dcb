@@ -7,7 +7,7 @@
          `matchMedia('(prefers-color-scheme: dark)')` returns true even when the
          device is in light mode — causing next-themes' "System" option to always
          resolve to dark. -->
-    <style name="Theme.Algo Insight.Base.Light" parent="Theme.AppCompat.Light.NoActionBar">
+    <style name="Theme.AlgoInsight.Base.Light" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
@@ -27,7 +27,7 @@
         <item name="android:hardwareAccelerated">true</item>
     </style>
 
-    <style name="Theme.Algo Insight.Base.Dark" parent="Theme.AppCompat.NoActionBar">
+    <style name="Theme.AlgoInsight.Base.Dark" parent="Theme.AppCompat.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
@@ -47,14 +47,14 @@
         <item name="android:hardwareAccelerated">true</item>
     </style>
 
-    <style name="AppTheme" parent="Theme.Algo Insight.Base.Light" />
-    <style name="AppTheme.NoActionBar" parent="Theme.Algo Insight.Base.Light" />
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.Algo Insight.Launch.Light" />
+    <style name="AppTheme" parent="Theme.AlgoInsight.Base.Light" />
+    <style name="AppTheme.NoActionBar" parent="Theme.AlgoInsight.Base.Light" />
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AlgoInsight.Launch.Light" />
 
-    <style name="Theme.Algo Insight.Launch.Light" parent="Theme.Algo Insight.Base.Light">
+    <style name="Theme.AlgoInsight.Launch.Light" parent="Theme.AlgoInsight.Base.Light">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
-    <style name="Theme.Algo Insight.Launch.Dark" parent="Theme.Algo Insight.Base.Dark">
+    <style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.AlgoInsight.Base.Dark">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
 

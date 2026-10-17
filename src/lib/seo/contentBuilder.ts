@@ -103,12 +103,12 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
   const hasPrice = a.price !== undefined && a.price !== null;
   const seoTitle =
     a.kind === "stock"
-      ? `${a.name} (${a.symbol}) Share Price & Chart | Algo Insight`
-      : `${a.name} (${a.symbol}) ${a.kind === "index" ? "Live Level" : "Stock Price"}, Chart & AI Analysis — Algo Insight`;
+      ? `${a.name} (${a.symbol}) Share Price & Chart | AlgoInsight`
+      : `${a.name} (${a.symbol}) ${a.kind === "index" ? "Live Level" : "Stock Price"}, Chart & AI Analysis — AlgoInsight`;
   const metaDescription =
     a.kind === "stock"
       ? `${a.name} (${a.symbol})${a.exchange ? ` on ${a.exchange}` : ""}${a.sector ? `, ${a.sector} sector` : ""}.${hasPrice ? ` Last close ${priceStr} (${changeStr} on the day)${a.weekLow52 !== undefined && a.weekHigh52 !== undefined ? `, 52-week range ${a.weekLow52.toFixed(2)}–${a.weekHigh52.toFixed(2)}` : ""}.` : ""} Chart, indicators and non-advisory AI insight.`
-      : `${a.name} (${a.symbol}) live ${priceStr} (${changeStr}). Interactive chart, technical indicators, financial data and non-advisory AI insight on Algo Insight.`;
+      : `${a.name} (${a.symbol}) live ${priceStr} (${changeStr}). Interactive chart, technical indicators, financial data and non-advisory AI insight on AlgoInsight.`;
 
   const seed = `${a.symbol}|${a.kind}`;
   const ex = exchangeProfile(a.kind, a.region);
@@ -116,14 +116,14 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
   const drivers = a.kind === "crypto" ? cryptoDrivers(a.symbol, a.name) : sectorDrivers(a.sector);
   const rangeCtx = rangeContext(a.price, a.weekLow52, a.weekHigh52);
 
-  const intro = `${a.name} (${a.symbol}) is a ${kindLabel}${a.exchange ? ` traded on ${a.exchange}` : ""}${a.sector ? ` in the ${a.sector} sector` : ""}. As of the latest Algo Insight snapshot, ${a.symbol} is quoted at ${priceStr}, a ${changeStr} move on the day. ${introOpener(seed)} for ${a.symbol}: live pricing, the statistics that matter for this ${kindLabel}, how it trades and what typically moves it, plus an observational AI Insight on the current setup. Everything here is research and education — nothing on this page is a buy or sell recommendation.`;
+  const intro = `${a.name} (${a.symbol}) is a ${kindLabel}${a.exchange ? ` traded on ${a.exchange}` : ""}${a.sector ? ` in the ${a.sector} sector` : ""}. As of the latest AlgoInsight snapshot, ${a.symbol} is quoted at ${priceStr}, a ${changeStr} move on the day. ${introOpener(seed)} for ${a.symbol}: live pricing, the statistics that matter for this ${kindLabel}, how it trades and what typically moves it, plus an observational AI Insight on the current setup. Everything here is research and education — nothing on this page is a buy or sell recommendation.`;
 
   const sections: BuiltSection[] = [];
 
   // Overview
   sections.push({
     heading: `${a.name} overview`,
-    body: `${a.name}${a.sector ? `, part of the ${a.sector} sector,` : ""} trades under the ticker ${a.symbol}${a.exchange ? ` on ${a.exchange}` : ""}. The ${a.kind} is followed by traders and investors globally, and Algo Insight tracks it continuously with a combination of live market data, technical indicators, and AI-generated context. Use this page as a research surface — practise trades in the paper-trading simulator, study the interactive chart, and review the technicals before ever risking real capital elsewhere.`,
+    body: `${a.name}${a.sector ? `, part of the ${a.sector} sector,` : ""} trades under the ticker ${a.symbol}${a.exchange ? ` on ${a.exchange}` : ""}. The ${a.kind} is followed by traders and investors globally, and AlgoInsight tracks it continuously with a combination of live market data, technical indicators, and AI-generated context. Use this page as a research surface — practise trades in the paper-trading simulator, study the interactive chart, and review the technicals before ever risking real capital elsewhere.`,
   });
 
   // Live snapshot
@@ -136,14 +136,14 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
   if (a.marketCap || a.peRatio || a.dividendYield !== undefined) {
     sections.push({
       heading: `Key statistics`,
-      body: `Market capitalization: ${fmtLarge(a.marketCap, currency)}. P/E ratio: ${a.peRatio ? a.peRatio.toFixed(2) : "—"}. Dividend yield: ${a.dividendYield !== undefined ? `${a.dividendYield.toFixed(2)}%` : "—"}. These metrics evolve with earnings, corporate actions, and market conditions — Algo Insight refreshes them from public market-data feeds.`,
+      body: `Market capitalization: ${fmtLarge(a.marketCap, currency)}. P/E ratio: ${a.peRatio ? a.peRatio.toFixed(2) : "—"}. Dividend yield: ${a.dividendYield !== undefined ? `${a.dividendYield.toFixed(2)}%` : "—"}. These metrics evolve with earnings, corporate actions, and market conditions — AlgoInsight refreshes them from public market-data feeds.`,
     });
   }
 
   // Technical picture (observational)
   sections.push({
     heading: `Technical picture (observational)`,
-    body: `Momentum bias currently reads ${dir.toUpperCase()} BIAS based on the intraday move of ${changeStr}. This is not a signal to enter or exit — it is a snapshot of directional pressure. Algo Insight's Technicals tab computes RSI (14), MACD (12/26/9), moving averages (20/50/200), Bollinger Bands and ATR on the chart timeframe of your choice, plus pivot levels for intraday reference. Combine these with your own research; no single indicator is decisive.`,
+    body: `Momentum bias currently reads ${dir.toUpperCase()} BIAS based on the intraday move of ${changeStr}. This is not a signal to enter or exit — it is a snapshot of directional pressure. AlgoInsight's Technicals tab computes RSI (14), MACD (12/26/9), moving averages (20/50/200), Bollinger Bands and ATR on the chart timeframe of your choice, plus pivot levels for intraday reference. Combine these with your own research; no single indicator is decisive.`,
   });
 
   // Fundamentals / role (adjust wording by kind)
@@ -154,7 +154,7 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
         ? `${a.name} is a digital asset with market capitalization of ${fmtLarge(a.marketCap, "USD")}. Like all cryptocurrencies it trades 24/7, exhibits higher realized volatility than most equities, and has no earnings or dividend cash flow — valuation is driven by supply schedule, network usage and market sentiment. Never allocate capital you cannot afford to lose.`
         : a.kind === "etf"
         ? `${a.name} (${a.symbol}) is an exchange-traded fund providing diversified exposure to its stated index or theme. ETFs trade intraday like a stock but hold a basket of underlying assets — read the fund prospectus for holdings, expense ratio and index methodology before allocating.`
-        : `${a.name} is a publicly listed company${a.sector ? ` operating primarily in the ${a.sector} sector` : ""}. Its shares trade under ${a.symbol}${a.exchange ? ` on ${a.exchange}` : ""}. Earnings reports, guidance, macroeconomic conditions and sector rotation all influence the price. Review the full financial data on the Fundamentals tab of the Algo Insight app before drawing any conclusions.`,
+        : `${a.name} is a publicly listed company${a.sector ? ` operating primarily in the ${a.sector} sector` : ""}. Its shares trade under ${a.symbol}${a.exchange ? ` on ${a.exchange}` : ""}. Earnings reports, guidance, macroeconomic conditions and sector rotation all influence the price. Review the full financial data on the Fundamentals tab of the AlgoInsight app before drawing any conclusions.`,
   });
 
   // What moves this asset (sector/crypto specific)
@@ -187,46 +187,46 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
   // Trading hours, settlement, holidays
   sections.push({
     heading: `Trading hours, settlement and holidays`,
-    body: `${a.name} trades on ${ex.name}, quoted in ${ex.currency}. Regular hours are ${ex.hours}, on ${ex.settlement}. Oversight sits with ${ex.regulator}. On holidays, ${ex.holidays}. Algo Insight timestamps every snapshot in Indian Standard Time so Indian users can tell at a glance whether a quote is live or the last close.`,
+    body: `${a.name} trades on ${ex.name}, quoted in ${ex.currency}. Regular hours are ${ex.hours}, on ${ex.settlement}. Oversight sits with ${ex.regulator}. On holidays, ${ex.holidays}. AlgoInsight timestamps every snapshot in Indian Standard Time so Indian users can tell at a glance whether a quote is live or the last close.`,
   });
 
   // How to study the chart
   sections.push({
     heading: `How to study the ${a.symbol} chart`,
-    body: `${chartNote(seed)} On Algo Insight the ${a.symbol} chart supports candlestick, line, area and Heikin-Ashi rendering across 1-minute to monthly timeframes, with more than 60 drawing tools, magnet snapping to OHLC values, and separate scales for oscillators so RSI or MACD never distorts the price axis. Saved drawings persist per symbol, so the levels you mark today are still there next session.`,
+    body: `${chartNote(seed)} On AlgoInsight the ${a.symbol} chart supports candlestick, line, area and Heikin-Ashi rendering across 1-minute to monthly timeframes, with more than 60 drawing tools, magnet snapping to OHLC values, and separate scales for oscillators so RSI or MACD never distorts the price axis. Saved drawings persist per symbol, so the levels you mark today are still there next session.`,
   });
 
   // Practising without money
   sections.push({
     heading: `Practise ${a.symbol} without risking money`,
-    body: `Every Algo Insight account starts with virtual capital. You can open a simulated position on ${a.symbol}, size it, track running profit and loss against live prices, and review the trade afterwards — with no brokerage account, no real funds and no order ever reaching a real exchange. The backtester replays historical data over rule-based setups so you can see how an idea would have behaved across past sessions rather than guessing. Simulated results are not a forecast of real results: real trading adds spreads, slippage, taxes and, most of all, emotion.`,
+    body: `Every AlgoInsight account starts with virtual capital. You can open a simulated position on ${a.symbol}, size it, track running profit and loss against live prices, and review the trade afterwards — with no brokerage account, no real funds and no order ever reaching a real exchange. The backtester replays historical data over rule-based setups so you can see how an idea would have behaved across past sessions rather than guessing. Simulated results are not a forecast of real results: real trading adds spreads, slippage, taxes and, most of all, emotion.`,
   });
 
   // Risk & disclaimer paragraph (required for compliance)
   sections.push({
     heading: `Risk & disclaimer`,
-    body: `Markets carry risk of loss. Nothing on this page is investment advice, and Algo Insight is not a SEBI-registered investment advisor or SEC-registered broker-dealer. AI Insights are observational commentary generated from public market data — they are not predictions, targets, or recommendations. Always do your own research, understand the products you trade, and consult a licensed financial professional before making any decision involving real money.`,
+    body: `Markets carry risk of loss. Nothing on this page is investment advice, and AlgoInsight is not a SEBI-registered investment advisor or SEC-registered broker-dealer. AI Insights are observational commentary generated from public market data — they are not predictions, targets, or recommendations. Always do your own research, understand the products you trade, and consult a licensed financial professional before making any decision involving real money.`,
   });
 
   // FAQ
   const faqs: FaqItem[] = [
     {
       q: `What is the current price of ${a.name} (${a.symbol})?`,
-      a: `As of the latest Algo Insight snapshot, ${a.name} is quoted at ${priceStr}, a ${changeStr} move on the session. Prices update in real time on this page.`,
+      a: `As of the latest AlgoInsight snapshot, ${a.name} is quoted at ${priceStr}, a ${changeStr} move on the session. Prices update in real time on this page.`,
     },
     {
       q: `Where does ${a.symbol} trade?`,
       a: a.exchange
         ? `${a.symbol} trades on ${a.exchange}${a.region === "india" ? " during Indian market hours (09:15–15:30 IST)" : a.region === "us" ? " during US market hours (09:30–16:00 ET)" : ""}.`
-        : `${a.symbol} is tracked on Algo Insight with data sourced from public market-data feeds.`,
+        : `${a.symbol} is tracked on AlgoInsight with data sourced from public market-data feeds.`,
     },
     {
-      q: `Can I paper-trade ${a.symbol} on Algo Insight?`,
-      a: `Yes. Every Algo Insight user starts with virtual capital in the paper-trading simulator and can practise long or short positions on ${a.symbol} risk-free, alongside live charts, technical indicators and AI Insights.`,
+      q: `Can I paper-trade ${a.symbol} on AlgoInsight?`,
+      a: `Yes. Every AlgoInsight user starts with virtual capital in the paper-trading simulator and can practise long or short positions on ${a.symbol} risk-free, alongside live charts, technical indicators and AI Insights.`,
     },
     {
-      q: `Does Algo Insight give buy or sell recommendations for ${a.symbol}?`,
-      a: `No. Algo Insight is a non-advisory market-research and paper-trading platform. All AI Insights are observational and framed as BULLISH / BEARISH / NEUTRAL BIAS — never as trade signals or price targets.`,
+      q: `Does AlgoInsight give buy or sell recommendations for ${a.symbol}?`,
+      a: `No. AlgoInsight is a non-advisory market-research and paper-trading platform. All AI Insights are observational and framed as BULLISH / BEARISH / NEUTRAL BIAS — never as trade signals or price targets.`,
     },
     {
       q: `How accurate is the ${a.name} price shown here?`,
@@ -252,7 +252,7 @@ export function buildAssetContent(a: AssetOverviewData): BuiltContent {
     },
     {
       q: `Is ${a.symbol} suitable for beginners?`,
-      a: `That depends on the person, not the ticker, and Algo Insight cannot answer it for you — we are not licensed to give personal advice. What we can offer is a way to practise: simulate positions on ${a.symbol} with virtual capital, watch how the price behaves over several sessions, and only consider real money once the behaviour is familiar${band ? ` (note that ${a.name} is a ${band} asset, which affects how sharply it moves)` : ""}.`,
+      a: `That depends on the person, not the ticker, and AlgoInsight cannot answer it for you — we are not licensed to give personal advice. What we can offer is a way to practise: simulate positions on ${a.symbol} with virtual capital, watch how the price behaves over several sessions, and only consider real money once the behaviour is familiar${band ? ` (note that ${a.name} is a ${band} asset, which affects how sharply it moves)` : ""}.`,
     },
     {
       q: `How often is this ${a.symbol} page updated?`,

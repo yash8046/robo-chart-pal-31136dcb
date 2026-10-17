@@ -17,10 +17,10 @@ const SITE_URL = 'https://algoinsight.in';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.algo.insight';
 
 const FAQS = [
-  { q: 'Is Algo Insight free?', a: 'Yes — core features are free. Optional credits unlock advanced AI insights and higher usage limits.' },
-  { q: 'Is this real trading?', a: 'No. Algo Insight is paper trading only. All P&L is simulated against live market prices for educational purposes.' },
+  { q: 'Is AlgoInsight free?', a: 'Yes — core features are free. Optional credits unlock advanced AI insights and higher usage limits.' },
+  { q: 'Is this real trading?', a: 'No. AlgoInsight is paper trading only. All P&L is simulated against live market prices for educational purposes.' },
   { q: 'Which markets are supported?', a: 'Indian equities (NSE), US equities, and the top global crypto pairs, all converted to INR.' },
-  { q: 'Do you give buy/sell calls?', a: 'No. Algo Insight is strictly non‑advisory. AI output is observational and labelled as "AI Insight".' },
+  { q: 'Do you give buy/sell calls?', a: 'No. AlgoInsight is strictly non‑advisory. AI output is observational and labelled as "AI Insight".' },
   { q: 'Is my data safe?', a: 'We never ask for brokerage credentials and never connect to real funds. Auth is handled by industry‑standard providers.' },
 ];
 
@@ -215,7 +215,7 @@ export default function LandingPage() {
   const orgSchema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'Algo Insight',
+    name: 'AlgoInsight',
     operatingSystem: 'Android',
     applicationCategory: 'FinanceApplication',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
@@ -231,22 +231,22 @@ export default function LandingPage() {
       className="relative h-[100dvh] w-full overflow-y-auto overflow-x-hidden bg-background text-foreground antialiased"
     >
       <Helmet>
-        <title>Algo Insight — AI Market Analysis & Paper Trading for Stocks and Crypto</title>
+        <title>AlgoInsight — AI Market Analysis & Paper Trading for Stocks and Crypto</title>
         <meta
           name="description"
-          content="Algo Insight is an AI‑powered research and paper trading dashboard for Indian (NSE) and US stocks plus crypto. Practice strategies with virtual money — no real risk."
+          content="AlgoInsight is an AI‑powered research and paper trading dashboard for Indian (NSE) and US stocks plus crypto. Practice strategies with virtual money — no real risk."
         />
         <link rel="canonical" href={SITE_URL + '/'} />
         <meta property="og:type" content="website" />
-        <meta property="og:title" content="Algo Insight — AI Market Analysis & Paper Trading" />
+        <meta property="og:title" content="AlgoInsight — AI Market Analysis & Paper Trading" />
         <meta
           property="og:description"
           content="Practice strategies with virtual capital, study live charts, and explore AI‑generated market observations."
         />
         <meta property="og:url" content={SITE_URL + '/'} />
-        <meta property="og:site_name" content="Algo Insight" />
+        <meta property="og:site_name" content="AlgoInsight" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Algo Insight — AI Market Analysis & Paper Trading" />
+        <meta name="twitter:title" content="AlgoInsight — AI Market Analysis & Paper Trading" />
         <meta
           name="twitter:description"
           content="AI‑powered market research and paper trading for stocks and crypto. Educational only."
@@ -641,7 +641,7 @@ export default function LandingPage() {
           </div>
 
           <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-border/50 pt-6 text-[11px] text-muted-foreground sm:flex-row">
-            <p>© {new Date().getFullYear()} Algo Insight. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} AlgoInsight. All rights reserved.</p>
             <p className="text-center sm:text-right">Paper trading only · Not financial advice · No real money involved</p>
           </div>
         </div>

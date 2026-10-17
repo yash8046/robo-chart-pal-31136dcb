@@ -41,8 +41,8 @@ public class MainActivity extends BridgeActivity {
         final int brandBg = useDarkTheme ? BRAND_BG_DARK : BRAND_BG_LIGHT;
 
         setTheme(useDarkTheme
-            ? R.style.Theme_Algo Insight_Launch_Dark
-            : R.style.Theme_Algo Insight_Launch_Light);
+            ? R.style.Theme_AlgoInsight_Launch_Dark
+            : R.style.Theme_AlgoInsight_Launch_Light);
 
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 

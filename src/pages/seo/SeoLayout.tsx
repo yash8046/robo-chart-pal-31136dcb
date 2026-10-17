@@ -20,7 +20,7 @@ export function SeoLayout({
   children,
   breadcrumbs = [],
   ctaHref = "/?app=1#/",
-  ctaLabel = "Open Algo Insight app",
+  ctaLabel = "Open AlgoInsight app",
 }: SeoLayoutProps) {
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -139,7 +139,7 @@ export function SeoLayout({
           </div>
         </div>
         <div className="max-w-6xl mx-auto px-4 mt-6 text-[11px] text-muted-foreground/80">
-          © {new Date().getFullYear()} Algo Insight. Algo Insight is not a SEBI-registered investment advisor or SEC-registered broker-dealer. All content is for research and educational purposes only.
+          © {new Date().getFullYear()} AlgoInsight. AlgoInsight is not a SEBI-registered investment advisor or SEC-registered broker-dealer. All content is for research and educational purposes only.
         </div>
       </footer>
     </div>

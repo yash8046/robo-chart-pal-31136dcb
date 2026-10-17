@@ -44,16 +44,16 @@ const PLAY_URL = "https://play.google.com/store/apps/details?id=com.algo.insight
 
 const HOME_FAQS = [
   {
-    q: "Is Algo Insight free to use?",
+    q: "Is AlgoInsight free to use?",
     a: "Yes. Browsing every research page, chart and learning guide on this website is free and needs no account. Creating a free account adds the paper-trading simulator, watchlists, alerts and a daily allowance of AI Insight credits. Paid plans exist only for people who want a larger daily allowance of AI analyses.",
   },
   {
-    q: "Does Algo Insight tell me what to buy?",
+    q: "Does AlgoInsight tell me what to buy?",
     a: "No, and it never will. We are not a SEBI-registered investment adviser or an SEC-registered broker-dealer, and we are not permitted to advise you. Our AI commentary describes directional pressure as BULLISH, BEARISH or NEUTRAL BIAS from observable data, with no targets, no stop levels and no signals.",
   },
   {
     q: "Is real money involved anywhere?",
-    a: "No. Every trade on Algo Insight is simulated with virtual capital. We never connect to a broker, never place a real order, and never ask for brokerage credentials or bank details.",
+    a: "No. Every trade on AlgoInsight is simulated with virtual capital. We never connect to a broker, never place a real order, and never ask for brokerage credentials or bank details.",
   },
   {
     q: "Where do the prices come from?",
@@ -128,11 +128,11 @@ export default function SeoHomePage({ variant }: HomeOpts) {
   const pathname = isLearn ? "/learn" : "/";
   const url = canonicalUrl(pathname);
   const title = isLearn
-    ? "Learn Technical Analysis, Indicators & Strategies — Algo Insight"
-    : "Algo Insight — Live Stock, ETF & Crypto Prices, Charts and AI Insights";
+    ? "Learn Technical Analysis, Indicators & Strategies — AlgoInsight"
+    : "AlgoInsight — Live Stock, ETF & Crypto Prices, Charts and AI Insights";
   const description = isLearn
-    ? "Free, non-advisory guides to technical indicators, strategies and paper trading. Learn RSI, MACD, moving averages, breakouts and more with Algo Insight."
-    : "Algo Insight tracks live prices, interactive charts, technicals and non-advisory AI insights across US stocks, Indian NSE / BSE stocks, ETFs, indices and cryptocurrencies. Paper-trade risk-free.";
+    ? "Free, non-advisory guides to technical indicators, strategies and paper trading. Learn RSI, MACD, moving averages, breakouts and more with AlgoInsight."
+    : "AlgoInsight tracks live prices, interactive charts, technicals and non-advisory AI insights across US stocks, Indian NSE / BSE stocks, ETFs, indices and cryptocurrencies. Paper-trade risk-free.";
   const breadcrumbs = isLearn
     ? [{ name: "Home", url: canonicalUrl("/") }, { name: "Learn", url }]
     : [{ name: "Home", url }];
@@ -252,7 +252,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
                 A research surface first, a practice ground second
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Algo Insight covers Indian and US equities, ETFs, indices and cryptocurrencies. It is built for the person
+                AlgoInsight covers Indian and US equities, ETFs, indices and cryptocurrencies. It is built for the person
                 who wants to understand a market before risking money in it, and it deliberately stops short of telling
                 anyone what to do — no targets, no calls, no signals.
               </p>
@@ -377,11 +377,11 @@ export default function SeoHomePage({ variant }: HomeOpts) {
         </SeoSection>
       )}
 
-      <SeoSection heading="About Algo Insight">
+      <SeoSection heading="About AlgoInsight">
         <p>
-          Algo Insight is an independent market-research and paper-trading product for US stocks, Indian NSE stocks,
+          AlgoInsight is an independent market-research and paper-trading product for US stocks, Indian NSE stocks,
           ETFs, indices and cryptocurrencies, available as a website and as native Android and iOS apps. Practise with
-          virtual capital, study live charts, and read observational AI Insights on any ticker. Algo Insight is not a
+          virtual capital, study live charts, and read observational AI Insights on any ticker. AlgoInsight is not a
           SEBI-registered investment adviser or an SEC-registered broker-dealer, holds no client funds and places no
           real orders — nothing on this site is investment advice.
         </p>

@@ -187,7 +187,7 @@ public class NativeAdManager {
 
     /**
      * Native ads must never trigger their own MobileAds.initialize(): that was a
-     * SECOND concurrent SDK initialization racing the one in Algo InsightApp and
+     * SECOND concurrent SDK initialization racing the one in AlgoInsightApp and
      * blocking on the SDK's internal lock. Everything now funnels through the
      * single AdsInitializer path.
      */

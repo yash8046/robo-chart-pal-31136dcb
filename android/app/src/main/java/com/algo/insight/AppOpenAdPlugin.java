@@ -30,8 +30,8 @@ public class AppOpenAdPlugin extends Plugin {
             Activity activity = getActivity();
             if (activity == null) return null;
             Application app = activity.getApplication();
-            if (!(app instanceof Algo InsightApp)) return null;
-            return ((Algo InsightApp) app).getAppOpenAdManager();
+            if (!(app instanceof AlgoInsightApp)) return null;
+            return ((AlgoInsightApp) app).getAppOpenAdManager();
         } catch (Throwable t) {
             return null;
         }

@@ -345,7 +345,7 @@ boot().catch((e) => {
     // empty WebView; keep a usable restart action on screen instead.
     const splash = document.getElementById("boot-splash");
     if (splash) {
-      splash.innerHTML = '<div style="font:600 16px system-ui;text-align:center;padding:24px">Algo Insight could not start.<br><button onclick="location.reload()" style="margin-top:18px;min-height:44px;padding:0 22px;border:0;border-radius:8px;background:#16B8A6;color:#0B1220;font-weight:700">Restart App</button></div>';
+      splash.innerHTML = '<div style="font:600 16px system-ui;text-align:center;padding:24px">AlgoInsight could not start.<br><button onclick="location.reload()" style="margin-top:18px;min-height:44px;padding:0 22px;border:0;border-radius:8px;background:#16B8A6;color:#0B1220;font-weight:700">Restart App</button></div>';
     }
   }
 });

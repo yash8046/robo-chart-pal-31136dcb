@@ -93,7 +93,7 @@ const INDIA_MAP: Record<string, string> = {
 function resolveRoute(path: string): RouteInfo | null {
   const clean = path.replace(/\/+$/, "") || "/";
   if (clean === "/" || clean === "/learn") {
-    return { kind: clean === "/learn" ? "learn" : "home", displayName: "Algo Insight" };
+    return { kind: clean === "/learn" ? "learn" : "home", displayName: "AlgoInsight" };
   }
   const parts = clean.split("/").filter(Boolean);
   const [head, a, b] = parts;
@@ -143,7 +143,7 @@ async function fetchQuote(route: RouteInfo): Promise<Quote> {
       if (!sym) return {};
       const r = await fetch(
         `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(sym)}`,
-        { headers: { "User-Agent": "Mozilla/5.0 (Algo Insight render)" } },
+        { headers: { "User-Agent": "Mozilla/5.0 (AlgoInsight render)" } },
       );
       if (!r.ok) return {};
       const j = await r.json();
@@ -210,18 +210,18 @@ function buildHtml(path: string, route: RouteInfo, quote: Quote): string {
   const topic = route.topic ? ` ${route.topic.replace(/-/g, " ")}` : "";
 
   const titleMap: Record<RouteInfo["kind"], string> = {
-    stock: `${displayTicker}${topic} — price, chart & AI insight | Algo Insight`,
-    crypto: `${route.displayName} price, chart & AI insight | Algo Insight`,
-    index: `${route.displayName} — level, chart & analysis | Algo Insight`,
-    etf: `${displayTicker} ETF — price, holdings & analysis | Algo Insight`,
-    indicator: `${route.displayName} indicator — how it works | Algo Insight`,
-    strategy: `${route.displayName} strategy — rules & example | Algo Insight`,
-    sector: `${route.displayName} sector — stocks & performance | Algo Insight`,
-    exchange: `${route.displayName} listed stocks & indices | Algo Insight`,
-    market: `${route.displayName} market overview | Algo Insight`,
-    compare: `${route.displayName} — side-by-side comparison | Algo Insight`,
-    learn: `Learn markets, indicators and strategies | Algo Insight`,
-    home: `Algo Insight — live market intelligence, AI insight & paper trading`,
+    stock: `${displayTicker}${topic} — price, chart & AI insight | AlgoInsight`,
+    crypto: `${route.displayName} price, chart & AI insight | AlgoInsight`,
+    index: `${route.displayName} — level, chart & analysis | AlgoInsight`,
+    etf: `${displayTicker} ETF — price, holdings & analysis | AlgoInsight`,
+    indicator: `${route.displayName} indicator — how it works | AlgoInsight`,
+    strategy: `${route.displayName} strategy — rules & example | AlgoInsight`,
+    sector: `${route.displayName} sector — stocks & performance | AlgoInsight`,
+    exchange: `${route.displayName} listed stocks & indices | AlgoInsight`,
+    market: `${route.displayName} market overview | AlgoInsight`,
+    compare: `${route.displayName} — side-by-side comparison | AlgoInsight`,
+    learn: `Learn markets, indicators and strategies | AlgoInsight`,
+    home: `AlgoInsight — live market intelligence, AI insight & paper trading`,
   };
   const title = titleMap[route.kind];
   const description = `${fullName} live price ${priceStr} (${changeStr}). Technicals, fundamentals and observational AI insight — no advice.`;
@@ -266,7 +266,7 @@ function buildHtml(path: string, route: RouteInfo, quote: Quote): string {
 <meta name="description" content="${esc(description)}"/>
 <link rel="canonical" href="${esc(canonical)}"/>
 <meta property="og:type" content="article"/>
-<meta property="og:site_name" content="Algo Insight"/>
+<meta property="og:site_name" content="AlgoInsight"/>
 <meta property="og:title" content="${esc(title)}"/>
 <meta property="og:description" content="${esc(description)}"/>
 <meta property="og:url" content="${esc(canonical)}"/>
@@ -298,7 +298,7 @@ ${product ? `<script type="application/ld+json">${JSON.stringify(product)}</scri
 <body>
 <main>
   <header>
-    <strong>Algo Insight</strong>
+    <strong>AlgoInsight</strong>
     <nav><a href="/" style="color:#94a3b8;text-decoration:none">Home</a></nav>
   </header>
   <h1>${esc(fullName)}${topic ? ` – ${esc(topic.trim())}` : ""}</h1>

@@ -1,4 +1,4 @@
-// Browsable A-Z directories. Every public research page on Algo Insight is
+// Browsable A-Z directories. Every public research page on AlgoInsight is
 // reachable by clicking from /directory — no page exists only inside the
 // sitemap. Paginated with real crawlable URLs (/directory/:slug/page/2)
 // rather than query strings, and rendered by the prerenderer as static HTML.
@@ -42,9 +42,9 @@ export const DIRECTORIES: DirectoryDef[] = [
     title: "All Indian Stocks (NSE) — Live Prices, Charts and Analysis Directory",
     heading: "Indian stocks (NSE) directory",
     description:
-      "A-Z directory of every Indian NSE stock covered on Algo Insight, with live prices, charts, technical analysis and non-advisory AI insight on each page.",
+      "A-Z directory of every Indian NSE stock covered on AlgoInsight, with live prices, charts, technical analysis and non-advisory AI insight on each page.",
     intro:
-      "These are the NSE-listed companies covered on Algo Insight, including the NIFTY 50 and SENSEX heavyweights. Each page carries the live quote in rupees, day and 52-week ranges, market capitalisation, sector context, exchange mechanics and an observational AI Insight. Indian equities trade 09:15–15:30 IST on a T+1 settlement cycle.",
+      "These are the NSE-listed companies covered on AlgoInsight, including the NIFTY 50 and SENSEX heavyweights. Each page carries the live quote in rupees, day and 52-week ranges, market capitalisation, sector context, exchange mechanics and an observational AI Insight. Indian equities trade 09:15–15:30 IST on a T+1 settlement cycle.",
     items: () =>
       INDIA_TOP_STOCKS.map((s) => ({
         href: `/stocks/${s.ticker}`,
@@ -57,9 +57,9 @@ export const DIRECTORIES: DirectoryDef[] = [
     title: "All US Stocks — Live Prices, Charts and Analysis Directory",
     heading: "US stocks directory",
     description:
-      "A-Z directory of every US-listed stock covered on Algo Insight, with live prices, charts, technical analysis and non-advisory AI insight on each page.",
+      "A-Z directory of every US-listed stock covered on AlgoInsight, with live prices, charts, technical analysis and non-advisory AI insight on each page.",
     intro:
-      "These are the NASDAQ and NYSE-listed companies covered on Algo Insight, spanning mega-cap index constituents through mid-caps. Each page carries the live quote, day and 52-week ranges, market capitalisation and valuation statistics, sector drivers and an observational AI Insight. US equities trade 09:30–16:00 ET, with pre-market and after-hours sessions either side.",
+      "These are the NASDAQ and NYSE-listed companies covered on AlgoInsight, spanning mega-cap index constituents through mid-caps. Each page carries the live quote, day and 52-week ranges, market capitalisation and valuation statistics, sector drivers and an observational AI Insight. US equities trade 09:30–16:00 ET, with pre-market and after-hours sessions either side.",
     items: () =>
       US_STOCK_UNIVERSE.map((s) => ({
         href: `/stocks/${s.symbol.toLowerCase()}`,
@@ -72,7 +72,7 @@ export const DIRECTORIES: DirectoryDef[] = [
     title: "All Cryptocurrencies — Live Prices, Charts and Analysis Directory",
     heading: "Cryptocurrency directory",
     description:
-      "Directory of every cryptocurrency covered on Algo Insight, with live prices in rupees and dollars, charts, technical context and non-advisory AI insight.",
+      "Directory of every cryptocurrency covered on AlgoInsight, with live prices in rupees and dollars, charts, technical context and non-advisory AI insight.",
     intro:
       "Cryptocurrency pages use public spot-market data and trade continuously — 24 hours a day, every day, with no market holidays. Prices are shown converted to Indian rupees at live mid-market rates. Volatility here is materially higher than in equities, and these markets are unregulated in many jurisdictions.",
     items: () =>
@@ -87,7 +87,7 @@ export const DIRECTORIES: DirectoryDef[] = [
     title: "ETF Directory — Live Prices, Holdings Context and Charts",
     heading: "ETF directory",
     description:
-      "Directory of exchange-traded funds covered on Algo Insight, with live prices, charts and plain-language explanations of what each fund tracks.",
+      "Directory of exchange-traded funds covered on AlgoInsight, with live prices, charts and plain-language explanations of what each fund tracks.",
     intro:
       "Exchange-traded funds trade intraday like a single stock while holding a basket of underlying assets. Each page covers the live price, the range, and what the fund is designed to track — always read the fund's own prospectus for holdings, expense ratio and index methodology.",
     items: () =>
@@ -98,7 +98,7 @@ export const DIRECTORIES: DirectoryDef[] = [
     title: "Market Index Directory — NIFTY, SENSEX, S&P 500, NASDAQ and More",
     heading: "Index directory",
     description:
-      "Directory of Indian and global market indices tracked on Algo Insight, with live levels, charts and constituent context.",
+      "Directory of Indian and global market indices tracked on AlgoInsight, with live levels, charts and constituent context.",
     intro:
       "Indices measure a market rather than a company: they cannot be bought directly, and their level reflects the weighted movement of their constituents. These pages show the live level, the range, and how the index is built.",
     items: () =>
@@ -109,7 +109,7 @@ export const DIRECTORIES: DirectoryDef[] = [
     title: "Sector Directory — Stocks Grouped by Industry",
     heading: "Sector directory",
     description:
-      "Browse stocks by sector on Algo Insight — technology, financials, healthcare, energy, consumer, industrials and more, each with the drivers that move it.",
+      "Browse stocks by sector on AlgoInsight — technology, financials, healthcare, energy, consumer, industrials and more, each with the drivers that move it.",
     intro:
       "Sector pages group companies that respond to the same forces — interest rates for financials, crude prices for energy, product cycles for technology. Reading a stock alongside its sector explains far more of its movement than the chart alone.",
     items: () => SECTORS.map((s) => ({ href: `/sector/${s.slug}`, label: s.name })).sort(sortByLabel),
@@ -119,7 +119,7 @@ export const DIRECTORIES: DirectoryDef[] = [
     title: "Exchange Directory — NSE, BSE, NASDAQ and NYSE",
     heading: "Exchange directory",
     description:
-      "Trading hours, settlement cycles, holidays and listed coverage for the NSE, BSE, NASDAQ and NYSE on Algo Insight.",
+      "Trading hours, settlement cycles, holidays and listed coverage for the NSE, BSE, NASDAQ and NYSE on AlgoInsight.",
     intro:
       "Each exchange page sets out trading hours, settlement, the regulator, holiday behaviour and the assets we cover on it.",
     items: () => EXCHANGES.map((e) => ({ href: `/exchange/${e.slug}`, label: e.name })).sort(sortByLabel),
@@ -140,7 +140,7 @@ export const DIRECTORIES: DirectoryDef[] = [
     title: "Trading Strategy Guides — Crossovers, Breakouts and Reversals",
     heading: "Strategy directory",
     description:
-      "Educational explanations of rule-based trading strategies, how to backtest them on Algo Insight, and their known weaknesses.",
+      "Educational explanations of rule-based trading strategies, how to backtest them on AlgoInsight, and their known weaknesses.",
     intro:
       "These guides describe how a rule-based setup is defined and tested. They are educational descriptions, not recommendations, and every one of them fails in some market conditions — which is exactly why the backtester exists.",
     items: () => STRATEGIES.map((s) => ({ href: `/strategy/${s.slug}`, label: s.name })).sort(sortByLabel),
@@ -160,14 +160,14 @@ export function DirectoryIndexPage() {
   return (
     <SeoLayout breadcrumbs={breadcrumbs}>
       <SeoHead
-        title="Directory — Every Stock, Crypto, ETF and Index on Algo Insight"
-        description="Browse every research page on Algo Insight: Indian NSE stocks, US stocks, cryptocurrencies, ETFs, indices, sectors, exchanges, indicator guides and strategy guides."
+        title="Directory — Every Stock, Crypto, ETF and Index on AlgoInsight"
+        description="Browse every research page on AlgoInsight: Indian NSE stocks, US stocks, cryptocurrencies, ETFs, indices, sectors, exchanges, indicator guides and strategy guides."
         pathname={pathname}
         schemas={[organizationSchema(), breadcrumbSchema(breadcrumbs)]}
       />
       <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Full directory</h1>
       <p className="mt-3 max-w-3xl text-muted-foreground">
-        Everything published on Algo Insight, listed. Pick a market to browse it A-Z, or a learning section to start
+        Everything published on AlgoInsight, listed. Pick a market to browse it A-Z, or a learning section to start
         with the mechanics. Each asset page carries live pricing, the statistics for that asset, how and where it
         trades, what tends to move it, and an observational AI Insight — never a recommendation.
       </p>
@@ -224,7 +224,7 @@ export function DirectoryIndexPage() {
 
       <SeoSection heading="What this site does not do">
         <p>
-          Algo Insight does not execute trades, hold client money or custody any asset. It is not a broker, an exchange or a
+          AlgoInsight does not execute trades, hold client money or custody any asset. It is not a broker, an exchange or a
           registered investment adviser, and nothing published here is personal financial advice. Trading in the app uses
           virtual capital only. If you are deciding what to do with real money, speak to a licensed professional in your
           jurisdiction — and read the <a href="/disclaimer" className="underline">disclaimer</a> and{" "}

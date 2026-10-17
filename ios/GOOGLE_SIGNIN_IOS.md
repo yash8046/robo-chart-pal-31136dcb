@@ -32,7 +32,7 @@ after dependency reinstalls. Android's existing sign-in client is unchanged.
 The installed bridge is `@capacitor-firebase/authentication` 8.2.0, which
 depends on GoogleSignIn-iOS 9 or newer. Its stock Google handler does not create
 or pass a nonce. GoogleSignIn-iOS 9's custom-nonce overload forwards the value
-to the OIDC request; it does not perform Algo Insight's required SHA-256 step.
+to the OIDC request; it does not perform AlgoInsight's required SHA-256 step.
 
 The repeatable native patch now owns one nonce pair for each iOS sign-in:
 

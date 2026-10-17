@@ -55,18 +55,18 @@ function Policy({
 export function AboutPage() {
   return (
     <Policy
-      title="About Algo Insight — Who We Are and How We Build Market Research"
-      description="Algo Insight is an independent market-research and paper-trading product for Indian and US stocks, ETFs, indices and crypto. Learn who builds it, where the data comes from, and how to reach us."
+      title="About AlgoInsight — Who We Are and How We Build Market Research"
+      description="AlgoInsight is an independent market-research and paper-trading product for Indian and US stocks, ETFs, indices and crypto. Learn who builds it, where the data comes from, and how to reach us."
       pathname="/about"
-      heading="About Algo Insight"
+      heading="About AlgoInsight"
     >
       <p>
-        Algo Insight is an independent market-research and paper-trading product covering Indian (NSE) equities,
+        AlgoInsight is an independent market-research and paper-trading product covering Indian (NSE) equities,
         US equities, ETFs, major indices and more than a hundred cryptocurrency pairs. It exists for one narrow
         purpose: to let people study markets and practise trading decisions without putting real money at risk.
       </p>
 
-      <h2>What Algo Insight does</h2>
+      <h2>What AlgoInsight does</h2>
       <ul>
         <li><strong>Research pages</strong> — a page per asset with live pricing, statistics, trading mechanics, sector context and an observational AI Insight.</li>
         <li><strong>Charts</strong> — candlestick, line, area and Heikin-Ashi charts from 1-minute to monthly, 60+ drawing tools, indicator overlays on separate scales.</li>
@@ -75,9 +75,9 @@ export function AboutPage() {
         <li><strong>Learning material</strong> — plain-language explanations of indicators and strategies, written for people who have never read a chart before.</li>
       </ul>
 
-      <h2>What Algo Insight is not</h2>
+      <h2>What AlgoInsight is not</h2>
       <p>
-        Algo Insight is not a broker, not an exchange, and not an investment adviser. It is not registered with the
+        AlgoInsight is not a broker, not an exchange, and not an investment adviser. It is not registered with the
         Securities and Exchange Board of India (SEBI) as an investment adviser or research analyst, and not
         registered with the US Securities and Exchange Commission as a broker-dealer. It never executes real trades,
         never holds client funds, and never asks for brokerage credentials. Nothing published on this site is a
@@ -99,7 +99,7 @@ export function AboutPage() {
 
       <h2>Who builds it</h2>
       <p>
-        Algo Insight is built and operated by a small independent team based in India. The product is available as a
+        AlgoInsight is built and operated by a small independent team based in India. The product is available as a
         website and as a native Android and iOS application. Editorial and product questions, corrections and
         press enquiries all go to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, and we reply within one
         to two business days.
@@ -119,13 +119,13 @@ export function AboutPage() {
 export function ContactPage() {
   return (
     <Policy
-      title="Contact Algo Insight — Support, Corrections and Press"
-      description="Reach the Algo Insight team: support questions, data corrections, billing and subscription help, privacy requests and press enquiries. We reply within one to two business days."
+      title="Contact AlgoInsight — Support, Corrections and Press"
+      description="Reach the AlgoInsight team: support questions, data corrections, billing and subscription help, privacy requests and press enquiries. We reply within one to two business days."
       pathname="/contact"
       heading="Contact us"
     >
       <p>
-        Every message reaches the same small team that builds Algo Insight. Write to{" "}
+        Every message reaches the same small team that builds AlgoInsight. Write to{" "}
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> and you will normally hear back within one to two
         business days (Monday to Friday, Indian Standard Time).
       </p>
@@ -142,7 +142,7 @@ export function ContactPage() {
       <h2>Email us</h2>
       <p>
         <a
-          href={`mailto:${SUPPORT_EMAIL}?subject=Algo Insight%20enquiry`}
+          href={`mailto:${SUPPORT_EMAIL}?subject=AlgoInsight%20enquiry`}
           className="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground no-underline hover:opacity-90"
         >
           Write to {SUPPORT_EMAIL}
@@ -170,14 +170,14 @@ export function ContactPage() {
 export function EditorialPolicyPage() {
   return (
     <Policy
-      title="Editorial & AI Content Policy — Algo Insight"
-      description="How Algo Insight produces its market research pages: data sources, what is machine-assembled, human review, compliance rules that forbid advice, correction handling and advertising separation."
+      title="Editorial & AI Content Policy — AlgoInsight"
+      description="How AlgoInsight produces its market research pages: data sources, what is machine-assembled, human review, compliance rules that forbid advice, correction handling and advertising separation."
       pathname="/editorial-policy"
       heading="Editorial & AI content policy"
       updated={LAST_UPDATED}
     >
       <p>
-        This page explains exactly how the content on Algo Insight is produced, because readers deserve to know what
+        This page explains exactly how the content on AlgoInsight is produced, because readers deserve to know what
         they are reading and where the numbers come from.
       </p>
 
@@ -213,7 +213,7 @@ export function EditorialPolicyPage() {
         <li>No recommendations. The words buy, sell, long, short, enter and exit are never used as instructions.</li>
         <li>No price targets, no stop-loss levels, no profit projections, no guarantees, no claims about returns.</li>
         <li>No personalised advice of any kind. We do not know your circumstances and never pretend to.</li>
-        <li>Every page carries a risk disclosure and states that Algo Insight is not a SEBI-registered adviser or SEC-registered broker-dealer.</li>
+        <li>Every page carries a risk disclosure and states that AlgoInsight is not a SEBI-registered adviser or SEC-registered broker-dealer.</li>
       </ul>
 
       <h2>4. Corrections</h2>
@@ -226,7 +226,7 @@ export function EditorialPolicyPage() {
 
       <h2>5. Advertising and independence</h2>
       <p>
-        Algo Insight is funded by subscriptions and by advertising. Advertisements are supplied by third-party
+        AlgoInsight is funded by subscriptions and by advertising. Advertisements are supplied by third-party
         networks and are labelled as advertising where they appear. Advertisers have no influence over which assets
         we cover, what our analysis says, or how data is presented, and no advertiser sees content before
         publication. We do not publish sponsored analysis, paid ratings, or affiliate-driven recommendations. We
@@ -253,22 +253,22 @@ export function EditorialPolicyPage() {
 export function PublicDisclaimerPage() {
   return (
     <Policy
-      title="Disclaimer — Algo Insight Is Not Investment Advice"
-      description="Algo Insight provides educational market research and paper trading only. Not investment advice, no SEBI or SEC registration, no guaranteed results. Read the full risk disclosure."
+      title="Disclaimer — AlgoInsight Is Not Investment Advice"
+      description="AlgoInsight provides educational market research and paper trading only. Not investment advice, no SEBI or SEC registration, no guaranteed results. Read the full risk disclosure."
       pathname="/disclaimer"
       heading="Disclaimer"
       updated={LAST_UPDATED}
     >
       <h2>1. Educational purpose only</h2>
       <p>
-        All content on Algo Insight — prices, charts, statistics, written analysis, AI Insights, backtests and
+        All content on AlgoInsight — prices, charts, statistics, written analysis, AI Insights, backtests and
         simulated trades — is published for education and research. It is general information, not advice, and it
         takes no account of your objectives, financial situation or needs.
       </p>
 
       <h2>2. No registration, no advisory relationship</h2>
       <p>
-        Algo Insight is not registered with the Securities and Exchange Board of India as an investment adviser or
+        AlgoInsight is not registered with the Securities and Exchange Board of India as an investment adviser or
         research analyst, and is not registered with the US Securities and Exchange Commission as a broker-dealer or
         investment adviser. Using this site or the app creates no advisory or fiduciary relationship.
       </p>
@@ -282,14 +282,14 @@ export function PublicDisclaimerPage() {
 
       <h2>4. Paper trading is a simulation</h2>
       <p>
-        Every position in Algo Insight is virtual. No real orders are placed, no real money moves, and no brokerage
+        Every position in AlgoInsight is virtual. No real orders are placed, no real money moves, and no brokerage
         account is connected. Simulated results exclude slippage, partial fills, brokerage, exchange charges, taxes
         and the psychological pressure of real capital, and are therefore not indicative of real trading outcomes.
       </p>
 
       <h2>5. Market data may be delayed or wrong</h2>
       <p>
-        Data is sourced from third-party providers and may be delayed, incomplete or inaccurate. Algo Insight does
+        Data is sourced from third-party providers and may be delayed, incomplete or inaccurate. AlgoInsight does
         not warrant the accuracy or timeliness of any figure shown, and is not liable for decisions taken on the
         basis of it. Verify with your broker or the exchange before acting.
       </p>
@@ -313,14 +313,14 @@ export function PublicDisclaimerPage() {
 export function PublicPrivacyPage() {
   return (
     <Policy
-      title="Privacy Policy — Algo Insight"
-      description="How Algo Insight collects, uses, stores and deletes your data: accounts, market preferences, analytics, advertising and cookies, third-party processors, and your rights over your information."
+      title="Privacy Policy — AlgoInsight"
+      description="How AlgoInsight collects, uses, stores and deletes your data: accounts, market preferences, analytics, advertising and cookies, third-party processors, and your rights over your information."
       pathname="/privacy"
       heading="Privacy policy"
       updated={LAST_UPDATED}
     >
       <p>
-        Algo Insight is a paper-trading and market-research product. We do not handle real money, do not execute real
+        AlgoInsight is a paper-trading and market-research product. We do not handle real money, do not execute real
         trades, and never ask for brokerage credentials. This policy explains what we collect, why, who processes it
         and how you can have it deleted.
       </p>
@@ -384,7 +384,7 @@ export function PublicPrivacyPage() {
 
       <h2>7. Children</h2>
       <p>
-        Algo Insight is not directed at children under 13 (or the minimum age in your country) and we do not
+        AlgoInsight is not directed at children under 13 (or the minimum age in your country) and we do not
         knowingly collect their data. If you believe a child has created an account, contact us and we will remove
         it.
       </p>
@@ -392,7 +392,7 @@ export function PublicPrivacyPage() {
       <h2>8. Changes</h2>
       <p>
         When this policy changes materially we update the date above and, for significant changes, notify you in the
-        app. Continuing to use Algo Insight after a change means you accept the updated policy.
+        app. Continuing to use AlgoInsight after a change means you accept the updated policy.
       </p>
     </Policy>
   );
@@ -401,15 +401,15 @@ export function PublicPrivacyPage() {
 export function PublicTermsPage() {
   return (
     <Policy
-      title="Terms of Service — Algo Insight"
-      description="The rules for using Algo Insight: eligibility, acceptable use, paper-trading and virtual credits, subscriptions and refunds, intellectual property, liability limits and account termination."
+      title="Terms of Service — AlgoInsight"
+      description="The rules for using AlgoInsight: eligibility, acceptable use, paper-trading and virtual credits, subscriptions and refunds, intellectual property, liability limits and account termination."
       pathname="/terms"
       heading="Terms of service"
       updated={LAST_UPDATED}
     >
       <h2>1. Acceptance</h2>
       <p>
-        By using the Algo Insight website or app you agree to these terms and to our{" "}
+        By using the AlgoInsight website or app you agree to these terms and to our{" "}
         <a href="/privacy">privacy policy</a> and <a href="/disclaimer">disclaimer</a>. If you do not agree, do not
         use the service.
       </p>
@@ -422,7 +422,7 @@ export function PublicTermsPage() {
 
       <h2>3. What the service is</h2>
       <p>
-        Algo Insight provides market data, charts, educational material, observational AI commentary, backtesting and
+        AlgoInsight provides market data, charts, educational material, observational AI commentary, backtesting and
         a paper-trading simulator using virtual capital. It is not a broker, exchange, adviser or portfolio manager.
         No real order is ever placed and no real money is ever held.
       </p>
@@ -459,14 +459,14 @@ export function PublicTermsPage() {
 
       <h2>8. Intellectual property</h2>
       <p>
-        The Algo Insight name, logo, interface, written content and software are ours or our licensors'. You may read
+        The AlgoInsight name, logo, interface, written content and software are ours or our licensors'. You may read
         and share pages with attribution and a link, but may not copy the service or use our brand as your own.
         Market data remains the property of the originating provider.
       </p>
 
       <h2>9. No advice, no liability for losses</h2>
       <p>
-        Nothing on Algo Insight is investment advice. To the maximum extent permitted by law we exclude liability for
+        Nothing on AlgoInsight is investment advice. To the maximum extent permitted by law we exclude liability for
         trading or investment losses, for lost profits, and for indirect or consequential damages, and our total
         liability is limited to the amount you paid us in the twelve months before the claim.
       </p>
