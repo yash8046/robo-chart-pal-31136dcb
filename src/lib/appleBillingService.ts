@@ -209,7 +209,10 @@ export async function processAppleTransaction(tx: AppleTransactionResult): Promi
     || verified.status === 'revoked'
     || verified.status === 'unknown_product'
     || verified.status === 'bundle_mismatch'
-    || verified.status === 'not_purchaser';
+    || verified.status === 'not_purchaser'
+    // A subscription period that already ended can never be granted; finishing it
+    // stops StoreKit re-delivering it every 30s. Current periods arrive separately.
+    || verified.status === 'expired';
 
   let finished = false;
   if (terminal) {

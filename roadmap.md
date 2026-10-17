@@ -36,4 +36,6 @@
 ## iOS payments + Xcode Cloud (Oct 17)
 - [x] Xcode Cloud build fix: package-lock.json re-synced with package.json; setup script falls back to npm install if npm ci fails
 - [x] Apple keys accepted (Sandbox + App Store Connect OK); Production 401 now falls through to Sandbox
+- [x] Apple JWS parser bug fixed ("unexpected unused bits"); 5 stuck Sandbox transactions verify with Apple; grant + duplicate dry-run OK
+- [ ] Real iPhone purchase/recovery confirmation (needs device)
 - [ ] Confirm credits land — waits on: buyer opening the iPhone app or a new test purchase

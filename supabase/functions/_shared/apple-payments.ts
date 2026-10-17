@@ -129,8 +129,8 @@ export function decodeJwsPayload<T = Record<string, unknown>>(jws: string): T {
   return JSON.parse(new TextDecoder().decode(b64uToBytes(parts[1]))) as T;
 }
 
-/** Parse the top-level pieces of an X.509 certificate. */
-function parseCertificate(der: Uint8Array) {
+/** Parse the top-level pieces of an X.509 certificate. Exported for tests. */
+export function parseCertificate(der: Uint8Array) {
   let pos = 0;
   const readLen = () => {
     let len = der[pos++];
@@ -150,14 +150,23 @@ function parseCertificate(der: Uint8Array) {
   const tbs = der.slice(tbsStart, pos);
   // signatureAlgorithm
   if (der[pos++] !== 0x30) throw new Error("bad signatureAlgorithm");
-  pos += readLen();
+  // NOTE: must read the length into a local first. `pos += readLen()` reads the
+  // OLD `pos` before readLen() advances it, landing one byte short — that bug
+  // made every Apple certificate fail with "unexpected unused bits".
+  const algLen = readLen();
+  const sigAlg = der.slice(pos, pos + algLen);
+  pos += algLen;
   // signatureValue BIT STRING
   if (der[pos++] !== 0x03) throw new Error("bad signatureValue");
   const sigLen = readLen();
   const unused = der[pos++];
   if (unused !== 0) throw new Error("unexpected unused bits");
   const signature = der.slice(pos, pos + sigLen - 1);
-  return { tbs, signature, spki: spkiFromCertificate(der) };
+  // ecdsa-with-SHA384 = 1.2.840.10045.4.3.3, ecdsa-with-SHA256 = 1.2.840.10045.4.3.2
+  const sigHash: "SHA-256" | "SHA-384" = containsBytes(sigAlg, [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x03])
+    ? "SHA-384"
+    : "SHA-256";
+  return { tbs, signature, sigHash, spki: spkiFromCertificate(der) };
 }
 
 const P256_OID = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
@@ -211,23 +220,12 @@ async function importEcPublicKey(spki: ArrayBuffer, curve: "P-256" | "P-384") {
 }
 
 /**
- * Apple Root CA - G3 public key, pinned by downloading Apple's published root
- * certificate once per isolate. Pinning the root is what makes the x5c chain
- * trustworthy: without it any self-signed chain would validate.
+ * SHA-256 of the SubjectPublicKeyInfo of Apple Root CA - G3
+ * (certificate SHA-256 63:34:3A:BF:B8:9A:6A:03:EB:B5:7E:9B:3F:5F:A7:BE:7C:4F:5C:75:6F:30:17:B3:A8:C4:88:C3:65:3E:91:79,
+ * downloaded from https://www.apple.com/certificateauthority/AppleRootCA-G3.cer).
+ * Hard-pinned so verification never depends on a network fetch and never fails open.
  */
-let cachedRootSpki: string | null = null;
-async function appleRootSpkiFingerprint(): Promise<string | null> {
-  if (cachedRootSpki) return cachedRootSpki;
-  try {
-    const resp = await fetch("https://www.apple.com/certificateauthority/AppleRootCA-G3.cer");
-    if (!resp.ok) return null;
-    const der = new Uint8Array(await resp.arrayBuffer());
-    cachedRootSpki = await sha256Hex(spkiFromCertificate(der));
-    return cachedRootSpki;
-  } catch {
-    return null;
-  }
-}
+export const APPLE_ROOT_G3_SPKI_SHA256 = "9b219d0fbff36a5fb32090571906bceea68617c833a3f61b81e962a8e64db8af";
 
 async function sha256Hex(buf: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", buf);
@@ -240,10 +238,15 @@ async function sha256Hex(buf: ArrayBuffer): Promise<string> {
  *   1. alg must be ES256 (no "none"/RSA downgrade),
  *   2. the x5c chain must be leaf → intermediate → Apple Root CA - G3,
  *   3. every certificate must be signed by the next one in the chain,
- *   4. the root must match Apple's published root certificate,
+ *   4. the root must match the pinned Apple Root CA - G3 key,
  *   5. the JWS signature must validate against the leaf certificate key.
  */
-export async function verifyAppleJws(jws: string): Promise<boolean> {
+export function verifyAppleJws(jws: string): Promise<boolean> {
+  return verifyJwsAgainstRoot(jws, APPLE_ROOT_G3_SPKI_SHA256);
+}
+
+/** Same as verifyAppleJws with an explicit root pin (tests use a synthetic root). */
+export async function verifyJwsAgainstRoot(jws: string, expectedRootSpkiSha256: string): Promise<boolean> {
   try {
     const [rawHeader, rawPayload, rawSig] = jws.split(".");
     if (!rawHeader || !rawPayload || !rawSig) return false;
@@ -257,6 +260,13 @@ export async function verifyAppleJws(jws: string): Promise<boolean> {
 
     const certs = chain.map((c) => parseCertificate(b64ToBytes(c)));
 
+    // 4 (checked first, cheapest): the root must be the pinned Apple root.
+    const actualRoot = await sha256Hex(certs[2].spki);
+    if (actualRoot !== expectedRootSpkiSha256) {
+      console.warn("apple_jws_root_mismatch");
+      return false;
+    }
+
     // 2/3: each cert is signed by its issuer (the next cert in the chain).
     for (let i = 0; i < certs.length - 1; i++) {
       const issuer = certs[i + 1];
@@ -264,7 +274,7 @@ export async function verifyAppleJws(jws: string): Promise<boolean> {
       const size = curve === "P-384" ? 48 : 32;
       const key = await importEcPublicKey(issuer.spki, curve);
       const ok = await crypto.subtle.verify(
-        { name: "ECDSA", hash: curve === "P-384" ? "SHA-384" : "SHA-256" },
+        { name: "ECDSA", hash: certs[i].sigHash },
         key,
         derSigToRaw(certs[i].signature, size),
         certs[i].tbs,
@@ -273,18 +283,6 @@ export async function verifyAppleJws(jws: string): Promise<boolean> {
         console.warn("apple_jws_chain_link_invalid", { index: i });
         return false;
       }
-    }
-
-    // 4: pin the root against Apple's published certificate.
-    const expectedRoot = await appleRootSpkiFingerprint();
-    if (expectedRoot) {
-      const actualRoot = await sha256Hex(certs[2].spki);
-      if (actualRoot !== expectedRoot) {
-        console.warn("apple_jws_root_mismatch");
-        return false;
-      }
-    } else {
-      console.warn("apple_root_ca_unavailable_skipping_pin");
     }
 
     // 5: the payload signature itself.
@@ -557,15 +555,27 @@ export async function verifyAndProcessApplePurchase(input: {
   if (tx.inAppOwnershipType && tx.inAppOwnershipType !== "PURCHASED") {
     return structuredAppleResult({ status: "not_purchaser", error: "Shared purchases cannot be redeemed for credits." });
   }
-  // appAccountToken is the Apple equivalent of Play's obfuscatedAccountId. When
-  // present it MUST match the signed-in user, otherwise the purchase belongs to
-  // a different account.
+  // appAccountToken is the Apple equivalent of Play's obfuscatedAccountId: the app
+  // sets it to the signed-in user's id at purchase time, and Apple signs it. It is
+  // the authoritative owner. If a different account later submits the transaction
+  // (e.g. user switched accounts before verification succeeded), credit the
+  // account that actually paid instead of dropping the purchase.
+  let ownerUserId = input.userId;
+  let creditedOtherAccount = false;
   if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== input.userId.toLowerCase()) {
-    console.warn("apple appAccountToken mismatch", { transactionId: input.transactionId, appAccountToken: tx.appAccountToken, userId: input.userId });
-    return structuredAppleResult({
-      status: "transaction_owned_by_other_user",
-      error: "This purchase is linked to a different account. Please sign in with that account to restore it.",
-    });
+    const token = tx.appAccountToken.toLowerCase();
+    const { data: owner } = /^[0-9a-f-]{36}$/.test(token)
+      ? await admin.from("profiles").select("id").eq("id", token).maybeSingle()
+      : { data: null };
+    console.warn("apple appAccountToken mismatch", { transactionId: input.transactionId, ownerFound: Boolean(owner), userId: input.userId });
+    if (!owner) {
+      return structuredAppleResult({
+        status: "transaction_owned_by_other_user",
+        error: "This purchase is linked to a different account. Please sign in with that account to restore it.",
+      });
+    }
+    ownerUserId = token;
+    creditedOtherAccount = true;
   }
 
   const isSubscription = tx.type === "Auto-Renewable Subscription";
@@ -590,7 +600,7 @@ export async function verifyAndProcessApplePurchase(input: {
   }
 
   const { data, error } = await admin.rpc("process_apple_payment", {
-    _user_id: input.userId,
+    _user_id: ownerUserId,
     _product_id: tx.productId,
     _product_type: productType,
     _transaction_id: tx.transactionId,
@@ -620,6 +630,14 @@ export async function verifyAndProcessApplePurchase(input: {
     ms: Date.now() - startedAt,
   });
 
+  if (creditedOtherAccount) {
+    // Terminal for this device (lets StoreKit finish it); credits went to the payer.
+    return structuredAppleResult({
+      status: "transaction_owned_by_other_user",
+      creditedToPurchasingAccount: true,
+      error: "These credits were added to the account that was signed in when you bought them.",
+    });
+  }
   return data as Record<string, unknown>;
 }
 
