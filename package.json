@@ -12,7 +12,7 @@
     "build:dev": "vite build --mode development",
     "build:native": "CAP_BUILD=1 vite build",
     "android:sync": "npx cap sync android && node scripts/ensure-admob-android.mjs",
-    "ios:sync": "node scripts/configure-ios-google-signin.mjs && node scripts/patch-apple-signin-spm.mjs && node scripts/patch-ios-google-audience.mjs && npx cap sync ios",
+    "ios:sync": "node scripts/patch-capacitor-xcodeproj.mjs && node scripts/configure-ios-google-signin.mjs && node scripts/patch-apple-signin-spm.mjs && node scripts/patch-ios-google-audience.mjs && npx cap sync ios",
     "ios:build": "npm run build:native && npm run ios:sync",
     "ios:check-spm": "node scripts/check-ios-spm-pins.mjs",
     "ios:open": "npx cap open ios",
@@ -22,7 +22,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "postinstall": "node scripts/patch-apple-signin-spm.mjs && node scripts/patch-ios-google-audience.mjs"
+    "postinstall": "node scripts/patch-capacitor-xcodeproj.mjs && node scripts/patch-apple-signin-spm.mjs && node scripts/patch-ios-google-audience.mjs"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.0.0",
