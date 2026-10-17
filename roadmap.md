@@ -32,3 +32,7 @@
 - [x] KI-13 fixed (migration 0009), tested anon/forged/admin
 - [x] KI-14 fixes applied (migration 0010) and tested
 - [ ] KI-14 follow-ups — waits on: next real Play purchase/reconcile, next daily cron runs, a second (non-admin) test account
+
+## iOS payments + Xcode Cloud (Oct 17)
+- [x] Xcode Cloud build fix: package-lock.json re-synced with package.json; setup script falls back to npm install if npm ci fails
+- [ ] Apple credits/plans: Apple rejects the saved Issuer ID / Key ID / private key (401 in Production, Sandbox, App Store Connect) — waits on: new In-App Purchase key from user; then re-run apple-credentials-diagnose and delete it
