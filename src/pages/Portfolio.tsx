@@ -694,7 +694,7 @@ export default function Portfolio() {
         )}
 
         {/* ─── Recent Trades ─── */}
-        {activeTab === 'positions' && recentTrades.length > 0 && (
+        {activeTab === 'positions' && (recentTrades.length > 0 || lockedTrades.length > 0) && (
           <div className="px-4 pb-5">
             <div className="flex items-center justify-between mb-2 px-1">
               <div className="flex items-center gap-1.5">
@@ -723,6 +723,7 @@ export default function Portfolio() {
                 </span>
               </div>
             </div>
+            {recentTrades.length > 0 && (
             <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/40 border border-border/30">
               {visibleTrades.map(t => {
                 const isCryptoTrade = t.market === 'Crypto';
@@ -764,8 +765,9 @@ export default function Portfolio() {
               );
               })}
             </div>
+            )}
             {lockedTrades.length > 0 && (
-              <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/40 border border-border/30 relative mt-2">
+              <div className={`rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/40 border border-border/30 relative ${recentTrades.length > 0 ? 'mt-2' : ''}`}>
                 {lockedTrades.slice(0, 3).map(t => (
                   <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-3 select-none" aria-hidden>
                     <div className="min-w-0 flex-1 blur-[5px] opacity-50">
@@ -807,7 +809,7 @@ export default function Portfolio() {
         )}
 
         {/* Empty state */}
-        {activeTab === 'positions' && !hasHoldings && recentTrades.length === 0 && (
+        {activeTab === 'positions' && !hasHoldings && recentTrades.length === 0 && lockedTrades.length === 0 && (
           <div className="mx-4 mt-4 rounded-2xl bg-card/60 p-8 text-center space-y-4 border border-border/30">
             <Target className="w-14 h-14 text-muted-foreground/15 mx-auto" />
             <div>
