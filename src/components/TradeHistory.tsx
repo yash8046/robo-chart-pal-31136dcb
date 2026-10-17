@@ -42,7 +42,8 @@ export default function TradeHistory() {
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
   const filteredTrades = hasFullHistory ? trades : trades.filter(t => new Date(t.timestamp) >= sevenDaysAgo);
-  const hiddenCount = trades.length - filteredTrades.length;
+  const lockedTrades = hasFullHistory ? [] : trades.filter(t => new Date(t.timestamp) < sevenDaysAgo);
+  const hiddenCount = lockedTrades.length;
 
   const handleExport = async () => {
     try {

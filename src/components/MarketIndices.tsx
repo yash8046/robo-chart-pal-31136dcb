@@ -299,6 +299,7 @@ export default function MarketIndices() {
 
       if (cancelled) return;
       cachedIndices[region] = { items: nextItems, updatedAt: Date.now() };
+      storeIndices(region, cachedIndices[region]!);
       setIndices(nextItems);
       setLoading(false);
     }
