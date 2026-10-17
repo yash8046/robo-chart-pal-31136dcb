@@ -231,7 +231,9 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     );
   };
 
-  const finish = async () => {
+  // `redirectTo`: when given, the app navigates there right after onboarding
+  // completes (used by the "View Plans" button on the final step).
+  const finish = async (redirectTo?: string) => {
     if (!user || saving) return;
     haptics.success();
     setSaving(true);
@@ -311,6 +313,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       }
       setTheme(theme);
       onComplete();
+      if (redirectTo) navigate(redirectTo);
     } catch (e) {
       console.warn('[onboarding] finish failed', e);
       toast.error('Could not save preferences. Please try again.');
