@@ -86,7 +86,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
       { label: '20 Monthly Credits' },
       { label: '5 Daily Credits', sub: 'Refreshed every day' },
       { label: 'Basic AI Reports' },
-      { label: 'Trade History', sub: 'Full history, same as all plans' },
+      { label: 'Trade History', sub: 'Full history (Free shows last 7 days)' },
       { label: '10 SIP Limit', sub: 'Up to 10 active SIPs' },
     ],
     missingTitle: "You're missing",
