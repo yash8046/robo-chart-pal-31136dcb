@@ -48,7 +48,32 @@ const US_PLACEHOLDERS: MarketTickerItem[] = [
 const INDEX_CACHE_TTL_MS = 60_000;
 const POLL_INTERVAL_MS = 60_000;
 
-const cachedIndices: Record<'IN' | 'US', { items: MarketTickerItem[]; updatedAt: number } | null> = { IN: null, US: null };
+// Persist the last known index prices so the ticker (NIFTY 50, SENSEX, …)
+// shows the previous values instantly on app open — especially on slower
+// Android WebViews — then refreshes from the network in the background.
+const INDICES_STORAGE_KEY = 'marketIndices:v1';
+
+function loadStoredIndices(): Record<'IN' | 'US', { items: MarketTickerItem[]; updatedAt: number } | null> {
+  try {
+    const raw = localStorage.getItem(INDICES_STORAGE_KEY);
+    if (!raw) return { IN: null, US: null };
+    const parsed = JSON.parse(raw);
+    return { IN: parsed?.IN || null, US: parsed?.US || null };
+  } catch {
+    return { IN: null, US: null };
+  }
+}
+
+function storeIndices(region: 'IN' | 'US', entry: { items: MarketTickerItem[]; updatedAt: number }) {
+  try {
+    const current = loadStoredIndices();
+    current[region] = entry;
+    localStorage.setItem(INDICES_STORAGE_KEY, JSON.stringify(current));
+  } catch {}
+}
+
+const cachedIndices: Record<'IN' | 'US', { items: MarketTickerItem[]; updatedAt: number } | null> =
+  typeof window !== 'undefined' ? loadStoredIndices() : { IN: null, US: null };
 const indicesRequests: Record<'IN' | 'US', Promise<MarketTickerItem[]> | null> = { IN: null, US: null };
 
 
@@ -274,6 +299,7 @@ export default function MarketIndices() {
 
       if (cancelled) return;
       cachedIndices[region] = { items: nextItems, updatedAt: Date.now() };
+      storeIndices(region, cachedIndices[region]!);
       setIndices(nextItems);
       setLoading(false);
     }

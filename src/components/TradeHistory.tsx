@@ -42,7 +42,8 @@ export default function TradeHistory() {
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
   const filteredTrades = hasFullHistory ? trades : trades.filter(t => new Date(t.timestamp) >= sevenDaysAgo);
-  const hiddenCount = trades.length - filteredTrades.length;
+  const lockedTrades = hasFullHistory ? [] : trades.filter(t => new Date(t.timestamp) < sevenDaysAgo);
+  const hiddenCount = lockedTrades.length;
 
   const handleExport = async () => {
     try {
@@ -138,10 +139,34 @@ export default function TradeHistory() {
       )}
 
       {hiddenCount > 0 && (
-        <Link to="/credits" className="flex items-center justify-center gap-1.5 py-2 text-[10px] text-warning/70 font-medium">
-          <Lock className="w-3 h-3" />
-          {hiddenCount} older trades hidden • Upgrade for full history
-        </Link>
+        <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/15 relative">
+          {lockedTrades.slice(0, 3).map(trade => (
+            <div key={trade.id} className="flex items-center justify-between gap-3 px-4 py-3 select-none" aria-hidden>
+              <div className="min-w-0 flex-1 blur-[5px] opacity-50">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[12px] font-semibold text-foreground/85">{trade.symbol}</span>
+                  <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-muted/40 text-muted-foreground/60">
+                    {trade.side === 'buy' ? 'Buy' : 'Sell'}
+                  </span>
+                </div>
+                <p className="text-[9px] text-muted-foreground/30 mt-0.5 font-mono">
+                  {new Date(trade.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </p>
+              </div>
+              <p className="text-[11px] font-mono text-foreground/60 blur-[5px] opacity-50">{formatINR(trade.price)}</p>
+            </div>
+          ))}
+          <Link
+            to="/credits"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-background/40 backdrop-blur-[1px]"
+          >
+            <span className="flex items-center gap-1.5 text-[11px] font-bold text-warning">
+              <Lock className="w-3.5 h-3.5" />
+              {hiddenCount} older trades locked
+            </span>
+            <span className="text-[10px] text-muted-foreground/70">Upgrade to view full history</span>
+          </Link>
+        </div>
       )}
 
       {filteredTrades.length > 8 && (
