@@ -23,6 +23,7 @@ import { haptics } from '@/lib/haptics';
 import { isPlausiblePhone, minPhoneDigits } from '@/lib/phoneValidation';
 import BrandWordmark from '@/components/BrandWordmark';
 import { Capacitor } from '@capacitor/core';
+import { PLAN_LIMITS } from '@/hooks/useSubscription';
 
 // Apple 5.1.1(v): phone must be optional on iOS. Required on Android/web.
 const PHONE_OPTIONAL = Capacitor.getPlatform() === 'ios';
@@ -323,7 +324,16 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   const phoneValid = (PHONE_OPTIONAL && phoneDigits === '') || isPlausiblePhone(phoneDigits, profile.country);
   const ageNum = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
   const ageValid = Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120;
+  // Final step shows the 3 paid plans; Continue unlocks after a 1s delay so they get seen.
+  const [plansReady, setPlansReady] = useState(false);
+  useEffect(() => {
+    if (step !== 7) { setPlansReady(false); return; }
+    const t = setTimeout(() => setPlansReady(true), 1000);
+    return () => clearTimeout(t);
+  }, [step]);
+
   const canAdvance = (() => {
+    if (step === 7) return plansReady;
     if (step === 1) return region !== null;
     if (step === 2) {
       return profile.full_name.trim().length >= 2
@@ -1225,6 +1235,41 @@ function StepComplete({ name }: { name: string }) {
       <p className="text-[14px] text-muted-foreground mt-2 max-w-[300px]">
         Your trading workspace is ready.
       </p>
+      <OnboardingPlans />
+    </div>
+  );
+}
+
+const ONBOARDING_PLANS = [
+  { key: 'starter_plus' as const, perks: ['5 daily + 20 monthly credits', 'Full trade history', 'Up to 10 SIPs'] },
+  { key: 'trader' as const, perks: ['5 daily + 100 monthly credits', 'Ad-free, unlimited AI Insights', 'Unlimited SIPs'] },
+  { key: 'pro' as const, perks: ['5 daily + 250 monthly credits', 'Advanced AI, exports & smart alerts', 'Unlimited backtests & SIPs'] },
+];
+
+function OnboardingPlans() {
+  return (
+    <div className="w-full mt-7 text-left space-y-2.5">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground text-center">
+        Paid plans · upgrade anytime from Credits
+      </p>
+      {ONBOARDING_PLANS.map(({ key, perks }) => {
+        const l = PLAN_LIMITS[key];
+        return (
+          <div key={key} className="rounded-2xl border border-border/50 bg-card/70 p-3.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[15px] font-bold text-foreground">{l.label}</span>
+              <span className="text-[13px] font-mono font-bold text-primary">{l.price}</span>
+            </div>
+            <ul className="mt-1.5 space-y-1">
+              {perks.map((p) => (
+                <li key={p} className="flex items-start gap-1.5 text-[12px] text-muted-foreground">
+                  <Check className="h-3.5 w-3.5 mt-0.5 text-primary shrink-0" />{p}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </div>
   );
 }
