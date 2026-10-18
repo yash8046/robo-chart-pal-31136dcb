@@ -82,8 +82,21 @@ App Open ad), so no further changes were made there.
 
 ## Verification (run locally — this environment has no JDK/Android SDK)
 
+### Website content exclusion (2026-10-18)
+
+`android:sync` now always runs a clean `build:native` first. Do not run a web
+build followed by bare `npx cap sync android`: web `postbuild` writes 1,000+
+prerendered HTML pages into the same `dist` directory, and Capacitor copies
+everything in it. The compile-time native guard also excludes the public SEO
+shell's JavaScript chunks; shared research content used inside the app stays.
+
+The checked-in Android payload measured 5,807,086 raw bytes and one HTML page
+before this change. This does not prove the reported 8.18 MB Play increase was
+SEO content, nor establish the new download size. Compare the prior and new
+release AABs in Play Console after building; no AAB was available here.
+
 ```bash
-npm run build && npm run android:sync
+npm run android:sync
 cd android && ./gradlew clean bundleRelease --no-daemon
 ```
 

@@ -1,5 +1,11 @@
 # Roadmap
 
+## Android install size (2026-10-18)
+- [x] Measure checked-in native web payload: one HTML page, ~5.8 MB uncompressed; reported Play size increase cannot be attributed without both release bundles
+- [ ] Exclude web-only SEO shell from native JavaScript and force a clean native build before Android sync
+- [ ] Run packaging regression tests and check preview compilation
+- [ ] Confirm previous-size target in Play Console — waits on: previous/current release AABs and Android build tooling
+
 ## Banners and themed cold start (2026-10-14)
 - [x] Add Portfolio and Custom Backtest banner placements
 - [x] Start eligible banners at mount once width is measurable; remove redundant Android dispatch; 11 regression tests passed

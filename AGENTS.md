@@ -1,6 +1,7 @@
 # Project Architecture Rules
 
 - Subdirectories have their own AGENTS.md (e.g. supabase/functions/); read it before changing files there.
+- Android sync must rebuild with the native build flag, and native boot must compile out the public SEO shell; otherwise web prerender output and website-only chunks can enter the install bundle.
 - Native splash auto-hide stays disabled; React releases the native shield only after its matching splash surface paints, preventing cold-start flashes.
 - Android launch themes use the explicit brand splash drawable (never implicit launcher-icon fallback) and resolve the saved app theme before creation, so launch artwork and background follow the same theme as React.
 - Google Play paid access and monthly refills derive only from Google-confirmed purchase expiry (verified_at + expires_at); unverified purchases stay pending and grant nothing, preventing stored dates from acting as proof of renewal.

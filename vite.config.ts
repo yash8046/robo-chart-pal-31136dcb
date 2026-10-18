@@ -64,6 +64,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
       __BUILD_NUMBER__: JSON.stringify(buildNumber),
+      __NATIVE_BUILD__: JSON.stringify(env.CAP_BUILD === '1'),
     },
   };
 });
