@@ -306,6 +306,28 @@ export default function SeoHomePage({ variant }: HomeOpts) {
       )}
 
       {isLearn && (
+        <SeoSection heading="Guides we are writing">
+          <p>
+            We retired an older set of automatically generated indicator and strategy pages because they were too
+            thin to be useful. They are being replaced with a small number of fully hand-written guides, each one
+            covering what the tool measures, when it works, and — just as important — the conditions in which it
+            fails. The first guides in progress:
+          </p>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
+            <li>RSI — momentum measurement, divergence, and why overbought is not a sell signal</li>
+            <li>MACD — what the crossover actually says, and where it lags</li>
+            <li>Moving averages — trend context, the golden cross, and whipsaw risk</li>
+            <li>Breakouts — volume confirmation and false-break behaviour</li>
+            <li>Paper trading — how to practise a rule set before real money is involved</li>
+          </ul>
+          <p className="mt-3">
+            Each guide is published only when it is complete and reviewed against our{" "}
+            <Link to="/editorial-policy" className="underline">editorial and AI content policy</Link>.
+          </p>
+        </SeoSection>
+      )}
+
+      {isLearn && (
         <SeoSection heading="How to work through these guides">
           <p>
             Read the trend guides before the oscillators: moving averages and Supertrend describe direction, while RSI,
