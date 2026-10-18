@@ -11,18 +11,7 @@
 
 import { SeoLayout } from "./SeoLayout";
 import { SeoHead } from "./SeoHead";
-import { InternalLinkGrid, SeoSection, FaqBlock } from "./seoPrimitives";
-import {
-  CRYPTO_ASSETS,
-  ETF_ASSETS,
-  EXCHANGES,
-  INDEX_ASSETS,
-  INDIA_TOP_STOCKS,
-  INDICATORS,
-  SECTORS,
-  STRATEGIES,
-  topUsStocks,
-} from "@/lib/seo/assetCatalog";
+import { SeoSection, FaqBlock } from "./seoPrimitives";
 import { organizationSchema, websiteSchema, breadcrumbSchema, faqSchema } from "@/lib/seo/schema";
 import { canonicalUrl } from "@/lib/seo/seoConfig";
 import BrandWordmark from "@/components/BrandWordmark";
@@ -76,8 +65,8 @@ const PILLARS = [
     title: "A chart you can actually work on",
     body:
       "Candlestick, line, area and Heikin-Ashi rendering from one-minute to monthly timeframes, more than sixty drawing tools, magnet snapping to OHLC values, and oscillators on their own scale so the price axis stays readable. Drawings save per symbol, so the levels you mark today are still there next session.",
-    href: "/indicator/rsi",
-    linkLabel: "Read the indicator guides",
+    href: "/learn",
+    linkLabel: "Start learning",
     Preview: ChartPreview,
     reverse: false,
   },
@@ -86,8 +75,8 @@ const PILLARS = [
     title: "Practise with virtual capital, not yours",
     body:
       "Every account starts with simulated funds. Positions mark against live market prices, so running profit and loss behaves like the real thing — without a brokerage account, without a real order and without money at risk. No broker credentials are ever requested.",
-    href: "/directory/stocks-india",
-    linkLabel: "Pick a stock to study",
+    href: "/?app=1#/",
+    linkLabel: "Open the paper-trading app",
     Preview: PortfolioPreview,
     reverse: true,
   },
@@ -106,8 +95,8 @@ const PILLARS = [
     title: "Test the idea before you trust it",
     body:
       "Replay a rule-based setup over historical sessions and read the equity curve, drawdown and trade log together. A backtest cannot model slippage, spread widening or your own behaviour after three losses — which is exactly why reading the drawdown matters more than the win rate.",
-    href: "/directory/strategies",
-    linkLabel: "Browse strategy guides",
+    href: "/learn",
+    linkLabel: "Read the learning guides",
     Preview: BacktestPreview,
     reverse: true,
   },
