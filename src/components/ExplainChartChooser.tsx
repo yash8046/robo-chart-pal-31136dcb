@@ -84,6 +84,7 @@ export default function ExplainChartChooser({ pane1, pane2 }: Props) {
           />
           <div
             role="dialog"
+            data-native-ad-blocker
             aria-label="Choose chart to explain"
             className="fixed flex flex-col"
             style={{

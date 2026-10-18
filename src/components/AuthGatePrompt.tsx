@@ -61,6 +61,10 @@ export default function AuthGatePrompt() {
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"
+      // Native ad overlays are real Android/iOS views ABOVE the WebView — no
+      // z-index can beat them. This marker tells nativeAdOverlayVisibility to
+      // hide every ad overlay while the gate is open (ads stay loaded).
+      data-native-ad-blocker
     >
       <div
         className="w-full max-w-sm bg-card border border-border rounded-2xl p-6 shadow-2xl"
