@@ -1,15 +1,23 @@
 import { readFileSync } from 'node:fs';
-import { transform } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import viteConfig from '../../vite.config';
+
+// Run compiler tools in Node, not jsdom's cross-realm Uint8Array environment.
+function compiledBoot(native: boolean) {
+  return execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { transform } from 'esbuild';
+    let source = '';
+    for await (const chunk of process.stdin) source += chunk;
+    const result = await transform(source, {
+      loader: 'tsx', define: { __NATIVE_BUILD__: '${native}' }, minifySyntax: true,
+    });
+    process.stdout.write(result.code);
+  `], { input: readFileSync('src/main.tsx', 'utf8'), encoding: 'utf8' });
+}
 
 describe('native packaging', () => {
   it('removes both SEO dynamic imports from native boot while retaining app boot', async () => {
-    const { code } = await transform(readFileSync('src/main.tsx', 'utf8'), {
-      loader: 'tsx',
-      define: { __NATIVE_BUILD__: 'true' },
-      minifySyntax: true,
-    });
+    const code = compiledBoot(true);
     expect(code).not.toContain('import("./pages/seo/SeoShellApp")');
     expect(code).not.toContain('import("./lib/seo/seoConfig")');
     expect(code).toContain('import("./lib/assetCatalog")');
@@ -17,27 +25,19 @@ describe('native packaging', () => {
   });
 
   it('keeps public SEO imports in the website build', async () => {
-    const { code } = await transform(readFileSync('src/main.tsx', 'utf8'), {
-      loader: 'tsx',
-      define: { __NATIVE_BUILD__: 'false' },
-      minifySyntax: true,
-    });
+    const code = compiledBoot(false);
     expect(code).toContain('import("./pages/seo/SeoShellApp")');
     expect(code).toContain('import("./lib/seo/seoConfig")');
   });
 
   it('defines the native guard from CAP_BUILD, not the development mode', async () => {
-    const previous = process.env.CAP_BUILD;
-    try {
-      for (const [flag, expected] of [['1', 'true'], ['0', 'false']]) {
-        process.env.CAP_BUILD = flag;
-        const config = typeof viteConfig === 'function'
-          ? await viteConfig({ mode: 'production', command: 'build' }) : viteConfig;
-        expect(config.define?.__NATIVE_BUILD__).toBe(expected);
-      }
-    } finally {
-      if (previous === undefined) delete process.env.CAP_BUILD;
-      else process.env.CAP_BUILD = previous;
+    for (const [flag, expected] of [['1', 'true'], ['0', 'false']]) {
+      const defined = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+        import config from './vite.config.ts';
+        const result = await config({ mode: 'production', command: 'build' });
+        process.stdout.write(result.define.__NATIVE_BUILD__);
+      `], { env: { ...process.env, CAP_BUILD: flag }, encoding: 'utf8' });
+      expect(defined).toBe(expected);
     }
   });
 
