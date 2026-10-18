@@ -32,10 +32,10 @@ describe('native packaging', () => {
 
   it('defines the native guard from CAP_BUILD, not the development mode', async () => {
     for (const [flag, expected] of [['1', 'true'], ['0', 'false']]) {
-      const defined = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
-        import config from './vite.config.ts';
-        const result = await config({ mode: 'production', command: 'build' });
-        process.stdout.write(result.define.__NATIVE_BUILD__);
+      const defined = execFileSync(process.execPath, ['--input-type=module', '-e', `
+        import { loadConfigFromFile } from 'vite';
+        const result = await loadConfigFromFile({ mode: 'production', command: 'build' }, './vite.config.ts');
+        process.stdout.write(result.config.define.__NATIVE_BUILD__);
       `], { env: { ...process.env, CAP_BUILD: flag }, encoding: 'utf8' });
       expect(defined).toBe(expected);
     }
