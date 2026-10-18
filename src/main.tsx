@@ -282,11 +282,16 @@ window.addEventListener('unhandledrejection', (e) => {
 async function boot() {
   let Tree: any = App;
   try {
-    const { shouldMountSeoShell } = await import("./lib/seo/seoConfig");
-    const isWeb = !Capacitor.isNativePlatform();
-    const forceApp = new URLSearchParams(window.location.search).get('app') === '1';
-    const isSeo =
-      isWeb && !forceApp && shouldMountSeoShell(window.location.pathname, window.location.hash);
+    let isSeo = false;
+    // Compile-time guard: native releases must not even emit the public SEO
+    // shell's chunks. A runtime Capacitor check alone still bundles them.
+    if (!__NATIVE_BUILD__) {
+      const { shouldMountSeoShell } = await import("./lib/seo/seoConfig");
+      const forceApp = new URLSearchParams(window.location.search).get('app') === '1';
+      isSeo = !Capacitor.isNativePlatform() && !forceApp &&
+        shouldMountSeoShell(window.location.pathname, window.location.hash);
+      if (isSeo) Tree = (await import("./pages/seo/SeoShellApp")).default;
+    }
 
     // Remote asset catalog (crypto pairs / commodities) — background refresh so
     // newly added assets appear without an app update.
@@ -294,7 +299,6 @@ async function boot() {
       void import("./lib/assetCatalog").then(m => m.initAssetCatalog()).catch(() => {});
     }
 
-    if (isSeo) Tree = (await import("./pages/seo/SeoShellApp")).default;
   } catch (e) {
     // A failed dynamic import during cold start must never leave a blank
     // screen — fall back to the main app tree.
