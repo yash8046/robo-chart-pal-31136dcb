@@ -45,3 +45,10 @@
 - [x] Apple JWS parser bug fixed ("unexpected unused bits"); 5 stuck Sandbox transactions verify with Apple; grant + duplicate dry-run OK
 - [ ] Real iPhone purchase/recovery confirmation (needs device)
 - [ ] Confirm credits land — waits on: buyer opening the iPhone app or a new test purchase
+
+## SEO content cleanup (2026-10-18)
+- [x] Retired 1,005 bulk-generated SEO pages (473 sitemap URLs + 540 sub-analysis); sitemap now 8 core URLs
+- [x] Removed prerender pipeline (postbuild hook, scripts/prerender-seo.ts, entry-seo-ssr.tsx); native CAP_BUILD=1 flow intact
+- [x] Retired URLs render a noindex "page removed" screen (hosting cannot return real 410/404 — static SPA fallback only)
+- [ ] Future work: hand-written Learn articles — RSI (momentum/divergence), MACD (crossover lag), moving averages (golden cross/whipsaw), breakouts (volume confirmation), paper trading practice. Publish only when complete and reviewed against the editorial policy.
+- [ ] Manual: resubmit sitemap in Google Search Console, inspect representative retired URLs, then reapply for AdSense
