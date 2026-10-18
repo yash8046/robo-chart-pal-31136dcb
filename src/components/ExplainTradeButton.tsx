@@ -175,6 +175,7 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
               flexDirection: 'column',
             }}
             role="dialog"
+            data-native-ad-blocker
             aria-label="AI Insight — trade explanation"
           >
             {/* Header */}

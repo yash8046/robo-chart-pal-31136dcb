@@ -105,6 +105,7 @@ export default function UpdateGate() {
       <div
         role="dialog"
         aria-modal="true"
+        data-native-ad-blocker
         className="fixed inset-0 z-[2147483646] flex items-center justify-center bg-background/95 backdrop-blur-xl px-4"
         style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
         onContextMenu={(e) => e.preventDefault()}
