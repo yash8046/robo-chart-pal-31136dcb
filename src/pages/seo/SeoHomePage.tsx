@@ -11,18 +11,7 @@
 
 import { SeoLayout } from "./SeoLayout";
 import { SeoHead } from "./SeoHead";
-import { InternalLinkGrid, SeoSection, FaqBlock } from "./seoPrimitives";
-import {
-  CRYPTO_ASSETS,
-  ETF_ASSETS,
-  EXCHANGES,
-  INDEX_ASSETS,
-  INDIA_TOP_STOCKS,
-  INDICATORS,
-  SECTORS,
-  STRATEGIES,
-  topUsStocks,
-} from "@/lib/seo/assetCatalog";
+import { SeoSection, FaqBlock } from "./seoPrimitives";
 import { organizationSchema, websiteSchema, breadcrumbSchema, faqSchema } from "@/lib/seo/schema";
 import { canonicalUrl } from "@/lib/seo/seoConfig";
 import BrandWordmark from "@/components/BrandWordmark";
@@ -76,8 +65,8 @@ const PILLARS = [
     title: "A chart you can actually work on",
     body:
       "Candlestick, line, area and Heikin-Ashi rendering from one-minute to monthly timeframes, more than sixty drawing tools, magnet snapping to OHLC values, and oscillators on their own scale so the price axis stays readable. Drawings save per symbol, so the levels you mark today are still there next session.",
-    href: "/indicator/rsi",
-    linkLabel: "Read the indicator guides",
+    href: "/learn",
+    linkLabel: "Start learning",
     Preview: ChartPreview,
     reverse: false,
   },
@@ -86,8 +75,8 @@ const PILLARS = [
     title: "Practise with virtual capital, not yours",
     body:
       "Every account starts with simulated funds. Positions mark against live market prices, so running profit and loss behaves like the real thing — without a brokerage account, without a real order and without money at risk. No broker credentials are ever requested.",
-    href: "/directory/stocks-india",
-    linkLabel: "Pick a stock to study",
+    href: "/?app=1#/",
+    linkLabel: "Open the paper-trading app",
     Preview: PortfolioPreview,
     reverse: true,
   },
@@ -106,8 +95,8 @@ const PILLARS = [
     title: "Test the idea before you trust it",
     body:
       "Replay a rule-based setup over historical sessions and read the equity curve, drawdown and trade log together. A backtest cannot model slippage, spread widening or your own behaviour after three losses — which is exactly why reading the drawdown matters more than the win rate.",
-    href: "/directory/strategies",
-    linkLabel: "Browse strategy guides",
+    href: "/learn",
+    linkLabel: "Read the learning guides",
     Preview: BacktestPreview,
     reverse: true,
   },
@@ -199,19 +188,13 @@ export default function SeoHomePage({ variant }: HomeOpts) {
                 style={{ ["--lp-delay" as string]: "400ms" }}
               >
                 <Link
-                  to="/directory"
+                  to="/learn"
                   className="glass-cta group inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-center text-[14.5px] font-semibold text-primary-foreground sm:w-auto"
                 >
-                  Browse research pages
+                  Start with the basics
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
                 <div className="grid w-full grid-cols-1 gap-2.5 sm:flex sm:w-auto sm:gap-3">
-                  <Link
-                    to="/learn"
-                    className="glass-pill inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-center text-[14px] font-medium text-foreground sm:w-auto"
-                  >
-                    Start with the basics
-                  </Link>
                   <a
                     href="/?app=1#/"
                     className="glass-pill inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-center text-[14px] font-medium text-foreground sm:w-auto"
@@ -307,60 +290,42 @@ export default function SeoHomePage({ variant }: HomeOpts) {
 
             <Reveal className="mt-10 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
               <p>
-                Start with the market you follow — <Link to="/market/india" className="underline">Indian equities</Link>,{" "}
-                <Link to="/market/us" className="underline">US equities</Link> or{" "}
-                <Link to="/market/crypto" className="underline">crypto</Link> — or go straight to the{" "}
-                <Link to="/directory" className="underline">full directory</Link> and browse A-Z. On an asset page, read
-                the size and liquidity profile before the chart: a mega-cap index constituent and a small-cap behave
-                completely differently even when the pattern looks identical. Then check where the price sits inside its
-                52-week range for context, and treat the technical section as a measurement rather than an instruction.
+                Open any chart in the app and read the size and liquidity profile before the pattern: a mega-cap
+                index constituent and a small-cap behave completely differently even when the pattern looks
+                identical. Then check where the price sits inside its 52-week range for context, and treat every
+                technical reading as a measurement rather than an instruction.
               </p>
               <p className="mt-3">
-                If charts are new to you, read two or three{" "}
-                <Link to="/learn" className="underline">indicator guides</Link> first. Nothing on this website requires
+                If charts are new to you, start with the{" "}
+                <Link to="/learn" className="underline">learning guides</Link> first. Nothing on this website requires
                 an account; the simulator, watchlists and alerts do.
               </p>
             </Reveal>
           </section>
-
-          {/* ---------------- Browse ---------------- */}
-          <section className="pt-20 sm:pt-28">
-            <Reveal className="max-w-2xl">
-              <Eyebrow>Browse</Eyebrow>
-              <h2
-                className="mt-2 font-semibold tracking-tight"
-                style={{ fontSize: "clamp(1.6rem, 1.1rem + 2vw, 2.4rem)", lineHeight: 1.14 }}
-              >
-                Every page, reachable by clicking
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Nothing here exists only inside the sitemap. Each directory lists its pages A-Z, paginated with real
-                crawlable URLs, and every asset page links back to its sector, exchange and market.
-              </p>
-            </Reveal>
-
-            <InternalLinkGrid heading="Browse by market" items={[
-              { href: "/directory/stocks-india", label: "All Indian stocks", sub: "NSE · rupees" },
-              { href: "/directory/stocks-us", label: "All US stocks", sub: "NASDAQ & NYSE" },
-              { href: "/directory/crypto", label: "All cryptocurrencies", sub: "24/7 markets" },
-              { href: "/directory/etf", label: "All ETFs", sub: "Baskets & themes" },
-              { href: "/directory/indices", label: "All indices", sub: "NIFTY, SENSEX, S&P 500" },
-              { href: "/directory/sectors", label: "All sectors", sub: "Industry groups" },
-            ]} />
-
-            <InternalLinkGrid heading="Top US stocks" items={topUsStocks(12).map((s) => ({ href: `/stocks/${s.symbol.toLowerCase()}`, label: s.name, sub: s.symbol }))} />
-            <InternalLinkGrid heading="NIFTY & SENSEX heavyweights" items={INDIA_TOP_STOCKS.slice(0, 12).map((s) => ({ href: `/stocks/${s.ticker}`, label: s.name, sub: s.symbol.replace(".NS", "") }))} />
-            <InternalLinkGrid heading="Top cryptocurrencies" items={CRYPTO_ASSETS.slice(0, 12).map((c) => ({ href: `/crypto-asset/${c.slug}`, label: c.name, sub: c.symbol }))} />
-            <InternalLinkGrid heading="Major indices" items={INDEX_ASSETS.map((i) => ({ href: `/indices/${i.slug}`, label: i.name, sub: i.symbol }))} />
-            <InternalLinkGrid heading="Popular ETFs" items={ETF_ASSETS.slice(0, 8).map((e) => ({ href: `/etf/${e.ticker}`, label: e.name, sub: e.symbol }))} />
-          </section>
         </>
       )}
 
-      <InternalLinkGrid heading="Technical indicators" items={INDICATORS.map((i) => ({ href: `/indicator/${i.slug}`, label: i.name }))} />
-      <InternalLinkGrid heading="Strategies" items={STRATEGIES.map((s) => ({ href: `/strategy/${s.slug}`, label: s.name }))} />
-      <InternalLinkGrid heading="Sectors" items={SECTORS.map((s) => ({ href: `/sector/${s.slug}`, label: s.name }))} />
-      <InternalLinkGrid heading="Exchanges" items={EXCHANGES.map((e) => ({ href: `/exchange/${e.slug}`, label: e.name }))} />
+      {isLearn && (
+        <SeoSection heading="Guides we are writing">
+          <p>
+            We retired an older set of automatically generated indicator and strategy pages because they were too
+            thin to be useful. They are being replaced with a small number of fully hand-written guides, each one
+            covering what the tool measures, when it works, and — just as important — the conditions in which it
+            fails. The first guides in progress:
+          </p>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
+            <li>RSI — momentum measurement, divergence, and why overbought is not a sell signal</li>
+            <li>MACD — what the crossover actually says, and where it lags</li>
+            <li>Moving averages — trend context, the golden cross, and whipsaw risk</li>
+            <li>Breakouts — volume confirmation and false-break behaviour</li>
+            <li>Paper trading — how to practise a rule set before real money is involved</li>
+          </ul>
+          <p className="mt-3">
+            Each guide is published only when it is complete and reviewed against our{" "}
+            <Link to="/editorial-policy" className="underline">editorial and AI content policy</Link>.
+          </p>
+        </SeoSection>
+      )}
 
       {isLearn && (
         <SeoSection heading="How to work through these guides">

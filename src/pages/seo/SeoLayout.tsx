@@ -106,23 +106,11 @@ export function SeoLayout({
             <p className="max-w-xs text-xs">AI-powered market research and paper trading for stocks, ETFs, indices and crypto. Not investment advice.</p>
           </div>
           <div>
-            <div className="font-semibold text-foreground mb-2">Markets</div>
-            <ul className="space-y-1 text-xs">
-              <li><Link to="/market/us">US market</Link></li>
-              <li><Link to="/market/india">Indian market</Link></li>
-              <li><Link to="/market/crypto">Crypto</Link></li>
-            </ul>
-          </div>
-          <div>
-            <div className="font-semibold text-foreground mb-2">Learn & browse</div>
+            <div className="font-semibold text-foreground mb-2">Product</div>
             <ul className="space-y-1 text-xs">
               <li><Link to="/learn">Learn hub</Link></li>
-              <li><Link to="/directory">Full directory</Link></li>
-              <li><Link to="/directory/stocks-india">All Indian stocks</Link></li>
-              <li><Link to="/directory/stocks-us">All US stocks</Link></li>
-              <li><Link to="/directory/crypto">All cryptocurrencies</Link></li>
-              <li><Link to="/indicator/rsi">RSI</Link></li>
-              <li><Link to="/strategy/golden-cross">Golden Cross</Link></li>
+              <li><a href="/?app=1#/">Open the app</a></li>
+              <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer">Android app</a></li>
             </ul>
           </div>
           <div>

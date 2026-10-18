@@ -1,49 +1,19 @@
 // SEO surface router (BrowserRouter). Mounted by main.tsx when running on
-// the WEB build and the incoming path is the site root or matches an SEO
+// the WEB build and the incoming path is the site root or matches a public
 // prefix. The native Capacitor build never mounts this — HashRouter
 // continues to own the app.
+//
+// Only the retained core pages have real routes. Every retired bulk-SEO URL
+// (stocks, crypto-asset, etf, indices, indicator, strategy, sector, exchange,
+// market, compare, directory and all sub-analysis pages) falls through to
+// GonePage, which carries noindex so the retired URLs leave the index.
 
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Suspense, lazy } from "react";
 import CookieNotice from "@/components/CookieNotice";
 
-const StockSeoPage = lazy(() => import("./StockSeoPage"));
-const StockSubAnalysisPage = lazy(() => import("./StockSubAnalysisPage"));
-const CryptoSeoPage = lazy(() => import("./CryptoSeoPage"));
 const SeoHomePage = lazy(() => import("./SeoHomePage"));
-
-// Combine multi-export modules through a small wrapper each so lazy() can
-// consume them.
-const IndexSeoPage = lazy(() =>
-  import("./IndexAndEtfSeoPage").then((m) => ({ default: m.IndexSeoPage })),
-);
-const EtfSeoPage = lazy(() =>
-  import("./IndexAndEtfSeoPage").then((m) => ({ default: m.EtfSeoPage })),
-);
-const IndicatorSeoPage = lazy(() =>
-  import("./EducationalSeoPages").then((m) => ({ default: m.IndicatorSeoPage })),
-);
-const StrategySeoPage = lazy(() =>
-  import("./EducationalSeoPages").then((m) => ({ default: m.StrategySeoPage })),
-);
-const MarketSeoPage = lazy(() =>
-  import("./HubSeoPages").then((m) => ({ default: m.MarketSeoPage })),
-);
-const SectorSeoPage = lazy(() =>
-  import("./HubSeoPages").then((m) => ({ default: m.SectorSeoPage })),
-);
-const ExchangeSeoPage = lazy(() =>
-  import("./HubSeoPages").then((m) => ({ default: m.ExchangeSeoPage })),
-);
-const CompareSeoPage = lazy(() =>
-  import("./HubSeoPages").then((m) => ({ default: m.CompareSeoPage })),
-);
-const DirectoryIndexPage = lazy(() =>
-  import("./DirectoryPages").then((m) => ({ default: m.DirectoryIndexPage })),
-);
-const DirectoryListPage = lazy(() =>
-  import("./DirectoryPages").then((m) => ({ default: m.DirectoryListPage })),
-);
+const GonePage = lazy(() => import("./GonePage"));
 const AboutPage = lazy(() => import("./PolicyPages").then((m) => ({ default: m.AboutPage })));
 const ContactPage = lazy(() => import("./PolicyPages").then((m) => ({ default: m.ContactPage })));
 const EditorialPolicyPage = lazy(() =>
@@ -72,20 +42,6 @@ export default function SeoRouter() {
     <BrowserRouter>
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
-          <Route path="/stocks/:ticker" element={<StockSeoPage />} />
-          <Route path="/stocks/:ticker/:topic" element={<StockSubAnalysisPage />} />
-          <Route path="/crypto-asset/:slug" element={<CryptoSeoPage />} />
-          <Route path="/etf/:ticker" element={<EtfSeoPage />} />
-          <Route path="/indices/:slug" element={<IndexSeoPage />} />
-          <Route path="/indicator/:slug" element={<IndicatorSeoPage />} />
-          <Route path="/strategy/:slug" element={<StrategySeoPage />} />
-          <Route path="/sector/:slug" element={<SectorSeoPage />} />
-          <Route path="/exchange/:slug" element={<ExchangeSeoPage />} />
-          <Route path="/market/:region" element={<MarketSeoPage />} />
-          <Route path="/compare/:pair" element={<CompareSeoPage />} />
-          <Route path="/directory" element={<DirectoryIndexPage />} />
-          <Route path="/directory/:slug" element={<DirectoryListPage />} />
-          <Route path="/directory/:slug/page/:page" element={<DirectoryListPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/editorial-policy" element={<EditorialPolicyPage />} />
@@ -94,8 +50,8 @@ export default function SeoRouter() {
           <Route path="/disclaimer" element={<PublicDisclaimerPage />} />
           <Route path="/learn" element={<SeoHomePage variant="learn" />} />
           <Route path="/" element={<SeoHomePage variant="home" />} />
-          {/* Any SEO-shell path we don't have a template for yet → home */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {/* Every retired bulk-SEO URL → noindex "page removed" screen */}
+          <Route path="*" element={<GonePage />} />
         </Routes>
       </Suspense>
       <CookieNotice />
