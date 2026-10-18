@@ -2,8 +2,8 @@
 
 ## Android install size (2026-10-18)
 - [x] Measure checked-in native web payload: one HTML page, ~5.8 MB uncompressed; reported Play size increase cannot be attributed without both release bundles
-- [ ] Exclude web-only SEO shell from native JavaScript and force a clean native build before Android sync
-- [ ] Run packaging regression tests and check preview compilation
+- [x] Exclude web-only SEO shell from native JavaScript and force a clean native build before Android sync
+- [x] Four packaging regression tests passed; preview compilation clean; app and public stock page rendered without page errors
 - [ ] Confirm previous-size target in Play Console — waits on: previous/current release AABs and Android build tooling
 
 ## Banners and themed cold start (2026-10-14)
