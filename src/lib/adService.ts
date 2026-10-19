@@ -19,6 +19,7 @@ import {
 } from '@capacitor-community/admob';
 import { isAdFreeCached, isAdFreeUser } from '@/lib/billingService';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { isGuestMode } from '@/lib/guestMode';
 import { isAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 
 import {
@@ -183,7 +184,9 @@ let onboardingIncomplete = false;
 
 function pushNativeSignedIn() {
   if (!isNative()) return;
-  const signedIn = !isUnauthenticated && !onboardingIncomplete;
+  // Guests count as eligible: ads run in guest mode too; only the
+  // login/sign-up screens themselves stay ad-free (route-level blocks).
+  const signedIn = (!isUnauthenticated || isGuestMode()) && !onboardingIncomplete;
   AppOpenAd.setSignedIn({ signedIn }).catch(() => {});
 }
 

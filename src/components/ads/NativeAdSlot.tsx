@@ -36,8 +36,6 @@ export function areAdSlotsSuppressed(): boolean {
     const platform = Capacitor.getPlatform();
     if (platform !== 'android' && platform !== 'ios') return true;
     if (isAdFreeCached()) return true;
-    // Guests never see ads — browsing as a guest is an ad-free preview.
-    if (isGuestMode()) return true;
     if (getAdConfig().flags.adsEnabled === false) return true;
     if (isFeatureEnabled('ads_global_kill', false)) return true;
   } catch {}
