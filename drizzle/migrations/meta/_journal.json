@@ -99,6 +99,13 @@
       "when": 1792393414097,
       "tag": "0013_tighten_permissive_read_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1792394694205,
+      "tag": "0014_harden_missions_insert_and_logo_listing",
+      "breakpoints": true
     }
   ]
 }

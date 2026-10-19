@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendTemplateViaResend } from "../_shared/resendEmail.ts";
+import { isTrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,22 +17,12 @@ interface Payload {
   reasonCode?: string;
 }
 
-function parseJwtClaims(token: string): Record<string, unknown> | null {
-  try {
-    const [, payload] = token.split(".");
-    if (!payload) return null;
-    const padded = payload.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(padded + "=".repeat((4 - (padded.length % 4)) % 4)));
-  } catch { return null; }
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const auth = req.headers.get("Authorization") || "";
-    const claims = auth.startsWith("Bearer ") ? parseJwtClaims(auth.slice(7)) : null;
-    if (claims?.role !== "service_role") {
+    // Only the backend itself (exact service-role key) or the scheduler secret.
+    if (!(await isTrustedJobCaller(req))) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

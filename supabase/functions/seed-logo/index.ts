@@ -55,13 +55,30 @@ interface SeedResult {
   error?: string;
 }
 
+const CRYPTO_SOURCE_HOSTS = new Set(['raw.githubusercontent.com', 'cdn.jsdelivr.net', 'www.cryptocompare.com']);
+const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+/** Public https hostnames only — no IP literals, localhost or internal names. */
+function isSafePublicUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
+    const h = u.hostname.toLowerCase();
+    if (!DOMAIN_RE.test(h)) return false; // rejects IPv4/IPv6 literals and single-label hosts
+    if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return false;
+    return true;
+  } catch { return false; }
+}
+
 async function fetchAsBlob(url: string): Promise<{ blob: Blob; ext: string } | null> {
   try {
+    if (!isSafePublicUrl(url)) return null;
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 LogoSeeder/1.0' },
       redirect: 'follow',
     });
     if (!res.ok) return null;
+    if (res.url && !isSafePublicUrl(res.url)) return null; // redirect landed somewhere unsafe
     const blob = await res.blob();
     if (blob.size < MIN_BYTES) return null;
     const ct = (blob.type || res.headers.get('content-type') || '').toLowerCase();
@@ -190,8 +207,15 @@ Deno.serve(async (req) => {
 
     if (isCrypto && Array.isArray(sourceUrls)) {
       for (const url of sourceUrls) {
-        if (typeof url === 'string' && /^https:\/\//i.test(url)) candidates.push({ source: 'crypto-cdn', url });
+        if (typeof url !== 'string' || !isSafePublicUrl(url)) continue;
+        if (!CRYPTO_SOURCE_HOSTS.has(new URL(url).hostname.toLowerCase())) continue;
+        if (candidates.length < 3) candidates.push({ source: 'crypto-cdn', url });
       }
+    }
+    if (domain !== undefined && (typeof domain !== 'string' || !DOMAIN_RE.test(domain))) {
+      return new Response(JSON.stringify({ success: false, error: 'invalid domain' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
     if (!isCrypto && domain) {
       const fc = await tryFirecrawl(domain);
@@ -228,7 +252,8 @@ Deno.serve(async (req) => {
         .from(BUCKET)
         .upload(path, finalBlob, {
           cacheControl: '31536000',
-          upsert: true,
+          // Never replace an existing shared logo; seeding only fills gaps.
+          upsert: false,
           contentType: finalBlob.type || `image/${finalExt}`,
         });
 
