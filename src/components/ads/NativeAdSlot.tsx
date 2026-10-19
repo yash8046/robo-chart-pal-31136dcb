@@ -13,6 +13,7 @@ import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { isGuestMode } from '@/lib/guestMode';
 
 // Native Android chooses TEST when the installed app is debuggable and PROD in release APKs.
 // Vite builds Capacitor assets in production mode even for debug APKs, so do not rely on import.meta.env.DEV here.
@@ -35,6 +36,8 @@ export function areAdSlotsSuppressed(): boolean {
     const platform = Capacitor.getPlatform();
     if (platform !== 'android' && platform !== 'ios') return true;
     if (isAdFreeCached()) return true;
+    // Guests never see ads — browsing as a guest is an ad-free preview.
+    if (isGuestMode()) return true;
     if (getAdConfig().flags.adsEnabled === false) return true;
     if (isFeatureEnabled('ads_global_kill', false)) return true;
   } catch {}
