@@ -18,6 +18,7 @@ import {
   type PlacementConfig,
 } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { isGuestMode } from '@/lib/guestMode';
 
 export interface DecisionResult {
   allow: boolean;
@@ -91,6 +92,8 @@ function effectiveFlag(key: keyof FeatureFlags, local: boolean): boolean {
 }
 
 function flagForPlacement(placement: AdPlacement, flags: FeatureFlags, cfg: PlacementConfig): boolean {
+  // Guests never see ads — guest browsing is an ad-free preview.
+  if (isGuestMode()) return false;
   if (!effectiveFlag('adsEnabled', flags.adsEnabled)) return false;
 
   // `none` → explicitly configured off for this placement.
