@@ -264,7 +264,11 @@ Close with: "AI Insight — observational, educational only. Not investment advi
 
     const messages = [
       { role: 'system', content: SYSTEM_PROMPT + tierCfg.promptAddendum + userBlock + contextBlock + flagsBlock + personaRules + modeNote + forensicBlock },
-      ...(body.history || []).slice(-8),
+      // Only user/assistant turns with plain text; roles never come from the caller as system.
+      ...(Array.isArray(body.history) ? body.history : [])
+        .filter((h: any) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string')
+        .slice(-8)
+        .map((h: any) => ({ role: h.role, content: String(h.content).slice(0, 4000) })),
       { role: 'user', content: body.message },
     ];
 

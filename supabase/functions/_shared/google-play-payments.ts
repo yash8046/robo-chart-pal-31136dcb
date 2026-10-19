@@ -470,7 +470,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   source: "client_verify" | "webhook" | "retry_job";
 }) {
   const startedAt = Date.now();
-  console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, purchaseToken: input.purchaseToken, orderId: input.orderId });
+  console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, hasPurchaseToken: !!input.purchaseToken, orderId: input.orderId });
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
   let requestedQuantity = input.productType === "inapp" ? normalizeQuantity(input.quantity) : 1;
