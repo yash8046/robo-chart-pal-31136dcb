@@ -19,6 +19,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { isOnboardingActive } from '@/services/adDecisionEngine';
+import { isGuestMode } from '@/lib/guestMode';
 import { blockNativeAdOverlay } from '@/lib/nativeAdOverlayVisibility';
 
 export type AdAppState =
@@ -58,7 +59,9 @@ function onBlockedRoute(): boolean {
 
 export function isBannerAllowed(): boolean {
   if (!state.splashFinished) return false;
-  if (!state.authResolved || !state.authenticated) return false;
+  // Guests get ads too; only signed-out non-guests (login/sign-up screens) are ad-free.
+  if (!state.authResolved) return false;
+  if (!state.authenticated && !isGuestMode()) return false;
   // Full-screen ads no longer unmount banners: the native banner view is
   // hidden (ad kept loaded) via blockNativeAdOverlay, so the reserved slot and
   // page layout stay stable and no new ad request is made afterwards.
