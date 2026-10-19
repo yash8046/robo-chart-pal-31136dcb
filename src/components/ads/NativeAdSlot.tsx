@@ -81,6 +81,7 @@ export default function NativeAdSlot({
   const [bannerHeight, setBannerHeight] = useState(DEFAULT_BANNER_HEIGHT_DP);
   const slotHeight = variant === 'banner' ? bannerHeight : AD_HEIGHT_DP;
   const overlayHiddenRef = useRef(false);
+  const mountHashRef = useRef(typeof window !== 'undefined' ? window.location.hash.split('?')[0] : '');
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -113,6 +114,7 @@ export default function NativeAdSlot({
   useEffect(() => {
     if (gated) return;
     return subscribeAdOverlayHidden((hidden) => {
+      if (!hidden && window.location.hash.split('?')[0] !== mountHashRef.current) return;
       overlayHiddenRef.current = hidden;
       void handleRef.current?.setHidden(hidden);
       // Re-measure after the modal closes: the page may have scrolled underneath.
@@ -406,9 +408,40 @@ export default function NativeAdSlot({
       schedulePositionSync();
     };
 
+    // Native ad views live outside the WebView, so a page reload (pull-to-
+    // refresh) or route change never removes them by itself. Destroy before
+    // reload, and hide the moment the route this slot belongs to is left
+    // (exit animations keep the old page mounted briefly).
+    const destroyNow = () => {
+      const h = handleRef.current;
+      handleRef.current = null;
+      cancelled = true;
+      void h?.destroy();
+    };
+    const mountHash = window.location.hash.split('?')[0];
+    let routeHidden = false;
+    const onRoute = () => {
+      const away = window.location.hash.split('?')[0] !== mountHash;
+      if (away === routeHidden) return;
+      routeHidden = away;
+      overlayHiddenRef.current = away;
+      void handleRef.current?.setHidden(away);
+      if (!away) { lastSent = null; schedulePositionSync(); }
+    };
+    window.addEventListener('algo:pull-refresh', destroyNow);
+    window.addEventListener('pagehide', destroyNow);
+    window.addEventListener('beforeunload', destroyNow);
+    window.addEventListener('hashchange', onRoute);
+    window.addEventListener('popstate', onRoute);
+
     return () => {
       cancelled = true;
       resyncRef.current = null;
+      window.removeEventListener('algo:pull-refresh', destroyNow);
+      window.removeEventListener('pagehide', destroyNow);
+      window.removeEventListener('beforeunload', destroyNow);
+      window.removeEventListener('hashchange', onRoute);
+      window.removeEventListener('popstate', onRoute);
       io?.disconnect();
       window.removeEventListener('scroll', schedulePositionSync, { capture: true });
       window.removeEventListener('resize', schedulePositionSync);
