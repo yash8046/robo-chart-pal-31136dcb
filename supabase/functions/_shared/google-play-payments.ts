@@ -1,6 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { purchaseIdempotencyKey, requestHash } from "./idempotency.ts";
 
+/** Log-safe reference to a purchase token (never log the full credential). */
+function maskToken(t: unknown): string {
+  const v = typeof t === 'string' ? t : '';
+  return v ? `${v.slice(0, 6)}…(${v.length})` : 'none';
+}
+
 async function recordPurchaseLedger(
   admin: ReturnType<typeof createClient>,
   args: {
@@ -53,7 +59,7 @@ async function recordPurchaseLedger(
         error: error?.message ?? (data as { error?: string })?.error,
       });
     } else if ((data as { replayed?: boolean })?.replayed) {
-      console.log("ledger_replayed", { purchaseToken: args.purchaseToken });
+      console.log("ledger_replayed", { tokenRef: maskToken(args.purchaseToken) });
     }
   } catch (err) {
     console.error("ledger_record_threw", {
@@ -232,16 +238,16 @@ async function acknowledgeSubscription(accessToken: string, productId: string, p
       const txt = await resp.text();
       // 400 with alreadyAcknowledged is fine
       if (/alreadyAcknowledged|already acknowledged/i.test(txt)) {
-        console.log("subscription already acknowledged", { productId, purchaseToken });
+        console.log("subscription already acknowledged", { productId, tokenRef: maskToken(purchaseToken) });
         return true;
       }
-      console.warn("subscription acknowledge failed", { productId, purchaseToken, status: resp.status, body: txt });
+      console.warn("subscription acknowledge failed", { productId, tokenRef: maskToken(purchaseToken), status: resp.status, body: txt });
       return false;
     }
-    console.log("subscription acknowledged server-side", { productId, purchaseToken });
+    console.log("subscription acknowledged server-side", { productId, tokenRef: maskToken(purchaseToken) });
     return true;
   } catch (err) {
-    console.warn("subscription acknowledge threw", { productId, purchaseToken, error: err instanceof Error ? err.message : String(err) });
+    console.warn("subscription acknowledge threw", { productId, tokenRef: maskToken(purchaseToken), error: err instanceof Error ? err.message : String(err) });
     return false;
   }
 }
@@ -330,7 +336,7 @@ async function withGoogleVerificationRetry<T>(label: string, purchaseToken: stri
       return await fn();
     } catch (err) {
       lastError = err;
-      console.warn("payment backend verification retry", { label, purchaseToken, attempt, error: err instanceof Error ? err.message : String(err) });
+      console.warn("payment backend verification retry", { label, tokenRef: maskToken(purchaseToken), attempt, error: err instanceof Error ? err.message : String(err) });
       if (!isTemporaryGoogleVerificationError(err) || attempt === 3) break;
       await delay(1000 * attempt);
     }
@@ -346,9 +352,9 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
     .maybeSingle();
 
   if (purchaseError) {
-    console.error("purchase ledger duplicate lookup failed", { purchaseToken, error: purchaseError.message });
+    console.error("purchase ledger duplicate lookup failed", { tokenRef: maskToken(purchaseToken), error: purchaseError.message });
   } else if (purchase) {
-    console.log("payment duplicate detection", { purchaseToken, duplicate: true, ledger: "purchases", originalUserId: purchase.user_id, requestUserId: userId });
+    console.log("payment duplicate detection", { tokenRef: maskToken(purchaseToken), duplicate: true, ledger: "purchases", originalUserId: purchase.user_id, requestUserId: userId });
 
     if (purchase.user_id !== userId) {
       // Phase E: cross-user restore of the same purchase_token is a hard
@@ -388,7 +394,7 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
     .maybeSingle();
 
   if (error) {
-    console.error("payment duplicate lookup failed", { purchaseToken, error: error.message });
+    console.error("payment duplicate lookup failed", { tokenRef: maskToken(purchaseToken), error: error.message });
     return null;
   }
 
@@ -396,7 +402,7 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
     return null;
   }
 
-  console.log("payment duplicate detection", { purchaseToken, duplicate: true, state: data.purchase_state });
+  console.log("payment duplicate detection", { tokenRef: maskToken(purchaseToken), duplicate: true, state: data.purchase_state });
 
   if (data.user_id !== userId) {
     // Phase E: a Google Play purchase_token is 1:1 with a Play account and can
@@ -476,7 +482,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   let requestedQuantity = input.productType === "inapp" ? normalizeQuantity(input.quantity) : 1;
   const expectedTopUpAmount = input.productType === "inapp" ? getTopUpPrice(input.productId) * requestedQuantity : null;
   if (input.productType === "inapp" && typeof input.totalAmount === "number" && expectedTopUpAmount !== null && Math.abs(input.totalAmount - expectedTopUpAmount) > 0.01) {
-    console.warn("payment amount mismatch", { productId: input.productId, purchaseToken: input.purchaseToken, quantity: requestedQuantity, paidAmount: input.totalAmount, expectedAmount: expectedTopUpAmount });
+    console.warn("payment amount mismatch", { productId: input.productId, tokenRef: maskToken(input.purchaseToken), quantity: requestedQuantity, paidAmount: input.totalAmount, expectedAmount: expectedTopUpAmount });
     return structuredPaymentResult({ success: false, error: "Payment amount mismatch. Please retry.", quantity: requestedQuantity, paidAmount: input.totalAmount, expectedAmount: expectedTopUpAmount });
   }
   const processed = input.source === "client_verify" ? await getProcessedPurchase(admin, input.purchaseToken, input.userId) : null;
@@ -488,7 +494,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   try {
     accessToken = await withGoogleVerificationRetry("access_token", input.purchaseToken, getGoogleAccessToken);
   } catch (err) {
-    console.error("payment Google auth/API unavailable", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
+    console.error("payment Google auth/API unavailable", { tokenRef: maskToken(input.purchaseToken), userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
     if (!isTemporaryGoogleVerificationError(err)) throw err;
     if (input.source === "retry_job") {
       const finalResult = structuredPaymentResult({ success: true, status: "credited_pending_verification", pending: false, pendingVerification: true, fallbackCredited: true, creditsAdded: 0, credits_added: 0 });
@@ -522,7 +528,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _quantity: requestedQuantity,
     });
     await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
-    console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
+    console.log("payment pending verification stored", { tokenRef: maskToken(input.purchaseToken), userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
     const finalResult = data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
     return finalResult;
   }
@@ -545,7 +551,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     const subscriptionState = verified?.subscriptionState ?? "";
     const validStates = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"];
     if (!validStates.includes(subscriptionState) || (expiresAt && new Date(expiresAt) <= new Date())) {
-      console.warn("payment verification rejected", { purchaseToken: input.purchaseToken, productId: input.productId, subscriptionState, expiresAt });
+      console.warn("payment verification rejected", { tokenRef: maskToken(input.purchaseToken), productId: input.productId, subscriptionState, expiresAt });
       return structuredPaymentResult({ success: false, error: "Subscription is not active", state: subscriptionState || "expired", retryable: true });
     }
     purchaseState = subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ? "grace" : "purchased";
@@ -570,7 +576,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     const v1SaysTrial = paidStart ? paidStart > new Date() : false;
     isTrial = priceSaysTrial || tagSaysTrial || idSaysTrial || v1SaysTrial;
     if (isTrial) {
-      console.log("subscription in trial period - activating plan with monthly credits", { purchaseToken: input.purchaseToken, productId: input.productId, recurringUnitsRaw, offerId, offerTags });
+      console.log("subscription in trial period - activating plan with monthly credits", { tokenRef: maskToken(input.purchaseToken), productId: input.productId, recurringUnitsRaw, offerId, offerTags });
     }
 
     // Server-side acknowledge as safety net. Google revokes unacknowledged subs after 3 days.
@@ -588,13 +594,13 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     if (verified?.quantity !== undefined && verified?.quantity !== null) {
       const verifiedQuantity = normalizeQuantity(verified.quantity);
       if (verifiedQuantity !== requestedQuantity) {
-        console.warn("payment quantity mismatch", { productId: input.productId, purchaseToken: input.purchaseToken, requestedQuantity, verifiedQuantity });
+        console.warn("payment quantity mismatch", { productId: input.productId, tokenRef: maskToken(input.purchaseToken), requestedQuantity, verifiedQuantity });
         return structuredPaymentResult({ success: false, error: "Payment quantity mismatch. Please retry.", quantity: requestedQuantity, verifiedQuantity });
       }
       requestedQuantity = verifiedQuantity;
     }
     purchaseTime = purchaseTime ?? (verified?.purchaseTimeMillis ? new Date(Number(verified.purchaseTimeMillis)).toISOString() : null);
-    console.log("payment verification result", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, purchaseState: verified?.purchaseState, consumptionState: verified?.consumptionState, orderId: verified?.orderId });
+    console.log("payment verification result", { tokenRef: maskToken(input.purchaseToken), productId: input.productId, verifiedProductId, purchaseState: verified?.purchaseState, consumptionState: verified?.consumptionState, orderId: verified?.orderId });
     const rawPurchaseState = verified?.purchaseState;
     const normalizedState = typeof rawPurchaseState === "number"
       ? rawPurchaseState
@@ -607,7 +613,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     }
   }
   } catch (err) {
-    console.error("payment Google verification unavailable", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
+    console.error("payment Google verification unavailable", { tokenRef: maskToken(input.purchaseToken), userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
     if (!isTemporaryGoogleVerificationError(err)) throw err;
     if (input.source === "retry_job") {
       const finalResult = structuredPaymentResult({ success: true, status: "credited_pending_verification", pending: false, pendingVerification: true, fallbackCredited: true, creditsAdded: 0, credits_added: 0 });
@@ -641,12 +647,12 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _quantity: requestedQuantity,
     });
     await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
-    console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
+    console.log("payment pending verification stored", { tokenRef: maskToken(input.purchaseToken), userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
     const finalResult = data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
     return finalResult;
   }
 
-  console.log("payment verification success", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
+  console.log("payment verification success", { tokenRef: maskToken(input.purchaseToken), productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
 
   const plan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
   const credits = input.productType === "subs"
@@ -680,7 +686,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
 
   if (error || data?.error) {
-    console.error("payment DB insert/update failed", { purchaseToken: input.purchaseToken, error: error?.message ?? data?.error, productId: input.productId, orderId: input.orderId });
+    console.error("payment DB insert/update failed", { tokenRef: maskToken(input.purchaseToken), error: error?.message ?? data?.error, productId: input.productId, orderId: input.orderId });
     const finalResult = structuredPaymentResult({ success: false, error: "Credit update failed. Please retry.", retryable: true });
     return finalResult;
   }
@@ -688,7 +694,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   if (data?.pending || data?.pendingVerification || Number(data?.creditsAdded ?? data?.credits_added ?? 0) === 0) {
   }
 
-  console.log("payment DB insert/update success", { purchaseToken: input.purchaseToken, productId: input.productId, creditsAdded: data?.creditsAdded ?? data?.credits_added, alreadyProcessed: data?.alreadyProcessed ?? data?.duplicate, ms: Date.now() - startedAt });
+  console.log("payment DB insert/update success", { tokenRef: maskToken(input.purchaseToken), productId: input.productId, creditsAdded: data?.creditsAdded ?? data?.credits_added, alreadyProcessed: data?.alreadyProcessed ?? data?.duplicate, ms: Date.now() - startedAt });
 
   // Server-side environment / test classification — never trust the client.
   // Google Play marks license-tester / sandbox purchases via:
