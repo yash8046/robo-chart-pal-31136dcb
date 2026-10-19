@@ -92,6 +92,13 @@
       "when": 1792265882152,
       "tag": "0012_user_signup_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792393414097,
+      "tag": "0013_tighten_permissive_read_policies",
+      "breakpoints": true
     }
   ]
 }
