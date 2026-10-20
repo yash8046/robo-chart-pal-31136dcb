@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AreaSeries, CandlestickSeries, ColorType, HistogramSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { formatIstFull, formatIstTick } from '@/lib/chartTime';
 import type { OHLCVCandle } from '@/lib/detailTimeframes';
@@ -49,7 +49,7 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     const observer = new ResizeObserver(() => api.applyOptions({ width: element.clientWidth }));
     observer.observe(element);
     return () => { observer.disconnect(); chart.current = null; prices.current = null; volume.current = null; api.remove(); };
-  }, [mode, currencySymbol]);
+  }, [mode, currencySymbol, isDark]);
 
   useEffect(() => {
     const api = chart.current;
