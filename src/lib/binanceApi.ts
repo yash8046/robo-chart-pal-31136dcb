@@ -1,3 +1,4 @@
+import { aggregateCandles, cryptoSourceInterval, intradaySeconds } from '@/lib/detailTimeframes';
 export interface BinanceCandle {
   time: number;
   open: number;
@@ -24,7 +25,12 @@ export function fetchKlines(
   if (cached && Date.now() - cached.ts < ttl) return Promise.resolve(copy(cached.candles));
   const existing = klineRequests.get(key);
   if (existing) return existing.then(copy);
-  const request = requestKlines(symbol, interval, limit).then(candles => {
+  const source = cryptoSourceInterval(interval);
+  const seconds = intradaySeconds(interval);
+  const ratio = seconds && source !== interval ? seconds / (intradaySeconds(source) || seconds) : 1;
+  const load = source !== interval ? fetchKlines(symbol, source, Math.min(1000, limit * ratio)) : requestKlines(symbol, interval, limit);
+  const request = load.then(raw => {
+    const candles = source !== interval && seconds ? aggregateCandles(raw, seconds).slice(-limit) : raw;
     klineCache.delete(key);
     klineCache.set(key, { candles, ts: Date.now() });
     if (klineCache.size > 24) {
