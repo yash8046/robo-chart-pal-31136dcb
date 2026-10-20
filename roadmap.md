@@ -1,5 +1,10 @@
 # Roadmap
 
+## Explore watchlist movers (2026-10-20)
+- [x] Trace zero-price membership and Watchlist-only quote hydration
+- [x] Move existing hydration to Stocks outside tab branches; retain cache/sanity guards and shared subscriptions
+- [x] 112 tests pass; signed-in first Explore opening contains both real watchlist mover sections without visiting Watchlist, with no browser errors (existing Daily Rewards modal obscures screenshot)
+
 ## Resume and guest detail performance (2026-10-20)
 - [x] Reproduce repeated signed-in event removing the existing route; measure guest/signed-in first and repeated detail visits
 - [x] Preserve same-account UI during revalidation; deduplicate public history and reuse fresh detail caches without changing permissions
