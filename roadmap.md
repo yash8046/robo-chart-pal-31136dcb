@@ -1,9 +1,10 @@
 # Roadmap
 
 ## DEX-only measured optimization (2026-10-20)
-- [ ] Inspect actual release artifacts, effective R8 rules and native reachability; establish a reproducible baseline
-- [ ] Retain only safe DEX changes with measured improvement; preserve resources, dependencies and behavior
-- [ ] Compare release DEX metrics, checksums and bridge surface; run available regressions and document device-test limitations
+- [x] Inspect actual release artifacts, effective R8 rules and native reachability; reproduce the reported baseline SHA/DEX metrics
+- [x] Retain optimization-only plugin permissions: 812 fewer DEX bytes, 22 fewer method IDs; unchanged dependencies/resources/source behavior
+- [x] Two unsigned release builds, Android dexdump/checksum/bridge checks and 99 tests passed; evidence in docs/19-android-dex-optimization.md
+- [ ] Signed minified-device integration checks (auth, billing, every ad format, notifications, bridge, core practice flows) — waits on: upload keystore and authorized Android device/store test setup
 
 ## Apple Sign-In AGP 9 ProGuard repair + full audit (2026-10-20)
 - [x] Audit all 30 Gradle files in project + node_modules; only Apple Sign-In 7.1.0 (latest release) still used proguard-android.txt
