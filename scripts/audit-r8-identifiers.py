@@ -44,7 +44,8 @@ def class_members(file):
         index += 1
     flags, owner, _ = read('HHH')
     owner = cp[cp[owner]].replace('/', '.')
-    pos += 2 * read('H')
+    interfaces = read('H')
+    pos += 2 * interfaces
     result = {'owner': owner, 'flags': flags, 'fields': [], 'methods': []}
     for kind in ('fields', 'methods'):
         for _ in range(read('H')):
