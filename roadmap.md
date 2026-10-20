@@ -1,5 +1,11 @@
 # Roadmap
 
+## Three-metric R8 audit (2026-10-20)
+- [ ] Reproduce current release baseline and measure DEX, eligible application renaming and code-removal evidence independently
+- [ ] Audit accumulated keep restrictions and retain only evidence-supported improvements after comparable release builds
+- [ ] Publish reproducible measurements, reports, logs and automated regression results with explicit unavailable denominators
+- [ ] Signed minified-device checks — waits on: upload keystore, authorized device and store test setup
+
 ## DEX-only measured optimization (2026-10-20)
 - [x] Inspect actual release artifacts, effective R8 rules and native reachability; reproduce the reported baseline SHA/DEX metrics
 - [x] Retain optimization-only plugin permissions: 812 fewer DEX bytes, 22 fewer method IDs; unchanged dependencies/resources/source behavior
