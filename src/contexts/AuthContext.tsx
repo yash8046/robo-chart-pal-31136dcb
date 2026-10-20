@@ -205,9 +205,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let prevUserId: string | null = null;
+    let disposed = false;
+    let authRevision = 0;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (disposed) return;
+      const revision = ++authRevision;
       const newUserId = session?.user?.id ?? null;
+      // Supabase can emit SIGNED_IN again when an existing session regains focus.
+      // This is revalidation, not a new login: keep the mounted route and state.
+      if (event === 'SIGNED_IN' && newUserId && newUserId === prevUserId) {
+        setSession(session);
+        setUser(current => current?.id === newUserId ? current : session?.user ?? null);
+        setLoading(false);
+        setTimeout(() => { if (!disposed && revision === authRevision) enforceBanIfNeeded(); }, 0);
+        return;
+      }
       // Namespace SMC localStorage by user so settings don't leak across accounts on shared devices.
       setSmcStorageUserId(newUserId);
       // Learning progress is per-account too — otherwise a second account on the
@@ -242,13 +255,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         prevUserId = newUserId;
         // Defer ban check so it doesn't deadlock the auth callback.
         setTimeout(async () => {
+          if (disposed || revision !== authRevision) return;
           const banned = await enforceBanIfNeeded();
-          if (banned) return;
+          if (disposed || revision !== authRevision) return;
+          if (banned) { setLoading(false); return; }
           try {
             if (session?.user) await ensureAuthenticatedAccount(session.user);
           } catch (error) {
             console.error('[Auth] Account setup reconciliation failed', error);
           }
+          if (disposed || revision !== authRevision) return;
           setSession(session);
           setUser(session?.user ?? null);
           setLoading(false);
@@ -299,7 +315,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
 
+    const initialRevision = authRevision;
     supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (disposed || authRevision !== initialRevision) return;
       prevUserId = session?.user?.id ?? null;
       setSmcStorageUserId(prevUserId);
       setLearningStorageUserId(prevUserId);
@@ -338,12 +356,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {}
 
       import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!session?.user)).catch(() => {});
+      if (disposed || authRevision !== initialRevision) return;
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+    }).catch(() => {
+      if (!disposed && authRevision === initialRevision) setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => { disposed = true; subscription.unsubscribe(); };
   }, [enforceBanIfNeeded]);
 
   // Push token liveness: a session restored from storage never emits

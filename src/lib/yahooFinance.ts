@@ -213,7 +213,26 @@ async function resolveYahooSymbol(symbol: string): Promise<{ symbol: string; reg
   };
 }
 
-export async function fetchYahooFinanceData(
+const historyRequests = new Map<string, Promise<YahooResponse>>();
+
+export function fetchYahooFinanceData(
+  symbol: string,
+  timeframe = '1D',
+  backtest = false,
+  region?: 'IN' | 'US',
+  skipCache = false,
+  symbolIsYahoo = false,
+): Promise<YahooResponse> {
+  const key = JSON.stringify([normalizeStockSymbolInput(symbol), timeframe, backtest, region, skipCache, symbolIsYahoo]);
+  const existing = historyRequests.get(key);
+  if (existing) return existing;
+  const request = loadYahooFinanceData(symbol, timeframe, backtest, region, skipCache, symbolIsYahoo)
+    .finally(() => { historyRequests.delete(key); });
+  historyRequests.set(key, request);
+  return request;
+}
+
+async function loadYahooFinanceData(
   symbol: string,
   timeframe: string = '1D',
   backtest: boolean = false,
