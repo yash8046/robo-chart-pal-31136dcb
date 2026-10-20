@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 const script = resolve('scripts/patch-capacitor-r8.mjs');
-const original = readFileSync('node_modules/@capacitor/android/capacitor/proguard-rules.pro', 'utf8').replaceAll('-keep,allowoptimization', '-keep');
+const original = readFileSync('node_modules/@capacitor/android/capacitor/proguard-rules.pro', 'utf8').split('-keep,allowoptimization').join('-keep');
 const expected = original
   .replace('-keep @com.getcapacitor.annotation.CapacitorPlugin public class *', '-keep,allowoptimization @com.getcapacitor.annotation.CapacitorPlugin public class *')
   .replace('-keep public class * extends com.getcapacitor.Plugin { *; }', '-keep,allowoptimization public class * extends com.getcapacitor.Plugin { *; }');
