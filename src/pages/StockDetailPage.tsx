@@ -173,7 +173,7 @@ function formatLargeNumber(n: number) {
 }
 
 /* ─── Candlestick Chart Component ─── */
-function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, yahooSymbol, marketRegion, loading, error }: {
+function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, yahooSymbol, marketRegion, loading, error, livePrice }: {
   candles: YahooCandle[];
   timeframe: string;
   onTimeframeChange: (tf: string) => void;
@@ -181,6 +181,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
   yahooSymbol: string;
   marketRegion: 'IN' | 'US';
   loading: boolean; error: string | null;
+  livePrice: number;
 }) {
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('line');
   const [chartMenuOpen, setChartMenuOpen] = useState(false);
@@ -254,7 +255,8 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       {/* Chart canvas */}
       <DetailPriceChart candles={candles} context={`${yahooSymbol}:${timeframe}`} mode={chartMode}
         multiplier={activeCcy === 'USD' ? 1 / fxRate : 1} currencySymbol={priceSym}
-        intraday={intradaySeconds(timeframe) !== null || timeframe === '1D'} loading={loading} error={error} />
+        intraday={intradaySeconds(timeframe) !== null || timeframe === '1D'} loading={loading} error={error}
+        livePrice={timeframe === '1D' || intradaySeconds(timeframe) ? livePrice : undefined} />
     </div>
   );
 }
@@ -670,13 +672,13 @@ export default function StockDetailPage() {
         change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
-        marketCap: stockRow?.market_cap != null ? Number(stockRow.market_cap) * convRate : undefined,
-        peRatio: stockRow?.pe_ratio != null ? Number(stockRow.pe_ratio) : undefined,
-        eps: stockRow?.eps != null ? Number(stockRow.eps) * convRate : undefined,
-        revenue: stockRow?.revenue != null ? Number(stockRow.revenue) * convRate : undefined,
-        dividendYield: stockRow?.dividend_yield != null ? Number(stockRow.dividend_yield) : undefined,
-        high52w: candleHigh,
-        low52w: candleLow,
+        marketCap: stockRow?.market_cap != null ? Number(stockRow.market_cap) * convRate : existing?.marketCap,
+        peRatio: stockRow?.pe_ratio != null ? Number(stockRow.pe_ratio) : existing?.peRatio,
+        eps: stockRow?.eps != null ? Number(stockRow.eps) * convRate : existing?.eps,
+        revenue: stockRow?.revenue != null ? Number(stockRow.revenue) * convRate : existing?.revenue,
+        dividendYield: stockRow?.dividend_yield != null ? Number(stockRow.dividend_yield) : existing?.dividendYield,
+        high52w: existing?.high52w ?? candleHigh,
+        low52w: existing?.low52w ?? candleLow,
         volume: latestVolume,
         avgVolume: avgVol,
         dayHigh: dayHigh ?? existing?.dayHigh,
@@ -948,6 +950,7 @@ export default function StockDetailPage() {
 
         {/* Candlestick Chart with Indicators */}
         <StockChart
+          livePrice={data.price}
           loading={chartLoading}
           error={fetchError}
           candles={chartCandles}

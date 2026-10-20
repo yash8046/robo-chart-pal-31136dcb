@@ -4,9 +4,9 @@ import { formatIstFull, formatIstTick } from '@/lib/chartTime';
 import type { OHLCVCandle } from '@/lib/detailTimeframes';
 
 /** Keep the canvas mounted while history refreshes and live candles change. */
-export default function DetailPriceChart({ candles, context, mode, multiplier = 1, currencySymbol, intraday, loading, error }: {
+export default function DetailPriceChart({ candles, context, mode, multiplier = 1, currencySymbol, intraday, loading, error, livePrice }: {
   candles: OHLCVCandle[]; context: string; mode: 'candle' | 'line'; multiplier?: number;
-  currencySymbol: string; intraday: boolean; loading?: boolean; error?: string | null;
+  currencySymbol: string; intraday: boolean; loading?: boolean; error?: string | null; livePrice?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
@@ -53,8 +53,20 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     if (fitted.current !== context) { api.timeScale().fitContent(); fitted.current = context; }
   }, [candles, context, mode, multiplier, currencySymbol, intraday]);
 
+  useEffect(() => {
+    const series = prices.current;
+    const last = candles[candles.length - 1];
+    if (!series || !last || !livePrice || loading) return;
+    const price = livePrice * multiplier;
+    if (mode === 'candle') (series as ISeriesApi<'Candlestick'>).update({
+      time: last.time as never, open: last.open * multiplier,
+      high: Math.max(last.high * multiplier, price), low: Math.min(last.low * multiplier, price), close: price,
+    });
+    else (series as ISeriesApi<'Area'>).update({ time: last.time as never, value: price });
+  }, [livePrice, candles, mode, multiplier, loading]);
+
   return <div className="relative h-[280px]">
     <div ref={container} data-detail-chart={context} className="h-full w-full touch-pan-x [&_a]:!hidden" />
-    {(loading || error) && <span role="status" className="absolute left-3 top-2 text-xs text-muted-foreground">{error || 'Loading chart…'}</span>}
+    {(loading || error || !candles.length) && <span role="status" className="absolute left-3 top-2 text-xs text-muted-foreground">{error || (loading ? 'Loading chart…' : 'No chart data available')}</span>}
   </div>;
 }
