@@ -5,10 +5,22 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 const script = resolve('scripts/patch-capacitor-r8.mjs');
-const original = readFileSync('node_modules/@capacitor/android/capacitor/proguard-rules.pro', 'utf8').split('-keep,allowoptimization').join('-keep');
+const scoped = `-keep,allowoptimization public class !com.algo.insight.**, * extends com.getcapacitor.Plugin { *; }
+
+ -keep,allowoptimization public class com.algo.insight.** extends com.getcapacitor.Plugin {
+     !private <fields>;
+     !private <methods>;
+     public <init>(...);
+     @com.getcapacitor.PluginMethod <methods>;
+     @com.getcapacitor.annotation.ActivityCallback <methods>;
+     @com.getcapacitor.annotation.PermissionCallback <methods>;
+ }`;
+const original = readFileSync('node_modules/@capacitor/android/capacitor/proguard-rules.pro', 'utf8')
+  .replace(scoped, '-keep,allowoptimization public class * extends com.getcapacitor.Plugin { *; }')
+  .split('-keep,allowoptimization').join('-keep');
 const expected = original
   .replace('-keep @com.getcapacitor.annotation.CapacitorPlugin public class *', '-keep,allowoptimization @com.getcapacitor.annotation.CapacitorPlugin public class *')
-  .replace('-keep public class * extends com.getcapacitor.Plugin { *; }', '-keep,allowoptimization public class * extends com.getcapacitor.Plugin { *; }');
+  .replace('-keep public class * extends com.getcapacitor.Plugin { *; }', scoped);
 
 function fixture(source: string, version: string, check: (root: string, file: string) => void) {
   const root = mkdtempSync(join(tmpdir(), 'capacitor-r8-'));
@@ -21,14 +33,23 @@ function fixture(source: string, version: string, check: (root: string, file: st
 }
 const run = (cwd: string) => execFileSync(process.execPath, [script], { cwd, stdio: 'pipe' });
 
-describe('Capacitor R8 optimization-only persistent patch', () => {
-  it('changes only optimization permissions, preserves every selector, and replays after reinstall', () => {
+describe('Capacitor R8 app-private persistent patch', () => {
+  it('preserves third-party and reflective members while narrowing only app private internals, and replays after reinstall', () => {
     fixture(original, '8.2.0', (root, file) => {
       run(root);
       expect(readFileSync(file, 'utf8')).toBe(expected);
       run(root);
       expect(readFileSync(file, 'utf8')).toBe(expected);
       writeFileSync(file, original);
+      run(root);
+      expect(readFileSync(file, 'utf8')).toBe(expected);
+    });
+  });
+  it('migrates the previous optimization-only patch', () => {
+    const previous = original
+      .replace('-keep @com.getcapacitor.annotation.CapacitorPlugin public class *', '-keep,allowoptimization @com.getcapacitor.annotation.CapacitorPlugin public class *')
+      .replace('-keep public class * extends com.getcapacitor.Plugin { *; }', '-keep,allowoptimization public class * extends com.getcapacitor.Plugin { *; }');
+    fixture(previous, '8.2.0', (root, file) => {
       run(root);
       expect(readFileSync(file, 'utf8')).toBe(expected);
     });
