@@ -30,18 +30,9 @@ export function useCryptoData(symbol: string, interval: string) {
     };
     setLoading(true);
     setError(null);
-    fetchKlines(symbol, interval, 500).then(data => {
-      // fetchKlines already aggregates custom intervals; raw stream ticks are
-      // folded into the matching aggregate below, not appended out of order.
+    const ratio = seconds && sourceInterval !== interval ? seconds / (intradaySeconds(sourceInterval) || seconds) : 1;
+    fetchKlines(symbol, sourceInterval, Math.min(1000, 500 * ratio)).then(data => {
       source = data;
-      if (sourceInterval !== interval && seconds) {
-        ticks.forEach((tick, time) => {
-          const bucket = Math.floor(time / seconds) * seconds;
-          const last = source[source.length - 1];
-          if (last?.time === bucket) source[source.length - 1] = { ...last, high: Math.max(last.high, tick.high), low: Math.min(last.low, tick.low), close: tick.close };
-        });
-        ticks.clear();
-      }
       publish();
     }).catch(e => {
       if (!disposed && revision.current === generation) setError(e instanceof Error ? e.message : 'Failed to load data');
@@ -50,12 +41,7 @@ export function useCryptoData(symbol: string, interval: string) {
     });
     const disconnect = connectKlineWebSocket(symbol, sourceInterval, {
       onCandle: candle => {
-        if (sourceInterval !== interval && seconds && source.length) {
-          const bucket = Math.floor(candle.time / seconds) * seconds;
-          const last = source[source.length - 1];
-          if (last?.time === bucket) source[source.length - 1] = { ...last, high: Math.max(last.high, candle.high), low: Math.min(last.low, candle.low), close: candle.close };
-          else if (!last || bucket > last.time) source.push({ ...candle, time: bucket });
-        } else ticks.set(candle.time, candle);
+        ticks.set(candle.time, candle);
         publish();
       },
     });
