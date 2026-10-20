@@ -691,7 +691,7 @@ export default function StockDetailPage() {
     if (!symbol) return;
     const cached = detailCache.get(DETAIL_KEY(symbol, tf));
     if (cached && isFreshDetailSnapshot(cached.ts)) {
-      if (cached.data.exchange === 'NASDAQ' && !usMarketEnabled) {
+      if (!isIndianSymbol(cached.data.yahooSymbol) && !METAL_SYMBOLS.has(cached.data.yahooSymbol.toUpperCase()) && !usMarketEnabled) {
         setFetchError('US Market Access is currently disabled.');
         setData(null);
         setLoading(false);
@@ -699,6 +699,9 @@ export default function StockDetailPage() {
       }
       setData(cached.data);
       setChartCandles(cached.candles);
+      setUsdToInr(getCachedUsdToInrRate());
+      livePriceRef.current = cached.data.price;
+      periodRefRef.current = PERIOD_TIMEFRAMES.has(tf) ? cached.data.previousClose : null;
       setLoading(false);
       hasLoadedRef.current = true;
       return;
@@ -910,7 +913,7 @@ export default function StockDetailPage() {
         .then(({ data: fundData }) => {
           if (!fundData || fundData.error) return;
           setData(prev => {
-            if (!prev) return prev;
+            if (!prev || prev.yahooSymbol !== yahooSym) return prev;
             const enriched = {
               ...prev,
             marketCap: fundData.marketCap != null ? fundData.marketCap * convRate : prev.marketCap,
