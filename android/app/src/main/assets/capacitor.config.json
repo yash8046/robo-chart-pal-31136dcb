@@ -6,8 +6,15 @@
 	"android": {
 		"backgroundColor": "#000000"
 	},
+	"ios": {
+		"backgroundColor": "#000000",
+		"contentInset": "never",
+		"scrollEnabled": true,
+		"limitsNavigationsToAppBoundDomains": false
+	},
 	"server": {
-		"androidScheme": "https"
+		"androidScheme": "https",
+		"iosScheme": "capacitor"
 	},
 	"plugins": {
 		"SplashScreen": {
@@ -22,6 +29,13 @@
 			"splashFullScreen": true,
 			"splashImmersive": true,
 			"useDialog": false
+		},
+		"FirebaseAuthentication": {
+			"skipNativeAuth": false,
+			"providers": [
+				"google.com",
+				"apple.com"
+			]
 		},
 		"Keyboard": {
 			"resize": "none"
