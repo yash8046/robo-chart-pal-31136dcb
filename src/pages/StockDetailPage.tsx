@@ -41,6 +41,7 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { syncNativeAppOpenSuppression, trackStockDetailOpenForAd } from '@/lib/adService';
+import { isFreshDetailSnapshot } from '@/lib/detailCachePolicy';
 
 
 interface StockFundamentals {
@@ -688,6 +689,20 @@ export default function StockDetailPage() {
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
+    const cached = detailCache.get(DETAIL_KEY(symbol, tf));
+    if (cached && isFreshDetailSnapshot(cached.ts)) {
+      if (cached.data.exchange === 'NASDAQ' && !usMarketEnabled) {
+        setFetchError('US Market Access is currently disabled.');
+        setData(null);
+        setLoading(false);
+        return;
+      }
+      setData(cached.data);
+      setChartCandles(cached.candles);
+      setLoading(false);
+      hasLoadedRef.current = true;
+      return;
+    }
     if (!hasLoadedRef.current) setLoading(true);
     setFetchError(null);
 
@@ -881,6 +896,11 @@ export default function StockDetailPage() {
       hasLoadedRef.current = true;
       // Write through to module cache so the next visit paints instantly.
       detailCache.set(DETAIL_KEY(displaySymbol, tf), { data: baseData, candles, ts: Date.now() });
+      detailCache.set(DETAIL_KEY(symbol, tf), { data: baseData, candles, ts: Date.now() });
+      if (detailCache.size > 48) {
+        const oldest = detailCache.keys().next().value;
+        if (oldest !== undefined) detailCache.delete(oldest);
+      }
       addRecentlyViewedStock({ symbol: displaySymbol, name, price, changePercent: changePct, volume: latestVolume });
 
 
@@ -914,6 +934,13 @@ export default function StockDetailPage() {
               sector: enriched.sector,
               volume: enriched.volume,
             });
+            // Enrichment belongs to this symbol/timeframe, not a later navigation.
+            const cached = detailCache.get(DETAIL_KEY(symbol, tf));
+            if (cached?.data.yahooSymbol === yahooSym) {
+              const entry = { ...cached, data: enriched };
+              detailCache.set(DETAIL_KEY(symbol, tf), entry);
+              detailCache.set(DETAIL_KEY(displaySymbol, tf), entry);
+            }
             return enriched;
           });
         })
