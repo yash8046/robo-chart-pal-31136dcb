@@ -4,12 +4,17 @@
     <meta charset="UTF-8" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Non-blocking font load: a render-blocking remote stylesheet can hold the
+         very first paint hostage on a cold start with a slow/failing network
+         (iOS WKWebView shows a blank screen until it times out). -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"></noscript>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <!-- TODO: Set the document title to the name of your application -->
-    <title>AlgoInsight — AI Market Analysis & Paper Trading for Stocks and Crypto</title>
-    <meta name="description" content="AlgoInsight is an AI-powered market research and paper trading app for Indian (NSE) and US stocks plus crypto. Practice with virtual capital, study live charts, and get non-advisory AI insights. Download on Google Play.">
-    <meta name="keywords" content="AlgoInsight, paper trading, stock market app, crypto app, India stock app, AI stock analysis, NSE, paper trading India, virtual trading, market research">
-    <meta name="author" content="AlgoInsight">
+    <title>Algo Insight — AI Market Analysis & Paper Trading for Stocks and Crypto</title>
+    <meta name="description" content="Algo Insight is an AI-powered market research and paper trading app for Indian (NSE) and US stocks plus crypto. Practice with virtual capital, study live charts, and get non-advisory AI insights. Download on Google Play.">
+    <meta name="keywords" content="Algo Insight, paper trading, stock market app, crypto app, India stock app, AI stock analysis, NSE, paper trading India, virtual trading, market research">
+    <meta name="author" content="Algo Insight">
     <meta name="robots" content="index, follow, max-image-preview:large">
     <meta name="googlebot" content="index, follow">
     <meta name="google-adsense-account" content="ca-pub-8367984144739081">
@@ -21,22 +26,25 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://algoinsight.in/" />
-    <meta property="og:site_name" content="AlgoInsight" />
-    <meta property="og:title" content="AlgoInsight — AI Market Analysis & Paper Trading">
+    <meta property="og:site_name" content="Algo Insight" />
+    <meta property="og:title" content="Algo Insight — AI Market Analysis & Paper Trading">
     <meta property="og:description" content="AI-powered market research and paper trading for Indian and US stocks plus crypto. Download the Android app on Google Play.">
     <meta property="og:image" content="https://algoinsight.in/og-image.jpg?v=2" />
     <meta property="og:image:secure_url" content="https://algoinsight.in/og-image.jpg?v=2" />
     <meta property="og:image:width" content="1216" />
     <meta property="og:image:height" content="640" />
-    <meta property="og:image:alt" content="AlgoInsight — AI Market Analysis & Paper Trading" />
+    <meta property="og:image:alt" content="Algo Insight — AI Market Analysis & Paper Trading" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@AlgoInsight" />
-    <meta name="twitter:title" content="AlgoInsight — AI Market Analysis & Paper Trading" />
+    <meta name="twitter:site" content="@Algo Insight" />
+    <meta name="twitter:title" content="Algo Insight — AI Market Analysis & Paper Trading" />
     <meta name="twitter:description" content="AI-powered market research and paper trading for Indian and US stocks plus crypto. Download on Google Play." />
     <meta name="twitter:image" content="https://algoinsight.in/og-image.jpg?v=2" />
 
     <meta name="theme-color" content="#000000" />
+
+    <!-- Google AdSense -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8367984144739081" crossorigin="anonymous"></script>
   <style>
     /* Surface paint — dark gets pitch-black; light gets brand cream so the
        first WebView frame matches the resolved theme. */
@@ -95,7 +103,7 @@
       background: radial-gradient(circle, rgba(45,212,191,0.40) 0%, rgba(45,212,191,0.08) 45%, transparent 70%);
     }
 
-    /* Logo tile — same 22px radius / padding as React splash */
+    /* Logo tile — same 96px footprint as the React splash. */
     #boot-splash .bs-logo {
       position: relative;
       display: flex; flex-direction: column; align-items: center;
@@ -106,24 +114,18 @@
       will-change: transform, opacity;
     }
     #boot-splash .bs-tile {
-      padding: 20px;
       border-radius: 22px;
-      border: 1px solid rgba(20,184,166,0.35);
-      background: linear-gradient(135deg, rgba(20,184,166,0.18), rgba(45,212,191,0.08));
+      overflow: hidden;
       display: flex; align-items: center; justify-content: center;
       animation: bs-glow 2400ms ease-in-out 600ms infinite alternate;
       will-change: box-shadow;
     }
-    html.bs-dark #boot-splash .bs-tile {
-      border-color: rgba(45,212,191,0.30);
-      background: linear-gradient(135deg, rgba(45,212,191,0.22), rgba(20,184,166,0.10));
+    #boot-splash .bs-tile img {
+      width: 96px; height: 96px;
+      display: block;
+      border-radius: 22px;
+      filter: drop-shadow(0 0 14px rgba(45,212,191,0.45));
     }
-    #boot-splash .bs-tile svg {
-      width: 56px; height: 56px;
-      color: #14B8A6;
-      filter: drop-shadow(0 0 10px #14B8A6);
-    }
-    html.bs-dark #boot-splash .bs-tile svg { color: #2DD4BF; filter: drop-shadow(0 0 10px #2DD4BF); }
 
     #boot-splash .bs-word {
       font-family: Poppins, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -260,30 +262,10 @@
     /* Hide boot splash instantly on web — before DOMContentLoaded fires. */
     html.no-splash #boot-splash { display: none !important; }
 
-    #crawler-home {
-      display: none;
-      min-height: 100vh;
-      padding: 32px 20px;
-      box-sizing: border-box;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #000000;
-      color: #FFFFFF;
-    }
 
-    #crawler-home a { color: #2DD4BF; }
-
-    html.bs-dark #crawler-home {
-      background: #000000;
-      color: #FFFFFF;
-    }
-
-    html.no-js #crawler-home { display: block; }
-
-    body.react-mounted #crawler-home,
-    #root:not(:empty) + #boot-splash + #crawler-home { display: none !important; }
   </style>
-  <script type="module" crossorigin src="./assets/index-BUxWp-nr.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-GMC-DUul.css">
+  <script type="module" crossorigin src="./assets/index-CKfWs9hg.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dk5J-Q--.css">
 </head>
 
   <body>
@@ -296,12 +278,7 @@
       <div class="bs-tonal"></div>
       <div class="bs-halo"></div>
       <div class="bs-logo">
-        <div class="bs-tile">
-          <!-- Lucide "Zap" icon path, inlined to avoid any JS/font dependency -->
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-          </svg>
-        </div>
+        <div class="bs-tile"><img src="./app-icon.png" alt="" width="96" height="96"></div>
         <div style="display:flex;flex-direction:column;align-items:center;">
           <span class="bs-word">Algo<em>Insight</em></span>
           <span class="bs-sub">AI Market Analysis</span>
@@ -310,16 +287,5 @@
       <div class="bs-track"><div class="bs-fill"></div></div>
       <span class="bs-caption">Loading market intelligence</span>
     </div>
-    <main id="crawler-home">
-      <h1>AlgoInsight</h1>
-      <p>AI-powered market research, chart analysis, paper trading, and educational insights for stocks and crypto.</p>
-      <p>Download the Android app on <a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer">Google Play</a>. iOS version coming soon.</p>
-      <p>Paper trading only. Not financial advice. No real money involved.</p>
-      <nav aria-label="Legal links">
-        <a href="/privacy">Privacy Policy</a> ·
-        <a href="/terms">Terms of Service</a> ·
-        <a href="/disclaimer">Disclaimer</a>
-      </nav>
-    </main>
   </body>
 </html>

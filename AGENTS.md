@@ -1,7 +1,7 @@
 # Project Architecture Rules
 
 - Android uses AGP 9 with a checksum-pinned Gradle 9.1 wrapper and root buildscript AGP alignment so Capacitor sync cannot restore an older effective plugin; retain release shrinking/signing and transitional builtInKotlin/newDsl opt-outs until installed plugins migrate, and require actual release/device validation before claiming compatibility or optimization improvements.
-- Apply the guarded AdMob Android optimized-default patch at dependency installation and Android sync; this persists the AGP 9 compatibility correction without changing SDK code, disabling R8 or relying on manual node_modules edits.
+- Apply the guarded, version-pinned AdMob and Apple Sign-In Android optimized-default patches at dependency installation and Android sync (src/test/appleSignInAndroidPatch.test.ts fails if any installed plugin reintroduces proguard-android.txt); AGP 9 rejects that file, and this persists the fix without changing SDK code, disabling R8 or relying on manual node_modules edits.
 
 - Subdirectories have their own AGENTS.md (e.g. supabase/functions/); read it before changing files there.
 - Android sync must rebuild with the native build flag, and native boot must compile out the public SEO shell; otherwise web prerender output and website-only chunks can enter the install bundle.

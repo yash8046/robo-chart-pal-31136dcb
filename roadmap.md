@@ -1,5 +1,11 @@
 # Roadmap
 
+## Apple Sign-In AGP 9 ProGuard repair + full audit (2026-10-20)
+- [x] Audit all 30 Gradle files in project + node_modules; only Apple Sign-In 7.1.0 (latest release) still used proguard-android.txt
+- [x] Guarded, version-pinned install/sync patch + regression test that scans every installed plugin
+- [x] Real `./gradlew clean :app:bundleRelease` on Gradle 9.1.0 / AGP 9.0.0 / JDK 21: BUILD SUCCESSFUL, R8 ran (unsigned, sandbox)
+- [ ] Signed release build + device tests (Apple/Google sign-in, ads, billing, push) — waits on: upload keystore and a phone
+
 ## AdMob AGP 9 ProGuard repair (2026-10-20)
 - [x] Replace AdMob's unsupported default ProGuard file through a guarded, idempotent install/sync patch; preserve SDK code and keep rules
 - [x] Verify fresh-install replay in an isolated dependency fixture, repeat execution, unexpected-input rejection and Android packaging regressions: 12 tests passed; actual release blocked by missing Java

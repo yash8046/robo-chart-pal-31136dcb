@@ -25,8 +25,8 @@ messaging.onBackgroundMessage((payload) => {
   const url = payload?.data?.deep_link || payload?.data?.deepLink || payload?.data?.url || '/';
   self.registration.showNotification(title, {
     body,
-    icon: '/favicon.ico',
-    badge: '/favicon.ico',
+    icon: '/favicon.png',
+    badge: '/favicon.png',
     tag: payload?.data?.tag || 'algo-insight-push', // dedupe same-tag notifications
     data: { url },
   });
