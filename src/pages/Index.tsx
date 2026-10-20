@@ -21,6 +21,7 @@ import TradeHistory from '@/components/TradeHistory';
 import TradePanel from '@/components/TradePanel';
 import PortfolioSummary from '@/components/PortfolioSummary';
 import TopPerformers from '@/components/TopPerformers';
+import { useWatchlistQuotes } from '@/hooks/useWatchlistQuotes';
 
 import MarketClosedBanner from '@/components/MarketClosedBanner';
 import TradingChart from '@/components/TradingChart';
@@ -121,6 +122,7 @@ function useIsCompactDesktop() {
 }
 
 const Index = () => {
+  useWatchlistQuotes();
   useActiveCurrency();
   useAndroidStatusBar();
   const navigate = useNavigate();
