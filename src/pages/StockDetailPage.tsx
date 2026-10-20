@@ -6,7 +6,6 @@ import { shareAsset } from '@/lib/shareAsset';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { toast } from 'sonner';
-import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries, ISeriesApi } from 'lightweight-charts';
 import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -128,11 +127,6 @@ const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
   '1Y':  '1W',
   '5Y':  '1W',
 };
-
-// Timeframes that represent a *period* (change measured from the start of the
-// period). Everything else (1D + intraday intervals) shows today's change vs
-// the previous close, which is what market data providers report.
-const PERIOD_TIMEFRAMES = new Set(['1W', '1M', '3M', '6M', '1Y', '5Y']);
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
@@ -931,8 +925,8 @@ export default function StockDetailPage() {
             <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${isUp ? 'text-gain' : 'text-loss'}`}>
               {isUp ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
               <AnimatedNumber
-                value={Math.abs(headerChange ?? 0)}
-                format={v => `${isUp ? '+' : ''}${formatMoneyINR(v)}`}
+                value={headerChange ?? 0}
+                format={v => headerChange === null ? '—' : `${v >= 0 ? '+' : ''}${formatMoneyINR(v)}`}
                 className=""
               />
             </span>

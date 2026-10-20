@@ -6,7 +6,6 @@ import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2, CandlestickChart, ChevronDown, Share2, Bookmark, BookmarkCheck } from 'lucide-react';
 import { shareAsset } from '@/lib/shareAsset';
 import { toast } from 'sonner';
-import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries } from 'lightweight-charts';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
@@ -142,8 +141,7 @@ export default function CryptoDetailPage() {
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
   const history = useCryptoData(pair, interval === '5Y' ? '1M' : interval);
   const changeReference = detailChangeReference(history.candles, interval);
-  const currentPrice = liveQuotePrice(history.livePrice);
-  function liveQuotePrice(fallback: number) { return stats?.lastPrice || fallback; }
+  const currentPrice = stats?.lastPrice || history.livePrice;
   const selectedChangePct = changeReference && currentPrice > 0 ? (currentPrice - changeReference) / changeReference * 100 : null;
 
   // Tabs — mirror the stock detail experience. Default to AI Insights on

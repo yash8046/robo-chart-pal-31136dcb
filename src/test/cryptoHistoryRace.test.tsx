@@ -1,6 +1,6 @@
 import { renderHook, act, waitFor, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), connect: vi.fn(() => vi.fn()) }));
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), connect: vi.fn((_symbol: string, _interval: string, _callbacks: { onCandle: (c: unknown) => void }) => vi.fn()) }));
 vi.mock('@/lib/binanceApi', () => ({ fetchKlines: mocks.fetch, connectKlineWebSocket: mocks.connect }));
 import { useCryptoData } from '@/hooks/useCryptoData';
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
