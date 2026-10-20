@@ -181,7 +181,13 @@ async function invokeYahoo(
           body: { symbol, interval, range, region, symbolIsYahoo, skipCache },
         });
 
-        if (error) throw new Error(error.message || 'Failed to fetch market data');
+        if (error) {
+          // The client's generic "non-2xx" message hides the HTTP status, so
+          // read it from the response to make 503/429 retryable.
+          const status = (error as { context?: { status?: number } }).context?.status;
+          const base = error.message || 'Failed to fetch market data';
+          throw new Error(status ? `${status}: ${base}` : base);
+        }
         if (data?.error) throw new Error(data.error);
 
         return data as YahooResponse;
