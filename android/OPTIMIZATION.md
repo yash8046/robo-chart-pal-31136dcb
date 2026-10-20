@@ -1,5 +1,48 @@
 # Android release optimization — what changed and why
 
+## Current status: approved AGP 9.0 upgrade (2026-10-20)
+
+The sections below record historical changes, not measured release results.
+Current configuration is **AGP 9.0.0 / Gradle 9.1.0**, replacing AGP 8.13.0.
+
+- `android/build.gradle`: AGP 9.0.0 at root; buildscript dependency resolution
+  aligns all subprojects to the same AGP, including Cordova files regenerated
+  by Capacitor sync. No installed plugin files were patched.
+- `android/gradle.properties`: `android.builtInKotlin=false` and
+  `android.newDsl=false` are transitional compatibility opt-outs for the
+  installed Kotlin/legacy DSL plugins, not proof of complete compatibility.
+  Removed obsolete global BuildConfig/AIDL/RenderScript defaults. Retained
+  existing resValues/shaders defaults, release shrinking and R8 settings.
+- Added official Gradle 9.1.0 `gradlew`, `gradlew.bat`, wrapper JAR and wrapper
+  properties, with the binary distribution SHA-256 checked against
+  `https://services.gradle.org/distributions/gradle-9.1.0-bin.zip.sha256`.
+- Updated the root clean task to lazy registration for Gradle 9.
+- Signing, version 5.7/build 57, keep rules, dependencies, app behavior and
+  the `CAP_BUILD=1` native sync workflow remain unchanged.
+
+Validation: **8 configuration/native-packaging tests passed**. Wrapper shell
+syntax validated; wrapper JAR contains `GradleWrapperMain`. Running
+`./android/gradlew --version` failed because `JAVA_HOME` is unset and `java`
+is unavailable. Android SDK is also unavailable. Therefore **no Android
+compilation, AGP resolution, R8 execution, release AAB, device regression or
+Play Console improvement is verified**. No release was uploaded.
+
+On a machine with JDK 21 and Android SDK 36, pull the updated project, run:
+
+```bash
+npm ci
+npm run android:sync
+cd android
+./gradlew --version
+./gradlew clean :app:bundleRelease --no-daemon --info --console=plain
+```
+
+`android:sync` includes the required Capacitor sync after the native build.
+Configure the existing upload-signing variables locally; do not share them in
+logs. Preserve complete build output, release AAB and R8 reports, then perform
+the device checks below before any authorized Play release. Compare with the
+untouched baseline AAB; source tests are not artifact measurements.
+
 Baseline reported by Play Console: optimization 0%, obfuscation 22%, shrinking 22%,
 uncompressed DEX 14.9 MB.
 
@@ -66,7 +109,7 @@ App Open ad), so no further changes were made there.
 
 ## Not done, on purpose
 
-- **AGP 9.0.** Retained AGP 8.13.0 pending a validated migration. The earlier
+- **AGP 9.0 (historical decision, superseded above).** Retained AGP 8.13.0 pending a validated migration. The earlier
   claim that AGP 9 categorically removes `buildscript` application and prevents
   Capacitor library modules from building was not established and is withdrawn.
   See the evidence-based compatibility assessment below; Java 21 alone does
