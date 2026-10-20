@@ -2,7 +2,7 @@
 
 ## Targeted Android resource shrinking (2026-10-20)
 - [x] Inspect AGP, release settings and build-tool availability; enable the documented AGP 8.13 optimized resource shrinking opt-in without changing signing or keep rules
-- [ ] Assess AGP 9.0 against installed Android plugins and document evidence
+- [x] Assess AGP 9.0 against installed Android plugins; retain 8.13 because AdMob's explicit Kotlin plugin requires migration and no Android build environment is available; evidence in android/OPTIMIZATION.md
 - [ ] Verify clean release AAB, retained resources, DEX sizes and device regressions — waits on: Java, Android SDK, Gradle wrapper and baseline/replacement release artifacts
 
 ## Android install size (2026-10-18)

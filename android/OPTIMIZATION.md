@@ -66,13 +66,11 @@ App Open ad), so no further changes were made there.
 
 ## Not done, on purpose
 
-- **AGP 9.0.** It requires Gradle 9, removes the `packagingOptions`/`aaptOptions`
-  DSL and the `buildscript { classpath }` plugin application style, and drops
-  support for library modules built the way the Capacitor plugin modules under
-  `node_modules/@capacitor*/android` are. Capacitor 8 does not yet publish
-  AGP 9-compatible module builds, so the upgrade would break the build rather
-  than optimize it. AGP 8.13 + Java 21 is the correct maximum today; revisit
-  when Capacitor ships AGP 9 support. The dashboard hint is advisory only.
+- **AGP 9.0.** Retained AGP 8.13.0 pending a validated migration. The earlier
+  claim that AGP 9 categorically removes `buildscript` application and prevents
+  Capacitor library modules from building was not established and is withdrawn.
+  See the evidence-based compatibility assessment below; Java 21 alone does
+  not establish plugin compatibility.
 - **Dropping `play-services-auth`.** It looks redundant next to Credential
   Manager, but `GoogleAuthPlugin` uses the legacy `GoogleSignInClient` as the
   fallback path when Credential Manager returns `NoCredentialException`.
@@ -110,3 +108,76 @@ Then check:
   Manager and the legacy fallback), Apple/Google auth token exchange, push
   notification receipt, AdMob native + app-open + rewarded, a Play Billing
   purchase, deep link `com.algo.insight://auth/callback`, CSV export/share.
+
+## Targeted resource shrinking assessment (2026-10-20)
+
+### Minimal configuration change
+
+`android/gradle.properties` now explicitly sets:
+
+```properties
+android.r8.optimizedResourceShrinking=true
+```
+
+Before: this property was absent. After: the AGP 8.12+ integrated R8 resource
+shrinking pipeline is explicitly opted into on AGP 8.13.0. The existing
+`android.enableResourceOptimizations=true` does not establish this opt-in.
+No claim is made that the previous release artifact used the optimized pipeline:
+no artifact or build log was available. Full mode, release minification,
+resource shrinking, signing and ProGuard rules were left unchanged.
+
+### AGP 9.0 compatibility evidence
+
+AGP 9.0 requires Gradle 9.1.0 and a minimum JDK of 17. The Android modules use
+Java 21 source/target compatibility; that must still be supported by the actual
+build JDK. There is no Gradle wrapper in this checkout and no Java/Gradle
+executable or Android SDK was found in this environment.
+
+Installed Android modules inspected:
+
+| Module | Evidence and migration status |
+| --- | --- |
+| Capacitor Android 8.2.0 | Declares AGP 8.13.0, Java 21; AGP 9 build unverified |
+| App, browser, filesystem, haptics, keyboard, network, push notifications, screen orientation, share, splash screen, status bar, local notifications (8.x) | Library Gradle scripts inspected; ordinary Android DSL and legacy lint configuration need migration validation |
+| Community AdMob 8.0.0 | Applies `kotlin-android` and configures `kotlinOptions`; AGP 9 enables built-in Kotlin by default, so the module cannot be presumed compatible unchanged |
+| Community Apple Sign-In 7.1.0 | Declares AGP 8.7.2; older configuration is a validation risk, not a demonstrated failure |
+| Firebase analytics/authentication 8.2.0 | Declares AGP 8.13.0; AGP 9 build unverified |
+| Firebase messaging 8.5.1 | Installed module inspected; installation does not establish inclusion in the Android sync manifest or AGP 9 compatibility |
+| Capawesome app-update 8.0.3 | Declares AGP 8.13.0; AGP 9 build unverified |
+
+AGP 9's built-in Kotlin replaces explicit Android Kotlin plugin application;
+AdMob requires a supported migration or an evaluated transitional opt-out.
+No dependency patches or opt-outs were introduced. Legacy `aaptOptions`,
+`lintOptions`, resource/packaging DSL, default build-feature properties,
+Lifecycle version alignment, symbol-copy finalizer and launcher-resource task
+must be exercised under Gradle 9.1/AGP 9 rather than assumed safe or broken.
+AGP 9 migration is **not established as safe** here and was not forced.
+
+Sources:
+- https://developer.android.com/build/shrink-code
+- https://developer.android.com/build/releases/agp-8-13-0-release-notes
+- https://developer.android.com/build/releases/agp-9-0-0-release-notes
+- https://developer.android.com/build/migrate-to-built-in-kotlin
+
+### Verification and remaining work
+
+- Configuration and native-packaging regression tests: **6 passed** across
+  `androidResourceShrinking.test.ts` and `nativePackaging.test.ts`.
+- Preview build telemetry: **build OK**. This is not an Android compilation.
+- No APK/AAB found under `android/` or `dist/`; no baseline/replacement artifact
+  measurements, R8 execution logs or resource-shrinker output available.
+- Android compilation and device behavior remain unverified. No DEX percentage,
+  resource-size, download-size or startup-performance improvement is claimed.
+- On an Android build machine, restore the project's matching Gradle wrapper,
+  run `npm run android:sync` (preserves `CAP_BUILD=1`), then create a clean release
+  AAB. Retain Gradle logs, R8 mapping and resource reports; compare compressed
+  AAB size, uncompressed DEX entries and retained resources with the prior AAB.
+- Test sign-in, billing, all ad formats, push/local notifications, deep links,
+  sharing and charts on the minified release. Compare the uploaded release in
+  Play Console only after explicit release authorization.
+
+Files changed for this task: `android/gradle.properties`,
+`src/test/androidResourceShrinking.test.ts`, this report, `AGENTS.md` and
+`roadmap.md`. No AGP dependency version, app behavior, native sync workflow or
+keep rule changed. Verdict: **configured and regression-tested in code only;
+not verified in a release AAB or a Play Console comparison**.
