@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AreaSeries, CandlestickSeries, ColorType, HistogramSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { formatIstFull, formatIstTick } from '@/lib/chartTime';
 import type { OHLCVCandle } from '@/lib/detailTimeframes';
@@ -14,15 +14,25 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
   const volume = useRef<ISeriesApi<'Histogram'> | null>(null);
   const fitted = useRef('');
 
+  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
+  useEffect(() => {
+    const observer = new MutationObserver(() => setIsDark(document.documentElement.classList.contains('dark')));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const element = container.current;
     if (!element) return;
     const tokens = getComputedStyle(document.documentElement);
     const color = (name: string) => `hsl(${tokens.getPropertyValue(name).trim()})`;
+    // Dark mode keeps the classic pitch-black chart with faint white grid.
+    const bg = isDark ? 'hsl(0 0% 0%)' : 'transparent';
+    const grid = isDark ? 'hsl(0 0% 100% / 0.08)' : color('--border');
     const api = createChart(element, {
       width: element.clientWidth, height: 280,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: color('--muted-foreground'), fontSize: 10 },
-      grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } },
+      layout: { background: { type: ColorType.Solid, color: bg }, textColor: isDark ? 'hsl(0 0% 70% / 0.78)' : color('--muted-foreground'), fontSize: 10 },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
       timeScale: { borderVisible: false, tickMarkFormatter: formatIstTick },
       localization: { timeFormatter: formatIstFull, priceFormatter: p => currencySymbol + p.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 8 }) },
@@ -39,7 +49,7 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     const observer = new ResizeObserver(() => api.applyOptions({ width: element.clientWidth }));
     observer.observe(element);
     return () => { observer.disconnect(); chart.current = null; prices.current = null; volume.current = null; api.remove(); };
-  }, [mode, currencySymbol]);
+  }, [mode, currencySymbol, isDark]);
 
   useEffect(() => {
     const api = chart.current;
@@ -51,7 +61,7 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     volume.current?.setData(candles.map(c => ({ time: c.time as never, value: c.volume })));
     api.applyOptions({ timeScale: { timeVisible: intraday } });
     if (fitted.current !== context) { api.timeScale().fitContent(); fitted.current = context; }
-  }, [candles, context, mode, multiplier, currencySymbol, intraday]);
+  }, [candles, context, mode, multiplier, currencySymbol, intraday, isDark]);
 
   useEffect(() => {
     const series = prices.current;
