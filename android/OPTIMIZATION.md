@@ -1,5 +1,22 @@
 # Android release optimization — what changed and why
 
+## Apple Sign-In AGP 9 repair and first verified release build (2026-10-20)
+
+- Audit: all 30 `*.gradle`/`*.gradle.kts` files under `android/` and `node_modules/` (symlinks followed).
+  20 call `getDefaultProguardFile`; the only `proguard-android.txt` use was
+  `@capacitor-community/apple-sign-in@7.1.0` `android/build.gradle:32` (7.1.0 is the latest npm release).
+- Fix: `scripts/patch-apple-signin-android.mjs` (same guarded pattern as AdMob), run from `postinstall`
+  and `android:sync`. Only that one call changes; sign-in code, nonce handling and keep rules untouched.
+- Build (sandbox, OpenJDK 21.0.10, Android SDK platform 36 / build-tools 36.0.0, no signing keys):
+  `npm run android:sync` then `cd android && ./gradlew clean :app:bundleRelease --no-daemon --console=plain --stacktrace`
+  → BUILD SUCCESSFUL in 2m 2s, `:app:minifyReleaseWithR8` executed, apple-sign-in module compiled.
+- Artifact (unsigned, not uploaded): `app-release.aab` 10,393,861 bytes,
+  sha256 `f9c31c7237cd3ae518bcbde2362077c1ff692b0ebac23288e25861941a8582f9`;
+  `classes.dex` 8,147,000 B + `classes2.dex` 1,776,992 B (9.92 MB uncompressed DEX).
+- Remaining warnings (non-blocking): deprecated `android.builtInKotlin=false`, `android.newDsl=false`,
+  `android.defaults.buildfeatures.resvalues=true`; Gradle 10 deprecations; plugin Kotlin deprecations.
+- Not verified: signed build, device behavior, Play Console scores.
+
 ## AdMob AGP 9 configuration failure repair (2026-10-20)
 
 Confirmed source: installed `@capacitor-community/admob@8.0.0`,
