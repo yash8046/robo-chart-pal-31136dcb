@@ -1,5 +1,10 @@
 # Roadmap
 
+## Detail timeframes and Portfolio banner (2026-10-20)
+- [ ] Diagnose detail history/loading, interval selection and fixed 24-hour percentage
+- [ ] Fix supported stock/crypto intervals, selected-period change and Portfolio banner alignment
+- [ ] Run focused regression tests and browser chart checks; report native-device limitations
+
 ## Explore watchlist movers (2026-10-20)
 - [x] Trace zero-price membership and Watchlist-only quote hydration
 - [x] Move existing hydration to Stocks outside tab branches; retain cache/sanity guards and shared subscriptions
