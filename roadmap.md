@@ -1,9 +1,10 @@
 # Roadmap
 
 ## Detail timeframes and Portfolio banner (2026-10-20)
-- [ ] Diagnose detail history/loading, interval selection and fixed 24-hour percentage
-- [ ] Fix supported stock/crypto intervals, selected-period change and Portfolio banner alignment
-- [ ] Run focused regression tests and browser chart checks; report native-device limitations
+- [x] Diagnose substituted resolutions, per-tick crypto canvas recreation, stale response races and fixed daily percentage
+- [x] Implement real interval aggregation, selected-candle/period change, metadata reuse and Portfolio content gutters
+- [x] 131 tests pass; real BNB/RELIANCE 1m–12h browser checks retain canvas, zero repeated stock metadata reads; docs/22-detail-timeframes.md
+- [ ] Native Portfolio banner alignment/load/scroll and chart device checks — waits on rebuilt Android/iOS app and physical device
 
 ## Explore watchlist movers (2026-10-20)
 - [x] Trace zero-price membership and Watchlist-only quote hydration
