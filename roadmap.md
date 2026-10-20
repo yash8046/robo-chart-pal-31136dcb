@@ -1,9 +1,9 @@
 # Roadmap
 
 ## Three-metric R8 audit (2026-10-20)
-- [ ] Reproduce current release baseline and measure DEX, eligible application renaming and code-removal evidence independently
-- [ ] Audit accumulated keep restrictions and retain only evidence-supported improvements after comparable release builds
-- [ ] Publish reproducible measurements, reports, logs and automated regression results with explicit unavailable denominators
+- [x] Reproduce current release baseline; DEX −5,912 bytes (0.059578%); report conservative/fixed-cohort app-private renaming, no invented total shrinking denominator
+- [x] Narrow only audited private app plugin internals; preserve 28 plugins, 428 required methods, 132 fields, 248 annotation-name sets and 18 registry classes in release DEX
+- [x] Two comparable unsigned releases, identical compiled inputs/dependencies, 100 Vitest + 2 Python tests; reports/logs in evidence archive and docs/20-r8-three-metric-audit.md
 - [ ] Signed minified-device checks — waits on: upload keystore, authorized device and store test setup
 
 ## DEX-only measured optimization (2026-10-20)
