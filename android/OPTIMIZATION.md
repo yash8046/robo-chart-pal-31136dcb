@@ -1,5 +1,68 @@
 # Android release optimization — what changed and why
 
+## AdMob AGP 9 configuration failure repair (2026-10-20)
+
+Confirmed source: installed `@capacitor-community/admob@8.0.0`,
+`node_modules/@capacitor-community/admob/android/build.gradle:40`, calls
+`getDefaultProguardFile('proguard-android.txt')`. AGP 9 rejects that default
+because it includes `-dontoptimize`, even though the library disables its own
+minification. The application's default was already the optimized variant;
+changing the app alone would not repair library configuration.
+
+Persistent fix: `scripts/patch-admob-android.mjs` changes only that call to
+`getDefaultProguardFile('proguard-android-optimize.txt')`. It runs first in
+`package.json`'s existing `postinstall` chain and additionally after Android
+sync. It is idempotent, accepts an already-optimized upstream configuration,
+and fails visibly rather than guessing if the legacy configuration differs
+or an unaudited version still uses it. Installs with scripts disabled must
+explicitly run the patch before Gradle (the project's Android sync does so).
+No SDK source, consent handling, custom ad managers, minification setting,
+signing, app ProGuard keep rule or payment behavior changed.
+
+Compatibility evidence:
+- Installed Capacitor core/Android/CLI: 8.2.0; installed AdMob: 8.0.0.
+- AGP 9.0.0 and checksum-pinned Gradle 9.1.0 match the documented toolchain.
+  AGP's minimum JDK is 17; these modules compile Java 21, so use JDK 21.
+- Existing `android.builtInKotlin=false` and `android.newDsl=false` remain
+  necessary transitional settings for the plugin's external Kotlin 2.2.20
+  and legacy DSL; no additional incompatibility is proven by compilation.
+- Inspected npm's 8.2.1 tarball: its Gradle file uses the optimized default
+  but also changes the Mobile Ads SDK default from `24.9.+` to `25.4.+`.
+  Retained the installed version plus a single-call compatibility patch to
+  avoid an unnecessary SDK/dependency behavior change without device tests.
+- App keep rules for Capacitor annotations/bridge, JavaScript interface and
+  native methods are unchanged; SDK consumer rules remain dependency-owned.
+  The plugin tarball does not contain its referenced local `proguard-rules.pro`;
+  no placeholder file or speculative rule was added. Its library minification
+  remains disabled. Effective release R8 rules still require a real build.
+
+Verification: **12 tests passed** in `admobAndroidPatch.test.ts`,
+`androidResourceShrinking.test.ts`, and `nativePackaging.test.ts`. Tests cover
+the exact single-call change, reinstall replay in an isolated fixture,
+idempotency, already-correct upstream configurations, rejection without writes,
+install/sync hooks, release settings and native packaging. The installed file
+also reads back with the optimized default. This is not a full `npm ci` replay.
+Dependency declarations still match `package-lock.json`; no dependency changes
+or lock regeneration were needed. Preview telemetry reports **build OK**.
+
+Actual commands attempted: `./android/gradlew --version` and
+`./android/gradlew -p android :app:bundleRelease --no-daemon --console=plain`.
+Both fail before Gradle starts: `JAVA_HOME` is unset and `java` unavailable;
+Android SDK is also unavailable. **No release artifact, R8 execution or native
+ad/consent behavior was verified.** No upload or percentage improvement claimed.
+
+Files changed: `scripts/patch-admob-android.mjs`, `package.json`,
+`src/test/admobAndroidPatch.test.ts`, `AGENTS.md`, `roadmap.md`, and this report.
+The installed dependency Gradle file is patched locally by the install hook;
+it is not the source-controlled persistence mechanism.
+
+On the Android build machine: first `git pull`, then `npm ci`, then
+`npm run android:sync` (includes the native build and `npx cap sync android`).
+Build the signed release with the command above, retain mapping/configuration
+and resource reports, and test banner, interstitial, rewarded, native, app-open
+ads and consent plus the existing release checklist. Native-development guide:
+https://lovable.dev/blog/capacitor.
+
 ## Current status: approved AGP 9.0 upgrade (2026-10-20)
 
 The sections below record historical changes, not measured release results.

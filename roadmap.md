@@ -1,8 +1,8 @@
 # Roadmap
 
 ## AdMob AGP 9 ProGuard repair (2026-10-20)
-- [ ] Replace AdMob's unsupported default ProGuard file through a guarded, idempotent install/sync patch; preserve SDK code and keep rules
-- [ ] Verify fresh-install replay, repeat execution, unexpected-input rejection and Android packaging regressions
+- [x] Replace AdMob's unsupported default ProGuard file through a guarded, idempotent install/sync patch; preserve SDK code and keep rules
+- [x] Verify fresh-install replay in an isolated dependency fixture, repeat execution, unexpected-input rejection and Android packaging regressions: 12 tests passed; actual release blocked by missing Java
 - [ ] Compile release and test all ad formats/consent — waits on: JDK 21, Android SDK and release device
 
 ## Approved AGP 9.0 upgrade (2026-10-20)
