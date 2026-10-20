@@ -22,8 +22,8 @@
 # ----- Capacitor bridge -----
 # Capacitor resolves plugins by class name from capacitor.plugins.json and
 # invokes @PluginMethod methods reflectively. Keep the class name + the bridge
-# surface. The consumer wildcard still retains plugin members/names; the guarded
-# install/sync patch allows optimization, not member pruning or renaming.
+# surface. The guarded consumer patch retains every third-party member and all
+# non-private app members; only unannotated private app internals may shrink/rename.
 -keep,allowoptimization @com.getcapacitor.annotation.CapacitorPlugin class * {
     @com.getcapacitor.PluginMethod <methods>;
     @com.getcapacitor.annotation.ActivityCallback <methods>;
