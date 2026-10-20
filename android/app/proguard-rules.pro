@@ -22,14 +22,15 @@
 # ----- Capacitor bridge -----
 # Capacitor resolves plugins by class name from capacitor.plugins.json and
 # invokes @PluginMethod methods reflectively. Keep the class name + the bridge
-# surface only; internals stay shrinkable/obfuscatable.
--keep @com.getcapacitor.annotation.CapacitorPlugin class * {
+# surface. The consumer wildcard still retains plugin members/names; the guarded
+# install/sync patch allows optimization, not member pruning or renaming.
+-keep,allowoptimization @com.getcapacitor.annotation.CapacitorPlugin class * {
     @com.getcapacitor.PluginMethod <methods>;
     @com.getcapacitor.annotation.ActivityCallback <methods>;
     @com.getcapacitor.annotation.PermissionCallback <methods>;
     public <init>(...);
 }
--keep class * extends com.getcapacitor.Plugin {
+-keep,allowoptimization class * extends com.getcapacitor.Plugin {
     @com.getcapacitor.PluginMethod <methods>;
     @com.getcapacitor.annotation.ActivityCallback <methods>;
     @com.getcapacitor.annotation.PermissionCallback <methods>;

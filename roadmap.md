@@ -1,5 +1,10 @@
 # Roadmap
 
+## DEX-only measured optimization (2026-10-20)
+- [ ] Inspect actual release artifacts, effective R8 rules and native reachability; establish a reproducible baseline
+- [ ] Retain only safe DEX changes with measured improvement; preserve resources, dependencies and behavior
+- [ ] Compare release DEX metrics, checksums and bridge surface; run available regressions and document device-test limitations
+
 ## Apple Sign-In AGP 9 ProGuard repair + full audit (2026-10-20)
 - [x] Audit all 30 Gradle files in project + node_modules; only Apple Sign-In 7.1.0 (latest release) still used proguard-android.txt
 - [x] Guarded, version-pinned install/sync patch + regression test that scans every installed plugin
