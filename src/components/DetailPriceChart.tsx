@@ -61,7 +61,7 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     volume.current?.setData(candles.map(c => ({ time: c.time as never, value: c.volume })));
     api.applyOptions({ timeScale: { timeVisible: intraday } });
     if (fitted.current !== context) { api.timeScale().fitContent(); fitted.current = context; }
-  }, [candles, context, mode, multiplier, currencySymbol, intraday]);
+  }, [candles, context, mode, multiplier, currencySymbol, intraday, isDark]);
 
   useEffect(() => {
     const series = prices.current;
