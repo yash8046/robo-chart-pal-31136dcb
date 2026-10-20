@@ -1,6 +1,6 @@
 # Project Architecture Rules
 
-- Android on AGP 8.13 explicitly opts into integrated R8 resource shrinking with android.r8.optimizedResourceShrinking; retain release minification/shrinking and only migrate AGP after validating installed plugin build logic and release artifacts, because other resource optimization flags do not enable this pipeline.
+- Android uses AGP 9 with a checksum-pinned Gradle 9.1 wrapper and root buildscript AGP alignment so Capacitor sync cannot restore an older effective plugin; retain release shrinking/signing and transitional builtInKotlin/newDsl opt-outs until installed plugins migrate, and require actual release/device validation before claiming compatibility or optimization improvements.
 
 - Subdirectories have their own AGENTS.md (e.g. supabase/functions/); read it before changing files there.
 - Android sync must rebuild with the native build flag, and native boot must compile out the public SEO shell; otherwise web prerender output and website-only chunks can enter the install bundle.
