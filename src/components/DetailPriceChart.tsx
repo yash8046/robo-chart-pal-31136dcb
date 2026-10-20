@@ -14,15 +14,25 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
   const volume = useRef<ISeriesApi<'Histogram'> | null>(null);
   const fitted = useRef('');
 
+  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
+  useEffect(() => {
+    const observer = new MutationObserver(() => setIsDark(document.documentElement.classList.contains('dark')));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const element = container.current;
     if (!element) return;
     const tokens = getComputedStyle(document.documentElement);
     const color = (name: string) => `hsl(${tokens.getPropertyValue(name).trim()})`;
+    // Dark mode keeps the classic pitch-black chart with faint white grid.
+    const bg = isDark ? 'hsl(0 0% 0%)' : 'transparent';
+    const grid = isDark ? 'hsl(0 0% 100% / 0.08)' : color('--border');
     const api = createChart(element, {
       width: element.clientWidth, height: 280,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: color('--muted-foreground'), fontSize: 10 },
-      grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } },
+      layout: { background: { type: ColorType.Solid, color: bg }, textColor: isDark ? 'hsl(0 0% 70% / 0.78)' : color('--muted-foreground'), fontSize: 10 },
+      grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
       timeScale: { borderVisible: false, tickMarkFormatter: formatIstTick },
       localization: { timeFormatter: formatIstFull, priceFormatter: p => currencySymbol + p.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 8 }) },

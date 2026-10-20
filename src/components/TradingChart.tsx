@@ -155,8 +155,8 @@ export default function TradingChart({
     ? {
         background: 'hsl(0 0% 0%)',
         text: 'hsl(0 0% 70% / 0.78)',
-        gridVert: 'hsl(0 0% 100% / 0.04)',
-        gridHorz: 'hsl(0 0% 100% / 0.05)',
+        gridVert: 'hsl(0 0% 100% / 0.10)',
+        gridHorz: 'hsl(0 0% 100% / 0.12)',
         border: 'hsl(0 0% 100% / 0.08)',
         labelBg: 'hsl(0 0% 6%)',
       }
@@ -574,7 +574,11 @@ export default function TradingChart({
       }
     };
     refreshLivePrice();
-    const timer = window.setInterval(refreshLivePrice, 5 * 60_000);
+    // Poll every 15s while the page is visible so prices keep moving.
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      refreshLivePrice();
+    }, 15_000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
