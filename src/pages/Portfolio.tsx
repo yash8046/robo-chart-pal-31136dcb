@@ -180,7 +180,7 @@ export default function Portfolio() {
           </div>
         </div>
 
-        <BannerAdSlot placement="portfolio_holdings" className="mx-4" />
+        <div className="px-4 min-w-0"><BannerAdSlot placement="portfolio_holdings" /></div>
 
         <div className="px-4 pb-5">
           <div className="space-y-2">

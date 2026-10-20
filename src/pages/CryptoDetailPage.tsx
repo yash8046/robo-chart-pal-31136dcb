@@ -6,11 +6,12 @@ import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2, CandlestickChart, ChevronDown, Share2, Bookmark, BookmarkCheck } from 'lucide-react';
 import { shareAsset } from '@/lib/shareAsset';
 import { toast } from 'sonner';
-import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries } from 'lightweight-charts';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
-import { fetchKlines } from '@/lib/binanceApi';
+import { fetchKlines, type BinanceCandle } from '@/lib/binanceApi';
+import DetailPriceChart from '@/components/DetailPriceChart';
+import { detailChangeReference, intradaySeconds } from '@/lib/detailTimeframes';
 import { useLiveCryptoPrice } from '@/hooks/useLivePrice';
 import { formatPrice, formatCompactINR as formatCompactINR_central } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
@@ -37,107 +38,25 @@ type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 // can zoom out beyond the previous 1M ceiling and see a multi-year structural view.
 const INTERVALS: { label: string; value: string }[] = [
   { label: '1m', value: '1m' }, { label: '3m', value: '3m' }, { label: '5m', value: '5m' },
-  { label: '15m', value: '15m' }, { label: '30m', value: '30m' }, { label: '1h', value: '1h' },
-  { label: '2h', value: '2h' }, { label: '4h', value: '4h' }, { label: '6h', value: '6h' },
+  { label: '15m', value: '15m' }, { label: '30m', value: '30m' }, { label: '45m', value: '45m' }, { label: '1h', value: '1h' },
+  { label: '2h', value: '2h' }, { label: '3h', value: '3h' }, { label: '4h', value: '4h' }, { label: '6h', value: '6h' },
   { label: '8h', value: '8h' }, { label: '12h', value: '12h' }, { label: '1d', value: '1d' },
   { label: '3d', value: '3d' }, { label: '1w', value: '1w' }, { label: '1M', value: '1M' },
-  { label: '5Y', value: '1M' },
+  { label: '5Y', value: '5Y' },
 ];
 
 function formatCompactINR(val: number) {
   return formatCompactINR_central(val);
 }
 
-function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }: {
+function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart, candles, loading, error }: {
   pair: string; interval: string; onIntervalChange: (i: string) => void; onOpenFullChart: () => void;
+  candles: BinanceCandle[]; loading: boolean; error: string | null;
 }) {
-  const { candles } = useCryptoData(pair, interval);
   const { usdToInr } = useCryptoStore(useShallow((s) => ({ usdToInr: s.usdToInr })));
   const activeCcy = useActiveCurrency();
-  // Crypto prices come from Binance in USD. Convert to INR ONLY when the user's
-  // active display currency is INR. Global / US users see raw USD prices.
-  const displayMul = activeCcy === 'USD' ? 1 : usdToInr;
-  const priceSym = activeCcy === 'USD' ? '$' : '₹';
-  const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<IChartApi | null>(null);
-  const indicatorRef = useRef<Map<string, any>>(new Map());
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
   const [chartMenuOpen, setChartMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (!containerRef.current || !candles.length) return;
-    if (chartRef.current) {
-      chartRef.current.remove();
-      chartRef.current = null;
-      indicatorRef.current.clear();
-    }
-    const isLight = !document.documentElement.classList.contains('dark');
-    const textColor = isLight ? 'rgba(15,23,42,0.6)' : 'rgba(255,255,255,0.4)';
-    const gridColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.03)';
-    const chart = createChart(containerRef.current, {
-      width: containerRef.current.clientWidth,
-      height: 280,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor, fontSize: 10 },
-      grid: { vertLines: { color: gridColor }, horzLines: { color: gridColor } },
-      crosshair: { mode: 0 },
-      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
-      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
-      localization: {
-        priceFormatter: (p: number) => priceSym + p.toLocaleString(activeCcy === 'USD' ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      },
-      handleScroll: { vertTouchDrag: false },
-    });
-
-    chartRef.current = chart;
-
-    if (chartMode === 'candle') {
-      const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: 'hsl(142, 71%, 45%)', downColor: 'hsl(0, 84%, 60%)',
-        borderUpColor: 'hsl(142, 71%, 45%)', borderDownColor: 'hsl(0, 84%, 60%)',
-        wickUpColor: 'hsl(142, 71%, 45%)', wickDownColor: 'hsl(0, 84%, 60%)',
-      });
-      candleSeries.setData(candles.map(c => ({
-        time: c.time as any,
-        open: c.open * displayMul, high: c.high * displayMul,
-        low: c.low * displayMul, close: c.close * displayMul,
-      })));
-    } else {
-      const areaSeries = chart.addSeries(AreaSeries, {
-        lineColor: 'hsl(217, 91%, 60%)',
-        topColor: 'hsla(217, 91%, 60%, 0.28)',
-        bottomColor: 'hsla(217, 91%, 60%, 0)',
-        lineWidth: 2,
-      });
-      areaSeries.setData(candles.map(c => ({
-        time: c.time as any,
-        value: c.close * displayMul,
-      })));
-    }
-
-
-    const volSeries = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
-    chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
-    volSeries.setData(candles.map(c => ({
-      time: c.time as any, value: c.volume,
-      color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
-    })));
-
-    chart.timeScale().fitContent();
-
-    const onResize = () => {
-      if (containerRef.current && chartRef.current) {
-        try { chartRef.current.applyOptions({ width: containerRef.current.clientWidth }); } catch {}
-      }
-    };
-    window.addEventListener('resize', onResize);
-    return () => {
-      window.removeEventListener('resize', onResize);
-      try { chart.remove(); } catch {}
-      chartRef.current = null;
-      indicatorRef.current.clear();
-    };
-  }, [candles, displayMul, priceSym, activeCcy, chartMode]);
-
 
   return (
     <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
@@ -149,7 +68,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
                 interval === tf.value
                   ? 'bg-primary/40 backdrop-blur-md border-primary/60 text-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)]'
                   : 'border-transparent text-muted-foreground/60 hover:bg-muted/20'
-              }`}>{tf.label.toUpperCase()}</button>
+              }`}>{tf.label}</button>
           ))}
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
@@ -188,7 +107,9 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
           </button>
         </div>
       </div>
-      <div ref={containerRef} className="w-full touch-pan-x" style={{ height: 280, overscrollBehavior: 'contain' }} />
+      <DetailPriceChart candles={candles} context={`${pair}:${interval}`} mode={chartMode}
+        multiplier={activeCcy === 'USD' ? 1 : usdToInr} currencySymbol={activeCcy === 'USD' ? '$' : '₹'}
+        intraday={intradaySeconds(interval) !== null} loading={loading} error={error} />
     </div>
   );
 }
@@ -218,6 +139,10 @@ export default function CryptoDetailPage() {
 
   const pair = routePair || 'BTCUSDT';
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
+  const history = useCryptoData(pair, interval === '5Y' ? '1M' : interval);
+  const changeReference = detailChangeReference(history.candles, interval, undefined, true);
+  const currentPrice = stats?.lastPrice || history.livePrice;
+  const selectedChangePct = changeReference && currentPrice > 0 ? (currentPrice - changeReference) / changeReference * 100 : null;
 
   // Tabs — mirror the stock detail experience. Default to AI Insights on
   // every fresh open of a pair. Session-only memory within the page mount.
@@ -314,7 +239,7 @@ export default function CryptoDetailPage() {
     }
   }, [location.state]);
 
-  const isUp = stats ? stats.changePct >= 0 : false;
+  const isUp = (selectedChangePct ?? 0) >= 0;
 
   const fundItems = useMemo(() => {
     if (!stats) return [];
@@ -391,19 +316,19 @@ export default function CryptoDetailPage() {
         <div className="px-5 pt-3 pb-4">
           <div className="flex items-baseline gap-3">
             <AnimatedNumber
-              value={stats?.lastPrice || 0}
+              value={currentPrice}
               cacheKey={`crypto:${pair}`}
               format={v => formatPrice(v, 'USD')}
               className="font-mono text-[32px] font-bold tracking-tight text-foreground"
             />
           </div>
-          {stats && (
-            <div className="flex items-center gap-2 mt-1">
+          {selectedChangePct !== null && (
+            <div className="flex items-center gap-2 mt-1" data-detail-change>
               <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full flex items-center gap-0.5 ${isUp ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                 {isUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                {stats.changePct >= 0 ? '+' : ''}{stats.changePct.toFixed(2)}%
+                {selectedChangePct >= 0 ? '+' : ''}{selectedChangePct.toFixed(2)}%
               </span>
-              <span className="text-[10px] text-muted-foreground/50 font-mono">24h</span>
+              <span className="text-[10px] text-muted-foreground/50 font-mono">{interval}</span>
             </div>
           )}
         </div>
@@ -415,6 +340,9 @@ export default function CryptoDetailPage() {
         <CryptoChartPanel
           pair={pair}
           interval={interval}
+          candles={history.candles}
+          loading={history.loading}
+          error={history.error}
           onIntervalChange={setInterval}
           onOpenFullChart={() => navigate('/charts', { state: { mode: 'crypto', symbol: pair } })}
         />

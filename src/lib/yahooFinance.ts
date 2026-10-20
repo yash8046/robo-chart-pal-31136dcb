@@ -1,3 +1,4 @@
+import { aggregateCandles, intradaySeconds } from '@/lib/detailTimeframes';
 import { supabase } from '@/integrations/supabase/client';
 import { lookupYahooSymbol } from '@/lib/symbolDirectory';
 import { capMapCache } from '@/lib/cacheUtils';
@@ -27,13 +28,13 @@ export interface YahooResponse {
 // resolution; tfBucketSec in TradingChart handles live-tick bucket rolling.
 const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
   '1m':  { interval: '1m',  range: '1d' },
-  '3m':  { interval: '5m',  range: '5d' },
+  '3m':  { interval: '1m',  range: '5d' },
   '5m':  { interval: '5m',  range: '5d' },
   '15m': { interval: '15m', range: '5d' },
   '30m': { interval: '30m', range: '1mo' },
   '45m': { interval: '15m', range: '1mo' },
   '1H':  { interval: '1h',  range: '1mo' },
-  '2H':  { interval: '1h',  range: '2mo' },
+  '2H':  { interval: '1h',  range: '1mo' },
   '3H':  { interval: '1h',  range: '3mo' },
   '4H':  { interval: '1h',  range: '3mo' },
   '8H':  { interval: '1h',  range: '6mo' },
@@ -293,10 +294,12 @@ async function loadYahooFinanceData(
     { interval: '1wk', range: '2y' },
   ];
 
+  const requestedSeconds = intradaySeconds(timeframe);
   if (!result.candles || result.candles.length === 0) {
     for (const fb of FALLBACK_CHAIN) {
       // Skip fallbacks that aren't strictly wider than what we already tried.
       if (fb.interval === params.interval && fb.range === params.range) continue;
+      if (requestedSeconds && fb.interval !== params.interval) continue;
       try {
         const widened = await invokeYahoo(
           result.symbol || normalizedSymbol,
@@ -324,6 +327,9 @@ async function loadYahooFinanceData(
     }
   }
 
+  if (requestedSeconds && requestedSeconds > (intradaySeconds(params.interval) || requestedSeconds)) {
+    result = { ...result, candles: aggregateCandles(result.candles || [], requestedSeconds, true) };
+  }
   dataCache.set(cacheKey, { data: result, ts: Date.now() });
   capMapCache(dataCache, MAX_CACHED_SERIES);
   return result;

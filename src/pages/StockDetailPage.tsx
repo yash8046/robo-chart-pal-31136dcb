@@ -6,7 +6,6 @@ import { shareAsset } from '@/lib/shareAsset';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { toast } from 'sonner';
-import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries, ISeriesApi } from 'lightweight-charts';
 import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -42,6 +41,8 @@ import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { syncNativeAppOpenSuppression, trackStockDetailOpenForAd } from '@/lib/adService';
 import { isFreshDetailSnapshot } from '@/lib/detailCachePolicy';
+import DetailPriceChart from '@/components/DetailPriceChart';
+import { detailChangeReference, intradaySeconds } from '@/lib/detailTimeframes';
 
 
 interface StockFundamentals {
@@ -127,11 +128,6 @@ const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
   '5Y':  '1W',
 };
 
-// Timeframes that represent a *period* (change measured from the start of the
-// period). Everything else (1D + intraday intervals) shows today's change vs
-// the previous close, which is what market data providers report.
-const PERIOD_TIMEFRAMES = new Set(['1W', '1M', '3M', '6M', '1Y', '5Y']);
-
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
 
@@ -177,236 +173,21 @@ function formatLargeNumber(n: number) {
 }
 
 /* ─── Candlestick Chart Component ─── */
-function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, yahooSymbol, marketRegion }: {
+function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, yahooSymbol, marketRegion, loading, error, livePrice }: {
   candles: YahooCandle[];
   timeframe: string;
   onTimeframeChange: (tf: string) => void;
   onOpenFullChart: () => void;
   yahooSymbol: string;
   marketRegion: 'IN' | 'US';
+  loading: boolean; error: string | null;
+  livePrice: number;
 }) {
-  const chartContainerRef = useRef<HTMLDivElement>(null);
-  const chartApiRef = useRef<IChartApi | null>(null);
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('line');
   const [chartMenuOpen, setChartMenuOpen] = useState(false);
   const activeCcy = useActiveCurrency();
-  // IMPORTANT: parent fetchData() normalises ALL candle prices to INR (US stocks
-  // are multiplied by USD→INR rate). So chart data is canonical INR regardless
-  // of stock origin. The formatter converts INR → active display currency.
   const priceSym = activeCcy === 'USD' ? '$' : '₹';
-  const fxRate = getCachedUsdToInrRate() || 85.5;
-  const convertForDisplay = (p: number) => (activeCcy === 'USD' ? p / fxRate : p);
-
-
-  const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
-  // Live-update refs — used by the market-hours ticker to mutate the open bar.
-  const liveSeriesRef = useRef<ISeriesApi<any> | null>(null);
-  const liveBarsRef = useRef<any[]>([]);
-  const liveModeRef = useRef<'candle' | 'line'>('line');
-
-  useEffect(() => {
-    if (!chartContainerRef.current || !candles.length) return;
-
-    // Cleanup previous
-    if (chartApiRef.current) {
-      try { chartApiRef.current.remove(); } catch { /* chart already disposed */ }
-      chartApiRef.current = null;
-      indicatorSeriesRef.current.clear();
-    }
-
-    const isLight = !document.documentElement.classList.contains('dark');
-    const textColor = isLight ? 'rgba(15,23,42,0.6)' : 'rgba(255,255,255,0.4)';
-    const gridColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.03)';
-    const chart = createChart(chartContainerRef.current, {
-      width: chartContainerRef.current.clientWidth,
-      height: 280,
-      layout: {
-        background: { type: ColorType.Solid, color: 'transparent' },
-        textColor,
-        fontSize: 10,
-      },
-      grid: {
-        vertLines: { color: gridColor },
-        horzLines: { color: gridColor },
-      },
-      crosshair: { mode: 0 },
-      rightPriceScale: {
-        borderVisible: false,
-        scaleMargins: { top: 0.1, bottom: 0.2 },
-      },
-      timeScale: {
-        borderVisible: false,
-        // Only the intraday 1D view needs hh:mm tick labels. Higher
-        // timeframes (1W/1M/1Y) get clean date-only labels like TradingView.
-        timeVisible: ['5m', '15m', '1H', '4H', '1D'].includes(timeframe),
-        secondsVisible: false,
-        tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
-      },
-      localization: {
-        timeFormatter: (time: any) => formatIstFull(time),
-        priceFormatter: (p: number) => priceSym + convertForDisplay(p).toLocaleString(activeCcy === 'USD' ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      },
-
-      handleScroll: { vertTouchDrag: false },
-    });
-
-    chartApiRef.current = chart;
-
-    if (chartMode === 'candle') {
-      const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: 'hsl(142, 71%, 45%)',
-        downColor: 'hsl(0, 84%, 60%)',
-        borderUpColor: 'hsl(142, 71%, 45%)',
-        borderDownColor: 'hsl(0, 84%, 60%)',
-        wickUpColor: 'hsl(142, 71%, 45%)',
-        wickDownColor: 'hsl(0, 84%, 60%)',
-      });
-      const bars = candles.map(c => ({
-        time: c.time as any,
-        open: c.open, high: c.high, low: c.low, close: c.close,
-      }));
-      candleSeries.setData(bars);
-      liveSeriesRef.current = candleSeries;
-      liveBarsRef.current = bars;
-      liveModeRef.current = 'candle';
-    } else {
-      const areaSeries = chart.addSeries(AreaSeries, {
-        lineColor: 'hsl(217, 91%, 60%)',
-        topColor: 'rgba(59, 130, 246, 0.28)',
-        bottomColor: 'rgba(59, 130, 246, 0.02)',
-        lineWidth: 2,
-      });
-      const bars = candles.map(c => ({ time: c.time as any, value: c.close }));
-      areaSeries.setData(bars);
-      liveSeriesRef.current = areaSeries;
-      liveBarsRef.current = bars;
-      liveModeRef.current = 'line';
-    }
-
-    // Volume — only show in candle mode
-    if (chartMode === 'candle') {
-      const volSeries = chart.addSeries(HistogramSeries, {
-        priceFormat: { type: 'volume' },
-        priceScaleId: 'vol',
-      });
-      chart.priceScale('vol').applyOptions({
-        scaleMargins: { top: 0.85, bottom: 0 },
-      });
-      volSeries.setData(candles.map(c => ({
-        time: c.time as any,
-        value: c.volume,
-        color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
-      })));
-    }
-
-    chart.timeScale().fitContent();
-    // 1D timeframe is intraday (5m bars) — zoom to the last available trading
-    // session in the data. This works for both IN (NSE) and US (NYSE/Nasdaq),
-    // including when the US market hasn't opened yet in IST: we anchor to the
-    // last bar and look back one session length (6.25h IN / 6.5h US).
-    if (timeframe === '1D' && candles.length) {
-      const firstBar = candles[0]?.time as number | undefined;
-      const lastBar = candles[candles.length - 1]?.time as number | undefined;
-      if (typeof firstBar === 'number' && typeof lastBar === 'number') {
-        const sessionSec = (marketRegion === 'IN' ? 6.25 : 6.5) * 3600;
-        const from = Math.max(lastBar - sessionSec, firstBar);
-        const to = lastBar + 5 * 60; // small right padding
-        if (to > from) {
-          try { chart.timeScale().setVisibleRange({ from: from as any, to: to as any }); } catch {}
-        }
-      }
-    }
-
-    let disposed = false;
-    const handleResize = () => {
-      if (!disposed && chartContainerRef.current) {
-        chart.applyOptions({ width: chartContainerRef.current.clientWidth });
-      }
-    };
-    window.addEventListener('resize', handleResize);
-
-    return () => {
-      disposed = true;
-      window.removeEventListener('resize', handleResize);
-      chartApiRef.current = null;
-      liveSeriesRef.current = null;
-      liveBarsRef.current = [];
-      indicatorSeriesRef.current.clear();
-      try { chart.remove(); } catch { /* chart already disposed */ }
-    };
-  }, [candles, chartMode, timeframe, marketRegion, activeCcy]);
-
-  // Live tick during market hours — only meaningful on the intraday 1D view
-  // (which uses 5-minute bars). Mutate the open bar in place; do NOT call
-  // setData so the user's pan/zoom isn't reset.
-  //
-  // Polling policy:
-  //   - Poll every 5s for the currently visible stock only.
-  //   - India (NSE/BSE): only during regular session hours.
-  //   - US: always allow — Yahoo's regularMarketPrice covers pre/post-market too.
-  //   - Pause when the page is hidden (tab backgrounded / app in background),
-  //     resume automatically on visibilitychange.
-  //   - Skip a tick if the previous request is still in flight (dedup).
-  // Live tick: subscribe to the centralized live-market store (fed by the
-  // single Yahoo poll in liveMarketBootstrap). This replaces the old per-page
-  // 5s polling loop — see @/lib/liveMarketBootstrap.
-  const liveMeta = useMemo(
-    () => ({
-      yahooSymbol,
-      region: marketRegion,
-      symbolIsYahoo: !!yahooSymbol && (yahooSymbol.includes('.') || yahooSymbol.startsWith('^')),
-      // Detail-page owner: 5s ticks while page is open, auto-pauses on unmount.
-      refreshMs: 5_000,
-    }),
-    [yahooSymbol, marketRegion],
-  );
-  const liveQuote = useLiveStockPrice(yahooSymbol, liveMeta);
-
-  useEffect(() => {
-    if (timeframe !== '1D') return;
-    if (!liveQuote || !liveQuote.price) return;
-    const isUS = marketRegion === 'US';
-    const liveFx = getCachedUsdToInrRate() || fxRate;
-    const price = isUS ? liveQuote.price * liveFx : liveQuote.price;
-    const series = liveSeriesRef.current;
-    const bars = liveBarsRef.current;
-    if (!series || !bars.length) return;
-    const tfSec = 300;
-    const nowSec = Math.floor(Date.now() / 1000);
-    const bucketStart = Math.floor(nowSec / tfSec) * tfSec;
-    const last = bars[bars.length - 1];
-    const lastTime = typeof last?.time === 'number' ? last.time : null;
-    if (lastTime == null) return;
-    try {
-      if (liveModeRef.current === 'line') {
-        if (bucketStart > lastTime) {
-          const bar = { time: bucketStart, value: price };
-          series.update(bar);
-          bars.push(bar);
-        } else {
-          const bar = { time: lastTime, value: price };
-          series.update(bar);
-          bars[bars.length - 1] = bar;
-        }
-      } else {
-        if (bucketStart > lastTime) {
-          const bar = { time: bucketStart, open: price, high: price, low: price, close: price };
-          series.update(bar);
-          bars.push(bar);
-        } else {
-          const bar = {
-            ...last,
-            high: Math.max(last.high, price),
-            low: Math.min(last.low, price),
-            close: price,
-          };
-          series.update(bar);
-          bars[bars.length - 1] = bar;
-        }
-      }
-    } catch { /* chart was disposed mid-tick */ }
-  }, [liveQuote, timeframe, marketRegion, fxRate]);
-
+  const fxRate = getCachedUsdToInrRate();
 
   return (
     <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
@@ -472,11 +253,10 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       </div>
 
       {/* Chart canvas */}
-      <div
-        ref={chartContainerRef}
-        className="w-full touch-pan-x [&_a]:!hidden"
-        style={{ height: 280, overscrollBehavior: 'contain' }}
-      />
+      <DetailPriceChart candles={candles} context={`${yahooSymbol}:${timeframe}`} mode={chartMode}
+        multiplier={activeCcy === 'USD' ? 1 / fxRate : 1} currencySymbol={priceSym}
+        intraday={intradaySeconds(timeframe) !== null || timeframe === '1D'} loading={loading} error={error}
+        livePrice={timeframe === '1D' || intradaySeconds(timeframe) ? livePrice : undefined} />
     </div>
   );
 }
@@ -562,6 +342,11 @@ export default function StockDetailPage() {
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>(seed?.candles ?? []);
+  const [chartLoading, setChartLoading] = useState(false);
+  const fetchRevision = useRef(0);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const [periodReference, setPeriodReference] = useState<number | null>(null);
   // Default to AI Insights on every fresh open of a stock. Within the same
   // page mount the user's choice persists (component state) but we do NOT
   // persist across mounts / re-opens (per spec).
@@ -689,6 +474,7 @@ export default function StockDetailPage() {
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
+    const revision = ++fetchRevision.current;
     const cached = detailCache.get(DETAIL_KEY(symbol, tf));
     if (cached && !NIFTY_50_INDEX_SYMBOLS.has(cached.data.yahooSymbol.toUpperCase()) && isFreshDetailSnapshot(cached.ts)) {
       if (!isIndianSymbol(cached.data.yahooSymbol) && !METAL_SYMBOLS.has(cached.data.yahooSymbol.toUpperCase()) && !usMarketEnabled) {
@@ -701,11 +487,15 @@ export default function StockDetailPage() {
       setChartCandles(cached.candles);
       setUsdToInr(getCachedUsdToInrRate());
       livePriceRef.current = cached.data.price;
-      periodRefRef.current = PERIOD_TIMEFRAMES.has(tf) ? cached.data.previousClose : null;
+      periodRefRef.current = detailChangeReference(cached.candles, tf, cached.data.previousClose);
+      setPeriodReference(periodRefRef.current);
+      setChartLoading(false);
       setLoading(false);
+      setChartLoading(false);
       hasLoadedRef.current = true;
       return;
     }
+    setChartLoading(true);
     if (!hasLoadedRef.current) setLoading(true);
     setFetchError(null);
 
@@ -730,21 +520,26 @@ export default function StockDetailPage() {
         normalizedSymbol.replace(/&/g, '_'),
       ].filter(Boolean)));
 
+      const existing = dataRef.current;
+      // Once resolved, a timeframe switch needs history only, not metadata/FX.
+      const reuse = existing && (existing.symbol === normalizedSymbol || existing.yahooSymbol === normalizedSymbol || existing.symbol === symbol);
+      const inferredYahoo = legacyYahooAliases[normalizedSymbol.toUpperCase()] || normalizedSymbol;
+      const explicitYahoo = inferredYahoo.includes('.') || inferredYahoo.startsWith('^') || METAL_SYMBOLS.has(inferredYahoo);
+      const prefetchRegion: 'IN' | 'US' = isIndianSymbol(inferredYahoo) ? 'IN' : 'US';
+      const earlyHistory = !reuse && explicitYahoo && (prefetchRegion === 'IN' || usMarketEnabled || METAL_SYMBOLS.has(inferredYahoo))
+        ? fetchYahooFinanceData(inferredYahoo, TF_MAP[tf] || 'SD_1D', false, prefetchRegion, false, true) : null;
+      // Attach rejection immediately while metadata is still being read.
+      earlyHistory?.catch(() => {});
       const [stockRowRes, rate, niftyRowsRes] = await Promise.all([
-        supabase
+        reuse ? Promise.resolve({ data: { ...existing, yahoo_symbol: existing.yahooSymbol } }) : supabase
           .from('watchlist_stocks')
           .select('symbol, name, yahoo_symbol, stock_type, pe_ratio, market_cap, eps, revenue, dividend_yield, fundamentals_status, fundamentals_checked_at, fundamentals_source_symbol')
-          .in('symbol', candidateSymbols)
-          .maybeSingle(),
-        getUsdToInrRate(),
-        isNifty50Page
-          ? supabase
-              .from('watchlist_stocks')
-              .select('symbol, name, yahoo_symbol')
-              .in('symbol', [...NIFTY_50_SYMBOLS])
-              .eq('is_active', true)
-          : Promise.resolve({ data: null }),
+          .in('symbol', candidateSymbols).maybeSingle(),
+        reuse ? Promise.resolve(getCachedUsdToInrRate()) : getUsdToInrRate(),
+        isNifty50Page && !reuse ? supabase.from('watchlist_stocks').select('symbol, name, yahoo_symbol')
+          .in('symbol', [...NIFTY_50_SYMBOLS]).eq('is_active', true) : Promise.resolve({ data: null }),
       ]);
+      if (revision !== fetchRevision.current) return;
 
       if (isNifty50Page) {
         const rows = (niftyRowsRes.data || []) as NiftyConstituent[];
@@ -773,13 +568,11 @@ export default function StockDetailPage() {
       // Now fetch chart data with the *correct* yahoo symbol + region.
       // Always fetch an intraday snapshot in parallel so we can show today's high/low,
       // regardless of which UI timeframe the user picked.
-      const fetchPair = (sym: string, region: 'IN' | 'US') => Promise.all([
-        fetchYahooFinanceData(sym, TF_MAP[tf] || 'SD_1D', false, region, false, true),
-        tf === '1D'
-          ? Promise.resolve(null)
-          : fetchYahooFinanceData(sym, 'SD_1D', false, region, false, true).catch(() => null),
-      ]);
-
+      const fetchPair = async (sym: string, region: 'IN' | 'US') => {
+        const chart = earlyHistory && sym === inferredYahoo ? await earlyHistory
+          : await fetchYahooFinanceData(sym, TF_MAP[tf] || 'SD_1D', false, region, false, true);
+        return [chart, null] as const;
+      };
       let chartData: Awaited<ReturnType<typeof fetchYahooFinanceData>>;
       let intradayData: Awaited<ReturnType<typeof fetchYahooFinanceData>> | null;
       try {
@@ -802,6 +595,7 @@ export default function StockDetailPage() {
       }
 
 
+      if (revision !== fetchRevision.current) return;
       setUsdToInr(rate);
 
       const isIndian = isIndianSymbol(yahooSym);
@@ -830,14 +624,9 @@ export default function StockDetailPage() {
       // 1D + intraday intervals → current price vs previous close (daily change)
       // 1W/1M/3M/6M/1Y/5Y → current price vs the close at the start of that period,
       // which is how market data providers report period returns.
-      let refPrice = prevCloseFinal;
-      if (PERIOD_TIMEFRAMES.has(tf) && candles.length > 1) {
-        // Candles are already converted to INR for US stocks
-        refPrice = candles[0].close || candles[0].open;
-        periodRefRef.current = refPrice;
-      } else {
-        periodRefRef.current = null;
-      }
+      const refPrice = detailChangeReference(candles, tf, prevCloseFinal) ?? prevCloseFinal;
+      periodRefRef.current = refPrice;
+      setPeriodReference(refPrice);
       const change = price - refPrice;
       const changePct = refPrice > 0 ? (change / refPrice) * 100 : 0;
 
@@ -878,24 +667,26 @@ export default function StockDetailPage() {
       // 2) Render the page IMMEDIATELY with chart + price + fallback fundamentals.
       // This unblocks the UI (header, chart, fixed buttons) from the slow fundamentals call.
       const baseData: StockFundamentals = {
+        ...(reuse ? existing : {}),
         name, symbol: displaySymbol, yahooSymbol: yahooSym, price, previousClose: refPrice,
         change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
-        marketCap: stockRow?.market_cap != null ? Number(stockRow.market_cap) * convRate : undefined,
-        peRatio: stockRow?.pe_ratio != null ? Number(stockRow.pe_ratio) : undefined,
-        eps: stockRow?.eps != null ? Number(stockRow.eps) * convRate : undefined,
-        revenue: stockRow?.revenue != null ? Number(stockRow.revenue) * convRate : undefined,
-        dividendYield: stockRow?.dividend_yield != null ? Number(stockRow.dividend_yield) : undefined,
-        high52w: candleHigh,
-        low52w: candleLow,
+        marketCap: stockRow?.market_cap != null ? Number(stockRow.market_cap) * convRate : existing?.marketCap,
+        peRatio: stockRow?.pe_ratio != null ? Number(stockRow.pe_ratio) : existing?.peRatio,
+        eps: stockRow?.eps != null ? Number(stockRow.eps) * convRate : existing?.eps,
+        revenue: stockRow?.revenue != null ? Number(stockRow.revenue) * convRate : existing?.revenue,
+        dividendYield: stockRow?.dividend_yield != null ? Number(stockRow.dividend_yield) : existing?.dividendYield,
+        high52w: existing?.high52w ?? candleHigh,
+        low52w: existing?.low52w ?? candleLow,
         volume: latestVolume,
         avgVolume: avgVol,
-        dayHigh,
-        dayLow,
+        dayHigh: dayHigh ?? existing?.dayHigh,
+        dayLow: dayLow ?? existing?.dayLow,
       };
       setData(baseData);
       setLoading(false);
+      setChartLoading(false);
       hasLoadedRef.current = true;
       // Write through to module cache so the next visit paints instantly.
       detailCache.set(DETAIL_KEY(displaySymbol, tf), { data: baseData, candles, ts: Date.now() });
@@ -949,6 +740,8 @@ export default function StockDetailPage() {
         })
         .catch(e => console.warn('Fundamentals API failed', e));
     } catch (e) {
+      if (revision !== fetchRevision.current) return;
+      setChartLoading(false);
       console.error('Failed to load stock data', e);
       setFetchError(e instanceof Error ? e.message : 'Stock data unavailable');
       setLoading(false);
@@ -958,6 +751,7 @@ export default function StockDetailPage() {
   useEffect(() => {
     if (isGuidedTourStep) return;
     fetchData(chartTf);
+    return () => { fetchRevision.current++; };
   }, [symbol, isGuidedTourStep]);
 
   useEffect(() => {
@@ -986,6 +780,9 @@ export default function StockDetailPage() {
     return () => { viewTrackedRef.current = false; fundamentalsTrackedRef.current = false; };
   }, [symbol]);
   const handleTimeframeChange = useCallback((tf: string) => {
+    if (tf === chartTf) return;
+    setChartCandles([]);
+    setPeriodReference(null);
     if (tf !== chartTf) trackFeatureUse('timeframe_changes').catch(() => {});
     setChartTf(tf);
     fetchData(tf);
@@ -1043,7 +840,10 @@ export default function StockDetailPage() {
     );
   }
 
-  const isUp = data.change >= 0;
+  const headerReference = periodReference ?? (chartLoading ? null : detailChangeReference(chartCandles, chartTf, data.previousClose));
+  const headerChange = headerReference ? data.price - headerReference : null;
+  const headerChangePct = headerReference && headerChange !== null ? headerChange / headerReference * 100 : null;
+  const isUp = (headerChange ?? 0) >= 0;
 
   const fundItems: { icon: any; label: string; value: string; infoTerm?: string }[] = [];
   if (data.marketCap != null) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap), infoTerm: 'Market Cap' });
@@ -1123,12 +923,12 @@ export default function StockDetailPage() {
               className="font-mono text-[32px] font-bold tracking-tight text-foreground"
             />
           </div>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex items-center gap-2 mt-1" data-detail-change>
             <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${isUp ? 'text-gain' : 'text-loss'}`}>
               {isUp ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
               <AnimatedNumber
-                value={Math.abs(data.change)}
-                format={v => `${isUp ? '+' : ''}${formatMoneyINR(v)}`}
+                value={headerChange ?? 0}
+                format={v => headerChange === null ? '—' : `${v >= 0 ? '+' : ''}${formatMoneyINR(v)}`}
                 className=""
               />
             </span>
@@ -1136,11 +936,12 @@ export default function StockDetailPage() {
               isUp ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'
             }`}>
               <AnimatedNumber
-                value={data.changePercent}
-                format={v => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`}
+                value={headerChangePct ?? 0}
+                format={v => headerChangePct === null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`}
                 className=""
               />
             </span>
+            <span className="text-xs text-muted-foreground">{chartTf}</span>
           </div>
         </div>
 
@@ -1149,6 +950,9 @@ export default function StockDetailPage() {
 
         {/* Candlestick Chart with Indicators */}
         <StockChart
+          livePrice={data.price}
+          loading={chartLoading}
+          error={fetchError}
           candles={chartCandles}
           timeframe={chartTf}
           onTimeframeChange={handleTimeframeChange}
