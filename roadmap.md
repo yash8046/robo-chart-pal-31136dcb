@@ -2,8 +2,9 @@
 
 ## Resume and guest detail performance (2026-10-20)
 - [x] Reproduce repeated signed-in event removing the existing route; measure guest/signed-in first and repeated detail visits
-- [ ] Preserve same-account UI during revalidation; deduplicate public history and reuse fresh detail caches without changing permissions
-- [ ] Run regression tests and equivalent browser comparisons; document physical Android resume limitation
+- [x] Preserve same-account UI during revalidation; deduplicate public history and reuse fresh detail caches without changing permissions
+- [x] 109 tests pass; real guest/signed-in browser request comparisons and same-DOM resume verified; report docs/21-resume-detail-performance.md
+- [ ] Physical Android lifecycle/expired-session and unobscured signed-in interaction — waits on updated installed build/device; existing unclaimed reward popup blocks signed-in visual interaction
 
 ## Three-metric R8 audit (2026-10-20)
 - [x] Reproduce current release baseline; DEX −5,912 bytes (0.059578%); report conservative/fixed-cohort app-private renaming, no invented total shrinking denominator

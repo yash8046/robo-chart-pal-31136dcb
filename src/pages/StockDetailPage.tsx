@@ -690,7 +690,7 @@ export default function StockDetailPage() {
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
     const cached = detailCache.get(DETAIL_KEY(symbol, tf));
-    if (cached && isFreshDetailSnapshot(cached.ts)) {
+    if (cached && !NIFTY_50_INDEX_SYMBOLS.has(cached.data.yahooSymbol.toUpperCase()) && isFreshDetailSnapshot(cached.ts)) {
       if (!isIndianSymbol(cached.data.yahooSymbol) && !METAL_SYMBOLS.has(cached.data.yahooSymbol.toUpperCase()) && !usMarketEnabled) {
         setFetchError('US Market Access is currently disabled.');
         setData(null);
