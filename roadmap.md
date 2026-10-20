@@ -1,5 +1,10 @@
 # Roadmap
 
+## Targeted Android resource shrinking (2026-10-20)
+- [x] Inspect AGP, release settings and build-tool availability; enable the documented AGP 8.13 optimized resource shrinking opt-in without changing signing or keep rules
+- [ ] Assess AGP 9.0 against installed Android plugins and document evidence
+- [ ] Verify clean release AAB, retained resources, DEX sizes and device regressions — waits on: Java, Android SDK, Gradle wrapper and baseline/replacement release artifacts
+
 ## Android install size (2026-10-18)
 - [x] Measure checked-in native web payload: one HTML page, ~5.8 MB uncompressed; reported Play size increase cannot be attributed without both release bundles
 - [x] Exclude web-only SEO shell from native JavaScript and force a clean native build before Android sync

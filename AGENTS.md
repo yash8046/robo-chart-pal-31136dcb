@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Android on AGP 8.13 explicitly opts into integrated R8 resource shrinking with android.r8.optimizedResourceShrinking; retain release minification/shrinking and only migrate AGP after validating installed plugin build logic and release artifacts, because other resource optimization flags do not enable this pipeline.
+
 - Subdirectories have their own AGENTS.md (e.g. supabase/functions/); read it before changing files there.
 - Android sync must rebuild with the native build flag, and native boot must compile out the public SEO shell; otherwise web prerender output and website-only chunks can enter the install bundle.
 - Native splash auto-hide stays disabled; React releases the native shield only after its matching splash surface paints, preventing cold-start flashes.
