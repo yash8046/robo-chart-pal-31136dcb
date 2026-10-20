@@ -25,25 +25,25 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     const element = container.current;
     if (!element) return;
     const tokens = getComputedStyle(document.documentElement);
-    const color = (name: string) => `hsl(${tokens.getPropertyValue(name).trim()})`;
-    // Dark mode keeps the classic pitch-black chart with faint white grid.
-    const bg = isDark ? 'hsl(0 0% 0%)' : 'transparent';
-    const grid = isDark ? 'hsl(0 0% 100% / 0.08)' : color('--border');
+    void tokens;
+    // Original detail-chart palette: soft blue area line and faint grid.
+    const grid = isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.08)';
     const api = createChart(element, {
       width: element.clientWidth, height: 280,
-      layout: { background: { type: ColorType.Solid, color: bg }, textColor: isDark ? 'hsl(0 0% 70% / 0.78)' : color('--muted-foreground'), fontSize: 10 },
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: isDark ? 'rgba(255,255,255,0.4)' : 'rgba(15,23,42,0.6)', fontSize: 10 },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+      crosshair: { mode: 0 },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
       timeScale: { borderVisible: false, tickMarkFormatter: formatIstTick },
       localization: { timeFormatter: formatIstFull, priceFormatter: p => currencySymbol + p.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 8 }) },
       handleScroll: { vertTouchDrag: false },
     });
     chart.current = api;
+    const up = 'hsl(142, 71%, 45%)', down = 'hsl(0, 84%, 60%)';
     prices.current = mode === 'candle' ? api.addSeries(CandlestickSeries, {
-      upColor: color('--gain'), downColor: color('--loss'), borderUpColor: color('--gain'), borderDownColor: color('--loss'),
-      wickUpColor: color('--gain'), wickDownColor: color('--loss'),
-    }) : api.addSeries(AreaSeries, { lineColor: color('--primary'), topColor: color('--primary') , bottomColor: 'transparent', lineWidth: 2 });
-    volume.current = api.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', color: color('--muted') });
+      upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down,
+    }) : api.addSeries(AreaSeries, { lineColor: 'hsl(217, 91%, 60%)', topColor: 'rgba(59, 130, 246, 0.28)', bottomColor: 'rgba(59, 130, 246, 0.02)', lineWidth: 2 });
+    volume.current = api.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', color: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)' });
     api.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
     fitted.current = '';
     const observer = new ResizeObserver(() => api.applyOptions({ width: element.clientWidth }));
