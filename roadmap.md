@@ -1,5 +1,10 @@
 # Roadmap
 
+## Resume and guest detail performance (2026-10-20)
+- [x] Reproduce repeated signed-in event removing the existing route; measure guest/signed-in first and repeated detail visits
+- [ ] Preserve same-account UI during revalidation; deduplicate public history and reuse fresh detail caches without changing permissions
+- [ ] Run regression tests and equivalent browser comparisons; document physical Android resume limitation
+
 ## Three-metric R8 audit (2026-10-20)
 - [x] Reproduce current release baseline; DEX −5,912 bytes (0.059578%); report conservative/fixed-cohort app-private renaming, no invented total shrinking denominator
 - [x] Narrow only audited private app plugin internals; preserve 28 plugins, 428 required methods, 132 fields, 248 annotation-name sets and 18 registry classes in release DEX

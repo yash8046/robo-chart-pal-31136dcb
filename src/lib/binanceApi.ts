@@ -9,12 +9,35 @@ export interface BinanceCandle {
 
 const BINANCE_REST = 'https://api.binance.com/api/v3';
 const BINANCE_WS = 'wss://stream.binance.com:9443/ws';
+const klineCache = new Map<string, { candles: BinanceCandle[]; ts: number }>();
+const klineRequests = new Map<string, Promise<BinanceCandle[]>>();
 
-export async function fetchKlines(
+export function fetchKlines(
   symbol: string,
   interval: string = '1m',
   limit: number = 500
 ): Promise<BinanceCandle[]> {
+  const key = `${symbol.toUpperCase()}:${interval}:${limit}`;
+  const cached = klineCache.get(key);
+  const ttl = interval === '1w' ? 60_000 : 15_000;
+  const copy = (candles: BinanceCandle[]) => candles.map(candle => ({ ...candle }));
+  if (cached && Date.now() - cached.ts < ttl) return Promise.resolve(copy(cached.candles));
+  const existing = klineRequests.get(key);
+  if (existing) return existing.then(copy);
+  const request = requestKlines(symbol, interval, limit).then(candles => {
+    klineCache.delete(key);
+    klineCache.set(key, { candles, ts: Date.now() });
+    if (klineCache.size > 24) {
+      const oldest = klineCache.keys().next().value;
+      if (oldest !== undefined) klineCache.delete(oldest);
+    }
+    return candles;
+  }).finally(() => { klineRequests.delete(key); });
+  klineRequests.set(key, request);
+  return request.then(copy);
+}
+
+async function requestKlines(symbol: string, interval: string, limit: number): Promise<BinanceCandle[]> {
   const url = `${BINANCE_REST}/klines?symbol=${symbol.toUpperCase()}&interval=${interval}&limit=${limit}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Crypto market data error: ${res.status}`);

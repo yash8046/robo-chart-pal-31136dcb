@@ -306,7 +306,7 @@ export default function CryptoDetailPage() {
       }
     })();
     return () => { mounted = false; };
-  }, [pair, usdToInr]);
+  }, [pair]);
 
   useEffect(() => {
     if ((location.state as { focus?: string } | null)?.focus === 'fundamentals') {
