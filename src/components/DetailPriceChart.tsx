@@ -43,7 +43,7 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     prices.current = mode === 'candle' ? api.addSeries(CandlestickSeries, {
       upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down,
     }) : api.addSeries(AreaSeries, { lineColor: 'hsl(217, 91%, 60%)', topColor: 'rgba(59, 130, 246, 0.28)', bottomColor: 'rgba(59, 130, 246, 0.02)', lineWidth: 2 });
-    volume.current = api.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', color: color('--muted') });
+    volume.current = api.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', color: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)' });
     api.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
     fitted.current = '';
     const observer = new ResizeObserver(() => api.applyOptions({ width: element.clientWidth }));
