@@ -1,13 +1,13 @@
 # Project Architecture Rules
 
-- Stocks owns watchlist membership/cache/live-quote hydration outside tab branches; Watchlist remains presentation-only so Explore movers do not depend on visiting another tab.
+- Stocks owns watchlist membership/cache/quote hydration outside tabs; Watchlist is presentation-only so Explore movers load independently.
 
-- Same-account auth revalidation never re-enters boot loading; public detail/history caches are bounded, permission-independent and freshness-limited so resume preserves mounted UI without sharing private account state.
+- Same-account auth revalidation never re-enters boot loading; bounded, permission-independent, freshness-limited public detail/history caches preserve mounted UI without sharing private account state.
 
 - Android uses AGP 9 with a checksum-pinned Gradle 9.1 wrapper and root buildscript AGP alignment so Capacitor sync cannot restore an older effective plugin; retain release shrinking/signing and transitional builtInKotlin/newDsl opt-outs until installed plugins migrate, and require actual release/device validation before claiming compatibility or optimization improvements.
 - Install/sync runs guarded AdMob/Apple optimized-default and version/hash-pinned Capacitor R8 patches. Capacitor retains third-party members and app non-private/annotated runtime surfaces; only audited unannotated private app internals may shrink/rename. Measure comparable releases and verify bridge identifiers before widening permissions; never rely on manual dependency edits.
 
-- Subdirectories have their own AGENTS.md (e.g. supabase/functions/); read it before changing files there.
+- Read subdirectory AGENTS.md before edits (e.g. supabase/functions/).
 - Android sync must rebuild with the native build flag, and native boot must compile out the public SEO shell; otherwise web prerender output and website-only chunks can enter the install bundle.
 - Native splash auto-hide stays disabled; React releases the native shield only after its matching splash surface paints, preventing cold-start flashes.
 - Android launch themes use the explicit brand splash drawable (never implicit launcher-icon fallback) and resolve the saved app theme before creation, so launch artwork and background follow the same theme as React.
@@ -20,6 +20,6 @@
 - Notification taps (push and in-app inbox) resolve their target through src/lib/deepLink.ts (accepts url or deep_link, normalizes old hash links), and per-asset alerts link to the named stock/coin, because the inbox only read `url` and mover alerts linked to generic pages.
 - App Open ads are gated natively by a persisted signed-in flag (default false) that JS sets only when a session exists and onboarding is complete, because the native manager shows ads before JS boots.
 - Email sign-up goes through the request-signup function (server-created unverified account + own verify page, Resend delivery), never supabase.auth.signUp, because the default sender bypassed our email system.
-- Onboarding status fails closed (retry, never "completed" on error) and paper-trade rejects users without onboarding_completed, because older builds never opened the wizard.
+- Onboarding fails closed (retry, never "completed" on error); paper-trade requires onboarding_completed because older builds skipped the wizard.
 - package-lock.json must stay in sync with package.json (regenerate with npm install --package-lock-only after bun dependency changes), because Xcode Cloud's ci_post_clone runs npm ci and a stale lock left every Capacitor plugin missing.
 - The Xcode project stays ios/App/App.xcodeproj with target/product/scheme "App" (identical to the last passing Xcode Cloud build); only the display name is "Algo Insight" (INFOPLIST_KEY_CFBundleDisplayName). Never rename/symlink it: @capacitor/cli hardcodes App.xcodeproj and the Xcode Cloud workflow is bound to -project App.xcodeproj -scheme App; renames broke cap sync and crashed xcodebuild (exit 133).
