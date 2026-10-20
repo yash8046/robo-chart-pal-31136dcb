@@ -29,6 +29,8 @@ describe('selected-timeframe percentage baseline', () => {
   it('preserves daily stock previous close and period-start references', () => {
     expect(detailChangeReference(candles, '1D', 80)).toBe(80);
     expect(detailChangeReference(candles, '5Y')).toBe(100);
+    expect(detailChangeReference(candles, '1M')).toBe(100);
+    expect(detailChangeReference(candles, '1M', undefined, true)).toBe(111);
     expect(detailChangeReference([], '1m')).toBeNull();
   });
 });

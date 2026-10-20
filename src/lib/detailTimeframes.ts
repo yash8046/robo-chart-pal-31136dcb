@@ -35,9 +35,9 @@ export function cryptoSourceInterval(interval: string): string {
 }
 
 /** Intraday labels describe candle duration: change is measured from that candle's open. */
-export function detailChangeReference(candles: OHLCVCandle[], timeframe: string, dailyClose?: number): number | null {
+export function detailChangeReference(candles: OHLCVCandle[], timeframe: string, dailyClose?: number, crypto = false): number | null {
   if (!candles.length) return null;
-  if (intradaySeconds(timeframe) || /^(1|3)[dw]$/.test(timeframe) || timeframe === '1M') {
+  if (intradaySeconds(timeframe) || (crypto && (/^(1|3)[dw]$/.test(timeframe) || timeframe === '1M'))) {
     return candles[candles.length - 1].open || null;
   }
   if (timeframe === '1D' && dailyClose && dailyClose > 0) return dailyClose;

@@ -140,7 +140,7 @@ export default function CryptoDetailPage() {
   const pair = routePair || 'BTCUSDT';
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
   const history = useCryptoData(pair, interval === '5Y' ? '1M' : interval);
-  const changeReference = detailChangeReference(history.candles, interval);
+  const changeReference = detailChangeReference(history.candles, interval, undefined, true);
   const currentPrice = stats?.lastPrice || history.livePrice;
   const selectedChangePct = changeReference && currentPrice > 0 ? (currentPrice - changeReference) / changeReference * 100 : null;
 
