@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Same-account auth revalidation never re-enters boot loading; public detail/history caches are bounded, permission-independent and freshness-limited so resume preserves mounted UI without sharing private account state.
+
 - Android uses AGP 9 with a checksum-pinned Gradle 9.1 wrapper and root buildscript AGP alignment so Capacitor sync cannot restore an older effective plugin; retain release shrinking/signing and transitional builtInKotlin/newDsl opt-outs until installed plugins migrate, and require actual release/device validation before claiming compatibility or optimization improvements.
 - Install/sync runs guarded AdMob/Apple optimized-default and version/hash-pinned Capacitor R8 patches. Capacitor retains third-party members and app non-private/annotated runtime surfaces; only audited unannotated private app internals may shrink/rename. Measure comparable releases and verify bridge identifiers before widening permissions; never rely on manual dependency edits.
 
