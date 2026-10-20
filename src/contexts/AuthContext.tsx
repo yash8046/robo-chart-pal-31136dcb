@@ -205,6 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let prevUserId: string | null = null;
+    let readyUserId: string | null = null;
     let disposed = false;
     let authRevision = 0;
 
@@ -214,7 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const newUserId = session?.user?.id ?? null;
       // Supabase can emit SIGNED_IN again when an existing session regains focus.
       // This is revalidation, not a new login: keep the mounted route and state.
-      if (event === 'SIGNED_IN' && newUserId && newUserId === prevUserId) {
+      if (event === 'SIGNED_IN' && newUserId && newUserId === readyUserId) {
         setSession(session);
         setUser(current => current?.id === newUserId ? current : session?.user ?? null);
         setLoading(false);
@@ -265,6 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error('[Auth] Account setup reconciliation failed', error);
           }
           if (disposed || revision !== authRevision) return;
+          readyUserId = newUserId;
           setSession(session);
           setUser(session?.user ?? null);
           setLoading(false);
@@ -310,6 +312,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       prevUserId = newUserId;
+      readyUserId = newUserId;
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
@@ -324,6 +327,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Re-check ban on every cold start (covers users who were banned while signed in).
       if (session?.user) {
         const banned = await enforceBanIfNeeded();
+        if (disposed || authRevision !== initialRevision) return;
         if (banned) {
           setSession(null);
           setUser(null);
@@ -357,6 +361,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!session?.user)).catch(() => {});
       if (disposed || authRevision !== initialRevision) return;
+      readyUserId = session?.user?.id ?? null;
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);

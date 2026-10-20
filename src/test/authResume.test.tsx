@@ -70,4 +70,15 @@ describe('authenticated resume rendering', () => {
     act(() => { mocks.listener?.('SIGNED_OUT', null); });
     await waitFor(() => expect(screen.queryByLabelText('Current screen state')).not.toBeInTheDocument());
   });
+  it('does not let a late startup hydration restore a signed-out account', async () => {
+    let resolveCheck: (value: { data: { is_banned: boolean } }) => void = () => {};
+    mocks.getSession.mockResolvedValue({ data: { session } });
+    mocks.rpc.mockImplementation(() => new Promise(resolve => { resolveCheck = resolve; }));
+    mount();
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalled());
+    act(() => { mocks.listener?.('SIGNED_OUT', null); });
+    await act(async () => { resolveCheck({ data: { is_banned: false } }); });
+    expect(screen.queryByLabelText('Current screen state')).not.toBeInTheDocument();
+    expect(screen.getByText('Signed out')).toBeInTheDocument();
+  });
 });
