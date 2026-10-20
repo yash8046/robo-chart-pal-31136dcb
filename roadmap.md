@@ -1,5 +1,10 @@
 # Roadmap
 
+## Approved AGP 9.0 upgrade (2026-10-20)
+- [ ] Upgrade AGP and Gradle wrapper with transitional Capacitor/Kotlin compatibility settings; preserve signing, keep rules and CAP_BUILD workflow
+- [ ] Run configuration/native-packaging tests and document exact validation limits
+- [ ] Build release AAB and run device regressions — waits on: Android SDK/JDK and release test device
+
 ## Targeted Android resource shrinking (2026-10-20)
 - [x] Inspect AGP, release settings and build-tool availability; enable the documented AGP 8.13 optimized resource shrinking opt-in without changing signing or keep rules
 - [x] Assess AGP 9.0 against installed Android plugins; retain 8.13 because AdMob's explicit Kotlin plugin requires migration and no Android build environment is available; evidence in android/OPTIMIZATION.md
