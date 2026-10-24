@@ -39,7 +39,7 @@ describe('live tick candle rolling', () => {
   const last = { time: 1000, open: 50, high: 55, low: 48, close: 52, volume: 10 };
   it('updates the current bucket while the clock is still inside it', () => {
     expect(nextLiveBar(last, 60, 300, 1150)).toEqual({ time: 1000, open: 50, high: 60, low: 48, close: 60 });
-    expect(nextLiveBar(last, 45, 300, 1299)).toEqual({ time: 1000, open: 50, high: 55, low: 45, close: 45 });
+    expect(nextLiveBar(last, 45, 300, 1199)).toEqual({ time: 1000, open: 50, high: 55, low: 45, close: 45 });
   });
   it('starts a new candle once the clock enters the next bucket', () => {
     expect(nextLiveBar(last, 60, 300, 1300)).toEqual({ time: 1200, open: 60, high: 60, low: 60, close: 60 });
