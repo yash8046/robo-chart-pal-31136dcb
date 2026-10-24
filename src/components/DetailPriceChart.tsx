@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { AreaSeries, CandlestickSeries, ColorType, HistogramSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { formatIstFull, formatIstTick } from '@/lib/chartTime';
-import type { OHLCVCandle } from '@/lib/detailTimeframes';
+import { nextLiveBar, type OHLCVCandle } from '@/lib/detailTimeframes';
 
 /** Keep the canvas mounted while history refreshes and live candles change. */
-export default function DetailPriceChart({ candles, context, mode, multiplier = 1, currencySymbol, intraday, loading, error, livePrice }: {
+export default function DetailPriceChart({ candles, context, mode, multiplier = 1, currencySymbol, intraday, loading, error, livePrice, sessionSeconds, bucketSeconds }: {
   candles: OHLCVCandle[]; context: string; mode: 'candle' | 'line'; multiplier?: number;
   currencySymbol: string; intraday: boolean; loading?: boolean; error?: string | null; livePrice?: number;
+  /** Zoom the initial view to the latest trading session (e.g. the 1D preset). */
+  sessionSeconds?: number;
+  /** Live-tick candle duration; lets a new bar start instead of overwriting the last one. */
+  bucketSeconds?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
@@ -60,20 +64,30 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     else (series as ISeriesApi<'Area'>).setData(bars.map(c => ({ time: c.time, value: c.close })));
     volume.current?.setData(candles.map(c => ({ time: c.time as never, value: c.volume })));
     api.applyOptions({ timeScale: { timeVisible: intraday } });
-    if (fitted.current !== context) { api.timeScale().fitContent(); fitted.current = context; }
-  }, [candles, context, mode, multiplier, currencySymbol, intraday, isDark]);
+    if (fitted.current !== context) {
+      api.timeScale().fitContent();
+      if (sessionSeconds) {
+        const lastBar = candles[candles.length - 1].time;
+        api.timeScale().setVisibleRange({ from: (lastBar - sessionSeconds) as never, to: (lastBar + 300) as never });
+      }
+      fitted.current = context;
+    }
+  }, [candles, context, mode, multiplier, currencySymbol, intraday, isDark, sessionSeconds]);
 
   useEffect(() => {
     const series = prices.current;
     const last = candles[candles.length - 1];
     if (!series || !last || !livePrice || loading) return;
     const price = livePrice * multiplier;
-    if (mode === 'candle') (series as ISeriesApi<'Candlestick'>).update({
-      time: last.time as never, open: last.open * multiplier,
-      high: Math.max(last.high * multiplier, price), low: Math.min(last.low * multiplier, price), close: price,
-    });
-    else (series as ISeriesApi<'Area'>).update({ time: last.time as never, value: price });
-  }, [livePrice, candles, mode, multiplier, loading]);
+    // Roll into a new candle once the clock passes the last bar's bucket,
+    // so a page left open during market hours keeps drawing fresh bars.
+    const scaledLast = { ...last, open: last.open * multiplier, high: last.high * multiplier, low: last.low * multiplier };
+    const bar = bucketSeconds
+      ? nextLiveBar(scaledLast, price, bucketSeconds, Math.floor(Date.now() / 1000))
+      : { time: last.time, open: scaledLast.open, high: Math.max(scaledLast.high, price), low: Math.min(scaledLast.low, price), close: price };
+    if (mode === 'candle') (series as ISeriesApi<'Candlestick'>).update(bar as never);
+    else (series as ISeriesApi<'Area'>).update({ time: bar.time as never, value: bar.close });
+  }, [livePrice, candles, mode, multiplier, loading, bucketSeconds]);
 
   return <div className="relative h-[280px]">
     <div ref={container} data-detail-chart={context} className="h-full w-full touch-pan-x [&_a]:!hidden" />
