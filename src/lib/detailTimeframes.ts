@@ -34,6 +34,19 @@ export function cryptoSourceInterval(interval: string): string {
   return interval === '45m' ? '15m' : interval === '3h' ? '1h' : interval;
 }
 
+/**
+ * Merge a live tick into the last candle, rolling into a new bucket when the
+ * clock has moved past it. Returns the bar to pass to series.update().
+ */
+export function nextLiveBar<T extends OHLCVCandle>(last: T, price: number, bucketSeconds: number, nowSec: number): { time: number; open: number; high: number; low: number; close: number } {
+  const bucket = Math.floor(nowSec / bucketSeconds) * bucketSeconds;
+  if (bucket > last.time) return { time: bucket, open: price, high: price, low: price, close: price };
+  return {
+    time: last.time, open: last.open,
+    high: Math.max(last.high, price), low: Math.min(last.low, price), close: price,
+  };
+}
+
 /** Intraday labels describe candle duration: change is measured from that candle's open. */
 export function detailChangeReference(candles: OHLCVCandle[], timeframe: string, dailyClose?: number, crypto = false): number | null {
   if (!candles.length) return null;

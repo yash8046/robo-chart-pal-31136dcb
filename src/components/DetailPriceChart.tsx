@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { AreaSeries, CandlestickSeries, ColorType, HistogramSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { formatIstFull, formatIstTick } from '@/lib/chartTime';
-import type { OHLCVCandle } from '@/lib/detailTimeframes';
+import { nextLiveBar, type OHLCVCandle } from '@/lib/detailTimeframes';
 
 /** Keep the canvas mounted while history refreshes and live candles change. */
-export default function DetailPriceChart({ candles, context, mode, multiplier = 1, currencySymbol, intraday, loading, error, livePrice }: {
+export default function DetailPriceChart({ candles, context, mode, multiplier = 1, currencySymbol, intraday, loading, error, livePrice, sessionSeconds, bucketSeconds }: {
   candles: OHLCVCandle[]; context: string; mode: 'candle' | 'line'; multiplier?: number;
   currencySymbol: string; intraday: boolean; loading?: boolean; error?: string | null; livePrice?: number;
+  /** Zoom the initial view to the latest trading session (e.g. the 1D preset). */
+  sessionSeconds?: number;
+  /** Live-tick candle duration; lets a new bar start instead of overwriting the last one. */
+  bucketSeconds?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
