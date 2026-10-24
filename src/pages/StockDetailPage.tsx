@@ -256,7 +256,9 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       <DetailPriceChart candles={candles} context={`${yahooSymbol}:${timeframe}`} mode={chartMode}
         multiplier={activeCcy === 'USD' ? 1 / fxRate : 1} currencySymbol={priceSym}
         intraday={intradaySeconds(timeframe) !== null || timeframe === '1D'} loading={loading} error={error}
-        livePrice={timeframe === '1D' || intradaySeconds(timeframe) ? livePrice : undefined} />
+        livePrice={timeframe === '1D' || intradaySeconds(timeframe) ? livePrice : undefined}
+        sessionSeconds={timeframe === '1D' ? (marketRegion === 'IN' ? 22500 : 23400) : undefined}
+        bucketSeconds={timeframe === '1D' ? 300 : intradaySeconds(timeframe) ?? undefined} />
     </div>
   );
 }

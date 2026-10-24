@@ -81,9 +81,10 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     const price = livePrice * multiplier;
     // Roll into a new candle once the clock passes the last bar's bucket,
     // so a page left open during market hours keeps drawing fresh bars.
+    const scaledLast = { ...last, open: last.open * multiplier, high: last.high * multiplier, low: last.low * multiplier };
     const bar = bucketSeconds
-      ? nextLiveBar(last, price, bucketSeconds, Math.floor(Date.now() / 1000))
-      : { time: last.time, open: last.open * multiplier, high: Math.max(last.high * multiplier, price), low: Math.min(last.low * multiplier, price), close: price };
+      ? nextLiveBar(scaledLast, price, bucketSeconds, Math.floor(Date.now() / 1000))
+      : { time: last.time, open: scaledLast.open, high: Math.max(scaledLast.high, price), low: Math.min(scaledLast.low, price), close: price };
     if (mode === 'candle') (series as ISeriesApi<'Candlestick'>).update(bar as never);
     else (series as ISeriesApi<'Area'>).update({ time: bar.time as never, value: bar.close });
   }, [livePrice, candles, mode, multiplier, loading, bucketSeconds]);
