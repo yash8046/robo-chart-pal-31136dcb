@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateCandles, cryptoSourceInterval, detailChangeReference, intradaySeconds } from '@/lib/detailTimeframes';
+import { aggregateCandles, cryptoSourceInterval, detailChangeReference, intradaySeconds, nextLiveBar } from '@/lib/detailTimeframes';
 
 const candles = Array.from({ length: 12 }, (_, n) => ({ time: 180 + n * 60, open: 100 + n, high: 102 + n, low: 99 + n, close: 101 + n, volume: 10 }));
 
@@ -32,5 +32,17 @@ describe('selected-timeframe percentage baseline', () => {
     expect(detailChangeReference(candles, '1M')).toBe(100);
     expect(detailChangeReference(candles, '1M', undefined, true)).toBe(111);
     expect(detailChangeReference([], '1m')).toBeNull();
+  });
+});
+
+describe('live tick candle rolling', () => {
+  const last = { time: 1000, open: 50, high: 55, low: 48, close: 52, volume: 10 };
+  it('updates the current bucket while the clock is still inside it', () => {
+    expect(nextLiveBar(last, 60, 300, 1150)).toEqual({ time: 1000, open: 50, high: 60, low: 48, close: 60 });
+    expect(nextLiveBar(last, 45, 300, 1299)).toEqual({ time: 1000, open: 50, high: 55, low: 45, close: 45 });
+  });
+  it('starts a new candle once the clock enters the next bucket', () => {
+    expect(nextLiveBar(last, 60, 300, 1300)).toEqual({ time: 1200, open: 60, high: 60, low: 60, close: 60 });
+    expect(nextLiveBar(last, 60, 300, 1900)).toEqual({ time: 1800, open: 60, high: 60, low: 60, close: 60 });
   });
 });
