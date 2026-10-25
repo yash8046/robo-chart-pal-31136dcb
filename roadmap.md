@@ -1,5 +1,10 @@
 # Roadmap
 
+## Stock detail live candles (2026-10-25)
+- [x] Confirm and fix closed-session phantom bars, exchange-open alignment and accumulated OHLC; 33 targeted tests pass, preview build clean
+- [x] Browser: RELIANCE stock detail renders the last session on Sunday without a current-date bar or runtime errors
+- [ ] Real market-hours native rollover check — waits on updated installed app/device and live trading session
+
 ## Detail timeframes and Portfolio banner (2026-10-20)
 - [x] Diagnose substituted resolutions, per-tick crypto canvas recreation, stale response races and fixed daily percentage
 - [x] Implement real interval aggregation, selected-candle/period change, metadata reuse and Portfolio content gutters

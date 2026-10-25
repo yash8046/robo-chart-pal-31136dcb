@@ -258,7 +258,8 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
         intraday={intradaySeconds(timeframe) !== null || timeframe === '1D'} loading={loading} error={error}
         livePrice={timeframe === '1D' || intradaySeconds(timeframe) ? livePrice : undefined}
         sessionSeconds={timeframe === '1D' ? (marketRegion === 'IN' ? 22500 : 23400) : undefined}
-        bucketSeconds={timeframe === '1D' ? 300 : intradaySeconds(timeframe) ?? undefined} />
+        bucketSeconds={timeframe === '1D' ? 300 : intradaySeconds(timeframe) ?? undefined}
+        stockRegion={isIndianSymbol(yahooSymbol) ? 'IN' : 'US'} />
     </div>
   );
 }

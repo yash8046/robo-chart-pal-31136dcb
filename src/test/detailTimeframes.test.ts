@@ -46,3 +46,34 @@ describe('live tick candle rolling', () => {
     expect(nextLiveBar(last, 60, 300, 1900)).toEqual({ time: 1800, open: 60, high: 60, low: 60, close: 60 });
   });
 });
+
+describe('stock session live candles', () => {
+  const sec = (date: string) => Date.parse(date) / 1000;
+  const open = sec('2026-10-23T03:45:00Z');
+  const last = { time: open, open: 100, high: 104, low: 99, close: 102, volume: 10 };
+  it.each(['2026-10-23T03:44:59Z', '2026-10-23T10:00:00Z', '2026-10-23T12:00:00Z', '2026-10-25T04:00:00Z', '2026-10-20T04:00:00Z'])(
+    'does not add or mutate a stock bar outside a trading session: %s', date => {
+      expect(nextLiveBar(last, 120, 300, sec(date), 'IN')).toBeNull();
+    });
+  it('keeps the Indian hourly candle at 09:15 IST until 10:15 IST', () => {
+    expect(nextLiveBar(last, 105, 3600, sec('2026-10-23T04:00:00Z'), 'IN'))
+      .toEqual({ time: open, open: 100, high: 105, low: 99, close: 105 });
+    expect(nextLiveBar(last, 106, 3600, sec('2026-10-23T04:45:00Z'), 'IN')?.time).toBe(open + 3600);
+  });
+  it.each([['2026-10-23T13:30:00Z', '2026-10-23T14:00:00Z'], ['2026-11-02T14:30:00Z', '2026-11-02T15:00:00Z']])(
+    'aligns US hourly bars to its DST-aware open %s', (start, now) => {
+      expect(nextLiveBar({ ...last, time: sec(start) }, 105, 3600, sec(now), 'US')?.time).toBe(sec(start));
+    });
+  it('preserves new candle open and extrema across successive ticks', () => {
+    const first = nextLiveBar(last, 110, 300, open + 300, 'IN');
+    expect(first).toEqual({ time: open + 300, open: 110, high: 110, low: 110, close: 110 });
+    if (!first) throw new Error('Expected open-session candle');
+    const second = nextLiveBar({ ...first, volume: 0 }, 115, 300, open + 310, 'IN');
+    if (!second) throw new Error('Expected second tick');
+    expect(nextLiveBar({ ...second, volume: 0 }, 108, 300, open + 320, 'IN'))
+      .toEqual({ time: open + 300, open: 110, high: 115, low: 108, close: 108 });
+  });
+  it('does not apply a delayed tick to a future history bar', () => {
+    expect(nextLiveBar(last, 120, 300, open - 1)).toBeNull();
+  });
+});
