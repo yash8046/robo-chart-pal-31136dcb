@@ -1,5 +1,9 @@
 # Roadmap
 
+## Stock detail live candles (2026-10-25)
+- [ ] Confirm closed-session phantom bars, session alignment and accumulated OHLC; fix and run regressions
+- [ ] Verify stock detail in browser; real market-hours device checks require an updated app/device
+
 ## Detail timeframes and Portfolio banner (2026-10-20)
 - [x] Diagnose substituted resolutions, per-tick crypto canvas recreation, stale response races and fixed daily percentage
 - [x] Implement real interval aggregation, selected-candle/period change, metadata reuse and Portfolio content gutters
