@@ -1,9 +1,11 @@
 # Roadmap
 
 ## Ad requests and notification spacing (2026-10-27)
-- [ ] Remove unnecessary ad preloading while preserving banners, consent and opt-in rewarded access
-- [ ] Separate noon/evening notification jobs and set midday stock dispatch to 12:20 PM IST
-- [ ] Run targeted regression checks and verify live schedules; report native/device limits
+- [x] Remove boot/native-card and fullscreen refill preloads; deduplicate preparations; retain banner and opt-in reward rules
+- [x] Deploy 12:20 PM IST stock-midday rules; reschedule live stock digests to 12:35/21:35 and crypto movers to 08:40/12:40/16:40/20:40 without increasing cadence
+- [x] 18 targeted tests passed; live schedules read back; ordinary-user scheduled-function call denied as expected
+- [ ] Installed-app ad request/device validation — requires a rebuilt native release and device; native compilation tools unavailable here
+- [ ] Observe next real midday/evening deliveries — requires those future dispatch windows; exact device arrival cannot be guaranteed
 
 ## Comprehensive AdSense content audit (2026-10-27)
 - [x] Read-only source, database and deployed/rendered URL inventory; 20 URLs classified before page edits

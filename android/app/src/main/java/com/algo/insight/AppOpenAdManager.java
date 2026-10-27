@@ -496,7 +496,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
             boolean isColdStart = backgroundedAt == 0L;
             if (isColdStart) {
-                if (!startupAutoShowEnabled) { loadAdOnMain(); return; }
+                if (!startupAutoShowEnabled) return;
                 if (isAdAvailable()) {
                     coldStartHandled = true;
                     main.post(this::showAdIfAvailable);
@@ -507,10 +507,9 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
             }
 
             long away = System.currentTimeMillis() - backgroundedAt;
-            if (!resumeAutoShowEnabled) { loadAdOnMain(); return; }
+            if (!resumeAutoShowEnabled) return;
             if (away < MIN_BACKGROUND_MS) {
                 Log.d(TAG, "show skipped: quick switch (" + away + "ms)");
-                loadAdOnMain();
                 return;
             }
             if (isAdAvailable()) {

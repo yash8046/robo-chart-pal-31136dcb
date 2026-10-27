@@ -172,7 +172,7 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
             if autoShowStartup { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.showIfPossible() } }
             return
         }
-        guard autoShowResume else { loadAd(); return }
+        guard autoShowResume else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.showIfPossible() }
     }
 
