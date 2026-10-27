@@ -1,5 +1,10 @@
 # Roadmap
 
+## Public website refinement (2026-10-27)
+- [ ] Refine existing header, hero, buttons and previews with website-scoped theme tokens
+- [ ] Centralize verified store links and add accessible download actions
+- [ ] Verify six viewport widths, themes, navigation, no CTA glow and preserved SEO/app entry
+
 ## Writing quality (2026-10-27)
 - [x] Audit generation prompts, providers, live schema/settings, storage, rendering and citation/export paths
 - [x] Integrate shared evidence-first/editorial instructions in seven functions without model/request changes or extra routine calls; deploy functions
