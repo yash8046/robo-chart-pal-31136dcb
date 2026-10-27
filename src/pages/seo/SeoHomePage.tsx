@@ -24,12 +24,13 @@ import {
 } from "@/components/landing/ProductPreviews";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { StoreLinks } from "@/components/landing/StoreLinks";
+import { WEB_APP_URL } from "@/lib/storeLinks";
 
 interface HomeOpts {
   variant: "home" | "learn";
 }
-
-const PLAY_URL = "https://play.google.com/store/apps/details?id=com.algo.insight";
 
 const HOME_FAQS = [
   {
@@ -42,7 +43,7 @@ const HOME_FAQS = [
   },
   {
     q: "Is real money involved anywhere?",
-    a: "No. Every trade on AlgoInsight is simulated with virtual capital. We never connect to a broker, never place a real order, and never ask for brokerage credentials or bank details.",
+    a: "No. Every trade on AlgoInsight is virtual with virtual capital. We never connect to a broker, never place a real order, and never ask for brokerage credentials or bank details.",
   },
   {
     q: "Where do the prices come from?",
@@ -74,7 +75,7 @@ const PILLARS = [
     eyebrow: "Paper trading",
     title: "Practise with virtual capital, not yours",
     body:
-      "Every account starts with simulated funds. Positions mark against live market prices, so running profit and loss behaves like the real thing — without a brokerage account, without a real order and without money at risk. No broker credentials are ever requested.",
+      "Every account starts with virtual funds. Positions mark against live market prices, so running profit and loss behaves like the real thing — without a brokerage account, without a real order and without money at risk. No broker credentials are ever requested.",
     href: "/?app=1#/",
     linkLabel: "Open the paper-trading app",
     Preview: PortfolioPreview,
@@ -105,7 +106,7 @@ const PILLARS = [
 const STEPS = [
   { n: "01", t: "Read a page", d: "Open any asset and read the live quote, ranges, statistics and what moves it. No account needed." },
   { n: "02", t: "Study the chart", d: "Mark levels, add indicators on their own scale, and switch timeframes to see whether a pattern holds up." },
-  { n: "03", t: "Simulate, then review", d: "Place a simulated position or backtest a rule, then read what actually happened before real money is ever involved." },
+  { n: "03", t: "Practise, then review", d: "Place a virtual position or backtest a rule, then read what actually happened before real money is ever involved." },
 ];
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
@@ -144,84 +145,27 @@ export default function SeoHomePage({ variant }: HomeOpts) {
       ) : (
         <>
           {/* ---------------- Hero ---------------- */}
-          <section className="relative pt-6 sm:pt-12">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[380px] w-[min(900px,100%)] -translate-x-1/2 rounded-[50%] opacity-60"
-              style={{ background: "radial-gradient(50% 50% at 50% 0%, hsl(var(--primary) / 0.14), transparent 70%)" }}
-            />
+          <section className="website-hero">
             <div className="max-w-3xl">
-              <div
-                className="lp-hero-line inline-flex items-center gap-2 rounded-full border border-border/70 px-3 py-1 text-[11px] font-medium text-muted-foreground"
-                style={{ ["--lp-delay" as string]: "0ms" }}
-              >
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                Market research · Paper trading · Non-advisory
+                AlgoInsight · Market research & virtual trading
               </div>
-
-              <h1
-                className="mt-6 font-semibold tracking-[-0.03em]"
-                style={{ fontSize: "clamp(2.2rem, 1.4rem + 3.8vw, 4rem)", lineHeight: 1.04 }}
-              >
-                <span className="lp-hero-line" style={{ ["--lp-delay" as string]: "80ms" }}>
-                  Learn the market
-                </span>
-                <br />
-                <span className="lp-hero-line" style={{ ["--lp-delay" as string]: "200ms" }}>
-                  <span className="lp-underline text-primary" style={{ ["--lp-delay" as string]: "700ms" }}>
-                    without the risk
-                  </span>
-                </span>
-              </h1>
-
-              <p
-                className="lp-hero-line mt-6 max-w-2xl text-[15px] leading-relaxed text-muted-foreground sm:text-lg"
-                style={{ ["--lp-delay" as string]: "320ms" }}
-              >
-                <BrandWordmark /> publishes a research page for every stock, cryptocurrency, ETF and index it covers —
-                live pricing, ranges and statistics, where and when the asset trades, what has historically moved it, and
-                an observational AI Insight. Practise on any of them with virtual capital instead of yours.
+              <h1 className="mt-5">Learn the market<br /><span className="text-primary">without the risk</span></h1>
+              <p className="mt-5 max-w-[640px] text-base leading-7 text-muted-foreground sm:text-lg">
+                Explore stocks, ETFs, indices, and cryptocurrencies through detailed market data, historical statistics, and research tools. Test your ideas with virtual capital before putting real money at risk.
               </p>
-
-              <div
-                className="lp-hero-line mt-8 grid w-full max-w-xl grid-cols-1 gap-2.5 sm:flex sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-3"
-                style={{ ["--lp-delay" as string]: "400ms" }}
-              >
-                <Link
-                  to="/learn"
-                  className="glass-cta group inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-center text-[14.5px] font-semibold text-primary-foreground sm:w-auto"
-                >
-                  Start with the basics
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Link>
-                <div className="grid w-full grid-cols-1 gap-2.5 sm:flex sm:w-auto sm:gap-3">
-                  <a
-                    href="/?app=1#/"
-                    className="glass-pill inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-center text-[14px] font-medium text-foreground sm:w-auto"
-                  >
-                    Open the app
-                  </a>
-                </div>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button asChild className="website-button h-12 px-6 font-semibold"><Link to="/learn">Explore market basics <ArrowRight /></Link></Button>
+                <Button asChild variant="outline" className="website-button website-secondary h-12 px-6"><a href={WEB_APP_URL}>Open the app <ArrowRight /></a></Button>
               </div>
-
-              <p
-                className="lp-hero-line mt-5 text-[11px] leading-relaxed text-muted-foreground/70"
-                style={{ ["--lp-delay" as string]: "480ms" }}
-              >
-                Simulated trading only · Not investment advice · No brokerage account or card required
-              </p>
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">Virtual-money trading only · Not investment advice</p>
+              <div className="mt-5"><StoreLinks /></div>
             </div>
-
-            {/* Product showcase */}
-            <Reveal delay={120} className="mt-12 sm:mt-16">
-              <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr] lg:items-start">
-                <ChartPreview />
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-                  <PortfolioPreview />
-                  <InsightPreview className="hidden sm:block" />
-                </div>
-              </div>
-            </Reveal>
+            <div className="website-preview grid gap-4 lg:grid-cols-[1.55fr_1fr] lg:items-start">
+              <ChartPreview />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1"><PortfolioPreview /><InsightPreview /></div>
+            </div>
           </section>
 
           {/* ---------------- What you can do ---------------- */}
@@ -230,7 +174,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
               <Eyebrow>What this is</Eyebrow>
               <h2
                 className="mt-2 font-semibold tracking-tight"
-                style={{ fontSize: "clamp(1.6rem, 1.1rem + 2vw, 2.4rem)", lineHeight: 1.14 }}
+                style={{ fontSize: "32px", lineHeight: 1.14 }}
               >
                 A research surface first, a practice ground second
               </h2>
@@ -268,7 +212,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
               <Eyebrow>Getting started</Eyebrow>
               <h2
                 className="mt-2 font-semibold tracking-tight"
-                style={{ fontSize: "clamp(1.6rem, 1.1rem + 2vw, 2.4rem)", lineHeight: 1.14 }}
+                style={{ fontSize: "32px", lineHeight: 1.14 }}
               >
                 How to use this site
               </h2>
@@ -362,42 +306,15 @@ export default function SeoHomePage({ variant }: HomeOpts) {
           <FaqBlock items={HOME_FAQS} id="faq" />
 
           {/* ---------------- Closing CTA ---------------- */}
-          <Reveal className="relative my-16 overflow-hidden rounded-3xl border border-border/60 px-6 py-14 text-center sm:px-12 sm:py-20">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-40"
-              style={{ background: "radial-gradient(60% 100% at 50% 100%, hsl(var(--primary) / 0.12), transparent 70%)" }}
-            />
-            <h2
-              className="mx-auto max-w-2xl font-semibold tracking-[-0.02em]"
-              style={{ fontSize: "clamp(1.6rem, 1.1rem + 2.4vw, 2.8rem)", lineHeight: 1.12 }}
-            >
-              Read first. <span className="text-primary">Practise second.</span>
-            </h2>
-            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-              Every research page is free to read without an account. The simulator adds virtual capital so an idea can
-              be tested before it ever costs anything.
-            </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <a
-                href="/?app=1#/"
-                className="inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-transform duration-200 hover:opacity-90 active:scale-[0.98] sm:w-auto"
-              >
-                Open the app <ArrowRight className="h-4 w-4" />
-              </a>
-              <a
-                href={PLAY_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-full border border-border px-6 text-sm font-medium transition-colors hover:bg-muted/60 sm:w-auto"
-              >
-                Android app on Google Play
-              </a>
+          <section className="my-16 border-y border-border py-12">
+            <div className="flex flex-wrap items-center justify-between gap-8">
+              <div><h2 className="text-3xl font-semibold">Read first. <span className="text-primary">Practise second.</span></h2>
+                <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">Study the market, test an idea with virtual capital, and review what happened.</p>
+              </div>
+              <Button asChild className="website-button h-12 px-6"><a href={WEB_APP_URL}>Open the app <ArrowRight /></a></Button>
             </div>
-            <p className="mt-4 text-[11px] text-muted-foreground/70">
-              Simulated trading only. Nothing on this page is investment advice.
-            </p>
-          </Reveal>
+            <p className="mt-5 text-xs text-muted-foreground">Virtual-money trading only. Nothing on this page is investment advice.</p>
+          </section>
         </>
       )}
     </SeoLayout>
