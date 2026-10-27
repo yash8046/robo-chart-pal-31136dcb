@@ -17,19 +17,13 @@ function Frame({
   return (
     <div
       className={cn(
-        'group/frame relative overflow-hidden rounded-2xl border border-border/70 bg-card/80',
-        'shadow-[0_24px_60px_-32px_hsl(var(--foreground)/0.35)] transition-transform duration-500',
-        'motion-safe:hover:-translate-y-1',
+        'group/frame relative overflow-hidden rounded-lg border border-border bg-card',
         className,
       )}
     >
-      <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
-        <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-        <span className="h-2 w-2 rounded-full bg-muted-foreground/20" />
-        <span className="h-2 w-2 rounded-full bg-muted-foreground/10" />
-        <span className="ml-1 truncate text-[10px] font-medium tracking-wide text-muted-foreground">
-          {label}
-        </span>
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-secondary px-4 py-3">
+        <span className="truncate text-xs font-medium text-foreground">{label}</span>
+        <span className="shrink-0 text-[10px] text-muted-foreground">Illustrative</span>
       </div>
       <div className="p-3 sm:p-4">{children}</div>
     </div>
@@ -46,7 +40,7 @@ const CANDLES: Array<[number, number, number, number]> = [
 
 export function ChartPreview({ className }: { className?: string }) {
   return (
-    <Frame label="Charts · NIFTY 50 · 15m" className={className}>
+    <Frame label="Charts · NIFTY 50" className={className}>
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         {['1D', '1W', '1M', '1Y'].map((t, i) => (
           <span
@@ -63,7 +57,7 @@ export function ChartPreview({ className }: { className?: string }) {
           EMA · RSI · VWAP
         </span>
       </div>
-      <svg viewBox="0 0 160 90" preserveAspectRatio="none" className="h-40 w-full sm:h-52 lg:h-[23.5rem]" role="img" aria-label="Candlestick chart preview">
+      <svg viewBox="0 0 160 90" preserveAspectRatio="none" className="h-40 w-full sm:h-52 lg:h-[21rem]" role="img" aria-label="Candlestick chart preview">
         {[18, 36, 54, 72].map((y) => (
           <line key={y} x1="0" y1={y} x2="160" y2={y} stroke="hsl(var(--border))" strokeWidth="0.4" />
         ))}
@@ -105,11 +99,11 @@ export function PortfolioPreview({ className }: { className?: string }) {
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Virtual balance</div>
           <div className="text-xl font-semibold tracking-tight sm:text-2xl">₹1,00,00,000</div>
         </div>
-        <span className="rounded-md bg-gain/10 px-2 py-1 text-[10px] font-semibold text-gain">Simulated</span>
+        <span className="rounded-md bg-gain/10 px-2 py-1 text-[10px] font-semibold text-gain">Virtual money</span>
       </div>
       <div className="mt-3 space-y-1.5">
         {rows.map((r) => (
-          <div key={r.s} className="flex items-center justify-between rounded-lg bg-muted/40 px-2.5 py-2">
+          <div key={r.s} className="flex items-center justify-between border-b border-border px-1 py-2.5">
             <div className="min-w-0">
               <div className="truncate text-xs font-medium">{r.s}</div>
               <div className="text-[10px] text-muted-foreground">{r.q}</div>
@@ -141,7 +135,7 @@ export function InsightPreview({ className }: { className?: string }) {
         <span className="rounded-md bg-primary/12 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
           Neutral bias
         </span>
-        <span className="text-[10px] text-muted-foreground">Updated just now</span>
+        <span className="text-[10px] text-muted-foreground">Illustrative example</span>
       </div>
       <div className="mt-3 space-y-1.5">
         {['w-full', 'w-11/12', 'w-10/12', 'w-8/12'].map((w, i) => (
