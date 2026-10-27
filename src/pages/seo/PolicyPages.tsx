@@ -1,8 +1,4 @@
-// Public trust pages for the crawlable web surface: About, Contact,
-// Editorial & AI policy, Privacy, Terms, Disclaimer. These live on the SEO
-// shell (BrowserRouter, no auth, no Capacitor code) so both visitors and
-// reviewers can read them without JavaScript-only navigation. The in-app
-// HashRouter versions remain untouched for the mobile apps.
+// Public client-rendered trust pages. Native and in-app policy routes remain untouched.
 
 import { SeoLayout } from "./SeoLayout";
 import { SeoHead } from "./SeoHead";
@@ -11,6 +7,7 @@ import { organizationSchema, breadcrumbSchema, articleSchema } from "@/lib/seo/s
 
 const SUPPORT_EMAIL = "hello@algoinsight.in";
 const LAST_UPDATED = "September 16, 2026";
+const CONTENT_UPDATED = "October 27, 2026";
 
 function Policy({
   title,
@@ -62,15 +59,15 @@ export function AboutPage() {
     >
       <p>
         AlgoInsight is an independent market-research and paper-trading product covering Indian (NSE) equities,
-        US equities, ETFs, major indices and more than a hundred cryptocurrency pairs. It exists for one narrow
+        US equities, ETFs, major indices and cryptocurrency pairs in its app. It exists for one narrow
         purpose: to let people study markets and practise trading decisions without putting real money at risk.
       </p>
 
       <h2>What AlgoInsight does</h2>
       <ul>
-        <li><strong>Research pages</strong> — a page per asset with live pricing, statistics, trading mechanics, sector context and an observational AI Insight.</li>
+        <li><strong>App research tools</strong> — asset details, available market data, charts and observational AI Insights. This public website provides product information and education; it does not host a catalogue of individual asset articles.</li>
         <li><strong>Charts</strong> — candlestick, line, area and Heikin-Ashi charts from 1-minute to monthly, 60+ drawing tools, indicator overlays on separate scales.</li>
-        <li><strong>Paper trading</strong> — a simulator funded with virtual capital, tracking profit and loss against live market prices. No brokerage account, no real orders.</li>
+        <li><strong>Paper trading</strong> — a practice portfolio funded with virtual capital, tracking profit and loss against live market prices. No brokerage account, no real orders.</li>
         <li><strong>Backtesting</strong> — replay of rule-based setups over historical data, so an idea can be examined instead of assumed.</li>
         <li><strong>Learning material</strong> — plain-language explanations of indicators and strategies, written for people who have never read a chart before.</li>
       </ul>
@@ -86,31 +83,24 @@ export function AboutPage() {
 
       <h2>Where the data comes from</h2>
       <ul>
-        <li>Equity, ETF and index prices and fundamentals: public market-data feeds.</li>
-        <li>Cryptocurrency prices and order-book depth: public crypto spot-market feeds.</li>
-        <li>Currency conversion: live mid-market exchange rates, refreshed continuously, so foreign assets can be displayed in Indian rupees.</li>
+        <li>Equity, ETF and index quotes and history: Yahoo Finance through the app’s market-data service.</li>
+        <li>Cryptocurrency quotes, history and order-book data: Binance spot-market services.</li>
+        <li>Currency conversion: separate exchange-rate feeds and cached rates. Account-region preferences determine the app’s display currency; conversion is not a broker’s executable rate.</li>
         <li>AI Insights: large language models applied to the market data above, constrained to observational language only.</li>
       </ul>
       <p>
-        Market data can be delayed or incomplete, and vendors occasionally publish bad values. We show a dash
-        rather than a fabricated number when a value is missing. Always confirm a price with your own broker before
-        acting on it.
+        Market data can be delayed or incomplete, and vendors occasionally publish bad values. Unavailable values should not be interpreted as zero. Check the source time and timeframe, and confirm any price independently before using it outside this educational product.
       </p>
 
-      <h2>Who builds it</h2>
+      <h2>Product enquiries</h2>
       <p>
-        AlgoInsight is built and operated by a small independent team based in India. The product is available as a
-        website and as a native Android and iOS application. Editorial and product questions, corrections and
-        press enquiries all go to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, and we reply within one
-        to two business days.
+        For product questions, corrections and press enquiries, use <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. This page does not claim professional financial credentials or regulatory authorisation for AlgoInsight.
       </p>
 
-      <h2>How the research pages are written</h2>
+      <h2>Website education and app AI Insights</h2>
       <p>
-        Our per-asset pages combine live market data with written analysis assembled by our own system, then
-        reviewed against a fixed compliance rulebook. We describe how this works openly on the{" "}
-        <a href="/editorial-policy">editorial and AI content policy</a> page, including what is machine-assembled,
-        what humans review, and how to report an error.
+        The website’s Learn lessons use explicit hypothetical examples and linked sources. App AI Insights are generated outputs, not individually reviewed research reports. Read the{" "}
+        <a href="/editorial-policy">editorial and AI content policy</a> page, for data limitations, calculation conventions and how to report an error.
       </p>
     </Policy>
   );
@@ -120,14 +110,12 @@ export function ContactPage() {
   return (
     <Policy
       title="Contact AlgoInsight — Support, Corrections and Press"
-      description="Reach the AlgoInsight team: support questions, data corrections, billing and subscription help, privacy requests and press enquiries. We reply within one to two business days."
+      description="Contact AlgoInsight for support, data corrections, billing questions and privacy requests. Include the affected page or asset and avoid sending payment secrets."
       pathname="/contact"
       heading="Contact us"
     >
       <p>
-        Every message reaches the same small team that builds AlgoInsight. Write to{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> and you will normally hear back within one to two
-        business days (Monday to Friday, Indian Standard Time).
+        Write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for support or corrections. Include the relevant page address, asset, timeframe and time of the problem. Do not send passwords, full card numbers or sign-in codes.
       </p>
 
       <h2>What to write about</h2>
@@ -151,10 +139,7 @@ export function ContactPage() {
 
       <h2>Before you write about a price</h2>
       <p>
-        Prices on this site come from third-party market-data providers and can lag the exchange, especially outside
-        regular trading hours. If a quote looks stale, reload the page first: we show the last known value with a
-        timestamp rather than a zero. If it is still wrong, tell us the asset and the time and we will check the
-        feed.
+        Prices in the app come from third-party providers and may lag the exchange. Include the symbol, market, selected timeframe and any displayed data timestamp when reporting a quote. A screenshot can help, but remove private account and payment information first.
       </p>
 
       <h2>What we cannot help with</h2>
@@ -171,74 +156,38 @@ export function EditorialPolicyPage() {
   return (
     <Policy
       title="Editorial & AI Content Policy — AlgoInsight"
-      description="How AlgoInsight produces its market research pages: data sources, what is machine-assembled, human review, compliance rules that forbid advice, correction handling and advertising separation."
+      description="AlgoInsight methodology: data sources, caching, chart changes, practice costs, backtest assumptions, AI review limitations and correction reporting."
       pathname="/editorial-policy"
       heading="Editorial & AI content policy"
-      updated={LAST_UPDATED}
+      updated={CONTENT_UPDATED}
     >
       <p>
         This page explains exactly how the content on AlgoInsight is produced, because readers deserve to know what
         they are reading and where the numbers come from.
       </p>
 
-      <h2>1. Data first, words second</h2>
-      <p>
-        Every asset page begins with market data: last price, day range, 52-week range, volume, market
-        capitalisation and, where published, valuation ratios and dividend yield. Equity, ETF and index data comes
-        from public market-data feeds; cryptocurrency data comes from public crypto spot-market
-        feeds. Missing values are shown as a dash — we never substitute an estimate for a number the provider
-        did not publish.
-      </p>
+      <h2>1. What is published here</h2>
+      <p>This website contains product information, public policies and educational lessons. Historical bulk-generated asset, indicator and strategy articles have been retired; they are not current research reports. Worked examples on Learn are hypothetical and are labelled separately from observed market data. They are not results from customer accounts.</p>
 
-      <h2>2. What is machine-assembled</h2>
-      <p>
-        The written sections on asset pages are assembled by our own software from that live data, combined with
-        reference material our team wrote and maintains: exchange trading hours and settlement cycles, holiday
-        calendars, sector-level drivers, liquidity characteristics by market-capitalisation tier, and chart-reading
-        guidance. The result is generated per asset, so the wording follows the asset's actual size, sector,
-        exchange and current price position rather than a single fixed template.
-      </p>
-      <p>
-        AI Insights — clearly labelled as such wherever they appear — are produced by large language models reading
-        the same market data. They are always framed as observations of directional pressure (BULLISH, BEARISH or
-        NEUTRAL BIAS) and never as instructions.
-      </p>
+      <h2>2. Market data and freshness</h2>
+      <p>The app obtains stock, ETF and index data through Yahoo Finance and crypto quotes and history through Binance spot-market services. Independent requests may use cached responses. A recently opened screen can therefore contain an older quote or completed historical bar. Provider timestamps, when available, describe the observation rather than guaranteeing a live executable price. Data may be delayed, missing, corrected or temporarily unavailable.</p>
+      <p>Currency conversion uses exchange-rate feeds and cached rates. Account-region preferences determine display currency. A converted price is a presentation value, not a quoted brokerage exchange rate. Historical price series can differ in corporate-action adjustment, session coverage and available depth; compare like-for-like dates, intervals and units.</p>
 
-      <h2>3. Human review and the compliance rulebook</h2>
-      <p>
-        Our team writes and reviews the reference material, the page structures and the compliance rules, and audits
-        published output on a rolling basis. Those rules are absolute and machine-enforced:
-      </p>
-      <ul>
-        <li>No recommendations. The words buy, sell, long, short, enter and exit are never used as instructions.</li>
-        <li>No price targets, no stop-loss levels, no profit projections, no guarantees, no claims about returns.</li>
-        <li>No personalised advice of any kind. We do not know your circumstances and never pretend to.</li>
-        <li>Every page carries a risk disclosure and states that AlgoInsight is not a SEBI-registered adviser or SEC-registered broker-dealer.</li>
-      </ul>
+      <h2>3. Chart and performance calculations</h2>
+      <p>A candle records open, high, low and close for its interval. Unsupported display intervals may aggregate finer provider bars: first open, maximum high, minimum low, last close and summed available volume. Indian and US stock intraday bars align to the relevant trading session; cryptocurrency trades continuously. Missing observations are not evidence of an unchanged price.</p>
+      <p>Percentage change is (latest value − reference value) / reference value × 100 for a positive reference. Stock daily change uses the previous close; other selected periods use the period-start open, and intraday change uses the selected candle’s open. Those measures are not the same as an account’s return, which also depends on position size, cash and charges.</p>
 
-      <h2>4. Corrections</h2>
-      <p>
-        If a page contains an error — a wrong price, a mislabelled exchange, an out-of-date statistic, a factual
-        mistake in the written text — email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with the page
-        address. We investigate data-quality reports first, fix the underlying source or logic rather than the
-        single page, and reply to tell you what changed.
-      </p>
+      <h2>4. Practice transactions and backtests</h2>
+      <p>Practice transactions use server-obtained prices and market-specific practice fees, not real exchange orders. Net realised P&amp;L for an owned position subtracts allocated opening charges and closing charges from quantity times the difference between closing price and average cost. Cost assumptions are simplified; they do not reproduce every broker fee, tax, partial fill or execution delay.</p>
+      <p>Backtests apply rules to historical bars with selected commission and slippage assumptions. Review the dates, interval, settings, trade log and drawdown together. Changing the dataset, timing or costs can change the result. Historical tests do not establish future performance. The <a href="/learn#backtests">Learn examples</a> explain the denominators without claiming a market experiment.</p>
 
-      <h2>5. Advertising and independence</h2>
-      <p>
-        AlgoInsight is funded by subscriptions and by advertising. Advertisements are supplied by third-party
-        networks and are labelled as advertising where they appear. Advertisers have no influence over which assets
-        we cover, what our analysis says, or how data is presented, and no advertiser sees content before
-        publication. We do not publish sponsored analysis, paid ratings, or affiliate-driven recommendations. We
-        never place advertising inside the written analysis in a way designed to be mistaken for it.
-      </p>
+      <h2>5. AI output and review limits</h2>
+      <p>App AI Insights are model-generated observations based on supplied market context and prompts. Prompt rules require non-advisory BULLISH, BEARISH or NEUTRAL BIAS descriptions, without recommended transactions, targets, stop levels or guaranteed returns. Rules do not make a model infallible or prove that every output complies. Do not assume that an individual AI response has received human review or independently verified every fact.</p>
+      <p>Educational content should distinguish sources, assumptions and arithmetic examples, preserve uncertainty and avoid generic asset-specific claims without supporting data. Automated duplicate-text checks can flag material for review; they cannot prove originality, plagiarism, AI authorship or factual accuracy. Public research results require a documented dataset, reproducible method and limitations before publication.</p>
 
-      <h2>6. Coverage decisions</h2>
-      <p>
-        We cover assets our users track: NIFTY and SENSEX constituents, the large and mid-cap US universe, major
-        indices, widely held ETFs and the most liquid cryptocurrencies. An asset for which our providers publish no
-        usable data is excluded from the site and from our sitemap rather than published as an empty page.
-      </p>
+      <h2>6. Corrections and advertising</h2>
+      <p>Report errors to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with the page address, relevant passage or symbol and time. Corrections should preserve evidence and clarify the affected calculation or claim. No response-time guarantee or completed individual editorial review is implied.</p>
+      <p>AlgoInsight offers paid plans and AI credit packs and uses third-party advertising. Advertising is distinct from educational explanations and does not constitute a market-data source, a recommendation or verification of an AI output. Read the <a href="/privacy">privacy policy</a> for advertising and storage disclosures.</p>
 
       <h2>7. Nothing here is advice</h2>
       <p>
@@ -257,12 +206,12 @@ export function PublicDisclaimerPage() {
       description="AlgoInsight provides educational market research and paper trading only. Not investment advice, no SEBI or SEC registration, no guaranteed results. Read the full risk disclosure."
       pathname="/disclaimer"
       heading="Disclaimer"
-      updated={LAST_UPDATED}
+      updated={CONTENT_UPDATED}
     >
       <h2>1. Educational purpose only</h2>
       <p>
         All content on AlgoInsight — prices, charts, statistics, written analysis, AI Insights, backtests and
-        simulated trades — is published for education and research. It is general information, not advice, and it
+        practice trades — is published for education and research. It is general information, not advice, and it
         takes no account of your objectives, financial situation or needs.
       </p>
 
@@ -280,11 +229,9 @@ export function PublicDisclaimerPage() {
         be wrong.
       </p>
 
-      <h2>4. Paper trading is a simulation</h2>
+      <h2>4. Paper trading uses virtual money</h2>
       <p>
-        Every position in AlgoInsight is virtual. No real orders are placed, no real money moves, and no brokerage
-        account is connected. Simulated results exclude slippage, partial fills, brokerage, exchange charges, taxes
-        and the psychological pressure of real capital, and are therefore not indicative of real trading outcomes.
+        Every position in AlgoInsight is virtual. No real exchange orders are placed and no brokerage account is connected. Practice trading includes simplified market-specific charges; backtests use configurable cost assumptions. Neither reproduces all fees, taxes, partial fills, execution delays or the psychological pressure of real capital. Practice results do not establish real trading outcomes. Optional plans and AI credit packs are real purchases, not redeemable trading capital.
       </p>
 
       <h2>5. Market data may be delayed or wrong</h2>
@@ -328,7 +275,7 @@ export function PublicPrivacyPage() {
       <h2>1. What we collect</h2>
       <ul>
         <li><strong>Account data</strong> — email address and display name, taken from the sign-in method you choose (email, Google or Apple). If you use Apple Private Relay we only ever see the relay address.</li>
-        <li><strong>Product data</strong> — your watchlists, simulated positions, saved chart drawings, alerts, preferences (theme, region, currency), credits and subscription status.</li>
+        <li><strong>Product data</strong> — your watchlists, practice positions, saved chart drawings, alerts, preferences (theme, region, currency), credits and subscription status.</li>
         <li><strong>Technical data</strong> — device type, operating system, app version, language, approximate region derived from your IP address, and crash and performance diagnostics.</li>
         <li><strong>Usage data</strong> — which screens and features are used, so we can tell what to improve.</li>
       </ul>
@@ -423,13 +370,13 @@ export function PublicTermsPage() {
       <h2>3. What the service is</h2>
       <p>
         AlgoInsight provides market data, charts, educational material, observational AI commentary, backtesting and
-        a paper-trading simulator using virtual capital. It is not a broker, exchange, adviser or portfolio manager.
+        paper trading using virtual capital. It is not a broker, exchange, adviser or portfolio manager.
         No real order is ever placed and no real money is ever held.
       </p>
 
       <h2>4. Virtual capital and credits</h2>
       <p>
-        Simulated balances, positions, profit and loss, experience points, achievements and feature credits have no
+        Virtual balances, positions, profit and loss, experience points, achievements and feature credits have no
         monetary value, cannot be exchanged for money, and may be reset or adjusted where we detect a defect or
         abuse. Feature credits refresh according to the plan in force at the time.
       </p>
