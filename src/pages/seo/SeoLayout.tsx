@@ -4,7 +4,13 @@
 // on the HashRouter surface at "/#/…").
 
 import { Link } from "react-router-dom";
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
+import { Menu, X, Sun, Moon } from "lucide-react";
+import { useTheme } from "next-themes";
+import { Button } from "@/components/ui/button";
+import { StoreLinks } from "@/components/landing/StoreLinks";
+import { WEB_APP_URL } from "@/lib/storeLinks";
+import "@/styles/website.css";
 import type { BreadcrumbCrumb } from "@/lib/seo/schema";
 import BrandLogo from "@/components/BrandLogo";
 import BrandWordmark from "@/components/BrandWordmark";
@@ -19,58 +25,51 @@ interface SeoLayoutProps {
 export function SeoLayout({
   children,
   breadcrumbs = [],
-  ctaHref = "/?app=1#/",
-  ctaLabel = "Open AlgoInsight app",
+  ctaHref = WEB_APP_URL,
+  ctaLabel = "Open AlgoInsight",
 }: SeoLayoutProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
+  const navigation = [
+    { to: '/market/india', label: 'India' }, { to: '/market/us', label: 'US Market' },
+    { to: '/market/crypto', label: 'Crypto' }, { to: '/learn', label: 'Learn' },
+    { to: '/directory', label: 'Directory' }, { to: '/about', label: 'About' },
+  ];
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="website min-h-screen bg-background text-foreground">
       {/* Liquid-glass floating header: a translucent, blurred capsule that sits
           above the content instead of a flat bordered bar. On mobile the nav
           collapses into a horizontally scrollable pill row. */}
-      <header className="sticky top-0 z-40 px-2 pt-2 sm:px-4 sm:pt-3">
-        <div className="mx-auto max-w-6xl">
-          <div className="glass-nav grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2 rounded-[18px] px-2.5 py-2 sm:flex sm:gap-4 sm:rounded-full sm:px-4 sm:py-2.5">
+      <header className="website-header sticky top-0 z-40">
+        <div className="website-container">
+          <div className="flex h-[76px] items-center gap-3 lg:gap-6">
             <Link to="/" className="flex min-w-0 items-center gap-2">
-              <BrandLogo className="h-8 w-8 shrink-0 rounded-[9px]" priority />
-              <BrandWordmark className="truncate text-[15px] sm:text-base" />
+              <BrandLogo className="h-9 w-9 shrink-0 rounded-lg" priority />
+              <BrandWordmark className="truncate text-lg" />
             </Link>
 
             <nav
               aria-label="Primary"
-              className="glass-scroll order-3 col-span-2 -mx-0.5 grid min-w-0 grid-cols-4 items-center gap-1 border-t border-border/50 px-0.5 pt-2 text-[11.5px] sm:order-none sm:col-auto sm:mx-0 sm:flex sm:flex-1 sm:justify-center sm:border-0 sm:px-0 sm:pt-0 sm:text-[13px]"
+              className="hidden lg:flex flex-1 justify-center gap-5 text-[13px]"
             >
-              {[
-                { to: "/market/india", label: "India" },
-                { to: "/market/us", label: "US market" },
-                { to: "/market/crypto", label: "Crypto" },
-                { to: "/learn", label: "Learn" },
-                { to: "/directory", label: "Directory", desktopOnly: true },
-                { to: "/about", label: "About", desktopOnly: true },
-              ].map((l) => (
+              {navigation.map((l) => (
                 <Link
                   key={l.to}
                   to={l.to}
-                  className={`${l.desktopOnly ? "hidden sm:block" : "block"} min-w-0 whitespace-nowrap rounded-full px-1.5 py-2 text-center font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground sm:shrink-0 sm:px-2.5 sm:py-1.5`}
+                  className="py-3 font-medium text-muted-foreground hover:text-foreground"
                 >
                   {l.label}
                 </Link>
               ))}
             </nav>
 
-            <a
-              href={ctaHref}
-              className="glass-cta hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-primary-foreground sm:order-none sm:inline-flex"
-            >
-              {ctaLabel}
-            </a>
-            <a
-              href={ctaHref}
-              aria-label={ctaLabel}
-              className="glass-cta order-2 inline-flex min-h-10 shrink-0 items-center rounded-full px-4 py-2 text-[12.5px] font-semibold text-primary-foreground sm:hidden"
-            >
-              Open app
-            </a>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <Button variant="ghost" size="icon" className="h-11 w-11 hidden sm:inline-flex" aria-label={resolvedTheme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}><Sun className="hidden dark:block" /><Moon className="dark:hidden" /></Button>
+              <Button asChild className="website-button h-11 px-4 text-xs sm:text-sm"><a href={ctaHref}><span className="hidden sm:inline">{ctaLabel}</span><span className="sm:hidden">Open app</span></a></Button>
+              <Button variant="ghost" size="icon" className="h-11 w-11 lg:hidden" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="website-menu" onClick={() => setMenuOpen(!menuOpen)} onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false); }}>{menuOpen ? <X /> : <Menu />}</Button>
+            </div>
           </div>
+          {menuOpen && <nav id="website-menu" aria-label="Mobile navigation" className="grid grid-cols-2 border-t border-border py-3 lg:hidden">{navigation.map(item => <Link key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className="py-3 text-sm text-muted-foreground hover:text-foreground">{item.label}</Link>)}<Button variant="ghost" className="justify-start px-0 h-11" onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>{resolvedTheme === 'dark' ? <Sun /> : <Moon />} {resolvedTheme === 'dark' ? 'Light theme' : 'Dark theme'}</Button></nav>}
         </div>
       </header>
 
@@ -97,20 +96,20 @@ export function SeoLayout({
         </nav>
       )}
 
-      <main className="max-w-6xl mx-auto px-4 py-6">{children}</main>
+      <main className="website-container py-6">{children}</main>
 
       <footer className="mt-12 border-t border-border/60 py-8 text-sm text-muted-foreground">
-        <div className="max-w-6xl mx-auto px-4 grid gap-6 md:grid-cols-4">
+        <div className="website-container grid gap-8 md:grid-cols-[1.3fr_1fr_1fr]">
           <div>
             <BrandWordmark className="mb-2" />
             <p className="max-w-xs text-xs">AI-powered market research and paper trading for stocks, ETFs, indices and crypto. Not investment advice.</p>
+            <div className="mt-5"><StoreLinks /></div>
           </div>
           <div>
             <div className="font-semibold text-foreground mb-2">Product</div>
             <ul className="space-y-1 text-xs">
               <li><Link to="/learn">Learn hub</Link></li>
               <li><a href="/?app=1#/">Open the app</a></li>
-              <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer">Android app</a></li>
             </ul>
           </div>
           <div>
@@ -126,7 +125,7 @@ export function SeoLayout({
             </ul>
           </div>
         </div>
-        <div className="max-w-6xl mx-auto px-4 mt-6 text-[11px] text-muted-foreground/80">
+        <div className="website-container mt-8 text-[11px] text-muted-foreground">
           © {new Date().getFullYear()} AlgoInsight. AlgoInsight is not a SEBI-registered investment advisor or SEC-registered broker-dealer. All content is for research and educational purposes only.
         </div>
       </footer>
