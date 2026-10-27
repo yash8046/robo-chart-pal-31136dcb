@@ -24,12 +24,13 @@ import {
 } from "@/components/landing/ProductPreviews";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { StoreLinks } from "@/components/landing/StoreLinks";
+import { WEB_APP_URL } from "@/lib/storeLinks";
 
 interface HomeOpts {
   variant: "home" | "learn";
 }
-
-const PLAY_URL = "https://play.google.com/store/apps/details?id=com.algo.insight";
 
 const HOME_FAQS = [
   {
