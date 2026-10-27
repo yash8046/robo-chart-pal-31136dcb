@@ -4,7 +4,7 @@ const mock = vi.hoisted(() => ({
   prepareReward: vi.fn().mockResolvedValue({}), prepareInterstitial: vi.fn().mockResolvedValue({}),
   showReward: vi.fn().mockResolvedValue({}), showInterstitial: vi.fn().mockResolvedValue({}),
 }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' }, registerPlugin: () => ({ setAdFree: vi.fn(), setAutoShow: vi.fn(), setSignedIn: vi.fn(), setSuppressed: vi.fn() }) }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' }, registerPlugin: () => ({ setAdFree: vi.fn().mockResolvedValue({}), setAutoShow: vi.fn().mockResolvedValue({}), setSignedIn: vi.fn().mockResolvedValue({}), setSuppressed: vi.fn().mockResolvedValue({}) }) }));
 vi.mock('@capacitor-community/admob', () => ({
   AdMob: { initialize: vi.fn(), addListener: (event: string, fn: () => void) => mock.listeners.set(event, fn), prepareRewardVideoAd: mock.prepareReward, prepareInterstitial: mock.prepareInterstitial, showRewardVideoAd: mock.showReward, showInterstitial: mock.showInterstitial },
   InterstitialAdPluginEvents: { Loaded: 'iLoaded', Showed: 'iShowed', Dismissed: 'iDismissed', FailedToShow: 'iFailedShow', FailedToLoad: 'iFailedLoad' },
