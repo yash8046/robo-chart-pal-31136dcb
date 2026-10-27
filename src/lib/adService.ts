@@ -863,6 +863,8 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
 export async function preloadAppOpenAd(): Promise<void> {
   if (!isNative()) return;
   if (isEffectivelyAdFree()) return;
+  if (isAdSuppressed() || isAnyAdShowing || isAdOverlayHidden()) return;
+  if (placementFormat('startup') !== 'app_open' && placementFormat('resume') !== 'app_open') return;
   // Android reads its unit from native config; iOS takes it from JS so the
   // test/production unit stays configurable in this one file.
   try { await AppOpenAd.preloadAd(isIosNative() ? { adUnitId: (AD_UNITS as any).appOpen } : undefined); } catch {}

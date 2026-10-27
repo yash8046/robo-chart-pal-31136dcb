@@ -14,9 +14,10 @@ describe('requested notification timing', () => {
   it('separates noon and 9pm digests without increasing job frequency', () => {
     expect(DIGEST_CRON.stocks).toBe('5 7,16 * * 1-5');
     expect(DIGEST_CRON.cryptoMovers).toBe('10 3,7,11,15 * * *');
-    // All times IST: session 12:00/12:20/21:00; portfolio :45;
-    // watchlist :15; broad stock digest :35; crypto movers :40.
-    expect(new Set([12 * 60, 12 * 60 + 15, 12 * 60 + 20, 12 * 60 + 35, 12 * 60 + 40, 12 * 60 + 45]).size).toBe(6);
+    // Existing session summaries stay at 12:00/21:00 IST, so neither
+    // changed digest shares their UTC minute (:30).
+    expect(DIGEST_CRON.stocks.split(' ')[0]).not.toBe('30');
+    expect(DIGEST_CRON.cryptoMovers.split(' ')[0]).not.toBe('30');
     expect(CRYPTO_MOVER_TYPES[20]).toBe('losers');
     expect(CRYPTO_MOVER_TYPES[21]).toBeUndefined();
   });
