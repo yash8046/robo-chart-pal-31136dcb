@@ -1,5 +1,10 @@
 # Roadmap
 
+## Ad requests and notification spacing (2026-10-27)
+- [ ] Remove unnecessary ad preloading while preserving banners, consent and opt-in rewarded access
+- [ ] Separate noon/evening notification jobs and set midday stock dispatch to 12:20 PM IST
+- [ ] Run targeted regression checks and verify live schedules; report native/device limits
+
 ## Comprehensive AdSense content audit (2026-10-27)
 - [x] Read-only source, database and deployed/rendered URL inventory; 20 URLs classified before page edits
 - [x] Repair confirmed website navigation, Learn, transparency and schema defects; preserve retired URLs/native exclusion
