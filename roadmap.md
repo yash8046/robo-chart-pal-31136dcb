@@ -2,8 +2,9 @@
 
 ## Adaptive market banners (2026-10-27)
 - [x] Confirm Android/iOS already use SDK adaptive sizing and retain existing Stocks/Crypto Watchlist Gainers and Crypto Top Losers banners
-- [ ] Add the missing Stocks Top Losers banner for enabled markets with available losers
-- [ ] Verify adaptive width/height propagation and existing banner/request-economy regressions
+- [x] Add the missing Stocks Top Losers banner for enabled markets with available losers
+- [x] 19 tests pass, including adaptive width/height propagation, token isolation, banner lifecycle and request economy; preview build OK
+- [x] Signed-in app DOM confirms two stock loser lists and crypto loser/gainer lists without page errors; Daily Rewards overlay blocks visual inspection, and this account has no stock gainers at check time
 - [ ] Installed-app banner delivery — requires a rebuilt store app and physical device
 
 ## Ad requests and notification spacing (2026-10-27)
