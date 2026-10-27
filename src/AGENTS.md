@@ -1,6 +1,7 @@
 # Frontend architecture
 
 - Public website styling is scoped through SeoLayout and website.css, with centralized storeLinks; native/app tokens and routing remain untouched to keep website refinements out of installed-app behavior.
+- Public education stays on retained routes; source-labelled examples and deterministic editorial triage never certify facts or human review, and schema dates require explicit content evidence rather than render-time timestamps.
 
 - Detail charts share a persistent canvas; update series without recreating charts on ticks, and fit only on a new context so zoom survives live updates.
 - Stock detail live bars use exchange trading days/hours and session-open buckets; retain accumulated raw OHLC across ticks and display-mode/currency changes so closed quotes cannot fabricate bars or erase extrema.
