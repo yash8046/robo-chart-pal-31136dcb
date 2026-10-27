@@ -64,6 +64,9 @@
 .website-store { display: inline-flex; height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .website-store:hover { background: none; box-shadow: none; }
 .website-store img { height: 44px; width: auto; max-width: 100%; display: block; }
+/* Google supplies integral transparent clear space: keep the original image
+   intact and match the visible badge height, rather than cropping its artwork. */
+.website-store-google, .website-store-google img { height: 65.48px; }
 .website .brand-insight-text { background: none; color: hsl(var(--primary)); -webkit-text-fill-color: currentColor; }
 .website-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: 60px; padding-top: 52px; padding-bottom: 8px; }
 .website-hero-copy { min-width: 0; }
@@ -122,10 +125,12 @@
   .website .website-panel-header { padding-inline: 16px; }
   .website-stores { gap: 12px; }
   .website-store, .website-store img { height: 40px; }
+  .website-store-google, .website-store-google img { height: 59.52px; }
 }
 @media (max-width: 374px) {
   .website-hero h1 { font-size: 36px; }
   .website-store, .website-store img { height: 36px; }
+  .website-store-google, .website-store-google img { height: 53.57px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .website *, .website *::before, .website *::after { animation: none !important; transition: none !important; }
