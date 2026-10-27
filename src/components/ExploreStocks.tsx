@@ -234,12 +234,15 @@ export default function ExploreStocks() {
 
       {(loading || losers.length > 0) && (
         loading ? <SkeletonCards /> : (
+          <>
+          <BannerAdSlot placement={`movers_${market.toLowerCase()}_losers_top`} />
           <StockGridSection
             title="Top Losers"
             stocks={toGridStocks(losers, market)}
             onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
             onViewMore={() => navigate(market === 'US' ? '/us-market?type=losers' : '/losers')}
           />
+          </>
         )
       )}
     </div>

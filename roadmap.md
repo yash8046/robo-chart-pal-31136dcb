@@ -1,5 +1,11 @@
 # Roadmap
 
+## Adaptive market banners (2026-10-27)
+- [x] Confirm Android/iOS already use SDK adaptive sizing and retain existing Stocks/Crypto Watchlist Gainers and Crypto Top Losers banners
+- [ ] Add the missing Stocks Top Losers banner for enabled markets with available losers
+- [ ] Verify adaptive width/height propagation and existing banner/request-economy regressions
+- [ ] Installed-app banner delivery — requires a rebuilt store app and physical device
+
 ## Ad requests and notification spacing (2026-10-27)
 - [x] Remove boot/native-card and fullscreen refill preloads; deduplicate preparations; retain banner and opt-in reward rules
 - [x] Deploy 12:20 PM IST stock-midday rules; reschedule live stock digests to 12:35/21:35 and crypto movers to 08:40/12:40/16:40/20:40 without increasing cadence
