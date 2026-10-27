@@ -1,5 +1,10 @@
 # Roadmap
 
+## Floating-glass website refinement (2026-10-27)
+- [ ] Refine floating header and balanced wide-screen hero without changing app behavior or SEO
+- [ ] Replace homemade store buttons with official, unmodified badge artwork
+- [ ] Verify six requested widths in both themes, navigation, keyboard access and store destinations
+
 ## Public website refinement (2026-10-27)
 - [x] Refine existing header, hero, buttons and illustrative previews with website-scoped theme tokens
 - [x] Centralize existing Play and supplied Apple links; add accessible downloads

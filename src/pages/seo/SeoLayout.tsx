@@ -3,7 +3,7 @@
 // The header CTAs funnel visitors into the authenticated app (which lives
 // on the HashRouter surface at "/#/…").
 
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { ReactNode, useState } from "react";
 import { Menu, X, Sun, Moon } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -37,44 +37,41 @@ export function SeoLayout({
   ];
   return (
     <div className="website min-h-screen bg-background text-foreground">
-      {/* Liquid-glass floating header: a translucent, blurred capsule that sits
-          above the content instead of a flat bordered bar. On mobile the nav
-          collapses into a horizontally scrollable pill row. */}
-      <header className="website-header sticky top-0 z-40">
-        <div className="website-container">
-          <div className="flex h-[76px] items-center gap-3 lg:gap-6">
-            <Link to="/" className="flex min-w-0 items-center gap-2">
+      <header className="website-header-wrap sticky top-0 z-40">
+        <div className="website-header">
+          <div className="website-header-row">
+            <Link to="/" className="website-brand flex min-w-0 items-center gap-2.5" aria-label="AlgoInsight home">
               <BrandLogo className="h-9 w-9 shrink-0 rounded-lg" priority />
               <BrandWordmark className="truncate text-lg" />
             </Link>
 
             <nav
               aria-label="Primary"
-              className="hidden lg:flex flex-1 justify-center gap-5 text-[13px]"
+              className="website-navigation"
             >
               {navigation.map((l) => (
-                <Link
+                <NavLink
                   key={l.to}
                   to={l.to}
-                  className="py-3 font-medium text-muted-foreground hover:text-foreground"
+                  className={({ isActive }) => `website-nav-link${isActive ? ' website-nav-active' : ''}`}
                 >
                   {l.label}
-                </Link>
+                </NavLink>
               ))}
             </nav>
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <Button variant="ghost" size="icon" className="h-11 w-11 hidden sm:inline-flex" aria-label={resolvedTheme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}><Sun className="hidden dark:block" /><Moon className="dark:hidden" /></Button>
-              <Button asChild className="website-button h-11 px-4 text-xs sm:text-sm"><a href={ctaHref}><span className="hidden sm:inline">{ctaLabel}</span><span className="sm:hidden">Open app</span></a></Button>
-              <Button variant="ghost" size="icon" className="h-11 w-11 lg:hidden" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="website-menu" onClick={() => setMenuOpen(!menuOpen)} onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false); }}>{menuOpen ? <X /> : <Menu />}</Button>
+              <Button variant="ghost" size="icon" className="website-icon website-theme-toggle h-11 w-11" aria-label={resolvedTheme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}><Sun className="hidden dark:block" /><Moon className="dark:hidden" /></Button>
+              <Button asChild className="website-button website-header-action h-11 px-4 text-sm"><a href={ctaHref}>{ctaLabel}</a></Button>
+              <Button variant="ghost" size="icon" className="website-icon website-menu-toggle h-11 w-11" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="website-menu" onClick={() => setMenuOpen(!menuOpen)} onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false); }}>{menuOpen ? <X /> : <Menu />}</Button>
             </div>
           </div>
-          {menuOpen && <nav id="website-menu" aria-label="Mobile navigation" className="grid grid-cols-2 border-t border-border py-3 lg:hidden">{navigation.map(item => <Link key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className="py-3 text-sm text-muted-foreground hover:text-foreground">{item.label}</Link>)}<Button variant="ghost" className="justify-start px-0 h-11" onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>{resolvedTheme === 'dark' ? <Sun /> : <Moon />} {resolvedTheme === 'dark' ? 'Light theme' : 'Dark theme'}</Button></nav>}
+          {menuOpen && <nav id="website-menu" aria-label="Mobile navigation" className="website-mobile-menu" onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false); }}>{navigation.map(item => <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className="website-nav-link">{item.label}</NavLink>)}<Button asChild className="website-button h-11"><a href={ctaHref}>{ctaLabel}</a></Button></nav>}
         </div>
       </header>
 
       {breadcrumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="max-w-6xl mx-auto px-4 pt-4 text-xs text-muted-foreground">
+        <nav aria-label="Breadcrumb" className="website-container pt-4 text-xs text-muted-foreground">
           <ol className="flex flex-wrap gap-1.5">
             {breadcrumbs.map((c, i) => {
               const isLast = i === breadcrumbs.length - 1;
