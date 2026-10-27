@@ -7,6 +7,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { getBinanceBase } from "../_shared/apiSettings.ts";
 import { cryptoMoversCopy } from "../_shared/notificationCopy.ts";
 import { startJobRun, invokeSendPush } from "../_shared/notifications/jobRun.ts";
+import { CRYPTO_MOVER_TYPES } from "../_shared/notifications/timing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,16 +78,10 @@ function getISTNow(): { hour: number; day: number } {
  * as a "market closed" fallback. Fixed IST slots every day (weekdays and
  * weekends alike), alternating gainers/losers.
  *
- * Slots (IST): 09, 13, 17, 21 → 4 pushes/day, ~4h apart, respects quiet hours.
+  * Slots (IST): 08:40, 12:40, 16:40, 20:40 → separate from session reminders.
  */
 function scheduledType(istHour: number, _istDay: number): "gainers" | "losers" | null {
-  const slots: Record<number, "gainers" | "losers"> = {
-    9: "gainers",
-    13: "losers",
-    17: "gainers",
-    21: "losers",
-  };
-  return slots[istHour] ?? null;
+  return CRYPTO_MOVER_TYPES[istHour] ?? null;
 }
 
 Deno.serve(async (req) => {

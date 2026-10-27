@@ -154,6 +154,8 @@ let isInitialized = false;
 let listenersRegistered = false;
 let interstitialLoaded = false;
 let rewardedAdLoaded = false;
+let interstitialLoadInFlight: Promise<void> | null = null;
+let rewardedLoadInFlight: Promise<void> | null = null;
 let isAnyAdShowing = false;
 
 /**
@@ -433,13 +435,11 @@ function registerListeners() {
     interstitialLoaded = false;
     setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
-    setTimeout(() => loadInterstitialAd().catch(() => {}), 1200);
   });
   AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => {
     interstitialLoaded = false;
     setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
-    setTimeout(() => loadInterstitialAd().catch(() => {}), 1200);
   });
   AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, () => {
     interstitialLoaded = false;
@@ -456,13 +456,11 @@ function registerListeners() {
     rewardedAdLoaded = false;
     setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
-    setTimeout(() => loadRewardedAd().catch(() => {}), 1200);
   });
   AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
     rewardedAdLoaded = false;
     setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
-    setTimeout(() => loadRewardedAd().catch(() => {}), 1200);
   });
   AdMob.addListener(RewardAdPluginEvents.FailedToLoad, () => {
     rewardedAdLoaded = false;
@@ -532,19 +530,14 @@ async function initAdMobInternal(): Promise<void> {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS || (isIosNative() && IOS_USE_TEST_ADS) });
     isInitialized = true;
     registerListeners();
-    preloadAds();
   } catch (err: any) {
     console.warn('AdMob init failed:', err?.message);
   }
 }
 
 export function preloadAds(): void {
-  // Rewarded ads must preload even for ad-free (Pro/Elite) users so the
-  // "Watch ad to earn credits" flow is instant when they opt in.
-  loadRewardedAd().catch(() => {});
-  if (!canUseAds()) return;
-  loadInterstitialAd().catch(() => {});
-
+  // Compatibility entrypoint: preparation now happens only after an allowed
+  // show request. Paid users can still request rewarded ads explicitly.
 }
 
 export async function refreshAdsForCurrentUser(): Promise<void> {
@@ -554,12 +547,16 @@ export async function refreshAdsForCurrentUser(): Promise<void> {
     await isAdFreeUser();
     await syncEffectiveAdFree();
   } catch {}
-  preloadAds();
 }
 
 async function loadInterstitialAd(): Promise<void> {
   if (!canUseAds() || interstitialLoaded) return;
+  if (interstitialLoadInFlight) return interstitialLoadInFlight;
+  interstitialLoadInFlight = prepareInterstitialAd().finally(() => { interstitialLoadInFlight = null; });
+  return interstitialLoadInFlight;
+}
 
+async function prepareInterstitialAd(): Promise<void> {
   try {
     const options: AdOptions = {
       adId: AD_UNITS.interstitial,
@@ -575,7 +572,12 @@ async function loadInterstitialAd(): Promise<void> {
 
 async function loadRewardedAd(): Promise<void> {
   if (!canUseRewardedAds() || rewardedAdLoaded) return;
+  if (rewardedLoadInFlight) return rewardedLoadInFlight;
+  rewardedLoadInFlight = prepareRewardedAd().finally(() => { rewardedLoadInFlight = null; });
+  return rewardedLoadInFlight;
+}
 
+async function prepareRewardedAd(): Promise<void> {
   try {
     const options: RewardAdOptions = {
       adId: AD_UNITS.rewarded,
@@ -626,7 +628,6 @@ export async function showInterstitialAd(placement: AdPlacement = 'pre_action'):
     setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     console.warn('Interstitial show failed:', err?.message);
-    loadInterstitialAd().catch(() => {});
     return { granted: true, adShown: false };
   }
 }
@@ -677,7 +678,6 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
     setNativeAppOpenSuppressed(false);
     onFullscreenAdClosed();
     console.warn('Rewarded ad show failed:', err?.message);
-    loadRewardedAd().catch(() => {});
     return { granted: true, adShown: false };
   }
 }
