@@ -17,15 +17,15 @@ function Frame({
   return (
     <div
       className={cn(
-        'group/frame relative overflow-hidden rounded-lg border border-border bg-card',
+        'website-panel group/frame relative overflow-hidden rounded-lg border border-border bg-card',
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-secondary px-4 py-3">
+      <div className="website-panel-header flex items-center justify-between gap-2 border-b border-border bg-secondary px-4 py-3">
         <span className="truncate text-xs font-medium text-foreground">{label}</span>
         <span className="shrink-0 text-[10px] text-muted-foreground">Illustrative</span>
       </div>
-      <div className="p-3 sm:p-4">{children}</div>
+      <div className="website-panel-body p-3 sm:p-4">{children}</div>
     </div>
   );
 }
@@ -40,7 +40,7 @@ const CANDLES: Array<[number, number, number, number]> = [
 
 export function ChartPreview({ className }: { className?: string }) {
   return (
-    <Frame label="Charts · NIFTY 50" className={className}>
+    <Frame label="Charts · NIFTY 50" className={cn('website-chart-preview', className)}>
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         {['1D', '1W', '1M', '1Y'].map((t, i) => (
           <span
@@ -93,7 +93,7 @@ export function PortfolioPreview({ className }: { className?: string }) {
     { s: 'HDFCBANK', q: 'Qty 40', up: false },
   ];
   return (
-    <Frame label="Portfolio · Paper trading" className={className}>
+    <Frame label="Portfolio · Paper trading" className={cn('website-portfolio-preview', className)}>
       <div className="flex items-end justify-between">
         <div>
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Virtual balance</div>
@@ -101,7 +101,7 @@ export function PortfolioPreview({ className }: { className?: string }) {
         </div>
         <span className="rounded-md bg-gain/10 px-2 py-1 text-[10px] font-semibold text-gain">Virtual money</span>
       </div>
-      <div className="mt-3 space-y-1.5">
+      <div className="website-portfolio-rows mt-3 space-y-1.5">
         {rows.map((r) => (
           <div key={r.s} className="flex items-center justify-between border-b border-border px-1 py-2.5">
             <div className="min-w-0">
@@ -120,7 +120,7 @@ export function PortfolioPreview({ className }: { className?: string }) {
           </div>
         ))}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="website-portfolio-actions mt-3 grid grid-cols-2 gap-2">
         <div className="rounded-lg bg-gain/10 py-2 text-center text-[11px] font-semibold text-gain">Buy</div>
         <div className="rounded-lg bg-loss/10 py-2 text-center text-[11px] font-semibold text-loss">Sell</div>
       </div>

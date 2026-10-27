@@ -14,7 +14,6 @@ import { SeoHead } from "./SeoHead";
 import { SeoSection, FaqBlock } from "./seoPrimitives";
 import { organizationSchema, websiteSchema, breadcrumbSchema, faqSchema } from "@/lib/seo/schema";
 import { canonicalUrl } from "@/lib/seo/seoConfig";
-import BrandWordmark from "@/components/BrandWordmark";
 import { Reveal } from "@/components/landing/Reveal";
 import {
   ChartPreview,
@@ -146,25 +145,25 @@ export default function SeoHomePage({ variant }: HomeOpts) {
         <>
           {/* ---------------- Hero ---------------- */}
           <section className="website-hero">
-            <div className="max-w-3xl">
+            <div className="website-hero-copy">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                 AlgoInsight · Market research & virtual trading
               </div>
               <h1 className="mt-5">Learn the market<br /><span className="text-primary">without the risk</span></h1>
-              <p className="mt-5 max-w-[640px] text-base leading-7 text-muted-foreground sm:text-lg">
+              <p className="website-hero-description mt-6 text-base leading-7 text-muted-foreground">
                 Explore stocks, ETFs, indices, and cryptocurrencies through detailed market data, historical statistics, and research tools. Test your ideas with virtual capital before putting real money at risk.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Button asChild className="website-button h-12 px-6 font-semibold"><Link to="/learn">Explore market basics <ArrowRight /></Link></Button>
-                <Button asChild variant="outline" className="website-button website-secondary h-12 px-6"><a href={WEB_APP_URL}>Open the app <ArrowRight /></a></Button>
+                <Button asChild className="website-button h-12 px-6 font-semibold"><Link to="/learn">Explore market basics</Link></Button>
+                <Button asChild variant="outline" className="website-button website-secondary h-12 px-6"><a href={WEB_APP_URL}>Open the app</a></Button>
               </div>
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">Virtual-money trading only · Not investment advice</p>
-              <div className="mt-5"><StoreLinks /></div>
+              <div className="mt-7"><StoreLinks /></div>
+              <p className="mt-5 text-xs leading-5 text-muted-foreground">Virtual-money trading only · Not investment advice</p>
             </div>
-            <div className="website-preview grid gap-4 lg:grid-cols-[1.55fr_1fr] lg:items-start">
+            <div className="website-preview">
               <ChartPreview />
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1"><PortfolioPreview /><InsightPreview /></div>
+              <PortfolioPreview />
             </div>
           </section>
 
@@ -311,7 +310,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
               <div><h2 className="text-3xl font-semibold">Read first. <span className="text-primary">Practise second.</span></h2>
                 <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">Study the market, test an idea with virtual capital, and review what happened.</p>
               </div>
-              <Button asChild className="website-button h-12 px-6"><a href={WEB_APP_URL}>Open the app <ArrowRight /></a></Button>
+              <Button asChild className="website-button h-12 px-6"><a href={WEB_APP_URL}>Open the app</a></Button>
             </div>
             <p className="mt-5 text-xs text-muted-foreground">Virtual-money trading only. Nothing on this page is investment advice.</p>
           </section>
