@@ -1,9 +1,10 @@
 # Roadmap
 
 ## Floating-glass website refinement (2026-10-27)
-- [ ] Refine floating header and balanced wide-screen hero without changing app behavior or SEO
-- [ ] Replace homemade store buttons with official, unmodified badge artwork
-- [ ] Verify six requested widths in both themes, navigation, keyboard access and store destinations
+- [x] Refine floating header and balanced wide-screen hero without changing app behavior or SEO
+- [x] Replace homemade store buttons with official, unmodified badge artwork
+- [x] Verify 375/768/1024/1440/1920/2560 in both themes, navigation, keyboard access and hosted badge delivery; seven tests pass
+- [ ] Apple destination availability — supplied URL still returns 404; requires a working published listing (also tracked below)
 
 ## Public website refinement (2026-10-27)
 - [x] Refine existing header, hero, buttons and illustrative previews with website-scoped theme tokens
