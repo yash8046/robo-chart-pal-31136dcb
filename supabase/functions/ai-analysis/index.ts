@@ -15,6 +15,7 @@ import {
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 import { getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
+import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
 const FN = "ai-analysis";
 const COST = 2;
@@ -302,7 +303,7 @@ Provide your observational analysis as JSON.`;
     const langInstruction = langCode === 'en'
       ? ''
       : `\n\nLANGUAGE: All free-text fields ("reasoning", "topHeadlines" items, "buzz", "keyFactors", "positiveFactors", "negativeFactors", "supportBasis", "resistanceBasis", "manipulation_warning", any "reasoning" sub-field, and any "catalyst" string) MUST be written entirely in ${langName}. Keep JSON keys, enum values (signal/observedTrend/riskLevel/volatilityCategory/label), numeric values, currency symbols, ticker symbols, and indicator names (RSI, MACD, EMA, etc.) in English/unchanged. Do not mix English with ${langName} in the same sentence except for those untranslated tokens.`;
-    const finalSystemPrompt = systemPrompt + tierCfg.promptAddendum + langInstruction;
+    const finalSystemPrompt = withWritingQuality(systemPrompt + tierCfg.promptAddendum + langInstruction);
     let response: Response;
     try {
       const isOpenAi = aiModel.startsWith("openai/");
