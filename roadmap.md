@@ -1,9 +1,12 @@
 # Roadmap
 
 ## Comprehensive AdSense content audit (2026-10-27)
-- [ ] Read-only source, database and deployed/rendered URL inventory; classify findings before page edits
-- [ ] Prioritize and repair confirmed website navigation, content and transparency defects; preserve retired URLs/native exclusion
-- [ ] Verify changed pages and record exact coverage, remaining evidence gaps and review steps; no automatic deployment/submission
+- [x] Read-only source, database and deployed/rendered URL inventory; 20 URLs classified before page edits
+- [x] Repair confirmed website navigation, Learn, transparency and schema defects; preserve retired URLs/native exclusion
+- [x] Verify eight core pages plus two retired samples, both themes at 390/1280, lesson anchors and app entry; 13 tests pass; final audit in docs/27-adsense-content-audit.md; no deployment/submission
+- [ ] Ad consent enforcement/CMP — requires a focused legal and provider configuration decision; notice alone does not gate ads
+- [ ] Initial-HTML content and true removed-page HTTP status — require approved rendering/hosting work, not restored bulk pages
+- [ ] Owner/legal details, provider rights and contact delivery — require owner confirmation; Apple listing remains HTTP 404
 
 ## Floating-glass website refinement (2026-10-27)
 - [x] Refine floating header and balanced wide-screen hero without changing app behavior or SEO
@@ -127,5 +130,5 @@
 - [x] Retired 1,005 bulk-generated SEO pages (473 sitemap URLs + 540 sub-analysis); sitemap now 8 core URLs
 - [x] Removed prerender pipeline (postbuild hook, scripts/prerender-seo.ts, entry-seo-ssr.tsx); native CAP_BUILD=1 flow intact
 - [x] Retired URLs render a noindex "page removed" screen (hosting cannot return real 410/404 — static SPA fallback only)
-- [ ] Future work: hand-written Learn articles — RSI (momentum/divergence), MACD (crossover lag), moving averages (golden cross/whipsaw), breakouts (volume confirmation), paper trading practice. Publish only when complete and reviewed against the editorial policy.
+- [x] Learn now includes sourced indicator, cost and backtest lessons on its existing URL; no standalone/bulk articles added
 - [ ] Manual: resubmit sitemap in Google Search Console, inspect representative retired URLs, then reapply for AdSense

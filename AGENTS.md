@@ -8,6 +8,7 @@
 - Install/sync runs guarded AdMob/Apple optimized-default and version/hash-pinned Capacitor R8 patches. Capacitor retains third-party members and app non-private/annotated runtime surfaces; only audited unannotated private app internals may shrink/rename. Measure comparable releases and verify bridge identifiers before widening permissions; never rely on manual dependency edits.
 
 - Read subdirectory AGENTS.md before edits (src/ and supabase/functions/).
+- Public website education stays on retained routes; offline editorial checks flag evidence gaps and similarity without certifying facts or authorship, so content repair cannot silently restore retired bulk pages or enter native bundles.
 - Android sync must rebuild with the native build flag, and native boot must compile out the public SEO shell; otherwise web prerender output and website-only chunks can enter the install bundle.
 - Native splash auto-hide stays disabled; React releases the native shield only after its matching splash surface paints, preventing cold-start flashes.
 - Android launch themes use the explicit brand splash drawable (never implicit launcher-icon fallback) and resolve the saved app theme before creation, so launch artwork and background follow the same theme as React.
