@@ -11,7 +11,7 @@ import { subscribeBannerAllowed } from '@/lib/adLifecycle';
  * which guarantees no banner exists during splash, auth screens, onboarding,
  * navigation transitions, backgrounding, or while a full-screen ad is showing.
  *
- * - Reserves the adaptive-banner height before the ad loads → no layout jump.
+ * - Opens the SDK-reported adaptive height after loading and before showing.
  * - Collapses to zero height on no-fill/failure → no blank block.
  * - Positioned/clipped natively against the same safe zones as native ads, so
  *   it can never cover headers, action bars, the AlgoBot bubble or the tab bar.
