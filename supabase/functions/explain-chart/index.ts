@@ -14,6 +14,7 @@ import {
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 import { getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
+import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -162,7 +163,7 @@ Keep every bullet to ONE short line. No paragraphs.`;
         body: JSON.stringify({
           model: effectiveModel,
           messages: [
-            { role: "system", content: systemPrompt },
+            { role: "system", content: withWritingQuality(systemPrompt) },
             { role: "user", content: userPrompt },
           ],
           // Minimal reasoning for reasoning-capable models — cuts latency dramatically

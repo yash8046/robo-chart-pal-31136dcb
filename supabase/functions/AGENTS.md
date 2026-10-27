@@ -1,5 +1,7 @@
 # Edge Function Rules
 
+- Generation entrypoints append shared ai/writingQuality.ts rules after purpose/tier/language instructions; perform evidence then editorial checks in the same call, preserving providers, schemas, compliance and billing. Additional model reviews require explicit opt-in because quality rules must not multiply paid calls.
+
 - Notification jobs target recipients through keyset-paged database functions (notif_eligible_devices, watchlist/portfolio mover RPCs, milestone candidate RPCs) and record each run in notification_job_runs; a failed lookup marks the run failed and is never reported as zero recipients, because silent empty results hid delivery failures.
 - Server-side stock prices for alert jobs go through _shared/market/batchQuotes.ts (Yahoo spark, max 20 symbols per request) and symbols resolve through _shared/market/symbols.ts (stock master exchange, never blind suffixes); missing prices are reported, never treated as not-moving.
 - Market open/close alert targeting pre-filters due users in the database (market_session_due_users) from exchange/IST-anchored slot conditions, then applies the unchanged per-user logic, so only users with a due slot are read.

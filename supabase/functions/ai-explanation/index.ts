@@ -9,6 +9,7 @@
 
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { authenticateRequest, enforceLimits } from "../_shared/edgeGuard.ts";
+import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
 const FORBIDDEN = /\b(buy|sell|long|short|enter|exit|entry|target|stop[- ]?loss|take[- ]?profit|profit|guarantee|guaranteed|will\s+rise|will\s+fall|sure\s*shot)\b/gi;
 // Strip stray percentages and numeric scores — they must come from the engine.
@@ -150,7 +151,7 @@ Mention conflicting signals explicitly. Never miscategorize a positive-score fac
         top_p: 0,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: systemPrompt },
+          { role: 'system', content: withWritingQuality(systemPrompt) },
           { role: 'user', content: userPrompt },
         ],
       }),

@@ -14,6 +14,7 @@ import {
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 import { getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
+import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
 const FN = "algo-bot";
 
@@ -263,7 +264,7 @@ Close with: "AI Insight — observational, educational only. Not investment advi
       : '';
 
     const messages = [
-      { role: 'system', content: SYSTEM_PROMPT + tierCfg.promptAddendum + userBlock + contextBlock + flagsBlock + personaRules + modeNote + forensicBlock },
+      { role: 'system', content: withWritingQuality(SYSTEM_PROMPT + tierCfg.promptAddendum + userBlock + contextBlock + flagsBlock + personaRules + modeNote + forensicBlock, mode === 'report' ? 'report' : 'market') },
       // Only user/assistant turns with plain text; roles never come from the caller as system.
       ...(Array.isArray(body.history) ? body.history : [])
         .filter((h: any) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string')

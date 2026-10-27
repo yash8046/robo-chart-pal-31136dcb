@@ -17,6 +17,7 @@ import {
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 import { getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
+import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -257,7 +258,7 @@ Return the JSON strategy now.`;
         body: JSON.stringify({
           model: effectiveModel,
           messages: [
-            { role: "system", content: SYSTEM_PROMPT },
+            { role: "system", content: withWritingQuality(SYSTEM_PROMPT, 'strategy') },
             { role: "user", content: userPrompt },
           ],
           response_format: { type: "json_object" },

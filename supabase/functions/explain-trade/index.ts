@@ -14,6 +14,7 @@ import {
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 import { getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
+import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -200,7 +201,7 @@ Write the explanation now using the four sections.`;
         body: JSON.stringify({
           model: effectiveModel,
           messages: [
-            { role: "system", content: systemPrompt },
+            { role: "system", content: withWritingQuality(systemPrompt) },
             { role: "user", content: userPrompt },
           ],
           ...((isOpenAi || isGemini3) ? { reasoning: { effort: "minimal" } } : {}),
