@@ -36,11 +36,6 @@ export function websiteSchema() {
     "@type": "WebSite",
     name: SEO_SITE_NAME,
     url: SEO_BASE_URL,
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${SEO_BASE_URL}/search?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
-    },
   };
 }
 
@@ -83,8 +78,8 @@ export function articleSchema(opts: {
     headline: opts.headline,
     description: opts.description,
     mainEntityOfPage: opts.url,
-    datePublished: opts.datePublished ?? new Date().toISOString(),
-    dateModified: opts.dateModified ?? new Date().toISOString(),
+    ...(opts.datePublished ? { datePublished: opts.datePublished } : {}),
+    ...(opts.dateModified ? { dateModified: opts.dateModified } : {}),
     author: { "@type": "Organization", name: SEO_ORG_NAME },
     publisher: {
       "@type": "Organization",

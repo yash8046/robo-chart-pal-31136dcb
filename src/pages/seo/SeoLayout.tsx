@@ -31,9 +31,8 @@ export function SeoLayout({
   const [menuOpen, setMenuOpen] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
   const navigation = [
-    { to: '/market/india', label: 'India' }, { to: '/market/us', label: 'US Market' },
-    { to: '/market/crypto', label: 'Crypto' }, { to: '/learn', label: 'Learn' },
-    { to: '/directory', label: 'Directory' }, { to: '/about', label: 'About' },
+    { to: '/learn', label: 'Learn' }, { to: '/about', label: 'About' },
+    { to: '/editorial-policy', label: 'Methodology' }, { to: '/contact', label: 'Contact' },
   ];
   return (
     <div className="website min-h-screen bg-background text-foreground">
