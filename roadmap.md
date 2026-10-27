@@ -1,9 +1,9 @@
 # Roadmap
 
 ## Writing quality (2026-10-27)
-- [ ] Audit generation prompts, providers, storage, rendering and citation/export paths
-- [ ] Integrate shared evidence-first and editorial instructions without model/request changes or extra calls
-- [ ] Test evidence-preservation safeguards and existing generation contracts; document verification limitations
+- [x] Audit generation prompts, providers, live schema/settings, storage, rendering and citation/export paths
+- [x] Integrate shared evidence-first/editorial instructions in seven functions without model/request changes or extra routine calls; deploy functions
+- [x] Evidence safeguards and parser tests; seven simplified live samples and authenticated Algo Bot UI check; limitations in docs/24-writing-quality.md
 
 ## Stock detail live candles (2026-10-25)
 - [x] Confirm and fix closed-session phantom bars, exchange-open alignment and accumulated OHLC; 33 targeted tests pass, preview build clean
