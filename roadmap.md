@@ -1,5 +1,10 @@
 # Roadmap
 
+## Writing quality (2026-10-27)
+- [ ] Audit generation prompts, providers, storage, rendering and citation/export paths
+- [ ] Integrate shared evidence-first and editorial instructions without model/request changes or extra calls
+- [ ] Test evidence-preservation safeguards and existing generation contracts; document verification limitations
+
 ## Stock detail live candles (2026-10-25)
 - [x] Confirm and fix closed-session phantom bars, exchange-open alignment and accumulated OHLC; 33 targeted tests pass, preview build clean
 - [x] Browser: RELIANCE stock detail renders the last session on Sunday without a current-date bar or runtime errors
