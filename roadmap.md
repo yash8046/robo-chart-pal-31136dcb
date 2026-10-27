@@ -1,9 +1,10 @@
 # Roadmap
 
 ## Public website refinement (2026-10-27)
-- [ ] Refine existing header, hero, buttons and previews with website-scoped theme tokens
-- [ ] Centralize verified store links and add accessible download actions
-- [ ] Verify six viewport widths, themes, navigation, no CTA glow and preserved SEO/app entry
+- [x] Refine existing header, hero, buttons and illustrative previews with website-scoped theme tokens
+- [x] Centralize existing Play and supplied Apple links; add accessible downloads
+- [x] Verify six widths in both themes, navigation, no CTA glow and preserved eight SEO routes/app entry; seven tests pass
+- [ ] Working Apple download destination — supplied App Store URL returns HTTP 404; needs confirmed published listing
 
 ## Writing quality (2026-10-27)
 - [x] Audit generation prompts, providers, live schema/settings, storage, rendering and citation/export paths

@@ -48,7 +48,7 @@
 .website .lp-underline { background: none; animation: none; }
 .website .lp-reveal { transform: none; opacity: 1; transition: none; }
 .website .group\/frame { box-shadow: none; transform: none; transition: none; }
-.website nav a:focus-visible, .website footer a:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 4px; }
+.website a:focus-visible, .website button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 4px; }
 @media (max-width: 767px) {
   .website-container { padding-inline: max(20px, env(safe-area-inset-left)); }
   .website-hero { padding-top: 32px; }
