@@ -13,7 +13,7 @@ import GoogleMobileAds
  * Design rules (identical to Android):
  *  - Never request an ad before `AdsBootstrap` reports SDK readiness.
  *  - Never block app content: every method resolves, ads only ever *overlay*.
- *  - Ads expire after 4h (Google's guidance) and are reloaded after dismissal.
+ *  - Ads expire after 4h; loads occur only at eligible foreground opportunities.
  *  - Resume auto-show is opt-in from JS and is suppressed while another
  *    fullscreen ad / modal is on screen.
  */
@@ -40,6 +40,7 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
     private var adUnitId = AppOpenAdPlugin.defaultAdUnitId
     private var appOpenAd: AppOpenAd?
     private var loadedAt: Date?
+    private var nextLoadAllowedAt = Date.distantPast
     private var isLoading = false
     private var isShowing = false
     private var adFree = false
@@ -85,6 +86,7 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
     @objc func setSignedIn(_ call: CAPPluginCall) {
         signedIn = call.getBool("signedIn") ?? false
         UserDefaults.standard.set(signedIn, forKey: AppOpenAdPlugin.signedInKey)
+        if !signedIn { appOpenAd = nil }
         call.resolve(["signedIn": signedIn])
     }
 
@@ -96,6 +98,7 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
     @objc func setAutoShow(_ call: CAPPluginCall) {
         autoShowStartup = call.getBool("startup") ?? false
         autoShowResume = call.getBool("resume") ?? false
+        if !autoShowStartup && !autoShowResume { appOpenAd = nil }
         call.resolve(["startup": autoShowStartup, "resume": autoShowResume])
     }
 
@@ -107,21 +110,32 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
     }
 
     private func loadAd() {
-        if adFree || isLoading || isAdValid { return }
+        if adFree || !signedIn || suppressed || isShowing || isLoading || isAdValid { return }
+        guard autoShowStartup || autoShowResume,
+              UIApplication.shared.applicationState == .active,
+              Date() >= nextLoadAllowedAt else { return }
         isLoading = true
         NSLog("[iOS App Open Ad] load started (unit %@)", adUnitId)
         // Requesting before SDK init is the #1 cause of silent no-fill.
         AdsBootstrap.shared.whenReady { [weak self] _, _ in
             guard let self = self else { return }
+            guard !self.adFree, self.signedIn, !self.suppressed,
+                  self.autoShowStartup || self.autoShowResume,
+                  UIApplication.shared.applicationState == .active else {
+                self.isLoading = false
+                return
+            }
             AppOpenAd.load(with: self.adUnitId, request: Request()) { ad, error in
                 self.isLoading = false
                 if let error = error {
                     NSLog("[iOS App Open Ad] load failed: %@", error.localizedDescription)
                     self.appOpenAd = nil
+                    self.nextLoadAllowedAt = Date().addingTimeInterval(60)
                     return
                 }
                 self.appOpenAd = ad
                 self.loadedAt = Date()
+                self.nextLoadAllowedAt = .distantPast
                 ad?.fullScreenContentDelegate = self
                 NSLog("[Startup] App Open Ad ready")
                 NSLog("[iOS App Open Ad] loaded")
@@ -158,7 +172,7 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
             if autoShowStartup { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.showIfPossible() } }
             return
         }
-        guard autoShowResume else { loadAd(); return }
+        guard autoShowResume else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.showIfPossible() }
     }
 
@@ -177,14 +191,13 @@ public class AppOpenAdPlugin: CAPPlugin, CAPBridgedPlugin, FullScreenContentDele
         NSLog("[iOS App Open Ad] dismissed")
         isShowing = false
         appOpenAd = nil
-        loadAd()
     }
 
     public func ad(_ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error) {
         NSLog("[iOS App Open Ad] present failed: %@", error.localizedDescription)
         isShowing = false
         appOpenAd = nil
-        loadAd()
+        nextLoadAllowedAt = Date().addingTimeInterval(60)
     }
 
     public func adDidRecordImpression(_ ad: FullScreenPresentingAd) {

@@ -14,6 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { marketSlotCopy, hourlyMoversCopy, cryptoSlotCopy } from "../_shared/notificationCopy.ts";
 import { isTradingDay, getHolidayName } from "../_shared/tradingCalendar.ts";
 import { startJobRun, invokeSendPush, must } from "../_shared/notifications/jobRun.ts";
+import { stockMiddayMinute } from "../_shared/notifications/timing.ts";
 
 const SESSION_PAGE = 500;
 
@@ -73,7 +74,7 @@ function slotsForMarket(m: Market): Slot[] {
   const { openH, openM, closeH, closeM } = MARKETS[m];
   const open = openH * 60 + openM;
   const close = closeH * 60 + closeM;
-  const midday = Math.floor((open + close) / 2);
+  const midday = stockMiddayMinute(m, open, close);
   return [
     { id: "pre_open_15",  minute: open - 15 },
     { id: "open",         minute: open },

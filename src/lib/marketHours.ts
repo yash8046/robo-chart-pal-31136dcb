@@ -2,6 +2,8 @@
 // Used by the Settings UI to render market sessions in the user's local TZ,
 // and (mirrored in the edge function) by the notification cron.
 
+import { stockMiddayMinute } from '../../supabase/functions/_shared/notifications/timing';
+
 export type MarketId = 'IN' | 'US' | 'CRYPTO';
 
 export const MARKET_SESSIONS: Record<
@@ -91,8 +93,9 @@ export interface ScheduledSlot {
  */
 export function getStockMarketSlots(market: 'IN' | 'US', userTz: string, refUtcMs = Date.now()): ScheduledSlot[] {
   const { open, close } = getMarketOpenCloseUtc(market, refUtcMs);
-  const span = close - open;
-  const midday = open + Math.floor(span / 2);
+  const session = MARKET_SESSIONS[market];
+  const minute = stockMiddayMinute(market, session.openH * 60 + session.openM, session.closeH * 60 + session.closeM);
+  const midday = marketDateOnUtc(refUtcMs, session.zone, Math.floor(minute / 60), minute % 60);
   const slots: Array<[string, string, number]> = [
     ['pre_open_15',   '15 min before open',     open - 15 * 60_000],
     ['open',          'At market open',         open],

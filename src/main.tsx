@@ -149,26 +149,8 @@ if (Capacitor.isNativePlatform()) {
         // auto-show. This prevents stale defaults from choosing the wrong ad type.
         await initAdConfigRemote();
         await initAdMob();
-        // Cold-start App Open ad (native only shows when JS asks).
-        // Cold start + resume App Open ads are owned by the native
-        // AppOpenAdManager (ProcessLifecycleOwner). JS only warms the cache
-        // and pushes ad-free/suppression state.
-        const { preloadAppOpenAd } = await import("./lib/adService");
-        await preloadAppOpenAd();
-        // Warm ONE native ad so the first in-feed slot renders instantly
-        // instead of showing a skeleton for a few seconds. Fire-and-forget:
-        // it must never gate anything on screen.
-        import("./lib/nativeAdService")
-          .then(async ({ preloadNativeAd, getNativeAdUnits }) => {
-            // Per-platform units — the Android id never fills on iOS.
-            const { prod: unit, test } = getNativeAdUnits();
-            // Two warm ads: the home feed slot and the first detail-page slot.
-            // The native cache is placement-agnostic (same ad unit), so the
-            // second one covers whichever screen the user opens first.
-            await preloadNativeAd(unit, "home", test);
-            await preloadNativeAd(unit, "stock_detail", test);
-          })
-          .catch(() => {});
+        // In-feed ads load only when their slots are visible. App Open requests
+        // belong to eligible lifecycle opportunities, not general boot warming.
       } catch (e) {
         console.warn('Monetization init error (ignored):', e);
       }
