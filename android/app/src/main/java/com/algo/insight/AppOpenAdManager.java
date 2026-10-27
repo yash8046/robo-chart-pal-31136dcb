@@ -118,8 +118,8 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
      * When false, the native lifecycle never shows an ad on its own — JS drives
      * it through showAdIfAvailable() so the Admin Panel configuration is honoured.
      */
-    private boolean startupAutoShowEnabled = true;
-    private boolean resumeAutoShowEnabled = true;
+    private boolean startupAutoShowEnabled = false;
+    private boolean resumeAutoShowEnabled = false;
 
     private final long processStartTime = System.currentTimeMillis();
     private boolean coldStartHandled = false;
@@ -127,7 +127,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     private long backgroundedAt = 0L;
     private long lastShownAt = 0L;
     private int retryAttempt = 0;
-    private boolean retryScheduled = false;
+    private long nextLoadAllowedAt = 0L;
 
     public AppOpenAdManager(Application application) {
         this.application = application;
@@ -213,6 +213,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
                 application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit().putBoolean(KEY_SIGNED_IN, value).apply();
             } catch (Throwable ignored) {}
+            if (!value) discardCachedAd("signed-out");
         });
     }
 
@@ -238,6 +239,8 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         runOnMain(() -> {
             this.startupAutoShowEnabled = startup;
             this.resumeAutoShowEnabled = resume;
+            if (!startup && !resume) discardCachedAd("placement-disabled");
+            if ((startup || resume) && foreground) loadAdOnMain();
             // Admin config arrives from the WebView after the first ON_START. If a
             // cold-start ad is already cached, apply the freshly hydrated policy now.
             if (startup && foreground && !coldStartHandled) maybeShowOnColdStart();
@@ -270,7 +273,9 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     }
 
     private void loadAdOnMain() {
-        if (adFree) return;
+        if (adFree || !signedIn || !foreground || suppressed) return;
+        if (!startupAutoShowEnabled && !resumeAutoShowEnabled) return;
+        if (System.currentTimeMillis() < nextLoadAllowedAt) return;
         if (!adsSdkReady) {
             Log.d(TAG, "load deferred: SDK not ready");
             return;
@@ -308,6 +313,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
                             loadTime = System.currentTimeMillis();
                             state = State.READY;
                             retryAttempt = 0;
+                            nextLoadAllowedAt = 0L;
                             Log.d(TAG, "app-open ad loaded");
                             maybeShowOnColdStart();
                         });
@@ -333,14 +339,11 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     }
 
     private void scheduleRetry() {
-        if (retryScheduled || adFree) return;
         long delay = RETRY_BACKOFF_MS[Math.min(retryAttempt, RETRY_BACKOFF_MS.length - 1)];
         retryAttempt++;
-        retryScheduled = true;
-        main.postDelayed(() -> {
-            retryScheduled = false;
-            loadAdOnMain();
-        }, delay);
+        // Backoff is checked at the next eligible lifecycle request; no idle
+        // retry loop keeps requesting ads while nobody can see them.
+        nextLoadAllowedAt = System.currentTimeMillis() + delay;
     }
 
     private void discardCachedAd(String reason) {
@@ -381,7 +384,6 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         } catch (Throwable t) {
             state = State.FAILED;
             Log.e(TAG, "show failed safely: " + t);
-            loadAdOnMain();
             return false;
         }
     }
@@ -442,7 +444,6 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
                         // The Activity we showed in may be gone by now; loading is
                         // Application-scoped so this stays valid regardless.
                         shownIn.clear();
-                        loadAdOnMain();
                     });
                 }
 
@@ -453,7 +454,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
                         state = State.FAILED;
                         loadTime = 0L;
                         Log.w(TAG, "show failed safely: " + reason);
-                        loadAdOnMain();
+                        scheduleRetry();
                     });
                 }
             });
@@ -463,7 +464,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         } catch (Throwable t) {
             state = State.FAILED;
             Log.e(TAG, "show failed safely: " + t);
-            loadAdOnMain();
+            scheduleRetry();
             return false;
         }
     }
@@ -526,7 +527,6 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         runOnMain(() -> {
             foreground = false;
             if (state != State.SHOWING) backgroundedAt = System.currentTimeMillis();
-            loadAdOnMain(); // keep one warm for the next foreground
         });
     }
 

@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- App Open loads require a foreground, signed-in, enabled placement; failed loads back off until another eligible lifecycle request rather than retrying in the background, reducing unused native requests without changing consent or entitlement gates.
+
 - Stocks owns watchlist membership/cache/quote hydration outside tabs; Watchlist is presentation-only so Explore movers load independently.
 
 - Same-account auth revalidation never re-enters boot loading; bounded, permission-independent, freshness-limited public detail/history caches preserve mounted UI without sharing private account state.

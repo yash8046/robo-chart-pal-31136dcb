@@ -1,5 +1,8 @@
 # Frontend architecture
 
+- Fullscreen ad preparation is demand-driven and deduplicated in flight; initialization, account refresh and dismissal never refill caches, while visible banners/native slots retain their existing lifecycle to avoid speculative requests.
+- Notification Settings uses the same pure timing rules as scheduled functions so displayed stock-midday time cannot drift from dispatch.
+
 - Public website styling is scoped through SeoLayout and website.css, with centralized storeLinks; native/app tokens and routing remain untouched to keep website refinements out of installed-app behavior.
 - Public education stays on retained routes; source-labelled examples and deterministic editorial triage never certify facts or human review, and schema dates require explicit content evidence rather than render-time timestamps.
 
