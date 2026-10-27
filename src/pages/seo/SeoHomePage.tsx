@@ -1,13 +1,4 @@
-// Public content homepage ("/") and the educational "Learn" hub ("/learn").
-// On the web build this is what visitors and crawlers see at the root; the
-// authenticated app continues to live behind the hash router at "/#/".
-//
-// The homepage blends the animated product landing aesthetic (scroll reveals,
-// pure-CSS product previews, staggered hero) with the indexable written
-// content and internal linking every public page needs. Everything renders
-// during static prerendering: no browser-only APIs at module scope, and the
-// reveal animation starts in its visible state when IntersectionObserver is
-// unavailable, so the static HTML is never blank.
+// Public homepage and Learn lessons. Website-only client-rendered content; native app routing is unchanged.
 
 import { SeoLayout } from "./SeoLayout";
 import { SeoHead } from "./SeoHead";
@@ -26,6 +17,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StoreLinks } from "@/components/landing/StoreLinks";
 import { WEB_APP_URL } from "@/lib/storeLinks";
+import LearnLessons from "./LearnLessons";
 
 interface HomeOpts {
   variant: "home" | "learn";
@@ -34,7 +26,7 @@ interface HomeOpts {
 const HOME_FAQS = [
   {
     q: "Is AlgoInsight free to use?",
-    a: "Yes. Browsing every research page, chart and learning guide on this website is free and needs no account. Creating a free account adds the paper-trading simulator, watchlists, alerts and a daily allowance of AI Insight credits. Paid plans exist only for people who want a larger daily allowance of AI analyses.",
+    a: "Reading this website and its lessons is free and needs no account. The app offers account-based practice portfolios, watchlists, alerts and AI credits. Paid plans and credit packs are optional; check the Credits page in the app for current access and limits.",
   },
   {
     q: "Does AlgoInsight tell me what to buy?",
@@ -42,15 +34,15 @@ const HOME_FAQS = [
   },
   {
     q: "Is real money involved anywhere?",
-    a: "No. Every trade on AlgoInsight is virtual with virtual capital. We never connect to a broker, never place a real order, and never ask for brokerage credentials or bank details.",
+    a: "Market positions use virtual capital, not real trading funds. AlgoInsight does not connect to a broker or place real exchange orders. Optional subscriptions and AI credit packs are real purchases, separate from practice balances.",
   },
   {
     q: "Where do the prices come from?",
-    a: "Stock, ETF and index data comes from public market-data feeds. Cryptocurrency data comes from public spot-market feeds. Foreign assets are converted to Indian rupees using live mid-market exchange rates. Data can be delayed, so confirm any price with your own broker before acting on it.",
+    a: "The app obtains stock, ETF and index data through Yahoo Finance and crypto data through Binance spot-market services. Currency conversion uses separate exchange-rate feeds. Quotes and cached history can be delayed or unavailable; they are not guaranteed executable prices. See our methodology for limitations.",
   },
   {
     q: "How is the analysis on each page written?",
-    a: "Live market data is combined with reference material our team writes and maintains — exchange mechanics, holiday calendars, sector drivers, liquidity characteristics and chart-reading guidance — and assembled per asset, then checked against compliance rules that forbid advisory language. The full method is published on our editorial and AI content policy page.",
+    a: "This website contains product information and educational explanations, not automatically generated per-asset research articles. AI Insights inside the app are generated from supplied market context and prompts. They can be incomplete or wrong and should not be assumed to have received individual human review. Our editorial policy explains the boundaries.",
   },
   {
     q: "Which markets are covered?",
@@ -74,7 +66,7 @@ const PILLARS = [
     eyebrow: "Paper trading",
     title: "Practise with virtual capital, not yours",
     body:
-      "Every account starts with virtual funds. Positions mark against live market prices, so running profit and loss behaves like the real thing — without a brokerage account, without a real order and without money at risk. No broker credentials are ever requested.",
+      "Every account starts with virtual funds. Positions track available market quotes and practice charges, so you can inspect running profit and loss — without a brokerage account, without a real order and without money at risk. No broker credentials are ever requested.",
     href: "/?app=1#/",
     linkLabel: "Open the paper-trading app",
     Preview: PortfolioPreview,
@@ -94,7 +86,7 @@ const PILLARS = [
     eyebrow: "Backtesting",
     title: "Test the idea before you trust it",
     body:
-      "Replay a rule-based setup over historical sessions and read the equity curve, drawdown and trade log together. A backtest cannot model slippage, spread widening or your own behaviour after three losses — which is exactly why reading the drawdown matters more than the win rate.",
+      "Replay a rule-based setup over historical sessions and read the equity curve, drawdown and trade log together. Commission and slippage settings describe assumptions, not real fills. Inspect the costs, drawdown and trade log together; historical results do not predict future outcomes.",
     href: "/learn",
     linkLabel: "Read the learning guides",
     Preview: BacktestPreview,
@@ -103,7 +95,7 @@ const PILLARS = [
 ] as const;
 
 const STEPS = [
-  { n: "01", t: "Read a page", d: "Open any asset and read the live quote, ranges, statistics and what moves it. No account needed." },
+  { n: "01", t: "Read the basics", d: "Start with the Learn lessons on costs, indicators and backtest assumptions. No account needed." },
   { n: "02", t: "Study the chart", d: "Mark levels, add indicators on their own scale, and switch timeframes to see whether a pattern holds up." },
   { n: "03", t: "Practise, then review", d: "Place a virtual position or backtest a rule, then read what actually happened before real money is ever involved." },
 ];
@@ -117,11 +109,11 @@ export default function SeoHomePage({ variant }: HomeOpts) {
   const pathname = isLearn ? "/learn" : "/";
   const url = canonicalUrl(pathname);
   const title = isLearn
-    ? "Learn Technical Analysis, Indicators & Strategies — AlgoInsight"
-    : "AlgoInsight — Live Stock, ETF & Crypto Prices, Charts and AI Insights";
+    ? "Learn Paper Trading, Indicators & Backtests — AlgoInsight"
+    : "AlgoInsight — Market Learning & Paper Trading";
   const description = isLearn
-    ? "Free, non-advisory guides to technical indicators, strategies and paper trading. Learn RSI, MACD, moving averages, breakouts and more with AlgoInsight."
-    : "AlgoInsight tracks live prices, interactive charts, technicals and non-advisory AI insights across US stocks, Indian NSE / BSE stocks, ETFs, indices and cryptocurrencies. Paper-trade risk-free.";
+    ? "Worked lessons on paper-trading costs, moving averages, RSI, MACD and backtest drawdown. Hypothetical examples, sources and limitations."
+    : "Learn market concepts and practise with virtual money. Explore AlgoInsight’s charts, paper trading and observational AI tools, not investment advice.";
   const breadcrumbs = isLearn
     ? [{ name: "Home", url: canonicalUrl("/") }, { name: "Learn", url }]
     : [{ name: "Home", url }];
@@ -138,7 +130,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
 
       {isLearn ? (
         <>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Learn technical analysis</h1>
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Learn market concepts</h1>
           <p className="mt-3 text-muted-foreground max-w-3xl">{description}</p>
         </>
       ) : (
@@ -152,7 +144,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
               </div>
               <h1 className="mt-5">Learn the market<br /><span className="text-primary">without the risk</span></h1>
               <p className="website-hero-description mt-6 text-base leading-7 text-muted-foreground">
-                Explore stocks, ETFs, indices, and cryptocurrencies through detailed market data, historical statistics, and research tools. Test your ideas with virtual capital before putting real money at risk.
+                Learn market concepts here, then explore stocks and cryptocurrencies in the app through charts and research tools. Practise with virtual capital and understand the limits of historical results.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Button asChild className="website-button h-12 px-6 font-semibold"><Link to="/learn">Explore market basics</Link></Button>
@@ -241,50 +233,16 @@ export default function SeoHomePage({ variant }: HomeOpts) {
               <p className="mt-3">
                 If charts are new to you, start with the{" "}
                 <Link to="/learn" className="underline">learning guides</Link> first. Nothing on this website requires
-                an account; the simulator, watchlists and alerts do.
+                an account; practice portfolios, saved watchlists and alerts do.
               </p>
             </Reveal>
           </section>
         </>
       )}
 
-      {isLearn && (
-        <SeoSection heading="Guides we are writing">
-          <p>
-            We retired an older set of automatically generated indicator and strategy pages because they were too
-            thin to be useful. They are being replaced with a small number of fully hand-written guides, each one
-            covering what the tool measures, when it works, and — just as important — the conditions in which it
-            fails. The first guides in progress:
-          </p>
-          <ul className="mt-3 list-disc space-y-1.5 pl-5">
-            <li>RSI — momentum measurement, divergence, and why overbought is not a sell signal</li>
-            <li>MACD — what the crossover actually says, and where it lags</li>
-            <li>Moving averages — trend context, the golden cross, and whipsaw risk</li>
-            <li>Breakouts — volume confirmation and false-break behaviour</li>
-            <li>Paper trading — how to practise a rule set before real money is involved</li>
-          </ul>
-          <p className="mt-3">
-            Each guide is published only when it is complete and reviewed against our{" "}
-            <Link to="/editorial-policy" className="underline">editorial and AI content policy</Link>.
-          </p>
-        </SeoSection>
-      )}
+      {isLearn && <LearnLessons />}
 
-      {isLearn && (
-        <SeoSection heading="How to work through these guides">
-          <p>
-            Read the trend guides before the oscillators: moving averages and Supertrend describe direction, while RSI,
-            MACD and Stochastic describe momentum inside that direction, and momentum readings mean very different
-            things depending on which way the trend is running. Once two or three guides make sense, open the same
-            indicator on a live chart, then test the rule set in the backtester before it ever influences a decision.
-          </p>
-          <p>
-            Every guide here is educational. None of them is a recommendation, and each one names the conditions in
-            which the tool fails — because that is the part most tutorials leave out.
-          </p>
-        </SeoSection>
-      )}
-
+      {!isLearn && (
       <SeoSection heading="About AlgoInsight">
         <p>
           AlgoInsight is an independent market-research and paper-trading product for US stocks, Indian NSE stocks,
@@ -299,6 +257,7 @@ export default function SeoHomePage({ variant }: HomeOpts) {
           report an error or ask anything, <Link to="/contact">contact us</Link>.
         </p>
       </SeoSection>
+      )}
 
       {!isLearn && (
         <>

@@ -1,5 +1,10 @@
 # Roadmap
 
+## Comprehensive AdSense content audit (2026-10-27)
+- [ ] Read-only source, database and deployed/rendered URL inventory; classify findings before page edits
+- [ ] Prioritize and repair confirmed website navigation, content and transparency defects; preserve retired URLs/native exclusion
+- [ ] Verify changed pages and record exact coverage, remaining evidence gaps and review steps; no automatic deployment/submission
+
 ## Floating-glass website refinement (2026-10-27)
 - [x] Refine floating header and balanced wide-screen hero without changing app behavior or SEO
 - [x] Replace homemade store buttons with official, unmodified badge artwork
