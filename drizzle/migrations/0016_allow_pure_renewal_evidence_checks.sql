@@ -1,0 +1,2 @@
+GRANT EXECUTE ON FUNCTION public.play_renewal_evidence(jsonb,jsonb,text) TO PUBLIC;
+COMMENT ON FUNCTION public.play_renewal_evidence(jsonb,jsonb,text) IS 'Pure parser for supplied Google responses; reads no tables and grants nothing.';
