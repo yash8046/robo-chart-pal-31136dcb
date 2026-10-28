@@ -26,7 +26,7 @@ const corsHeaders = {
 };
 
 const FN = "nl-to-strategy";
-const DEFAULT_MODEL = "google/gemini-2.5-flash-lite";
+const DEFAULT_MODEL = "google/gemini-3.1-flash-lite";
 const COST = 2;
 
 // Hard caps — anything outside is clamped to a safe default so a bad LLM

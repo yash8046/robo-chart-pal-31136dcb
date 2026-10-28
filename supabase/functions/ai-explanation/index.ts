@@ -146,7 +146,7 @@ Mention conflicting signals explicitly. Never miscategorize a positive-score fac
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash-lite',
+        model: 'google/gemini-3.1-flash-lite',
         temperature: 0,
         top_p: 0,
         response_format: { type: 'json_object' },

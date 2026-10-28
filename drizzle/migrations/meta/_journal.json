@@ -127,6 +127,13 @@
       "when": 1793184735517,
       "tag": "0017_use_lowest_cost_ai_models",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793184996418,
+      "tag": "0018_use_supported_lowest_cost_ai_model",
+      "breakpoints": true
     }
   ]
 }

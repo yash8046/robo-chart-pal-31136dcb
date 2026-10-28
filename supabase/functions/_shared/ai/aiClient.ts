@@ -14,7 +14,7 @@ import { HttpError } from "../http/errors.ts";
 const BASE_URL = "https://ai.gateway.lovable.dev/v1";
 
 /** Project default chat model. Override per call-site when needed. */
-export const DEFAULT_CHAT_MODEL = "google/gemini-2.5-flash-lite";
+export const DEFAULT_CHAT_MODEL = "google/gemini-3.1-flash-lite";
 
 /**
  * Build an AI SDK provider bound to Lovable AI Gateway. `structuredOutputs`

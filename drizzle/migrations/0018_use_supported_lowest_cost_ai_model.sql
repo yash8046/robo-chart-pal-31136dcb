@@ -1,0 +1,1 @@
+UPDATE public.api_settings SET value = 'google/gemini-3.1-flash-lite', updated_at = now() WHERE key LIKE 'MODEL\_%';

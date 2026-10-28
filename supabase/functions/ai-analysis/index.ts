@@ -296,7 +296,7 @@ Instructions:
 
 Provide your observational analysis as JSON.`;
 
-    const baseModel = (await getApiSetting("MODEL_AI_ANALYSIS")) || "google/gemini-2.5-flash-lite";
+    const baseModel = (await getApiSetting("MODEL_AI_ANALYSIS")) || "google/gemini-3.1-flash-lite";
     const aiModel = tierCfg.model || baseModel;
     // Multilingual override: keep JSON keys, headlines basis strings in English (parsers depend on them),
     // but translate all *human-readable* free text fields into the user's chosen language.

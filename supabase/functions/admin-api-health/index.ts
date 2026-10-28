@@ -110,7 +110,7 @@ async function checkLovableAI(): Promise<CheckResult> {
     method: "POST",
     init: {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash-lite", messages: [{ role: "user", content: "ping" }], max_tokens: 1 }),
+      body: JSON.stringify({ model: "google/gemini-3.1-flash-lite", messages: [{ role: "user", content: "ping" }], max_tokens: 1 }),
     },
     okDetail: () => "Chat endpoint reachable",
   });
