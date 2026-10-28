@@ -14,11 +14,10 @@ import { formatDistanceToNow } from 'date-fns';
 // Keep this list aligned with the gateway catalog.
 const MODEL_CHOICES: { value: string; label: string; hint: string }[] = [
   { value: 'google/gemini-3-flash-preview',     label: 'Gemini 3 Flash (preview)',  hint: 'Fast, balanced — default' },
-  { value: 'google/gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash-Lite',   hint: 'Cheapest, very fast' },
   { value: 'google/gemini-3.1-pro-preview',     label: 'Gemini 3.1 Pro (preview)',  hint: 'Deepest reasoning' },
   { value: 'google/gemini-2.5-pro',             label: 'Gemini 2.5 Pro',            hint: 'Strong, multimodal' },
   { value: 'google/gemini-2.5-flash',           label: 'Gemini 2.5 Flash',          hint: 'Cheaper than Pro' },
-  { value: 'google/gemini-3.1-flash-lite',      label: 'Gemini 3.1 Flash-Lite',     hint: 'Cheap, simple tasks' },
+  { value: 'google/gemini-3.1-flash-lite',      label: 'Gemini 3.1 Flash-Lite',     hint: 'Cheapest current — default' },
   { value: 'openai/gpt-5',                      label: 'GPT-5',                     hint: 'Top-tier, expensive' },
   { value: 'openai/gpt-5-mini',                 label: 'GPT-5 mini',                hint: 'Balanced cost' },
   { value: 'openai/gpt-5-nano',                 label: 'GPT-5 nano',                hint: 'Cheapest GPT-5' },
