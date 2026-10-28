@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Google Play renewal revenue is recorded separately from token-level purchases, keyed by the full store-confirmed successful order ID; derive cycle dates only from prior Google expiry evidence, retain INR provider price and test flags, and never grant credits or rewrite original purchase dates for reporting.
+
 - App Open loads require a foreground, signed-in, enabled placement; failed loads back off until another eligible lifecycle request rather than retrying in the background, reducing unused native requests without changing consent or entitlement gates.
 
 - Banner eligibility subscribes to onboarding changes directly; native attachment must confirm shown=true, and failed attachments release their loaded token, so silent failures cannot masquerade as displayed ads or leak views.

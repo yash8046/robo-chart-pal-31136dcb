@@ -113,6 +113,13 @@
       "when": 1793184183138,
       "tag": "0015_record_verified_play_renewal_revenue",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1793184343055,
+      "tag": "0016_allow_pure_renewal_evidence_checks",
+      "breakpoints": true
     }
   ]
 }

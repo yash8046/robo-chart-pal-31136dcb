@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Missing Elite upgrade in admin (2026-10-28)
-- [ ] Trace the 18 October Elite upgrade and last-30-days reporting filters
-- [ ] Repair confirmed reporting defects without inventing payment evidence; test and verify the admin view
+- [x] Trace the 18 October Elite payment: Google-confirmed ₹499 renewal was hidden under the 18 September purchase date
+- [x] Record confirmed renewals separately with duplicate guards; 4 tests pass; signed-in admin shows ₹598 for last 30 days and the 18/10/2026 Elite row
 
 ## Banner loading regression (2026-10-28)
 - [x] Reproduce and repair stale onboarding eligibility and failed native attachment handling without speculative retries; live adsEnabled=true and all ad kill switches=false
