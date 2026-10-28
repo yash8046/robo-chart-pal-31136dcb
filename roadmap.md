@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Banner loading regression (2026-10-28)
-- [ ] Reproduce and repair stale onboarding eligibility and failed native attachment handling without speculative retries
-- [ ] Run banner and ad-economy regressions
+- [x] Reproduce and repair stale onboarding eligibility and failed native attachment handling without speculative retries; live adsEnabled=true and all ad kill switches=false
+- [x] 17 banner/ad-economy tests passed; preview build OK; failures now report load, layout or attachment reason instead of disappearing silently
 - [ ] Confirm actual installed-app banner delivery — requires updated native app and device logs
 
 ## Adaptive market banners (2026-10-27)
