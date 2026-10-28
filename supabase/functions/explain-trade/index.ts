@@ -23,7 +23,7 @@ const corsHeaders = {
 };
 
 const FN = "explain-trade";
-const DEFAULT_MODEL = "google/gemini-3-flash-preview";
+const DEFAULT_MODEL = "google/gemini-2.5-flash-lite";
 const COST = 1;
 
 type TradePayload = {

@@ -273,10 +273,10 @@ Close with: "AI Insight — observational, educational only. Not investment advi
       { role: 'user', content: body.message },
     ];
 
-    const baseChatModel = (await getApiSetting('MODEL_ALGO_BOT_CHAT')) || 'google/gemini-3-flash-preview';
+    const baseChatModel = (await getApiSetting('MODEL_ALGO_BOT_CHAT')) || 'google/gemini-2.5-flash-lite';
     // Switched from gemini-2.5-pro → gemini-3.5-flash for ~3x faster reports
     // without a meaningful quality drop on our prompt shape.
-    const baseReportModel = (await getApiSetting('MODEL_ALGO_BOT_REPORT')) || 'google/gemini-3.5-flash';
+    const baseReportModel = (await getApiSetting('MODEL_ALGO_BOT_REPORT')) || 'google/gemini-2.5-flash-lite';
     const model = mode === 'report'
       ? (tierCfg.reportModel || baseReportModel)
       : (tierCfg.chatModel || baseChatModel);

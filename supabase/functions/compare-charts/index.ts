@@ -23,7 +23,7 @@ const corsHeaders = {
 };
 
 const FN = "compare-charts";
-const DEFAULT_MODEL = "google/gemini-3-flash-preview";
+const DEFAULT_MODEL = "google/gemini-2.5-flash-lite";
 const COST = 2; // comparison costs slightly more than single explain
 
 serve(async (req) => {
