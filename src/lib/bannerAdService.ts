@@ -85,6 +85,7 @@ export async function showBannerAd(
 ): Promise<BannerAdHandle | null> {
   if (!isNative()) return null;
   const { prod, test } = getBannerAdUnits();
+  let loadedToken: string | undefined;
   try {
     const res = await Bridge.loadBanner({
       adUnitId: prod,
@@ -92,19 +93,29 @@ export async function showBannerAd(
       placement,
       widthDp: Math.max(1, Math.round(widthDp)),
     });
-    if (!res.loaded || !res.token) return null;
+    if (!res.loaded || !res.token) {
+      console.warn('[BannerAd]', placement, 'load failed:', res.reason ?? 'no token returned');
+      return null;
+    }
     const token = res.token;
+    loadedToken = token;
     const heightDp = res.heightDp && res.heightDp > 0 ? res.heightDp : DEFAULT_BANNER_HEIGHT_DP;
     let showRect: NativeAdRect = rect;
     if (prepareRect) {
       const prepared = await prepareRect(heightDp);
       if (!prepared || prepared.height < 1) {
+        console.warn('[BannerAd]', placement, 'slot layout unavailable');
         try { await Bridge.destroyNative({ token }); } catch {}
         return null;
       }
       showRect = prepared;
     }
-    await Bridge.showNative({ token, ...showRect, height: prepareRect ? showRect.height : heightDp });
+    const shown = await Bridge.showNative({ token, ...showRect, height: prepareRect ? showRect.height : heightDp });
+    if (!shown.shown) {
+      console.warn('[BannerAd]', placement, 'native attachment failed');
+      try { await Bridge.destroyNative({ token }); } catch {}
+      return null;
+    }
 
     let destroyed = false;
     let inFlight = false;
@@ -136,7 +147,11 @@ export async function showBannerAd(
         try { await Bridge.setHidden({ token, hidden }); } catch {}
       },
     };
-  } catch {
+  } catch (error) {
+    console.warn('[BannerAd]', placement, 'bridge failed:', error instanceof Error ? error.message : 'native error');
+    if (loadedToken) {
+      try { await Bridge.destroyNative({ token: loadedToken }); } catch {}
+    }
     return null;
   }
 }

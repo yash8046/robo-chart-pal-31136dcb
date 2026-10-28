@@ -18,7 +18,7 @@
  * in place — no destroy/re-request, so no 60px → 0 → 60px jump.
  */
 import { Capacitor } from '@capacitor/core';
-import { isOnboardingActive } from '@/services/adDecisionEngine';
+import { isOnboardingActive, subscribeOnboardingActive } from '@/services/adDecisionEngine';
 import { isGuestMode } from '@/lib/guestMode';
 import { blockNativeAdOverlay } from '@/lib/nativeAdOverlayVisibility';
 
@@ -152,6 +152,9 @@ export function setAdForeground(fg: boolean) {
 }
 
 // ─── Ambient wiring ───────────────────────────────────────────────────────
+// Reopen eligible slots when a tour/wizard closes even without a route or
+// auth event; otherwise subscribers can remain stuck at the old false gate.
+subscribeOnboardingActive(emit);
 if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => setAdForeground(!document.hidden));
   window.addEventListener('hashchange', () => markRouteTransition());

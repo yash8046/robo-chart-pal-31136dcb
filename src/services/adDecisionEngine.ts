@@ -38,13 +38,22 @@ let totalSessionAdCount = 0;
 let navCount = 0;
 let criticalActionDepth = 0;
 let onboardingActive = false;
+const onboardingListeners = new Set<() => void>();
 
 /**
  * While true, all ads are suppressed — used during the guided tour and the
  * first-run onboarding wizard (before the user picks an account region).
  */
-export function setOnboardingActive(on: boolean) { onboardingActive = on; }
+export function setOnboardingActive(on: boolean) {
+  if (onboardingActive === on) return;
+  onboardingActive = on;
+  onboardingListeners.forEach((listener) => listener());
+}
 export function isOnboardingActive() { return onboardingActive; }
+export function subscribeOnboardingActive(listener: () => void): () => void {
+  onboardingListeners.add(listener);
+  return () => { onboardingListeners.delete(listener); };
+}
 
 function statsFor(p: AdPlacement): PlacementStats {
   if (!stats[p]) stats[p] = { lastShownAt: 0, sessionCount: 0, hourTimestamps: [] };
