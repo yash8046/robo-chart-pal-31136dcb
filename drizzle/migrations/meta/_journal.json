@@ -120,6 +120,13 @@
       "when": 1793184343055,
       "tag": "0016_allow_pure_renewal_evidence_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793184735517,
+      "tag": "0017_use_lowest_cost_ai_models",
+      "breakpoints": true
     }
   ]
 }
