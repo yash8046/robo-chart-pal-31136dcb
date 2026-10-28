@@ -1,5 +1,9 @@
 # Roadmap
 
+## Missing Elite upgrade in admin (2026-10-28)
+- [ ] Trace the 18 October Elite upgrade and last-30-days reporting filters
+- [ ] Repair confirmed reporting defects without inventing payment evidence; test and verify the admin view
+
 ## Banner loading regression (2026-10-28)
 - [x] Reproduce and repair stale onboarding eligibility and failed native attachment handling without speculative retries; live adsEnabled=true and all ad kill switches=false
 - [x] 17 banner/ad-economy tests passed; preview build OK; failures now report load, layout or attachment reason instead of disappearing silently
