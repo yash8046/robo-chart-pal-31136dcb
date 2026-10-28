@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 // Exercise the actual database evidence function with synthetic provider responses.
 function evidence(previous: object, current: object) {
   const sql = `select * from public.play_renewal_evidence('${JSON.stringify(previous)}'::jsonb, '${JSON.stringify(current)}'::jsonb, 'algo_499')`;
-  return JSON.parse(execFileSync('lovable', ['supabase', 'query', sql, '--json'], { encoding: 'utf8' }));
+  const result = JSON.parse(execFileSync('lovable', ['supabase', 'query', sql, '--json'], { encoding: 'utf8' }));
+  return result.rows;
 }
 const item = (order: string, expiry: string, units = '499') => ({
   productId: 'algo_499', latestSuccessfulOrderId: order, expiryTime: expiry,
