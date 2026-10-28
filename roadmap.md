@@ -1,5 +1,10 @@
 # Roadmap
 
+## Banner loading regression (2026-10-28)
+- [ ] Reproduce and repair stale onboarding eligibility and failed native attachment handling without speculative retries
+- [ ] Run banner and ad-economy regressions
+- [ ] Confirm actual installed-app banner delivery — requires updated native app and device logs
+
 ## Adaptive market banners (2026-10-27)
 - [x] Confirm Android/iOS already use SDK adaptive sizing and retain existing Stocks/Crypto Watchlist Gainers and Crypto Top Losers banners
 - [x] Add the missing Stocks Top Losers banner for enabled markets with available losers

@@ -12,7 +12,7 @@ import { showBannerAd } from '@/lib/bannerAdService';
 import type { NativeAdRect } from '@/lib/nativeAdService';
 
 const rect = { x: 16, y: 200, width: 360, height: 0 } as NativeAdRect;
-afterEach(() => vi.clearAllMocks());
+afterEach(() => { vi.clearAllMocks(); mocks.showNative.mockResolvedValue({ shown: true }); });
 
 describe('adaptive banner dimensions', () => {
   it('uses the measured slot width and the SDK height in the committed layout', async () => {
@@ -45,5 +45,19 @@ describe('adaptive banner dimensions', () => {
     expect(handle).toBeNull();
     expect(mocks.destroyNative).toHaveBeenCalledWith({ token: 'unmounted' });
     expect(mocks.showNative).not.toHaveBeenCalled();
+  });
+
+  it('releases a loaded token when native attachment reports failure', async () => {
+    mocks.loadBanner.mockResolvedValue({ loaded: true, token: 'failed-attach', heightDp: 72 });
+    mocks.showNative.mockResolvedValue({ shown: false });
+    expect(await showBannerAd('crypto_losers_top', rect, 360)).toBeNull();
+    expect(mocks.destroyNative).toHaveBeenCalledWith({ token: 'failed-attach' });
+  });
+
+  it('releases a loaded token when native attachment rejects', async () => {
+    mocks.loadBanner.mockResolvedValue({ loaded: true, token: 'rejected-attach', heightDp: 72 });
+    mocks.showNative.mockRejectedValue(new Error('no content root'));
+    expect(await showBannerAd('crypto_losers_top', rect, 360)).toBeNull();
+    expect(mocks.destroyNative).toHaveBeenCalledWith({ token: 'rejected-attach' });
   });
 });
