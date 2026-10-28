@@ -2720,6 +2720,51 @@ export type Database = {
           },
         ]
       }
+      play_renewal_revenue: {
+        Row: {
+          amount: number
+          created_at: string
+          currency: string
+          date_source: string
+          environment: string
+          id: string
+          is_test: boolean
+          order_id: string
+          product_id: string
+          provider_evidence: Json
+          purchase_time: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          currency: string
+          date_source?: string
+          environment: string
+          id?: string
+          is_test?: boolean
+          order_id: string
+          product_id: string
+          provider_evidence: Json
+          purchase_time: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          date_source?: string
+          environment?: string
+          id?: string
+          is_test?: boolean
+          order_id?: string
+          product_id?: string
+          provider_evidence?: Json
+          purchase_time?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       portfolio_balance: {
         Row: {
           balance: number
@@ -5425,6 +5470,14 @@ export type Database = {
             }
             Returns: Json
           }
+      play_renewal_evidence: {
+        Args: { _new: Json; _old: Json; _product: string }
+        Returns: {
+          amount: number
+          order_id: string
+          purchase_time: string
+        }[]
+      }
       portfolio_alert_symbols: {
         Args: never
         Returns: {
