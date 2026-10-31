@@ -22,6 +22,15 @@ References evaluated:
 Activation still requires actual contract OHLCV, historical expiry/lot metadata and verified commercial public-app display/replay permission. No paid licence was purchased, no scraper restriction bypassed, and samples remain explicitly synthetic.
 
 ## Validation
+### Live data follow-up (2026-10-31)
+The requested free-library/scraping route was checked again for live NSE F&O display. Public endpoint availability and an open-source wrapper licence do not establish commercial market-data redistribution permission. No free source with verified rights was identified, so no live scraper was connected and historical replay is unchanged.
+
+Additional primary references:
+- https://www.nseindia.com/static/nse-terms-of-use
+- https://www.nseindia.com/static/market-data/data-subscription-fees
+- https://nsearchives.nseindia.com/web/sites/default/files/inline-files/Non_Display_Policy.pdf
+
+### Replay checks
 - Replay, trading-charge and plan-limit suites: 22 tests passed.
 - Signed-in phone workflow: Futures start, buy, positions readback, close, save, return to recent sessions and restore completed trade.
 - Charts picker opens shared F&O workspace; Options candles render; phone settings work.
