@@ -75,37 +75,4 @@ export function parseFnoSnapshot(payload: unknown, underlying: string, kind: Liv
   return { source: 'NSE public market snapshot', sourceTimestamp, fetchedAt, underlying, kind, quotes };
 }
 
-const cache = new Map<string, { expires: number; value?: FnoSnapshot; error?: string }>();
-const pending = new Map<string, Promise<FnoSnapshot>>();
-export async function fetchFnoSnapshot(underlying: string, kind: LiveKind): Promise<FnoSnapshot> {
-  const key = `${underlying}:${kind}`;
-  const saved = cache.get(key);
-  if (saved && saved.expires > Date.now()) {
-    if (saved.value) return saved.value;
-    throw new Error(saved.error);
-  }
-  const running = pending.get(key);
-  if (running) return running;
-  const request = (async () => {
-    try {
-      const response = await fetch(`https://www.nseindia.com/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolDerivativesData&symbol=${encodeURIComponent(underlying)}`, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error(`Public F&O source unavailable (HTTP ${response.status}).`);
-      const value = parseFnoSnapshot(await response.json(), underlying, kind, new Date().toISOString());
-      cache.set(key, { expires: Date.now() + 60000, value });
-      return value;
-    } catch (error) {
-      const message = error instanceof Error && error.name === 'TimeoutError'
-        ? 'Public F&O source timed out. Try again later.'
-        : error instanceof Error && error.message.startsWith('Public F&O')
-          ? error.message
-          : error instanceof Error && error.message.startsWith('Contract quotes')
-            ? error.message
-            : 'Public F&O source did not return contract data. Try again later.';
-      console.warn('[fno-live] Source request failed', { underlying, kind, reason: message, errorType: error instanceof Error ? error.name : 'Unknown' });
-      cache.set(key, { expires: Date.now() + 60000, error: message });
-      throw new Error(message);
-    } finally { pending.delete(key); }
-  })();
-  pending.set(key, request);
-  return request;
-}
+// Legacy parser retained only for compatibility tests. Production uses _shared/fno.
