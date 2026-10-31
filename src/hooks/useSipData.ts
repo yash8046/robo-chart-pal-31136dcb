@@ -203,6 +203,8 @@ export function useCreateSip() {
         if (execErr) {
           console.error('Immediate SIP execution failed:', execErr);
           toast.error('SIP created, but first investment failed. Will retry shortly.');
+        } else if (execData?.result === 'deferred') {
+          toast.info('SIP scheduled', { description: execData.reason });
         } else if (execData?.result === 'failed') {
           console.warn('SIP first execution failed:', execData);
           const reason = execData.reason || 'Unknown error';

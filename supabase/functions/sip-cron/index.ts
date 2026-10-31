@@ -11,6 +11,7 @@ import {
 } from "../_shared/tradingCalendar.ts";
 import { calculateCharges, type ChargeMarket } from "../_shared/tradingCharges.ts";
 import { formatMoney } from "../_shared/format-money.ts";
+import { sipEligibility, sipPriceRetryAt } from "../_shared/sipExecution.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -199,8 +200,10 @@ function nextTargetYmd(prevTargetYmd: string, originalDay: number, region: Marke
 async function processSip(
   supabase: ReturnType<typeof createClient>,
   plan: Record<string, unknown>,
-): Promise<{ result: "success" | "failed"; reason?: string; price?: number; quantity?: number }> {
+): Promise<{ result: "success" | "failed" | "deferred"; reason?: string; price?: number; quantity?: number }> {
   const planId = String(plan.id);
+  const eligibility = sipEligibility(plan, Date.now());
+  if (eligibility !== 'due') return { result: 'deferred', reason: eligibility === 'inactive' ? 'SIP is not active' : 'Next SIP investment is scheduled for a future date' };
   try {
     const market = plan.asset_type === "crypto" ? "crypto" : "stock";
     const monthlyBudget = Number(plan.monthly_budget);
@@ -299,7 +302,7 @@ async function processSip(
         }
         await supabase.from("sip_plans").update(updatePayload).eq("id", planId);
         console.log(`[SIP ${planId}] skipped — ${sipMarket} market closed; retry at ${retryAt}${isFirstCycle ? ` (re-anchored to day ${reanchorDay})` : ""}`);
-        return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${retryAt}` };
+        return { result: "deferred", reason: `Market closed (${sipMarket}). Will retry at next open: ${retryAt}` };
       }
     }
 
@@ -318,12 +321,7 @@ async function processSip(
     // "market data unavailable" even though the market was actually open.
     if (!price || price <= 0) {
       // Bump retry to next trading day so we don't hammer Yahoo on weekends/holidays.
-      const retryMs = market === "stock"
-        ? getNextTradingDay(Date.now() + 60_000, sipMarket)
-        : Date.now() + 60 * 60_000;
-      const retryAt = market === "stock"
-        ? targetDateToRunAt(ymdLocal(retryMs, sipMarket), "stock", sipMarket)
-        : new Date(retryMs).toISOString();
+      const retryAt = sipPriceRetryAt(Date.now(), assetType, sipMarket);
       await supabase.from("sip_plans")
         .update({ next_run_at: retryAt, last_execution_status: "market_data_unavailable" })
         .eq("id", planId);
@@ -342,7 +340,7 @@ async function processSip(
           },
         });
       } catch (e) { console.error("failure notification error", e); }
-      return { result: "failed", reason: "Market data unavailable or market closed" };
+      return { result: "deferred", reason: "Market data unavailable. Investment remains scheduled for retry." };
     }
 
     // ── Compute NEXT cycle (anchored on original day, shifted for trading day) ──
@@ -707,10 +705,12 @@ Deno.serve(async (req: Request) => {
     const supabase = createClient(supabaseUrl, serviceKey);
 
     let planId: string | undefined;
+    let source: string | undefined;
     if (req.method === "POST") {
       try {
         const body = await req.json();
         planId = body?.planId;
+        source = body?.source;
       } catch { /* no body */ }
     }
 
@@ -758,10 +758,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const nowIso = new Date().toISOString();
-    const { data: plans, error: plansErr } = await supabase
+    let dueQuery = supabase
       .from("sip_plans").select("*")
       .eq("status", "active")
       .lte("next_run_at", nowIso);
+    if (source === 'cron-crypto') dueQuery = dueQuery.eq('asset_type', 'crypto');
+    const { data: plans, error: plansErr } = await dueQuery;
 
     if (plansErr) throw plansErr;
     if (!plans?.length) {
@@ -770,10 +772,11 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    let success = 0, failed = 0;
+    let success = 0, failed = 0, deferred = 0;
     for (const plan of plans) {
       const r = await processSip(supabase, plan);
       if (r.result === "success") success++;
+      else if (r.result === "deferred") deferred++;
       else failed++;
     }
 
@@ -781,7 +784,7 @@ Deno.serve(async (req: Request) => {
     // executed by the `execute-limit-orders` cron. No work here.
 
     return new Response(JSON.stringify({
-      success, failed, total: plans.length,
+      success, failed, deferred, total: plans.length,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
