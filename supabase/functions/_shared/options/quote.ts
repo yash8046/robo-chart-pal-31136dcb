@@ -33,7 +33,7 @@ export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
     const quote: FnoServerQuote = {
       symbol: inst.symbol, spot: live.regularMarketPrice, prevClose: live.previousClose,
       iv: vix ? (vix / 100) * inst.ivFactor : inst.fallbackIv, ivSource: vix ? 'india_vix' : 'fallback',
-      asOf: now, marketOpen: isFnoMarketOpen(now),
+      asOf: typeof (live.raw as Record<string, unknown>)?.regularMarketTime === 'number' ? Number((live.raw as Record<string, unknown>).regularMarketTime) * 1000 : 0, marketOpen: isFnoMarketOpen(now),
       expiries: listExpiries(inst, now), futuresExpiries: listExpiries({ ...inst, expiry: { ...inst.expiry, weekly: false } }, now),
       lotSize: inst.lotSize, strikeStep: inst.strikeStep,
     };

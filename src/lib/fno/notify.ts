@@ -30,14 +30,11 @@ export function notifyFnoEvents(events: OrderEvent[] | undefined, silentCancelRe
       const title = `${what}: ${e.label}`;
       const body = `Premium ${e.price !== undefined ? money(e.price) : ''}${e.realized !== undefined ? ` · realized ${e.realized >= 0 ? '+' : '-'}${money(Math.abs(e.realized))}` : ''} (virtual)`;
       toast.success(title, { description: body });
-      if (e.category !== 'bracket_entry') void sendPush(title, body, { type: 'fno_order_filled', dedupe_key: `fno_fill:${e.orderId}` });
     } else if (e.type === 'rejected') {
       toast.error(`Order rejected: ${e.label}`, { description: e.reason });
-      void sendPush(`F&O order rejected: ${e.label}`, e.reason ?? 'Order could not be filled', { type: 'fno_order_rejected', dedupe_key: `fno_reject:${e.orderId}` });
     } else if (e.type === 'cancelled' && !silentCancelReasons.includes(e.reason ?? '')) {
       const why = e.reason === 'day_expired' ? 'DAY order expired at session close' : e.reason === 'ioc_not_triggered' ? 'IOC not filled immediately' : e.reason === 'contract_expired' ? 'Contract expired' : 'Cancelled';
       toast.message(`${why}: ${e.label}`, { description: 'Locked funds released.' });
-      void sendPush(`F&O order cancelled: ${e.label}`, `${why}. Locked funds released.`, { type: 'fno_order_cancelled', dedupe_key: `fno_cancel:${e.orderId}` });
     }
   }
 }

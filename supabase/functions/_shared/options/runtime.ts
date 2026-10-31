@@ -10,8 +10,8 @@ let cached: { at: number; settings: FnoSettings } | null = null;
 let inflight: Promise<FnoSettings> | null = null;
 
 // deno-lint-ignore no-explicit-any
-export async function loadFnoRuntime(admin: any): Promise<FnoSettings> {
-  if (cached && Date.now() - cached.at < TTL_MS) return cached.settings;
+export async function loadFnoRuntime(admin: any, requireFresh = false): Promise<FnoSettings> {
+  if (!requireFresh && cached && Date.now() - cached.at < TTL_MS) return cached.settings;
   if (inflight) return inflight;
   inflight = (async () => {
     const [flags, specs, holidays] = await Promise.all([
@@ -19,6 +19,7 @@ export async function loadFnoRuntime(admin: any): Promise<FnoSettings> {
       admin.from('fno_instrument_specs').select('*'),
       admin.from('trading_holidays').select('holiday_date,exchange,name,is_full_day').eq('exchange', 'NSE'),
     ]);
+    if (requireFresh && (flags.error || specs.error || holidays.error)) throw new Error('F&O controls unavailable; automated fills deferred.');
     const settings = flags.error ? (cached?.settings ?? DEFAULT_FNO_SETTINGS) : settingsFromFlags(flags.data);
     if (!specs.error) setFnoInstruments(specs.data as FnoInstrumentSpecRow[]);
     if (!holidays.error) setIndianHolidays(holidayRowsToMap(holidays.data as HolidayRow[]));

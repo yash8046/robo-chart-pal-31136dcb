@@ -1,5 +1,10 @@
 # Roadmap
 
+## Closed-app F&O order fills (2026-11-01)
+- [ ] Add guarded market-hours-only, wake-on-orders scheduled checker; shared server pricing and atomic account commits
+- [ ] Durable deduplicated fill notifications and open-app reconciliation; preserve settlement schedules
+- [ ] Test market windows, holidays, kill switch, concurrent commits, margin/OCO and deployed job; real closed-app fill waits for market hours
+
 ## F&O remaining phases (2026-11-01)
 - [x] Admin controls: F&O on/off, trading kill switch, AI switch, chain refresh seconds, margin %; DB lot sizes/strike steps (Jan-2026 values flagged for review) and holiday calendar with admin editors; signed-in admin page renders
 - [x] Limit and bracket orders (DAY/IOC), locked funds, server-priced fills, open-orders list with cancel and SL/target edits, watcher + toasts/push; signed-in queued DAY limit locked and cancel released funds
