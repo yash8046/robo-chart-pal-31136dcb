@@ -10,6 +10,9 @@ import { atmStrike, genStrikes } from '../../../supabase/functions/_shared/optio
 import { priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
 import { analyzeStrategy, buildTemplate, STRATEGY_TEMPLATES, type LegSpec, type PricedLeg, type StrategyTemplate } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
+import { useFnoSettings } from '@/lib/fno/config';
+import { useGamificationContext } from '@/contexts/GamificationContext';
+import { FnoExplainButton, FnoViewGenerator } from './FnoAiInsight';
 
 const fmtMoney = (v: number | null) => v === null ? 'Unlimited' : inr(v, 0);
 
@@ -19,6 +22,8 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
   const [template, setTemplate] = useState<StrategyTemplate | 'Custom'>('Iron Condor');
   const [legs, setLegs] = useState<LegSpec[]>(() => buildTemplate('Iron Condor', atm, inst.strikeStep));
   const account = useFnoAccount();
+  const { aiEnabled, tradingKill, marginPct } = useFnoSettings();
+  const { awardXP, unlockAchievement } = useGamificationContext();
   // Re-centre template legs when the instrument changes.
   useEffect(() => { if (template !== 'Custom') setLegs(buildTemplate(template, atm, inst.strikeStep)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [quote.symbol]);
 
@@ -26,7 +31,7 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
   const market = marketInputs(quote);
   const priced: PricedLeg[] = legs.map(l => ({ ...l, entryPrice: priceLeg(l, inst, expiry, market) }));
   const analysis = priced.length ? analyzeStrategy(priced, inst.lotSize, expiry, market) : null;
-  const margin = priced.length ? requiredMargin(priced, inst.lotSize, expiry, market) : 0;
+  const margin = priced.length ? requiredMargin(priced, inst.lotSize, expiry, market, marginPct) : 0;
   const hasFuture = legs.some(l => l.kind === 'future');
   const futureBlocked = hasFuture && !isMonthlyExpiry(inst, expiry);
   const rr = analysis && analysis.maxProfit !== null && analysis.maxLoss ? analysis.maxProfit / analysis.maxLoss : null;
@@ -39,7 +44,11 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
   const zeroOffset = max === min ? 0.5 : max / (max - min);
 
   const submit = () => account.open.mutate({ symbol: quote.symbol, expiry, legs, strategyName: template === 'Custom' ? 'Custom strategy' : template }, {
-    onSuccess: () => toast.success(`${template === 'Custom' ? 'Strategy' : template} added to practice positions`),
+    onSuccess: () => {
+      toast.success(`${template === 'Custom' ? 'Strategy' : template} added to practice positions`);
+      awardXP('FNO_TRADE').catch(() => {}); unlockAchievement('fno_first_trade').catch(() => {});
+      if (legs.length > 1) { awardXP('FNO_STRATEGY_ADDED').catch(() => {}); unlockAchievement('fno_first_strategy').catch(() => {}); }
+    },
     onError: e => toast.error(e.message),
   });
 
@@ -64,6 +73,7 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
             </div>
           ))}
         </div>
+        {aiEnabled && <div className="border-t border-border pt-3"><FnoViewGenerator symbol={quote.symbol} expiry={expiry} onLegs={g => { setTemplate('Custom'); setLegs(g.legs.filter(l => l.kind === 'option' || isMonthlyExpiry(inst, expiry))); }} /></div>}
       </aside>
       <section className="order-first min-w-0 space-y-3 lg:order-none">
         <div className="glass-card rounded-2xl p-3">
@@ -94,9 +104,10 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
           <Metric label="Net Δ / Θ / ν" value={[analysis.greeks.delta, analysis.greeks.theta, analysis.greeks.vega].map(v => (Math.abs(v) < 0.5 ? 0 : v).toFixed(0)).join(' / ')} />
         </div>}
         <div className="sticky bottom-[calc(var(--app-safe-area-inset-bottom)+92px)] md:bottom-2 glass-card-strong flex flex-wrap items-center gap-2 rounded-2xl p-3">
-          <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">{futureBlocked ? 'Futures legs need a monthly expiry.' : quote.marketOpen ? 'Every leg fills together at the server model price.' : 'Market closed — you can explore payoffs now; orders open 9:15 AM IST.'}</p>
-          <Button className="btn-gradient-primary min-h-11 rounded-full px-5" disabled={!legs.length || futureBlocked || !quote.marketOpen || account.open.isPending} onClick={submit}>{account.open.isPending && <Loader2 className="animate-spin" />}Add to practice positions</Button>
+          <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">{tradingKill ? 'New practice orders are paused by the admin.' : futureBlocked ? 'Futures legs need a monthly expiry.' : quote.marketOpen ? 'Every leg fills together at the server model price.' : 'Market closed — you can explore payoffs now; orders open 9:15 AM IST.'}</p>
+          <Button className="btn-gradient-primary min-h-11 rounded-full px-5" disabled={!legs.length || futureBlocked || !quote.marketOpen || tradingKill || account.open.isPending} onClick={submit}>{account.open.isPending && <Loader2 className="animate-spin" />}Add to practice positions</Button>
         </div>
+        {aiEnabled && legs.length > 0 && !futureBlocked && <FnoExplainButton label="Explain this strategy" payload={{ mode: 'strategy', symbol: quote.symbol, expiry, legs }} onExplained={() => { awardXP('FNO_PAYOFF_ANALYZED').catch(() => {}); unlockAchievement('fno_payoff_analyzed').catch(() => {}); }} />}
         <p className="text-[11px] text-muted-foreground">Payoff, probability and greeks are model estimates (Black-Scholes, lognormal). Observations only — not a recommendation.</p>
       </section>
     </div>
