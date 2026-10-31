@@ -34,6 +34,9 @@ Additional primary references:
 - https://www.nseindia.com/static/market-data/data-subscription-fees
 - https://nsearchives.nseindia.com/web/sites/default/files/inline-files/Non_Display_Policy.pdf
 
+### Scraper retry (18:12 UTC)
+Deployed diagnostics identify an upstream fetch TypeError for both Futures and Options, rather than a confirmed parser failure. Ordinary NIFTY/BANKNIFTY option-chain requests and candidate OI-spurts/pre-open endpoints timed out in read-only research; curl returned HTTP/2 stream errors with no body. These signals do not establish whether the cause is provider rejection or network-path failure. No usable contract response was obtained. Failure caching and historical isolation remain unchanged; 15 tests pass, build OK, and signed-in pages have no overflow or browser errors. Live delivery remains blocked by unreachable public data.
+
 ### Replay checks
 - Replay, trading-charge and plan-limit suites: 22 tests passed.
 - Signed-in phone workflow: Futures start, buy, positions readback, close, save, return to recent sessions and restore completed trade.
