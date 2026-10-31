@@ -137,6 +137,12 @@ export function isMonthlyExpiry(inst: FnoInstrument, expiry: string): boolean {
   return ymd(adjustForHoliday(lastWeekdayOfMonth(d.getUTCFullYear(), d.getUTCMonth(), inst.expiry.weekday))) === expiry;
 }
 
+/** Error message when an expiry is not tradable for the instrument, else null. */
+export function validateFnoExpiry(inst: FnoInstrument, expiry: string, expiries: string[], futuresExpiries: string[]): string | null {
+  if (!expiries.includes(expiry) && !futuresExpiries.includes(expiry)) return 'Expiry is not open for trading.';
+  return null;
+}
+
 /** NSE/BSE derivatives session: trading day, 09:15–15:30 IST. */
 export function isFnoMarketOpen(nowMs: number): boolean {
   if (!isTradingDay(nowMs, 'IN')) return false;
