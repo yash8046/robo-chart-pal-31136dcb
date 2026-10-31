@@ -57,11 +57,11 @@ describe('F&O limit orders', () => {
     const notYet = runOrderBook(placed.account, placed.orders, ctx(24000, inSession + 60_000));
     expect(notYet.orders[0].status).toBe('open');
     const later = inSession + 120_000;
-    const filled = runOrderBook(placed.account, placed.orders, ctx(23800, later));
+    const filled = runOrderBook(placed.account, placed.orders, ctx(23700, later));
     const o = filled.orders[0];
     expect(o.status).toBe('filled');
     expect(o.executed_price!).toBeLessThanOrEqual(limit);
-    expect(o.executed_price).toBe(priceLeg(atmCall, NIFTY, expiry, mkt(23800, later)));
+    expect(o.executed_price).toBe(priceLeg(atmCall, NIFTY, expiry, mkt(23700, later)));
     expect(filled.account.positions).toHaveLength(1);
     expect(filled.account.blocked).toBe(0);
   });
