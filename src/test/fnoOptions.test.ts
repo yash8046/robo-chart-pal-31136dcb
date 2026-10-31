@@ -29,7 +29,7 @@ describe('Black-Scholes core', () => {
 
 describe('expiry calendar', () => {
   it('lists NIFTY weekly Tuesdays and BANKNIFTY monthly last Tuesdays only', () => {
-    expect(listExpiries(NIFTY, now).slice(0, 3)).toEqual(['2026-10-27', '2026-11-03', '2026-11-10']);
+    expect(listExpiries(NIFTY, now).slice(0, 3)).toEqual(['2026-10-27', '2026-11-03', '2026-11-09'] // 10 Nov 2026 holiday → Mon 9 Nov);
     expect(listExpiries(BANKNIFTY, now)).toEqual(['2026-10-27', '2026-11-24', '2026-12-29']);
   });
   it('drops an expiry after 15:30 IST on expiry day', () => {
