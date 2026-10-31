@@ -1,14 +1,15 @@
-// Chart visualization types (Candles, Heikin Ashi, Hollow, Bars, Line, Area, Baseline, Renko).
+// Shared price visualizations. Source OHLC/time remains untouched for overlays.
 // Pure helpers — no React deps. Used by TradingChart + CryptoChart.
 
 import {
-  CandlestickSeries, BarSeries, LineSeries, AreaSeries, BaselineSeries,
+  CandlestickSeries, BarSeries, LineSeries, AreaSeries, BaselineSeries, HistogramSeries,
   type IChartApi, type ISeriesApi,
 } from 'lightweight-charts';
+import { KagiPrimitive, type KagiSegment } from './chartPrimitives/kagiPrimitive';
 
 export type ChartType =
   | 'candles' | 'hollow' | 'heikin' | 'bars'
-  | 'line' | 'area' | 'baseline' | 'renko';
+  | 'line' | 'area' | 'baseline' | 'renko' | 'columns' | 'kagi';
 
 export interface ChartTypeDef { value: ChartType; label: string; short: string; icon: string; }
 
@@ -21,6 +22,8 @@ export const CHART_TYPES: ChartTypeDef[] = [
   { value: 'area',     label: 'Area',            short: 'Area',     icon: '◢' },
   { value: 'baseline', label: 'Baseline',        short: 'Base',     icon: '⎯' },
   { value: 'renko',    label: 'Renko',           short: 'Renko',    icon: '◰' },
+  { value: 'columns',  label: 'Columns',         short: 'Cols',     icon: '▥' },
+  { value: 'kagi',     label: 'Kagi',            short: 'Kagi',     icon: '┓' },
 ];
 
 const STORAGE_KEY = 'algoinsight:chartType';
@@ -36,9 +39,113 @@ export const saveChartType = (t: ChartType) => {
 };
 
 export const isScalarChartType = (t: ChartType) =>
-  t === 'line' || t === 'area' || t === 'baseline';
+  t === 'line' || t === 'area' || t === 'baseline' || t === 'columns' || t === 'kagi';
 
 type Bar = { time: any; open: number; high: number; low: number; close: number };
+
+export interface KagiSettings { mode: 'amount' | 'percent' | 'atr'; reversal: number; atrPeriod: number; }
+const KAGI_KEY = 'algoinsight:kagi';
+export const DEFAULT_KAGI: KagiSettings = { mode: 'percent', reversal: 1, atrPeriod: 14 };
+export function loadKagiSettings(): KagiSettings {
+  try {
+    const value = JSON.parse(localStorage.getItem(KAGI_KEY) ?? 'null');
+    if (value && ['amount', 'percent', 'atr'].includes(value.mode) && Number.isFinite(value.reversal) && value.reversal > 0 && Number.isInteger(value.atrPeriod) && value.atrPeriod > 0) return value;
+  } catch {}
+  return { ...DEFAULT_KAGI };
+}
+export function saveKagiSettings(settings: KagiSettings) {
+  try { localStorage.setItem(KAGI_KEY, JSON.stringify(settings)); } catch {}
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('chart:kagi-settings'));
+}
+
+function priceColors() {
+  const css = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement);
+  return { gain: `hsl(${css?.getPropertyValue('--gain').trim() || 'var(--gain)'})`, loss: `hsl(${css?.getPropertyValue('--loss').trim() || 'var(--loss)'})` };
+}
+export function toColumns(candles: Bar[], colors = priceColors()) {
+  return candles.map(c => ({ time: c.time, value: c.close, color: c.close >= c.open ? colors.gain : colors.loss }));
+}
+
+/** Close-based Kagi. Reversals form shoulders/waists; only a break of the
+ * previous shoulder/waist changes thickness, not every direction change.
+ * ATR uses Wilder smoothing and only bars available at that point in time. */
+export function toKagi(candles: Bar[], settings: KagiSettings = DEFAULT_KAGI): KagiSegment[] {
+  const first = candles[0];
+  if (!first || !Number.isFinite(settings.reversal) || settings.reversal <= 0) return [];
+  const segments: KagiSegment[] = [];
+  let direction = 0;
+  let extreme = first.close;
+  let columnTime = first.time;
+  let yang = false;
+  let shoulder = Infinity;
+  let waist = -Infinity;
+  let atr = 0;
+  const period = Math.max(1, Math.floor(settings.atrPeriod));
+  const vertical = (from: number, to: number, time: any) => {
+    const threshold = to > from ? shoulder : waist;
+    const changes = to > from ? !yang && to > shoulder : yang && to < waist;
+    if (changes) {
+      if (threshold > Math.min(from, to) && threshold < Math.max(from, to)) {
+        segments.push({ from: { time, price: from }, to: { time, price: threshold }, yang });
+        from = threshold;
+      }
+      yang = to > from;
+    }
+    segments.push({ from: { time, price: from }, to: { time, price: to }, yang });
+  };
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i];
+    const prevClose = candles[Math.max(0, i - 1)].close;
+    const tr = Math.max(c.high - c.low, Math.abs(c.high - prevClose), Math.abs(c.low - prevClose));
+    atr = i < period ? (atr * i + tr) / (i + 1) : (atr * (period - 1) + tr) / period;
+    if (i === 0 || !Number.isFinite(c.close)) continue;
+    const reversal = settings.mode === 'amount' ? settings.reversal
+      : settings.mode === 'percent' ? Math.abs(extreme) * settings.reversal / 100
+      : atr * settings.reversal;
+    if (!(reversal > 0)) continue;
+    if (!direction) {
+      if (Math.abs(c.close - extreme) < reversal) continue;
+      direction = c.close > extreme ? 1 : -1;
+      yang = direction > 0;
+      vertical(extreme, c.close, columnTime);
+      extreme = c.close;
+    } else if ((direction > 0 && c.close > extreme) || (direction < 0 && c.close < extreme)) {
+      vertical(extreme, c.close, columnTime);
+      extreme = c.close;
+    } else if ((direction > 0 && extreme - c.close >= reversal) || (direction < 0 && c.close - extreme >= reversal)) {
+      if (direction > 0) shoulder = extreme; else waist = extreme;
+      segments.push({ from: { time: columnTime, price: extreme }, to: { time: c.time, price: extreme }, yang });
+      columnTime = c.time;
+      direction = -direction;
+      vertical(extreme, c.close, columnTime);
+      extreme = c.close;
+    }
+  }
+  return segments;
+}
+
+const kagiSeries = new WeakMap<ISeriesApi<any>, { thin: ISeriesApi<any>; primitive: KagiPrimitive; chart: IChartApi; unlisten: () => void }>();
+const chartKagiSeries = new WeakMap<IChartApi, Set<ISeriesApi<any>>>();
+export function disposePriceSeries(chart: IChartApi) {
+  for (const series of chartKagiSeries.get(chart) ?? []) {
+    kagiSeries.get(series)?.unlisten();
+    kagiSeries.delete(series);
+    kagiInputs.delete(series);
+  }
+  chartKagiSeries.delete(chart);
+}
+export function removePriceSeries(chart: IChartApi, series: ISeriesApi<any>) {
+  const companion = kagiSeries.get(series);
+  if (companion) {
+    companion.unlisten();
+    series.detachPrimitive(companion.primitive);
+    chart.removeSeries(companion.thin);
+    kagiSeries.delete(series);
+    kagiInputs.delete(series);
+    chartKagiSeries.get(chart)?.delete(series);
+  }
+  chart.removeSeries(series);
+}
 
 // ---------- Heikin Ashi ----------
 export function toHeikinAshi<T extends Bar>(candles: T[]): T[] {
@@ -102,6 +209,29 @@ export function toScalarSeries(candles: Bar[]): { time: any; value: number }[] {
 // ---------- Series factory ----------
 export function addPriceSeries(chart: IChartApi, type: ChartType): ISeriesApi<any> {
   switch (type) {
+    case 'columns':
+      return chart.addSeries(HistogramSeries, { color: priceColors().gain, priceFormat: { type: 'price' }, priceScaleId: 'right' });
+    case 'kagi': {
+      const colors = priceColors();
+      // Two shared-scale line series provide source-time lookup and autoscale.
+      // A primitive draws exact verticals/shoulders without invented timestamps.
+      const thick = chart.addSeries(LineSeries, { color: colors.gain, lineWidth: 3, lineVisible: false, crosshairMarkerVisible: false });
+      const thin = chart.addSeries(LineSeries, { color: colors.loss, lineWidth: 1, lineVisible: false, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
+      const primitive = new KagiPrimitive();
+      thick.attachPrimitive(primitive);
+      let bars: Bar[] = [];
+      const refresh = () => applyPriceData(thick, bars, 'kagi');
+      if (typeof window !== 'undefined') window.addEventListener('chart:kagi-settings', refresh);
+      // Cache input for settings changes without touching the owning chart.
+      kagiSeries.set(thick, { thin, primitive, chart, unlisten: () => {
+        window.removeEventListener('chart:kagi-settings', refresh);
+        bars = [];
+      } });
+      kagiInputs.set(thick, value => { bars = value; });
+      const owned = chartKagiSeries.get(chart) ?? new Set<ISeriesApi<any>>();
+      owned.add(thick); chartKagiSeries.set(chart, owned);
+      return thick;
+    }
     case 'bars':
       return chart.addSeries(BarSeries, {
         upColor: '#00E6A8', downColor: '#FF6B7A', thinBars: false,
@@ -147,11 +277,25 @@ export function addPriceSeries(chart: IChartApi, type: ChartType): ISeriesApi<an
 }
 
 // Apply data to a series created via addPriceSeries.
+const kagiInputs = new WeakMap<ISeriesApi<any>, (bars: Bar[]) => void>();
 export function applyPriceData(
   series: ISeriesApi<any>,
   candles: Bar[],
   type: ChartType,
 ) {
+  if (type === 'columns') { series.setData(toColumns(candles)); return; }
+  if (type === 'kagi') {
+    const companion = kagiSeries.get(series);
+    if (!companion) return;
+    kagiInputs.get(series)?.(candles);
+    const colors = priceColors();
+    series.setData(toScalarSeries(candles));
+    companion.thin.setData(toScalarSeries(candles));
+    series.applyOptions({ color: colors.gain });
+    companion.thin.applyOptions({ color: colors.loss });
+    companion.primitive.setData(toKagi(candles, loadKagiSettings()), colors.gain, colors.loss);
+    return;
+  }
   const data = transformCandles(candles, type);
   if (isScalarChartType(type)) {
     series.setData(toScalarSeries(data) as any);
