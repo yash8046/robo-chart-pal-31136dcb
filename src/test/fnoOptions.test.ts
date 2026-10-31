@@ -28,9 +28,10 @@ describe('Black-Scholes core', () => {
 });
 
 describe('expiry calendar', () => {
-  it('lists NIFTY weekly Tuesdays and BANKNIFTY monthly last Tuesdays only', () => {
-    expect(listExpiries(NIFTY, now).slice(0, 3)).toEqual(['2026-10-27', '2026-11-03', '2026-11-09'] // 10 Nov 2026 holiday → Mon 9 Nov);
-    expect(listExpiries(BANKNIFTY, now)).toEqual(['2026-10-27', '2026-11-24', '2026-12-29']);
+  it('lists NIFTY weekly Tuesdays and BANKNIFTY monthly last Tuesdays only (holidays move earlier)', () => {
+    // 10 Nov 2026 (Diwali Balipratipada) → Mon 9 Nov; 24 Nov 2026 (Guru Nanak Jayanti) → Mon 23 Nov.
+    expect(listExpiries(NIFTY, now).slice(0, 3)).toEqual(['2026-10-27', '2026-11-03', '2026-11-09']);
+    expect(listExpiries(BANKNIFTY, now)).toEqual(['2026-10-27', '2026-11-23', '2026-12-29']);
   });
   it('drops an expiry after 15:30 IST on expiry day', () => {
     expect(listExpiries(NIFTY, Date.parse('2026-10-27T10:05:00Z'))[0]).toBe('2026-11-03');
