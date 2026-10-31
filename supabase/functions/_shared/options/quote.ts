@@ -3,19 +3,19 @@
 import { fetchChart, fetchLivePrice } from '../market/yahoo.ts';
 import { instrumentForExpiry, isFnoMarketOpen, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
 import type { MarketInputs } from './chain.ts';
-import { realizedVolatility } from './volatility.ts';
+import { realizedVolatility, stockTicks } from './volatility.ts';
 
-export interface FnoServerQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
+export interface FnoServerQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
 
 const QUOTE_TTL_MS = 10_000;
 const quoteCache = new Map<string, { at: number; quote: FnoServerQuote }>();
 const quoteInflight = new Map<string, Promise<FnoServerQuote>>();
 let vixCache: { at: number; value: number | null } | null = null;
-const volatilityCache = new Map<string, { at: number; iv: number; asOf: string }>();
-const volatilityInflight = new Map<string, Promise<{ iv: number; asOf: string }>>();
+const volatilityCache = new Map<string, { at: number; iv: number; asOf: string; optionTick: number; futureTick: number }>();
+const volatilityInflight = new Map<string, Promise<{ iv: number; asOf: string; optionTick: number; futureTick: number }>>();
 
-export async function stockVolatility(inst: FnoInstrument): Promise<{ iv: number; asOf: string }> {
-  const key = inst.underlyingYahoo;
+export async function stockVolatility(inst: FnoInstrument): Promise<{ iv: number; asOf: string; optionTick: number; futureTick: number }> {
+  const key = `${inst.underlyingYahoo}:${istDate(Date.now()).slice(0,7)}`;
   const cached = volatilityCache.get(key);
   if (cached && Date.now() - cached.at < 6 * 3600_000) return cached;
   const pending = volatilityInflight.get(key);
@@ -26,7 +26,9 @@ export async function stockVolatility(inst: FnoInstrument): Promise<{ iv: number
     const last = history.at(-1);
     const iv = realizedVolatility(history.map(([, close]) => close));
     if (!last || iv === null || Date.now() - Date.parse(`${last[0]}T15:30:00+05:30`) > 10 * 86400_000) throw new Error('stock_volatility_unavailable');
-    const result = { at: Date.now(), iv, asOf: last[0] };
+    const monthEnd = history.filter(([date]) => date.slice(0,7) < today.slice(0,7)).at(-1);
+    if (!monthEnd) throw new Error('stock_tick_history_unavailable');
+    const result = { at: Date.now(), iv, asOf: last[0], ...stockTicks(monthEnd[1]) };
     if (volatilityCache.size >= 300) volatilityCache.delete(volatilityCache.keys().next().value ?? '');
     volatilityCache.set(key, result);
     return result;
@@ -57,7 +59,7 @@ export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
     const quote: FnoServerQuote = {
       symbol: inst.symbol, spot: live.regularMarketPrice, prevClose: live.previousClose,
       iv: historical ? historical.iv : vix ? (vix / 100) * inst.ivFactor : inst.fallbackIv, ivSource: historical ? 'historical_realized' : vix ? 'india_vix' : 'fallback',
-      ...(historical ? { ivAsOf: historical.asOf } : {}),
+      ...(historical ? { ivAsOf: historical.asOf, optionTick: historical.optionTick, futureTick: historical.futureTick } : {}),
       asOf: typeof (live.raw as Record<string, unknown>)?.regularMarketTime === 'number' ? Number((live.raw as Record<string, unknown>).regularMarketTime) * 1000 : 0, marketOpen: isFnoMarketOpen(now),
       expiries: listExpiries(inst, now), futuresExpiries: listExpiries({ ...inst, expiry: { ...inst.expiry, weekly: false } }, now),
       lotSize: inst.lotSize, strikeStep: inst.strikeStep,
@@ -71,7 +73,7 @@ export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
   return job;
 }
 
-export const marketOf = (q: FnoServerQuote, nowMs = Date.now()): MarketInputs => ({ spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs });
+export const marketOf = (q: FnoServerQuote, nowMs = Date.now()): MarketInputs => ({ spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs, optionTick: q.optionTick, futureTick: q.futureTick });
 
 /** Official daily closes by IST date for the underlying (last ~3 months). */
 export async function dailyCloses(inst: FnoInstrument): Promise<Map<string, number>> {

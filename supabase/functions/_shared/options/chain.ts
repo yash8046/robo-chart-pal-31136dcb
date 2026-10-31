@@ -15,6 +15,8 @@ export interface MarketInputs {
   skew?: number;
   /** Index dividend yield used for futures carry. */
   dividendYield?: number;
+  optionTick?: number;
+  futureTick?: number;
 }
 
 export interface OptionQuote extends Greeks {
@@ -62,13 +64,13 @@ export function strikeIv(strike: number, market: Pick<MarketInputs, 'spot' | 'iv
 export function optionPremium(type: OptionType, strike: number, expiry: string, market: MarketInputs, tick = 0.05): number {
   const T = yearsTo(expiryMs(expiry), market.nowMs);
   const raw = bsPrice(type, market.spot, strike, T, market.rate ?? DEFAULT_RATE, strikeIv(strike, market));
-  return roundTick(raw, tick, T > 0);
+  return roundTick(raw, market.optionTick ?? tick, T > 0);
 }
 
 /** Futures fair value by cost of carry: S × e^{(r − q)T}. */
 export function futurePrice(expiry: string, market: MarketInputs, tick = 0.05): number {
   const T = yearsTo(expiryMs(expiry), market.nowMs);
-  return roundTick(market.spot * Math.exp(((market.rate ?? DEFAULT_RATE) - (market.dividendYield ?? DEFAULT_DIVIDEND_YIELD)) * T), tick);
+  return roundTick(market.spot * Math.exp(((market.rate ?? DEFAULT_RATE) - (market.dividendYield ?? DEFAULT_DIVIDEND_YIELD)) * T), market.futureTick ?? tick);
 }
 
 /** Model mark for previous close: same IV, underlying at prevClose, one day more time. */

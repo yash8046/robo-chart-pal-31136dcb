@@ -66,7 +66,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, side]);
 
-  const tick = inst?.tickSize ?? 0.05;
+  const tick = (ticket?.kind === 'future' ? quote?.futureTick : quote?.optionTick) ?? inst?.tickSize ?? 0.05;
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0, slNum = Number(sl) > 0 ? roundToTick(Number(sl), tick) : 0, targetNum = Number(target) > 0 ? roundToTick(Number(target), tick) : 0;
   const lock = preview && inst && ticket && type === 'limit' && limitNum > 0 ? limitLock(preview.leg, limitNum, inst, ticket.expiry, preview.market, marginPct) : null;
   const bracketError = preview && type === 'bracket' ? validateBracketLevels(side, preview.price, slNum, targetNum) : null;

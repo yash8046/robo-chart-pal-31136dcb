@@ -9,3 +9,9 @@ export function realizedVolatility(closes: number[], lookback = 30, minimumRetur
   const annualized = Math.sqrt(variance * 252);
   return Number.isFinite(annualized) && annualized > 0 ? annualized : null;
 }
+
+/** NSE FAOP70382 / FAOP67134; use the prior month's final completed close. */
+export function stockTicks(monthEndClose: number): { optionTick: number; futureTick: number } {
+  if (!(Number.isFinite(monthEndClose) && monthEndClose > 0)) throw new Error('Missing month-end close for stock ticks.');
+  return { optionTick: monthEndClose < 250 ? 0.01 : 0.05, futureTick: monthEndClose < 250 ? 0.01 : monthEndClose <= 1000 ? 0.05 : monthEndClose <= 5000 ? 0.1 : monthEndClose <= 10000 ? 0.5 : monthEndClose <= 20000 ? 1 : 5 };
+}

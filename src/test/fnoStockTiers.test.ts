@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { realizedVolatility } from '../../supabase/functions/_shared/options/volatility';
+import { realizedVolatility, stockTicks } from '../../supabase/functions/_shared/options/volatility';
 import { chainPollSeconds, settingsFromFlags } from '../../supabase/functions/_shared/options/settings';
 import { instrumentForExpiry, specRowsToInstruments, listExpiries } from '../../supabase/functions/_shared/options/instruments';
 import { importStockCatalogue } from '../../supabase/functions/_shared/options/catalogImport';
@@ -12,6 +12,11 @@ const strikes = '30102026\nSymbol,Month type,Symbol Type,Step Value\n' + ['SBIN'
 const rows = importStockCatalogue(csv,strikes,'2026-10-31T21:00:00Z');
 
 describe('stock F&O and plan tiers', () => {
+  it('uses separate monthly option/future ticks from the prior month close', () => {
+    expect(stockTicks(249)).toEqual({optionTick:0.01,futureTick:0.01});
+    expect(stockTicks(250)).toEqual({optionTick:0.05,futureTick:0.05});
+    expect(stockTicks(1200)).toEqual({optionTick:0.05,futureTick:0.1});
+  });
   it('imports SBIN 750, RELIANCE 500 and HDFCBANK 650 then 750 by month', () => {
     expect(rows.map(r => [r.symbol,r.lot_size])).toEqual([['SBIN',750],['HDFCBANK',650],['RELIANCE',500]]);
     expect(rows[1].contract_months['2027-01'].lot_size).toBe(750);

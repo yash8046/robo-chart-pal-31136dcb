@@ -11,7 +11,7 @@ import { chainPollSeconds } from '../../../supabase/functions/_shared/options/se
 import { replayCapabilities } from '../../../supabase/functions/_shared/replay/engine';
 
 export type { FnoOrder, OrderEvent, TimeInForce };
-export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
+export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
 export type FnoQuoteResult = { status: 'available'; quote: FnoQuote } | { status: 'unavailable'; message: string; retryAfterSeconds: number };
 export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; closed?: { realized: number }; settings?: { tradingKill: boolean; marginPct: number } }
 
@@ -50,7 +50,7 @@ export function useFnoQuote(symbol: string, enabled = true) {
   });
 }
 
-export const marketInputs = (q: FnoQuote, nowMs = Date.now()): MarketInputs => ({ spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs });
+export const marketInputs = (q: FnoQuote, nowMs = Date.now()): MarketInputs => ({ spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs, optionTick: q.optionTick, futureTick: q.futureTick });
 
 /** Notifies other screens that F&O virtual funds changed (equity/crypto wallets ignore it: no balance key). */
 export function emitFnoBalance(account: FnoAccount) {
