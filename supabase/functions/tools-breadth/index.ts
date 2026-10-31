@@ -10,14 +10,17 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const Body = z.object({ market: z.enum(['stocks','fno','crypto']) });
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({error:'Method not allowed'},405);
   const auth = await authenticateRequest(req, corsHeaders); if (!auth.userId || auth.error) return auth.error ?? json({ error: 'Sign in required' },401);
   if (await enforceLimits([{ scope:'tools-breadth',key:auth.userId,max:30,windowSeconds:60 }])) return json({ error:'Try again shortly' },429);
   const parsed=Body.safeParse(await req.json().catch(()=>null)); if (!parsed.success) return json({ error:'Invalid market' },400);
   const market=parsed.data.market, admin=adminClient(), now=Date.now(), owner=crypto.randomUUID();
+  let lastSnapshot: unknown = null;
   try {
     await loadFnoRuntime(admin);
     const latest=await admin.from('market_breadth_snapshots').select('*').eq('market',market).order('bucket_at',{ascending:false}).limit(1).maybeSingle();
     if (latest.error) throw new Error('Breadth storage unavailable');
+    lastSnapshot=latest.data;
     const closed=market!=='crypto'&&!getMarketStatus(now,'IN').open;
     const fresh=latest.data&&now-Date.parse(latest.data.ingested_at)<180000;
     if ((!fresh && (!closed||!latest.data))) {
@@ -45,11 +48,11 @@ Deno.serve(async req => {
         if(stats.expected>0&&stats.missing===stats.expected) return json({status:'unavailable',message:'Source prices with verified timestamps are unavailable.',snapshot:latest.data});
         const session_date=market==='crypto'?new Date(now).toISOString().slice(0,10):new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date(now));
         const commit=await admin.rpc('tools_commit_breadth',{_market:market,_owner:owner,_snapshot:{...stats,bucket_at:new Date(Math.floor(now/180000)*180000).toISOString(),session_date,details:{provider:market==='crypto'?'binance':'yahoo_spark',provider_requests:requests,comparison:market==='crypto'?'rolling_24h':'previous_close',market_closed:closed}}});
-        if(commit.error)throw new Error('Breadth snapshot could not be saved');
+        if(commit.error || !commit.data)throw new Error('Breadth snapshot could not be saved');
       }
     }
     const history=await admin.from('market_breadth_snapshots').select('*').eq('market',market).order('bucket_at',{ascending:false}).limit(150);
     if(history.error)throw new Error('Breadth could not be loaded');
     return json({status:history.data?.length?'ok':'loading',snapshot:history.data?.[0]??null,history:history.data??[],marketClosed:closed,refreshSeconds:180});
-  }catch(e){return json({status:'unavailable',message:e instanceof Error?e.message:'Breadth unavailable'});}
+  }catch(e){return json({status:'unavailable',message:e instanceof Error?e.message:'Breadth unavailable',snapshot:lastSnapshot});}
 });

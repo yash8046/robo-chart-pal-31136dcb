@@ -675,7 +675,10 @@ function SectionHeader({ icon, title, color, action }: { icon: React.ReactNode; 
 
 export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'templates' } = {}) {
   const { instruments: fnoInstruments } = useFnoRuntimeConfig();
-  const [toolMarket, setToolMarket] = useState<ToolMarket>('stocks');
+  const [toolMarket, setToolMarket] = useState<ToolMarket>(() => {
+    const saved = loadLastSettings<any>(LAST_CUSTOM_KEY);
+    return saved?.toolMarket === 'fno' ? 'fno' : saved?.strategy?.market === 'crypto' ? 'crypto' : 'stocks';
+  });
   const presetOnly = toolMode === 'templates';
   const { gateWithAd: gatePresetBacktest, showLowCreditsPopup: showPresetPopup, showConfirmPopup: showPresetConfirm, handleConfirm: handlePresetConfirm, dismissConfirm: dismissPresetConfirm, handleWatchAd: handlePresetAd, dismissPopup: dismissPresetPopup, credits: presetCredits, creditCost: presetCost } = useRewardedAd('Preset Backtest', 1);
   const { gateWithAd: gateCustomBacktest, showLowCreditsPopup: showCustomPopup, showConfirmPopup: showCustomConfirm, handleConfirm: handleCustomConfirm, dismissConfirm: dismissCustomConfirm, handleWatchAd: handleCustomAd, dismissPopup: dismissCustomPopup, credits: customCredits, creditCost: customCost } = useRewardedAd('Custom Backtest', 2);
@@ -720,7 +723,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
   });
 
   // ---- Custom mode state ----
-  const [strategy, setStrategy] = useState<StrategyDefinition>(lastCustom.strategy ?? { ...STRATEGY_TEMPLATES[0] });
+  const [strategy, setStrategy] = useState<StrategyDefinition>(presetOnly ? { ...STRATEGY_TEMPLATES[0], market: toolMarket === 'crypto' ? 'crypto' : 'stocks' } : lastCustom.strategy ?? { ...STRATEGY_TEMPLATES[0] });
   const [customResult, setCustomResult] = useState<StrategyResult | null>(null);
   const [customRunning, setCustomRunning] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
@@ -947,7 +950,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
         const selectedStock = stockOptions.find(s => s.symbol === customSymbol);
         const yahooSymbol = toolMarket === 'fno' ? fnoInstruments.find(i => i.symbol === customSymbol)?.underlyingYahoo : selectedStock?.yahoo_symbol || customSymbol;
         if (!yahooSymbol) throw new Error('Select an available underlying.');
-        if (isIndianYahooSymbol(yahooSymbol)) chargeMarket = 'in_stock';
+        if (toolMarket === 'fno' || isIndianYahooSymbol(yahooSymbol)) chargeMarket = 'in_stock';
         else { chargeMarket = 'us_stock'; usdInrRate = usdToInr; }
       }
       const stratResult = await runCustomStrategyAsync(candles, { ...strategy, chargeMarket, usdInrRate });
@@ -955,7 +958,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
       setCustomResult(stratResult);
       lastRunCandlesRef.current = candles;
       lastRunContextRef.current = { chargeMarket, usdInrRate };
-      saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy });
+      saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy, toolMarket });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       return true;
