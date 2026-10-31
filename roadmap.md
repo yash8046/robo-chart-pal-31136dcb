@@ -2,7 +2,8 @@
 
 ## Chart logo and live F&O request (2026-10-31)
 - [x] Remove the added Algo Insight logo from the chart without removing the brand elsewhere
-- [ ] Connect free live F&O contract data — requires verified public-app data reuse permission; investigate open-source libraries and scraping, never substitute live quotes into historical replay
+- [x] Check live NSE F&O sources and free wrappers against official terms; no verified zero-cost commercial redistribution grant found; logo removal verified in signed-in Charts and build OK
+- [ ] Connect free live F&O contract data — blocked on a source with verified public-app data reuse permission; never substitute live quotes into historical replay
 
 ## F&O data and Android refinement (2026-10-31)
 - [ ] Connect real historical contract data — blocked: no source with verified public commercial replay permission and required intraday metadata; no paid purchase authorized
