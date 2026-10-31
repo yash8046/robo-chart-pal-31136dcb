@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { replayStatistics, replayUnrealized } from '../../../supabase/functions/_shared/replay/engine';
@@ -7,6 +8,11 @@ export const replayMoney = (value: number) => new Intl.NumberFormat('en-IN', { s
 export const replayTime = (time: number) => new Date(time * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
 
 export default function ReplayPositions({ open, onClose, ledger, dataset, timestamp, onExit, busy }: { open: boolean; onClose: () => void; ledger: ReplayLedger; dataset: ReplayDataset; timestamp: number; onExit: (position: ReplayPosition) => void; busy: boolean }) {
+  useEffect(() => {
+    if (!open) return;
+    document.body.classList.add('sheet-open');
+    return () => document.body.classList.remove('sheet-open');
+  }, [open]);
   const stats = replayStatistics(ledger);
   return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }}><DialogContent className="replay-positions-sheet replay-glass max-h-[85dvh] overflow-y-auto sm:max-w-xl" data-native-ad-blocker>
     <DialogHeader><DialogTitle>Replay Positions</DialogTitle></DialogHeader>
