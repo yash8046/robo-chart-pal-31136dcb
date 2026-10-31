@@ -19,9 +19,7 @@ export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
     throw new FnoRequestError(payload?.error ?? error.message, payload?.code);
   }
   if (data?.error) throw new FnoRequestError(data.error, data.code);
-  if (data?.status === 'unavailable' && 'retryAfterSeconds' in data && !('quote' in data)) {
-    if (body.action !== 'quote') throw new FnoRequestError(data.message, 'unavailable');
-  }
+  if (data?.status === 'unavailable' && body.action !== 'quote') throw new FnoRequestError(data.message, 'unavailable');
   return data as T;
 }
 
