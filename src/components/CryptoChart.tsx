@@ -490,11 +490,8 @@ export default function CryptoChart({
         disposed = true;
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
+        clearAnchoredVwap(chart, avwapStoreRef.current);
         disposePriceSeries(chart);
-        chart.applyOptions = () => {};
-        for (const pane of chart.panes()) for (const series of pane.getSeries()) {
-          series.detachPrimitive = () => {};
-        }
         requestAnimationFrame(() => { try { chart.remove(); } catch {} });
         setChartApi(null);
         setSeriesApi(null);

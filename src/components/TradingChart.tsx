@@ -768,14 +768,9 @@ export default function TradingChart({
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
         window.removeEventListener('orientationchange', handleOrientationChange);
+        clearAnchoredVwap(chart, avwapStoreRef.current);
         disposePriceSeries(chart);
         if (activePriceRef.current?.chart === chart) activePriceRef.current = null;
-        // Overlay effects can restore interaction after the owner unmounts.
-        // Prevent those late option writes from scheduling a disposed canvas.
-        chart.applyOptions = () => {};
-        for (const pane of chart.panes()) for (const series of pane.getSeries()) {
-          series.detachPrimitive = () => {};
-        }
         requestAnimationFrame(() => { try { chart.remove(); } catch {} });
         setChartApi(null);
         setSeriesApi(null);
