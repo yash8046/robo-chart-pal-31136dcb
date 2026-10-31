@@ -260,6 +260,13 @@
       "when": 1793487397806,
       "tag": "0036_sip_existing_plan_execution_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1793487806324,
+      "tag": "0037_sip_limit_regression_assertions",
+      "breakpoints": true
     }
   ]
 }
