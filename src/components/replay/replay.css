@@ -19,6 +19,19 @@
   border: 1px solid hsl(var(--loss) / 0.35);
 }
 .replay-canvas-size { height: 440px; min-height: 240px; }
+.replay-positions-sheet {
+  z-index: 200;
+  background: hsl(var(--card) / 0.98);
+}
+.replay-positions-sheet > button:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  top: 8px;
+  right: 8px;
+}
 .replay-workspace input[type=number] { appearance: textfield; }
 .replay-workspace input::-webkit-inner-spin-button { appearance: none; }
 html.is-native .replay-glass {
