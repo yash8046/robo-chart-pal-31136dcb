@@ -1,24 +1,20 @@
-# F&O shared ingestion
+# Additive stock F&O and plan refresh tiers
 
-## Scope
-Extend the existing read-only F&O workspace and authenticated `fno-live` function. Preserve replay, charts, trading and unrelated pages.
+## Preserve what exists
+Columns and configurable Kagi are already implemented with persisted selection and shared-scale overlays. Verify them rather than duplicate them. Keep the existing F&O ticket, positions, orders, strategies, isolated replay accounts, historical datasets and server replay engine intact.
 
-## Source decision
-NSE website interfaces do not establish automated collection or commercial redistribution rights. Disable the existing unapproved public request. Production returns an explicit source-not-configured state; synthetic adapters are test-only. No paid provider or new service is provisioned.
+## Additions
+1. Populate the existing admin-editable instrument catalogue from a verified public NSE securities/contract file. Preserve existing index rows; add eligible stocks, source evidence and “due for review” dates. Do not invent missing lot sizes or exchange metadata. If a source cannot be retrieved, document that blocker and leave unsupported instruments unavailable.
+2. Group the existing searchable instrument picker into Indices and Stocks. Reuse catalogue lot sizes, strike/tick steps and expiry rules across the chain and server-priced practice orders. Existing positions retain their original contract size.
+3. Calculate stock volatility from completed historical underlying closes through one shared pure helper. Reuse the existing underlying-price provider, cache history separately from live quotes, and use the same volatility input for chain, strategy and server fills. Do not scrape option chains or substitute index volatility for missing stock history.
+4. Add admin-editable Free and Pro/Elite chain refresh intervals, with a slower degraded fallback and paused background polling. Retain actual source timestamps. Preserve existing replay speed limits (Free 1x, Pro/Elite 12x) and add configurable Free date access using the existing server entitlement check; paid users retain all available dates.
+5. Test catalogue parsing, stock pricing/volatility, refresh tiers and date access. Check signed-in stock selection, chain/ticket/strategy consistency, chart persistence and overlays, and existing replay flows. Deploy only affected functions.
 
-## Implementation
-1. Add a provider-neutral normalized snapshot model, strict date/number validation and contract discovery from provider payloads. Preserve missing values and separate exchange/ingestion timestamps.
-2. Add permission-gated source adapters and configurable snapshot/delayed/replay policies. Enforce actual delay across the entire snapshot. Use bounded transient retries, stop on restrictions and preserve last valid data.
-3. Add service-only PostgreSQL latest-snapshot, optional retained-snapshot and ingestion-state storage, atomic leases and deduplication. Warm memory caching reduces database reads. No scheduled polling until a provider and refresh window are approved.
-4. Extend `fno-live` with underlyings, expiries, option-chain, futures and status operations, dynamic provider-approved discovery, validation, authentication, rate limits and bounded pages.
-5. Update the existing F&O table with CE/PE strike rows, available statistics, expiry selection and accurate freshness/degraded states. NIFTY/HDFCBANK are initial requested coverage, not claimed eligible contracts.
-6. Add synthetic automated tests for parsing, missing fields, concurrency, leases, delay, stale data, expiry, failures and UI states. Deploy the function and verify signed-in unavailable behavior.
+## Technical scope
+Extend the existing shared options modules, `fno-paper`, F&O configuration/quote hooks, market picker and admin controls. Use current database policies and server-validated plans; seed rows through database tools, not a data-only migration. No new backend service, separate wallet, third-party catalogue or replay rewrite.
 
-## Technical details
-Use existing React/Vite, edge functions, auth guards, PostgreSQL and structured logger. No Redis. New storage is isolated from replay datasets. Record counters on ingestion attempts rather than writing one metrics row per viewer. Latest snapshots are one row per source/symbol/kind; expiry views derive from one full-chain fetch. History remains opt-in with permission and bounded retention.
+## Optional layout
+Leave replay single-pane by default and unchanged in this smallest implementation; a paired chart must only be added if actual historical contract bars exist for the same session clock.
 
-## Deliverables
-Repository audit, investigated source evidence, exact files/database objects, measured test request counts, conditional frequency/cost estimates, deployment/configuration guide and unresolved provider/device verification in one project document.
-
-## Blocker
-Real quotes and licensed recorded replay cannot be verified until an authorized provider grants the intended display, storage, delay and reuse rights and supplies credentials/specification.
+## Verification limits
+Real market-hours fills and device notifications cannot be verified while exchanges are closed. Report metadata retrieval, missing historical data and live/device checks honestly; synthetic fixtures remain test-only.
