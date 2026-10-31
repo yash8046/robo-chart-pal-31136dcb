@@ -11,6 +11,7 @@ import BrandLogo from '@/components/BrandLogo';
 import ReplayChart from '@/components/replay/ReplayChart';
 import ReplayPositions, { replayMoney, replayTime } from '@/components/replay/ReplayPositions';
 import ReplayOptionChain from '@/components/replay/ReplayOptionChain';
+import LiveFnoQuotes from '@/components/replay/LiveFnoQuotes';
 import '@/components/replay/replay.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
@@ -21,6 +22,19 @@ import type { ReplayAction, ReplayCapabilities, ReplayDataset, ReplayPosition, R
 const timeframeLabel = (seconds: number) => seconds === 86400 ? '1D' : seconds === 3600 ? '1H' : `${seconds / 60}m`;
 
 export default function FnoReplayPage({ chartMode = false }: { chartMode?: boolean }) {
+  const { kind: routeKind } = useParams();
+  const [params] = useSearchParams();
+  const kind = (chartMode ? params.get('kind') : routeKind) === 'options' ? 'options' : 'futures';
+  const base = chartMode ? `/charts?market=fno&kind=${kind}` : `/fno/${kind}`;
+  if (params.get('feed') === 'live') return <DesktopLayout><main className="replay-workspace flex h-[100dvh] min-w-0 flex-col bg-background safe-area-top pb-[calc(var(--app-safe-area-inset-bottom)+88px)] md:pb-0">
+    <header className="replay-glass flex shrink-0 items-center gap-2 border-b border-border px-3 py-2"><Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Back"><Link to={chartMode ? '/charts' : '/fno'}><ArrowLeft /></Link></Button><h1 className="mr-auto text-base font-semibold">F&O Market</h1><Button asChild variant="outline" className="min-h-11"><Link to={base}>Replay</Link></Button></header>
+    <nav aria-label="Live contract market" className="replay-glass flex shrink-0 gap-2 border-b border-border px-3 py-1">{(['futures', 'options'] as const).map(value => <Button key={value} asChild variant={kind === value ? 'secondary' : 'ghost'} className="min-h-11 flex-1"><Link to={chartMode ? `/charts?market=fno&kind=${value}&feed=live` : `/fno/${value}?feed=live`}>{value === 'futures' ? 'Futures' : 'Options'}</Link></Button>)}</nav>
+    <div className="min-h-0 flex-1 overflow-y-auto"><LiveFnoQuotes key={kind} kind={kind} /></div>
+  </main></DesktopLayout>;
+  return <ReplayWorkspace chartMode={chartMode} />;
+}
+
+function ReplayWorkspace({ chartMode = false }: { chartMode?: boolean }) {
   const { kind: routeKind } = useParams();
   const [searchParams] = useSearchParams();
   const kind = chartMode ? (searchParams.get('kind') === 'options' ? 'options' : 'futures') : routeKind;
@@ -166,6 +180,7 @@ export default function FnoReplayPage({ chartMode = false }: { chartMode?: boole
       {kind ? <Button variant="ghost" size="icon" className="min-h-11 min-w-11 md:hidden" aria-label="Replay settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)}><SlidersHorizontal /></Button> : <span className="text-xs text-primary">Replay</span>}
     </header>
     {chartMode && <nav aria-label="Chart market" className="replay-glass flex shrink-0 gap-1 border-b border-border px-3 py-1"><Button asChild variant="ghost" className="min-h-11"><Link to="/charts">Stocks / Crypto</Link></Button>{['futures','options'].map(value => <Button key={value} asChild variant={mode === value ? 'secondary' : 'ghost'} className="min-h-11 flex-1"><Link to={`/charts?market=fno&kind=${value}`}>{value === 'futures' ? 'Futures' : 'Options'}</Link></Button>)}</nav>}
+    <nav aria-label="F&O data mode" className="flex shrink-0 gap-2 border-b border-border px-3 py-1"><Button variant="secondary" className="min-h-11 flex-1" disabled>Replay</Button><Button asChild variant="ghost" className="min-h-11 flex-1"><Link to={chartMode ? `/charts?market=fno&kind=${mode}&feed=live` : `/fno/${mode}?feed=live`}>Live quotes</Link></Button></nav>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       {!kind ? <div className="mx-auto max-w-4xl px-5 py-8"><h2 className="mb-6 text-2xl font-semibold">F&O Replay</h2><div className="grid gap-4 sm:grid-cols-2">{([{ to: 'futures', title: 'Futures Replay', icon: CandlestickChart }, { to: 'options', title: 'Options Replay', icon: GitBranch }]).map(item => <Button key={item.to} asChild variant="outline" className="replay-glass h-auto justify-start rounded-lg p-6"><Link to={`/fno/${item.to}`}><item.icon className="!h-8 !w-8 text-primary" /><span className="flex-1 text-left text-lg">{item.title}</span><ArrowRight /></Link></Button>)}</div><p className="mt-5 text-sm text-warning">Production F&O history is not connected. Sample sessions use synthetic prices and illustrative contract specifications.</p><p className="mt-3 text-xs text-muted-foreground">Virtual practice only. Not financial advice. No real-money orders.</p>{catalog?.sessions.length ? <section className="mt-8"><h3 className="mb-3 font-semibold">Recent sessions</h3>{catalog.sessions.map(item => <Button key={item.id} asChild variant="ghost" className="mb-2 h-auto w-full justify-start whitespace-normal py-3"><Link to={`/fno/${item.contract_id.includes('FUT') ? 'futures' : 'options'}?session=${item.id}`}>{item.contract_id}<ArrowRight /></Link></Button>)}</section> : null}</div> : <div className="mx-auto max-w-[1600px]">
         {loading && <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading historical replay…</div>}

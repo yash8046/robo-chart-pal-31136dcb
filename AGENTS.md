@@ -1,6 +1,7 @@
 # Project Architecture Rules
 
 - F&O replay uses a shared deterministic engine and isolated owned sessions; authenticated fno-replay prices actions from server-validated historical datasets and commits with version checks, never client prices or ordinary portfolio writes. Only cached completed source bars feed chart, chains, indicators and fills; datasets carry source/permission/version evidence.
+- Live F&O snapshots use a separately mounted read-only workspace and authenticated fno-live endpoint with bounded public requests and cached failures; live quotes never enter historical replay bars or trading accounting, preventing time mixing and request storms.
 - Charts F&O mode mounts the same replay workspace and chart as the F&O routes, while stock/crypto mode remains separately mounted; this prevents live-market effects and divergent replay accounting. Replay glass styling is scoped and native blur-free to avoid candle-driven WebView repaints.
 
 - AI model settings and the admin catalogue share a pure modelPolicy module; MODEL_ lookups enforce its selected model before saved/environment overrides, preventing stale settings from silently changing providers while preserving other API settings.
