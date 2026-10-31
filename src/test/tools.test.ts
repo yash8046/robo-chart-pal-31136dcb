@@ -3,6 +3,9 @@ import { journalStats, validJournalNotes, type JournalTrade } from '@/lib/tools/
 import { defaultToolAsset } from '@/lib/tools/markets';
 import { calculateBreadth } from '../../supabase/functions/_shared/tools/breadth';
 import { borrowedCash, clampedLeverage, fundingCharge, effectiveFnoMargin } from '../../supabase/functions/_shared/tools/margin';
+import { findInstrument } from '../../supabase/functions/_shared/options/instruments';
+import { createFnoAccount } from '../../supabase/functions/_shared/options/ledger';
+import { placeLimitOrder, runOrderBook } from '../../supabase/functions/_shared/options/orders';
 const trade=(pnl:number,risk:number|null=null):JournalTrade=>({journal_key:String(pnl),market:'stocks',symbol:'SBIN',realized_pnl:pnl,closed_at:'2026-10-30T10:00:00Z',opened_at:null,entry_price:null,exit_price:null,quantity:1,initial_risk:risk,currency:'INR',details:{}});
 describe('journal rules',()=>{
   it('allows 200-character quick notes and rejects 201',()=>{expect(validJournalNotes('a'.repeat(200),'')).toBe(true);expect(validJournalNotes('a'.repeat(201),'')).toBe(false);});
@@ -21,3 +24,12 @@ describe('server margin rules',()=>{
   it('uses server F&O setting and retains default for null',async()=>{const admin={rpc:async()=>({data:{fno_margin_pct:0.2},error:null})};expect(await effectiveFnoMargin(admin,'u',0.12)).toBe(0.2);expect(await effectiveFnoMargin({rpc:async()=>({data:{fno_margin_pct:null},error:null})},'u',0.12)).toBe(0.12);});
 });
 it('resolves a valid initial asset in all three tools markets',()=>{expect(defaultToolAsset('stocks')).toBe('NIFTY 50');expect(defaultToolAsset('fno')).toBe('NIFTY');expect(defaultToolAsset('crypto')).toBe('BTCUSDT');});
+it('retains the F&O margin snapshot between queued placement and server fill',()=>{
+  const inst=findInstrument('NIFTY');if(!inst)throw new Error('NIFTY missing');
+  const now=Date.parse('2026-11-03T09:00:00+05:30'),later=Date.parse('2026-11-03T10:00:00+05:30');
+  const market={spot:24000,prevClose:null,iv:0.14,nowMs:now};
+  const placed=placeLimitOrder(createFnoAccount(1000000),[],{id:crypto.randomUUID(),inst,expiry:'2026-11-17',leg:{kind:'future',side:'buy',lots:1},limitPrice:30000,timeInForce:'DAY',market},{nowMs:now,market:()=>market,marginPct:0.2});
+  expect(placed.orders[0].metadata.marginPct).toBe(0.2);
+  const filled=runOrderBook(placed.account,placed.orders,{nowMs:later,market:()=>({...market,nowMs:later}),marginPct:0.05});
+  expect(filled.orders[0].status).toBe('filled');expect(filled.account.positions[0].margin).toBe(24000*65*0.2);
+});
