@@ -12,6 +12,7 @@ import { settleAccount } from '../_shared/options/settlement.ts';
 import { dailyCloses, loadQuote, marketOf, type FnoServerQuote } from '../_shared/options/quote.ts';
 import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
+import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
 
 const Symbol = z.string().min(1).max(20);
 const Expiry = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -121,7 +122,8 @@ Deno.serve(async req => {
       if (!quotes.has(inst.symbol)) { try { quotes.set(inst.symbol, await loadQuote(inst)); } catch { quotes.set(inst.symbol, null); } }
       return quotes.get(inst.symbol) ?? null;
     };
-    const ctxBase = { nowMs: Date.now(), marginPct: settings.marginPct, entriesBlocked: settings.tradingKill || !settings.enabled };
+    const marginPct = await effectiveFnoMargin(admin, userId, settings.marginPct);
+    const ctxBase = { nowMs: Date.now(), marginPct, entriesBlocked: settings.tradingKill || !settings.enabled };
     const marketMap = (): ((s: string) => MarketInputs | null) => s => { const q = quotes.get(s); return q && quoteIsFresh(q.asOf, ctxBase.nowMs) ? marketOf(q, ctxBase.nowMs) : null; };
     const finish = async (result: BookResult, extra: Record<string, unknown> = {}) => {
       const v = await commit(result.account, version, result.changed, result.trades, result.events);
@@ -133,7 +135,7 @@ Deno.serve(async req => {
     if (body.action === 'fill_orders') {
       const symbols = [...new Set(orders.filter(isActive).map(o => o.instrument))];
       await Promise.all(symbols.map(s => { const i = findInstrument(s); return i ? quoteFor(i) : null; }));
-      const filled = await fnoFillOrder({ state: account, version }, orders, settings, ctxBase.nowMs, marketMap(), {
+      const filled = await fnoFillOrder({ state: account, version }, orders, { ...settings, marginPct }, ctxBase.nowMs, marketMap(), {
         commit: (expected, result) => commit(result.account, expected, result.changed, result.trades, result.events),
       });
       if (filled.conflict || filled.version === null) return conflict();
@@ -199,7 +201,7 @@ Deno.serve(async req => {
 
     const priced: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market) }));
     let next: FnoAccount;
-    try { next = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct: settings.marginPct }); }
+    try { next = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct }); }
     catch (e) { return respond({ error: (e as Error).message }, 400); }
     return finish({ account: next, orders, changed: [], trades: [], events: [] });
   } catch (e) {
