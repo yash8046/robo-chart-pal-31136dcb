@@ -456,6 +456,8 @@ export default function CryptoChart({
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
+        lastValueVisible: false,
+        priceLineVisible: false,
       });
       volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
 
@@ -1161,25 +1163,17 @@ export default function CryptoChart({
         <div ref={chartScopeRef} className="chart-interaction-scope relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
 
-          <details className="absolute bottom-8 left-2 z-[2] bg-chart/90">
-            <summary
-              className="flex h-11 w-11 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden"
-              aria-label="Chart credits"
-              title="Chart credits"
-            >
-              <BrandLogo className="h-7 w-7 rounded-sm" alt="Algo Insight logo" />
-            </summary>
-            <a
-              href="https://www.tradingview.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block px-2 pb-2 text-[9px] leading-tight text-muted-foreground hover:text-foreground"
-              aria-label="TradingView Lightweight Charts, copyright 2025 TradingView, Inc."
-            >
-              TradingView Lightweight Charts™
-              <span className="block">© 2025 TradingView, Inc.</span>
-            </a>
-          </details>
+          <div className="pointer-events-none absolute bottom-8 left-2 z-[2] flex h-11 w-11 items-center justify-center">
+            <BrandLogo className="h-7 w-7 rounded-sm" alt="Algo Insight logo" />
+          </div>
+          <a
+            href="https://www.tradingview.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sr-only focus:not-sr-only focus:absolute focus:bottom-8 focus:left-14 focus:z-[2] focus:bg-chart focus:p-2 focus:text-xs focus:text-foreground"
+          >
+            TradingView Lightweight Charts™ © 2025 TradingView, Inc.
+          </a>
 
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
