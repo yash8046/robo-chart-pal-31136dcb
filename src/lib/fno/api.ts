@@ -10,7 +10,7 @@ import { useFnoSettings } from './config';
 export type { FnoOrder, OrderEvent, TimeInForce };
 export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback'; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number }
 export type FnoQuoteResult = { status: 'available'; quote: FnoQuote } | { status: 'unavailable'; message: string; retryAfterSeconds: number };
-export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; settings?: { tradingKill: boolean; marginPct: number } }
+export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; closed?: { realized: number }; settings?: { tradingKill: boolean; marginPct: number } }
 
 export class FnoRequestError extends Error { constructor(message: string, public code?: string) { super(message); } }
 
@@ -63,7 +63,7 @@ export function useFnoAccount(enabled = true) {
   const onError = (e: Error) => { if (e instanceof FnoRequestError && e.code === 'conflict') void client.invalidateQueries({ queryKey: ['fno-account'] }); };
   const v = () => client.getQueryData<FnoAccountResult>(['fno-account'])?.version ?? query.data?.version ?? 0;
   const open = useMutation({ mutationFn: (input: { symbol: string; expiry: string; legs: LegSpec[]; strategyName?: string }) => fnoRequest<FnoAccountResult>({ action: 'open', version: v(), ...input }), onSuccess: apply, onError });
-  const close = useMutation({ mutationFn: (positionId: string) => fnoRequest<FnoAccountResult & { closed?: { realized: number } }>({ action: 'close', version: v(), positionId }), onSuccess: apply, onError });
+  const close = useMutation({ mutationFn: (positionId: string) => fnoRequest<FnoAccountResult>({ action: 'close', version: v(), positionId }), onSuccess: apply, onError });
   const reset = useMutation({ mutationFn: () => fnoRequest<FnoAccountResult>({ action: 'reset', version: v() }), onSuccess: apply, onError });
   const placeLimit = useMutation({ mutationFn: (input: { symbol: string; expiry: string; leg: LegSpec; limitPrice: number; timeInForce: TimeInForce }) => fnoRequest<FnoAccountResult>({ action: 'place_limit', version: v(), ...input }), onSuccess: apply, onError });
   const placeBracket = useMutation({ mutationFn: (input: { symbol: string; expiry: string; leg: LegSpec; stopLoss: number; target: number }) => fnoRequest<FnoAccountResult>({ action: 'place_bracket', version: v(), ...input }), onSuccess: apply, onError });
