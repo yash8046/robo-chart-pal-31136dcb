@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import DesktopLayout from '@/components/DesktopLayout';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import FnoReplayPage from '@/pages/FnoReplayPage';
 import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -62,6 +64,12 @@ const CRYPTO_INTERVALS = [
 ];
 
 export default function ChartsPage() {
+  const [params] = useSearchParams();
+  if (params.get('market') === 'fno') return <FnoReplayPage chartMode />;
+  return <SpotChartsPage />;
+}
+
+function SpotChartsPage() {
   const location = useLocation();
   const navState = location.state as { mode?: ChartMode; symbol?: string; yahooSymbol?: string; region?: 'IN' | 'US'; timeframe?: string; fullscreen?: boolean } | null;
   const [mode, setMode] = useState<ChartMode>(() => navState?.mode || loadPreferredChartMode());
@@ -597,6 +605,7 @@ export default function ChartsPage() {
                   />
                 </div>
                 <div className="flex border-b border-border/15 px-1 pt-1">
+                  <Button asChild variant="ghost" className="min-h-11 flex-1 rounded-none text-[11px]"><Link to="/charts?market=fno&kind=futures">F&O</Link></Button>
                   <button
                     onClick={() => setMode('stocks')}
                     className={`flex-1 px-3 py-2 text-[11px] font-semibold rounded-t-lg transition-all ${
