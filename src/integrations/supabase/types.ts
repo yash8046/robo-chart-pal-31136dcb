@@ -1728,6 +1728,7 @@ export type Database = {
       }
       fno_instrument_specs: {
         Row: {
+          contract_months: Json
           effective_from: string | null
           exchange: string
           expiry_weekday: number
@@ -1740,6 +1741,8 @@ export type Database = {
           notes: string | null
           review_due: string | null
           sort_order: number
+          source_retrieved_at: string | null
+          source_url: string | null
           strike_step: number
           symbol: string
           tick_size: number
@@ -1749,6 +1752,7 @@ export type Database = {
           weekly_expiry: boolean
         }
         Insert: {
+          contract_months?: Json
           effective_from?: string | null
           exchange?: string
           expiry_weekday: number
@@ -1761,6 +1765,8 @@ export type Database = {
           notes?: string | null
           review_due?: string | null
           sort_order?: number
+          source_retrieved_at?: string | null
+          source_url?: string | null
           strike_step: number
           symbol: string
           tick_size?: number
@@ -1770,6 +1776,7 @@ export type Database = {
           weekly_expiry?: boolean
         }
         Update: {
+          contract_months?: Json
           effective_from?: string | null
           exchange?: string
           expiry_weekday?: number
@@ -1782,6 +1789,8 @@ export type Database = {
           notes?: string | null
           review_due?: string | null
           sort_order?: number
+          source_retrieved_at?: string | null
+          source_url?: string | null
           strike_step?: number
           symbol?: string
           tick_size?: number
