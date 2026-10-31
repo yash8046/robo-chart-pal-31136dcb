@@ -23,6 +23,7 @@ import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import BackButtonExitGuard from "@/components/BackButtonExitGuard";
 import GuidedTour from "@/components/GuidedTour";
 import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
+import FnoOrderWatcher from "@/components/fno/FnoOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
 import RateUsPopup from "./components/RateUsPopup";
@@ -97,6 +98,7 @@ const ChartsPage = lazyWithRetry(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
 const FnoReplayPage = lazyWithRetry(() => import("./pages/FnoReplayPage.tsx"));
 const FnoMarketPage = lazyWithRetry(() => import("./pages/FnoMarketPage.tsx"));
+const AdminFnoPage = lazyWithRetry(() => import("./pages/admin/AdminFnoPage.tsx"));
 // Legal pages are tiny + critical (linked from app stores, auth flows, deep links).
 // Eager-import them so they ship in the main bundle and can never fail with a
 // stale "Failed to fetch dynamically imported module" error after redeploy.
@@ -521,6 +523,7 @@ const App = () => {
         
         <LimitOrderWatcher />
         <CryptoLimitOrderWatcher />
+        <FnoOrderWatcher />
         {!standaloneRoute && <DailyRewardPopup />}
         {!standaloneRoute && <GlobalPullToRefresh />}
         
@@ -568,6 +571,7 @@ const App = () => {
                 <Route path="user-regions" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminUsersPage /></AdminGuard>} />
                 <Route path="pricing" element={<AdminGuard require="admin"><AdminPricingPage /></AdminGuard>} />
                 <Route path="flags" element={<AdminGuard require="admin"><AdminFlagsPage /></AdminGuard>} />
+                <Route path="fno" element={<AdminGuard require="admin"><AdminFnoPage /></AdminGuard>} />
                 <Route path="ai" element={<AdminGuard require={["admin", "analyst"]}><AdminAIPage /></AdminGuard>} />
                 <Route path="credits" element={<AdminGuard require="admin"><AdminCreditsPage /></AdminGuard>} />
                 <Route path="revenue" element={<AdminGuard require={["admin", "analyst"]}><AdminRevenuePage /></AdminGuard>} />

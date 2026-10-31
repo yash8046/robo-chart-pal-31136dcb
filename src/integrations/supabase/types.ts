@@ -1726,6 +1726,72 @@ export type Database = {
         }
         Relationships: []
       }
+      fno_instrument_specs: {
+        Row: {
+          effective_from: string | null
+          exchange: string
+          expiry_weekday: number
+          fallback_iv: number
+          is_active: boolean
+          iv_factor: number
+          kind: string
+          lot_size: number
+          name: string
+          notes: string | null
+          review_due: string | null
+          sort_order: number
+          strike_step: number
+          symbol: string
+          tick_size: number
+          underlying_yahoo: string
+          updated_at: string
+          updated_by: string | null
+          weekly_expiry: boolean
+        }
+        Insert: {
+          effective_from?: string | null
+          exchange?: string
+          expiry_weekday: number
+          fallback_iv?: number
+          is_active?: boolean
+          iv_factor?: number
+          kind?: string
+          lot_size: number
+          name: string
+          notes?: string | null
+          review_due?: string | null
+          sort_order?: number
+          strike_step: number
+          symbol: string
+          tick_size?: number
+          underlying_yahoo: string
+          updated_at?: string
+          updated_by?: string | null
+          weekly_expiry?: boolean
+        }
+        Update: {
+          effective_from?: string | null
+          exchange?: string
+          expiry_weekday?: number
+          fallback_iv?: number
+          is_active?: boolean
+          iv_factor?: number
+          kind?: string
+          lot_size?: number
+          name?: string
+          notes?: string | null
+          review_due?: string | null
+          sort_order?: number
+          strike_step?: number
+          symbol?: string
+          tick_size?: number
+          underlying_yahoo?: string
+          updated_at?: string
+          updated_by?: string | null
+          weekly_expiry?: boolean
+        }
+        Relationships: []
+      }
       fno_instruments: {
         Row: {
           category: string
@@ -1792,6 +1858,99 @@ export type Database = {
           release_at?: string
           source?: string
           symbol?: string
+        }
+        Relationships: []
+      }
+      fno_orders: {
+        Row: {
+          bracket_group_id: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          executed_at: string | null
+          executed_price: number | null
+          expiry: string
+          id: string
+          instrument: string
+          kind: string
+          limit_price: number | null
+          locked_amount: number
+          lot_size: number
+          lots: number
+          metadata: Json
+          option_type: string | null
+          order_category: string
+          parent_order_id: string | null
+          position_id: string | null
+          side: string
+          status: string
+          stop_loss_price: number | null
+          strike: number | null
+          target_price: number | null
+          time_in_force: string
+          trading_day: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          bracket_group_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          executed_at?: string | null
+          executed_price?: number | null
+          expiry: string
+          id: string
+          instrument: string
+          kind: string
+          limit_price?: number | null
+          locked_amount?: number
+          lot_size: number
+          lots: number
+          metadata?: Json
+          option_type?: string | null
+          order_category: string
+          parent_order_id?: string | null
+          position_id?: string | null
+          side: string
+          status?: string
+          stop_loss_price?: number | null
+          strike?: number | null
+          target_price?: number | null
+          time_in_force?: string
+          trading_day: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bracket_group_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          executed_at?: string | null
+          executed_price?: number | null
+          expiry?: string
+          id?: string
+          instrument?: string
+          kind?: string
+          limit_price?: number | null
+          locked_amount?: number
+          lot_size?: number
+          lots?: number
+          metadata?: Json
+          option_type?: string | null
+          order_category?: string
+          parent_order_id?: string | null
+          position_id?: string | null
+          side?: string
+          status?: string
+          stop_loss_price?: number | null
+          strike?: number | null
+          target_price?: number | null
+          time_in_force?: string
+          trading_day?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2701,6 +2860,60 @@ export type Database = {
           purchase_token?: string
           raw?: Json
           region_code?: string | null
+        }
+        Relationships: []
+      }
+      paper_fno_trades: {
+        Row: {
+          charges: number
+          closed_at: string
+          created_at: string
+          exit_prices: Json
+          expiry: string
+          id: string
+          instrument: string
+          legs: Json
+          opened_at: string | null
+          position_id: string
+          realized: number
+          reason: string
+          settle_spot: number | null
+          strategy_name: string | null
+          user_id: string
+        }
+        Insert: {
+          charges?: number
+          closed_at: string
+          created_at?: string
+          exit_prices: Json
+          expiry: string
+          id?: string
+          instrument: string
+          legs: Json
+          opened_at?: string | null
+          position_id: string
+          realized: number
+          reason: string
+          settle_spot?: number | null
+          strategy_name?: string | null
+          user_id: string
+        }
+        Update: {
+          charges?: number
+          closed_at?: string
+          created_at?: string
+          exit_prices?: Json
+          expiry?: string
+          id?: string
+          instrument?: string
+          legs?: Json
+          opened_at?: string | null
+          position_id?: string
+          realized?: number
+          reason?: string
+          settle_spot?: number | null
+          strategy_name?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -4073,6 +4286,33 @@ export type Database = {
           key?: string
           updated_at?: string
           value?: Json
+        }
+        Relationships: []
+      }
+      trading_holidays: {
+        Row: {
+          created_at: string
+          exchange: string
+          holiday_date: string
+          is_full_day: boolean
+          name: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          exchange: string
+          holiday_date: string
+          is_full_day?: boolean
+          name: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          exchange?: string
+          holiday_date?: string
+          is_full_day?: boolean
+          name?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -5511,6 +5751,16 @@ export type Database = {
         Args: { p_key: string; p_lease_seconds?: number; p_owner: string }
         Returns: boolean
       }
+      fno_commit_account: {
+        Args: {
+          _expected_version: number
+          _orders?: Json
+          _state: Json
+          _trades?: Json
+          _user_id: string
+        }
+        Returns: number
+      }
       fno_finish_ingestion: {
         Args: {
           p_duration: number
@@ -5531,6 +5781,12 @@ export type Database = {
       fno_replace_discovery: {
         Args: { p_instruments: Json; p_source: string }
         Returns: number
+      }
+      fno_settlement_candidates: {
+        Args: { _after?: string; _limit?: number }
+        Returns: {
+          user_id: string
+        }[]
       }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
       get_cron_secret: { Args: never; Returns: string }

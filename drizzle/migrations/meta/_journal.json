@@ -169,6 +169,13 @@
       "when": 1793475814915,
       "tag": "0023_fno_paper_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793477456596,
+      "tag": "0024_fno_admin_orders_settlement",
+      "breakpoints": true
     }
   ]
 }

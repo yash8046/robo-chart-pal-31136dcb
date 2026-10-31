@@ -1,5 +1,12 @@
 # Roadmap
 
+## F&O remaining phases (2026-11-01)
+- [ ] Admin controls: F&O on/off, trading kill switch, AI switch, chain refresh seconds, margin %; DB lot sizes/strike steps (Jan-2026 values, review dates) and holiday calendar with admin editors
+- [ ] Limit and bracket orders (DAY/IOC), locked funds, server-priced fills, open-orders list with cancel and SL/target edits, watcher + toasts/push
+- [ ] AI Insight on chain and strategies (bias + observations only) and "describe a view" starter legs, credit-gated
+- [ ] Credits popups and F&O XP/achievements through the existing systems
+- [ ] Scheduled server-side expiry settlement (idempotent, holiday-aware, notifies users)
+
 ## Provider-independent F&O ingestion (2026-10-31)
 - [x] Audit existing infrastructure and verify NSE interface/access evidence; unapproved public scraper disabled
 - [x] Implement validated normalization, permission-gated adapter, shared snapshot storage and lease protection; service-only grants verified

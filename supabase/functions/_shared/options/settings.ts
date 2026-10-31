@@ -1,0 +1,58 @@
+// Admin-controlled F&O switches (public.feature_flags rows). Pure so the app and
+// functions clamp values identically.
+
+export const FNO_FLAG_KEYS = ['fno_enabled', 'fno_trading_kill', 'fno_ai_enabled', 'fno_chain_poll_seconds', 'fno_margin_pct'] as const;
+export type FnoFlagKey = typeof FNO_FLAG_KEYS[number];
+
+export interface FnoSettings {
+  enabled: boolean;
+  tradingKill: boolean;
+  aiEnabled: boolean;
+  /** Chain refresh during market hours, seconds. */
+  pollSeconds: number;
+  /** Margin estimate as a decimal fraction (0.12 = 12%). */
+  marginPct: number;
+}
+
+export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 5, marginPct: 0.12 };
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/** 3–120 s; anything else falls back to the default. */
+export function clampPollSeconds(v: unknown): number {
+  const n = num(v);
+  return n === null ? DEFAULT_FNO_SETTINGS.pollSeconds : Math.min(120, Math.max(3, Math.round(n)));
+}
+
+/** Accepts a percentage (12) and returns a fraction (0.12), clamped to 3–50%. */
+export function clampMarginPct(v: unknown): number {
+  const n = num(v);
+  if (n === null || n <= 0) return DEFAULT_FNO_SETTINGS.marginPct;
+  return Math.min(50, Math.max(3, n)) / 100;
+}
+
+export interface FlagRow { key: string; enabled: boolean; value: unknown }
+
+export function settingsFromFlags(rows: FlagRow[] | null | undefined): FnoSettings {
+  const byKey = new Map((rows ?? []).map(r => [r.key, r]));
+  const on = (k: FnoFlagKey, fallback: boolean) => byKey.get(k)?.enabled ?? fallback;
+  return {
+    enabled: on('fno_enabled', DEFAULT_FNO_SETTINGS.enabled),
+    tradingKill: on('fno_trading_kill', DEFAULT_FNO_SETTINGS.tradingKill),
+    aiEnabled: on('fno_ai_enabled', DEFAULT_FNO_SETTINGS.aiEnabled),
+    pollSeconds: byKey.get('fno_chain_poll_seconds')?.enabled === false ? DEFAULT_FNO_SETTINGS.pollSeconds : clampPollSeconds(byKey.get('fno_chain_poll_seconds')?.value),
+    marginPct: byKey.get('fno_margin_pct')?.enabled === false ? DEFAULT_FNO_SETTINGS.marginPct : clampMarginPct(byKey.get('fno_margin_pct')?.value),
+  };
+}
+
+export interface HolidayRow { holiday_date: string; exchange: string; name: string; is_full_day: boolean }
+
+/** NSE full-day closures drive the Indian derivatives calendar. */
+export function holidayRowsToMap(rows: HolidayRow[] | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of rows ?? []) if (r.exchange === 'NSE' && r.is_full_day && /^\d{4}-\d{2}-\d{2}$/.test(r.holiday_date)) out[r.holiday_date] = r.name;
+  return out;
+}

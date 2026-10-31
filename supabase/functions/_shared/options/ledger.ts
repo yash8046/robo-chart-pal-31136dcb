@@ -30,7 +30,7 @@ export interface ClosedFnoPosition extends FnoPosition {
   exitCharges: number;
   /** Net of entry and exit charges. */
   realized: number;
-  reason: 'square_off' | 'expiry';
+  reason: 'square_off' | 'expiry' | 'stop_loss' | 'target';
 }
 export interface FnoAccount { initialCash: number; cash: number; blocked: number; positions: FnoPosition[]; history: ClosedFnoPosition[] }
 

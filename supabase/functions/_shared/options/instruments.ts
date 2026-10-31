@@ -4,7 +4,7 @@
 import { isTradingDay } from '../tradingCalendar.ts';
 
 export type InstrumentKind = 'index' | 'stock';
-export type ExpiryRule = { weekday: 2 | 4; weekly: boolean };
+export type ExpiryRule = { weekday: 1 | 2 | 3 | 4 | 5; weekly: boolean };
 
 export interface FnoInstrument {
   symbol: string;
@@ -21,6 +21,7 @@ export interface FnoInstrument {
   fallbackIv: number;
 }
 
+/** Built-in defaults; public.fno_instrument_specs overrides them at runtime (setFnoInstruments). */
 export const FNO_INSTRUMENTS: readonly FnoInstrument[] = [
   { symbol: 'NIFTY', name: 'Nifty 50', kind: 'index', underlyingYahoo: '^NSEI', lotSize: 65, tickSize: 0.05, strikeStep: 50, exchange: 'NSE', expiry: { weekday: 2, weekly: true }, ivFactor: 1, fallbackIv: 0.14 },
   { symbol: 'BANKNIFTY', name: 'Nifty Bank', kind: 'index', underlyingYahoo: '^NSEBANK', lotSize: 30, tickSize: 0.05, strikeStep: 100, exchange: 'NSE', expiry: { weekday: 2, weekly: false }, ivFactor: 1.15, fallbackIv: 0.16 },
@@ -29,8 +30,48 @@ export const FNO_INSTRUMENTS: readonly FnoInstrument[] = [
   { symbol: 'SENSEX', name: 'BSE Sensex', kind: 'index', underlyingYahoo: '^BSESN', lotSize: 20, tickSize: 0.05, strikeStep: 100, exchange: 'BSE', expiry: { weekday: 4, weekly: true }, ivFactor: 1, fallbackIv: 0.14 },
 ];
 
+export interface FnoInstrumentSpecRow {
+  symbol: string; name: string; kind: string; exchange: string; underlying_yahoo: string;
+  lot_size: number; strike_step: number | string; tick_size: number | string; expiry_weekday: number;
+  weekly_expiry: boolean; iv_factor: number | string; fallback_iv: number | string; is_active: boolean; sort_order?: number;
+}
+
+let registry: FnoInstrument[] = [...FNO_INSTRUMENTS];
+let inactive = new Set<string>();
+
+/** Maps admin spec rows onto instruments; invalid rows are skipped. */
+export function specRowsToInstruments(rows: FnoInstrumentSpecRow[]): { instruments: FnoInstrument[]; inactive: string[] } {
+  const instruments: FnoInstrument[] = [];
+  const off: string[] = [];
+  for (const r of [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))) {
+    const lot = Number(r.lot_size), step = Number(r.strike_step), tick = Number(r.tick_size), wd = Number(r.expiry_weekday);
+    if (!r.symbol || !(lot > 0) || !(step > 0) || !(tick > 0) || !(wd >= 1 && wd <= 5)) continue;
+    instruments.push({
+      symbol: r.symbol, name: r.name, kind: r.kind === 'stock' ? 'stock' : 'index', underlyingYahoo: r.underlying_yahoo,
+      lotSize: lot, tickSize: tick, strikeStep: step, exchange: r.exchange === 'BSE' ? 'BSE' : 'NSE',
+      expiry: { weekday: wd as ExpiryRule['weekday'], weekly: !!r.weekly_expiry },
+      ivFactor: Number(r.iv_factor) > 0 ? Number(r.iv_factor) : 1, fallbackIv: Number(r.fallback_iv) > 0 ? Number(r.fallback_iv) : 0.15,
+    });
+    if (!r.is_active) off.push(r.symbol);
+  }
+  return { instruments, inactive: off };
+}
+
+/** Applies the admin-managed instrument list; an empty list keeps the built-in defaults. */
+export function setFnoInstruments(rows: FnoInstrumentSpecRow[] | null): void {
+  const mapped = rows ? specRowsToInstruments(rows) : { instruments: [], inactive: [] };
+  registry = mapped.instruments.length ? mapped.instruments : [...FNO_INSTRUMENTS];
+  inactive = new Set(mapped.instruments.length ? mapped.inactive : []);
+}
+
+/** Every known instrument (including inactive ones, so open positions keep their spec). */
+export function allInstruments(): readonly FnoInstrument[] { return registry; }
+/** Instruments open for new practice orders. */
+export function activeInstruments(): FnoInstrument[] { return registry.filter(i => !inactive.has(i.symbol)); }
+export function isInstrumentActive(symbol: string): boolean { return !inactive.has(symbol) && registry.some(i => i.symbol === symbol); }
+
 export function findInstrument(symbol: string): FnoInstrument | undefined {
-  return FNO_INSTRUMENTS.find(item => item.symbol === symbol);
+  return registry.find(item => item.symbol === symbol);
 }
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
@@ -94,6 +135,12 @@ export function listExpiries(inst: FnoInstrument, nowMs: number, weeklyCount = 4
 export function isMonthlyExpiry(inst: FnoInstrument, expiry: string): boolean {
   const d = new Date(`${expiry}T00:00:00Z`);
   return ymd(adjustForHoliday(lastWeekdayOfMonth(d.getUTCFullYear(), d.getUTCMonth(), inst.expiry.weekday))) === expiry;
+}
+
+/** Error message when an expiry is not tradable for the instrument, else null. */
+export function validateFnoExpiry(inst: FnoInstrument, expiry: string, expiries: string[], futuresExpiries: string[]): string | null {
+  if (!expiries.includes(expiry) && !futuresExpiries.includes(expiry)) return 'Expiry is not open for trading.';
+  return null;
 }
 
 /** NSE/BSE derivatives session: trading day, 09:15–15:30 IST. */

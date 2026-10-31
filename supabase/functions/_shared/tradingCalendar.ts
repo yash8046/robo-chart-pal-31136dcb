@@ -10,7 +10,7 @@
 // ---------- NSE / BSE (Asia/Kolkata) ----------
 // YYYY-MM-DD → human-readable holiday name. Names are surfaced to users in
 // the holiday popup ("Closed — Muharram") and in notification copy.
-const NSE_HOLIDAYS: Readonly<Record<string, string>> = {
+const BUILTIN_NSE_HOLIDAYS: Readonly<Record<string, string>> = {
   // 2025
   "2025-02-26": "Mahashivratri",
   "2025-03-14": "Holi",
@@ -103,6 +103,16 @@ const NYSE_HOLIDAYS: Readonly<Record<string, string>> = {
   "2028-12-25": "Christmas",
   "2026-12-25": "Christmas",
 };
+
+let NSE_HOLIDAYS: Readonly<Record<string, string>> = BUILTIN_NSE_HOLIDAYS;
+
+/**
+ * Replaces the built-in Indian holiday list with the admin-managed calendar
+ * (public.trading_holidays). Empty/failed loads keep the built-in list.
+ */
+export function setIndianHolidays(holidays: Record<string, string> | null): void {
+  NSE_HOLIDAYS = holidays && Object.keys(holidays).length ? { ...holidays } : BUILTIN_NSE_HOLIDAYS;
+}
 
 export type MarketRegion = "IN" | "US";
 

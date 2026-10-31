@@ -3,22 +3,37 @@ import { Loader2, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import { atmStrike } from '../../../supabase/functions/_shared/options/chain';
 import { availableCash, legCharges, priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
+import { limitLock, roundToTick, validateBracketLevels, type TimeInForce } from '../../../supabase/functions/_shared/options/orders';
 import type { LegSpec, Side } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
+import { useFnoSettings } from '@/lib/fno/config';
+import { notifyFnoEvents, notifyFnoPlaced } from '@/lib/fno/notify';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 export interface FnoTicket { kind: 'option' | 'future'; optionType?: 'CE' | 'PE'; strike?: number; expiry: string; side: Side }
+type OrderType = 'market' | 'limit' | 'bracket';
 
 interface Props { ticket: FnoTicket | null; quote: FnoQuote | undefined; onClose: () => void }
 
+const fix = (n: number, tick = 0.05) => Number.isFinite(n) ? roundToTick(n, tick) : 0;
+
 export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const account = useFnoAccount();
+  const { tradingKill, marginPct } = useFnoSettings();
+  const { awardXP, unlockAchievement } = useGamificationContext();
   const [side, setSide] = useState<Side>('buy');
   const [lots, setLots] = useState(1);
-  useEffect(() => { if (ticket) { setSide(ticket.side); setLots(1); } }, [ticket]);
+  const [type, setType] = useState<OrderType>('market');
+  const [tif, setTif] = useState<TimeInForce>('DAY');
+  const [limit, setLimit] = useState('');
+  const [sl, setSl] = useState('');
+  const [target, setTarget] = useState('');
+  useEffect(() => { if (ticket) { setSide(ticket.side); setLots(1); setType('market'); setTif('DAY'); setLimit(''); setSl(''); setTarget(''); } }, [ticket]);
   // Hide the floating nav and bot while the ticket is open (shared sheet-open contract).
   useEffect(() => {
     if (!ticket) return;
@@ -34,52 +49,116 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
     const price = priceLeg(leg, inst, ticket.expiry, market);
     const units = lots * inst.lotSize;
     return {
-      leg, price, units,
+      leg, price, units, market,
       value: price * units,
-      margin: requiredMargin([{ ...leg, entryPrice: price }], inst.lotSize, ticket.expiry, market),
+      margin: requiredMargin([{ ...leg, entryPrice: price }], inst.lotSize, ticket.expiry, market, marginPct),
       charges: legCharges(ticket.kind, side, price, units),
     };
-  }, [ticket, quote, inst, side, lots]);
+  }, [ticket, quote, inst, side, lots, marginPct]);
+
+  // Default levels when switching type: limit 5% better, bracket SL −20% / target +40% (inverted for sells).
+  useEffect(() => {
+    if (!preview) return;
+    const p = preview.price, buy = side === 'buy', t = inst?.tickSize ?? 0.05;
+    if (type === 'limit' && !limit) setLimit(String(fix(buy ? p * 0.95 : p * 1.05, t)));
+    if (type === 'bracket') { if (!sl) setSl(String(fix(buy ? p * 0.8 : p * 1.2, t))); if (!target) setTarget(String(fix(buy ? p * 1.4 : p * 0.6, t))); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, side]);
+
+  const tick = inst?.tickSize ?? 0.05;
+  const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0, slNum = Number(sl) > 0 ? roundToTick(Number(sl), tick) : 0, targetNum = Number(target) > 0 ? roundToTick(Number(target), tick) : 0;
+  const lock = preview && inst && ticket && type === 'limit' && limitNum > 0 ? limitLock(preview.leg, limitNum, inst, ticket.expiry, preview.market, marginPct) : null;
+  const bracketError = preview && type === 'bracket' ? validateBracketLevels(side, preview.price, slNum, targetNum) : null;
 
   const avail = account.data ? availableCash(account.data.account) : null;
   const title = ticket ? `${quote?.symbol ?? ''} ${fmtExpiry(ticket.expiry)} ${ticket.kind === 'future' ? 'FUT' : `${ticket.strike} ${ticket.optionType}`}` : '';
   const isAtm = ticket?.kind === 'option' && quote && ticket.strike === atmStrike(quote.spot, quote.strikeStep);
+  const marketOpen = !!quote?.marketOpen;
+  const pending = account.open.isPending || account.placeLimit.isPending || account.placeBracket.isPending;
+  const canSubmit = !tradingKill && !pending && (type === 'limit' ? limitNum > 0 && (tif === 'DAY' || marketOpen) : marketOpen) && !(type === 'bracket' && bracketError);
+
+  const firstTrade = () => { awardXP('FNO_TRADE').catch(() => {}); unlockAchievement('fno_first_trade').catch(() => {}); };
+  const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : 'Order failed');
 
   const submit = () => {
     if (!ticket || !quote || !preview) return;
-    account.open.mutate({ symbol: quote.symbol, expiry: ticket.expiry, legs: [preview.leg] }, {
-      onSuccess: () => { toast.success(`${side === 'buy' ? 'Bought' : 'Sold'} ${lots} lot${lots > 1 ? 's' : ''} · ${title}`); onClose(); },
-      onError: e => toast.error(e instanceof Error ? e.message : 'Order failed'),
-    });
+    const base = { symbol: quote.symbol, expiry: ticket.expiry };
+    if (type === 'market') {
+      account.open.mutate({ ...base, legs: [preview.leg] }, {
+        onSuccess: () => { toast.success(`${side === 'buy' ? 'Bought' : 'Sold'} ${lots} lot${lots > 1 ? 's' : ''} · ${title}`); firstTrade(); onClose(); },
+        onError: fail,
+      });
+    } else if (type === 'limit') {
+      account.placeLimit.mutate({ ...base, leg: preview.leg, limitPrice: limitNum, timeInForce: tif }, {
+        onSuccess: r => {
+          const placed = r.orders?.[0];
+          const filled = r.events?.some(e => e.type === 'filled');
+          if (!r.events?.length && placed) notifyFnoPlaced(title, 'limit', limitNum, placed.id);
+          notifyFnoEvents(r.events, []);
+          if (filled) firstTrade();
+          onClose();
+        },
+        onError: fail,
+      });
+    } else {
+      account.placeBracket.mutate({ ...base, leg: preview.leg, stopLoss: slNum, target: targetNum }, {
+        onSuccess: r => { const e = r.events?.[0]; notifyFnoPlaced(title, 'bracket', e?.price, e?.orderId ?? crypto.randomUUID()); firstTrade(); onClose(); },
+        onError: fail,
+      });
+    }
   };
+
+  const priceLabel = ticket?.kind === 'future' ? 'price' : 'premium';
+  const cta = type === 'market' ? 'Market' : type === 'limit' ? `Limit ${tif}` : 'Bracket';
 
   return (
     <Sheet open={!!ticket} onOpenChange={open => { if (!open) onClose(); }}>
       <SheetContent side="bottom" className="glass-card-strong z-[200] max-h-[88dvh] overflow-y-auto rounded-t-2xl pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 font-mono">{title}{isAtm && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">ATM</span>}</SheetTitle>
-          <SheetDescription>Virtual-money practice order at the model price.</SheetDescription>
+          <SheetDescription>Virtual-money practice order at the server model price.</SheetDescription>
         </SheetHeader>
         {preview && inst && <div className="mt-4 space-y-4">
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Order side">
             {(['buy', 'sell'] as const).map(s => <Button key={s} variant="outline" aria-pressed={side === s} onClick={() => setSide(s)} className={cn('min-h-11 rounded-full', side === s && (s === 'buy' ? 'replay-buy' : 'replay-sell'))}>{s === 'buy' ? 'Buy' : 'Sell'}</Button>)}
           </div>
+          <div className="grid grid-cols-3 gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Order type">
+            {(['market', 'limit', 'bracket'] as const).map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-9 rounded-full text-xs capitalize transition-colors', type === t ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
+          </div>
           <div className="flex items-center justify-between gap-3">
             <div><p className="text-xs text-muted-foreground">Quantity (lots)</p><p className="font-mono text-xs text-muted-foreground">{lots} × {inst.lotSize} = {preview.units} units</p></div>
             <div className="flex items-center gap-1"><Button variant="outline" size="icon" className="min-h-11 min-w-11 rounded-full" aria-label="Fewer lots" onClick={() => setLots(l => Math.max(1, l - 1))}><Minus /></Button><span className="w-8 text-center font-mono font-semibold">{lots}</span><Button variant="outline" size="icon" className="min-h-11 min-w-11 rounded-full" aria-label="More lots" onClick={() => setLots(l => Math.min(50, l + 1))}><Plus /></Button></div>
           </div>
+          {type === 'limit' && <div className="space-y-2">
+            <label className="block text-xs text-muted-foreground">Limit {priceLabel}
+              <Input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label={`Limit ${priceLabel}`} />
+            </label>
+            <div className="grid grid-cols-2 gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Time in force">
+              {(['DAY', 'IOC'] as const).map(t => <button key={t} type="button" aria-pressed={tif === t} onClick={() => setTif(t)} className={cn('min-h-9 rounded-full text-xs', tif === t ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground')}>{t === 'DAY' ? 'DAY · till 3:30 PM' : 'IOC · now or cancel'}</button>)}
+            </div>
+            <p className="text-[11px] text-muted-foreground">{side === 'buy' ? `Fills when the model ${priceLabel} falls to ${limitNum ? limitNum.toFixed(2) : '—'} or below.` : `Fills when the model ${priceLabel} rises to ${limitNum ? limitNum.toFixed(2) : '—'} or above.`} {!marketOpen && tif === 'DAY' && 'Market closed — queued for the next trading session.'}</p>
+          </div>}
+          {type === 'bracket' && <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-xs text-muted-foreground">Stop-loss {priceLabel}<Input inputMode="decimal" value={sl} onChange={e => setSl(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="Stop-loss premium" /></label>
+              <label className="block text-xs text-muted-foreground">Target {priceLabel}<Input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="Target premium" /></label>
+            </div>
+            <p className={cn('text-[11px]', bracketError ? 'text-warning' : 'text-muted-foreground')}>{bracketError ?? 'Enters at market; the first of stop-loss or target squares off the position and cancels the other.'}</p>
+          </div>}
           <dl className="glass-card space-y-1.5 rounded-2xl p-3 text-sm">
-            <Row label={ticket?.kind === 'future' ? 'Futures price' : 'Premium'} value={inr(preview.price)} />
-            <Row label={ticket?.kind === 'future' ? 'Contract value' : side === 'buy' ? 'Premium paid' : 'Premium received'} value={inr(preview.value)} />
-            {preview.margin > 0 && <Row label="Margin blocked (est.)" value={inr(preview.margin)} />}
-            <Row label="Charges (est.)" value={inr(preview.charges)} />
+            <Row label={ticket?.kind === 'future' ? 'Futures price (now)' : 'Premium (now)'} value={inr(preview.price)} />
+            {type !== 'limit' && <Row label={ticket?.kind === 'future' ? 'Contract value' : side === 'buy' ? 'Premium paid' : 'Premium received'} value={inr(preview.value)} />}
+            {type !== 'limit' && preview.margin > 0 && <Row label="Margin blocked (est.)" value={inr(preview.margin)} />}
+            {type === 'limit' && lock !== null && <Row label="Funds locked until fill/cancel" value={inr(lock)} />}
+            <Row label="Charges (est.)" value={inr(type === 'limit' && limitNum > 0 ? legCharges(preview.leg.kind, side, limitNum, preview.units) : preview.charges)} />
             <Row label="Available virtual cash" value={avail === null ? '—' : inr(avail)} />
           </dl>
-          {!quote?.marketOpen && <p className="text-xs text-warning">Market closed. Orders are accepted 9:15 AM – 3:30 PM IST on trading days.</p>}
-          <Button className={cn('min-h-12 w-full rounded-full text-base font-semibold', side === 'buy' ? 'replay-buy' : 'replay-sell')} variant="outline" disabled={account.open.isPending || !quote?.marketOpen} onClick={submit}>
-            {account.open.isPending && <Loader2 className="animate-spin" />}{side === 'buy' ? 'Buy' : 'Sell'} {lots} lot{lots > 1 ? 's' : ''} · Market
+          {tradingKill && <p className="text-xs text-warning">New F&O practice orders are paused by the admin. The chain stays available.</p>}
+          {!tradingKill && !marketOpen && type !== 'limit' && <p className="text-xs text-warning">Market closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; a DAY limit can be queued now.</p>}
+          <Button className={cn('min-h-12 w-full rounded-full text-base font-semibold', side === 'buy' ? 'replay-buy' : 'replay-sell')} variant="outline" disabled={!canSubmit} onClick={submit}>
+            {pending && <Loader2 className="animate-spin" />}{side === 'buy' ? 'Buy' : 'Sell'} {lots} lot{lots > 1 ? 's' : ''} · {cta}
           </Button>
-          <p className="text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Fill is priced on the server from the live index and a model volatility, not exchange quotes. Not SEBI/SEC registered; not investment advice.</p>
+          <p className="text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Fills are priced on the server from the live index and a model volatility, not exchange quotes. Not SEBI/SEC registered; not investment advice.</p>
         </div>}
       </SheetContent>
     </Sheet>

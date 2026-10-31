@@ -12,9 +12,12 @@ import FuturesPanel from '@/components/fno/FuturesPanel';
 import FnoPositions from '@/components/fno/FnoPositions';
 import OptionStrategyBuilder from '@/components/fno/OptionStrategyBuilder';
 import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
-import { FNO_INSTRUMENTS, findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
+import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
 import { analyticalProvider } from '../../supabase/functions/_shared/options/chain';
 import { fmtExpiry, marketInputs, useFnoQuote } from '@/lib/fno/api';
+import { useFnoRuntimeConfig, useFnoSettings } from '@/lib/fno/config';
+import { FnoExplainButton } from '@/components/fno/FnoAiInsight';
+import FnoDisabled from '@/components/fno/FnoDisabled';
 
 const TABS = ['chain', 'futures', 'positions', 'strategy'] as const;
 type Tab = typeof TABS[number];
@@ -22,7 +25,9 @@ const RANGES = [5, 10, 15] as const;
 
 export default function FnoMarketPage() {
   const [params, setParams] = useSearchParams();
-  const symbol = findInstrument(params.get('symbol') ?? '')?.symbol ?? 'NIFTY';
+  const { instruments, version } = useFnoRuntimeConfig();
+  const settings = useFnoSettings();
+  const symbol = instruments.find(i => i.symbol === params.get('symbol'))?.symbol ?? instruments[0]?.symbol ?? 'NIFTY';
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? params.get('tab') as Tab : 'chain';
   const set = (patch: Record<string, string>) => setParams(p => { const n = new URLSearchParams(p); Object.entries(patch).forEach(([k, v]) => n.set(k, v)); return n; }, { replace: true });
   const inst = findInstrument(symbol)!;
@@ -33,8 +38,11 @@ export default function FnoMarketPage() {
   const [range, setRange] = useState<number>(10);
   const [ticket, setTicket] = useState<FnoTicket | null>(null);
 
-  const rows = useMemo(() => quote && expiry ? analyticalProvider.computeChain(inst, expiry, marketInputs(quote, quote.asOf), range) : [], [quote, expiry, inst, range]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => quote && expiry ? analyticalProvider.computeChain(inst, expiry, marketInputs(quote, quote.asOf), range) : [], [quote, expiry, inst, range, version]);
   const change = quote?.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
+
+  if (!settings.enabled) return <FnoDisabled />;
 
   return (
     <DesktopLayout>
@@ -42,7 +50,7 @@ export default function FnoMarketPage() {
         <header className="replay-glass shrink-0 border-b border-border px-3 py-2">
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Back"><Link to="/fno"><ArrowLeft /></Link></Button>
-            <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={FNO_INSTRUMENTS.map(i => ({ value: i.symbol, label: i.symbol, sublabel: i.name }))} /></div>
+            <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={instruments.map(i => ({ value: i.symbol, label: i.symbol, sublabel: i.name }))} /></div>
             <div className="ml-auto text-right">
               <p className="font-mono text-base font-semibold tabular-nums">{quote ? quote.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</p>
               {change !== null && <p className={cn('font-mono text-xs', change >= 0 ? 'text-gain' : 'text-loss')}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</p>}
@@ -53,6 +61,7 @@ export default function FnoMarketPage() {
             <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Lot {inst.lotSize}</span>
             {expiry && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">Expiry {fmtExpiry(expiry)}</span>}
             {quote && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">IV {(quote.iv * 100).toFixed(1)}% {quote.ivSource === 'india_vix' ? '· India VIX' : '· default'}</span>}
+            {settings.tradingKill && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-warning">New orders paused</span>}
             {quote && <span className={cn('rounded-full px-2 py-0.5', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Market open' : 'Market closed'}</span>}
           </div>
         </header>
@@ -70,7 +79,7 @@ export default function FnoMarketPage() {
             {isLoading && <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol}…</p>}
             {data?.status === 'unavailable' && <p className="p-4 text-sm text-warning">{data.message} Retrying in {data.retryAfterSeconds}s.</p>}
             {quote && <>
-              <TabsContent value="chain" className="mt-0"><OptionChainTable rows={rows} spot={quote.spot} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} /></TabsContent>
+              <TabsContent value="chain" className="mt-0">{settings.aiEnabled && expiry && <div className="px-3 pt-3"><FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} /></div>}<OptionChainTable rows={rows} spot={quote.spot} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} /></TabsContent>
               <TabsContent value="futures" className="mt-0"><FuturesPanel quote={quote} onTrade={setTicket} /></TabsContent>
               <TabsContent value="strategy" className="mt-0">{expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}</TabsContent>
             </>}

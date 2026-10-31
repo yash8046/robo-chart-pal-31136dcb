@@ -23,6 +23,10 @@ export const XP_REWARDS = {
   VIEW_STOCK_DETAIL: 0,
   USE_INDICATOR: 0,
   SAVE_STRATEGY: 20,
+  FNO_TRADE: 10,
+  FNO_STRATEGY_ADDED: 20,
+  FNO_PROFIT_SQUARE_OFF: 15,
+  FNO_PAYOFF_ANALYZED: 8,
   DAILY_MISSION_COMPLETE: 0, // XP comes from mission itself
 } as const;
 
@@ -32,6 +36,10 @@ export type XPAction = keyof typeof XP_REWARDS;
 export const DAILY_CAPS: Partial<Record<XPAction, number>> = {
   WATCHLIST_ADD: 5,
   AI_INSIGHT_USED: 10,
+  FNO_TRADE: 10,
+  FNO_STRATEGY_ADDED: 5,
+  FNO_PROFIT_SQUARE_OFF: 5,
+  FNO_PAYOFF_ANALYZED: 5,
 };
 
 // ─── Streak Rewards ───
@@ -295,6 +303,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'created_sip', title: 'SIP Starter', description: 'Create your first SIP plan', category: 'features', icon: 'calendar-plus', xpReward: 30 },
   { id: 'sip_3', title: 'Disciplined Investor', description: 'Create 3 SIP plans', category: 'features', icon: 'repeat', xpReward: 60 },
   { id: 'used_strategy', title: 'Strategy Crafter', description: 'Save a custom strategy', category: 'features', icon: 'puzzle', xpReward: 30 },
+  { id: 'fno_first_trade', title: 'Derivatives Debut', description: 'Place your first F&O practice trade', category: 'features', icon: 'activity', xpReward: 30 },
+  { id: 'fno_first_strategy', title: 'Multi-Leg Builder', description: 'Add your first multi-leg F&O strategy', category: 'features', icon: 'puzzle', xpReward: 40 },
+  { id: 'fno_profit_squareoff', title: 'Green Square-Off', description: 'Square off an F&O practice position in profit', category: 'features', icon: 'gauge', xpReward: 30 },
+  { id: 'fno_payoff_analyzed', title: 'Payoff Reader', description: 'Analyze an F&O strategy payoff with AI Insight', category: 'features', icon: 'sparkle', xpReward: 20 },
   { id: 'used_export', title: 'Data Exporter', description: 'Export trade data as CSV', category: 'features', icon: 'download', xpReward: 15 },
   { id: 'used_price_alert', title: 'Alert Setter', description: 'Set your first price alert', category: 'features', icon: 'bell-ring', xpReward: 15 },
   { id: 'alerts_5', title: 'Alert Pro', description: 'Set 5 price alerts', category: 'features', icon: 'bell-plus', xpReward: 30 },

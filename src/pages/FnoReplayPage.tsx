@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFeatureEnabled } from '@/lib/featureFlags';
+import FnoDisabled from '@/components/fno/FnoDisabled';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CalendarDays, CandlestickChart, ChevronsLeft, GitBranch, Layers, Loader2, Pause, Play, RotateCcw, Save, SkipForward, SlidersHorizontal, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -25,6 +27,8 @@ export default function FnoReplayPage({ chartMode = false }: { chartMode?: boole
   const [params] = useSearchParams();
   const kind = (chartMode ? params.get('kind') : routeKind) === 'options' ? 'options' : 'futures';
   const base = chartMode ? `/charts?market=fno&kind=${kind}` : `/fno/${kind}`;
+  const fnoEnabled = useFeatureEnabled('fno_enabled', true);
+  if (!fnoEnabled) return <FnoDisabled />;
   // Old live-quote links open the model option chain (the NSE website feed stays disabled).
   if (params.get('feed') === 'live') return <Navigate to={`/fno/market?tab=${kind === 'options' ? 'chain' : 'futures'}`} replace />;
   return <ReplayWorkspace chartMode={chartMode} />;
