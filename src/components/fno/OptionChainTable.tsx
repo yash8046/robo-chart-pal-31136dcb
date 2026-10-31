@@ -26,18 +26,17 @@ function OptionChainTable({ rows, spot, onPick }: Props) {
   const spotIndex = rows.findIndex(r => r.strike > spot);
   return (
     <div className="overflow-x-auto scrollbar-thin">
+      <div className="flex justify-between px-2 pt-2 text-[10px] font-semibold uppercase tracking-wide"><span className="text-gain">Calls (CE)</span><span className="text-loss">Puts (PE)</span></div>
       <table className="w-full min-w-[340px] border-collapse font-mono text-xs tabular-nums">
         <thead className="sticky top-0 z-10 replay-glass text-[10px] uppercase tracking-wide text-muted-foreground">
-          <tr><th colSpan={5} className="px-2 py-1.5 text-left font-semibold text-gain">Calls (CE)</th><th className="px-2 py-1.5">Strike</th><th colSpan={5} className="px-2 py-1.5 text-right font-semibold text-loss">Puts (PE)</th></tr>
-          <tr>{HEAD.map((h, i) => <th key={`c${h}`} className={cn('px-2 py-1 text-right font-medium', HIDE[i])}>{h}</th>)}<th className="px-2 py-1 text-center font-medium">₹</th>{[...HEAD].reverse().map((h, i) => <th key={`p${h}`} className={cn('px-2 py-1 text-right font-medium', HIDE[4 - i])}>{h}</th>)}</tr>
+          <tr>{HEAD.map((h, i) => <th key={`c${h}`} className={cn('px-2 py-1 text-right font-medium', HIDE[i])}>{h}</th>)}<th className="px-2 py-1 text-center font-medium">Strike</th>{[...HEAD].reverse().map((h, i) => <th key={`p${h}`} className={cn('px-2 py-1 text-right font-medium', HIDE[4 - i])}>{h}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
             <Fragment key={row.strike}>
-              {i === spotIndex && <tr aria-label={`Spot ${num(spot)}`}><td colSpan={11} className="p-0"><div className="relative h-px bg-primary"><span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Spot {num(spot)}</span></div></td></tr>}
-              <tr className={cn('border-b border-border/50', row.ce.moneyness === 'ATM' && 'bg-primary/10')}>
+              <tr className={cn('border-b border-border/50', row.ce.moneyness === 'ATM' && 'bg-primary/10', i === spotIndex && 'border-t-2 border-t-primary')}>
                 <Side q={row.ce} mirror={false} onPick={() => onPick('CE', row.strike)} />
-                <td className={cn('px-2 py-2 text-center font-semibold', row.ce.moneyness === 'ATM' ? 'text-primary' : 'text-foreground')}>{row.strike}</td>
+                <td className={cn('relative px-2 py-2 text-center font-semibold', row.ce.moneyness === 'ATM' ? 'text-primary' : 'text-foreground')}>{i === spotIndex && <span aria-label={`Spot ${num(spot)}`} className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold text-primary-foreground">Spot {num(spot)}</span>}{row.strike}</td>
                 <Side q={row.pe} mirror onPick={() => onPick('PE', row.strike)} />
               </tr>
             </Fragment>

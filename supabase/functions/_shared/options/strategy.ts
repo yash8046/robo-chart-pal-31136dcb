@@ -86,8 +86,10 @@ export function analyzeStrategy(legs: PricedLeg[], lotSize: number, expiry: stri
     }
   }
 
-  const lo = Math.max(0, Math.min(market.spot * 0.88, ...(strikes.length ? [strikes[0] * 0.97] : [])));
-  const hi = Math.max(market.spot * 1.12, ...(strikes.length ? [strikes[strikes.length - 1] * 1.03] : []));
+  const minK = Math.min(market.spot, ...strikes), maxK = Math.max(market.spot, ...strikes);
+  const span = Math.max(market.spot * 0.03, maxK - minK);
+  const lo = Math.max(0, minK - span * 0.75);
+  const hi = maxK + span * 0.75;
   const curve = Array.from({ length: points + 1 }, (_, i) => {
     const price = lo + (hi - lo) * i / points;
     return { price: Number(price.toFixed(2)), expiry: payoffAtExpiry(legs, price, lotSize), now: legs.reduce((s, l) => s + legValueNow(l, price, lotSize, expiry, market), 0) };

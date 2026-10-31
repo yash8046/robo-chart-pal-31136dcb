@@ -19,6 +19,12 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const [side, setSide] = useState<Side>('buy');
   const [lots, setLots] = useState(1);
   useEffect(() => { if (ticket) { setSide(ticket.side); setLots(1); } }, [ticket]);
+  // Hide the floating nav and bot while the ticket is open (shared sheet-open contract).
+  useEffect(() => {
+    if (!ticket) return;
+    document.body.classList.add('sheet-open');
+    return () => { document.body.classList.remove('sheet-open'); };
+  }, [ticket]);
   const inst = quote ? findInstrument(quote.symbol) : undefined;
 
   const preview = useMemo(() => {
@@ -49,7 +55,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
 
   return (
     <Sheet open={!!ticket} onOpenChange={open => { if (!open) onClose(); }}>
-      <SheetContent side="bottom" className="glass-card-strong max-h-[88dvh] overflow-y-auto rounded-t-2xl pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">
+      <SheetContent side="bottom" className="glass-card-strong z-[200] max-h-[88dvh] overflow-y-auto rounded-t-2xl pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 font-mono">{title}{isAtm && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">ATM</span>}</SheetTitle>
           <SheetDescription>Virtual-money practice order at the model price.</SheetDescription>

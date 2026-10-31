@@ -91,7 +91,7 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
           <Metric label="Margin (est.)" value={inr(margin, 0)} />
           <Metric label="Risk : reward" value={rr === null ? '—' : `1 : ${rr.toFixed(2)}`} />
           <Metric label="Prob. of profit" value={analysis.probabilityOfProfit === null ? '—' : `${(analysis.probabilityOfProfit * 100).toFixed(0)}%`} />
-          <Metric label="Net Δ / Θ / ν" value={`${analysis.greeks.delta.toFixed(0)} / ${analysis.greeks.theta.toFixed(0)} / ${analysis.greeks.vega.toFixed(0)}`} />
+          <Metric label="Net Δ / Θ / ν" value={[analysis.greeks.delta, analysis.greeks.theta, analysis.greeks.vega].map(v => (Math.abs(v) < 0.5 ? 0 : v).toFixed(0)).join(' / ')} />
         </div>}
         <div className="sticky bottom-[calc(var(--app-safe-area-inset-bottom)+92px)] md:bottom-2 glass-card-strong flex flex-wrap items-center gap-2 rounded-2xl p-3">
           <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">{futureBlocked ? 'Futures legs need a monthly expiry.' : quote.marketOpen ? 'Every leg fills together at the server model price.' : 'Market closed — you can explore payoffs now; orders open 9:15 AM IST.'}</p>
