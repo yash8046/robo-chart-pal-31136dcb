@@ -10,7 +10,7 @@ type Snapshot={advancers:number;decliners:number;unchanged:number;expected:numbe
 export default function BreadthPage(){
   const [market,setMarket]=useState<ToolMarket>('stocks');
   const q=useQuery({queryKey:['tools-breadth',market],refetchInterval:180000,refetchIntervalInBackground:false,staleTime:120000,queryFn:async()=>{const r=await supabase.functions.invoke('tools-breadth',{body:{market}});if(r.error)throw new Error('Breadth could not be loaded.');return r.data as {status:string;message?:string;snapshot:Snapshot|null;history?:Snapshot[];marketClosed?:boolean};}});
-  const s=q.data?.snapshot,covered=s?s.expected-s.missing:0;
+  const s=q.data?.snapshot?.expected?q.data.snapshot:null,covered=s?s.expected-s.missing:0;
   const ratio=s&&s.decliners>0?(s.advancers/s.decliners).toFixed(2):'—';
   return <ToolLayout title="Advance/Decline"><MarketSwitch value={market} onChange={setMarket}/>
     {q.isLoading&&<p className="text-muted-foreground">Loading market breadth…</p>}

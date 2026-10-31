@@ -23,7 +23,7 @@ Deno.serve(async req => {
     if (latest.error) throw new Error('Breadth storage unavailable');
     lastSnapshot=latest.data;
     const closed=market!=='crypto'&&!getMarketStatus(now,'IN').open;
-    const fresh=latest.data&&now-Date.parse(latest.data.ingested_at)<180000;
+    const fresh=latest.data&&latest.data.expected>0&&now-Date.parse(latest.data.ingested_at)<180000;
     if ((!fresh && (!closed||!latest.data))) {
       const lease=await admin.rpc('tools_claim_breadth',{_market:market,_owner:owner}); if(lease.error) throw new Error('Breadth refresh unavailable');
       if(lease.data) {
@@ -46,7 +46,8 @@ Deno.serve(async req => {
           const batch=await getBatchStockQuotes(symbols);requests=batch.provider_requests;
           for(const q of batch.quotes.values())if(q.sourceAt)quotes.push({price:q.price,previousClose:q.previousClose,sourceAt:q.sourceAt});
         }
-        const stats=calculateBreadth(symbols.length,quotes,now,closed?5*86400000:market==='crypto'?60000:20*60000);
+        if(!symbols.length)return json({status:'unavailable',message:'No tracked instruments are configured.',snapshot:latest.data});
+        const stats=calculateBreadth(symbols.length,quotes,Date.now(),closed?5*86400000:market==='crypto'?60000:20*60000);
         if(stats.expected>0&&stats.missing===stats.expected) return json({status:'unavailable',message:'Source prices with verified timestamps are unavailable.',snapshot:latest.data});
         const session_date=market==='crypto'?new Date(now).toISOString().slice(0,10):new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date(now));
         const commit=await admin.rpc('tools_commit_breadth',{_market:market,_owner:owner,_snapshot:{...stats,bucket_at:new Date(Math.floor(now/180000)*180000).toISOString(),session_date,details:{provider:market==='crypto'?'binance':'yahoo_spark',provider_requests:requests,comparison:market==='crypto'?'rolling_24h':'previous_close',market_closed:closed}}});

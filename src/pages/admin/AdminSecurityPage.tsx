@@ -7,8 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Loader2, Shield, FileWarning, Ban, ScrollText, RefreshCcw, ShieldCheck } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import MarginAudit from '@/components/tools/MarginAudit';
 
-type Tab = 'audit' | 'reports' | 'bans';
+type Tab = 'audit' | 'reports' | 'bans' | 'margin';
 
 interface AuditRow { id: string; created_at: string; actor_id: string | null; actor_email: string | null; action: string; target_type: string | null; target_id: string | null; ip_address: string | null; metadata: any; }
 interface ReportRow { id: string; created_at: string; reporter_id: string | null; reporter_email: string | null; target_user_id: string | null; target_email: string | null; category: string; reason: string; context: any; status: string; resolution_notes: string | null; resolved_at: string | null; }
@@ -28,11 +29,13 @@ export default function AdminSecurityPage() {
         <TabBtn active={tab === 'audit'} onClick={() => setTab('audit')} icon={<ScrollText className="h-4 w-4" />} label="Audit log" />
         <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')} icon={<FileWarning className="h-4 w-4" />} label="Abuse reports" />
         <TabBtn active={tab === 'bans'} onClick={() => setTab('bans')} icon={<Ban className="h-4 w-4" />} label="Bans" />
+        <Button variant={tab==='margin'?'secondary':'ghost'} onClick={()=>setTab('margin')}>Margin audit</Button>
       </div>
 
       {tab === 'audit' && <AuditTab />}
       {tab === 'reports' && <ReportsTab />}
       {tab === 'bans' && <BansTab />}
+      {tab === 'margin' && <MarginAudit />}
     </div>
   );
 }
