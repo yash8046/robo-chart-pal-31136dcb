@@ -189,3 +189,11 @@
 - [x] Retired URLs render a noindex "page removed" screen (hosting cannot return real 410/404 — static SPA fallback only)
 - [x] Learn now includes sourced indicator, cost and backtest lessons on its existing URL; no standalone/bulk articles added
 - [ ] Manual: resubmit sitemap in Google Search Console, inspect representative retired URLs, then reapply for AdSense
+
+## F&O option chain + practice trading (spec FNO_LOVABLE_PROMPT.md, 2026-11-01)
+- [ ] Phase 1: Black-Scholes pricing/greeks/IV + instrument config + expiry/strike provider + tests
+- [ ] Phase 2: /fno/market chain (CE/PE ladder, ATM/ITM, expiries, polling), futures panel
+- [ ] Phase 3: server-priced practice trading (fno-paper function, isolated F&O virtual account), trade sheet, positions/MTM, square-off, history
+- [ ] Phase 5: options strategy builder (templates, legs, payoff, metrics, add to positions)
+- [ ] Phase 4: limit/bracket F&O orders
+- [ ] Phase 6: AI chain insight, credits/XP, expiry settlement cron, remote flags, DB-driven lot sizes
