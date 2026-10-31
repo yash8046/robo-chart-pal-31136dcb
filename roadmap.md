@@ -1,9 +1,10 @@
 # Roadmap
 
 ## Stock F&O and plan refresh tiers (2026-11-01)
-- [ ] Extend the existing DB catalogue with source-backed stock metadata and grouped selection
-- [ ] Stock historical-volatility pricing shared by chain and server fills; configurable tier polling and Free date access
-- [ ] Verify stock chain/ticket/strategy, existing charts and replay; document source/live-session blockers
+- [x] Added 218 source-backed stock rows with expiry-month lots/steps and grouped searchable selection; admin-editable, due for review
+- [x] Shared stock historical volatility/month-end ticks, six-hour history cache, configurable Free/paid/degraded cadence and server-enforced Free date access; deployed
+- [x] 71 targeted tests pass, build OK; signed-in SBIN/RELIANCE chains, HDFCBANK January 750-unit ticket, queued DAY limit lock/cancel/refund, strategy, phone overflow and saved replay resume verified; docs/34-stock-fno-tiers.md
+- [ ] Stock market fill / closed-app bracket exit / device push — waits on open market and installed device; existing market-hours blockers below retained
 
 ## Additive chart types (2026-11-01)
 - [x] Add Columns and configurable Kagi with shared price scale, menu and persisted selection
