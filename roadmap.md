@@ -1,11 +1,12 @@
 # Roadmap
 
 ## F&O data and Android refinement (2026-10-31)
-- [ ] Find and connect historical contract data with explicit public-app replay permission; do not purchase data without approval
-- [ ] Investigate requested free-library scraping; activate only with verified data reuse rights and contract-level intraday coverage
-- [ ] Refine replay glass surfaces and Android control layout using supplied references
-- [ ] Offer the same replay workspace from Charts and move F&O immediately after Crypto
-- [ ] Verify signed-in replay, saved session and mobile/desktop layout; document remaining data/device blockers
+- [ ] Connect real historical contract data — blocked: no source with verified public commercial replay permission and required intraday metadata; no paid purchase authorized
+- [x] Investigate requested free-library scraping: nselib, nsepython, jugaad-data and public datasets do not establish both reuse rights and required contract-level intraday coverage
+- [x] Refine scoped glass surfaces, collapsible selectors, bottom chart tools, lots stepper and unobstructed Android-safe positions sheet using supplied references
+- [x] Charts picker opens the same replay workspace; F&O follows Crypto on phone and desktop navigation
+- [x] 22 tests pass; signed-in buy/close/save/resume reads back a completed trade; Charts picker works; 393px and 1280px light/dark checks show no horizontal overflow or page errors
+- [ ] Physical Android verification — requires rebuilt installed app and device; browser checks do not establish native performance
 
 ## Futures & Options replay (2026-10-31)
 - [x] Audit current routing, chart tools, trading, plan validation, storage and historical data coverage
