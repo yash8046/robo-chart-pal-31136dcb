@@ -94,7 +94,14 @@ export async function fetchFnoSnapshot(underlying: string, kind: LiveKind): Prom
       cache.set(key, { expires: Date.now() + 60000, value });
       return value;
     } catch (error) {
-      const message = error instanceof Error && error.message.startsWith('Public F&O') ? error.message : 'Public F&O source did not return contract data. Try again later.';
+      const message = error instanceof Error && error.name === 'TimeoutError'
+        ? 'Public F&O source timed out. Try again later.'
+        : error instanceof Error && error.message.startsWith('Public F&O')
+          ? error.message
+          : error instanceof Error && error.message.startsWith('Contract quotes')
+            ? error.message
+            : 'Public F&O source did not return contract data. Try again later.';
+      console.warn('[fno-live] Source request failed', { underlying, kind, reason: message, errorType: error instanceof Error ? error.name : 'Unknown' });
       cache.set(key, { expires: Date.now() + 60000, error: message });
       throw new Error(message);
     } finally { pending.delete(key); }
