@@ -176,6 +176,13 @@
       "when": 1793477456596,
       "tag": "0024_fno_admin_orders_settlement",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793479294559,
+      "tag": "0025_fno_intraday_order_worker",
+      "breakpoints": true
     }
   ]
 }

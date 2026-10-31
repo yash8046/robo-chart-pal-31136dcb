@@ -1861,6 +1861,66 @@ export type Database = {
         }
         Relationships: []
       }
+      fno_order_events: {
+        Row: {
+          attempts: number
+          claim_token: string | null
+          claimed_at: string | null
+          completed_at: string | null
+          created_at: string
+          event: Json
+          event_key: string
+          last_error: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          claim_token?: string | null
+          claimed_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          event: Json
+          event_key: string
+          last_error?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          claim_token?: string | null
+          claimed_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          event?: Json
+          event_key?: string
+          last_error?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      fno_order_worker_config: {
+        Row: {
+          callback_url: string | null
+          id: boolean
+          lease_token: string | null
+          lease_until: string | null
+        }
+        Insert: {
+          callback_url?: string | null
+          id?: boolean
+          lease_token?: string | null
+          lease_until?: string | null
+        }
+        Update: {
+          callback_url?: string | null
+          id?: boolean
+          lease_token?: string | null
+          lease_until?: string | null
+        }
+        Relationships: []
+      }
       fno_orders: {
         Row: {
           bracket_group_id: string | null
@@ -5751,6 +5811,28 @@ export type Database = {
         Args: { p_key: string; p_lease_seconds?: number; p_owner: string }
         Returns: boolean
       }
+      fno_claim_order_events: {
+        Args: { _limit?: number; _token: string }
+        Returns: {
+          attempts: number
+          claim_token: string | null
+          claimed_at: string | null
+          completed_at: string | null
+          created_at: string
+          event: Json
+          event_key: string
+          last_error: string | null
+          status: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "fno_order_events"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      fno_claim_order_tick: { Args: { _token: string }; Returns: boolean }
       fno_commit_account: {
         Args: {
           _expected_version: number
@@ -5761,6 +5843,18 @@ export type Database = {
         }
         Returns: number
       }
+      fno_commit_order_account: {
+        Args: {
+          _events: Json
+          _expected_version: number
+          _orders: Json
+          _state: Json
+          _trades: Json
+          _user_id: string
+        }
+        Returns: number
+      }
+      fno_dispatch_order_tick: { Args: never; Returns: number }
       fno_finish_ingestion: {
         Args: {
           p_duration: number
@@ -5778,6 +5872,13 @@ export type Database = {
         }
         Returns: boolean
       }
+      fno_order_candidates: {
+        Args: { _after?: string; _limit?: number }
+        Returns: {
+          user_id: string
+        }[]
+      }
+      fno_release_order_tick: { Args: { _token: string }; Returns: undefined }
       fno_replace_discovery: {
         Args: { p_instruments: Json; p_source: string }
         Returns: number
@@ -5788,6 +5889,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      fno_sync_order_schedule: { Args: never; Returns: undefined }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
       get_cron_secret: { Args: never; Returns: string }
       get_order_system_diagnostics: { Args: never; Returns: Json }
