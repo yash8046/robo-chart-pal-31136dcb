@@ -765,7 +765,8 @@ export default function TradingChart({
         observer.disconnect();
         window.removeEventListener('orientationchange', handleOrientationChange);
         disposePriceSeries(chart);
-        try { chart.remove(); } catch {}
+        // Let overlay cleanup and the library's pending canvas frame finish.
+        requestAnimationFrame(() => { try { chart.remove(); } catch {} });
         setChartApi(null);
         setSeriesApi(null);
       };
