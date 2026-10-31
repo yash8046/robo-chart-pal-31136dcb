@@ -1,5 +1,12 @@
 # Roadmap
 
+## Provider-independent F&O ingestion (2026-10-31)
+- [ ] Audit existing infrastructure and verify NSE interface/access evidence
+- [ ] Implement validated normalization, permission-gated adapter, shared snapshot storage and lease protection
+- [ ] Integrate authenticated discovery/chain/futures/status API and existing F&O UI
+- [ ] Test delay, freshness, concurrency, failures and signed-in unavailable flow; document costs/deployment
+- [ ] Activate real ingestion — requires an authorized provider and confirmed access/storage/redistribution rights
+
 ## Chart logo and live F&O request (2026-10-31)
 - [x] Resolve provider-outage 503 handling: typed unavailable state, retry cooldown, no fake quotes; 17 tests pass; signed-in deployed Options returns HTTP 200 unavailable, zero page errors, Replay opens, build OK
 - [x] Diagnose deployed scraper failures: upstream fetch raises TypeError; added safe source diagnostics; ordinary NIFTY/BANKNIFTY options and two alternate public requests timed out; 15 tests and signed-in unavailable-state checks pass
