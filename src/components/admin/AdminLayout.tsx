@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { preloadAdminChunks } from '@/App';
 import { useTheme } from 'next-themes';
 import {
-  LayoutDashboard, Users, Flag, Brain, CreditCard, BarChart3, FlaskConical,
+  LayoutDashboard, Users, Flag, GitBranch, Brain, CreditCard, BarChart3, FlaskConical,
   Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon, Megaphone, KeyRound, Clock, Cpu, PieChart, ArrowUpCircle, Trash2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -18,6 +18,7 @@ const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?
   { to: '/admin/users', label: 'Users', icon: Users, require: ['admin', 'moderator', 'support'] },
   
   { to: '/admin/flags', label: 'Feature Flags', icon: Flag, require: 'admin' },
+  { to: '/admin/fno', label: 'F&O Controls', icon: GitBranch, require: 'admin' },
   { to: '/admin/ai', label: 'AI Control', icon: Brain, require: ['admin', 'analyst'] },
   { to: '/admin/ai-models', label: 'AI Models', icon: Cpu, require: 'super_admin' },
   { to: '/admin/credits', label: 'Credits', icon: CreditCard, require: 'admin' },
