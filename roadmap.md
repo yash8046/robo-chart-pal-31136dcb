@@ -1,5 +1,13 @@
 # Roadmap
 
+## Additive Tools hub, journal, margin and breadth (2026-11-01)
+- [ ] Audit existing backtests, trade records, pricing/accounting, permissions and market caches; present implementation plan
+- [ ] Rename Backtest navigation to Tools with old-path redirect; custom and preset backtests across Stocks/F&O/Crypto
+- [ ] Owned closed-trade/day journal, 20-tag cap, notes/screenshots, review inbox, metrics, Pro credit-gated observational AI and shared XP
+- [ ] Flagged Pro per-segment server-clamped margin settings, funding/charges accounting, reset and admin audit
+- [ ] Shared-cache breadth across actual stock/F&O/crypto universes, coverage/timestamps, cumulative A/D history
+- [ ] Run targeted tests, deploy backend changes and verify signed-in flows without replay/trading regressions
+
 ## Stock F&O and plan refresh tiers (2026-11-01)
 - [x] Added 218 source-backed stock rows with expiry-month lots/steps and grouped searchable selection; admin-editable, due for review
 - [x] Shared stock historical volatility/month-end ticks, six-hour history cache, configurable Free/paid/degraded cadence and server-enforced Free date access; deployed
