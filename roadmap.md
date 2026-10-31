@@ -1,5 +1,10 @@
 # Roadmap
 
+## F&O token recovery (2026-10-31)
+- [x] Attach current signed-in token; one shared same-owner refresh/retry on 401 only; signed-out requests stop locally and rejected recovery requests sign-in
+- [x] 33 auth/order tests pass; signed-in account version 4 reads back, market chain renders without page errors; build OK
+- [ ] Real expired-session refresh on installed app — managed test session has no usable refresh credential (HTTP 400); recovery success covered by regression tests, device check unavailable
+
 ## Reporting, SIP and Tools refinements (2026-10-31)
 - [x] Remove duplicated desktop header navigation; retain sidebar and account controls
 - [x] Both admin summary entry points include verified renewal revenue; signed-in ₹598 and 18 October ₹499 row verified; authenticated regression test
