@@ -1,7 +1,7 @@
 // Admin-controlled F&O switches (public.feature_flags rows). Pure so the app and
 // functions clamp values identically.
 
-export const FNO_FLAG_KEYS = ['fno_enabled', 'fno_trading_kill', 'fno_ai_enabled', 'fno_chain_poll_seconds', 'fno_margin_pct'] as const;
+export const FNO_FLAG_KEYS = ['fno_enabled', 'fno_trading_kill', 'fno_ai_enabled', 'fno_chain_poll_seconds', 'fno_margin_pct', 'free_chain_poll_seconds', 'pro_chain_poll_seconds', 'fno_degraded_poll_seconds', 'fno_free_replay_dates'] as const;
 export type FnoFlagKey = typeof FNO_FLAG_KEYS[number];
 
 export interface FnoSettings {
@@ -10,11 +10,15 @@ export interface FnoSettings {
   aiEnabled: boolean;
   /** Chain refresh during market hours, seconds. */
   pollSeconds: number;
+  freePollSeconds: number;
+  proPollSeconds: number;
+  degradedPollSeconds: number;
+  freeReplayDates: number;
   /** Margin estimate as a decimal fraction (0.12 = 12%). */
   marginPct: number;
 }
 
-export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 5, marginPct: 0.12 };
+export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 5, freePollSeconds: 30, proPollSeconds: 5, degradedPollSeconds: 60, freeReplayDates: 2, marginPct: 0.12 };
 
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN;
@@ -36,14 +40,27 @@ export function clampMarginPct(v: unknown): number {
 
 export interface FlagRow { key: string; enabled: boolean; value: unknown }
 
+export function chainPollSeconds(settings: FnoSettings, advanced: boolean, marketOpen = true, degraded = false): number {
+  const tier = Math.max(settings.pollSeconds, advanced ? settings.proPollSeconds : settings.freePollSeconds);
+  return !marketOpen || degraded ? Math.max(tier, settings.degradedPollSeconds, 60) : tier;
+}
+
 export function settingsFromFlags(rows: FlagRow[] | null | undefined): FnoSettings {
   const byKey = new Map((rows ?? []).map(r => [r.key, r]));
   const on = (k: FnoFlagKey, fallback: boolean) => byKey.get(k)?.enabled ?? fallback;
+  const interval = (key: FnoFlagKey, fallback: number) => {
+    const row = byKey.get(key);
+    return !row || !row.enabled || num(row.value) === null ? fallback : clampPollSeconds(row.value);
+  };
   return {
     enabled: on('fno_enabled', DEFAULT_FNO_SETTINGS.enabled),
     tradingKill: on('fno_trading_kill', DEFAULT_FNO_SETTINGS.tradingKill),
     aiEnabled: on('fno_ai_enabled', DEFAULT_FNO_SETTINGS.aiEnabled),
     pollSeconds: byKey.get('fno_chain_poll_seconds')?.enabled === false ? DEFAULT_FNO_SETTINGS.pollSeconds : clampPollSeconds(byKey.get('fno_chain_poll_seconds')?.value),
+    freePollSeconds: interval('free_chain_poll_seconds', DEFAULT_FNO_SETTINGS.freePollSeconds),
+    proPollSeconds: interval('pro_chain_poll_seconds', DEFAULT_FNO_SETTINGS.proPollSeconds),
+    degradedPollSeconds: interval('fno_degraded_poll_seconds', DEFAULT_FNO_SETTINGS.degradedPollSeconds),
+    freeReplayDates: Math.min(100, Math.max(1, Math.round(num(byKey.get('fno_free_replay_dates')?.value) ?? DEFAULT_FNO_SETTINGS.freeReplayDates))),
     marginPct: byKey.get('fno_margin_pct')?.enabled === false ? DEFAULT_FNO_SETTINGS.marginPct : clampMarginPct(byKey.get('fno_margin_pct')?.value),
   };
 }

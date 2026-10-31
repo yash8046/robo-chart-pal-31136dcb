@@ -30,7 +30,7 @@ export default function FnoMarketPage() {
   const symbol = instruments.find(i => i.symbol === params.get('symbol'))?.symbol ?? instruments[0]?.symbol ?? 'NIFTY';
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? params.get('tab') as Tab : 'chain';
   const set = (patch: Record<string, string>) => setParams(p => { const n = new URLSearchParams(p); Object.entries(patch).forEach(([k, v]) => n.set(k, v)); return n; }, { replace: true });
-  const inst = findInstrument(symbol)!;
+  const inst = findInstrument(symbol);
   const { data, isLoading, isFetching, refetch } = useFnoQuote(symbol);
   const quote = data?.status === 'available' ? data.quote : undefined;
   const [expiryChoice, setExpiry] = useState<string>('');
@@ -39,10 +39,11 @@ export default function FnoMarketPage() {
   const [ticket, setTicket] = useState<FnoTicket | null>(null);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => quote && expiry ? analyticalProvider.computeChain(inst, expiry, marketInputs(quote, quote.asOf), range) : [], [quote, expiry, inst, range, version]);
+  const rows = useMemo(() => quote && expiry && inst ? analyticalProvider.computeChain(inst, expiry, marketInputs(quote, quote.asOf), range) : [], [quote, expiry, inst, range, version]);
   const change = quote?.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
 
   if (!settings.enabled) return <FnoDisabled />;
+  if (!inst) return <DesktopLayout><p className="p-4 text-muted-foreground">No instruments available.</p></DesktopLayout>;
 
   return (
     <DesktopLayout>
@@ -50,7 +51,7 @@ export default function FnoMarketPage() {
         <header className="replay-glass shrink-0 border-b border-border px-3 py-2">
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Back"><Link to="/fno"><ArrowLeft /></Link></Button>
-            <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={instruments.map(i => ({ value: i.symbol, label: i.symbol, sublabel: i.name }))} /></div>
+            <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={[...instruments].sort((a, b) => a.kind.localeCompare(b.kind)).map(i => ({ value: i.symbol, label: i.symbol, sublabel: i.name, group: i.kind === 'index' ? 'Indices' : 'Stocks' }))} /></div>
             <div className="ml-auto text-right">
               <p className="font-mono text-base font-semibold tabular-nums">{quote ? quote.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</p>
               {change !== null && <p className={cn('font-mono text-xs', change >= 0 ? 'text-gain' : 'text-loss')}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</p>}
@@ -60,7 +61,8 @@ export default function FnoMarketPage() {
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
             <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Lot {inst.lotSize}</span>
             {expiry && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">Expiry {fmtExpiry(expiry)}</span>}
-            {quote && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">IV {(quote.iv * 100).toFixed(1)}% {quote.ivSource === 'india_vix' ? '· India VIX' : '· default'}</span>}
+            {quote && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">IV {(quote.iv * 100).toFixed(1)}% {quote.ivSource === 'historical_realized' ? `· realized ${quote.ivAsOf ?? ''}` : quote.ivSource === 'india_vix' ? '· India VIX' : '· default'}</span>}
+            {quote?.asOf > 0 && <span className="text-muted-foreground">As of {new Date(quote.asOf).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span>}
             {settings.tradingKill && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-warning">New orders paused</span>}
             {quote && <span className={cn('rounded-full px-2 py-0.5', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Market open' : 'Market closed'}</span>}
           </div>
@@ -85,7 +87,7 @@ export default function FnoMarketPage() {
             </>}
             <TabsContent value="positions" className="mt-0"><FnoPositions marketOpen={!!quote?.marketOpen} /></TabsContent>
             <footer className="space-y-1 px-4 py-4 text-[11px] leading-snug text-muted-foreground">
-              <p>Premiums are model prices (Black-Scholes on the live index; volatility from India VIX), not exchange quotes. OI and volume are not shown because no licensed F&O feed is connected. Index data may be delayed.</p>
+              <p>Premiums are Black-Scholes model prices, not exchange quotes. Index volatility uses India VIX; stock volatility uses completed historical closes. OI and volume are unavailable. Underlying prices may be delayed.</p>
               <p>Practice with virtual money only. Not SEBI/SEC registered; nothing here is investment advice.</p>
             </footer>
           </div>

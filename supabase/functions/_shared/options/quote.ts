@@ -3,13 +3,37 @@
 import { fetchChart, fetchLivePrice } from '../market/yahoo.ts';
 import { isFnoMarketOpen, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
 import type { MarketInputs } from './chain.ts';
+import { realizedVolatility } from './volatility.ts';
 
-export interface FnoServerQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback'; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number }
+export interface FnoServerQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
 
 const QUOTE_TTL_MS = 10_000;
 const quoteCache = new Map<string, { at: number; quote: FnoServerQuote }>();
 const quoteInflight = new Map<string, Promise<FnoServerQuote>>();
 let vixCache: { at: number; value: number | null } | null = null;
+const volatilityCache = new Map<string, { at: number; iv: number; asOf: string }>();
+const volatilityInflight = new Map<string, Promise<{ iv: number; asOf: string }>>();
+
+export async function stockVolatility(inst: FnoInstrument): Promise<{ iv: number; asOf: string }> {
+  const key = inst.underlyingYahoo;
+  const cached = volatilityCache.get(key);
+  if (cached && Date.now() - cached.at < 6 * 3600_000) return cached;
+  const pending = volatilityInflight.get(key);
+  if (pending) return pending;
+  const job = (async () => {
+    const today = istDate(Date.now());
+    const history = [...(await dailyCloses(inst)).entries()].filter(([date]) => date < today).sort(([a], [b]) => a.localeCompare(b));
+    const last = history.at(-1);
+    const iv = realizedVolatility(history.map(([, close]) => close));
+    if (!last || iv === null || Date.now() - Date.parse(`${last[0]}T15:30:00+05:30`) > 10 * 86400_000) throw new Error('stock_volatility_unavailable');
+    const result = { at: Date.now(), iv, asOf: last[0] };
+    if (volatilityCache.size >= 300) volatilityCache.delete(volatilityCache.keys().next().value ?? '');
+    volatilityCache.set(key, result);
+    return result;
+  })().finally(() => volatilityInflight.delete(key));
+  volatilityInflight.set(key, job);
+  return job;
+}
 
 export async function indiaVix(): Promise<number | null> {
   if (vixCache && Date.now() - vixCache.at < 60_000) return vixCache.value;
@@ -21,22 +45,24 @@ export async function indiaVix(): Promise<number | null> {
 }
 
 export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
-  const key = `${inst.symbol}:${inst.lotSize}:${inst.strikeStep}`;
+  const key = `${inst.symbol}:${inst.lotSize}:${inst.strikeStep}:${inst.ivFactor}:${inst.fallbackIv}`;
   const hit = quoteCache.get(key);
   if (hit && Date.now() - hit.at < QUOTE_TTL_MS) return hit.quote;
   const pending = quoteInflight.get(key);
   if (pending) return pending;
   const job = (async () => {
-    const [live, vix] = await Promise.all([fetchLivePrice(inst.underlyingYahoo), indiaVix()]);
+    const [live, vix, historical] = await Promise.all([fetchLivePrice(inst.underlyingYahoo), inst.kind === 'index' ? indiaVix() : null, inst.kind === 'stock' ? stockVolatility(inst) : null]);
     if (!(live.regularMarketPrice && live.regularMarketPrice > 0)) throw new Error('no_spot');
     const now = Date.now();
     const quote: FnoServerQuote = {
       symbol: inst.symbol, spot: live.regularMarketPrice, prevClose: live.previousClose,
-      iv: vix ? (vix / 100) * inst.ivFactor : inst.fallbackIv, ivSource: vix ? 'india_vix' : 'fallback',
+      iv: historical ? historical.iv : vix ? (vix / 100) * inst.ivFactor : inst.fallbackIv, ivSource: historical ? 'historical_realized' : vix ? 'india_vix' : 'fallback',
+      ...(historical ? { ivAsOf: historical.asOf } : {}),
       asOf: typeof (live.raw as Record<string, unknown>)?.regularMarketTime === 'number' ? Number((live.raw as Record<string, unknown>).regularMarketTime) * 1000 : 0, marketOpen: isFnoMarketOpen(now),
       expiries: listExpiries(inst, now), futuresExpiries: listExpiries({ ...inst, expiry: { ...inst.expiry, weekly: false } }, now),
       lotSize: inst.lotSize, strikeStep: inst.strikeStep,
     };
+    if (quoteCache.size >= 300) quoteCache.delete(quoteCache.keys().next().value ?? '');
     quoteCache.set(key, { at: now, quote });
     return quote;
   })().finally(() => quoteInflight.delete(key));

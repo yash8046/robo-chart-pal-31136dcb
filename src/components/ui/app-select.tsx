@@ -8,6 +8,7 @@ export interface AppSelectOption {
   value: string;
   label: string;
   sublabel?: string;
+  group?: string;
 }
 
 interface AppSelectProps {
@@ -147,11 +148,12 @@ export function AppSelect({
             No results found
           </div>
         )}
-        {filtered.map(option => {
+        {filtered.map((option, index) => {
           const isSelected = option.value === value;
           return (
+            <React.Fragment key={option.value}>
+            {option.group && (index === 0 || filtered[index - 1].group !== option.group) && <div className="px-3 py-2 text-xs font-semibold text-muted-foreground">{option.group}</div>}
             <button
-              key={option.value}
               type="button"
               onMouseDown={e => e.preventDefault()}
               onClick={() => handleSelect(option.value)}
@@ -163,6 +165,7 @@ export function AppSelect({
                 {option.sublabel && <span className="text-muted-foreground text-[8px] truncate block">{option.sublabel}</span>}
               </div>
             </button>
+            </React.Fragment>
           );
         })}
       </div>

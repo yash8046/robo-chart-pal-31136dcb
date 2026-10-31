@@ -6,9 +6,13 @@ import type { LegSpec } from '../../../supabase/functions/_shared/options/strate
 import type { MarketInputs } from '../../../supabase/functions/_shared/options/chain';
 import type { FnoOrder, OrderEvent, TimeInForce } from '../../../supabase/functions/_shared/options/orders';
 import { useFnoSettings } from './config';
+import { useSubscription } from '@/hooks/useSubscription';
+import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
+import { replayCapabilities } from '../../../supabase/functions/_shared/replay/engine';
+import type { FnoServerQuote } from '../../../supabase/functions/_shared/options/quote';
 
 export type { FnoOrder, OrderEvent, TimeInForce };
-export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback'; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number }
+export type FnoQuote = FnoServerQuote;
 export type FnoQuoteResult = { status: 'available'; quote: FnoQuote } | { status: 'unavailable'; message: string; retryAfterSeconds: number };
 export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; closed?: { realized: number }; settings?: { tradingKill: boolean; marginPct: number } }
 
@@ -28,7 +32,10 @@ export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
 
 /** Live underlying + model IV; polls at the admin-set interval in session, 60s when closed; paused in background tabs. */
 export function useFnoQuote(symbol: string, enabled = true) {
-  const { pollSeconds } = useFnoSettings();
+  const settings = useFnoSettings();
+  const { plan, subscription } = useSubscription();
+  const advanced = replayCapabilities(plan, subscription?.billing_cycle_end ?? null, Date.now()).advanced;
+  const pollSeconds = chainPollSeconds(settings, advanced);
   return useQuery({
     queryKey: ['fno-quote', symbol],
     queryFn: () => fnoRequest<FnoQuoteResult>({ action: 'quote', symbol }),
@@ -36,9 +43,9 @@ export function useFnoQuote(symbol: string, enabled = true) {
     staleTime: Math.max(2_000, pollSeconds * 1000 - 1_000),
     refetchInterval: query => {
       const d = query.state.data;
-      if (!d) return 15_000;
-      if (d.status === 'unavailable') return d.retryAfterSeconds * 1000;
-      return d.quote.marketOpen ? pollSeconds * 1000 : 60_000;
+      if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;
+      if (d.status === 'unavailable') return Math.max(d.retryAfterSeconds, chainPollSeconds(settings, advanced, true, true)) * 1000;
+      return chainPollSeconds(settings, advanced, d.quote.marketOpen, query.state.error !== null) * 1000;
     },
     refetchIntervalInBackground: false,
   });
