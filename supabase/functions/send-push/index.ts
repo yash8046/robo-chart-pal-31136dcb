@@ -12,6 +12,7 @@ const corsHeaders = {
 };
 
 import { classifyFcm } from './fcmClassify.ts';
+import { shouldSendTrackedDevice, isCompletedPersonalClaim } from './personalTracking.ts';
 const BROADCAST_CATEGORIES = new Set(['market_insight', 'education', 'top_gainers', 'top_losers', 'crypto_movers']);
 
 // Runs an .in() query over an explicit caller-supplied id list in slices and
@@ -765,7 +766,7 @@ async function personalSend(ctx: any): Promise<Response> {
     }
     const eligibleTokens = trackedAlertKey ? tokenRows.filter((t: any) => {
       const prior = previous.get(t.id);
-      return !prior || (prior.status === 'failed' && prior.attempt_count < MAX_DEVICE_ATTEMPTS);
+      return shouldSendTrackedDevice(prior, MAX_DEVICE_ATTEMPTS);
     }) : tokenRows;
     const r = await deliverTokens(admin, {
       projectId, serviceAccount, title, body, notifData, category, skip_center,
@@ -802,7 +803,7 @@ async function trackedPersonalSend(ctx: any): Promise<Response> {
   });
   if (error) throw new Error(`personal push claim: ${error.message}`);
   const claim = Array.isArray(data) ? data[0] : data;
-  if (!claim?.claimed) return jsonResponse(claim?.reason === 'dedup'
+  if (!claim?.claimed) return jsonResponse(isCompletedPersonalClaim(claim?.reason)
     ? { sent: 0, skipped: 'completed' } : { error: 'Personal push already claimed or exhausted' });
   try {
     const response = await personalSend({ ...ctx, trackedAlertKey: key });

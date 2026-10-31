@@ -83,7 +83,8 @@ Deno.serve(async req => {
         } catch (e) { failedAccounts++; console.warn('fno order account deferred', e instanceof Error ? e.message : String(e)); }
         after = user_id;
       }
-      more = users.length === 100;
+      const lastUser = users[users.length - 1]?.user_id;
+      more = users.length === 100 || after !== lastUser;
       if (!more) after = null;
     }
     must('save cursor', await admin.from('fno_order_worker_config').update({ cursor_user_id: after }).eq('lease_token', token));
