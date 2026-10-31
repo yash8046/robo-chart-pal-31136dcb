@@ -185,7 +185,7 @@ export interface BookContext {
   /** Server-computed market inputs for an instrument, or null when unavailable. */
   market: (symbol: string) => MarketInputs | null;
   marginPct?: number;
-  /** Kill switch: resting entry limits stay open but do not fill. Exits still run. */
+  /** Kill switch: all automated fills, including bracket exits, are paused. */
   entriesBlocked?: boolean;
 }
 
@@ -201,8 +201,8 @@ function evaluate(book: Book, ctx: BookContext) {
   if (!isFnoMarketOpen(nowMs)) return;
   const today = istDate(nowMs);
   for (const snapshot of [...book.orders]) {
-    const o = book.orders.find(x => x.id === snapshot.id)!;
-    if (!isActive(o)) continue;
+    const o = book.orders.find(x => x.id === snapshot.id);
+    if (!o || !isActive(o) || ctx.entriesBlocked) continue;
     const inst = findInstrument(o.instrument);
     const market = inst ? ctx.market(o.instrument) : null;
     if (!inst || !market) continue;
@@ -212,7 +212,7 @@ function evaluate(book: Book, ctx: BookContext) {
       if (ctx.entriesBlocked) continue;
       const leg = orderLeg(o);
       const price = priceLeg(leg, inst, o.expiry, market);
-      if (!limitTriggered(o.side, price, o.limit_price!)) continue;
+      if (!limitTriggered(o.side, price, (o.limit_price ?? NaN))) continue;
       const before = book.account;
       book.account = releaseFunds(book.account, o.locked_amount);
       const positionId = crypto.randomUUID();
@@ -230,7 +230,7 @@ function evaluate(book: Book, ctx: BookContext) {
       if (!position) { book.cancel(o, 'position_closed', nowMs, false); continue; }
       const leg = position.legs[0];
       const price = priceLeg(leg, inst, position.expiry, market);
-      if (!exitTriggered(o.order_category, leg.side, price, o.limit_price!)) continue;
+      if (!exitTriggered(o.order_category, leg.side, price, (o.limit_price ?? NaN))) continue;
       const closed = closeWith(book, position, position.legs.map(l => priceLeg(l, inst, position.expiry, market)), o.order_category, nowMs);
       book.update(o.id, { status: 'filled', executed_price: price, executed_at: iso(nowMs) });
       book.events.push({ orderId: o.id, type: 'filled', category: o.order_category, label: contractLabel(o), price, realized: closed.realized });
@@ -271,8 +271,8 @@ export function placeLimitOrder(account: FnoAccount, orders: FnoOrder[], input: 
   book.add(order);
   if (open) {
     evaluate(book, { ...ctx, market: s => (s === inst.symbol ? input.market : ctx.market(s)) });
-    const now = book.orders.find(o => o.id === order.id)!;
-    if (timeInForce === 'IOC' && isActive(now)) book.cancel(now, 'ioc_not_triggered', nowMs);
+    const now = book.orders.find(o => o.id === order.id);
+    if (timeInForce === 'IOC' && now && isActive(now)) book.cancel(now, 'ioc_not_triggered', nowMs);
   }
   return book.result();
 }
