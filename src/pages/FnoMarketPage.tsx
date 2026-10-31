@@ -59,10 +59,11 @@ export default function FnoMarketPage() {
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
-            <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Lot {inst.lotSize}</span>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Lot {quote?.lotSizesByExpiry?.[expiry] ?? inst.lotSize}</span>
+            {inst.reviewDue && <span className="text-warning">Due for review</span>}
             {expiry && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">Expiry {fmtExpiry(expiry)}</span>}
             {quote && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">IV {(quote.iv * 100).toFixed(1)}% {quote.ivSource === 'historical_realized' ? `· realized ${quote.ivAsOf ?? ''}` : quote.ivSource === 'india_vix' ? '· India VIX' : '· default'}</span>}
-            {quote?.asOf > 0 && <span className="text-muted-foreground">As of {new Date(quote.asOf).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span>}
+            {quote && quote.asOf > 0 && <span className="text-muted-foreground">As of {new Date(quote.asOf).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span>}
             {settings.tradingKill && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-warning">New orders paused</span>}
             {quote && <span className={cn('rounded-full px-2 py-0.5', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Market open' : 'Market closed'}</span>}
           </div>

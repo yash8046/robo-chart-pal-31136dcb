@@ -1,7 +1,7 @@
 // Server-side underlying quote for F&O practice pricing: live index + India VIX model IV.
 // Shared by fno-paper (fills) and fno-ai-insight (chain summaries); per-instance cache.
 import { fetchChart, fetchLivePrice } from '../market/yahoo.ts';
-import { isFnoMarketOpen, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
+import { instrumentForExpiry, isFnoMarketOpen, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
 import type { MarketInputs } from './chain.ts';
 import { realizedVolatility } from './volatility.ts';
 
@@ -45,7 +45,7 @@ export async function indiaVix(): Promise<number | null> {
 }
 
 export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
-  const key = `${inst.symbol}:${inst.lotSize}:${inst.strikeStep}:${inst.ivFactor}:${inst.fallbackIv}`;
+  const key = `${inst.symbol}:${inst.lotSize}:${inst.strikeStep}:${inst.ivFactor}:${inst.fallbackIv}:${JSON.stringify(inst.contractMonths)}`;
   const hit = quoteCache.get(key);
   if (hit && Date.now() - hit.at < QUOTE_TTL_MS) return hit.quote;
   const pending = quoteInflight.get(key);
@@ -61,6 +61,7 @@ export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
       asOf: typeof (live.raw as Record<string, unknown>)?.regularMarketTime === 'number' ? Number((live.raw as Record<string, unknown>).regularMarketTime) * 1000 : 0, marketOpen: isFnoMarketOpen(now),
       expiries: listExpiries(inst, now), futuresExpiries: listExpiries({ ...inst, expiry: { ...inst.expiry, weekly: false } }, now),
       lotSize: inst.lotSize, strikeStep: inst.strikeStep,
+      lotSizesByExpiry: Object.fromEntries(listExpiries(inst, now).map(expiry => [expiry, instrumentForExpiry(inst, expiry).lotSize])),
     };
     if (quoteCache.size >= 300) quoteCache.delete(quoteCache.keys().next().value ?? '');
     quoteCache.set(key, { at: now, quote });

@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
+import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
 import { atmStrike } from '../../../supabase/functions/_shared/options/chain';
 import { availableCash, legCharges, priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
 import { limitLock, roundToTick, validateBracketLevels, type TimeInForce } from '../../../supabase/functions/_shared/options/orders';
@@ -40,7 +40,8 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
     document.body.classList.add('sheet-open');
     return () => { document.body.classList.remove('sheet-open'); };
   }, [ticket]);
-  const inst = quote ? findInstrument(quote.symbol) : undefined;
+  const baseInst = quote ? findInstrument(quote.symbol) : undefined;
+  const inst = baseInst && ticket ? instrumentForExpiry(baseInst, ticket.expiry) : baseInst;
 
   const preview = useMemo(() => {
     if (!ticket || !quote || !inst) return null;

@@ -4,7 +4,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
-import { findInstrument, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
+import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
 import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, placeBracketOrder, placeLimitOrder, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
@@ -168,7 +168,8 @@ Deno.serve(async req => {
       return finish(afterPositionsClosed(next, orders, [next.history[0]], ctxBase.nowMs), { closed: next.history[0] });
     }
 
-    const inst = findInstrument(body.symbol);
+    const baseInst = findInstrument(body.symbol);
+    const inst = baseInst ? instrumentForExpiry(baseInst, body.expiry) : undefined;
     if (!inst || !isInstrumentActive(inst.symbol)) return respond({ error: 'This instrument is not open for practice trading.' }, 400);
     const legs = body.action === 'open' ? body.legs : [body.leg];
     try { validateLegs(legs, inst); } catch (e) { return respond({ error: (e as Error).message }, 400); }
