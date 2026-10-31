@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Gemini 3.1 Flash Lite everywhere (2026-10-31)
-- [ ] Align every AI feature, saved model setting and admin model list with Gemini 3.1 Flash Lite only
-- [ ] Verify model availability, selection tests and signed-in admin/AI flow
+- [x] Align every AI feature, nine saved model settings and the admin model list with Gemini 3.1 Flash Lite only; deploy all generation functions and reject stale MODEL_ overrides
+- [x] Authenticated catalogue confirms supported/non-deprecated model; 14 tests pass, build OK; signed-in admin shows nine matching entries and one model option; Algo Bot returns HTTP 200 and ai_usage confirms success on google/gemini-3.1-flash-lite
 
 ## Missing Elite upgrade in admin (2026-10-28)
 - [x] Trace the 18 October Elite payment: Google-confirmed ₹499 renewal was hidden under the 18 September purchase date

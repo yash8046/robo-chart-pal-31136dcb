@@ -8,7 +8,6 @@
     "dev": "vite",
     "prebuild": "tsx scripts/generate-sitemap.ts",
     "build": "vite build",
-
     "build:dev": "vite build --mode development",
     "build:native": "CAP_BUILD=1 vite build",
     "android:sync": "npm run build:native && npx cap sync android && node scripts/ensure-admob-android.mjs && node scripts/patch-admob-android.mjs && node scripts/patch-apple-signin-android.mjs && node scripts/patch-capacitor-r8.mjs",
@@ -112,6 +111,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
+    "@lovable.dev/vite-plugin-dev-server-bridge": "^1.0.2",
+    "@lovable.dev/vite-plugin-hmr-gate": "^1.8.0",
     "@playwright/test": "^1.57.0",
     "@tailwindcss/typography": "^0.5.16",
     "@testing-library/dom": "^10.4.2",
