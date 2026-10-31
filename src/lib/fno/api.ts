@@ -46,7 +46,7 @@ export function useFnoAccount(enabled = true) {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ['fno-account'], queryFn: () => fnoRequest<FnoAccountResult>({ action: 'account' }), enabled, staleTime: 30_000 });
   const apply = useCallback((r: FnoAccountResult) => client.setQueryData(['fno-account'], r), [client]);
-  const onError = (e: unknown) => { if (e instanceof FnoRequestError && e.code === 'conflict') void client.invalidateQueries({ queryKey: ['fno-account'] }); };
+  const onError = (e: Error) => { if (e instanceof FnoRequestError && e.code === 'conflict') void client.invalidateQueries({ queryKey: ['fno-account'] }); };
   const open = useMutation({
     mutationFn: (input: { symbol: string; expiry: string; legs: LegSpec[]; strategyName?: string }) => fnoRequest<FnoAccountResult>({ action: 'open', version: query.data?.version ?? 0, ...input }),
     onSuccess: apply, onError,
