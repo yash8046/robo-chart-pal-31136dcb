@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers } from 'lightweight-charts';
-import { addPriceSeries, applyPriceData, removePriceSeries, isScalarChartType, type ChartType } from '@/lib/chartTypes';
+import { addPriceSeries, applyPriceData, removePriceSeries, disposePriceSeries, isScalarChartType, type ChartType } from '@/lib/chartTypes';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { calculateSMA } from '@/lib/mockData';
@@ -764,6 +764,7 @@ export default function TradingChart({
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
         window.removeEventListener('orientationchange', handleOrientationChange);
+        disposePriceSeries(chart);
         try { chart.remove(); } catch {}
         setChartApi(null);
         setSeriesApi(null);

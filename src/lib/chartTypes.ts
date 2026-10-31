@@ -125,6 +125,15 @@ export function toKagi(candles: Bar[], settings: KagiSettings = DEFAULT_KAGI): K
 }
 
 const kagiSeries = new WeakMap<ISeriesApi<any>, { thin: ISeriesApi<any>; primitive: KagiPrimitive; chart: IChartApi; unlisten: () => void }>();
+const chartKagiSeries = new WeakMap<IChartApi, Set<ISeriesApi<any>>>();
+export function disposePriceSeries(chart: IChartApi) {
+  for (const series of chartKagiSeries.get(chart) ?? []) {
+    kagiSeries.get(series)?.unlisten();
+    kagiSeries.delete(series);
+    kagiInputs.delete(series);
+  }
+  chartKagiSeries.delete(chart);
+}
 export function removePriceSeries(chart: IChartApi, series: ISeriesApi<any>) {
   const companion = kagiSeries.get(series);
   if (companion) {
@@ -132,6 +141,8 @@ export function removePriceSeries(chart: IChartApi, series: ISeriesApi<any>) {
     series.detachPrimitive(companion.primitive);
     chart.removeSeries(companion.thin);
     kagiSeries.delete(series);
+    kagiInputs.delete(series);
+    chartKagiSeries.get(chart)?.delete(series);
   }
   chart.removeSeries(series);
 }
@@ -217,6 +228,8 @@ export function addPriceSeries(chart: IChartApi, type: ChartType): ISeriesApi<an
         bars = [];
       } });
       kagiInputs.set(thick, value => { bars = value; });
+      const owned = chartKagiSeries.get(chart) ?? new Set<ISeriesApi<any>>();
+      owned.add(thick); chartKagiSeries.set(chart, owned);
       return thick;
     }
     case 'bars':
