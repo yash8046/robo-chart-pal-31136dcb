@@ -5581,7 +5581,7 @@ export type Database = {
       }
       admin_revenue_summary:
         | { Args: never; Returns: Json }
-        | { Args: { _include_test?: boolean }; Returns: Json }
+        | { Args: { _include_test: boolean }; Returns: Json }
       admin_revoke_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
