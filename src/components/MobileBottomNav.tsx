@@ -12,9 +12,9 @@ const IS_NATIVE = Capacitor.isNativePlatform();
 const tabs = [
   { to: '/', label: 'Stocks', icon: Activity },
   { to: '/crypto', label: 'Crypto', icon: Bitcoin },
+  { to: '/fno', label: 'F&O', icon: GitBranch },
   { to: '/charts', label: 'Charts', icon: CandlestickChart },
   { to: '/backtest', label: 'Backtest', icon: FlaskConical },
-  { to: '/fno', label: 'F&O', icon: GitBranch },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
 ];
 
