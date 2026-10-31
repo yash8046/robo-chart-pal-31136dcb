@@ -1229,42 +1229,10 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
               boxShadow: '0 1px 0 hsl(var(--foreground) / 0.03) inset',
             }}
           >
-            <MarketSwitch value={toolMode ? toolMarket : strategy.market === 'crypto' ? 'crypto' : 'stocks'} onChange={m => {
+            <MarketSwitch value={toolMarket} onChange={m => {
               setToolMarket(m); updateStrategy({ market: m === 'crypto' ? 'crypto' : 'stocks' }); setCustomSymbol(defaultToolAsset(m));
             }} />
             {toolMarket === 'fno' && <p className="text-xs text-warning">Underlying-price backtest · not historical option quotes.</p>}
-
-            <div className="space-y-1.5">
-              <label className="text-[11px] text-muted-foreground/80 font-medium">Asset class</label>
-              <div
-                className="relative grid grid-cols-2 p-1 rounded-xl"
-                style={{
-                  background: 'hsl(var(--secondary) / 0.6)',
-                  border: '1px solid hsl(var(--border) / 0.3)',
-                }}
-              >
-                <div
-                  className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg transition-transform duration-300 ease-out"
-                  style={{
-                    transform: strategy.market === 'crypto' ? 'translateX(0)' : 'translateX(calc(100% + 8px))',
-                    background: 'linear-gradient(180deg, hsl(var(--primary) / 0.18), hsl(var(--primary) / 0.08))',
-                    border: '1px solid hsl(var(--primary) / 0.3)',
-                    boxShadow: '0 1px 0 hsl(var(--foreground) / 0.04) inset',
-                  }}
-                />
-                {(['crypto', 'stocks'] as const).map(m => (
-                  <button
-                    key={m}
-                    onClick={() => { updateStrategy({ market: m }); setCustomSymbol(m === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); }}
-                    className={`relative z-10 py-2 text-[12.5px] capitalize rounded-lg transition-colors ${
-                      strategy.market === m ? 'text-foreground font-semibold' : 'text-muted-foreground/80 font-medium'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
 
             <div className="space-y-1.5">
               <label className="text-[11px] text-muted-foreground/80 font-medium">Symbol</label>

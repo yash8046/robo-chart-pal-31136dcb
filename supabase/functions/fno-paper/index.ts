@@ -101,7 +101,7 @@ Deno.serve(async req => {
       if (v === null) return conflict();
       account = settled.account; orders = settled.orders.filter(isActive); version = v;
     }
-    if (body.action === 'account') return reply({ settings: { tradingKill: settings.tradingKill, marginPct: settings.marginPct } });
+    if (body.action === 'account') return reply({ settings: { tradingKill: settings.tradingKill, marginPct: await effectiveFnoMargin(admin, userId, settings.marginPct) } });
 
     if (body.action === 'reset') {
       if (account.positions.length) return respond({ error: 'Square off all positions before resetting.' }, 400);
