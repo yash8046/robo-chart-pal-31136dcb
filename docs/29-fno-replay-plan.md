@@ -18,3 +18,9 @@
 
 ## Execution convention
 At a completed source bar, an order fills at that known bar's close (not the future close of an incomplete aggregated candle). Both entry and exit use explicitly configured practice fees, rounded to INR paise. Reserve full contract notional as conservative virtual collateral for either direction; this is not exchange margin or exact execution. Rewind reconstructs from bounded action history and truncates the abandoned future branch before a new trade. No ordinary account cash or holdings are changed.
+
+## Verification and remaining limits
+- 22 targeted tests pass for clock, speeds, lot accounting, negative P&L, fees, missing data, rewind and related plan/trading rules.
+- Signed-in browser: Futures buy/close and Options sell/close read back completed trades; play/pause and saved-session restoration work. Desktop and 390px mobile layouts inspected; no horizontal overflow or browser errors in the final run.
+- Database readback confirms profiles use auth identity, owner-only session SELECT policy, no anonymous reads or authenticated writes, and service-only checkpoint execution. Initial inherited table grants were explicitly revoked in the follow-up migration.
+- Production historical data remains blocked on an authorized contract-level source or permitted uploaded dataset. Current fixtures are labelled synthetic and contract specifications are illustrative. No production-history claim, paid provider purchase, native-device validation or publishing was performed.

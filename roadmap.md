@@ -4,7 +4,7 @@
 - [x] Audit current routing, chart tools, trading, plan validation, storage and historical data coverage
 - [x] Add integrated F&O navigation, Futures/Options workspaces and reusable historical chart/tools
 - [x] Build deterministic cached replay, isolated server-priced trading, owned session persistence and backend plan limits
-- [ ] Test clock, fills, fees, lots, rewind, ownership and both workspaces across mobile/desktop — final saved-session check in progress
+- [x] 22 targeted tests pass; signed-in Futures buy/close and Options sell/close, playback and saved-session readback verified; 390px layout has no horizontal overflow; zero browser errors; RLS/grants and profile identity checked
 - [ ] Activate validated production contract datasets — blocked on permitted historical futures/options data; no suitable existing provider or supplied dataset identified
 
 ## Gemini 3.1 Flash Lite everywhere (2026-10-31)
