@@ -1,10 +1,11 @@
 # Roadmap
 
 ## Reporting, SIP and Tools refinements (2026-10-31)
-- [ ] Remove duplicated desktop header area
-- [ ] Restore confirmed ₹499 Elite renewal in last-30-days reporting and regression coverage
-- [ ] Diagnose and repair cross-user SIP failures with atomic accounting tests
-- [ ] Refine Tools glass surfaces and Android touch controls; verify both themes and desktop/phone
+- [x] Remove duplicated desktop header navigation; retain sidebar and account controls
+- [x] Both admin summary entry points include verified renewal revenue; signed-in ₹598 and 18 October ₹499 row verified; authenticated regression test
+- [x] Repair SIP limit trigger blocking existing active-plan updates; preserve new-plan caps; rollback-only DB regression assertions pass. Due-time crypto scheduling executed two distinct overdue cycles with server prices; future/paused plans defer safely
+- [x] Refine Tools glass cards, market tabs, back/navigation and margin form touch targets; light/dark desktop/393px flows verified, no page errors; 30 targeted tests pass, build OK
+- [ ] Observe next stock SIP during open market and actual installed Android controls; waits on market hours/device. SIP execution email gateway settings redeployed after 401; actual email delivery still awaits a new execution
 
 ## Additive Tools hub, journal, margin and breadth (2026-11-01)
 - [x] Audit existing backtests, trade records, pricing/accounting, permissions and market caches; approved additive plan
