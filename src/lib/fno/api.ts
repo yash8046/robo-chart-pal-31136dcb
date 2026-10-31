@@ -1,13 +1,16 @@
 import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import type { FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
+import { availableCash, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
 import type { LegSpec } from '../../../supabase/functions/_shared/options/strategy';
 import type { MarketInputs } from '../../../supabase/functions/_shared/options/chain';
+import type { FnoOrder, OrderEvent, TimeInForce } from '../../../supabase/functions/_shared/options/orders';
+import { useFnoSettings } from './config';
 
+export type { FnoOrder, OrderEvent, TimeInForce };
 export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback'; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number }
 export type FnoQuoteResult = { status: 'available'; quote: FnoQuote } | { status: 'unavailable'; message: string; retryAfterSeconds: number };
-export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean }
+export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; settings?: { tradingKill: boolean; marginPct: number } }
 
 export class FnoRequestError extends Error { constructor(message: string, public code?: string) { super(message); } }
 
@@ -23,18 +26,19 @@ export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-/** Live underlying + model IV; polls every 5s in session, 60s when closed; paused in background tabs. */
+/** Live underlying + model IV; polls at the admin-set interval in session, 60s when closed; paused in background tabs. */
 export function useFnoQuote(symbol: string, enabled = true) {
+  const { pollSeconds } = useFnoSettings();
   return useQuery({
     queryKey: ['fno-quote', symbol],
     queryFn: () => fnoRequest<FnoQuoteResult>({ action: 'quote', symbol }),
     enabled,
-    staleTime: 4_000,
+    staleTime: Math.max(2_000, pollSeconds * 1000 - 1_000),
     refetchInterval: query => {
       const d = query.state.data;
       if (!d) return 15_000;
       if (d.status === 'unavailable') return d.retryAfterSeconds * 1000;
-      return d.quote.marketOpen ? 5_000 : 60_000;
+      return d.quote.marketOpen ? pollSeconds * 1000 : 60_000;
     },
     refetchIntervalInBackground: false,
   });
@@ -42,24 +46,31 @@ export function useFnoQuote(symbol: string, enabled = true) {
 
 export const marketInputs = (q: FnoQuote, nowMs = Date.now()): MarketInputs => ({ spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs });
 
+/** Notifies other screens that F&O virtual funds changed (equity/crypto wallets ignore it: no balance key). */
+export function emitFnoBalance(account: FnoAccount) {
+  window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { market: 'fno', fnoAvailable: availableCash(account), fnoLocked: account.blocked } }));
+}
+
 export function useFnoAccount(enabled = true) {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ['fno-account'], queryFn: () => fnoRequest<FnoAccountResult>({ action: 'account' }), enabled, staleTime: 30_000 });
-  const apply = useCallback((r: FnoAccountResult) => client.setQueryData(['fno-account'], r), [client]);
+  const apply = useCallback((r: FnoAccountResult) => {
+    const prev = client.getQueryData<FnoAccountResult>(['fno-account']);
+    client.setQueryData(['fno-account'], { ...r, settings: r.settings ?? prev?.settings });
+    if (r.orders) client.setQueryData(['fno-orders-active'], r.orders.filter(o => o.status === 'pending' || o.status === 'open').length);
+    emitFnoBalance(r.account);
+  }, [client]);
   const onError = (e: Error) => { if (e instanceof FnoRequestError && e.code === 'conflict') void client.invalidateQueries({ queryKey: ['fno-account'] }); };
-  const open = useMutation({
-    mutationFn: (input: { symbol: string; expiry: string; legs: LegSpec[]; strategyName?: string }) => fnoRequest<FnoAccountResult>({ action: 'open', version: query.data?.version ?? 0, ...input }),
-    onSuccess: apply, onError,
-  });
-  const close = useMutation({
-    mutationFn: (positionId: string) => fnoRequest<FnoAccountResult>({ action: 'close', version: query.data?.version ?? 0, positionId }),
-    onSuccess: apply, onError,
-  });
-  const reset = useMutation({
-    mutationFn: () => fnoRequest<FnoAccountResult>({ action: 'reset', version: query.data?.version ?? 0 }),
-    onSuccess: apply, onError,
-  });
-  return { ...query, open, close, reset };
+  const v = () => client.getQueryData<FnoAccountResult>(['fno-account'])?.version ?? query.data?.version ?? 0;
+  const open = useMutation({ mutationFn: (input: { symbol: string; expiry: string; legs: LegSpec[]; strategyName?: string }) => fnoRequest<FnoAccountResult>({ action: 'open', version: v(), ...input }), onSuccess: apply, onError });
+  const close = useMutation({ mutationFn: (positionId: string) => fnoRequest<FnoAccountResult & { closed?: { realized: number } }>({ action: 'close', version: v(), positionId }), onSuccess: apply, onError });
+  const reset = useMutation({ mutationFn: () => fnoRequest<FnoAccountResult>({ action: 'reset', version: v() }), onSuccess: apply, onError });
+  const placeLimit = useMutation({ mutationFn: (input: { symbol: string; expiry: string; leg: LegSpec; limitPrice: number; timeInForce: TimeInForce }) => fnoRequest<FnoAccountResult>({ action: 'place_limit', version: v(), ...input }), onSuccess: apply, onError });
+  const placeBracket = useMutation({ mutationFn: (input: { symbol: string; expiry: string; leg: LegSpec; stopLoss: number; target: number }) => fnoRequest<FnoAccountResult>({ action: 'place_bracket', version: v(), ...input }), onSuccess: apply, onError });
+  const cancelOrder = useMutation({ mutationFn: (orderId: string) => fnoRequest<FnoAccountResult>({ action: 'cancel_order', version: v(), orderId }), onSuccess: apply, onError });
+  const modifySlTp = useMutation({ mutationFn: (input: { groupId: string; stopLoss: number; target: number }) => fnoRequest<FnoAccountResult>({ action: 'modify_sl_tp', version: v(), ...input }), onSuccess: apply, onError });
+  const fillOrders = useMutation({ mutationFn: () => fnoRequest<FnoAccountResult>({ action: 'fill_orders' }), onSuccess: apply });
+  return { ...query, open, close, reset, placeLimit, placeBracket, cancelOrder, modifySlTp, fillOrders };
 }
 
 export const inr = (n: number, digits = 2) => `${n < 0 ? '-' : ''}₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
