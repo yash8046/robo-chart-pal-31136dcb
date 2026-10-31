@@ -1,0 +1,31 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { Lock, Save, RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
+import ToolLayout from '@/components/tools/ToolLayout';
+import MarketSwitch from '@/components/tools/MarketSwitch';
+import { type ToolMarket } from '@/lib/tools/markets';
+import { useAuth } from '@/contexts/AuthContext';
+import { useSubscription } from '@/hooks/useSubscription';
+import { useFeatureEnabled } from '@/lib/featureFlags';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+const defaults={stock_leverage:1,stock_interest_pct:0,pledge_charge:0,unpledge_charge:0,fno_margin_pct:0.12,crypto_leverage:1};
+export default function MarginPage(){
+  const {user}=useAuth();const {subscription}=useSubscription();const enabled=useFeatureEnabled('custom_margin_enabled',false);
+  const [market,setMarket]=useState<ToolMarket>('stocks');const [values,setValues]=useState(defaults);const [saving,setSaving]=useState(false);
+  const paid=subscription?.plan==='trader'||subscription?.plan==='pro';
+  const q=useQuery({queryKey:['custom-margin',user?.id],enabled:!!user,queryFn:async()=>{const r=await supabase.from('custom_margin_settings').select('*').eq('user_id',user?.id??'').maybeSingle();if(r.error)throw r.error;if(r.data)setValues({...defaults,...r.data,fno_margin_pct:Number(r.data.fno_margin_pct??0.12)});return r.data;}});
+  const save=async(reset=false)=>{setSaving(true);const r=await supabase.rpc('save_custom_margin',{_settings:reset?null:values});setSaving(false);if(r.error)return toast.error(r.error.message);if(reset)setValues(defaults);toast.success(reset?'Margin defaults restored':'Margin settings saved');await q.refetch();};
+  const fields=market==='stocks'?[['stock_leverage','Maximum leverage',1,10],['stock_interest_pct','Annual funding interest (%)',0,36],['pledge_charge','Pledge charge (₹)',0,1000],['unpledge_charge','Unpledge charge (₹)',0,1000]]:market==='crypto'?[['crypto_leverage','Maximum leverage',1,10]]:[['fno_margin_pct','Margin fraction',0.05,1]];
+  return <ToolLayout title="Custom Margin"><MarketSwitch value={market} onChange={setMarket}/>
+    {!paid?<div className="space-y-4 py-10"><Lock className="h-8 w-8 text-primary"/><h2 className="text-xl font-semibold">Pro plan required</h2><Button asChild><Link to="/credits">View plans</Link></Button></div>:<>
+      {!enabled&&<p className="text-warning">Custom margin is not enabled. Existing account settings remain unchanged.</p>}
+      {q.error&&<p className="text-loss">Settings could not be loaded.</p>}
+      <div className="max-w-xl space-y-5">{fields.map(([key,label,min,max])=><label key={String(key)} className="block space-y-2"><span className="text-sm text-muted-foreground">{label}</span><Input aria-label={String(label)} type="number" min={Number(min)} max={Number(max)} step={key==='fno_margin_pct'?0.01:0.1} value={values[key as keyof typeof defaults]} disabled={!enabled||saving} onChange={e=>setValues(prev=>({...prev,[String(key)]:Number(e.target.value)}))}/></label>)}</div>
+      <div className="flex gap-3"><Button disabled={!enabled||saving} onClick={()=>save()}><Save className="mr-2 h-4 w-4"/>Save</Button><Button variant="outline" disabled={!enabled||saving} onClick={()=>save(true)}><RotateCcw className="mr-2 h-4 w-4"/>Reset</Button></div>
+    </>}
+  </ToolLayout>;
+}

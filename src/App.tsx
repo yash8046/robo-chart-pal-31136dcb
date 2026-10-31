@@ -97,6 +97,9 @@ const CryptoPage = lazyWithRetry(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazyWithRetry(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
 const ToolsPage = lazyWithRetry(() => import("./pages/tools/ToolsPage.tsx"));
+const JournalPage = lazyWithRetry(() => import("./pages/tools/JournalPage.tsx"));
+const MarginPage = lazyWithRetry(() => import("./pages/tools/MarginPage.tsx"));
+const BreadthPage = lazyWithRetry(() => import("./pages/tools/BreadthPage.tsx"));
 const FnoReplayPage = lazyWithRetry(() => import("./pages/FnoReplayPage.tsx"));
 const FnoMarketPage = lazyWithRetry(() => import("./pages/FnoMarketPage.tsx"));
 const AdminFnoPage = lazyWithRetry(() => import("./pages/admin/AdminFnoPage.tsx"));
@@ -549,6 +552,9 @@ const App = () => {
               <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
               <Route path="/backtest" element={<Navigate to="/tools" replace />} />
               <Route path="/tools" element={<ProtectedRoute><ToolsPage /></ProtectedRoute>} />
+              <Route path="/tools/journal" element={<ProtectedRoute><JournalPage /></ProtectedRoute>} />
+              <Route path="/tools/margin" element={<ProtectedRoute><MarginPage /></ProtectedRoute>} />
+              <Route path="/tools/breadth" element={<ProtectedRoute><BreadthPage /></ProtectedRoute>} />
               <Route path="/tools/custom-backtest" element={<ProtectedRoute><BacktestPage key="custom" toolMode="custom" /></ProtectedRoute>} />
               <Route path="/tools/preset-backtest" element={<ProtectedRoute><BacktestPage key="templates" toolMode="templates" /></ProtectedRoute>} />
               <Route path="/fno" element={<ProtectedRoute><FnoReplayPage /></ProtectedRoute>} />
