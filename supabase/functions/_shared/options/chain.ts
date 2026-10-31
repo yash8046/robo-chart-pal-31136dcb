@@ -1,0 +1,118 @@
+// Option-chain provider seam. The default provider prices every strike analytically
+// (Black-Scholes on the live underlying + model IV); a licensed market-data adapter can
+// implement the same interface later without UI changes.
+import { bsPrice, DEFAULT_RATE, greeks, intrinsic, roundTick, yearsTo, type Greeks, type OptionType } from './math.ts';
+import { expiryMs, listExpiries, type FnoInstrument } from './instruments.ts';
+
+export interface MarketInputs {
+  spot: number;
+  prevClose: number | null;
+  /** Base (ATM) implied volatility as a decimal. */
+  iv: number;
+  nowMs: number;
+  rate?: number;
+  /** Smile coefficient: iv(K) = iv + skew × |K − S| / S. */
+  skew?: number;
+  /** Index dividend yield used for futures carry. */
+  dividendYield?: number;
+}
+
+export interface OptionQuote extends Greeks {
+  strike: number;
+  type: OptionType;
+  ltp: number;
+  /** Change vs model price at the previous close (null when previous close unknown). */
+  changePct: number | null;
+  iv: number;
+  intrinsic: number;
+  timeValue: number;
+  moneyness: 'ITM' | 'ATM' | 'OTM';
+}
+
+export interface ChainRow { strike: number; ce: OptionQuote; pe: OptionQuote }
+
+export interface FutureQuote { expiry: string; ltp: number; basis: number; changePct: number | null; lotSize: number }
+
+export interface OptionChainProvider {
+  readonly source: 'model' | 'licensed';
+  computeChain(inst: FnoInstrument, expiry: string, market: MarketInputs, strikeCount?: number): ChainRow[];
+  listExpiries(inst: FnoInstrument, nowMs: number): string[];
+  genStrikes(spot: number, step: number, count: number): number[];
+}
+
+export const DEFAULT_SKEW = 0.6;
+export const DEFAULT_DIVIDEND_YIELD = 0.012;
+
+export function atmStrike(spot: number, step: number): number {
+  return Math.round(spot / step) * step;
+}
+
+export function genStrikes(spot: number, step: number, count: number): number[] {
+  const atm = atmStrike(spot, step);
+  const out: number[] = [];
+  for (let i = -count; i <= count; i++) { const k = atm + i * step; if (k > 0) out.push(k); }
+  return out;
+}
+
+export function strikeIv(strike: number, market: Pick<MarketInputs, 'spot' | 'iv' | 'skew'>): number {
+  return market.iv + (market.skew ?? DEFAULT_SKEW) * Math.abs(strike - market.spot) / market.spot;
+}
+
+/** Model premium for one option contract at the given inputs (tick-rounded). */
+export function optionPremium(type: OptionType, strike: number, expiry: string, market: MarketInputs, tick = 0.05): number {
+  const T = yearsTo(expiryMs(expiry), market.nowMs);
+  const raw = bsPrice(type, market.spot, strike, T, market.rate ?? DEFAULT_RATE, strikeIv(strike, market));
+  return roundTick(raw, tick, T > 0);
+}
+
+/** Futures fair value by cost of carry: S × e^{(r − q)T}. */
+export function futurePrice(expiry: string, market: MarketInputs, tick = 0.05): number {
+  const T = yearsTo(expiryMs(expiry), market.nowMs);
+  return roundTick(market.spot * Math.exp(((market.rate ?? DEFAULT_RATE) - (market.dividendYield ?? DEFAULT_DIVIDEND_YIELD)) * T), tick);
+}
+
+/** Model mark for previous close: same IV, underlying at prevClose, one day more time. */
+function previousMark(fn: (m: MarketInputs) => number, market: MarketInputs): number | null {
+  if (!(market.prevClose && market.prevClose > 0)) return null;
+  return fn({ ...market, spot: market.prevClose, nowMs: market.nowMs - 86_400_000 });
+}
+
+function quote(inst: FnoInstrument, type: OptionType, strike: number, expiry: string, market: MarketInputs, atm: number): OptionQuote {
+  const T = yearsTo(expiryMs(expiry), market.nowMs);
+  const iv = strikeIv(strike, market);
+  const ltp = optionPremium(type, strike, expiry, market, inst.tickSize);
+  const prev = previousMark(m => optionPremium(type, strike, expiry, m, inst.tickSize), market);
+  const intr = intrinsic(type, market.spot, strike);
+  const g = greeks(type, market.spot, strike, T, market.rate ?? DEFAULT_RATE, iv);
+  return {
+    strike, type, ltp, iv, ...g,
+    changePct: prev && prev > 0 ? ((ltp - prev) / prev) * 100 : null,
+    intrinsic: intr,
+    timeValue: Math.max(0, ltp - intr),
+    moneyness: strike === atm ? 'ATM' : intr > 0 ? 'ITM' : 'OTM',
+  };
+}
+
+export const analyticalProvider: OptionChainProvider = {
+  source: 'model',
+  listExpiries,
+  genStrikes,
+  computeChain(inst, expiry, market, strikeCount = 15) {
+    const atm = atmStrike(market.spot, inst.strikeStep);
+    return genStrikes(market.spot, inst.strikeStep, strikeCount).map(strike => ({
+      strike,
+      ce: quote(inst, 'CE', strike, expiry, market, atm),
+      pe: quote(inst, 'PE', strike, expiry, market, atm),
+    }));
+  },
+};
+
+export function futuresBoard(inst: FnoInstrument, market: MarketInputs): FutureQuote[] {
+  // Index futures list monthly contracts only (near/next/far).
+  const monthly = listExpiries({ ...inst, expiry: { ...inst.expiry, weekly: false } }, market.nowMs);
+  return monthly.map(expiry => {
+    const ltp = futurePrice(expiry, market, inst.tickSize);
+    const prev = previousMark(m => futurePrice(expiry, m, inst.tickSize), market);
+    return { expiry, ltp, basis: Number((ltp - market.spot).toFixed(2)), changePct: prev ? ((ltp - prev) / prev) * 100 : null, lotSize: inst.lotSize };
+  });
+}

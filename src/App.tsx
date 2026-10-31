@@ -96,6 +96,7 @@ const CryptoPage = lazyWithRetry(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazyWithRetry(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
 const FnoReplayPage = lazyWithRetry(() => import("./pages/FnoReplayPage.tsx"));
+const FnoMarketPage = lazyWithRetry(() => import("./pages/FnoMarketPage.tsx"));
 // Legal pages are tiny + critical (linked from app stores, auth flows, deep links).
 // Eager-import them so they ship in the main bundle and can never fail with a
 // stale "Failed to fetch dynamically imported module" error after redeploy.
@@ -544,6 +545,7 @@ const App = () => {
               <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
               <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               <Route path="/fno" element={<ProtectedRoute><FnoReplayPage /></ProtectedRoute>} />
+              <Route path="/fno/market" element={<ProtectedRoute><FnoMarketPage /></ProtectedRoute>} />
               <Route path="/fno/:kind" element={<ProtectedRoute><FnoReplayPage /></ProtectedRoute>} />
               <Route path="/strategy-builder" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               
