@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical } from 'lucide-react';
+import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, GitBranch } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
@@ -14,6 +14,7 @@ const tabs = [
   { to: '/crypto', label: 'Crypto', icon: Bitcoin },
   { to: '/charts', label: 'Charts', icon: CandlestickChart },
   { to: '/backtest', label: 'Backtest', icon: FlaskConical },
+  { to: '/fno', label: 'F&O', icon: GitBranch },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
 ];
 

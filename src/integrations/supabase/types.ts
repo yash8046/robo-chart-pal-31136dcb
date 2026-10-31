@@ -3352,6 +3352,98 @@ export type Database = {
           },
         ]
       }
+      replay_datasets: {
+        Row: {
+          available_after: string
+          created_at: string
+          id: string
+          min_plan: string
+          payload: Json
+          permission_evidence: string
+          source: string
+          trading_date: string
+          validated_at: string
+          version: number
+        }
+        Insert: {
+          available_after: string
+          created_at?: string
+          id: string
+          min_plan?: string
+          payload: Json
+          permission_evidence: string
+          source: string
+          trading_date: string
+          validated_at: string
+          version?: number
+        }
+        Update: {
+          available_after?: string
+          created_at?: string
+          id?: string
+          min_plan?: string
+          payload?: Json
+          permission_evidence?: string
+          source?: string
+          trading_date?: string
+          validated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      replay_sessions: {
+        Row: {
+          contract_id: string
+          created_at: string
+          cursor: number
+          dataset_id: string
+          id: string
+          initial_cash: number
+          speed: number
+          state: Json
+          timeframe: number
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          contract_id: string
+          created_at?: string
+          cursor?: number
+          dataset_id: string
+          id?: string
+          initial_cash: number
+          speed?: number
+          state: Json
+          timeframe?: number
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          contract_id?: string
+          created_at?: string
+          cursor?: number
+          dataset_id?: string
+          id?: string
+          initial_cash?: number
+          speed?: number
+          state?: Json
+          timeframe?: number
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "replay_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       role_permissions: {
         Row: {
           created_at: string
@@ -5784,6 +5876,19 @@ export type Database = {
         Returns: undefined
       }
       renew_monthly_credits_for_all: { Args: never; Returns: Json }
+      replay_commit_checkpoint: {
+        Args: {
+          _contract_id: string
+          _cursor: number
+          _expected_version: number
+          _session_id: string
+          _speed: number
+          _state: Json
+          _timeframe: number
+          _user_id: string
+        }
+        Returns: Json
+      }
       request_account_deletion: {
         Args: { _platform?: string; _reason?: string }
         Returns: {

@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- F&O replay uses a shared deterministic engine and isolated owned sessions; authenticated fno-replay prices actions from server-validated historical datasets and commits with version checks, never client prices or ordinary portfolio writes. Only cached completed source bars feed chart, chains, indicators and fills; datasets carry source/permission/version evidence.
+
 - AI model settings and the admin catalogue share a pure modelPolicy module; MODEL_ lookups enforce its selected model before saved/environment overrides, preventing stale settings from silently changing providers while preserving other API settings.
 
 - Google Play renewal revenue is recorded separately from token-level purchases, keyed by the full store-confirmed successful order ID; derive cycle dates only from prior Google expiry evidence, retain INR provider price and test flags, and never grant credits or rewrite original purchase dates for reporting.
