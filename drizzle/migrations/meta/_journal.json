@@ -225,6 +225,13 @@
       "when": 1793484643471,
       "tag": "0031_tools_unified_order_margin",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1793485137714,
+      "tag": "0032_tools_margin_invariants_and_contract_details",
+      "breakpoints": true
     }
   ]
 }

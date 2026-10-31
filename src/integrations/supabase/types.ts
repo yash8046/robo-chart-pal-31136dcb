@@ -3157,6 +3157,7 @@ export type Database = {
           side: string
           symbol: string
           total_buy_charges: number
+          unpledge_remaining: number
           user_id: string
         }
         Insert: {
@@ -3173,6 +3174,7 @@ export type Database = {
           side?: string
           symbol: string
           total_buy_charges?: number
+          unpledge_remaining?: number
           user_id: string
         }
         Update: {
@@ -3189,6 +3191,7 @@ export type Database = {
           side?: string
           symbol?: string
           total_buy_charges?: number
+          unpledge_remaining?: number
           user_id?: string
         }
         Relationships: []
