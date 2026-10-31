@@ -4,7 +4,8 @@ import { runOrderBook, type FnoOrder } from './orders.ts';
 import type { FnoAccount } from './ledger.ts';
 import type { MarketInputs } from './chain.ts';
 import type { FnoSettings } from './settings.ts';
-import { isFnoMarketOpen } from './instruments.ts';
+import { isFnoMarketOpen, istDate } from './instruments.ts';
+import { isTradingDay } from '../tradingCalendar.ts';
 
 export function canCheckFnoOrders(nowMs: number, settings: FnoSettings): boolean {
   return settings.enabled && !settings.tradingKill && isFnoMarketOpen(nowMs);
@@ -12,6 +13,11 @@ export function canCheckFnoOrders(nowMs: number, settings: FnoSettings): boolean
 
 export function quoteIsFresh(asOf: number, nowMs: number): boolean {
   return Number.isFinite(asOf) && asOf <= nowMs + 5_000 && nowMs - asOf <= 120_000;
+}
+
+export function isOrderMaintenanceMinute(nowMs: number): boolean {
+  return isTradingDay(nowMs, 'IN') && nowMs >= Date.parse(`${istDate(nowMs)}T15:30:00+05:30`)
+    && nowMs < Date.parse(`${istDate(nowMs)}T15:31:00+05:30`);
 }
 
 export interface OrderAccount { state: FnoAccount; version: number }

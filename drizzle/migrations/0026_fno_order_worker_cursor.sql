@@ -1,0 +1,1 @@
+ALTER TABLE public.fno_order_worker_config ADD COLUMN cursor_user_id uuid;
