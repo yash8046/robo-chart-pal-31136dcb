@@ -8,7 +8,7 @@ import BrandWordmark from '@/components/BrandWordmark';
 const NAV_ITEMS = [
   { to: '/', label: 'Stocks', icon: Activity, group: 'Markets' },
   { to: '/crypto', label: 'Crypto', icon: Bitcoin, group: 'Markets' },
-  { to: '/fno', label: 'F&O Replay', icon: GitBranch, group: 'Markets' },
+  { to: '/fno', label: 'F&O', icon: GitBranch, group: 'Markets' },
   { to: '/charts', label: 'Charts', icon: CandlestickChart, group: 'Analysis' },
   { to: '/backtest', label: 'Backtest', icon: FlaskConical, group: 'Analysis' },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase, group: 'Account' },
