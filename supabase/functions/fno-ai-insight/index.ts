@@ -67,7 +67,9 @@ Deno.serve(async req => {
     if (!settings.enabled || !settings.aiEnabled) return json({ error: 'F&O AI Insight is turned off right now.', code: 'fno_ai_disabled' }, 403);
 
     const baseInst = findInstrument(body.symbol);
-    const inst = baseInst ? instrumentForExpiry(baseInst, body.expiry) : undefined;
+    let inst;
+    try { inst = baseInst ? instrumentForExpiry(baseInst, body.expiry) : undefined; }
+    catch { return json({ error: 'Stock contract metadata needs review for this expiry.' }, 400); }
     if (!inst) return json({ error: 'Unsupported instrument.' }, 400);
     let quote;
     try { quote = await loadQuote(inst); } catch { return json({ status: 'unavailable', message: 'Underlying price is unavailable right now.' }); }

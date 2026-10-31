@@ -169,7 +169,9 @@ Deno.serve(async req => {
     }
 
     const baseInst = findInstrument(body.symbol);
-    const inst = baseInst ? instrumentForExpiry(baseInst, body.expiry) : undefined;
+    let inst: FnoInstrument | undefined;
+    try { inst = baseInst ? instrumentForExpiry(baseInst, body.expiry) : undefined; }
+    catch { return respond({ error: 'Stock contract metadata needs review for this expiry.' }, 400); }
     if (!inst || !isInstrumentActive(inst.symbol)) return respond({ error: 'This instrument is not open for practice trading.' }, 400);
     const legs = body.action === 'open' ? body.legs : [body.leg];
     try { validateLegs(legs, inst); } catch (e) { return respond({ error: (e as Error).message }, 400); }
@@ -180,6 +182,7 @@ Deno.serve(async req => {
     if (hasFuture && !isMonthlyExpiry(inst, body.expiry)) return respond({ error: 'Futures trade on monthly expiries only.' }, 400);
     if (legs.some(l => l.kind === 'option') && !quote.expiries.includes(body.expiry)) return respond({ error: 'Options are not listed for this expiry.' }, 400);
     const market = marketOf(quote, ctxBase.nowMs);
+    inst = { ...inst, tickSize: (hasFuture ? quote.futureTick : quote.optionTick) ?? inst.tickSize };
     const ctx = { ...ctxBase, market: marketMap() };
 
     if (body.action === 'place_limit') {

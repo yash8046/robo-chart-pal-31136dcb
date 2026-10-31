@@ -48,12 +48,15 @@ Deno.serve(async req => {
     const { data: subscription, error: subscriptionError } = await admin.from('user_subscriptions').select('plan,billing_cycle_end').eq('user_id', userId).maybeSingle();
     if (subscriptionError) return respond({ error: 'Could not verify plan access. Please retry.' }, 503);
     const caps = replayCapabilities(subscription?.plan ?? null, subscription?.billing_cycle_end ?? null, Date.now());
+    let catalog: { id: string; trading_date: string; source: string; synthetic: boolean; min_plan?: string }[] = [];
+    if (body.action === 'catalog' || body.action === 'dataset' || body.action === 'start') {
     const { data: dateFlags, error: flagError } = await admin.from('feature_flags').select('key,enabled,value').eq('key', 'fno_free_replay_dates');
     if (flagError) throw new Error('Replay date access unavailable. Please retry.');
     const freeDates = settingsFromFlags(dateFlags).freeReplayDates;
     const { data: availableDatasets, error: catalogError } = await admin.from('replay_datasets').select('id,trading_date,source,min_plan').lte('available_after', new Date().toISOString()).order('trading_date', { ascending: false }).limit(100);
     if (catalogError) throw new Error('Historical catalog is unavailable.');
-    const catalog = accessibleReplayDates([...SAMPLE_REPLAY_DATES.map(date => ({ id: SAMPLE_DATASET_ID(date), trading_date: date, source: 'Synthetic sample', synthetic: true, min_plan: 'free' })), ...(availableDatasets ?? []).map(item => ({ ...item, synthetic: false }))], caps.advanced, freeDates);
+    catalog = accessibleReplayDates([...SAMPLE_REPLAY_DATES.map(date => ({ id: SAMPLE_DATASET_ID(date), trading_date: date, source: 'Synthetic sample', synthetic: true, min_plan: 'free' })), ...(availableDatasets ?? []).map(item => ({ ...item, synthetic: false }))], caps.advanced, freeDates);
+    }
     if (body.action === 'catalog') {
       const { data: sessions, error: sessionsError } = await admin.from('replay_sessions').select('id,dataset_id,contract_id,cursor,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(8);
       if (sessionsError) throw new Error('Saved replay sessions could not be loaded.');
