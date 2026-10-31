@@ -1,6 +1,8 @@
 # Project Architecture Rules
 
 - Tools reuse the existing backtest engine with explicit underlying-only F&O history; owned closed-trade projections drive journals, and shared lease-cached breadth counts only timestamped provider quotes to prevent fabricated prices or coverage.
+- Both admin revenue summary signatures delegate to the same renewal-aware reporting path so legacy callers cannot drop verified renewal revenue.
+- SIP execution distinguishes deferred schedules from failures, enforces active/due plans server-side and arms crypto checks at the earliest stored due time with a bounded recovery wake; markets and missing quotes never cause early fills or permanent weekend polling.
 - Custom-margin settings are entitlement/flag-gated server values; orders and positions snapshot settings, all equity/crypto fills share authoritative cash/loan accounting, and replay stays isolated to prevent mutable leverage or cross-ledger money moves.
 - Journal AI reviews use server-derived owned trade facts and streamed structured gateway output with the shared model policy and post-success credits, keeping notes untrusted and recommendations excluded.
 
