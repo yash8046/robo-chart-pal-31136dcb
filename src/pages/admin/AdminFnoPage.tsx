@@ -60,8 +60,20 @@ function Switches() {
         </label>
       </div>
       <p className="text-xs text-muted-foreground">Changes reach open apps within seconds and the backend within a minute. No release needed.</p>
+      <div className="grid gap-3 sm:grid-cols-2">{[
+        ['free_chain_poll_seconds', 'Free chain refresh (seconds)'],
+        ['pro_chain_poll_seconds', 'Pro / Elite chain refresh (seconds)'],
+        ['fno_degraded_poll_seconds', 'Degraded refresh (seconds)'],
+        ['fno_free_replay_dates', 'Free replay dates'],
+      ].map(([key, label]) => <NumericFlag key={key} flag={flags[key]} label={label} dates={key === 'fno_free_replay_dates'} />)}</div>
     </Card>
   );
+}
+
+function NumericFlag({ flag, label, dates }: { flag?: FeatureFlag; label: string; dates: boolean }) {
+  const [value, setValue] = useState(String(flag?.value ?? ''));
+  useEffect(() => setValue(String(flag?.value ?? '')), [flag?.value]);
+  return <label className="space-y-1 text-sm"><span>{label}</span><div className="flex gap-2"><Input aria-label={label} type="number" min={dates ? 1 : 3} max={dates ? 100 : 120} value={value} onChange={e => setValue(e.target.value)} /><Button size="icon" aria-label={`Save ${label}`} disabled={!flag} onClick={() => flag && updateFlag(flag, { value: dates ? Math.min(100, Math.max(1, Math.round(Number(value) || 2))) : clampPollSeconds(value) })}><Save className="h-4 w-4" /></Button></div></label>;
 }
 
 function SpecRow({ spec }: { spec: Spec }) {
@@ -75,6 +87,7 @@ function SpecRow({ spec }: { spec: Spec }) {
       const { error } = await supabase.from('fno_instrument_specs').update({
         lot_size: Number(d.lot_size), strike_step: Number(d.strike_step), tick_size: Number(d.tick_size), expiry_weekday: Number(d.expiry_weekday),
         weekly_expiry: d.weekly_expiry, is_active: d.is_active, review_due: d.review_due || null, notes: d.notes, updated_at: new Date().toISOString(), updated_by: user?.id ?? null,
+        contract_months: d.contract_months,
       }).eq('symbol', spec.symbol);
       if (error) throw error;
     },
@@ -85,7 +98,7 @@ function SpecRow({ spec }: { spec: Spec }) {
   const num = (k: 'lot_size' | 'strike_step' | 'tick_size') => <Input inputMode="decimal" value={String(d[k])} onChange={e => setD({ ...d, [k]: e.target.value as unknown as number })} className="h-9 w-20 bg-transparent px-2 font-mono text-xs" aria-label={`${spec.symbol} ${k}`} />;
   return (
     <tr className="border-t border-border/50 align-middle">
-      <td className="py-2 pr-2"><p className="font-mono text-xs font-semibold">{spec.symbol}</p><p className="text-[10px] text-muted-foreground">{spec.exchange} · {spec.name}</p></td>
+      <td className="py-2 pr-2"><p className="font-mono text-xs font-semibold">{spec.symbol}</p><p className="text-[10px] text-muted-foreground">{spec.exchange} · {spec.name}</p>{spec.kind === 'stock' && <textarea aria-label={`${spec.symbol} contract months`} className="mt-1 h-20 w-64 rounded-md border border-border bg-background p-1 font-mono text-xs" defaultValue={JSON.stringify(d.contract_months)} onBlur={e => { try { const months = JSON.parse(e.target.value); if (months && typeof months === 'object' && !Array.isArray(months)) setD({ ...d, contract_months: months }); } catch { toast({ title: 'Invalid contract month values', variant: 'destructive' }); } }} />}{spec.source_url && <a href={spec.source_url} target="_blank" rel="noreferrer" className="block text-xs text-primary">NSE source</a>}</td>
       <td className="pr-2">{num('lot_size')}</td>
       <td className="pr-2">{num('strike_step')}</td>
       <td className="pr-2">{num('tick_size')}</td>

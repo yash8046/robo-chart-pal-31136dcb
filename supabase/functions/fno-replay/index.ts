@@ -4,6 +4,8 @@ import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edg
 import { applyReplayAction, assertReplaySpeed, createReplayLedger, rebuildReplayLedger, replayCapabilities, replayTimeline, REPLAY_TIMEFRAMES, validateDataset } from '../_shared/replay/engine.ts';
 import { SAMPLE_REPLAY_DATES, SAMPLE_DATASET_ID, sampleReplayDataset } from '../_shared/replay/fixtures.ts';
 import type { ReplayAction, ReplayCapabilities, ReplayDataset, ReplaySession } from '../_shared/replay/types.ts';
+import { accessibleReplayDates } from '../_shared/replay/access.ts';
+import { settingsFromFlags } from '../_shared/options/settings.ts';
 
 const Action = z.object({ id: z.string().uuid(), index: z.number().int().min(0), type: z.enum(['open', 'close']), contractId: z.string().min(1).max(100), side: z.enum(['buy','sell']).optional(), lots: z.number().int().min(1).max(100).optional(), positionId: z.string().uuid().optional() });
 const Body = z.discriminatedUnion('action', [
@@ -46,13 +48,18 @@ Deno.serve(async req => {
     const { data: subscription, error: subscriptionError } = await admin.from('user_subscriptions').select('plan,billing_cycle_end').eq('user_id', userId).maybeSingle();
     if (subscriptionError) return respond({ error: 'Could not verify plan access. Please retry.' }, 503);
     const caps = replayCapabilities(subscription?.plan ?? null, subscription?.billing_cycle_end ?? null, Date.now());
+    const { data: dateFlags, error: flagError } = await admin.from('feature_flags').select('key,enabled,value').eq('key', 'fno_free_replay_dates');
+    if (flagError) throw new Error('Replay date access unavailable. Please retry.');
+    const freeDates = settingsFromFlags(dateFlags).freeReplayDates;
+    const { data: availableDatasets, error: catalogError } = await admin.from('replay_datasets').select('id,trading_date,source,min_plan').lte('available_after', new Date().toISOString()).order('trading_date', { ascending: false }).limit(100);
+    if (catalogError) throw new Error('Historical catalog is unavailable.');
+    const catalog = accessibleReplayDates([...SAMPLE_REPLAY_DATES.map(date => ({ id: SAMPLE_DATASET_ID(date), trading_date: date, source: 'Synthetic sample', synthetic: true, min_plan: 'free' })), ...(availableDatasets ?? []).map(item => ({ ...item, synthetic: false }))], caps.advanced, freeDates);
     if (body.action === 'catalog') {
-      const { data: datasets, error } = await admin.from('replay_datasets').select('id,trading_date,source,min_plan').lte('available_after', new Date().toISOString()).order('trading_date', { ascending: false }).limit(100);
-      if (error) throw new Error('Historical catalog is unavailable.');
       const { data: sessions, error: sessionsError } = await admin.from('replay_sessions').select('id,dataset_id,contract_id,cursor,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }).limit(8);
       if (sessionsError) throw new Error('Saved replay sessions could not be loaded.');
-      return respond({ capabilities: caps, datasets: [...SAMPLE_REPLAY_DATES.map(date => ({ id: SAMPLE_DATASET_ID(date), trading_date: date, source: 'Synthetic sample', synthetic: true })), ...(datasets ?? []).filter(item => item.min_plan === 'free' || caps.advanced).map(item => ({ ...item, synthetic: false }))], sessions });
+      return respond({ capabilities: caps, datasets: catalog, sessions });
     }
+    if ((body.action === 'dataset' || body.action === 'start') && !catalog.some(d => d.id === body.datasetId)) return respond({ error: 'This date is outside your plan’s available replay dates.' }, 403);
     if (body.action === 'dataset') return respond({ dataset: await getDataset(body.datasetId, caps), capabilities: caps });
     if (body.action === 'start') {
       const dataset = await getDataset(body.datasetId, caps);
