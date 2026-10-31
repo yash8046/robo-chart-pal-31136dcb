@@ -1,0 +1,2 @@
+ALTER TABLE public.fno_instrument_specs ADD COLUMN IF NOT EXISTS contract_months jsonb NOT NULL DEFAULT '{}'::jsonb, ADD COLUMN IF NOT EXISTS source_url text, ADD COLUMN IF NOT EXISTS source_retrieved_at timestamptz;
+COMMENT ON COLUMN public.fno_instrument_specs.contract_months IS 'Admin-editable YYYY-MM entries containing lot_size, strike_step and strike_steps from official published contract-month metadata; missing stock months are not offered for new practice orders.';

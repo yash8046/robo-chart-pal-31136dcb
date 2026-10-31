@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers } from 'lightweight-charts';
-import { addPriceSeries, applyPriceData, isScalarChartType, transformCandles, type ChartType } from '@/lib/chartTypes';
+import { addPriceSeries, applyPriceData, removePriceSeries, disposePriceSeries, isScalarChartType, type ChartType } from '@/lib/chartTypes';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { calculateSMA } from '@/lib/mockData';
@@ -113,6 +113,7 @@ export default function TradingChart({
   const [error, setError] = useState<string | null>(null);
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
   const [seriesApi, setSeriesApi] = useState<any>(null);
+  const activePriceRef = useRef<{ chart: IChartApi; series: any; type: ChartType } | null>(null);
   const [showPatterns, setShowPatterns] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [landscapeFullscreen, setLandscapeFullscreen] = useState(false);
@@ -541,12 +542,10 @@ export default function TradingChart({
               // Update the visible series — transform if non-trivial chart type.
               if (chartType === 'candles' || chartType === 'hollow' || chartType === 'bars') {
                 seriesApi.update(bar);
-              } else if (isScalarChartType(chartType)) {
+              } else if (chartType === 'line' || chartType === 'area' || chartType === 'baseline') {
                 seriesApi.update({ time: bucketStart as any, value: price } as any);
               } else {
-                // heikin / renko — recompute tail transform from raw arr
-                const transformed = transformCandles(arr as any, chartType);
-                seriesApi.setData(transformed as any);
+                applyPriceData(seriesApi, arr, chartType);
               }
               return;
             }
@@ -561,11 +560,10 @@ export default function TradingChart({
           arr[arr.length - 1] = bar;
           if (chartType === 'candles' || chartType === 'hollow' || chartType === 'bars') {
             seriesApi.update(bar);
-          } else if (isScalarChartType(chartType)) {
+          } else if (chartType === 'line' || chartType === 'area' || chartType === 'baseline') {
             seriesApi.update({ time: bar.time as any, value: price } as any);
           } else {
-            const transformed = transformCandles(arr as any, chartType);
-            seriesApi.setData(transformed as any);
+            applyPriceData(seriesApi, arr, chartType);
           }
           setLiveTickVersion(v => v + 1);
         } catch { /* chart disposed mid-tick */ }
@@ -625,6 +623,7 @@ export default function TradingChart({
       });
 
       const candleSeries = addPriceSeries(chart, chartType);
+      activePriceRef.current = { chart, series: candleSeries, type: chartType };
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
@@ -663,7 +662,9 @@ export default function TradingChart({
             color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
           }));
 
-          applyPriceData(candleSeries, candleData, chartType);
+          const active = activePriceRef.current;
+          if (!active || active.chart !== chart) return;
+          applyPriceData(active.series, candleData, active.type);
           volumeSeries.setData(volData);
           candleDataRef.current = candleData;
           volumeDataRef.current = volData;
@@ -767,7 +768,10 @@ export default function TradingChart({
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
         window.removeEventListener('orientationchange', handleOrientationChange);
-        try { chart.remove(); } catch {}
+        clearAnchoredVwap(chart, avwapStoreRef.current);
+        disposePriceSeries(chart);
+        if (activePriceRef.current?.chart === chart) activePriceRef.current = null;
+        requestAnimationFrame(() => { try { chart.remove(); } catch {} });
         setChartApi(null);
         setSeriesApi(null);
       };
@@ -797,10 +801,13 @@ export default function TradingChart({
   // throws "Object is disposed", leaving the candle overlay blank).
   useEffect(() => {
     if (!chartApi) return;
-    if (seriesApi) {
-      try { chartApi.removeSeries(seriesApi); } catch {}
+    const active = activePriceRef.current;
+    if (active?.chart === chartApi && active.type === chartType) return;
+    if (active?.chart === chartApi) {
+      try { removePriceSeries(chartApi, active.series); } catch {}
     }
     const next = addPriceSeries(chartApi, chartType);
+    activePriceRef.current = { chart: chartApi, series: next, type: chartType };
     if (candleDataRef.current.length) {
       try { applyPriceData(next, candleDataRef.current, chartType); } catch {}
     }

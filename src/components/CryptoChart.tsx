@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, CandlestickSeries, HistogramSeries, createSeriesMarkers, type IChartApi } from 'lightweight-charts';
-import { addPriceSeries, applyPriceData, isScalarChartType, type ChartType } from '@/lib/chartTypes';
+import { addPriceSeries, applyPriceData, removePriceSeries, disposePriceSeries, isScalarChartType, type ChartType } from '@/lib/chartTypes';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
@@ -490,7 +490,9 @@ export default function CryptoChart({
         disposed = true;
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
-        try { chart.remove(); } catch {}
+        clearAnchoredVwap(chart, avwapStoreRef.current);
+        disposePriceSeries(chart);
+        requestAnimationFrame(() => { try { chart.remove(); } catch {} });
         setChartApi(null);
         setSeriesApi(null);
       };
@@ -510,7 +512,7 @@ export default function CryptoChart({
   useEffect(() => {
     if (!chartApi) return;
     if (candleSeriesRef.current) {
-      try { chartApi.removeSeries(candleSeriesRef.current); } catch {}
+      try { removePriceSeries(chartApi, candleSeriesRef.current); } catch {}
     }
     const next = addPriceSeries(chartApi, chartType);
     candleSeriesRef.current = next;

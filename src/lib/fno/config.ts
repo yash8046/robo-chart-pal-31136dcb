@@ -25,6 +25,8 @@ export function useFnoRuntimeConfig(): { instruments: FnoInstrument[]; ready: bo
   const q = useQuery({
     queryKey: ['fno-runtime-config'],
     staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       const [specs, holidays] = await Promise.all([
         supabase.from('fno_instrument_specs').select('*'),

@@ -3,7 +3,7 @@ import { AI_CHAT_MODEL, AI_MODEL_CHOICES, AI_MODEL_SLOTS, fixedAiModelForSetting
 
 describe('Gemini 3.1 Flash Lite only', () => {
   it('selects the requested exact model for every AI feature', () => {
-    const keys = ['MODEL_AI_ANALYSIS', 'MODEL_AI_EXPLANATION', 'MODEL_EXPLAIN_CHART', 'MODEL_EXPLAIN_TRADE', 'MODEL_COMPARE_CHARTS', 'MODEL_NL_TO_STRATEGY', 'MODEL_ALGO_BOT_CHAT', 'MODEL_ALGO_BOT_REPORT', 'MODEL_FNO_AI_INSIGHT', 'MODEL_NOTIFY_INSIGHT'];
+    const keys = ['MODEL_AI_ANALYSIS', 'MODEL_AI_EXPLANATION', 'MODEL_EXPLAIN_CHART', 'MODEL_EXPLAIN_TRADE', 'MODEL_COMPARE_CHARTS', 'MODEL_NL_TO_STRATEGY', 'MODEL_ALGO_BOT_CHAT', 'MODEL_ALGO_BOT_REPORT', 'MODEL_FNO_AI_INSIGHT', 'MODEL_JOURNAL_REVIEW', 'MODEL_NOTIFY_INSIGHT'];
     expect(AI_MODEL_SLOTS.map(slot => slot.key)).toEqual(keys);
     for (const key of keys) expect(fixedAiModelForSetting(key)).toBe('google/gemini-3.1-flash-lite');
   });

@@ -4,13 +4,15 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
-import { findInstrument, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
+import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
-import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, placeBracketOrder, placeLimitOrder, runOrderBook, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
+import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, placeBracketOrder, placeLimitOrder, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
 import { dailyCloses, loadQuote, marketOf, type FnoServerQuote } from '../_shared/options/quote.ts';
+import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
+import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
 
 const Symbol = z.string().min(1).max(20);
 const Expiry = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -44,7 +46,7 @@ Deno.serve(async req => {
     if (!parsed.success) return respond({ error: 'Invalid request.', details: parsed.error.flatten().fieldErrors }, 400);
     const body = parsed.data;
     const admin = adminClient();
-    const settings = await loadFnoRuntime(admin);
+    const settings = await loadFnoRuntime(admin, true);
 
     if (body.action === 'quote') {
       const inst = findInstrument(body.symbol);
@@ -73,8 +75,8 @@ Deno.serve(async req => {
     let account = row.state as FnoAccount;
     let orders = (activeRows ?? []) as FnoOrder[];
 
-    const commit = async (state: FnoAccount, expected: number, changed: FnoOrder[] = [], trades: TradeRow[] = []): Promise<number | null> => {
-      const { data, error: rpcError } = await admin.rpc('fno_commit_account', { _user_id: userId, _expected_version: expected, _state: state, _orders: changed, _trades: trades });
+    const commit = async (state: FnoAccount, expected: number, changed: FnoOrder[] = [], trades: TradeRow[] = [], events: BookResult['events'] = []): Promise<number | null> => {
+      const { data, error: rpcError } = await admin.rpc('fno_commit_order_account', { _user_id: userId, _expected_version: expected, _state: state, _orders: changed, _trades: trades, _events: events });
       if (rpcError) throw new Error('Practice account could not be saved.');
       return typeof data === 'number' ? data : null;
     };
@@ -99,7 +101,7 @@ Deno.serve(async req => {
       if (v === null) return conflict();
       account = settled.account; orders = settled.orders.filter(isActive); version = v;
     }
-    if (body.action === 'account') return reply({ settings: { tradingKill: settings.tradingKill, marginPct: settings.marginPct } });
+    if (body.action === 'account') return reply({ settings: { tradingKill: settings.tradingKill, marginPct: await effectiveFnoMargin(admin, userId, settings.marginPct) } });
 
     if (body.action === 'reset') {
       if (account.positions.length) return respond({ error: 'Square off all positions before resetting.' }, 400);
@@ -120,10 +122,11 @@ Deno.serve(async req => {
       if (!quotes.has(inst.symbol)) { try { quotes.set(inst.symbol, await loadQuote(inst)); } catch { quotes.set(inst.symbol, null); } }
       return quotes.get(inst.symbol) ?? null;
     };
-    const ctxBase = { nowMs: Date.now(), marginPct: settings.marginPct, entriesBlocked: settings.tradingKill || !settings.enabled };
-    const marketMap = (): ((s: string) => MarketInputs | null) => s => { const q = quotes.get(s); return q ? marketOf(q, ctxBase.nowMs) : null; };
+    const marginPct = await effectiveFnoMargin(admin, userId, settings.marginPct);
+    const ctxBase = { nowMs: Date.now(), marginPct, entriesBlocked: settings.tradingKill || !settings.enabled };
+    const marketMap = (): ((s: string) => MarketInputs | null) => s => { const q = quotes.get(s); return q && quoteIsFresh(q.asOf, ctxBase.nowMs) ? marketOf(q, ctxBase.nowMs) : null; };
     const finish = async (result: BookResult, extra: Record<string, unknown> = {}) => {
-      const v = await commit(result.account, version, result.changed, result.trades);
+      const v = await commit(result.account, version, result.changed, result.trades, result.events);
       if (v === null) return conflict();
       account = result.account; version = v;
       return reply({ events: result.events, ...extra });
@@ -132,9 +135,12 @@ Deno.serve(async req => {
     if (body.action === 'fill_orders') {
       const symbols = [...new Set(orders.filter(isActive).map(o => o.instrument))];
       await Promise.all(symbols.map(s => { const i = findInstrument(s); return i ? quoteFor(i) : null; }));
-      const result = runOrderBook(account, orders, { ...ctxBase, market: marketMap() });
-      if (!result.changed.length) return reply({ events: [] });
-      return finish(result);
+      const filled = await fnoFillOrder({ state: account, version }, orders, { ...settings, marginPct }, ctxBase.nowMs, marketMap(), {
+        commit: (expected, result) => commit(result.account, expected, result.changed, result.trades, result.events),
+      });
+      if (filled.conflict || filled.version === null) return conflict();
+      account = filled.result.account; version = filled.version;
+      return reply({ events: filled.result.events });
     }
 
     if (body.action === 'cancel_order') {
@@ -164,7 +170,10 @@ Deno.serve(async req => {
       return finish(afterPositionsClosed(next, orders, [next.history[0]], ctxBase.nowMs), { closed: next.history[0] });
     }
 
-    const inst = findInstrument(body.symbol);
+    const baseInst = findInstrument(body.symbol);
+    let inst: FnoInstrument | undefined;
+    try { inst = baseInst ? instrumentForExpiry(baseInst, body.expiry) : undefined; }
+    catch { return respond({ error: 'Stock contract metadata needs review for this expiry.' }, 400); }
     if (!inst || !isInstrumentActive(inst.symbol)) return respond({ error: 'This instrument is not open for practice trading.' }, 400);
     const legs = body.action === 'open' ? body.legs : [body.leg];
     try { validateLegs(legs, inst); } catch (e) { return respond({ error: (e as Error).message }, 400); }
@@ -175,6 +184,7 @@ Deno.serve(async req => {
     if (hasFuture && !isMonthlyExpiry(inst, body.expiry)) return respond({ error: 'Futures trade on monthly expiries only.' }, 400);
     if (legs.some(l => l.kind === 'option') && !quote.expiries.includes(body.expiry)) return respond({ error: 'Options are not listed for this expiry.' }, 400);
     const market = marketOf(quote, ctxBase.nowMs);
+    inst = { ...inst, tickSize: (hasFuture ? quote.futureTick : quote.optionTick) ?? inst.tickSize };
     const ctx = { ...ctxBase, market: marketMap() };
 
     if (body.action === 'place_limit') {
@@ -191,7 +201,7 @@ Deno.serve(async req => {
 
     const priced: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market) }));
     let next: FnoAccount;
-    try { next = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct: settings.marginPct }); }
+    try { next = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct }); }
     catch (e) { return respond({ error: (e as Error).message }, 400); }
     return finish({ account: next, orders, changed: [], trades: [], events: [] });
   } catch (e) {

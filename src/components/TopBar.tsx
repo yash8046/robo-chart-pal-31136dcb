@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks } from 'lucide-react';
+import { Activity, Zap, BarChart3, Bitcoin, Wrench, Blocks } from 'lucide-react';
 import { promptAuth } from '@/lib/guestMode';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,7 +26,7 @@ export default function TopBar() {
     { to: '/', label: 'Stock', icon: Activity },
     { to: '/crypto', label: 'Crypto', icon: Bitcoin },
     { to: '/portfolio', label: 'Portfolio', icon: BarChart3 },
-    { to: '/backtest', label: 'Backtest', icon: FlaskConical },
+    { to: '/tools', label: 'Tools', icon: Wrench },
     { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
   ];
 

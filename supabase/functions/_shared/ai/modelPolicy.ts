@@ -15,6 +15,7 @@ export const AI_MODEL_SLOTS = [
   { key: 'MODEL_ALGO_BOT_CHAT', title: 'Algo Bot — Chat', description: 'Streaming chat replies.' },
   { key: 'MODEL_ALGO_BOT_REPORT', title: 'Algo Bot — Long-form Report', description: 'Detailed observational reports.' },
   { key: 'MODEL_FNO_AI_INSIGHT', title: 'F&O AI Insight', description: 'Option chain and strategy observations.' },
+  { key: 'MODEL_JOURNAL_REVIEW', title: 'Journal AI Insight', description: 'Observations on your documented reasoning and practice behavior.' },
   { key: 'MODEL_NOTIFY_INSIGHT', title: 'Notification Copy', description: 'Model setting for AI-generated notification copy.' },
 ];
 

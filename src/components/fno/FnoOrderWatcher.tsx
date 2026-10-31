@@ -29,6 +29,21 @@ export default function FnoOrderWatcher() {
   });
 
   useEffect(() => {
+    if (!user?.id || !enabled) return;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      void client.invalidateQueries({ queryKey: ['fno-account'] });
+      void client.invalidateQueries({ queryKey: ['fno-orders-active'] });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [user?.id, enabled, client]);
+
+  useEffect(() => {
     if (!user?.id || !enabled || active === 0) return;
     let stopped = false;
     const checkFnoOrders = async () => {
@@ -37,9 +52,11 @@ export default function FnoOrderWatcher() {
       try {
         const r = await fnoRequest<FnoAccountResult>({ action: 'fill_orders' });
         const prev = client.getQueryData<FnoAccountResult>(['fno-account']);
+        if (prev && prev.version > r.version) return;
         client.setQueryData(['fno-account'], { ...r, settings: r.settings ?? prev?.settings });
         if (r.orders) client.setQueryData(['fno-orders-active'], r.orders.filter(o => o.status === 'pending' || o.status === 'open').length);
-        if (r.events?.length) { notifyFnoEvents(r.events); emitFnoBalance(r.account); }
+        if (r.events?.length) notifyFnoEvents(r.events);
+        if (prev?.version !== r.version) emitFnoBalance(r.account);
       } catch { /* next tick retries */ } finally { busy.current = false; }
     };
     void checkFnoOrders();

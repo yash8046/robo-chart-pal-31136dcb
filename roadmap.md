@@ -1,5 +1,30 @@
 # Roadmap
 
+## Additive Tools hub, journal, margin and breadth (2026-11-01)
+- [x] Audit existing backtests, trade records, pricing/accounting, permissions and market caches; approved additive plan
+- [x] Tools hub and old-path redirect; three-market custom/template-only backtests reuse existing engine (F&O underlying history explicitly labelled)
+- [x] Owned closed-trade/day journal, 20-tag cap, bounded notes/private screenshots, inbox, metrics/curve/calendar/breakdowns, Pro credit-gated observational AI and shared capped XP
+- [x] Server-clamped margin settings, snapshot-based cash/loan/funding accounting and admin audit; rollback-only deployed equity/crypto/limit/bracket invariants pass; custom_margin_enabled remains OFF
+- [x] Shared-cache three-market breadth; signed-in actual coverage/timestamps/degraded states verified, no missing-as-unchanged
+- [x] 61 targeted tests and clean build; functions deployed; signed-in journal readback, template run, selectors, breadth, legacy redirect, Free margin gate, admin audit and phone hub verified; docs/35-tools-hub.md
+- [ ] Paid-account AI review and margin save/reset/order UX; requires a paid-account test session. Custom margin stays disabled until verification; native device checks remain unavailable.
+
+## Stock F&O and plan refresh tiers (2026-11-01)
+- [x] Added 218 source-backed stock rows with expiry-month lots/steps and grouped searchable selection; admin-editable, due for review
+- [x] Shared stock historical volatility/month-end ticks, six-hour history cache, configurable Free/paid/degraded cadence and server-enforced Free date access; deployed
+- [x] 71 targeted tests pass, build OK; signed-in SBIN/RELIANCE chains, HDFCBANK January 750-unit ticket, queued DAY limit lock/cancel/refund, strategy, phone overflow and saved replay resume verified; docs/34-stock-fno-tiers.md
+- [ ] Stock market fill / closed-app bracket exit / device push — waits on open market and installed device; existing market-hours blockers below retained
+
+## Additive chart types (2026-11-01)
+- [x] Add Columns and configurable Kagi with shared price scale, menu and persisted selection
+- [x] 24 chart/replay tests pass; signed-in Columns/Kagi render with SMA and horizontal drawing, selection survives reload, 394px menu fits; zero browser errors and build OK; F&O/replay engine and layouts untouched
+
+## Closed-app F&O order fills (2026-11-01)
+- [x] Add guarded market-hours-only, wake-on-orders scheduled checker; shared server pricing and atomic account commits; deployed
+- [x] Durable deduplicated fill notifications and open-app reconciliation; settlement schedules unchanged
+- [x] 43 tests pass; live DB CAS/outbox/lease and wake/drain assertions pass, temporary rows removed; deployed job rejects signed-in caller and skips closed market; signed-in F&O account reads, build OK
+- [ ] Observe real closed-app limit fill, bracket exit and device notification — blocked until market hours (Mon 2 Nov, 09:15 IST); no clock/price bypass
+
 ## F&O remaining phases (2026-11-01)
 - [x] Admin controls: F&O on/off, trading kill switch, AI switch, chain refresh seconds, margin %; DB lot sizes/strike steps (Jan-2026 values flagged for review) and holiday calendar with admin editors; signed-in admin page renders
 - [x] Limit and bracket orders (DAY/IOC), locked funds, server-priced fills, open-orders list with cancel and SL/target edits, watcher + toasts/push; signed-in queued DAY limit locked and cancel released funds

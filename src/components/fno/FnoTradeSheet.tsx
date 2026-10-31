@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
+import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
 import { atmStrike } from '../../../supabase/functions/_shared/options/chain';
 import { availableCash, legCharges, priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
 import { limitLock, roundToTick, validateBracketLevels, type TimeInForce } from '../../../supabase/functions/_shared/options/orders';
@@ -24,7 +24,9 @@ const fix = (n: number, tick = 0.05) => Number.isFinite(n) ? roundToTick(n, tick
 
 export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const account = useFnoAccount();
-  const { tradingKill, marginPct } = useFnoSettings();
+  const settings = useFnoSettings();
+  const tradingKill = settings.tradingKill;
+  const marginPct = account.data?.settings?.marginPct ?? settings.marginPct;
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [side, setSide] = useState<Side>('buy');
   const [lots, setLots] = useState(1);
@@ -40,7 +42,8 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
     document.body.classList.add('sheet-open');
     return () => { document.body.classList.remove('sheet-open'); };
   }, [ticket]);
-  const inst = quote ? findInstrument(quote.symbol) : undefined;
+  const baseInst = quote ? findInstrument(quote.symbol) : undefined;
+  const inst = baseInst && ticket ? instrumentForExpiry(baseInst, ticket.expiry) : baseInst;
 
   const preview = useMemo(() => {
     if (!ticket || !quote || !inst) return null;
@@ -65,7 +68,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, side]);
 
-  const tick = inst?.tickSize ?? 0.05;
+  const tick = (ticket?.kind === 'future' ? quote?.futureTick : quote?.optionTick) ?? inst?.tickSize ?? 0.05;
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0, slNum = Number(sl) > 0 ? roundToTick(Number(sl), tick) : 0, targetNum = Number(target) > 0 ? roundToTick(Number(target), tick) : 0;
   const lock = preview && inst && ticket && type === 'limit' && limitNum > 0 ? limitLock(preview.leg, limitNum, inst, ticket.expiry, preview.market, marginPct) : null;
   const bracketError = preview && type === 'bracket' ? validateBracketLevels(side, preview.price, slNum, targetNum) : null;
@@ -158,7 +161,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
           <Button className={cn('min-h-12 w-full rounded-full text-base font-semibold', side === 'buy' ? 'replay-buy' : 'replay-sell')} variant="outline" disabled={!canSubmit} onClick={submit}>
             {pending && <Loader2 className="animate-spin" />}{side === 'buy' ? 'Buy' : 'Sell'} {lots} lot{lots > 1 ? 's' : ''} · {cta}
           </Button>
-          <p className="text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Fills are priced on the server from the live index and a model volatility, not exchange quotes. Not SEBI/SEC registered; not investment advice.</p>
+          <p className="text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Server-priced model premiums use the underlying and its volatility, not exchange quotes. Not SEBI/SEC registered; not investment advice.</p>
         </div>}
       </SheetContent>
     </Sheet>

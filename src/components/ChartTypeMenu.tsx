@@ -10,9 +10,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CandlestickChart, ChevronDown, BarChart3, BarChart2,
-  LineChart, AreaChart, Activity, LayoutGrid, Check,
+  LineChart, AreaChart, Activity, LayoutGrid, Check, ChartColumn, Waypoints,
 } from 'lucide-react';
-import { CHART_TYPES, type ChartType } from '@/lib/chartTypes';
+import { CHART_TYPES, loadKagiSettings, saveKagiSettings, type KagiSettings, type ChartType } from '@/lib/chartTypes';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 // Crisp custom candlestick glyph — two candles (one bull, one bear) with wicks.
 // Reads its color from `currentColor` so it inherits text color like a Lucide icon.
@@ -36,6 +38,8 @@ const ICONS: Record<ChartType, React.ComponentType<{ className?: string }>> = {
   area:     AreaChart,
   baseline: Activity,
   renko:    LayoutGrid,
+  columns:  ChartColumn,
+  kagi:     Waypoints,
 };
 
 export interface ChartTypeMenuProps {
@@ -51,6 +55,8 @@ export default function ChartTypeMenu({
   chartType, onChange, variant = 'pill', className = '',
 }: ChartTypeMenuProps) {
   const [open, setOpen] = useState(false);
+  const [kagi, setKagi] = useState(loadKagiSettings);
+  const updateKagi = (next: KagiSettings) => { setKagi(next); saveKagiSettings(next); };
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; placement: 'above' | 'below' } | null>(null);
@@ -67,7 +73,7 @@ export default function ChartTypeMenu({
       if (!btn) return;
       const rect = btn.getBoundingClientRect();
       const menuW = 220;
-      const menuH = Math.min(8 + CHART_TYPES.length * 40, 360);
+      const menuH = Math.min(vhHeight(), 8 + CHART_TYPES.length * 44 + (chartType === 'kagi' ? 160 : 40));
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       // Prefer placing above when the button sits in the bottom 40% of the screen
@@ -85,7 +91,7 @@ export default function ChartTypeMenu({
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [open]);
+  }, [open, chartType]);
 
   // Close on outside click / Escape.
   useEffect(() => {
@@ -126,7 +132,7 @@ export default function ChartTypeMenu({
 
   return (
     <>
-      <button
+      <Button variant="ghost"
         ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -151,17 +157,17 @@ export default function ChartTypeMenu({
             <ChevronDown className={`w-3 h-3 opacity-70 transition-transform ${open ? 'rotate-180' : ''}`} />
           </>
         )}
-      </button>
+      </Button>
 
       {open && pos && typeof document !== 'undefined' && createPortal(
         <div
           ref={menuRef}
           role="menu"
-          className="fixed z-[400] w-[220px] rounded-xl p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150"
+          className="fixed z-[400] w-[220px] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150"
           style={{
             top: pos.top,
             left: pos.left,
-            background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.98), hsl(var(--background) / 0.98))',
+            background: 'hsl(var(--background))',
             border: '1px solid hsl(var(--border-color))',
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
@@ -181,12 +187,12 @@ export default function ChartTypeMenu({
               const active = chartType === t.value;
               const Icon = ICONS[t.value] ?? CandlestickChart;
               return (
-                <button
+                <Button variant="ghost"
                   key={t.value}
                   role="menuitemradio"
                   aria-checked={active}
                   onClick={() => { onChange(t.value); setOpen(false); }}
-                  className={`group relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-medium transition-all active:scale-[0.98] ${
+                  className={`group relative min-h-11 w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-medium transition-all active:scale-[0.98] ${
                     active ? 'text-primary' : 'text-foreground/90 hover:text-foreground'
                   }`}
                   style={{
@@ -218,13 +224,23 @@ export default function ChartTypeMenu({
                   </span>
                   <span className="flex-1 text-left">{t.label}</span>
                   {active && <Check className="w-3.5 h-3.5 text-primary drop-shadow-[0_0_4px_hsl(var(--primary))]" />}
-                </button>
+                </Button>
               );
             })}
           </div>
+          {chartType === 'kagi' && <div className="mt-2 space-y-2 border-t border-border p-2">
+            <span className="text-xs text-muted-foreground">Reversal</span>
+            <div className="flex gap-1" role="group" aria-label="Kagi reversal mode">
+              {(['amount', 'percent', 'atr'] as const).map(mode => <Button key={mode} size="sm" variant={kagi.mode === mode ? 'secondary' : 'ghost'} className="min-h-11 flex-1 px-1 text-xs" aria-pressed={kagi.mode === mode} onClick={() => updateKagi({ ...kagi, mode })}>{mode === 'amount' ? 'Price' : mode === 'percent' ? '%' : 'ATR'}</Button>)}
+            </div>
+            <Input aria-label="Kagi reversal amount" type="number" min="0.0001" step="any" className="min-h-11" value={kagi.reversal} onChange={e => { const reversal = Number(e.target.value); if (Number.isFinite(reversal) && reversal > 0) updateKagi({ ...kagi, reversal }); }} />
+            {kagi.mode === 'atr' && <label className="block text-xs text-muted-foreground">ATR period<Input aria-label="Kagi ATR period" type="number" min="1" step="1" className="mt-1 min-h-11" value={kagi.atrPeriod} onChange={e => { const atrPeriod = Number(e.target.value); if (Number.isInteger(atrPeriod) && atrPeriod > 0) updateKagi({ ...kagi, atrPeriod }); }} /></label>}
+          </div>}
         </div>,
         document.body,
       )}
     </>
   );
 }
+
+function vhHeight() { return Math.max(200, window.innerHeight - 16); }
