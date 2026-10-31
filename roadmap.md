@@ -1,5 +1,9 @@
 # Roadmap
 
+## Chart logo and live F&O request (2026-10-31)
+- [x] Remove the added Algo Insight logo from the chart without removing the brand elsewhere
+- [ ] Connect free live F&O contract data — requires verified public-app data reuse permission; investigate open-source libraries and scraping, never substitute live quotes into historical replay
+
 ## F&O data and Android refinement (2026-10-31)
 - [ ] Connect real historical contract data — blocked: no source with verified public commercial replay permission and required intraday metadata; no paid purchase authorized
 - [x] Investigate requested free-library scraping: nselib, nsepython, jugaad-data and public datasets do not establish both reuse rights and required contract-level intraday coverage
