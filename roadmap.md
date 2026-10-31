@@ -1,11 +1,12 @@
 # Roadmap
 
 ## F&O remaining phases (2026-11-01)
-- [ ] Admin controls: F&O on/off, trading kill switch, AI switch, chain refresh seconds, margin %; DB lot sizes/strike steps (Jan-2026 values, review dates) and holiday calendar with admin editors
-- [ ] Limit and bracket orders (DAY/IOC), locked funds, server-priced fills, open-orders list with cancel and SL/target edits, watcher + toasts/push
-- [ ] AI Insight on chain and strategies (bias + observations only) and "describe a view" starter legs, credit-gated
-- [ ] Credits popups and F&O XP/achievements through the existing systems
-- [ ] Scheduled server-side expiry settlement (idempotent, holiday-aware, notifies users)
+- [x] Admin controls: F&O on/off, trading kill switch, AI switch, chain refresh seconds, margin %; DB lot sizes/strike steps (Jan-2026 values flagged for review) and holiday calendar with admin editors; signed-in admin page renders
+- [x] Limit and bracket orders (DAY/IOC), locked funds, server-priced fills, open-orders list with cancel and SL/target edits, watcher + toasts/push; signed-in queued DAY limit locked and cancel released funds
+- [x] AI Insight on chain and strategies (bias + observations only) and "describe a view" starter legs, credit-gated; signed-in chain insight returned NEUTRAL bias with observations
+- [x] Credits popups and F&O XP/achievements through the existing systems
+- [x] Scheduled server-side expiry settlement (idempotent, holiday-aware, notifies users); test account settled once, re-run changed nothing
+- [ ] Live fill of a limit/bracket and trade-sheet market order — waits for market hours (Mon 2 Nov, 9:15 AM IST)
 
 ## Provider-independent F&O ingestion (2026-10-31)
 - [x] Audit existing infrastructure and verify NSE interface/access evidence; unapproved public scraper disabled
