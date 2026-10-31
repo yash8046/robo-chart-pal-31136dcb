@@ -1,5 +1,11 @@
 # Roadmap
 
+## F&O data and Android refinement (2026-10-31)
+- [ ] Find and connect historical contract data with explicit public-app replay permission; do not purchase data without approval
+- [ ] Refine replay glass surfaces and Android control layout using supplied references
+- [ ] Offer the same replay workspace from Charts and move F&O immediately after Crypto
+- [ ] Verify signed-in replay, saved session and mobile/desktop layout; document remaining data/device blockers
+
 ## Futures & Options replay (2026-10-31)
 - [x] Audit current routing, chart tools, trading, plan validation, storage and historical data coverage
 - [x] Add integrated F&O navigation, Futures/Options workspaces and reusable historical chart/tools
