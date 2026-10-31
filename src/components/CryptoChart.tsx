@@ -491,7 +491,14 @@ export default function CryptoChart({
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
         disposePriceSeries(chart);
-        requestAnimationFrame(() => requestAnimationFrame(() => { try { chart.remove(); } catch {} }));
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          try {
+            for (const pane of chart.panes()) {
+              for (const series of pane.getSeries()) chart.removeSeries(series);
+            }
+            requestAnimationFrame(() => { try { chart.remove(); } catch {} });
+          } catch { try { chart.remove(); } catch {} }
+        }));
         setChartApi(null);
         setSeriesApi(null);
       };
