@@ -1161,19 +1161,25 @@ export default function CryptoChart({
         <div ref={chartScopeRef} className="chart-interaction-scope relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
 
-          <div className="absolute bottom-8 left-2 z-[2] flex items-center gap-1.5 bg-chart/90 px-1 py-0.5">
-            <BrandLogo className="h-7 w-7 rounded-sm" alt="Algo Insight logo" />
+          <details className="absolute bottom-8 left-2 z-[2] bg-chart/90">
+            <summary
+              className="flex h-11 w-11 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden"
+              aria-label="Chart credits"
+              title="Chart credits"
+            >
+              <BrandLogo className="h-7 w-7 rounded-sm" alt="Algo Insight logo" />
+            </summary>
             <a
               href="https://www.tradingview.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[9px] leading-tight text-muted-foreground hover:text-foreground"
+              className="block px-2 pb-2 text-[9px] leading-tight text-muted-foreground hover:text-foreground"
               aria-label="TradingView Lightweight Charts, copyright 2025 TradingView, Inc."
             >
               TradingView Lightweight Charts™
               <span className="block">© 2025 TradingView, Inc.</span>
             </a>
-          </div>
+          </details>
 
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
