@@ -802,7 +802,7 @@ async function trackedPersonalSend(ctx: any): Promise<Response> {
   });
   if (error) throw new Error(`personal push claim: ${error.message}`);
   const claim = Array.isArray(data) ? data[0] : data;
-  if (!claim?.claimed) return jsonResponse(claim?.reason === 'completed'
+  if (!claim?.claimed) return jsonResponse(claim?.reason === 'dedup'
     ? { sent: 0, skipped: 'completed' } : { error: 'Personal push already claimed or exhausted' });
   try {
     const response = await personalSend({ ...ctx, trackedAlertKey: key });

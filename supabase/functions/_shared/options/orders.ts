@@ -177,7 +177,7 @@ function maintain(book: Book, nowMs: number) {
       book.update(o.id, { trading_day: day, status: 'pending' });
       continue;
     }
-    if (nowMs >= expiryMs(day) || expiryMs(effectiveExpiryDay(o.expiry)) <= nowMs) book.cancel(o, o.time_in_force === 'IOC' ? 'ioc_not_triggered' : 'day_expired', nowMs);
+    if (nowMs >= expiryMs(day) || expiryMs(effectiveExpiryDay(o.expiry)) <= nowMs) book.cancel(o, 'day_expired', nowMs);
   }
 }
 
