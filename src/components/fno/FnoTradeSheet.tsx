@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import { atmStrike } from '../../../supabase/functions/_shared/options/chain';
 import { availableCash, legCharges, priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
-import { limitLock, validateBracketLevels, type TimeInForce } from '../../../supabase/functions/_shared/options/orders';
+import { limitLock, roundToTick, validateBracketLevels, type TimeInForce } from '../../../supabase/functions/_shared/options/orders';
 import type { LegSpec, Side } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
@@ -20,7 +20,7 @@ type OrderType = 'market' | 'limit' | 'bracket';
 
 interface Props { ticket: FnoTicket | null; quote: FnoQuote | undefined; onClose: () => void }
 
-const fix = (n: number) => Number.isFinite(n) ? Number(n.toFixed(2)) : 0;
+const fix = (n: number, tick = 0.05) => Number.isFinite(n) ? roundToTick(n, tick) : 0;
 
 export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const account = useFnoAccount();
@@ -59,13 +59,14 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   // Default levels when switching type: limit 5% better, bracket SL −20% / target +40% (inverted for sells).
   useEffect(() => {
     if (!preview) return;
-    const p = preview.price, buy = side === 'buy';
-    if (type === 'limit' && !limit) setLimit(String(fix(buy ? p * 0.95 : p * 1.05)));
-    if (type === 'bracket') { if (!sl) setSl(String(fix(buy ? p * 0.8 : p * 1.2))); if (!target) setTarget(String(fix(buy ? p * 1.4 : p * 0.6))); }
+    const p = preview.price, buy = side === 'buy', t = inst?.tickSize ?? 0.05;
+    if (type === 'limit' && !limit) setLimit(String(fix(buy ? p * 0.95 : p * 1.05, t)));
+    if (type === 'bracket') { if (!sl) setSl(String(fix(buy ? p * 0.8 : p * 1.2, t))); if (!target) setTarget(String(fix(buy ? p * 1.4 : p * 0.6, t))); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, side]);
 
-  const limitNum = Number(limit), slNum = Number(sl), targetNum = Number(target);
+  const tick = inst?.tickSize ?? 0.05;
+  const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0, slNum = Number(sl) > 0 ? roundToTick(Number(sl), tick) : 0, targetNum = Number(target) > 0 ? roundToTick(Number(target), tick) : 0;
   const lock = preview && inst && ticket && type === 'limit' && limitNum > 0 ? limitLock(preview.leg, limitNum, inst, ticket.expiry, preview.market, marginPct) : null;
   const bracketError = preview && type === 'bracket' ? validateBracketLevels(side, preview.price, slNum, targetNum) : null;
 
@@ -135,7 +136,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
             <div className="grid grid-cols-2 gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Time in force">
               {(['DAY', 'IOC'] as const).map(t => <button key={t} type="button" aria-pressed={tif === t} onClick={() => setTif(t)} className={cn('min-h-9 rounded-full text-xs', tif === t ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground')}>{t === 'DAY' ? 'DAY · till 3:30 PM' : 'IOC · now or cancel'}</button>)}
             </div>
-            <p className="text-[11px] text-muted-foreground">{side === 'buy' ? `Fills when the model ${priceLabel} falls to ${limit || '—'} or below.` : `Fills when the model ${priceLabel} rises to ${limit || '—'} or above.`} {!marketOpen && tif === 'DAY' && 'Market closed — queued for the next trading session.'}</p>
+            <p className="text-[11px] text-muted-foreground">{side === 'buy' ? `Fills when the model ${priceLabel} falls to ${limitNum ? limitNum.toFixed(2) : '—'} or below.` : `Fills when the model ${priceLabel} rises to ${limitNum ? limitNum.toFixed(2) : '—'} or above.`} {!marketOpen && tif === 'DAY' && 'Market closed — queued for the next trading session.'}</p>
           </div>}
           {type === 'bracket' && <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
