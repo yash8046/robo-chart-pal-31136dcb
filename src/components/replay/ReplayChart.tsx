@@ -16,6 +16,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   const [api, setApi] = useState<IChartApi | null>(null);
   const [series, setSeries] = useState<ISeriesApi<'Candlestick'> | null>(null);
   const volume = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const disposed = useRef(false);
   const indicatorSeries = useRef<Map<string, ISeriesApi<never>[]>>(new Map());
   const drawings = useChartDrawings(`replay:${userId}:${dataset.id}:${contract.id}`);
   const indicators = useChartIndicators();
@@ -24,6 +25,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   const last = useRef<{ contract: string; timeframe: number; length: number }>({ contract: '', timeframe: 0, length: 0 });
   useEffect(() => {
     if (!container.current) return;
+    disposed.current = false;
     const color = (token: string) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()})`;
     const chart = createChart(container.current, {
       autoSize: true,
@@ -40,10 +42,16 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     setApi(chart); setSeries(candles);
     const observer = new MutationObserver(() => { chart.applyOptions({ layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground') }, grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } } }); });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => { observer.disconnect(); indicatorSeries.current.clear(); chart.remove(); volume.current = null; setApi(null); setSeries(null); };
+    return () => {
+      disposed.current = true;
+      observer.disconnect(); indicatorSeries.current.clear(); volume.current = null;
+      // Overlay effects unsubscribe after the parent cleanup; dispose only after
+      // those subscriptions are gone so they cannot schedule draws on a dead chart.
+      requestAnimationFrame(() => chart.remove());
+    };
   }, []);
   useEffect(() => {
-    if (!api || !series) return;
+    if (!api || !series || disposed.current) return;
     const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
     const changed = last.current.contract !== contract.id || last.current.timeframe !== timeframe;
     if (changed || bars.length < last.current.length || bars.length > last.current.length + 1) {

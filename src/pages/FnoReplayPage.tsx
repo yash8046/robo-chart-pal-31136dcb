@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CalendarDays, CandlestickChart, ChevronsLeft, GitBranch, Loader2, Pause, Play, RotateCcw, Save, SkipForward } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
@@ -21,6 +21,8 @@ const timeframeLabel = (seconds: number) => seconds === 86400 ? '1D' : seconds =
 
 export default function FnoReplayPage() {
   const { kind } = useParams();
+  const [searchParams] = useSearchParams();
+  const resumeId = searchParams.get('session');
   const mode = kind === 'options' ? 'options' : 'futures';
   const { user } = useAuth();
   const { plan } = useSubscription();
@@ -44,6 +46,7 @@ export default function FnoReplayPage() {
   const operation = useRef(0);
   const requestBusy = useRef(false);
   const sessionRef = useRef<ReplaySession | null>(null);
+  const resumedId = useRef('');
   sessionRef.current = session;
 
   const refreshCatalog = useCallback(async () => {
@@ -85,15 +88,16 @@ export default function FnoReplayPage() {
   useEffect(() => { if (speed > caps.maxSpeed) { clock.current?.pause(); setPlaying(false); setSpeed(caps.maxSpeed); } }, [caps.maxSpeed, speed]);
   const pause = () => { clock.current?.pause(); setPlaying(false); };
 
-  const checkpoint = async (changes: { index?: number; speed?: number; contractId?: string; timeframe?: number; order?: ReplayAction } = {}) => {
-    if (!dataset || !sessionRef.current || requestBusy.current) return;
+  const checkpoint = async (changes: { index?: number; speed?: number; contractId?: string; timeframe?: number; order?: ReplayAction } = {}): Promise<boolean> => {
+    if (!dataset || !sessionRef.current || requestBusy.current) return false;
     pause(); requestBusy.current = true; setBusy(true); setError('');
     const current = sessionRef.current;
     const index = changes.index ?? cursor;
     try {
       const result = await replayRequest<{ session: ReplaySession; capabilities: ReplayCapabilities }>({ action: 'checkpoint', sessionId: current.id, version: current.version, cursor: index, speed: changes.speed ?? speed, timeframe: changes.timeframe ?? timeframe, contractId: changes.contractId ?? contractId, order: changes.order });
       setSession(result.session); sessionRef.current = result.session; setCaps(result.capabilities); setCursor(index); clock.current?.seek(index); setSpeed(Number(result.session.speed)); setTimeframe(result.session.timeframe); setContractId(result.session.contract_id);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Replay action failed.'); }
+      return true;
+    } catch (e) { setError(e instanceof Error ? e.message : 'Replay action failed.'); return false; }
     finally { requestBusy.current = false; setBusy(false); }
   };
 
@@ -106,11 +110,24 @@ export default function FnoReplayPage() {
   };
 
   const resumeSession = async (id: string) => {
-    pause(); setBusy(true); setError('');
-    try { const result = await replayRequest<{ session: ReplaySession; dataset: ReplayDataset; capabilities: ReplayCapabilities }>({ action: 'resume', sessionId: id }); setSelectedDataset(result.dataset.id); setDataset(result.dataset); setContractId(result.session.contract_id); setSession(result.session); sessionRef.current = result.session; setCaps(result.capabilities); setCursor(result.session.cursor); setSpeed(Number(result.session.speed)); setTimeframe(result.session.timeframe); }
+    if (requestBusy.current) return;
+    pause(); requestBusy.current = true; setBusy(true); setError('');
+    try { const result = await replayRequest<{ session: ReplaySession; dataset: ReplayDataset; capabilities: ReplayCapabilities }>({ action: 'resume', sessionId: id });
+      // Cancel any normal date load before restoring the checkpoint.
+      operation.current += 1;
+      setDataset(result.dataset); setContractId(result.session.contract_id); setSession(result.session); sessionRef.current = result.session; setCaps(result.capabilities); setCursor(result.session.cursor); clock.current?.seek(result.session.cursor); setSpeed(Number(result.session.speed)); setTimeframe(result.session.timeframe);
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Saved session unavailable.'); }
-    finally { setBusy(false); }
+    finally { requestBusy.current = false; setBusy(false); }
   };
+
+  useEffect(() => {
+    if (!resumeId || !dataset || loading || resumedId.current === resumeId) return;
+    resumedId.current = resumeId;
+    void resumeSession(resumeId);
+    // Resume only once after the initial dataset has settled.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeId, dataset, loading]);
 
   const seek = (index: number) => { pause(); if (session) void checkpoint({ index }); else { clock.current?.seek(index); setCursor(index); } };
   const selectContract = (id: string) => { pause(); if (session) void checkpoint({ contractId: id }); else setContractId(id); };
@@ -118,7 +135,7 @@ export default function FnoReplayPage() {
   const exit = (position: ReplayPosition) => void checkpoint({ contractId: position.contractId, order: { id: crypto.randomUUID(), type: 'close', index: cursor, contractId: position.contractId, positionId: position.id } });
   const togglePlay = async () => {
     if (playing) { pause(); if (session) await checkpoint(); return; }
-    if (session) { await checkpoint(); if (requestBusy.current) return; }
+    if (session && !(await checkpoint())) return;
     if (cursor < timeline.length - 1) { clock.current?.seek(cursor); clock.current?.play(speed); setPlaying(true); }
   };
   useEffect(() => {
