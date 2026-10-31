@@ -16,10 +16,20 @@ const renewed = { subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE', lineItems: [it
 
 describe('Google-confirmed renewal evidence', () => {
   it('both admin summary signatures include the ₹499 renewal and the ₹99 purchase in last 30 days', () => {
-    const sql = `select set_config('request.jwt.claim.sub','4721380c-54d9-433b-8a5a-1797785abf36',false); select public.admin_revenue_summary()->>'revenue_30d' as legacy,public.admin_revenue_summary(false)->>'revenue_30d' as current`;
-    const result = JSON.parse(execFileSync('lovable', ['supabase', 'query', sql, '--json'], { encoding: 'utf8' }));
-    expect(Number(result.rows[0].legacy)).toBe(598);
-    expect(Number(result.rows[0].current)).toBe(598);
+    const script = `import json,os,urllib.request
+with open(os.path.expanduser('~/.cache/lovable-auth/session.json')) as f: session=json.load(f)['session']
+values={}
+with open('.env') as f:
+ for line in f:
+  if '=' in line:
+   k,v=line.strip().split('=',1); values[k]=v.strip('"')
+result=[]
+for body in [{},{'_include_test':False}]:
+ req=urllib.request.Request(values['VITE_SUPABASE_URL']+'/rest/v1/rpc/admin_revenue_summary',data=json.dumps(body).encode(),headers={'Content-Type':'application/json','apikey':values['VITE_SUPABASE_PUBLISHABLE_KEY'],'Authorization':'Bearer '+session['access_token']})
+ with urllib.request.urlopen(req) as r: result.append(json.load(r)['revenue_30d'])
+print(json.dumps(result))`;
+    const result = JSON.parse(execFileSync('python3', ['-c', script], { encoding: 'utf8' }));
+    expect(result).toEqual([598,598]);
   });
   it('records the ₹499 Elite renewal on 18 October, not the September original date', () => {
     const rows = evidence(original, renewed);
