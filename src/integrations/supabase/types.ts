@@ -1795,6 +1795,33 @@ export type Database = {
         }
         Relationships: []
       }
+      fno_paper_accounts: {
+        Row: {
+          created_at: string
+          initial_cash: number
+          state: Json
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          initial_cash: number
+          state: Json
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          initial_cash?: number
+          state?: Json
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
       fno_snapshot_history: {
         Row: {
           cache_key: string
