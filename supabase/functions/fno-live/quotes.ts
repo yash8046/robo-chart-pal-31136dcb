@@ -31,7 +31,20 @@ export function parseFnoSnapshot(payload: unknown, underlying: string, kind: Liv
   const root = object(payload);
   const quotes: FnoQuote[] = [];
   let sourceTimestamp = '';
-  if (kind === 'options') {
+  if (Array.isArray(root.data)) {
+    sourceTimestamp = text(root.timestamp);
+    for (const raw of root.data) {
+      const row = object(raw);
+      const instrument = text(row.instrumentType);
+      if (!(kind === 'futures' ? instrument.startsWith('FUT') : instrument.startsWith('OPT'))) continue;
+      const price = numeric(row.lastPrice);
+      const expiry = text(row.expiryDate);
+      const strike = kind === 'options' ? numeric(row.strikePrice) : null;
+      const side = row.optionType === 'CE' || row.optionType === 'PE' ? row.optionType : null;
+      if (price === null || price <= 0 || !expiry || (kind === 'options' && (strike === null || !side))) continue;
+      quotes.push({ id: text(row.identifier) || `${underlying}:${expiry}:${strike ?? 'FUT'}:${side ?? ''}`, expiry, kind, strike, optionType: side, price, openInterest: numeric(row.openInterest), volume: numeric(row.totalTradedVolume), lotSize: numeric(row.marketLot) });
+    }
+  } else if (kind === 'options') {
     const records = object(root.records);
     sourceTimestamp = text(records.timestamp);
     for (const raw of Array.isArray(records.data) ? records.data : []) {
@@ -75,8 +88,7 @@ export async function fetchFnoSnapshot(underlying: string, kind: LiveKind): Prom
   if (running) return running;
   const request = (async () => {
     try {
-      const endpoint = kind === 'options' ? 'option-chain-indices' : 'quote-derivative';
-      const response = await fetch(`https://www.nseindia.com/api/${endpoint}?symbol=${encodeURIComponent(underlying)}`, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+      const response = await fetch(`https://www.nseindia.com/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolDerivativesData&symbol=${encodeURIComponent(underlying)}`, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error(`Public F&O source unavailable (HTTP ${response.status}).`);
       const value = parseFnoSnapshot(await response.json(), underlying, kind, new Date().toISOString());
       cache.set(key, { expires: Date.now() + 60000, value });
