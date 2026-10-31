@@ -1,5 +1,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
+import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import MarketSwitch from '@/components/tools/MarketSwitch';
+import { defaultToolAsset, type ToolMarket } from '@/lib/tools/markets';
+import { useFnoRuntimeConfig } from '@/lib/fno/config';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
@@ -668,12 +673,15 @@ function SectionHeader({ icon, title, color, action }: { icon: React.ReactNode; 
 
 // ============ Main Page ============
 
-export default function BacktestPage() {
+export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'templates' } = {}) {
+  const { instruments: fnoInstruments } = useFnoRuntimeConfig();
+  const [toolMarket, setToolMarket] = useState<ToolMarket>('stocks');
+  const presetOnly = toolMode === 'templates';
   const { gateWithAd: gatePresetBacktest, showLowCreditsPopup: showPresetPopup, showConfirmPopup: showPresetConfirm, handleConfirm: handlePresetConfirm, dismissConfirm: dismissPresetConfirm, handleWatchAd: handlePresetAd, dismissPopup: dismissPresetPopup, credits: presetCredits, creditCost: presetCost } = useRewardedAd('Preset Backtest', 1);
   const { gateWithAd: gateCustomBacktest, showLowCreditsPopup: showCustomPopup, showConfirmPopup: showCustomConfirm, handleConfirm: handleCustomConfirm, dismissConfirm: dismissCustomConfirm, handleWatchAd: handleCustomAd, dismissPopup: dismissCustomPopup, credits: customCredits, creditCost: customCost } = useRewardedAd('Custom Backtest', 2);
   const isMobile = useIsMobile();
   const { awardXP, unlockAchievement } = useGamificationContext();
-  const [mode, setMode] = useState<'preset' | 'custom'>('preset');
+  const [mode, setMode] = useState<'preset' | 'custom'>(toolMode ? 'custom' : 'preset');
 
   // ---- Hydrate last-run settings (preset + custom) ----
   const lastPreset = useMemo(() => loadLastSettings<any>(LAST_PRESET_KEY) ?? {}, []);
@@ -753,7 +761,7 @@ export default function BacktestPage() {
 
   // Memoized option lists
   const cryptoOptions: AppSelectOption[] = useMemo(() => CRYPTO_PAIRS.map(p => ({ value: p.symbol, label: p.label })), []);
-  const stockSelectOptions: AppSelectOption[] = useMemo(() => stockOptions.map(s => ({ value: s.symbol, label: s.symbol, sublabel: s.name })), [stockOptions]);
+  const stockSelectOptions: AppSelectOption[] = useMemo(() => toolMarket === 'fno' ? fnoInstruments.map(i => ({ value: i.symbol, label: i.symbol, sublabel: i.name, group: i.kind === 'index' ? 'Indices' : 'Stocks' })) : stockOptions.map(s => ({ value: s.symbol, label: s.symbol, sublabel: s.name })), [stockOptions, fnoInstruments, toolMarket]);
   const indicatorTypeOptions: AppSelectOption[] = useMemo(() => (['EMA', 'SMA', 'RSI', 'MACD', 'BollingerBands', 'ATR'] as IndicatorType[]).map(t => ({ value: t, label: t })), []);
   const slTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'atr', label: 'ATR ×' }], []);
   const tpTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'rr_ratio', label: 'R:R Ratio' }], []);
@@ -897,7 +905,7 @@ export default function BacktestPage() {
   };
 
   const loadTemplate = (template: StrategyDefinition) => {
-    setStrategy({ ...template }); setCustomSymbol(template.market === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); setCustomResult(null);
+    setStrategy({ ...template, market: toolMarket === 'crypto' ? 'crypto' : 'stocks' }); setCustomResult(null);
   };
   const saveStrategy = () => {
     const updated = [...savedStrategies.filter(s => s.name !== strategy.name), { ...strategy }];
@@ -921,7 +929,8 @@ export default function BacktestPage() {
         const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W', '1M': '1M', '3M': '3M', '6M': '6M', '1Y': '1Y' };
         const tf = tfMap[customInterval] || '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === customSymbol);
-        const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
+        const yahooSymbol = toolMarket === 'fno' ? fnoInstruments.find(i => i.symbol === customSymbol)?.yahooSymbol : selectedStock?.yahoo_symbol || customSymbol;
+        if (!yahooSymbol) throw new Error('Select an available underlying.');
         const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
         allCandles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
@@ -936,7 +945,8 @@ export default function BacktestPage() {
         chargeMarket = 'crypto'; usdInrRate = usdToInr;
       } else {
         const selectedStock = stockOptions.find(s => s.symbol === customSymbol);
-        const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
+        const yahooSymbol = toolMarket === 'fno' ? fnoInstruments.find(i => i.symbol === customSymbol)?.yahooSymbol : selectedStock?.yahoo_symbol || customSymbol;
+        if (!yahooSymbol) throw new Error('Select an available underlying.');
         if (isIndianYahooSymbol(yahooSymbol)) chargeMarket = 'in_stock';
         else { chargeMarket = 'us_stock'; usdInrRate = usdToInr; }
       }
@@ -1111,7 +1121,7 @@ export default function BacktestPage() {
     <div className="h-full flex flex-col overflow-hidden">
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 space-y-5 scrollbar-thin" style={{ WebkitOverflowScrolling: 'touch' }}>
         {/* Strategy Name */}
-        <div className="space-y-1.5">
+        {!presetOnly && <div className="space-y-1.5">
           <label className="text-[11px] text-muted-foreground/80 font-medium">Strategy name</label>
           <input
             type="text"
@@ -1124,7 +1134,7 @@ export default function BacktestPage() {
               boxShadow: '0 1px 0 hsl(var(--foreground) / 0.025) inset',
             }}
           />
-        </div>
+        </div>}
 
         {/* Templates */}
         <section className="space-y-2.5">
@@ -1168,7 +1178,7 @@ export default function BacktestPage() {
               })}
             </div>
           </div>
-          {savedStrategies.length > 0 && (
+          {!presetOnly && savedStrategies.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {savedStrategies.map(s => (
                 <div key={s.name} className="flex items-center gap-0.5">
@@ -1190,7 +1200,7 @@ export default function BacktestPage() {
             </div>
           )}
           {/* Save current strategy — labelled, glassmorphic */}
-          <button
+          {!presetOnly && <button
             onClick={saveStrategy}
             className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-[12.5px] font-semibold rounded-xl text-foreground min-h-[44px] transition-all active:scale-[0.985] backdrop-blur-xl"
             style={{
@@ -1201,7 +1211,7 @@ export default function BacktestPage() {
           >
             <Save className="w-3.5 h-3.5 text-primary" />
             Save Custom Strategy
-          </button>
+          </button>}
         </section>
 
 
@@ -1216,7 +1226,11 @@ export default function BacktestPage() {
               boxShadow: '0 1px 0 hsl(var(--foreground) / 0.03) inset',
             }}
           >
-            {/* Market segmented control */}
+            <MarketSwitch value={toolMode ? toolMarket : strategy.market === 'crypto' ? 'crypto' : 'stocks'} onChange={m => {
+              setToolMarket(m); updateStrategy({ market: m === 'crypto' ? 'crypto' : 'stocks' }); setCustomSymbol(defaultToolAsset(m));
+            }} />
+            {toolMarket === 'fno' && <p className="text-xs text-warning">Underlying-price backtest · not historical option quotes.</p>}
+
             <div className="space-y-1.5">
               <label className="text-[11px] text-muted-foreground/80 font-medium">Asset class</label>
               <div
