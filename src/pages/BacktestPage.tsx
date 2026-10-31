@@ -2146,7 +2146,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
 
             {/* Parameter Optimizer (Phase E) — only meaningful after a baseline
                 run; reuses the same candles for fair comparisons. */}
-            {customResult && (
+            {customResult && !presetOnly && (
               <div className="mx-3 mt-3 glass-card rounded-2xl border border-primary/15 overflow-hidden">
                 <button
                   onClick={() => setOptimizerOpen(o => !o)}

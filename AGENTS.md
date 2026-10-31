@@ -1,5 +1,9 @@
 # Project Architecture Rules
 
+- Tools reuse the existing backtest engine with explicit underlying-only F&O history; owned closed-trade projections drive journals, and shared lease-cached breadth counts only timestamped provider quotes to prevent fabricated prices or coverage.
+- Custom-margin settings are entitlement/flag-gated server values; orders and positions snapshot settings, all equity/crypto fills share authoritative cash/loan accounting, and replay stays isolated to prevent mutable leverage or cross-ledger money moves.
+- Journal AI reviews use server-derived owned trade facts and streamed structured gateway output with the shared model policy and post-success credits, keeping notes untrusted and recommendations excluded.
+
 - F&O replay uses a shared deterministic engine and isolated owned sessions; authenticated fno-replay prices actions from server-validated historical datasets and commits with version checks, never client prices or ordinary portfolio writes. Only cached completed source bars feed chart, chains, indicators and fills; datasets carry source/permission/version evidence.
 - Live F&O uses a read-only workspace and authenticated fno-live API over permission-gated provider adapters, normalized snapshots, bounded memory cache and service-only PostgreSQL storage with owner/lease commits; unapproved sources remain disabled, and snapshots never enter replay bars or trading accounting to prevent data mixing and request storms.
 - Live-market F&O practice uses shared Black-Scholes with index India VIX or server-derived completed stock volatility/month-end ticks; DB contract-month lots/steps snapshot into new orders while replay retains dataset specs. Server-priced fills commit an isolated version-checked ledger, preventing client-price trust or live/history mixing.
