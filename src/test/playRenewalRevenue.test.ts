@@ -15,6 +15,12 @@ const original = { lineItems: [item('GPA.3327-1230-5440-37145', '2026-10-18T03:4
 const renewed = { subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE', lineItems: [item('GPA.3327-1230-5440-37145..0', '2026-11-18T03:46:10.469Z')] };
 
 describe('Google-confirmed renewal evidence', () => {
+  it('both admin summary signatures include the ₹499 renewal and the ₹99 purchase in last 30 days', () => {
+    const sql = `select set_config('request.jwt.claim.sub','4721380c-54d9-433b-8a5a-1797785abf36',false); select public.admin_revenue_summary()->>'revenue_30d' as legacy,public.admin_revenue_summary(false)->>'revenue_30d' as current`;
+    const result = JSON.parse(execFileSync('lovable', ['supabase', 'query', sql, '--json'], { encoding: 'utf8' }));
+    expect(Number(result.rows[0].legacy)).toBe(598);
+    expect(Number(result.rows[0].current)).toBe(598);
+  });
   it('records the ₹499 Elite renewal on 18 October, not the September original date', () => {
     const rows = evidence(original, renewed);
     expect(rows).toHaveLength(1);
