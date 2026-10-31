@@ -19,6 +19,7 @@ const NAV_ITEMS = [
 export default function DesktopSidebar() {
   const location = useLocation();
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
+  const fnoEnabled = useFeatureEnabled('fno_enabled', true);
   const groups = ['Markets', 'Analysis', 'Account'] as const;
 
   return (
@@ -37,7 +38,7 @@ export default function DesktopSidebar() {
           {groups.map(group => (
             <div key={group} className="space-y-2 border-b border-sidebar-border/25 pb-5 last:border-b-0">
               <div className="space-y-1.5">
-                {NAV_ITEMS.filter(i => i.group === group && (cryptoEnabled || i.to !== '/crypto')).map(item => {
+                {NAV_ITEMS.filter(i => i.group === group && (cryptoEnabled || i.to !== '/crypto') && (fnoEnabled || i.to !== '/fno')).map(item => {
                   const isActive = item.to === '/'
                     ? location.pathname === '/'
                     : location.pathname.startsWith(item.to);

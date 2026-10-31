@@ -23,7 +23,8 @@ export default function MobileBottomNav() {
   const location = useLocation();
   const { user, isGuest } = useAuth();
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
-  const visibleTabs = cryptoEnabled ? tabs : tabs.filter((tab) => tab.to !== '/crypto');
+  const fnoEnabled = useFeatureEnabled('fno_enabled', true);
+  const visibleTabs = tabs.filter((tab) => (cryptoEnabled || tab.to !== '/crypto') && (fnoEnabled || tab.to !== '/fno'));
 
   const hiddenRoutes = ['/reset-password'];
   const isHidden =
