@@ -37,6 +37,9 @@ Additional primary references:
 ### Scraper retry (18:12 UTC)
 Deployed diagnostics identify an upstream fetch TypeError for both Futures and Options, rather than a confirmed parser failure. Ordinary NIFTY/BANKNIFTY option-chain requests and candidate OI-spurts/pre-open endpoints timed out in read-only research; curl returned HTTP/2 stream errors with no body. These signals do not establish whether the cause is provider rejection or network-path failure. No usable contract response was obtained. Failure caching and historical isolation remain unchanged; 15 tests pass, build OK, and signed-in pages have no overflow or browser errors. Live delivery remains blocked by unreachable public data.
 
+### Provider-outage error handling (18:15 UTC)
+Expected upstream availability failures now return a typed HTTP 200 `status: unavailable` result, never a successful empty quote list. Authentication, invalid input, rate limits and unexpected request-processing failures retain their error status. The page renders an explicit no-prices state with a retry cooldown matching cached source failures; there is no automatic provider polling. Real snapshots use `status: available` with their original source data. 17 tests pass. Signed-in deployed Options response was HTTP 200, with zero quote rows and page errors; cooldown disables refresh, and Replay opens normally. Build OK. This resolves the surfaced 503/runtime-error handling, not the upstream data outage.
+
 ### Replay checks
 - Replay, trading-charge and plan-limit suites: 22 tests passed.
 - Signed-in phone workflow: Futures start, buy, positions readback, close, save, return to recent sessions and restore completed trade.
