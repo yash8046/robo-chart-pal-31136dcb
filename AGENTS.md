@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- AI model settings and the admin catalogue share a pure modelPolicy module; MODEL_ lookups enforce its selected model before saved/environment overrides, preventing stale settings from silently changing providers while preserving other API settings.
+
 - Google Play renewal revenue is recorded separately from token-level purchases, keyed by the full store-confirmed successful order ID; derive cycle dates only from prior Google expiry evidence, retain INR provider price and test flags, and never grant credits or rewrite original purchase dates for reporting.
 
 - App Open loads require a foreground, signed-in, enabled placement; failed loads back off until another eligible lifecycle request rather than retrying in the background, reducing unused native requests without changing consent or entitlement gates.

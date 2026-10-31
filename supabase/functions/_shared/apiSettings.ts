@@ -2,6 +2,7 @@
 // then fall back to environment variables. Cached in-memory for 60 seconds
 // per key so we don't hit the DB on every request.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { fixedAiModelForSetting } from './ai/modelPolicy.ts';
 
 const cache = new Map<string, { value: string | null; expiresAt: number }>();
 const TTL_MS = 60_000;
@@ -20,6 +21,8 @@ function client() {
  * (admin-managed, hot-reloadable) and falls back to Deno.env.get(key).
  */
 export async function getApiSetting(key: string): Promise<string | null> {
+  const fixedModel = fixedAiModelForSetting(key);
+  if (fixedModel) return fixedModel;
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 

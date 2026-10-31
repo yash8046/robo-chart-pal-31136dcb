@@ -9,47 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Brain, Save, Loader2, ShieldAlert, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDistanceToNow } from 'date-fns';
-
-// Curated list of models available on the Lovable AI Gateway.
-// Keep this list aligned with the gateway catalog.
-const MODEL_CHOICES: { value: string; label: string; hint: string }[] = [
-  { value: 'google/gemini-3-flash-preview',     label: 'Gemini 3 Flash (preview)',  hint: 'Fast, balanced — default' },
-  { value: 'google/gemini-3.1-pro-preview',     label: 'Gemini 3.1 Pro (preview)',  hint: 'Deepest reasoning' },
-  { value: 'google/gemini-2.5-pro',             label: 'Gemini 2.5 Pro',            hint: 'Strong, multimodal' },
-  { value: 'google/gemini-2.5-flash',           label: 'Gemini 2.5 Flash',          hint: 'Cheaper than Pro' },
-  { value: 'google/gemini-3.1-flash-lite',      label: 'Gemini 3.1 Flash-Lite',     hint: 'Cheapest current — default' },
-  { value: 'openai/gpt-5',                      label: 'GPT-5',                     hint: 'Top-tier, expensive' },
-  { value: 'openai/gpt-5-mini',                 label: 'GPT-5 mini',                hint: 'Balanced cost' },
-  { value: 'openai/gpt-5-nano',                 label: 'GPT-5 nano',                hint: 'Cheapest GPT-5' },
-];
-
-const SLOTS: { key: string; title: string; description: string }[] = [
-  {
-    key: 'MODEL_AI_ANALYSIS',
-    title: 'AI Analysis (Buy / Sell insight)',
-    description: 'Powers the main "AI Insight" card on charts (stocks & crypto). Cost: 5 credits per call.',
-  },
-  {
-    key: 'MODEL_EXPLAIN_CHART',
-    title: 'Explain Chart',
-    description: 'Powers the Explain Chart button. Short observational summary. Cost: 1 credit per call.',
-  },
-  {
-    key: 'MODEL_ALGO_BOT_CHAT',
-    title: 'Algo Bot — Chat',
-    description: 'Used for normal Algo Bot chat replies (streaming).',
-  },
-  {
-    key: 'MODEL_ALGO_BOT_REPORT',
-    title: 'Algo Bot — Long-form Report',
-    description: 'Used when Algo Bot is asked for a deeper report. Slower but richer.',
-  },
-  {
-    key: 'MODEL_NOTIFY_INSIGHT',
-    title: 'Hourly Notification Copy',
-    description: 'Generates the title/body for opening- and closing-bell push notifications.',
-  },
-];
+import { AI_MODEL_CHOICES as MODEL_CHOICES, AI_MODEL_SLOTS as SLOTS } from '../../../supabase/functions/_shared/ai/modelPolicy';
 
 interface Row {
   key: string;
@@ -128,7 +88,7 @@ export default function AdminAIModelsPage() {
             AI Models
           </h1>
           <p className="text-muted-foreground mt-1">
-            Hot-swap which model powers each AI feature. No redeploy needed — server cache refreshes within 60 seconds.
+            Gemini 3.1 Flash Lite is selected for every AI feature.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading}>
@@ -177,9 +137,6 @@ export default function AdminAIModelsPage() {
                               </div>
                             </SelectItem>
                           ))}
-                          {current && !MODEL_CHOICES.some((c) => c.value === current) && (
-                            <SelectItem value={current}>{current} (custom)</SelectItem>
-                          )}
                         </SelectContent>
                       </Select>
                     </div>
@@ -196,13 +153,6 @@ export default function AdminAIModelsPage() {
         </div>
       )}
 
-      <Card className="p-4 bg-muted/30">
-        <p className="text-xs text-muted-foreground">
-          <strong>Tip:</strong> Changes are stored in <span className="font-mono">api_settings</span> and read by edge functions
-          via <span className="font-mono">getApiSetting()</span> with a 60-second cache. If you don't see the change immediately,
-          wait up to a minute.
-        </p>
-      </Card>
     </div>
   );
 }
