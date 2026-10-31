@@ -773,6 +773,9 @@ export default function TradingChart({
         // Overlay effects can restore interaction after the owner unmounts.
         // Prevent those late option writes from scheduling a disposed canvas.
         chart.applyOptions = () => {};
+        for (const pane of chart.panes()) for (const series of pane.getSeries()) {
+          series.detachPrimitive = () => {};
+        }
         requestAnimationFrame(() => { try { chart.remove(); } catch {} });
         setChartApi(null);
         setSeriesApi(null);
