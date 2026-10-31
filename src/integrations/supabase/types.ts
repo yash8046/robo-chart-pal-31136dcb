@@ -2254,6 +2254,21 @@ export type Database = {
         }
         Relationships: []
       }
+      journal_tags: {
+        Row: {
+          name: string
+          user_id: string
+        }
+        Insert: {
+          name: string
+          user_id: string
+        }
+        Update: {
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       limit_orders: {
         Row: {
           allow_market_fallback: boolean
@@ -4358,6 +4373,111 @@ export type Database = {
           key?: string
           updated_at?: string
           value?: Json
+        }
+        Relationships: []
+      }
+      tool_closed_trades: {
+        Row: {
+          closed_at: string
+          currency: string
+          details: Json
+          entry_price: number | null
+          exit_price: number | null
+          initial_risk: number | null
+          journal_key: string
+          market: string
+          opened_at: string | null
+          quantity: number | null
+          realized_pnl: number
+          source_trade_id: string
+          symbol: string
+          user_id: string
+        }
+        Insert: {
+          closed_at: string
+          currency?: string
+          details?: Json
+          entry_price?: number | null
+          exit_price?: number | null
+          initial_risk?: number | null
+          journal_key: string
+          market: string
+          opened_at?: string | null
+          quantity?: number | null
+          realized_pnl: number
+          source_trade_id: string
+          symbol: string
+          user_id: string
+        }
+        Update: {
+          closed_at?: string
+          currency?: string
+          details?: Json
+          entry_price?: number | null
+          exit_price?: number | null
+          initial_risk?: number | null
+          journal_key?: string
+          market?: string
+          opened_at?: string | null
+          quantity?: number | null
+          realized_pnl?: number
+          source_trade_id?: string
+          symbol?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trade_journals: {
+        Row: {
+          ai_review: Json | null
+          created_at: string
+          journal_key: string
+          journal_key_type: string
+          note: string
+          parent_trade_id: string | null
+          pattern_data_id: string | null
+          pattern_id: string | null
+          reflection: string
+          reviewed_at: string | null
+          screenshot_path: string | null
+          setup_label: string
+          tags: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ai_review?: Json | null
+          created_at?: string
+          journal_key: string
+          journal_key_type: string
+          note?: string
+          parent_trade_id?: string | null
+          pattern_data_id?: string | null
+          pattern_id?: string | null
+          reflection?: string
+          reviewed_at?: string | null
+          screenshot_path?: string | null
+          setup_label?: string
+          tags?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ai_review?: Json | null
+          created_at?: string
+          journal_key?: string
+          journal_key_type?: string
+          note?: string
+          parent_trade_id?: string | null
+          pattern_data_id?: string | null
+          pattern_id?: string | null
+          reflection?: string
+          reviewed_at?: string | null
+          screenshot_path?: string | null
+          setup_label?: string
+          tags?: string[]
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
