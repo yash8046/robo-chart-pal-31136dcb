@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Chart logo and live F&O request (2026-10-31)
+- [ ] Resolve provider-outage 503 handling with explicit unavailable state and cooldown; validate deployed response in signed-in F&O
 - [x] Diagnose deployed scraper failures: upstream fetch raises TypeError; added safe source diagnostics; ordinary NIFTY/BANKNIFTY options and two alternate public requests timed out; 15 tests and signed-in unavailable-state checks pass
 - [x] Add separate authenticated live-contract workspace, ordinary public NSE requests, bounded caching, manual refresh and explicit unavailable state; 15 tests pass and signed-in Futures/Options requests verified without overflow or page errors
 - [x] Remove the added Algo Insight logo from the chart without removing the brand elsewhere
