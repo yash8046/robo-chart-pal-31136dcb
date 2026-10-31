@@ -9,10 +9,9 @@ import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 import { replayCapabilities } from '../../../supabase/functions/_shared/replay/engine';
-import type { FnoServerQuote } from '../../../supabase/functions/_shared/options/quote';
 
 export type { FnoOrder, OrderEvent, TimeInForce };
-export type FnoQuote = FnoServerQuote;
+export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
 export type FnoQuoteResult = { status: 'available'; quote: FnoQuote } | { status: 'unavailable'; message: string; retryAfterSeconds: number };
 export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; closed?: { realized: number }; settings?: { tradingKill: boolean; marginPct: number } }
 

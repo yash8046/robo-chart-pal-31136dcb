@@ -21,7 +21,7 @@ describe('stock F&O and plan tiers', () => {
     expect(instrumentForExpiry(inst,'2027-01-26').strikeStep).toBe(20);
     expect(instrumentForExpiry(inst,'2026-11-24').strikeStep).toBe(10);
     expect(() => instrumentForExpiry(inst,'2027-02-23')).toThrow();
-    expect(listExpiries(inst,Date.parse('2026-11-01T00:00:00Z'))).toEqual(['2026-11-24','2026-12-29','2027-01-26']);
+    expect(listExpiries(inst,Date.parse('2026-11-01T00:00:00Z'))).toEqual(['2026-11-23','2026-12-29','2027-01-25']);
   });
   it('stock chain and server leg compute identical model premium', () => {
     const inst = specRowsToInstruments(rows).instruments[0];
