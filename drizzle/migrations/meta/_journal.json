@@ -211,6 +211,13 @@
       "when": 1793484259575,
       "tag": "0029_tools_margin_and_breadth_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1793484385674,
+      "tag": "0030_tools_server_margin_accounting",
+      "breakpoints": true
     }
   ]
 }

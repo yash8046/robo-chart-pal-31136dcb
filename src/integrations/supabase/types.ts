@@ -6816,6 +6816,10 @@ export type Database = {
         Args: { _market: string; _owner: string }
         Returns: boolean
       }
+      tools_commit_breadth: {
+        Args: { _market: string; _owner: string; _snapshot: Json }
+        Returns: boolean
+      }
       tools_effective_margin: { Args: { _user_id: string }; Returns: Json }
       tools_margin_enabled: { Args: never; Returns: boolean }
       update_mission_progress: {
