@@ -129,6 +129,9 @@ Deno.serve(async req => {
     };
 
     let account = row.state as FnoAccount;
+    if (body.action !== 'account' && body.version !== row.version) {
+      return respond({ error: 'Account changed in another window. Refresh.', code: 'conflict', account, version }, 409);
+    }
     const settled = await settleExpired(account);
     if (settled.changed) {
       const v = await commit(settled.account, version);
@@ -137,9 +140,6 @@ Deno.serve(async req => {
     }
     if (body.action === 'account') return respond({ account, version, marketOpen: isFnoMarketOpen(Date.now()) });
 
-    if (body.version !== row.version && !(settled.changed && body.version === row.version)) {
-      return respond({ error: 'Account changed in another window. Refresh.', code: 'conflict', account, version }, 409);
-    }
     if (body.action === 'reset') {
       if (account.positions.length) return respond({ error: 'Square off all positions before resetting.' }, 400);
       const fresh = createFnoAccount(Number(row.initial_cash));
