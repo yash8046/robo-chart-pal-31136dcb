@@ -1,10 +1,10 @@
 # Roadmap
 
 ## Provider-independent F&O ingestion (2026-10-31)
-- [ ] Audit existing infrastructure and verify NSE interface/access evidence
-- [ ] Implement validated normalization, permission-gated adapter, shared snapshot storage and lease protection
-- [ ] Integrate authenticated discovery/chain/futures/status API and existing F&O UI
-- [ ] Test delay, freshness, concurrency, failures and signed-in unavailable flow; document costs/deployment
+- [x] Audit existing infrastructure and verify NSE interface/access evidence; unapproved public scraper disabled
+- [x] Implement validated normalization, permission-gated adapter, shared snapshot storage and lease protection; service-only grants verified
+- [x] Integrate authenticated discovery/chain/futures/status API and existing F&O UI; deploy fno-live
+- [x] 44 tests pass; signed-in NIFTY/HDFCBANK unavailable flow, API validation and phone/desktop overflow checked; build OK; costs/deployment in docs/31-fno-ingestion.md
 - [ ] Activate real ingestion — requires an authorized provider and confirmed access/storage/redistribution rights
 
 ## Chart logo and live F&O request (2026-10-31)
