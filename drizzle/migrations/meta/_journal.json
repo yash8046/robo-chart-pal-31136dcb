@@ -204,6 +204,13 @@
       "when": 1793484109205,
       "tag": "0028_tools_owned_journals",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1793484259575,
+      "tag": "0029_tools_margin_and_breadth_storage",
+      "breakpoints": true
     }
   ]
 }
