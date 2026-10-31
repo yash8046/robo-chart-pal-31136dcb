@@ -1,5 +1,5 @@
 import { boundedFetch, requireRights, type SourceAdapter } from './adapter.ts';
-import { contractExpired, SourceError, type ContractKind, type DataResult, type Instrument, type Policy, type Snapshot } from './model.ts';
+import { contractExpired, SourceError, validSnapshot, type ContractKind, type DataResult, type Instrument, type Policy, type Snapshot } from './model.ts';
 export interface Stored { snapshot: Snapshot; fingerprint: string; releaseAt: number }
 export interface State { restricted: boolean; nextAttemptAt: number; lastError: string | null }
 export interface Store {
@@ -32,7 +32,7 @@ export class IngestionService {
   async read(instrument: Instrument, kind: ContractKind, replayAt?: number): Promise<DataResult> {
     try { requireRights(this.adapter, this.policy, this.test); } catch (error) { return { status: 'unavailable', code: 'not_configured', message: error instanceof Error ? error.message : 'Source not configured.', retryAfterSeconds: this.policy.refreshSeconds }; }
     if (!instrument.enabled) return { status: 'unavailable', code: 'unsupported_instrument', message: 'This instrument is not available from the approved source.', retryAfterSeconds: this.policy.refreshSeconds };
-    if (replayAt !== undefined && (!this.adapter.rights.historical || replayAt > this.clock())) return { status: 'unavailable', code: 'replay_unavailable', message: 'Recorded snapshots are unavailable for that time.', retryAfterSeconds: this.policy.refreshSeconds };
+    if ((replayAt !== undefined && (!this.adapter.rights.historical || replayAt > this.clock())) || (this.policy.mode === 'replay' && replayAt === undefined)) return { status: 'unavailable', code: 'replay_unavailable', message: 'Recorded snapshots are unavailable for that time.', retryAfterSeconds: this.policy.refreshSeconds };
     const key = `${this.adapter.id}:${instrument.symbol}:${kind}`;
     const viewKey = `${key}:${replayAt ?? 'latest'}`;
     const cached = this.memory.get(viewKey);
@@ -55,7 +55,9 @@ export class IngestionService {
     const selected = async (fallback: Stored | null) => {
       if (replayAt !== undefined || this.policy.mode === 'delayed' && (!fallback || fallback.releaseAt > this.clock())) {
         this.metrics.databaseReads++;
-        return this.store.history(key, replayAt ?? this.clock() - this.policy.delaySeconds * 1000, this.clock());
+        const historical = await this.store.history(key, replayAt ?? this.clock() - this.policy.delaySeconds * 1000, this.clock());
+        if (historical && replayAt !== undefined && releaseTime(historical.snapshot, { ...this.policy, mode: 'snapshot' }) > replayAt) return null;
+        return historical;
       }
       return fallback;
     };
@@ -68,7 +70,7 @@ export class IngestionService {
     try {
       const snapshot = await boundedFetch(() => this.adapter.fetch(instrument, kind, new Date(this.clock()).toISOString()), this.sleep, () => { requests++; this.metrics.upstreamRequests++; });
       // Provider identity and timestamp checks apply even to replacement adapters.
-      if (snapshot.source !== this.adapter.id || snapshot.underlying.symbol !== instrument.symbol || snapshot.kind !== kind || !Number.isFinite(Date.parse(snapshot.exchangeAt)) || !Number.isFinite(Date.parse(snapshot.ingestedAt)) || !snapshot.contracts.length || snapshot.contracts.some(row => !Number.isFinite(Date.parse(row.exchangeAt)) || row.source !== this.adapter.id || row.underlying !== instrument.symbol || row.kind !== kind || !row.id || !/^\d{4}-\d{2}-\d{2}$/.test(row.expiry))) throw new SourceError('schema_changed', 'Invalid normalized source snapshot.');
+      if (!validSnapshot(snapshot, this.adapter.id, instrument.symbol, kind)) throw new SourceError('schema_changed', 'Invalid normalized source snapshot.');
       if (releaseTime(snapshot, { ...this.policy, mode: 'snapshot' }) > this.clock() + 60000) throw new SourceError('schema_changed', 'Future exchange timestamp.');
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify({ ...snapshot, ingestedAt: '', underlying: { ...snapshot.underlying, lastSuccessfulUpdate: '' }, contracts: snapshot.contracts.map(row => ({ ...row, ingestedAt: '' })) })));
       value = { snapshot, fingerprint: Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2,'0')).join(''), releaseAt: releaseTime(snapshot, this.policy) };

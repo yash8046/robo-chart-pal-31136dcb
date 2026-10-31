@@ -58,6 +58,20 @@ export function exchangeTime(value: unknown): string | null {
 }
 export const istDate = (time: number) => new Date(time + 19800000).toISOString().slice(0, 10);
 export const contractExpired = (expiry: string, now: number) => expiry < istDate(now);
+/** Reject malformed provider-normalized snapshots before storage, not just raw NSE payloads. */
+export function validSnapshot(snapshot: Snapshot, source: string, symbol: string, kind: ContractKind): boolean {
+  if (!snapshot || snapshot.source !== source || snapshot.underlying?.symbol !== symbol || snapshot.kind !== kind || !exchangeTime(snapshot.exchangeAt) || !exchangeTime(snapshot.ingestedAt) || !Array.isArray(snapshot.contracts) || !snapshot.contracts.length || snapshot.contracts.length > 20000) return false;
+  const fields = ['ltp','previousClose','change','changePercent','bid','ask','volume','oi','oiChange','iv','lotSize'] as const;
+  if (snapshot.underlying.lastPrice !== null && (!Number.isFinite(snapshot.underlying.lastPrice) || snapshot.underlying.lastPrice < 0)) return false;
+  const ids = new Set<string>();
+  return snapshot.contracts.every(row => {
+    if (!row || !row.id || ids.has(row.id) || row.source !== source || row.underlying !== symbol || row.kind !== kind || !isoExpiry(row.expiry) || !exchangeTime(row.exchangeAt) || !exchangeTime(row.ingestedAt)) return false;
+    ids.add(row.id);
+    if (kind === 'options' && (!Number.isFinite(row.strike) || Number(row.strike) < 0 || !['CE','PE'].includes(row.optionType ?? ''))) return false;
+    if (kind === 'futures' && (row.strike !== null || row.optionType !== null)) return false;
+    return fields.every(field => row[field] === null || typeof row[field] === 'number' && Number.isFinite(row[field]) && (['change','changePercent','oiChange'].includes(field) || row[field] >= 0));
+  });
+}
 export function parseRequest(input: unknown): { operation: 'underlyings' | 'expiries' | 'option-chain' | 'futures' | 'status' | 'replay'; underlying?: string; kind: ContractKind; expiry?: string; offset: number; limit: number; at?: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid contract request.');
   const row = input as Record<string, unknown>;
