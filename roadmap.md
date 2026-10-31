@@ -1,5 +1,9 @@
 # Roadmap
 
+## Additive chart types (2026-11-01)
+- [ ] Add Columns and configurable Kagi with shared price scale, menu and persisted selection
+- [ ] Verify transforms, indicators/drawings and browser selection; leave F&O/replay engine and layouts untouched
+
 ## Closed-app F&O order fills (2026-11-01)
 - [x] Add guarded market-hours-only, wake-on-orders scheduled checker; shared server pricing and atomic account commits; deployed
 - [x] Durable deduplicated fill notifications and open-app reconciliation; settlement schedules unchanged
