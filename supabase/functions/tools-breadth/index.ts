@@ -6,6 +6,7 @@ import { getBinanceBase } from '../_shared/apiSettings.ts';
 import { getMarketStatus } from '../_shared/tradingCalendar.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { calculateBreadth, type BreadthQuote } from '../_shared/tools/breadth.ts';
+import { TRACKED_CRYPTO_SYMBOLS } from '../_shared/tools/cryptoUniverse.ts';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 const Body = z.object({ market: z.enum(['stocks','fno','crypto']) });
 Deno.serve(async req => {
@@ -35,6 +36,7 @@ Deno.serve(async req => {
           const rows=await query; if(rows.error)throw new Error('Universe could not be loaded');
           symbols.push(...(rows.data??[]).map((r:Record<string,unknown>)=>String(r[column]))); if((rows.data??[]).length<1000)break;
         }
+        if(market==='crypto'&&!symbols.length)symbols=TRACKED_CRYPTO_SYMBOLS.slice();
         symbols=[...new Set(symbols)]; const quotes:BreadthQuote[]=[]; let requests=0;
         if(market==='crypto'){
           const res=await fetch(`${await getBinanceBase()}/api/v3/ticker/24hr`,{signal:AbortSignal.timeout(10000)});requests++;
