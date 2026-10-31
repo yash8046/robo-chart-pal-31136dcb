@@ -734,7 +734,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
   const [fullscreenCustomChart, setFullscreenCustomChart] = useState<'equity' | 'drawdown' | null>(null);
   const [customDataTimestamp, setCustomDataTimestamp] = useState<number | null>(null);
   const [customCandleCount, setCustomCandleCount] = useState(0);
-  const [customDateRange, setCustomDateRange] = useState<DateRangePreset>('3m');
+  const [customDateRange, setCustomDateRange] = useState<DateRangePreset>(lastCustom.customDateRange ?? '3m');
   const [customPeriodLabel, setCustomPeriodLabel] = useState('');
   const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
@@ -1302,6 +1302,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
           </div>
         </section>
 
+        {!presetOnly && <>
         {/* Indicators */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
@@ -1476,6 +1477,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
             </div>
           </div>
         </section>
+        </>}
       </div>
 
       {/* Sticky bottom action bar */}
@@ -1515,6 +1517,8 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
         <TopBar />
       </div>
 
+      {toolMode && <div className="flex items-center gap-3 px-4 py-3 border-b border-border"><Button variant="ghost" asChild><Link to="/tools">Tools</Link></Button><h1 className="text-lg font-semibold">{presetOnly ? 'Preset Backtest' : 'Custom Backtest'}</h1></div>}
+      {!toolMode && <>
       {/* Mode segmented control — premium fintech */}
       <div className="flex-shrink-0 px-3 pt-2 pb-1">
         <div
@@ -1555,6 +1559,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
         </div>
       </div>
 
+      </>}
       {/* ==================== PRESET MODE ==================== */}
       {mode === 'preset' && (
         <div className="flex-1 flex flex-col gap-5 px-3 pt-3 pb-24 md:pb-3 overflow-y-auto scrollbar-thin">
