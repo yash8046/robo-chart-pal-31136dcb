@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, Wrench, Blocks } from 'lucide-react';
+import { Zap } from 'lucide-react';
 import { promptAuth } from '@/lib/guestMode';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useCredits } from '@/hooks/useCredits';
@@ -15,20 +15,11 @@ import BrandLogo from '@/components/BrandLogo';
 import BrandWordmark from '@/components/BrandWordmark';
 
 export default function TopBar() {
-  const location = useLocation();
   const { user, signOut, isGuest } = useAuth();
   const isMobile = useIsMobile();
   const { credits } = useCredits();
   const isLowCredits = credits !== null && credits <= 4;
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  const mainNavLinks = [
-    { to: '/', label: 'Stock', icon: Activity },
-    { to: '/crypto', label: 'Crypto', icon: Bitcoin },
-    { to: '/portfolio', label: 'Portfolio', icon: BarChart3 },
-    { to: '/tools', label: 'Tools', icon: Wrench },
-    { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
-  ];
 
   const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
@@ -45,26 +36,6 @@ export default function TopBar() {
             <BrandWordmark className="text-base sm:text-lg" />
           </div>
 
-          {!isMobile && (
-            <>
-              <nav className="flex items-center gap-0.5 ml-2">
-                {mainNavLinks.map(link => (
-                  <Link key={link.to} to={link.to}
-                    className={`text-xs px-3 py-1.5 rounded-lg transition-all duration-200 flex items-center gap-1.5 ${
-                      location.pathname === link.to
-                        ? 'bg-primary/10 text-primary font-semibold shadow-[0_0_8px_hsl(172_66%_50%/0.1)]'
-                        : 'text-muted-foreground/60 hover:text-foreground hover:bg-accent/30'
-                    }`}>
-                    {link.icon && <link.icon className="w-3 h-3" />}
-                    {link.label}
-                  </Link>
-                ))}
-              </nav>
-              <span className="text-[9px] px-2 py-0.5 rounded-full bg-warning/8 text-warning/70 font-semibold">
-                SIM
-              </span>
-            </>
-          )}
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5">
