@@ -11,6 +11,7 @@ import BrandLogo from '@/components/BrandLogo';
 import ReplayChart from '@/components/replay/ReplayChart';
 import ReplayPositions, { replayMoney, replayTime } from '@/components/replay/ReplayPositions';
 import ReplayOptionChain from '@/components/replay/ReplayOptionChain';
+import '@/components/replay/replay.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { loadReplayDataset, replayRequest, type ReplayCatalog } from '@/lib/replay/repository';

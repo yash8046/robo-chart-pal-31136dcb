@@ -8,7 +8,7 @@ export const replayTime = (time: number) => new Date(time * 1000).toLocaleTimeSt
 
 export default function ReplayPositions({ open, onClose, ledger, dataset, timestamp, onExit, busy }: { open: boolean; onClose: () => void; ledger: ReplayLedger; dataset: ReplayDataset; timestamp: number; onExit: (position: ReplayPosition) => void; busy: boolean }) {
   const stats = replayStatistics(ledger);
-  return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl" data-native-ad-blocker>
+  return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }}><DialogContent className="replay-positions-sheet replay-glass max-h-[85dvh] overflow-y-auto sm:max-w-xl" data-native-ad-blocker>
     <DialogHeader><DialogTitle>Replay Positions</DialogTitle></DialogHeader>
     <div className="grid grid-cols-2 gap-4 border-b border-border pb-4 sm:grid-cols-3">
       {[['Realized P&L', replayMoney(stats.realized)], ['Completed trades', stats.completed], ['Win rate', `${stats.winRate.toFixed(1)}%`], ['Wins / Losses', `${stats.wins} / ${stats.losses}`], ['Average hold', `${Math.round(stats.averageHoldingSeconds / 60)} min`], ['Available cash', replayMoney(ledger.cash)]].map(([title, value]) => <div key={title}><div className="text-xs text-muted-foreground">{title}</div><div className="font-semibold tabular-nums">{value}</div></div>)}

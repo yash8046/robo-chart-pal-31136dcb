@@ -66,17 +66,17 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);
   }, [api, series, bars, timeframe, contract.id, indicators.indicators]);
   return <div className="flex h-full min-h-0 flex-col">
-    <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2 py-1">
+    <div className="replay-glass order-last flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border px-2 py-1 md:order-first md:border-b md:border-t-0">
       <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setIndicatorsOpen(true)}><BarChart3 />Indicators</Button>
       {advanced ? <ChartDrawingTools activeMode={drawings.drawingMode} onModeChange={drawings.setDrawingMode} drawings={drawings.drawings} onClearAll={drawings.clearAllDrawings} onUndo={drawings.undo} onRedo={drawings.redo} canUndo={drawings.canUndo} canRedo={drawings.canRedo} /> : <>
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Crosshair" aria-label="Crosshair" onClick={() => drawings.setDrawingMode('none')}><Crosshair /></Button>
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Horizontal level" aria-label="Horizontal level" onClick={() => drawings.setDrawingMode('hline')}><Minus /></Button>
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Trendline" aria-label="Trendline" onClick={() => drawings.setDrawingMode('trendline')}><TrendingUp /></Button>
-        <Button variant="ghost" size="icon" title="Undo drawing" aria-label="Undo drawing" disabled={!drawings.canUndo} onClick={drawings.undo}><Undo2 /></Button>
-        <Button variant="ghost" size="icon" title="Redo drawing" aria-label="Redo drawing" disabled={!drawings.canRedo} onClick={drawings.redo}><Redo2 /></Button>
+        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Undo drawing" aria-label="Undo drawing" disabled={!drawings.canUndo} onClick={drawings.undo}><Undo2 /></Button>
+        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Redo drawing" aria-label="Redo drawing" disabled={!drawings.canRedo} onClick={drawings.redo}><Redo2 /></Button>
       </>}
     </div>
-    <div className="relative min-h-0 flex-1" data-replay-chart>
+    <div className="relative min-h-0 flex-1 overscroll-contain touch-none" data-replay-chart>
       <div ref={container} className="absolute inset-0" />
       <div className="absolute inset-0" style={{ pointerEvents: drawings.drawingMode === 'none' ? 'none' : 'auto' }}>
         <ChartOverlay chart={api} series={series} drawingMode={drawings.drawingMode} drawingModeRef={drawings.drawingModeRef} drawings={drawings.drawings} onAddDrawing={drawings.addDrawing} onFinishDrawing={drawings.finishDrawing} onRemoveDrawing={drawings.removeDrawing} onUpdateDrawing={drawings.updateDrawing} onCommitDragUndo={drawings.commitDragUndo} candleData={bars} />

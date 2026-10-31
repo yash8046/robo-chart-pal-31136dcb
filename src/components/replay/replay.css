@@ -1,0 +1,47 @@
+.replay-workspace {
+  padding-left: var(--app-safe-area-inset-left);
+  padding-right: var(--app-safe-area-inset-right);
+}
+.replay-glass {
+  background: linear-gradient(180deg, hsl(var(--card) / 0.9), hsl(var(--card) / 0.68));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 hsl(var(--foreground) / 0.06);
+}
+.replay-buy {
+  color: hsl(var(--gain));
+  background: hsl(var(--gain) / 0.14);
+  border: 1px solid hsl(var(--gain) / 0.35);
+}
+.replay-sell {
+  color: hsl(var(--loss));
+  background: hsl(var(--loss) / 0.14);
+  border: 1px solid hsl(var(--loss) / 0.35);
+}
+.replay-canvas-size { height: 440px; min-height: 240px; }
+.replay-workspace input[type=number] { appearance: textfield; }
+.replay-workspace input::-webkit-inner-spin-button { appearance: none; }
+html.is-native .replay-glass {
+  /* Keep the frosted highlight, but avoid re-rasterizing blur over moving candles. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: linear-gradient(180deg, hsl(var(--panel-header)), hsl(var(--card)));
+}
+@media (max-width: 767px) {
+  .replay-canvas-size { height: clamp(260px, 43dvh, 440px); }
+  .replay-positions-sheet {
+    top: auto;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 100%;
+    max-height: min(88dvh, calc(100dvh - var(--app-safe-area-inset-top) - 16px));
+    border-radius: 8px 8px 0 0;
+    padding-bottom: max(24px, var(--app-safe-area-inset-bottom));
+  }
+}
+@media (min-width: 1024px) { .replay-canvas-size { height: 540px; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  .replay-canvas-size { height: 65dvh; }
+  .replay-workspace { padding-bottom: var(--app-safe-area-inset-bottom); }
+}
