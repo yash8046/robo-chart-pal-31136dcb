@@ -212,8 +212,6 @@ export function addPriceSeries(chart: IChartApi, type: ChartType): ISeriesApi<an
       const refresh = () => applyPriceData(thick, bars, 'kagi');
       if (typeof window !== 'undefined') window.addEventListener('chart:kagi-settings', refresh);
       // Cache input for settings changes without touching the owning chart.
-      const original = primitive.setData.bind(primitive);
-      primitive.setData = (segments, gain, loss) => { original(segments, gain, loss); };
       kagiSeries.set(thick, { thin, primitive, chart, unlisten: () => {
         window.removeEventListener('chart:kagi-settings', refresh);
         bars = [];

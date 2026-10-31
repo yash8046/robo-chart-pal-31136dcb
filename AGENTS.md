@@ -5,6 +5,7 @@
 - Live-market F&O practice prices options analytically (shared Black-Scholes options module behind an OptionChainProvider seam) from the live index and India VIX; the fno-paper function reprices every fill server-side in session hours and commits an isolated, version-checked practice ledger, so client premiums, NSE scraping and regular portfolio balances never enter F&O accounting.
 - F&O provider outages return a typed unavailable state rather than HTTP server errors or empty successful quotes; auth, validation and internal failures retain error statuses so unavailable market data cannot trigger preview runtime errors or masquerade as live delivery.
 - Charts F&O mode mounts the same replay workspace and chart as the F&O routes, while stock/crypto mode remains separately mounted; this prevents live-market effects and divergent replay accounting. Replay glass styling is scoped and native blur-free to avoid candle-driven WebView repaints.
+- Chart display transforms retain source OHLC timestamps for indicators/drawings; Kagi uses shared-scale line anchors and an orthogonal primitive for repeated-time vertices, never synthetic timestamps or changes to replay/trading data.
 
 - AI model settings and the admin catalogue share a pure modelPolicy module; MODEL_ lookups enforce its selected model before saved/environment overrides, preventing stale settings from silently changing providers while preserving other API settings.
 
