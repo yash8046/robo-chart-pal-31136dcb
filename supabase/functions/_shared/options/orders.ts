@@ -218,7 +218,8 @@ function evaluate(book: Book, ctx: BookContext) {
       book.account = releaseFunds(book.account, o.locked_amount);
       const positionId = crypto.randomUUID();
       try {
-        book.account = openFnoPosition(book.account, { id: positionId, inst: { ...inst, lotSize: o.lot_size }, expiry: o.expiry, legs: [{ ...leg, id: crypto.randomUUID(), entryPrice: price }], market, marginPct: ctx.marginPct });
+        const savedMargin = Number(o.metadata.marginPct);
+        book.account = openFnoPosition(book.account, { id: positionId, inst: { ...inst, lotSize: o.lot_size }, expiry: o.expiry, legs: [{ ...leg, id: crypto.randomUUID(), entryPrice: price }], market, marginPct: Number.isFinite(savedMargin) && savedMargin >= 0.05 && savedMargin <= 1 ? savedMargin : ctx.marginPct });
         book.update(o.id, { status: 'filled', executed_price: price, executed_at: iso(nowMs), locked_amount: 0, position_id: positionId });
         book.events.push({ orderId: o.id, type: 'filled', category: 'limit', label: contractLabel(o), price });
       } catch (e) {
@@ -268,7 +269,7 @@ export function placeLimitOrder(account: FnoAccount, orders: FnoOrder[], input: 
     id: input.id, instrument: inst.symbol, expiry, kind: leg.kind, option_type: leg.optionType ?? null, strike: leg.strike ?? null,
     side: leg.side, lots: leg.lots, lot_size: inst.lotSize, order_category: 'limit', limit_price: limit, stop_loss_price: null, target_price: null,
     time_in_force: timeInForce, status: open ? 'open' : 'pending', locked_amount: lock, trading_day: day, executed_price: null, executed_at: null,
-    cancelled_at: null, cancel_reason: null, parent_order_id: null, bracket_group_id: null, position_id: null, created_at: iso(nowMs), metadata: {},
+    cancelled_at: null, cancel_reason: null, parent_order_id: null, bracket_group_id: null, position_id: null, created_at: iso(nowMs), metadata: { marginPct: ctx.marginPct },
   };
   book.add(order);
   if (open) {

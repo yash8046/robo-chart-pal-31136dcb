@@ -1,12 +1,13 @@
 # Roadmap
 
 ## Additive Tools hub, journal, margin and breadth (2026-11-01)
-- [ ] Audit existing backtests, trade records, pricing/accounting, permissions and market caches; present implementation plan
-- [ ] Rename Backtest navigation to Tools with old-path redirect; custom and preset backtests across Stocks/F&O/Crypto
-- [ ] Owned closed-trade/day journal, 20-tag cap, notes/screenshots, review inbox, metrics, Pro credit-gated observational AI and shared XP
-- [ ] Flagged Pro per-segment server-clamped margin settings, funding/charges accounting, reset and admin audit
-- [ ] Shared-cache breadth across actual stock/F&O/crypto universes, coverage/timestamps, cumulative A/D history
-- [ ] Run targeted tests, deploy backend changes and verify signed-in flows without replay/trading regressions
+- [x] Audit existing backtests, trade records, pricing/accounting, permissions and market caches; approved additive plan
+- [x] Tools hub and old-path redirect; three-market custom/template-only backtests reuse existing engine (F&O underlying history explicitly labelled)
+- [x] Owned closed-trade/day journal, 20-tag cap, bounded notes/private screenshots, inbox, metrics/curve/calendar/breakdowns, Pro credit-gated observational AI and shared capped XP
+- [x] Server-clamped margin settings, snapshot-based cash/loan/funding accounting and admin audit; rollback-only deployed equity/crypto/limit/bracket invariants pass; custom_margin_enabled remains OFF
+- [x] Shared-cache three-market breadth; signed-in actual coverage/timestamps/degraded states verified, no missing-as-unchanged
+- [x] 61 targeted tests and clean build; functions deployed; signed-in journal readback, template run, selectors, breadth, legacy redirect, Free margin gate, admin audit and phone hub verified; docs/35-tools-hub.md
+- [ ] Paid-account AI review and margin save/reset/order UX; requires a paid-account test session. Custom margin stays disabled until verification; native device checks remain unavailable.
 
 ## Stock F&O and plan refresh tiers (2026-11-01)
 - [x] Added 218 source-backed stock rows with expiry-month lots/steps and grouped searchable selection; admin-editable, due for review

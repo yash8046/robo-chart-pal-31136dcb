@@ -24,7 +24,9 @@ const fix = (n: number, tick = 0.05) => Number.isFinite(n) ? roundToTick(n, tick
 
 export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const account = useFnoAccount();
-  const { tradingKill, marginPct } = useFnoSettings();
+  const settings = useFnoSettings();
+  const tradingKill = settings.tradingKill;
+  const marginPct = account.data?.settings?.marginPct ?? settings.marginPct;
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [side, setSide] = useState<Side>('buy');
   const [lots, setLots] = useState(1);

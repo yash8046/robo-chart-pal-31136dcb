@@ -675,7 +675,10 @@ function SectionHeader({ icon, title, color, action }: { icon: React.ReactNode; 
 
 export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'templates' } = {}) {
   const { instruments: fnoInstruments } = useFnoRuntimeConfig();
-  const [toolMarket, setToolMarket] = useState<ToolMarket>('stocks');
+  const [toolMarket, setToolMarket] = useState<ToolMarket>(() => {
+    const saved = loadLastSettings<any>(LAST_CUSTOM_KEY);
+    return saved?.toolMarket === 'fno' ? 'fno' : saved?.strategy?.market === 'crypto' ? 'crypto' : 'stocks';
+  });
   const presetOnly = toolMode === 'templates';
   const { gateWithAd: gatePresetBacktest, showLowCreditsPopup: showPresetPopup, showConfirmPopup: showPresetConfirm, handleConfirm: handlePresetConfirm, dismissConfirm: dismissPresetConfirm, handleWatchAd: handlePresetAd, dismissPopup: dismissPresetPopup, credits: presetCredits, creditCost: presetCost } = useRewardedAd('Preset Backtest', 1);
   const { gateWithAd: gateCustomBacktest, showLowCreditsPopup: showCustomPopup, showConfirmPopup: showCustomConfirm, handleConfirm: handleCustomConfirm, dismissConfirm: dismissCustomConfirm, handleWatchAd: handleCustomAd, dismissPopup: dismissCustomPopup, credits: customCredits, creditCost: customCost } = useRewardedAd('Custom Backtest', 2);
@@ -720,7 +723,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
   });
 
   // ---- Custom mode state ----
-  const [strategy, setStrategy] = useState<StrategyDefinition>(lastCustom.strategy ?? { ...STRATEGY_TEMPLATES[0] });
+  const [strategy, setStrategy] = useState<StrategyDefinition>(presetOnly ? { ...STRATEGY_TEMPLATES[0], market: toolMarket === 'crypto' ? 'crypto' : 'stocks' } : lastCustom.strategy ?? { ...STRATEGY_TEMPLATES[0] });
   const [customResult, setCustomResult] = useState<StrategyResult | null>(null);
   const [customRunning, setCustomRunning] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
@@ -947,7 +950,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
         const selectedStock = stockOptions.find(s => s.symbol === customSymbol);
         const yahooSymbol = toolMarket === 'fno' ? fnoInstruments.find(i => i.symbol === customSymbol)?.underlyingYahoo : selectedStock?.yahoo_symbol || customSymbol;
         if (!yahooSymbol) throw new Error('Select an available underlying.');
-        if (isIndianYahooSymbol(yahooSymbol)) chargeMarket = 'in_stock';
+        if (toolMarket === 'fno' || isIndianYahooSymbol(yahooSymbol)) chargeMarket = 'in_stock';
         else { chargeMarket = 'us_stock'; usdInrRate = usdToInr; }
       }
       const stratResult = await runCustomStrategyAsync(candles, { ...strategy, chargeMarket, usdInrRate });
@@ -955,7 +958,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
       setCustomResult(stratResult);
       lastRunCandlesRef.current = candles;
       lastRunContextRef.current = { chargeMarket, usdInrRate };
-      saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy });
+      saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy, toolMarket });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       return true;
@@ -1226,42 +1229,10 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
               boxShadow: '0 1px 0 hsl(var(--foreground) / 0.03) inset',
             }}
           >
-            <MarketSwitch value={toolMode ? toolMarket : strategy.market === 'crypto' ? 'crypto' : 'stocks'} onChange={m => {
+            <MarketSwitch value={toolMarket} onChange={m => {
               setToolMarket(m); updateStrategy({ market: m === 'crypto' ? 'crypto' : 'stocks' }); setCustomSymbol(defaultToolAsset(m));
             }} />
             {toolMarket === 'fno' && <p className="text-xs text-warning">Underlying-price backtest · not historical option quotes.</p>}
-
-            <div className="space-y-1.5">
-              <label className="text-[11px] text-muted-foreground/80 font-medium">Asset class</label>
-              <div
-                className="relative grid grid-cols-2 p-1 rounded-xl"
-                style={{
-                  background: 'hsl(var(--secondary) / 0.6)',
-                  border: '1px solid hsl(var(--border) / 0.3)',
-                }}
-              >
-                <div
-                  className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg transition-transform duration-300 ease-out"
-                  style={{
-                    transform: strategy.market === 'crypto' ? 'translateX(0)' : 'translateX(calc(100% + 8px))',
-                    background: 'linear-gradient(180deg, hsl(var(--primary) / 0.18), hsl(var(--primary) / 0.08))',
-                    border: '1px solid hsl(var(--primary) / 0.3)',
-                    boxShadow: '0 1px 0 hsl(var(--foreground) / 0.04) inset',
-                  }}
-                />
-                {(['crypto', 'stocks'] as const).map(m => (
-                  <button
-                    key={m}
-                    onClick={() => { updateStrategy({ market: m }); setCustomSymbol(m === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); }}
-                    className={`relative z-10 py-2 text-[12.5px] capitalize rounded-lg transition-colors ${
-                      strategy.market === m ? 'text-foreground font-semibold' : 'text-muted-foreground/80 font-medium'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
 
             <div className="space-y-1.5">
               <label className="text-[11px] text-muted-foreground/80 font-medium">Symbol</label>
@@ -2143,7 +2114,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
 
             {/* Parameter Optimizer (Phase E) — only meaningful after a baseline
                 run; reuses the same candles for fair comparisons. */}
-            {customResult && (
+            {customResult && !presetOnly && (
               <div className="mx-3 mt-3 glass-card rounded-2xl border border-primary/15 overflow-hidden">
                 <button
                   onClick={() => setOptimizerOpen(o => !o)}

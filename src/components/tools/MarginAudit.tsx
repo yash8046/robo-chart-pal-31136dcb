@@ -1,0 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+export default function MarginAudit(){
+  const q=useQuery({queryKey:['admin-margin-audit'],queryFn:async()=>{const r=await supabase.from('custom_margin_audit').select('*').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;return r.data;}});
+  return <section className="space-y-3"><h2 className="font-semibold">Custom margin changes</h2>{q.isLoading&&<p className="text-sm text-muted-foreground">Loading changes…</p>}{q.error&&<p className="text-loss">Margin audit unavailable.</p>}<Button variant="outline" size="sm" onClick={()=>q.refetch()}>Refresh</Button><div className="divide-y divide-border">{q.data?.map(r=><div key={r.id} className="space-y-2 py-3 text-xs"><p className="text-muted-foreground">{new Date(r.created_at).toLocaleString()} · {r.user_id}</p><pre className="overflow-x-auto whitespace-pre-wrap break-words">{JSON.stringify({before:r.old_settings,after:r.new_settings},null,2)}</pre></div>)}</div>{q.data?.length===0&&<p className="text-sm text-muted-foreground">No margin changes recorded.</p>}</section>;
+}

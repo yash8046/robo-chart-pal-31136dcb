@@ -10,6 +10,7 @@ import { canCheckFnoOrders, fnoFillOrder, quoteIsFresh, isOrderMaintenanceMinute
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
 import type { FnoOrder, OrderEvent } from '../_shared/options/orders.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
+import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -62,7 +63,8 @@ Deno.serve(async req => {
           const orders = must('orders', await admin.from('fno_orders').select('*').eq('user_id', user_id).in('status', ['pending', 'open'])) as FnoOrder[];
           if (canCheckFnoOrders(Date.now(), settings)) await Promise.all([...new Set(orders.map(o => o.instrument))].map(quoteFor));
           const nowMs = Date.now();
-          const filled = await fnoFillOrder(row, orders, settings, nowMs, s => {
+          const marginPct = await effectiveFnoMargin(admin, user_id, settings.marginPct);
+          const filled = await fnoFillOrder(row, orders, { ...settings, marginPct }, nowMs, s => {
             const market = quotes.get(s);
             return market && quoteIsFresh(market.nowMs, nowMs) ? { ...market, nowMs } : null;
           }, {
