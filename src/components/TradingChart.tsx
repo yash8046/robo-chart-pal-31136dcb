@@ -113,6 +113,7 @@ export default function TradingChart({
   const [error, setError] = useState<string | null>(null);
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
   const [seriesApi, setSeriesApi] = useState<any>(null);
+  const activePriceRef = useRef<{ chart: IChartApi; series: any; type: ChartType } | null>(null);
   const [showPatterns, setShowPatterns] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [landscapeFullscreen, setLandscapeFullscreen] = useState(false);
@@ -622,6 +623,7 @@ export default function TradingChart({
       });
 
       const candleSeries = addPriceSeries(chart, chartType);
+      activePriceRef.current = { chart, series: candleSeries, type: chartType };
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
@@ -660,7 +662,9 @@ export default function TradingChart({
             color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
           }));
 
-          applyPriceData(candleSeries, candleData, chartType);
+          const active = activePriceRef.current;
+          if (!active || active.chart !== chart) return;
+          applyPriceData(active.series, candleData, active.type);
           volumeSeries.setData(volData);
           candleDataRef.current = candleData;
           volumeDataRef.current = volData;
@@ -765,6 +769,7 @@ export default function TradingChart({
         observer.disconnect();
         window.removeEventListener('orientationchange', handleOrientationChange);
         disposePriceSeries(chart);
+        if (activePriceRef.current?.chart === chart) activePriceRef.current = null;
         // Let overlay cleanup and the library's pending canvas frame finish.
         requestAnimationFrame(() => requestAnimationFrame(() => { try { chart.remove(); } catch {} }));
         setChartApi(null);
@@ -796,10 +801,13 @@ export default function TradingChart({
   // throws "Object is disposed", leaving the candle overlay blank).
   useEffect(() => {
     if (!chartApi) return;
-    if (seriesApi) {
-      try { removePriceSeries(chartApi, seriesApi); } catch {}
+    const active = activePriceRef.current;
+    if (active?.chart === chartApi && active.type === chartType) return;
+    if (active?.chart === chartApi) {
+      try { removePriceSeries(chartApi, active.series); } catch {}
     }
     const next = addPriceSeries(chartApi, chartType);
+    activePriceRef.current = { chart: chartApi, series: next, type: chartType };
     if (candleDataRef.current.length) {
       try { applyPriceData(next, candleDataRef.current, chartType); } catch {}
     }
