@@ -232,6 +232,13 @@
       "when": 1793485137714,
       "tag": "0032_tools_margin_invariants_and_contract_details",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1793485415392,
+      "tag": "0033_tools_crypto_bracket_and_cap_invariants",
+      "breakpoints": true
     }
   ]
 }
