@@ -167,7 +167,7 @@ export default function ChartTypeMenu({
           style={{
             top: pos.top,
             left: pos.left,
-            background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.98), hsl(var(--background) / 0.98))',
+            background: 'hsl(var(--background))',
             border: '1px solid hsl(var(--border-color))',
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
