@@ -43,7 +43,7 @@ Deno.serve(async req => {
           if(!res.ok)throw new Error('Crypto breadth source unavailable'); const allowed=new Set(symbols);
           for(const q of await res.json())if(allowed.has(q.symbol))quotes.push({price:Number(q.lastPrice),previousClose:Number(q.prevClosePrice),sourceAt:Number(q.closeTime)});
         }else{
-          const batch=await getBatchStockQuotes(symbols);requests=batch.provider_requests;
+          const batch=await getBatchStockQuotes(symbols,{interval:'5m'});requests=batch.provider_requests;
           for(const q of batch.quotes.values())if(q.sourceAt)quotes.push({price:q.price,previousClose:q.previousClose,sourceAt:q.sourceAt});
         }
         if(!symbols.length)return json({status:'unavailable',message:'No tracked instruments are configured.',snapshot:latest.data});
