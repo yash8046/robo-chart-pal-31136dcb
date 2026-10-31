@@ -7,7 +7,7 @@ export function orderNotification(userId: string, event: OrderEvent) {
     : event.type === 'rejected' ? 'Order rejected' : 'Order cancelled';
   const key = `fno_${event.type}:${event.orderId}`;
   return {
-    user_ids: [userId], category: 'price_alert', ignore_daily_cap: true,
+    user_ids: [userId], category: 'price_alert', ignore_daily_cap: true, server_track: true,
     title: `${what}: ${event.label}`,
     body: event.type === 'filled'
       ? `Premium ${money(event.price ?? 0)}${event.realized !== undefined ? ` · realized ${event.realized >= 0 ? '+' : '-'}${money(Math.abs(event.realized))}` : ''} (virtual). Locked funds reconciled.`

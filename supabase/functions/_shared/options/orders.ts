@@ -169,7 +169,8 @@ function maintain(book: Book, nowMs: number) {
     if (!isActive(o)) continue;
     if (o.order_category === 'stop_loss' || o.order_category === 'target') continue; // live with the position until expiry
     let day = o.trading_day;
-    if (!isSessionDay(day) && nowMs < expiryMs(day)) {
+    if (o.time_in_force === 'IOC') { book.cancel(o, 'ioc_not_triggered', nowMs); continue; }
+    if (!isSessionDay(day)) {
       // Session became a holiday (admin calendar edit): carry to the next trading day.
       for (let i = 0; i < 15 && !isSessionDay(day); i++) day = addDays(day, 1);
       if (day > o.expiry) { book.cancel(o, 'contract_expired', nowMs); continue; }
@@ -228,6 +229,7 @@ function evaluate(book: Book, ctx: BookContext) {
     } else if (o.order_category === 'stop_loss' || o.order_category === 'target') {
       const position = book.account.positions.find(p => p.id === o.position_id);
       if (!position) { book.cancel(o, 'position_closed', nowMs, false); continue; }
+      if (expiryMs(effectiveExpiryDay(position.expiry)) <= nowMs) continue;
       const leg = position.legs[0];
       const price = priceLeg(leg, inst, position.expiry, market);
       if (!exitTriggered(o.order_category, leg.side, price, (o.limit_price ?? NaN))) continue;
