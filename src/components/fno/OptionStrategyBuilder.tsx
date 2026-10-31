@@ -65,7 +65,7 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
           ))}
         </div>
       </aside>
-      <section className="min-w-0 space-y-3">
+      <section className="order-first min-w-0 space-y-3 lg:order-none">
         <div className="glass-card rounded-2xl p-3">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Payoff vs {quote.symbol} at expiry</span><span className="flex gap-3"><span><span className="mr-1 inline-block h-2 w-3 rounded bg-primary align-middle" />Expiry</span><span><span className="mr-1 inline-block h-0.5 w-3 bg-muted-foreground align-middle" />Today (T+0)</span></span></div>
           <div className="h-64 sm:h-80">
