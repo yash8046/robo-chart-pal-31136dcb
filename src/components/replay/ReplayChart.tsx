@@ -29,15 +29,15 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     const color = (token: string) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()})`;
     const chart = createChart(container.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground'), fontFamily: 'Poppins, sans-serif', fontSize: 11 },
+      layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground'), fontFamily: 'Poppins, sans-serif', fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } },
       timeScale: { timeVisible: true, secondsVisible: false, borderColor: color('--border'), rightOffset: 3 },
       rightPriceScale: { borderColor: color('--border') },
       localization: { priceFormatter: price => `₹${price.toFixed(2)}`, timeFormatter: time => new Date(Number(time) * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) },
       crosshair: { mode: 0 },
     });
-    const candles = chart.addSeries(CandlestickSeries, { upColor: color('--primary'), downColor: color('--loss'), borderVisible: false, wickUpColor: color('--primary'), wickDownColor: color('--loss') });
-    volume.current = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '', color: color('--muted-foreground') });
+    const candles = chart.addSeries(CandlestickSeries, { upColor: color('--gain'), downColor: color('--loss'), borderVisible: false, wickUpColor: color('--gain'), wickDownColor: color('--loss') });
+    volume.current = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '', color: color('--muted-foreground'), lastValueVisible: false, priceLineVisible: false });
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
     setApi(chart); setSeries(candles);
     const observer = new MutationObserver(() => { chart.applyOptions({ layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground') }, grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } } }); });
@@ -57,7 +57,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     if (changed || bars.length < last.current.length || bars.length > last.current.length + 1) {
       series.setData(priceBars);
       volume.current?.setData(bars.map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0 })));
-      if (changed) api.timeScale().fitContent();
+      if (changed) { api.timeScale().applyOptions({ barSpacing: 8 }); api.timeScale().scrollToRealTime(); }
     } else {
       const tail = priceBars[priceBars.length - 1];
       if (tail) { series.update(tail); volume.current?.update({ time: tail.time, value: tail.volume ?? 0 }); }

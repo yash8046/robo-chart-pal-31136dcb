@@ -19,7 +19,9 @@ export function sampleReplayDataset(date: string): ReplayDataset {
   const contracts: ReplayContract[] = [];
   for (const underlying of ['NIFTY', 'BANKNIFTY']) {
     const base = underlying === 'NIFTY' ? 24000 : 52000;
-    const lotSize = underlying === 'NIFTY' ? 25 : 15;
+    // Lot sizes must match live F&O specs (fno_instrument_specs): NIFTY 65, BANKNIFTY 30.
+    // Real historical datasets must source lotSize/strikeStep/tickSize from that table, not here.
+    const lotSize = underlying === 'NIFTY' ? 65 : 30;
     for (const expiry of ['2026-11-24', '2026-12-29']) {
       const common = { underlying, expiry, lotSize, multiplier: 1, tickSize: 0.05 };
       contracts.push({ ...common, id: `${underlying}-${expiry}-FUT-SAMPLE`, symbol: `${underlying} ${expiry} FUT · Sample`, kind: 'futures', bars: bars(base + 75, 1, expiry.endsWith('29') ? 24 : 0) });
