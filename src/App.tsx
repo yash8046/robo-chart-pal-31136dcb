@@ -96,6 +96,10 @@ const CryptoPerformancePage = lazyWithRetry(() => import("./pages/CryptoPerforma
 const CryptoPage = lazyWithRetry(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazyWithRetry(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
+const ToolsPage = lazyWithRetry(() => import("./pages/tools/ToolsPage.tsx"));
+const JournalPage = lazyWithRetry(() => import("./pages/tools/JournalPage.tsx"));
+const MarginPage = lazyWithRetry(() => import("./pages/tools/MarginPage.tsx"));
+const BreadthPage = lazyWithRetry(() => import("./pages/tools/BreadthPage.tsx"));
 const FnoReplayPage = lazyWithRetry(() => import("./pages/FnoReplayPage.tsx"));
 const FnoMarketPage = lazyWithRetry(() => import("./pages/FnoMarketPage.tsx"));
 const AdminFnoPage = lazyWithRetry(() => import("./pages/admin/AdminFnoPage.tsx"));
@@ -200,7 +204,7 @@ const routeImports: Record<string, () => Promise<unknown>> = {
   "/portfolio/crypto/performance": () => import("./pages/CryptoPerformancePage.tsx"),
   "/crypto": () => import("./pages/CryptoPage.tsx"),
   "/charts": () => import("./pages/ChartsPage.tsx"),
-  "/backtest": () => import("./pages/BacktestPage.tsx"),
+  "/tools": () => import("./pages/tools/ToolsPage.tsx"),
   "/sip": () => import("./pages/SipPage.tsx"),
   "/stock-detail": () => import("./pages/StockDetailPage.tsx"),
   "/crypto-detail": () => import("./pages/CryptoDetailPage.tsx"),
@@ -546,7 +550,13 @@ const App = () => {
               <Route path="/portfolio/crypto/performance" element={<ProtectedRoute><FeatureGate flag="crypto_enabled"><CryptoPerformancePage /></FeatureGate></ProtectedRoute>} />
               <Route path="/crypto" element={<ProtectedRoute><FeatureGate flag="crypto_enabled"><CryptoPage /></FeatureGate></ProtectedRoute>} />
               <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
-              <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
+              <Route path="/backtest" element={<Navigate to="/tools" replace />} />
+              <Route path="/tools" element={<ProtectedRoute><ToolsPage /></ProtectedRoute>} />
+              <Route path="/tools/journal" element={<ProtectedRoute><JournalPage /></ProtectedRoute>} />
+              <Route path="/tools/margin" element={<ProtectedRoute><MarginPage /></ProtectedRoute>} />
+              <Route path="/tools/breadth" element={<ProtectedRoute><BreadthPage /></ProtectedRoute>} />
+              <Route path="/tools/custom-backtest" element={<ProtectedRoute><BacktestPage key="custom" toolMode="custom" /></ProtectedRoute>} />
+              <Route path="/tools/preset-backtest" element={<ProtectedRoute><BacktestPage key="templates" toolMode="templates" /></ProtectedRoute>} />
               <Route path="/fno" element={<ProtectedRoute><FnoReplayPage /></ProtectedRoute>} />
               <Route path="/fno/market" element={<ProtectedRoute><FnoMarketPage /></ProtectedRoute>} />
               <Route path="/fno/:kind" element={<ProtectedRoute><FnoReplayPage /></ProtectedRoute>} />

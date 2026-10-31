@@ -197,6 +197,27 @@
       "when": 1793482016398,
       "tag": "0027_fno_monthly_contract_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1793484109205,
+      "tag": "0028_tools_owned_journals",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1793484259575,
+      "tag": "0029_tools_margin_and_breadth_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1793484385674,
+      "tag": "0030_tools_server_margin_accounting",
+      "breakpoints": true
     }
   ]
 }

@@ -1122,6 +1122,7 @@ export type Database = {
           id: string
           limit_price_usd: number
           locked_amount: number
+          margin_settings: Json
           order_category: string
           pair: string
           parent_order_id: string | null
@@ -1145,6 +1146,7 @@ export type Database = {
           id?: string
           limit_price_usd: number
           locked_amount?: number
+          margin_settings?: Json
           order_category?: string
           pair: string
           parent_order_id?: string | null
@@ -1168,6 +1170,7 @@ export type Database = {
           id?: string
           limit_price_usd?: number
           locked_amount?: number
+          margin_settings?: Json
           order_category?: string
           pair?: string
           parent_order_id?: string | null
@@ -1211,6 +1214,66 @@ export type Database = {
           sort_order?: number
           symbol?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      custom_margin_audit: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          new_settings: Json | null
+          old_settings: Json | null
+          user_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          new_settings?: Json | null
+          old_settings?: Json | null
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          new_settings?: Json | null
+          old_settings?: Json | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      custom_margin_settings: {
+        Row: {
+          crypto_leverage: number
+          fno_margin_pct: number | null
+          pledge_charge: number
+          stock_interest_pct: number
+          stock_leverage: number
+          unpledge_charge: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          crypto_leverage?: number
+          fno_margin_pct?: number | null
+          pledge_charge?: number
+          stock_interest_pct?: number
+          stock_leverage?: number
+          unpledge_charge?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          crypto_leverage?: number
+          fno_margin_pct?: number | null
+          pledge_charge?: number
+          stock_interest_pct?: number
+          stock_leverage?: number
+          unpledge_charge?: number
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2254,6 +2317,21 @@ export type Database = {
         }
         Relationships: []
       }
+      journal_tags: {
+        Row: {
+          name: string
+          user_id: string
+        }
+        Insert: {
+          name: string
+          user_id: string
+        }
+        Update: {
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       limit_orders: {
         Row: {
           allow_market_fallback: boolean
@@ -2271,6 +2349,7 @@ export type Database = {
           last_status_reason: string | null
           limit_price: number
           locked_amount: number
+          margin_settings: Json
           metadata: Json
           order_category: string
           order_kind: string
@@ -2308,6 +2387,7 @@ export type Database = {
           last_status_reason?: string | null
           limit_price: number
           locked_amount: number
+          margin_settings?: Json
           metadata?: Json
           order_category?: string
           order_kind?: string
@@ -2345,6 +2425,7 @@ export type Database = {
           last_status_reason?: string | null
           limit_price?: number
           locked_amount?: number
+          margin_settings?: Json
           metadata?: Json
           order_category?: string
           order_kind?: string
@@ -2375,6 +2456,78 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      market_breadth_leases: {
+        Row: {
+          last_attempt_at: string | null
+          lease_until: string
+          market: string
+          owner: string | null
+        }
+        Insert: {
+          last_attempt_at?: string | null
+          lease_until?: string
+          market: string
+          owner?: string | null
+        }
+        Update: {
+          last_attempt_at?: string | null
+          lease_until?: string
+          market?: string
+          owner?: string | null
+        }
+        Relationships: []
+      }
+      market_breadth_snapshots: {
+        Row: {
+          advancers: number
+          bucket_at: string
+          cumulative_ad: number
+          decliners: number
+          details: Json
+          expected: number
+          ingested_at: string
+          market: string
+          missing: number
+          net: number
+          session_date: string
+          source_at: string | null
+          source_to: string | null
+          unchanged: number
+        }
+        Insert: {
+          advancers: number
+          bucket_at: string
+          cumulative_ad?: number
+          decliners: number
+          details?: Json
+          expected: number
+          ingested_at?: string
+          market: string
+          missing: number
+          net: number
+          session_date: string
+          source_at?: string | null
+          source_to?: string | null
+          unchanged: number
+        }
+        Update: {
+          advancers?: number
+          bucket_at?: string
+          cumulative_ad?: number
+          decliners?: number
+          details?: Json
+          expected?: number
+          ingested_at?: string
+          market?: string
+          missing?: number
+          net?: number
+          session_date?: string
+          source_at?: string | null
+          source_to?: string | null
+          unchanged?: number
+        }
+        Relationships: []
       }
       news_config: {
         Row: {
@@ -2991,11 +3144,14 @@ export type Database = {
       }
       paper_positions: {
         Row: {
+          borrowed_notional: number
+          collateral: number
           created_at: string
           currency: string
           current_price: number
           entry_price: number
           id: string
+          margin_settings: Json
           market: string
           quantity: number
           side: string
@@ -3004,11 +3160,14 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          borrowed_notional?: number
+          collateral?: number
           created_at?: string
           currency?: string
           current_price?: number
           entry_price: number
           id?: string
+          margin_settings?: Json
           market?: string
           quantity: number
           side?: string
@@ -3017,11 +3176,14 @@ export type Database = {
           user_id: string
         }
         Update: {
+          borrowed_notional?: number
+          collateral?: number
           created_at?: string
           currency?: string
           current_price?: number
           entry_price?: number
           id?: string
+          margin_settings?: Json
           market?: string
           quantity?: number
           side?: string
@@ -4358,6 +4520,111 @@ export type Database = {
           key?: string
           updated_at?: string
           value?: Json
+        }
+        Relationships: []
+      }
+      tool_closed_trades: {
+        Row: {
+          closed_at: string
+          currency: string
+          details: Json
+          entry_price: number | null
+          exit_price: number | null
+          initial_risk: number | null
+          journal_key: string
+          market: string
+          opened_at: string | null
+          quantity: number | null
+          realized_pnl: number
+          source_trade_id: string
+          symbol: string
+          user_id: string
+        }
+        Insert: {
+          closed_at: string
+          currency?: string
+          details?: Json
+          entry_price?: number | null
+          exit_price?: number | null
+          initial_risk?: number | null
+          journal_key: string
+          market: string
+          opened_at?: string | null
+          quantity?: number | null
+          realized_pnl: number
+          source_trade_id: string
+          symbol: string
+          user_id: string
+        }
+        Update: {
+          closed_at?: string
+          currency?: string
+          details?: Json
+          entry_price?: number | null
+          exit_price?: number | null
+          initial_risk?: number | null
+          journal_key?: string
+          market?: string
+          opened_at?: string | null
+          quantity?: number | null
+          realized_pnl?: number
+          source_trade_id?: string
+          symbol?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      trade_journals: {
+        Row: {
+          ai_review: Json | null
+          created_at: string
+          journal_key: string
+          journal_key_type: string
+          note: string
+          parent_trade_id: string | null
+          pattern_data_id: string | null
+          pattern_id: string | null
+          reflection: string
+          reviewed_at: string | null
+          screenshot_path: string | null
+          setup_label: string
+          tags: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ai_review?: Json | null
+          created_at?: string
+          journal_key: string
+          journal_key_type: string
+          note?: string
+          parent_trade_id?: string | null
+          pattern_data_id?: string | null
+          pattern_id?: string | null
+          reflection?: string
+          reviewed_at?: string | null
+          screenshot_path?: string | null
+          setup_label?: string
+          tags?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ai_review?: Json | null
+          created_at?: string
+          journal_key?: string
+          journal_key_type?: string
+          note?: string
+          parent_trade_id?: string | null
+          pattern_data_id?: string | null
+          pattern_id?: string | null
+          reflection?: string
+          reviewed_at?: string | null
+          screenshot_path?: string | null
+          setup_label?: string
+          tags?: string[]
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -6516,6 +6783,7 @@ export type Database = {
         Returns: string
       }
       rollup_admin_daily_stats: { Args: { p_days?: number }; Returns: number }
+      save_custom_margin: { Args: { _settings?: Json }; Returns: Json }
       sell_sip_units: {
         Args: {
           _holding_id: string
@@ -6544,6 +6812,16 @@ export type Database = {
         Args: { _user_id: string }
         Returns: undefined
       }
+      tools_claim_breadth: {
+        Args: { _market: string; _owner: string }
+        Returns: boolean
+      }
+      tools_commit_breadth: {
+        Args: { _market: string; _owner: string; _snapshot: Json }
+        Returns: boolean
+      }
+      tools_effective_margin: { Args: { _user_id: string }; Returns: Json }
+      tools_margin_enabled: { Args: never; Returns: boolean }
       update_mission_progress: {
         Args: { _mission_id: string; _user_id: string }
         Returns: Json

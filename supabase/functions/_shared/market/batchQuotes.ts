@@ -16,7 +16,7 @@ const HEADERS = {
   "Accept": "application/json,text/plain,*/*",
 };
 
-export interface BatchQuote { symbol: string; price: number; previousClose: number; changePct: number; closes?: number[] }
+export interface BatchQuote { symbol: string; price: number; previousClose: number; changePct: number; closes?: number[]; sourceAt?: number }
 
 export interface BatchQuoteOptions {
   /** Provider bar interval; "1d" (default) for change-only, "5m" for an intraday series. */
@@ -46,10 +46,11 @@ export interface BatchQuoteResult {
 function parseSpark(json: any, out: Map<string, BatchQuote>, withSeries = false) {
   // Two observed shapes: { SYM: {...} } and { spark: { result: [{symbol, response:[{meta}]}] } }
   const clean = (a: unknown) => Array.isArray(a) ? a.filter((v): v is number => typeof v === "number" && Number.isFinite(v)) : [];
-  const add = (sym: string, price: unknown, prev: unknown, closes: unknown) => {
+  const add = (sym: string, price: unknown, prev: unknown, closes: unknown, timestamp?: unknown) => {
     const p = Number(price), pc = Number(prev);
     if (!sym || !Number.isFinite(p) || p <= 0 || !Number.isFinite(pc) || pc <= 0) return;
     const q: BatchQuote = { symbol: sym.toUpperCase(), price: p, previousClose: pc, changePct: ((p - pc) / pc) * 100 };
+    const source = Number(timestamp); if (Number.isFinite(source) && source > 0) q.sourceAt = source * 1000;
     if (withSeries) q.closes = clean(closes);
     out.set(q.symbol, q);
   };
@@ -57,7 +58,7 @@ function parseSpark(json: any, out: Map<string, BatchQuote>, withSeries = false)
     for (const r of json.spark.result || []) {
       const resp = r?.response?.[0];
       const meta = resp?.meta;
-      if (meta) add(r.symbol, meta.regularMarketPrice, meta.previousClose ?? meta.chartPreviousClose, resp?.indicators?.quote?.[0]?.close);
+      if (meta) add(r.symbol, meta.regularMarketPrice, meta.previousClose ?? meta.chartPreviousClose, resp?.indicators?.quote?.[0]?.close, meta.regularMarketTime ?? resp?.timestamp?.at(-1));
     }
     return;
   }
@@ -65,7 +66,7 @@ function parseSpark(json: any, out: Map<string, BatchQuote>, withSeries = false)
     const e = v as any;
     if (!e || typeof e !== "object") continue;
     const price = e.fulldayPrice ?? clean(e.close).at(-1) ?? null;
-    add(e.symbol || k, price, e.previousClose ?? e.chartPreviousClose, e.close);
+    add(e.symbol || k, price, e.previousClose ?? e.chartPreviousClose, e.close, e.timestamp?.at(-1));
   }
 }
 

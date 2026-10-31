@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, BarChart3, CreditCard, GitBranch } from 'lucide-react';
+import { Activity, Bitcoin, CandlestickChart, Briefcase, Wrench, Blocks, BarChart3, CreditCard, GitBranch } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import BrandLogo from '@/components/BrandLogo';
@@ -10,7 +10,7 @@ const NAV_ITEMS = [
   { to: '/crypto', label: 'Crypto', icon: Bitcoin, group: 'Markets' },
   { to: '/fno', label: 'F&O', icon: GitBranch, group: 'Markets' },
   { to: '/charts', label: 'Charts', icon: CandlestickChart, group: 'Analysis' },
-  { to: '/backtest', label: 'Backtest', icon: FlaskConical, group: 'Analysis' },
+  { to: '/tools', label: 'Tools', icon: Wrench, group: 'Analysis' },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase, group: 'Account' },
   { to: '/sip', label: 'SIP Plans', icon: BarChart3, group: 'Account' },
   { to: '/credits', label: 'Credits', icon: CreditCard, group: 'Account' },
