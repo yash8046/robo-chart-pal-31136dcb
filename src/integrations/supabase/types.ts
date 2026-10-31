@@ -1903,18 +1903,21 @@ export type Database = {
       fno_order_worker_config: {
         Row: {
           callback_url: string | null
+          cursor_user_id: string | null
           id: boolean
           lease_token: string | null
           lease_until: string | null
         }
         Insert: {
           callback_url?: string | null
+          cursor_user_id?: string | null
           id?: boolean
           lease_token?: string | null
           lease_until?: string | null
         }
         Update: {
           callback_url?: string | null
+          cursor_user_id?: string | null
           id?: boolean
           lease_token?: string | null
           lease_until?: string | null

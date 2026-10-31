@@ -29,6 +29,21 @@ export default function FnoOrderWatcher() {
   });
 
   useEffect(() => {
+    if (!user?.id || !enabled) return;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      void client.invalidateQueries({ queryKey: ['fno-account'] });
+      void client.invalidateQueries({ queryKey: ['fno-orders-active'] });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [user?.id, enabled, client]);
+
+  useEffect(() => {
     if (!user?.id || !enabled || active === 0) return;
     let stopped = false;
     const checkFnoOrders = async () => {

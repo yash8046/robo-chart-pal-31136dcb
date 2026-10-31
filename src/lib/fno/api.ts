@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { availableCash, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
@@ -54,8 +54,14 @@ export function emitFnoBalance(account: FnoAccount) {
 export function useFnoAccount(enabled = true) {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ['fno-account'], queryFn: () => fnoRequest<FnoAccountResult>({ action: 'account' }), enabled, staleTime: 30_000 });
+  useEffect(() => {
+    if (!query.data) return;
+    emitFnoBalance(query.data.account);
+    if (query.data.orders) client.setQueryData(['fno-orders-active'], query.data.orders.filter(o => o.status === 'pending' || o.status === 'open').length);
+  }, [query.data, client]);
   const apply = useCallback((r: FnoAccountResult) => {
     const prev = client.getQueryData<FnoAccountResult>(['fno-account']);
+    if (prev && prev.version > r.version) return;
     client.setQueryData(['fno-account'], { ...r, settings: r.settings ?? prev?.settings });
     if (r.orders) client.setQueryData(['fno-orders-active'], r.orders.filter(o => o.status === 'pending' || o.status === 'open').length);
     emitFnoBalance(r.account);

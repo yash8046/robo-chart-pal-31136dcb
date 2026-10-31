@@ -6,7 +6,7 @@ import { createPushBatcher, must, startJobRun } from '../_shared/notifications/j
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { findInstrument, isFnoMarketOpen, istDate } from '../_shared/options/instruments.ts';
 import { loadQuote, marketOf } from '../_shared/options/quote.ts';
-import { canCheckFnoOrders, fnoFillOrder, quoteIsFresh, type OrderAccount } from '../_shared/options/orderWorker.ts';
+import { canCheckFnoOrders, fnoFillOrder, quoteIsFresh, isOrderMaintenanceMinute, type OrderAccount } from '../_shared/options/orderWorker.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
 import type { FnoOrder, OrderEvent } from '../_shared/options/orders.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
@@ -31,7 +31,7 @@ Deno.serve(async req => {
       .select('exchange').eq('holiday_date', istDate(started)).eq('is_full_day', true).in('exchange', ['NSE', 'BSE'])) as { exchange: string }[];
     if (holidays.length) return json({ ok: true, skipped: 'trading_holiday' });
     // At exactly the closing minute run maintenance only; no fresh trades at 15:30.
-    const closeMinute = new Date(started + 19_800_000).toISOString().slice(11, 16) === '15:30';
+    const closeMinute = isOrderMaintenanceMinute(started);
     if (!isFnoMarketOpen(started) && !closeMinute) return json({ ok: true, skipped: 'market_closed' });
     claimed = must('fno_claim_order_tick', await admin.rpc('fno_claim_order_tick', { _token: token })) === true;
     if (!claimed) return json({ ok: true, skipped: 'overlap' });
@@ -66,10 +66,14 @@ Deno.serve(async req => {
             const market = quotes.get(s);
             return market && quoteIsFresh(market.nowMs, nowMs) ? { ...market, nowMs } : null;
           }, {
-            commit: async (expected, result) => must('commit', await admin.rpc('fno_commit_order_account', {
-              _user_id: user_id, _expected_version: expected, _state: result.account,
-              _orders: result.changed, _trades: result.trades, _events: result.events,
-            })) as number | null,
+            commit: async (expected, result) => {
+              const response = await admin.rpc('fno_commit_order_account', {
+                _user_id: user_id, _expected_version: expected, _state: result.account,
+                _orders: result.changed, _trades: result.trades, _events: result.events,
+              });
+              if (response.error) throw new Error(response.error.message);
+              return typeof response.data === 'number' ? response.data : null;
+            },
           });
           if (filled.conflict) conflicts++;
           else if (filled.result.changed.length) {
@@ -79,7 +83,8 @@ Deno.serve(async req => {
         } catch (e) { failedAccounts++; console.warn('fno order account deferred', e instanceof Error ? e.message : String(e)); }
         after = user_id;
       }
-      more = users.length === 100;
+      const lastUser = users[users.length - 1]?.user_id;
+      more = users.length === 100 || after !== lastUser;
       if (!more) after = null;
     }
     must('save cursor', await admin.from('fno_order_worker_config').update({ cursor_user_id: after }).eq('lease_token', token));

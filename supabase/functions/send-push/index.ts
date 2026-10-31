@@ -12,6 +12,7 @@ const corsHeaders = {
 };
 
 import { classifyFcm } from './fcmClassify.ts';
+import { shouldSendTrackedDevice, isCompletedPersonalClaim } from './personalTracking.ts';
 const BROADCAST_CATEGORIES = new Set(['market_insight', 'education', 'top_gainers', 'top_losers', 'crypto_movers']);
 
 // Runs an .in() query over an explicit caller-supplied id list in slices and
@@ -533,7 +534,7 @@ async function computeUnreadCounts(admin: any, userIds: string[]): Promise<Map<s
 async function personalSend(ctx: any): Promise<Response> {
     const { admin, projectId, serviceAccount, user_ids, title, body, data = {}, category, phase,
       skip_push = false, skip_center = false, ignore_daily_cap = false,
-      dedupe_window_minutes = 360, market_region, isBroadcast } = ctx;
+      dedupe_window_minutes = 360, market_region, isBroadcast, trackedAlertKey = null } = ctx;
     // ─── Resolve target user IDs (explicit list) ───
     let targetUserIds: string[] = [];
     if (Array.isArray(user_ids) && user_ids.length) {
@@ -547,7 +548,7 @@ async function personalSend(ctx: any): Promise<Response> {
     }
 
     // ─── Personal dedupe: only remove users who already got THIS key. ───
-    if (category && data?.dedupe_key && targetUserIds.length) {
+    if (!trackedAlertKey && category && data?.dedupe_key && targetUserIds.length) {
       const since = new Date(Date.now() - dedupe_window_minutes * 60_000).toISOString();
       const dupRows = await chunkedIn(targetUserIds, (slice) => admin
         .from('notifications')
@@ -756,9 +757,30 @@ async function personalSend(ctx: any): Promise<Response> {
       if (full) nameByUser.set((p as any).id, full.split(/\s+/)[0]);
     }
 
+    const previous = new Map<string, { status: string; attempt_count: number }>();
+    if (trackedAlertKey) {
+      const { data: deliveries, error } = await admin.from('push_deliveries')
+        .select('device_id,status,attempt_count').eq('alert_key', trackedAlertKey);
+      if (error) throw new Error(`push delivery lookup: ${error.message}`);
+      for (const delivery of deliveries ?? []) previous.set(delivery.device_id, delivery);
+    }
+    const eligibleTokens = trackedAlertKey ? tokenRows.filter((t: any) => {
+      const prior = previous.get(t.id);
+      return shouldSendTrackedDevice(prior, MAX_DEVICE_ATTEMPTS);
+    }) : tokenRows;
     const r = await deliverTokens(admin, {
       projectId, serviceAccount, title, body, notifData, category, skip_center,
-    }, tokenRows, nameByUser, { retryInline: true });
+    }, eligibleTokens, nameByUser, { retryInline: !trackedAlertKey });
+    if (trackedAlertKey && r.outcomes.length) {
+      const deliveries = r.outcomes.map(x => ({
+        alert_key: trackedAlertKey, user_id: x.row.user_id, device_id: x.row.id,
+        status: x.result, attempt_count: (previous.get(x.row.id)?.attempt_count ?? 0) + 1,
+        last_error: x.result === 'sent' ? null : `${x.status}: ${x.body.slice(0, 200)}`,
+        updated_at: new Date().toISOString(), sent_at: x.result === 'sent' ? new Date().toISOString() : null,
+      }));
+      const { error } = await admin.from('push_deliveries').upsert(deliveries, { onConflict: 'alert_key,user_id,device_id' });
+      if (error) throw new Error(`push delivery save: ${error.message}`);
+    }
 
     console.log(`[send-push] ${category}/${phase || '-'}: users=${targetUserIds.length} devices=${tokenRows.length} sent=${r.sent} failed=${r.failed} stale=${r.stale} permanent=${r.permanent} inline_retried=${r.inline_retried} center=${skip_center ? 0 : targetUserIds.length}`);
 
@@ -768,6 +790,36 @@ async function personalSend(ctx: any): Promise<Response> {
       broadcast: isBroadcast,
       skipped_quiet: targetUserIds.length - pushTargets.length,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+}
+
+// Service-only personal outbox sends reuse the broadcast claim and per-device receipts.
+// An inbox row is not proof that every device received its push.
+async function trackedPersonalSend(ctx: any): Promise<Response> {
+  const key = `personal:${ctx.category}:${ctx.data?.dedupe_key}:${ctx.user_ids?.join(',')}`;
+  const token = crypto.randomUUID();
+  const { data, error } = await ctx.admin.rpc('push_alert_claim', {
+    p_key: key, p_category: ctx.category, p_token: token,
+    p_max_attempts: MAX_ALERT_ATTEMPTS, p_lease_seconds: 120,
+  });
+  if (error) throw new Error(`personal push claim: ${error.message}`);
+  const claim = Array.isArray(data) ? data[0] : data;
+  if (!claim?.claimed) return jsonResponse(isCompletedPersonalClaim(claim?.reason)
+    ? { sent: 0, skipped: 'completed' } : { error: 'Personal push already claimed or exhausted' });
+  try {
+    const response = await personalSend({ ...ctx, trackedAlertKey: key });
+    const stats = await response.json();
+    const ok = response.ok && !stats.error && !(stats.failed > 0);
+    const { error: saveError } = await ctx.admin.from('push_alerts').update({
+      status: ok ? 'completed' : 'failed', stats, updated_at: new Date().toISOString(),
+      completed_at: ok ? new Date().toISOString() : null,
+    }).eq('alert_key', key).eq('claim_token', token);
+    if (saveError) throw new Error(saveError.message);
+    return jsonResponse(stats, response.status);
+  } catch (e) {
+    await ctx.admin.from('push_alerts').update({ status: 'failed', last_error: String(e).slice(0, 300) })
+      .eq('alert_key', key).eq('claim_token', token);
+    throw e;
+  }
 }
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -938,7 +990,9 @@ Deno.serve(async (req) => {
       for (const it of items) {
         if (!it || it.all_users || !Array.isArray(it.user_ids) || !it.title || !it.body) { results.push({ error: "invalid batch item" }); continue; }
         try {
-          const res = await personalSend({ ...it, admin, projectId, serviceAccount, isBroadcast: false });
+          const context = { ...it, trackedAlertKey: null, admin, projectId, serviceAccount, isBroadcast: false };
+          const res = it.server_track === true && it.category && it.data?.dedupe_key
+            ? await trackedPersonalSend(context) : await personalSend(context);
           const j = await res.json();
           results.push(res.ok ? j : { error: j?.error ?? `status ${res.status}` });
         } catch (e) { results.push({ error: String((e as any)?.message || e) }); }
