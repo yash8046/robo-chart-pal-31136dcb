@@ -159,7 +159,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
           <Button className={cn('min-h-12 w-full rounded-full text-base font-semibold', side === 'buy' ? 'replay-buy' : 'replay-sell')} variant="outline" disabled={!canSubmit} onClick={submit}>
             {pending && <Loader2 className="animate-spin" />}{side === 'buy' ? 'Buy' : 'Sell'} {lots} lot{lots > 1 ? 's' : ''} · {cta}
           </Button>
-          <p className="text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Fills are priced on the server from the live index and a model volatility, not exchange quotes. Not SEBI/SEC registered; not investment advice.</p>
+          <p className="text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Server-priced model premiums use the underlying and its volatility, not exchange quotes. Not SEBI/SEC registered; not investment advice.</p>
         </div>}
       </SheetContent>
     </Sheet>

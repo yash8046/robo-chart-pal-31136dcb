@@ -1,6 +1,7 @@
 // Server-side underlying quote for F&O practice pricing: live index + India VIX model IV.
 // Shared by fno-paper (fills) and fno-ai-insight (chain summaries); per-instance cache.
 import { fetchChart, fetchLivePrice } from '../market/yahoo.ts';
+import { adminClient } from '../edgeGuard.ts';
 import { instrumentForExpiry, isFnoMarketOpen, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
 import type { MarketInputs } from './chain.ts';
 import { realizedVolatility, stockTicks } from './volatility.ts';
@@ -21,6 +22,14 @@ export async function stockVolatility(inst: FnoInstrument): Promise<{ iv: number
   const pending = volatilityInflight.get(key);
   if (pending) return pending;
   const job = (async () => {
+    const dbKey = `fno-stock-volatility:${key}`;
+    const admin = adminClient();
+    const { data: stored } = await admin.from('stock_quotes_cache').select('payload,expires_at').eq('cache_key', dbKey).maybeSingle();
+    const payload = stored?.payload;
+    if (stored && Date.parse(stored.expires_at) > Date.now() && payload && typeof payload.iv === 'number' && payload.iv > 0 && typeof payload.asOf === 'string' && typeof payload.optionTick === 'number' && typeof payload.futureTick === 'number') {
+      volatilityCache.set(key, { ...payload, at: Date.now() });
+      return payload;
+    }
     const today = istDate(Date.now());
     const history = [...(await dailyCloses(inst)).entries()].filter(([date]) => date < today).sort(([a], [b]) => a.localeCompare(b));
     const last = history.at(-1);
@@ -31,6 +40,7 @@ export async function stockVolatility(inst: FnoInstrument): Promise<{ iv: number
     const result = { at: Date.now(), iv, asOf: last[0], ...stockTicks(monthEnd[1]) };
     if (volatilityCache.size >= 300) volatilityCache.delete(volatilityCache.keys().next().value ?? '');
     volatilityCache.set(key, result);
+    await admin.from('stock_quotes_cache').upsert({ cache_key: dbKey, payload: result, expires_at: new Date(Date.now() + 6 * 3600_000).toISOString() }, { onConflict: 'cache_key' });
     return result;
   })().finally(() => volatilityInflight.delete(key));
   volatilityInflight.set(key, job);
