@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Chart logo and live F&O request (2026-10-31)
+- [ ] Add separate cached live contract quotes using ordinary public requests; test real source response and keep historical trading isolated
 - [x] Remove the added Algo Insight logo from the chart without removing the brand elsewhere
 - [x] Check live NSE F&O sources and free wrappers against official terms; no verified zero-cost commercial redistribution grant found; logo removal verified in signed-in Charts and build OK
 - [ ] Connect free live F&O contract data — blocked on a source with verified public-app data reuse permission; never substitute live quotes into historical replay
