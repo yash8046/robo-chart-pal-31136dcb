@@ -23,7 +23,11 @@ Activation still requires actual contract OHLCV, historical expiry/lot metadata 
 
 ## Validation
 ### Live data follow-up (2026-10-31)
-The requested free-library/scraping route was checked again for live NSE F&O display. Public endpoint availability and an open-source wrapper licence do not establish commercial market-data redistribution permission. No free source with verified rights was identified, so no live scraper was connected and historical replay is unchanged.
+The requested free-library/scraping route was checked again for live NSE F&O display. Public endpoint availability and an open-source wrapper licence do not establish commercial market-data redistribution permission. No free source with verified rights was identified.
+
+On the user's subsequent explicit request, a separate read-only live quote workspace and authenticated `fno-live` endpoint were implemented using the current public derivatives endpoint identified in nsepython. Ordinary requests only: no CAPTCHA bypass, proxy rotation, or cookie restriction bypass. Successes and failures cache for 60 seconds with in-flight deduplication; refresh is manual. The endpoint never provides replay bars or trading prices.
+
+The legacy quote-derivative endpoint returned 404 in research; the current GetQuoteApi/getSymbolDerivativesData route returned JSON for a researched symbol, but deployed requests for NIFTY returned no usable data, and direct NIFTY/BANKNIFTY requests timed out. Live delivery is therefore not verified or represented as working. Signed-in Charts Futures/Options calls show the explicit unavailable state; no overflow or page errors. 15 live-parser/replay tests passed and build OK. Source timestamps are displayed verbatim rather than claiming after-hours snapshots are streaming prices.
 
 Additional primary references:
 - https://www.nseindia.com/static/nse-terms-of-use
