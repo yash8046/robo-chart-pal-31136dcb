@@ -2,7 +2,7 @@
 // (Black-Scholes on the live underlying + model IV); a licensed market-data adapter can
 // implement the same interface later without UI changes.
 import { bsPrice, DEFAULT_RATE, greeks, intrinsic, roundTick, yearsTo, type Greeks, type OptionType } from './math.ts';
-import { expiryMs, listExpiries, type FnoInstrument } from './instruments.ts';
+import { expiryMs, instrumentForExpiry, listExpiries, type FnoInstrument } from './instruments.ts';
 
 export interface MarketInputs {
   spot: number;
@@ -15,6 +15,8 @@ export interface MarketInputs {
   skew?: number;
   /** Index dividend yield used for futures carry. */
   dividendYield?: number;
+  optionTick?: number;
+  futureTick?: number;
 }
 
 export interface OptionQuote extends Greeks {
@@ -62,13 +64,13 @@ export function strikeIv(strike: number, market: Pick<MarketInputs, 'spot' | 'iv
 export function optionPremium(type: OptionType, strike: number, expiry: string, market: MarketInputs, tick = 0.05): number {
   const T = yearsTo(expiryMs(expiry), market.nowMs);
   const raw = bsPrice(type, market.spot, strike, T, market.rate ?? DEFAULT_RATE, strikeIv(strike, market));
-  return roundTick(raw, tick, T > 0);
+  return roundTick(raw, market.optionTick ?? tick, T > 0);
 }
 
 /** Futures fair value by cost of carry: S × e^{(r − q)T}. */
 export function futurePrice(expiry: string, market: MarketInputs, tick = 0.05): number {
   const T = yearsTo(expiryMs(expiry), market.nowMs);
-  return roundTick(market.spot * Math.exp(((market.rate ?? DEFAULT_RATE) - (market.dividendYield ?? DEFAULT_DIVIDEND_YIELD)) * T), tick);
+  return roundTick(market.spot * Math.exp(((market.rate ?? DEFAULT_RATE) - (market.dividendYield ?? DEFAULT_DIVIDEND_YIELD)) * T), market.futureTick ?? tick);
 }
 
 /** Model mark for previous close: same IV, underlying at prevClose, one day more time. */
@@ -98,6 +100,7 @@ export const analyticalProvider: OptionChainProvider = {
   listExpiries,
   genStrikes,
   computeChain(inst, expiry, market, strikeCount = 15) {
+    inst = instrumentForExpiry(inst, expiry);
     const atm = atmStrike(market.spot, inst.strikeStep);
     return genStrikes(market.spot, inst.strikeStep, strikeCount).map(strike => ({
       strike,
@@ -113,6 +116,6 @@ export function futuresBoard(inst: FnoInstrument, market: MarketInputs): FutureQ
   return monthly.map(expiry => {
     const ltp = futurePrice(expiry, market, inst.tickSize);
     const prev = previousMark(m => futurePrice(expiry, m, inst.tickSize), market);
-    return { expiry, ltp, basis: Number((ltp - market.spot).toFixed(2)), changePct: prev ? ((ltp - prev) / prev) * 100 : null, lotSize: inst.lotSize };
+    return { expiry, ltp, basis: Number((ltp - market.spot).toFixed(2)), changePct: prev ? ((ltp - prev) / prev) * 100 : null, lotSize: instrumentForExpiry(inst, expiry).lotSize };
   });
 }

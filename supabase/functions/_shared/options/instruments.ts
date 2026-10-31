@@ -19,6 +19,8 @@ export interface FnoInstrument {
   /** Model IV multiplier applied to India VIX (or fallback IV) for this underlying. */
   ivFactor: number;
   fallbackIv: number;
+  contractMonths?: Record<string, { lot_size: number; strike_step: number; strike_steps?: number[] }>;
+  reviewDue?: string;
 }
 
 /** Built-in defaults; public.fno_instrument_specs overrides them at runtime (setFnoInstruments). */
@@ -34,6 +36,7 @@ export interface FnoInstrumentSpecRow {
   symbol: string; name: string; kind: string; exchange: string; underlying_yahoo: string;
   lot_size: number; strike_step: number | string; tick_size: number | string; expiry_weekday: number;
   weekly_expiry: boolean; iv_factor: number | string; fallback_iv: number | string; is_active: boolean; sort_order?: number;
+  contract_months?: unknown; review_due?: string | null;
 }
 
 let registry: FnoInstrument[] = [...FNO_INSTRUMENTS];
@@ -51,6 +54,7 @@ export function specRowsToInstruments(rows: FnoInstrumentSpecRow[]): { instrumen
       lotSize: lot, tickSize: tick, strikeStep: step, exchange: r.exchange === 'BSE' ? 'BSE' : 'NSE',
       expiry: { weekday: wd as ExpiryRule['weekday'], weekly: !!r.weekly_expiry },
       ivFactor: Number(r.iv_factor) > 0 ? Number(r.iv_factor) : 1, fallbackIv: Number(r.fallback_iv) > 0 ? Number(r.fallback_iv) : 0.15,
+      contractMonths: parseContractMonths(r.contract_months), reviewDue: r.review_due ?? undefined,
     });
     if (!r.is_active) off.push(r.symbol);
   }
@@ -72,6 +76,25 @@ export function isInstrumentActive(symbol: string): boolean { return !inactive.h
 
 export function findInstrument(symbol: string): FnoInstrument | undefined {
   return registry.find(item => item.symbol === symbol);
+}
+
+export function parseContractMonths(value: unknown): NonNullable<FnoInstrument['contractMonths']> {
+  const out: NonNullable<FnoInstrument['contractMonths']> = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  for (const [month, raw] of Object.entries(value)) {
+    if (!/^\d{4}-\d{2}$/.test(month) || !raw || typeof raw !== 'object') continue;
+    const entry = raw as Record<string, unknown>;
+    const lot = Number(entry.lot_size), step = Number(entry.strike_step);
+    if (Number.isInteger(lot) && lot > 0 && Number.isFinite(step) && step > 0) out[month] = { lot_size: lot, strike_step: step, strike_steps: Array.isArray(entry.strike_steps) ? entry.strike_steps.filter((v): v is number => typeof v === 'number' && v > 0) : undefined };
+  }
+  return out;
+}
+
+/** Snapshot the selected expiry's metadata; existing ledgers retain their own lots. */
+export function instrumentForExpiry(inst: FnoInstrument, expiry: string): FnoInstrument {
+  const month = inst.contractMonths?.[expiry.slice(0, 7)];
+  if (inst.kind === 'stock' && !month) throw new Error('Stock contract metadata needs review for this expiry.');
+  return month ? { ...inst, lotSize: month.lot_size, strikeStep: month.strike_step } : inst;
 }
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
@@ -128,7 +151,7 @@ export function listExpiries(inst: FnoInstrument, nowMs: number, weeklyCount = 4
     const adj = adjustForHoliday(lastWeekdayOfMonth(today.getUTCFullYear(), today.getUTCMonth() + m, inst.expiry.weekday));
     if (live(adj)) { out.add(ymd(adj)); months++; }
   }
-  return [...out].sort();
+  return [...out].sort().filter(date => inst.kind !== 'stock' || !!inst.contractMonths?.[date.slice(0, 7)]);
 }
 
 /** True if `expiry` is the monthly (last-week) contract for its month. */

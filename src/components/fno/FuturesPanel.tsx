@@ -5,7 +5,8 @@ import { fmtExpiry, inr, marketInputs, type FnoQuote } from '@/lib/fno/api';
 import type { FnoTicket } from './FnoTradeSheet';
 
 export default function FuturesPanel({ quote, onTrade }: { quote: FnoQuote; onTrade: (t: FnoTicket) => void }) {
-  const inst = findInstrument(quote.symbol)!;
+  const inst = findInstrument(quote.symbol);
+  if (!inst) return null;
   const board = futuresBoard(inst, marketInputs(quote));
   return (
     <div className="space-y-2 p-3">
@@ -25,7 +26,7 @@ export default function FuturesPanel({ quote, onTrade }: { quote: FnoQuote; onTr
           </div>
         </div>
       ))}
-      <p className="px-1 text-[11px] text-muted-foreground">Fair value by cost of carry on the live index. Open interest is not shown because no licensed exchange feed is connected.</p>
+      <p className="px-1 text-[11px] text-muted-foreground">Fair value by cost of carry on the underlying. Open interest is unavailable.</p>
     </div>
   );
 }

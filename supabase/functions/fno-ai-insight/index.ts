@@ -10,7 +10,7 @@ import { aiIdempotencyKey, consumeAfterSuccess, precheckBalance } from '../_shar
 import { getApiSetting } from '../_shared/apiSettings.ts';
 import { withWritingQuality } from '../_shared/ai/writingQuality.ts';
 import { fetchChart } from '../_shared/market/yahoo.ts';
-import { findInstrument, isMonthlyExpiry, validateFnoExpiry } from '../_shared/options/instruments.ts';
+import { findInstrument, instrumentForExpiry, isMonthlyExpiry, validateFnoExpiry } from '../_shared/options/instruments.ts';
 import { validateLegs } from '../_shared/options/ledger.ts';
 import { indiaVix, loadQuote, marketOf } from '../_shared/options/quote.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
@@ -66,7 +66,10 @@ Deno.serve(async req => {
     const settings = await loadFnoRuntime(admin);
     if (!settings.enabled || !settings.aiEnabled) return json({ error: 'F&O AI Insight is turned off right now.', code: 'fno_ai_disabled' }, 403);
 
-    const inst = findInstrument(body.symbol);
+    const baseInst = findInstrument(body.symbol);
+    let inst;
+    try { inst = baseInst ? instrumentForExpiry(baseInst, body.expiry) : undefined; }
+    catch { return json({ error: 'Stock contract metadata needs review for this expiry.' }, 400); }
     if (!inst) return json({ error: 'Unsupported instrument.' }, 400);
     let quote;
     try { quote = await loadQuote(inst); } catch { return json({ status: 'unavailable', message: 'Underlying price is unavailable right now.' }); }

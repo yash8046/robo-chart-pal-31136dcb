@@ -5,7 +5,7 @@ import { Area, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip,
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
 import { cn } from '@/lib/utils';
-import { findInstrument, isMonthlyExpiry } from '../../../supabase/functions/_shared/options/instruments';
+import { findInstrument, instrumentForExpiry, isMonthlyExpiry } from '../../../supabase/functions/_shared/options/instruments';
 import { atmStrike, genStrikes } from '../../../supabase/functions/_shared/options/chain';
 import { priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
 import { analyzeStrategy, buildTemplate, STRATEGY_TEMPLATES, type LegSpec, type PricedLeg, type StrategyTemplate } from '../../../supabase/functions/_shared/options/strategy';
@@ -17,7 +17,9 @@ import { FnoExplainButton, FnoViewGenerator } from './FnoAiInsight';
 const fmtMoney = (v: number | null) => v === null ? 'Unlimited' : inr(v, 0);
 
 export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuote; expiry: string }) {
-  const inst = findInstrument(quote.symbol)!;
+  const baseInst = findInstrument(quote.symbol);
+  if (!baseInst) throw new Error('Unsupported instrument.');
+  const inst = instrumentForExpiry(baseInst, expiry);
   const atm = atmStrike(quote.spot, inst.strikeStep);
   const [template, setTemplate] = useState<StrategyTemplate | 'Custom'>('Iron Condor');
   const [legs, setLegs] = useState<LegSpec[]>(() => buildTemplate('Iron Condor', atm, inst.strikeStep));
