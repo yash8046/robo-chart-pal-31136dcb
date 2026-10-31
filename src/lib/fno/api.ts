@@ -17,11 +17,36 @@ export interface FnoAccountResult { account: FnoAccount; version: number; market
 
 export class FnoRequestError extends Error { constructor(message: string, public code?: string) { super(message); } }
 
+// Concurrent quote/account/order requests share one recovery, never a refresh storm.
+let refreshingSession: ReturnType<typeof supabase.auth.refreshSession> | null = null;
+async function refreshFnoSession() {
+  if (!refreshingSession) refreshingSession = supabase.auth.refreshSession();
+  try { return await refreshingSession; }
+  finally { refreshingSession = null; }
+}
+
 export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('fno-paper', { body });
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session?.access_token) {
+    throw new FnoRequestError('Sign in again to continue F&O practice.', 'auth_required');
+  }
+  const invoke = (token: string) => supabase.functions.invoke('fno-paper', {
+    body, headers: { Authorization: `Bearer ${token}` },
+  });
+  let { data, error } = await invoke(sessionData.session.access_token);
+  // A 401 is rejected before any account mutation. Never retry ambiguous network
+  // failures or other statuses: doing so could repeat an already committed order.
+  if ((error as { context?: Response } | null)?.context?.status === 401) {
+    const refreshed = await refreshFnoSession().catch(() => null);
+    const session = refreshed?.data.session;
+    if (refreshed && !refreshed.error && session?.access_token && session.user.id === sessionData.session.user.id) {
+      ({ data, error } = await invoke(session.access_token));
+    }
+  }
   if (error) {
     const context = (error as { context?: Response }).context;
-    const payload = context ? await context.json().catch(() => null) : null;
+    const payload = context ? await context.clone().json().catch(() => null) : null;
+    if (context?.status === 401) throw new FnoRequestError('Sign in again to continue F&O practice.', 'auth_required');
     throw new FnoRequestError(payload?.error ?? error.message, payload?.code);
   }
   if (data?.error) throw new FnoRequestError(data.error, data.code);
