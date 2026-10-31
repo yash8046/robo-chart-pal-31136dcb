@@ -37,9 +37,11 @@ export default function FnoOrderWatcher() {
       try {
         const r = await fnoRequest<FnoAccountResult>({ action: 'fill_orders' });
         const prev = client.getQueryData<FnoAccountResult>(['fno-account']);
+        if (prev && prev.version > r.version) return;
         client.setQueryData(['fno-account'], { ...r, settings: r.settings ?? prev?.settings });
         if (r.orders) client.setQueryData(['fno-orders-active'], r.orders.filter(o => o.status === 'pending' || o.status === 'open').length);
-        if (r.events?.length) { notifyFnoEvents(r.events); emitFnoBalance(r.account); }
+        if (r.events?.length) notifyFnoEvents(r.events);
+        if (prev?.version !== r.version) emitFnoBalance(r.account);
       } catch { /* next tick retries */ } finally { busy.current = false; }
     };
     void checkFnoOrders();

@@ -7,9 +7,10 @@ import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edg
 import { findInstrument, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
-import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, placeBracketOrder, placeLimitOrder, runOrderBook, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
+import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, placeBracketOrder, placeLimitOrder, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
 import { dailyCloses, loadQuote, marketOf, type FnoServerQuote } from '../_shared/options/quote.ts';
+import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 
 const Symbol = z.string().min(1).max(20);
@@ -44,7 +45,7 @@ Deno.serve(async req => {
     if (!parsed.success) return respond({ error: 'Invalid request.', details: parsed.error.flatten().fieldErrors }, 400);
     const body = parsed.data;
     const admin = adminClient();
-    const settings = await loadFnoRuntime(admin);
+    const settings = await loadFnoRuntime(admin, true);
 
     if (body.action === 'quote') {
       const inst = findInstrument(body.symbol);
@@ -73,8 +74,8 @@ Deno.serve(async req => {
     let account = row.state as FnoAccount;
     let orders = (activeRows ?? []) as FnoOrder[];
 
-    const commit = async (state: FnoAccount, expected: number, changed: FnoOrder[] = [], trades: TradeRow[] = []): Promise<number | null> => {
-      const { data, error: rpcError } = await admin.rpc('fno_commit_account', { _user_id: userId, _expected_version: expected, _state: state, _orders: changed, _trades: trades });
+    const commit = async (state: FnoAccount, expected: number, changed: FnoOrder[] = [], trades: TradeRow[] = [], events: BookResult['events'] = []): Promise<number | null> => {
+      const { data, error: rpcError } = await admin.rpc('fno_commit_order_account', { _user_id: userId, _expected_version: expected, _state: state, _orders: changed, _trades: trades, _events: events });
       if (rpcError) throw new Error('Practice account could not be saved.');
       return typeof data === 'number' ? data : null;
     };
@@ -121,9 +122,9 @@ Deno.serve(async req => {
       return quotes.get(inst.symbol) ?? null;
     };
     const ctxBase = { nowMs: Date.now(), marginPct: settings.marginPct, entriesBlocked: settings.tradingKill || !settings.enabled };
-    const marketMap = (): ((s: string) => MarketInputs | null) => s => { const q = quotes.get(s); return q ? marketOf(q, ctxBase.nowMs) : null; };
+    const marketMap = (): ((s: string) => MarketInputs | null) => s => { const q = quotes.get(s); return q && quoteIsFresh(q.asOf, ctxBase.nowMs) ? marketOf(q, ctxBase.nowMs) : null; };
     const finish = async (result: BookResult, extra: Record<string, unknown> = {}) => {
-      const v = await commit(result.account, version, result.changed, result.trades);
+      const v = await commit(result.account, version, result.changed, result.trades, result.events);
       if (v === null) return conflict();
       account = result.account; version = v;
       return reply({ events: result.events, ...extra });
@@ -132,9 +133,12 @@ Deno.serve(async req => {
     if (body.action === 'fill_orders') {
       const symbols = [...new Set(orders.filter(isActive).map(o => o.instrument))];
       await Promise.all(symbols.map(s => { const i = findInstrument(s); return i ? quoteFor(i) : null; }));
-      const result = runOrderBook(account, orders, { ...ctxBase, market: marketMap() });
-      if (!result.changed.length) return reply({ events: [] });
-      return finish(result);
+      const filled = await fnoFillOrder({ state: account, version }, orders, settings, ctxBase.nowMs, marketMap(), {
+        commit: (expected, result) => commit(result.account, expected, result.changed, result.trades, result.events),
+      });
+      if (filled.conflict || filled.version === null) return conflict();
+      account = filled.result.account; version = filled.version;
+      return reply({ events: filled.result.events });
     }
 
     if (body.action === 'cancel_order') {
