@@ -47,6 +47,7 @@ export default function FnoReplayPage() {
   const requestBusy = useRef(false);
   const sessionRef = useRef<ReplaySession | null>(null);
   const resumedId = useRef('');
+  const restoredDataset = useRef('');
   sessionRef.current = session;
 
   const refreshCatalog = useCallback(async () => {
@@ -59,6 +60,7 @@ export default function FnoReplayPage() {
   useEffect(() => { refreshCatalog(); }, [refreshCatalog, plan]);
   useEffect(() => {
     if (!kind || !selectedDataset || !user) return;
+    if (restoredDataset.current === selectedDataset) { restoredDataset.current = ''; return; }
     const token = ++operation.current;
     clock.current?.pause(); setPlaying(false); setSession(null); setDataset(null); setLoading(true); setError('');
     loadReplayDataset(user.id, selectedDataset).then(data => {
@@ -115,6 +117,8 @@ export default function FnoReplayPage() {
     try { const result = await replayRequest<{ session: ReplaySession; dataset: ReplayDataset; capabilities: ReplayCapabilities }>({ action: 'resume', sessionId: id });
       // Cancel any normal date load before restoring the checkpoint.
       operation.current += 1;
+      if (selectedDataset !== result.dataset.id) { restoredDataset.current = result.dataset.id; setSelectedDataset(result.dataset.id); }
+      setLoading(false);
       setDataset(result.dataset); setContractId(result.session.contract_id); setSession(result.session); sessionRef.current = result.session; setCaps(result.capabilities); setCursor(result.session.cursor); clock.current?.seek(result.session.cursor); setSpeed(Number(result.session.speed)); setTimeframe(result.session.timeframe);
     }
     catch (e) { setError(e instanceof Error ? e.message : 'Saved session unavailable.'); }
