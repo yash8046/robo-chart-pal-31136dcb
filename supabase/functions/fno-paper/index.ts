@@ -1,90 +1,36 @@
 // F&O practice trading (virtual money). Every fill is priced here from the live
 // underlying + model IV with the shared Black-Scholes library; the app never sends prices.
+// Account ledger, orders and closed-trade rows commit together through fno_commit_account.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
-import { fetchChart, fetchLivePrice } from '../_shared/market/yahoo.ts';
-import { expiryMs, findInstrument, isFnoMarketOpen, isMonthlyExpiry, istDate, listExpiries, type FnoInstrument } from '../_shared/options/instruments.ts';
+import { findInstrument, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
-import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, settlementPrices, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
+import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
+import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, placeBracketOrder, placeLimitOrder, runOrderBook, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
+import { settleAccount } from '../_shared/options/settlement.ts';
+import { dailyCloses, loadQuote, marketOf, type FnoServerQuote } from '../_shared/options/quote.ts';
+import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 
 const Symbol = z.string().min(1).max(20);
+const Expiry = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Version = z.number().int().min(0);
 const Leg = z.object({ kind: z.enum(['option', 'future']), optionType: z.enum(['CE', 'PE']).optional(), strike: z.number().positive().max(1_000_000).optional(), side: z.enum(['buy', 'sell']), lots: z.number().int().min(1).max(50) });
+const Price = z.number().positive().max(10_000_000);
 const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('quote'), symbol: Symbol }),
   z.object({ action: z.literal('account') }),
-  z.object({ action: z.literal('open'), version: z.number().int().min(0), symbol: Symbol, expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), strategyName: z.string().max(40).optional(), legs: z.array(Leg).min(1).max(4) }),
-  z.object({ action: z.literal('close'), version: z.number().int().min(0), positionId: z.string().uuid() }),
-  z.object({ action: z.literal('reset'), version: z.number().int().min(0) }),
+  z.object({ action: z.literal('open'), version: Version, symbol: Symbol, expiry: Expiry, strategyName: z.string().max(40).optional(), legs: z.array(Leg).min(1).max(4) }),
+  z.object({ action: z.literal('close'), version: Version, positionId: z.string().uuid() }),
+  z.object({ action: z.literal('reset'), version: Version }),
+  z.object({ action: z.literal('place_limit'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, limitPrice: Price, timeInForce: z.enum(['DAY', 'IOC']) }),
+  z.object({ action: z.literal('place_bracket'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, stopLoss: Price, target: Price }),
+  z.object({ action: z.literal('cancel_order'), version: Version, orderId: z.string().uuid() }),
+  z.object({ action: z.literal('modify_sl_tp'), version: Version, groupId: z.string().uuid(), stopLoss: Price, target: Price }),
+  z.object({ action: z.literal('fill_orders') }),
 ]);
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-
-interface Quote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback'; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number }
-
-const QUOTE_TTL_MS = 10_000;
-const quoteCache = new Map<string, { at: number; quote: Quote }>();
-const quoteInflight = new Map<string, Promise<Quote>>();
-let vixCache: { at: number; value: number | null } | null = null;
-
-async function indiaVix(): Promise<number | null> {
-  if (vixCache && Date.now() - vixCache.at < 60_000) return vixCache.value;
-  try {
-    const v = (await fetchLivePrice('^INDIAVIX')).regularMarketPrice;
-    vixCache = { at: Date.now(), value: v && v > 0 && v < 150 ? v : null };
-  } catch { vixCache = { at: Date.now(), value: null }; }
-  return vixCache.value;
-}
-
-async function loadQuote(inst: FnoInstrument): Promise<Quote> {
-  const hit = quoteCache.get(inst.symbol);
-  if (hit && Date.now() - hit.at < QUOTE_TTL_MS) return hit.quote;
-  const pending = quoteInflight.get(inst.symbol);
-  if (pending) return pending;
-  const job = (async () => {
-    const [live, vix] = await Promise.all([fetchLivePrice(inst.underlyingYahoo), indiaVix()]);
-    if (!(live.regularMarketPrice && live.regularMarketPrice > 0)) throw new Error('no_spot');
-    const now = Date.now();
-    const quote: Quote = {
-      symbol: inst.symbol, spot: live.regularMarketPrice, prevClose: live.previousClose,
-      iv: vix ? (vix / 100) * inst.ivFactor : inst.fallbackIv, ivSource: vix ? 'india_vix' : 'fallback',
-      asOf: now, marketOpen: isFnoMarketOpen(now),
-      expiries: listExpiries(inst, now), futuresExpiries: listExpiries({ ...inst, expiry: { ...inst.expiry, weekly: false } }, now),
-      lotSize: inst.lotSize, strikeStep: inst.strikeStep,
-    };
-    quoteCache.set(inst.symbol, { at: now, quote });
-    return quote;
-  })().finally(() => quoteInflight.delete(inst.symbol));
-  quoteInflight.set(inst.symbol, job);
-  return job;
-}
-
-const marketOf = (q: Quote, nowMs = Date.now()): MarketInputs => ({ spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs });
-
-/** Settles positions whose expiry close has passed, at the official daily close of the expiry date. */
-async function settleExpired(account: FnoAccount): Promise<{ account: FnoAccount; changed: boolean }> {
-  const now = Date.now();
-  const due = account.positions.filter(p => expiryMs(p.expiry) <= now);
-  if (!due.length) return { account, changed: false };
-  const closes = new Map<string, Map<string, number>>();
-  let next = account, changed = false;
-  for (const position of due) {
-    const inst = findInstrument(position.instrument);
-    if (!inst) continue;
-    if (!closes.has(inst.symbol)) {
-      const daily = new Map<string, number>();
-      try {
-        const chart = await fetchChart({ symbol: inst.underlyingYahoo, interval: '1d', range: '3mo', timeoutMs: 6000 });
-        chart.timestamps.forEach((t, i) => { const c = chart.quote.close[i]; if (c && c > 0) daily.set(istDate(t * 1000), c); });
-      } catch { /* retried on the next account load */ }
-      closes.set(inst.symbol, daily);
-    }
-    const settle = closes.get(inst.symbol)!.get(position.expiry);
-    if (!settle) continue;
-    next = closeFnoPosition(next, position.id, settlementPrices(position, settle), 'expiry', expiryMs(position.expiry));
-    changed = true;
-  }
-  return { account: next, changed };
-}
+const conflict = () => respond({ error: 'Account changed in another window. Refresh.', code: 'conflict' }, 409);
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -97,6 +43,8 @@ Deno.serve(async req => {
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return respond({ error: 'Invalid request.', details: parsed.error.flatten().fieldErrors }, 400);
     const body = parsed.data;
+    const admin = adminClient();
+    const settings = await loadFnoRuntime(admin);
 
     if (body.action === 'quote') {
       const inst = findInstrument(body.symbol);
@@ -105,7 +53,6 @@ Deno.serve(async req => {
       catch (e) { console.warn('fno-paper quote unavailable', inst.symbol, e instanceof Error ? e.message : e); return respond({ status: 'unavailable', message: 'Underlying price is unavailable right now.', retryAfterSeconds: 15 }); }
     }
 
-    const admin = adminClient();
     const { data: profile, error: profileError } = await admin.from('profiles').select('onboarding_completed').eq('id', userId).maybeSingle();
     if (profileError || !profile?.onboarding_completed) return respond({ error: 'Complete account setup before practice trading.' }, 403);
 
@@ -119,64 +66,134 @@ Deno.serve(async req => {
       ({ data: row, error } = await admin.from('fno_paper_accounts').select('state,version,initial_cash').eq('user_id', userId).single());
       if (error || !row) throw new Error('Practice account could not be created.');
     }
+    const { data: activeRows, error: ordersError } = await admin.from('fno_orders').select('*').eq('user_id', userId).in('status', ['pending', 'open']);
+    if (ordersError) throw new Error('Orders could not be loaded.');
 
     let version = row.version as number;
-    const commit = async (state: FnoAccount, expected: number) => {
-      const { data, error: updateError } = await admin.from('fno_paper_accounts').update({ state, version: expected + 1, updated_at: new Date().toISOString() }).eq('user_id', userId).eq('version', expected).select('version');
-      if (updateError) throw new Error('Practice account could not be saved.');
-      if (!data?.length) return null;
-      return expected + 1;
-    };
-
     let account = row.state as FnoAccount;
-    if (body.action !== 'account' && body.version !== row.version) {
+    let orders = (activeRows ?? []) as FnoOrder[];
+
+    const commit = async (state: FnoAccount, expected: number, changed: FnoOrder[] = [], trades: TradeRow[] = []): Promise<number | null> => {
+      const { data, error: rpcError } = await admin.rpc('fno_commit_account', { _user_id: userId, _expected_version: expected, _state: state, _orders: changed, _trades: trades });
+      if (rpcError) throw new Error('Practice account could not be saved.');
+      return typeof data === 'number' ? data : null;
+    };
+    const recentOrders = async () => {
+      const { data } = await admin.from('fno_orders').select('*').eq('user_id', userId).order('updated_at', { ascending: false }).limit(60);
+      return (data ?? []) as FnoOrder[];
+    };
+    const reply = async (extra: Record<string, unknown> = {}) => respond({ account, version, marketOpen: isFnoMarketOpen(Date.now()), orders: await recentOrders(), ...extra });
+
+    if (body.action !== 'account' && body.action !== 'fill_orders' && body.version !== version) {
       return respond({ error: 'Account changed in another window. Refresh.', code: 'conflict', account, version }, 409);
     }
-    const settled = await settleExpired(account);
-    if (settled.changed) {
-      const v = await commit(settled.account, version);
-      if (v === null) return respond({ error: 'Account changed in another window. Refresh.', code: 'conflict' }, 409);
-      account = settled.account; version = v;
+
+    // Fallback settlement (the scheduled fno-settle-expiries job is the source of truth).
+    const closes = new Map<string, Map<string, number> | null>();
+    const settled = await settleAccount(account, orders, Date.now(), async (inst, ymd) => {
+      if (!closes.has(inst.symbol)) { try { closes.set(inst.symbol, await dailyCloses(inst)); } catch { closes.set(inst.symbol, null); } }
+      return closes.get(inst.symbol)?.get(ymd) ?? null;
+    });
+    if (settled.changedAny) {
+      const v = await commit(settled.account, version, settled.changed, settled.trades);
+      if (v === null) return conflict();
+      account = settled.account; orders = settled.orders.filter(isActive); version = v;
     }
-    if (body.action === 'account') return respond({ account, version, marketOpen: isFnoMarketOpen(Date.now()) });
+    if (body.action === 'account') return reply({ settings: { tradingKill: settings.tradingKill, marginPct: settings.marginPct } });
 
     if (body.action === 'reset') {
       if (account.positions.length) return respond({ error: 'Square off all positions before resetting.' }, 400);
+      if (orders.some(isActive)) return respond({ error: 'Cancel open orders before resetting.' }, 400);
       const fresh = createFnoAccount(Number(row.initial_cash));
       const v = await commit(fresh, version);
-      if (v === null) return respond({ error: 'Account changed in another window. Refresh.', code: 'conflict' }, 409);
-      return respond({ account: fresh, version: v });
+      if (v === null) return conflict();
+      account = fresh; version = v;
+      return reply();
     }
 
-    if (!isFnoMarketOpen(Date.now())) return respond({ error: 'F&O market is closed. Orders are accepted 9:15 AM – 3:30 PM IST on trading days.', code: 'market_closed' }, 409);
+    if (!settings.enabled) return respond({ error: 'F&O practice is turned off right now.', code: 'fno_disabled' }, 403);
+    const entryAction = body.action === 'open' || body.action === 'place_limit' || body.action === 'place_bracket';
+    if (entryAction && settings.tradingKill) return respond({ error: 'New F&O practice orders are paused right now. Existing positions and orders are unaffected.', code: 'trading_paused' }, 423);
 
-    let nextAccount: FnoAccount;
-    if (body.action === 'open') {
-      const inst = findInstrument(body.symbol);
-      if (!inst) return respond({ error: 'Unsupported instrument.' }, 400);
-      try { validateLegs(body.legs, inst); } catch (e) { return respond({ error: (e as Error).message }, 400); }
-      let quote: Quote;
-      try { quote = await loadQuote(inst); } catch { return respond({ status: 'unavailable', message: 'Underlying price is unavailable; order not placed.', retryAfterSeconds: 15 }); }
-      const hasFuture = body.legs.some(l => l.kind === 'future');
-      if (!quote.expiries.includes(body.expiry) && !quote.futuresExpiries.includes(body.expiry)) return respond({ error: 'Expiry is not open for trading.' }, 400);
-      if (hasFuture && !isMonthlyExpiry(inst, body.expiry)) return respond({ error: 'Futures trade on monthly expiries only.' }, 400);
-      if (body.legs.some(l => l.kind === 'option') && !quote.expiries.includes(body.expiry)) return respond({ error: 'Options are not listed for this expiry.' }, 400);
-      const market = marketOf(quote);
-      const legs: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market) }));
-      try { nextAccount = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs, strategyName: body.strategyName, market }); }
+    const quotes = new Map<string, FnoServerQuote | null>();
+    const quoteFor = async (inst: FnoInstrument) => {
+      if (!quotes.has(inst.symbol)) { try { quotes.set(inst.symbol, await loadQuote(inst)); } catch { quotes.set(inst.symbol, null); } }
+      return quotes.get(inst.symbol) ?? null;
+    };
+    const ctxBase = { nowMs: Date.now(), marginPct: settings.marginPct, entriesBlocked: settings.tradingKill || !settings.enabled };
+    const marketMap = (): ((s: string) => MarketInputs | null) => s => { const q = quotes.get(s); return q ? marketOf(q, ctxBase.nowMs) : null; };
+    const finish = async (result: BookResult, extra: Record<string, unknown> = {}) => {
+      const v = await commit(result.account, version, result.changed, result.trades);
+      if (v === null) return conflict();
+      account = result.account; version = v;
+      return reply({ events: result.events, ...extra });
+    };
+
+    if (body.action === 'fill_orders') {
+      const symbols = [...new Set(orders.filter(isActive).map(o => o.instrument))];
+      await Promise.all(symbols.map(s => { const i = findInstrument(s); return i ? quoteFor(i) : null; }));
+      const result = runOrderBook(account, orders, { ...ctxBase, market: marketMap() });
+      if (!result.changed.length) return reply({ events: [] });
+      return finish(result);
+    }
+
+    if (body.action === 'cancel_order') {
+      try { return await finish(cancelOrder(account, orders, body.orderId, ctxBase.nowMs)); }
       catch (e) { return respond({ error: (e as Error).message }, 400); }
-    } else {
+    }
+
+    if (body.action === 'modify_sl_tp') {
+      const sample = orders.find(o => o.bracket_group_id === body.groupId);
+      const inst = sample ? findInstrument(sample.instrument) : undefined;
+      if (!inst) return respond({ error: 'Bracket not found.' }, 404);
+      await quoteFor(inst);
+      try { return await finish(modifyBracket(account, orders, body.groupId, body.stopLoss, body.target, { ...ctxBase, market: marketMap() })); }
+      catch (e) { return respond({ error: (e as Error).message }, 400); }
+    }
+
+    // Remaining actions open or close positions.
+    if (body.action === 'close') {
+      if (!isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'F&O market is closed. Square-off is available 9:15 AM – 3:30 PM IST on trading days.', code: 'market_closed' }, 409);
       const position = account.positions.find(p => p.id === body.positionId);
       if (!position) return respond({ error: 'Position not found.' }, 404);
       const inst = findInstrument(position.instrument)!;
-      let quote: Quote;
-      try { quote = await loadQuote(inst); } catch { return respond({ status: 'unavailable', message: 'Underlying price is unavailable; position not squared off.', retryAfterSeconds: 15 }); }
+      const quote = await quoteFor(inst);
+      if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; position not squared off.', retryAfterSeconds: 15 });
       const market = marketOf(quote);
-      nextAccount = closeFnoPosition(account, position.id, position.legs.map(l => priceLeg(l, inst, position.expiry, market)), 'square_off', market.nowMs);
+      const next = closeFnoPosition(account, position.id, position.legs.map(l => priceLeg(l, inst, position.expiry, market)), 'square_off', market.nowMs);
+      return finish(afterPositionsClosed(next, orders, [next.history[0]], ctxBase.nowMs), { closed: next.history[0] });
     }
-    const v = await commit(nextAccount, version);
-    if (v === null) return respond({ error: 'Account changed in another window. Refresh.', code: 'conflict' }, 409);
-    return respond({ account: nextAccount, version: v });
+
+    const inst = findInstrument(body.symbol);
+    if (!inst || !isInstrumentActive(inst.symbol)) return respond({ error: 'This instrument is not open for practice trading.' }, 400);
+    const legs = body.action === 'open' ? body.legs : [body.leg];
+    try { validateLegs(legs, inst); } catch (e) { return respond({ error: (e as Error).message }, 400); }
+    const quote = await quoteFor(inst);
+    if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; order not placed.', retryAfterSeconds: 15 });
+    const hasFuture = legs.some(l => l.kind === 'future');
+    if (!quote.expiries.includes(body.expiry) && !quote.futuresExpiries.includes(body.expiry)) return respond({ error: 'Expiry is not open for trading.' }, 400);
+    if (hasFuture && !isMonthlyExpiry(inst, body.expiry)) return respond({ error: 'Futures trade on monthly expiries only.' }, 400);
+    if (legs.some(l => l.kind === 'option') && !quote.expiries.includes(body.expiry)) return respond({ error: 'Options are not listed for this expiry.' }, 400);
+    const market = marketOf(quote, ctxBase.nowMs);
+    const ctx = { ...ctxBase, market: marketMap() };
+
+    if (body.action === 'place_limit') {
+      try { return await finish(placeLimitOrder(account, orders, { id: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, limitPrice: body.limitPrice, timeInForce: body.timeInForce, market }, ctx)); }
+      catch (e) { return respond({ error: (e as Error).message }, 400); }
+    }
+
+    if (!isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'F&O market is closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; use a DAY limit to queue.', code: 'market_closed' }, 409);
+
+    if (body.action === 'place_bracket') {
+      try { return await finish(placeBracketOrder(account, orders, { entryOrderId: crypto.randomUUID(), positionId: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, stopLoss: body.stopLoss, target: body.target, market }, ctx)); }
+      catch (e) { return respond({ error: (e as Error).message }, 400); }
+    }
+
+    const priced: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market) }));
+    let next: FnoAccount;
+    try { next = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct: settings.marginPct }); }
+    catch (e) { return respond({ error: (e as Error).message }, 400); }
+    return finish({ account: next, orders, changed: [], trades: [], events: [] });
   } catch (e) {
     console.error('fno-paper error', e);
     return respond({ error: e instanceof Error ? e.message : 'Unexpected error.' }, 500);
