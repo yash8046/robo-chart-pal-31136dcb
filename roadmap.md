@@ -1,5 +1,9 @@
 # Roadmap
 
+## Gemini 3.1 Flash Lite everywhere (2026-10-31)
+- [ ] Align every AI feature, saved model setting and admin model list with Gemini 3.1 Flash Lite only
+- [ ] Verify model availability, selection tests and signed-in admin/AI flow
+
 ## Missing Elite upgrade in admin (2026-10-28)
 - [x] Trace the 18 October Elite payment: Google-confirmed ₹499 renewal was hidden under the 18 September purchase date
 - [x] Record confirmed renewals separately with duplicate guards; 4 tests pass; signed-in admin shows ₹598 for last 30 days and the 18/10/2026 Elite row
