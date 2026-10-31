@@ -5501,6 +5501,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      fno_replace_discovery: {
+        Args: { p_instruments: Json; p_source: string }
+        Returns: number
+      }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
       get_cron_secret: { Args: never; Returns: string }
       get_order_system_diagnostics: { Args: never; Returns: Json }
