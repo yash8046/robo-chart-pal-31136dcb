@@ -1,10 +1,18 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { z } from 'npm:zod@3.23.8';
 import { authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
-import { fetchFnoSnapshot } from './quotes.ts';
-import { resolveFnoLive } from './result.ts';
+import { parseRequest, type DataResult } from '../_shared/fno/model.ts';
+import { filterContracts, IngestionService } from '../_shared/fno/pipeline.ts';
+import { isTradingDay } from '../_shared/tradingCalendar.ts';
+import { createLogger } from '../_shared/telemetry/logger.ts';
+import { readInstruments, snapshotStore } from './store.ts';
+import { policy, source } from './config.ts';
 
-const Body = z.object({ underlying: z.enum(['NIFTY', 'BANKNIFTY']), kind: z.enum(['futures', 'options']) });
+const marketOpen = (now: number) => {
+  const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+  return isTradingDay(now, 'IN') && minutes >= 555 && minutes < 930;
+};
+const logger = createLogger('fno-live');
+const service = new IngestionService(source, snapshotStore, policy, Date.now, marketOpen, false, data => logger.info('ingestion', data));
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -12,11 +20,27 @@ Deno.serve(async req => {
   const auth = await authenticateRequest(req, corsHeaders);
   if (auth.error || !auth.userId) return auth.error ?? respond({ error: 'Sign in required.' }, 401);
   try {
-    const parsed = Body.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return respond({ error: 'Invalid contract request.' }, 400);
+    let input: ReturnType<typeof parseRequest>;
+    try { input = parseRequest(await req.json().catch(() => null)); } catch (error) { return respond({ error: error instanceof Error ? error.message : 'Invalid contract request.' }, 400); }
     const limit = await rateLimitCheck({ scope: 'fno-live', key: auth.userId, max: 10, windowSeconds: 60 });
     if (!limit.allowed) return respond({ error: 'Wait a moment before refreshing.' }, 429);
-    return respond(await resolveFnoLive(() => fetchFnoSnapshot(parsed.data.underlying, parsed.data.kind)));
+    const instruments = await readInstruments(source.id);
+    if (input.operation === 'status') return respond({ status: source.id === 'unconfigured' ? 'unavailable' : 'configured', source: source.id, mode: policy.mode, refreshSeconds: policy.refreshSeconds, delaySeconds: policy.delaySeconds, marketOpen: marketOpen(Date.now()), supportedInstruments: instruments.length });
+    if (input.operation === 'underlyings') return respond({ status: source.id === 'unconfigured' ? 'unavailable' : 'available', instruments, requestedCoverage: ['NIFTY','HDFCBANK'], message: source.id === 'unconfigured' ? 'An authorized F&O data source is not configured.' : undefined });
+    if (source.id === 'unconfigured') return respond({ status: 'unavailable', code: 'not_configured', message: 'An authorized F&O data source is not configured.', retryAfterSeconds: policy.refreshSeconds } satisfies DataResult);
+    const instrument = instruments.find(row => row.symbol === input.underlying);
+    if (!instrument) return respond({ error: 'Instrument not supported by the approved source.' }, 400);
+    const result = await service.read(instrument, input.kind, input.operation === 'replay' && input.at ? Date.parse(input.at) : undefined);
+    if (result.status === 'unavailable') return respond(result);
+    const filtered = filterContracts(result.snapshot, input.expiry, Date.now(), input.operation === 'replay');
+    if (input.expiry && filtered.code) return respond({ status: 'unavailable', code: filtered.code, message: 'The requested expiry has no available contracts.', retryAfterSeconds: policy.refreshSeconds });
+    const expiries = [...new Set(filtered.contracts.map(row => row.expiry))];
+    if (input.operation === 'expiries') return respond({ status: result.status, expiries, exchangeAt: result.snapshot.exchangeAt, ingestedAt: result.snapshot.ingestedAt, freshness: result.freshness });
+    // Page by strike so CE and PE cannot split across pages; never fetch per strike.
+    const keys = [...new Set(filtered.contracts.map(row => result.snapshot.kind === 'options' ? String(row.strike) : row.id))];
+    const page = new Set(keys.slice(input.offset, input.offset + input.limit));
+    return respond({ ...result, snapshot: { ...result.snapshot, contracts: filtered.contracts.filter(row => page.has(result.snapshot.kind === 'options' ? String(row.strike) : row.id)) }, expiries,
+      pagination: { total: keys.length, offset: input.offset, limit: input.limit, nextOffset: input.offset + input.limit < keys.length ? input.offset + input.limit : null } });
   } catch {
     console.error('[fno-live] Request processing failed');
     return respond({ error: 'Could not process this request. Please retry.' }, 500);

@@ -1678,6 +1678,156 @@ export type Database = {
         }
         Relationships: []
       }
+      fno_ingestion_state: {
+        Row: {
+          attempts: number
+          cache_key: string
+          failures: number
+          last_duration_ms: number | null
+          last_error: string | null
+          last_success_at: string | null
+          lease_until: string | null
+          next_attempt_at: string
+          owner: string | null
+          restricted: boolean
+          updated_at: string
+          upstream_requests: number
+          writes: number
+        }
+        Insert: {
+          attempts?: number
+          cache_key: string
+          failures?: number
+          last_duration_ms?: number | null
+          last_error?: string | null
+          last_success_at?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          owner?: string | null
+          restricted?: boolean
+          updated_at?: string
+          upstream_requests?: number
+          writes?: number
+        }
+        Update: {
+          attempts?: number
+          cache_key?: string
+          failures?: number
+          last_duration_ms?: number | null
+          last_error?: string | null
+          last_success_at?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          owner?: string | null
+          restricted?: boolean
+          updated_at?: string
+          upstream_requests?: number
+          writes?: number
+        }
+        Relationships: []
+      }
+      fno_instruments: {
+        Row: {
+          category: string
+          discovered_at: string
+          enabled: boolean
+          metadata: Json
+          name: string
+          source: string
+          symbol: string
+        }
+        Insert: {
+          category: string
+          discovered_at: string
+          enabled?: boolean
+          metadata?: Json
+          name: string
+          source: string
+          symbol: string
+        }
+        Update: {
+          category?: string
+          discovered_at?: string
+          enabled?: boolean
+          metadata?: Json
+          name?: string
+          source?: string
+          symbol?: string
+        }
+        Relationships: []
+      }
+      fno_latest_snapshots: {
+        Row: {
+          cache_key: string
+          exchange_at: string
+          fingerprint: string
+          ingested_at: string
+          kind: string
+          payload: Json
+          permission_evidence: string
+          release_at: string
+          source: string
+          symbol: string
+        }
+        Insert: {
+          cache_key: string
+          exchange_at: string
+          fingerprint: string
+          ingested_at: string
+          kind: string
+          payload: Json
+          permission_evidence: string
+          release_at: string
+          source: string
+          symbol: string
+        }
+        Update: {
+          cache_key?: string
+          exchange_at?: string
+          fingerprint?: string
+          ingested_at?: string
+          kind?: string
+          payload?: Json
+          permission_evidence?: string
+          release_at?: string
+          source?: string
+          symbol?: string
+        }
+        Relationships: []
+      }
+      fno_snapshot_history: {
+        Row: {
+          cache_key: string
+          exchange_at: string
+          expires_at: string
+          fingerprint: string
+          ingested_at: string
+          payload: Json
+          permission_evidence: string
+          release_at: string
+        }
+        Insert: {
+          cache_key: string
+          exchange_at: string
+          expires_at: string
+          fingerprint: string
+          ingested_at: string
+          payload: Json
+          permission_evidence: string
+          release_at: string
+        }
+        Update: {
+          cache_key?: string
+          exchange_at?: string
+          expires_at?: string
+          fingerprint?: string
+          ingested_at?: string
+          payload?: Json
+          permission_evidence?: string
+          release_at?: string
+        }
+        Relationships: []
+      }
       google_play_purchases: {
         Row: {
           acknowledged: boolean
@@ -5329,6 +5479,27 @@ export type Database = {
           _user_id: string
         }
         Returns: Json
+      }
+      fno_claim_ingestion: {
+        Args: { p_key: string; p_lease_seconds?: number; p_owner: string }
+        Returns: boolean
+      }
+      fno_finish_ingestion: {
+        Args: {
+          p_duration: number
+          p_error?: string
+          p_evidence: string
+          p_fingerprint: string
+          p_interval_seconds: number
+          p_key: string
+          p_owner: string
+          p_release_at: string
+          p_requests: number
+          p_restricted?: boolean
+          p_retention_seconds: number
+          p_snapshot: Json
+        }
+        Returns: boolean
       }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
       get_cron_secret: { Args: never; Returns: string }
