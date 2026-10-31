@@ -1,5 +1,11 @@
 # Roadmap
 
+## Reporting, SIP and Tools refinements (2026-10-31)
+- [ ] Remove duplicated desktop header area
+- [ ] Restore confirmed ₹499 Elite renewal in last-30-days reporting and regression coverage
+- [ ] Diagnose and repair cross-user SIP failures with atomic accounting tests
+- [ ] Refine Tools glass surfaces and Android touch controls; verify both themes and desktop/phone
+
 ## Additive Tools hub, journal, margin and breadth (2026-11-01)
 - [x] Audit existing backtests, trade records, pricing/accounting, permissions and market caches; approved additive plan
 - [x] Tools hub and old-path redirect; three-market custom/template-only backtests reuse existing engine (F&O underlying history explicitly labelled)
