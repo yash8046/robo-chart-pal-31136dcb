@@ -2230,6 +2230,78 @@ export type Database = {
         }
         Relationships: []
       }
+      gtt_orders: {
+        Row: {
+          created_at: string
+          expires_at: string
+          expiry: string
+          group_id: string
+          gtt_type: Database["public"]["Enums"]["gtt_type"]
+          id: string
+          instrument: string
+          kind: string
+          last_reason: string | null
+          limit_price: number | null
+          lot_size: number
+          lots: number
+          option_type: string | null
+          order_type: string
+          side: string
+          status: Database["public"]["Enums"]["gtt_status"]
+          strike: number | null
+          trigger_dir: Database["public"]["Enums"]["gtt_dir"]
+          trigger_price: number
+          triggered_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          expiry: string
+          group_id: string
+          gtt_type: Database["public"]["Enums"]["gtt_type"]
+          id?: string
+          instrument: string
+          kind: string
+          last_reason?: string | null
+          limit_price?: number | null
+          lot_size: number
+          lots: number
+          option_type?: string | null
+          order_type: string
+          side: string
+          status?: Database["public"]["Enums"]["gtt_status"]
+          strike?: number | null
+          trigger_dir: Database["public"]["Enums"]["gtt_dir"]
+          trigger_price: number
+          triggered_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          expiry?: string
+          group_id?: string
+          gtt_type?: Database["public"]["Enums"]["gtt_type"]
+          id?: string
+          instrument?: string
+          kind?: string
+          last_reason?: string | null
+          limit_price?: number | null
+          lot_size?: number
+          lots?: number
+          option_type?: string | null
+          order_type?: string
+          side?: string
+          status?: Database["public"]["Enums"]["gtt_status"]
+          strike?: number | null
+          trigger_dir?: Database["public"]["Enums"]["gtt_dir"]
+          trigger_price?: number
+          triggered_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       idempotency_keys: {
         Row: {
           completed_at: string | null
@@ -6202,6 +6274,7 @@ export type Database = {
         }
         Returns: Json
       }
+      gtt_sync_eval_schedule: { Args: never; Returns: undefined }
       has_permission: {
         Args: { _permission: string; _user_id: string }
         Returns: boolean
@@ -6887,6 +6960,9 @@ export type Database = {
     }
     Enums: {
       app_role: "super_admin" | "admin" | "moderator" | "support" | "analyst"
+      gtt_dir: "above" | "below"
+      gtt_status: "active" | "triggered" | "cancelled" | "expired" | "rejected"
+      gtt_type: "single" | "oco"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -7015,6 +7091,9 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["super_admin", "admin", "moderator", "support", "analyst"],
+      gtt_dir: ["above", "below"],
+      gtt_status: ["active", "triggered", "cancelled", "expired", "rejected"],
+      gtt_type: ["single", "oco"],
     },
   },
 } as const
