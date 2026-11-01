@@ -31,7 +31,7 @@ describe('device-only replay', () => {
   });
   it('isolates progress and local session lists by owner and day', () => {
     const saved = record(); writeLocalReplay('a', data.id, saved);
-    const next = sampleReplayDataset('2026-10-30'); writeLocalReplay('a', next.id, { ...saved, cursor: 30 });
+    const next = sampleReplayDataset('2026-10-28'); writeLocalReplay('a', next.id, { ...saved, cursor: 30 });
     expect(localReplayDays('a')).toEqual([next.id, data.id]); expect(localReplayDays('b')).toEqual([]);
     expect(readLocalReplay('b', data)).toBeNull(); expect(readLocalReplay('a', data)?.cursor).toBe(16); expect(readLocalReplay('a', next)?.cursor).toBe(30);
   });
