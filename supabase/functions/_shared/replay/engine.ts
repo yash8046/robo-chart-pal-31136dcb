@@ -37,7 +37,7 @@ function validateBars(bars: ReplayBar[], dataset: ReplayDataset) {
     const values = [bar.time, bar.open, bar.high, bar.low, bar.close];
     const date = new Date((bar.time - dataset.intervalSeconds) * 1000 + 19800000).toISOString().slice(0, 10);
     const minute = Math.floor(((bar.time * 1000 + 19800000) % 86400000) / 60000);
-    if (!values.every(Number.isFinite) || !Number.isInteger(bar.time) || bar.time <= previous || bar.low <= 0 || bar.high < Math.max(bar.open, bar.close) || bar.low > Math.min(bar.open, bar.close) || date !== dataset.date || minute < 555 || minute > 930 || (bar.volume !== undefined && (!Number.isFinite(bar.volume) || bar.volume < 0))) throw new Error('Invalid, unordered or out-of-session candles.');
+    if (!values.every(Number.isFinite) || !Number.isInteger(bar.time) || bar.time <= previous || bar.low <= 0 || bar.high < Math.max(bar.open, bar.close, bar.low) || bar.low > Math.min(bar.open, bar.close, bar.high) || date !== dataset.date || minute < 555 || minute > 930 || (bar.volume !== undefined && (!Number.isFinite(bar.volume) || bar.volume < 0))) throw new Error('Invalid, unordered or out-of-session candles.');
     previous = bar.time;
   }
 }
@@ -62,7 +62,7 @@ export function visibleReplayBars(contract: ReplayContract, timestamp: number, t
     const bucket = sessionStart + Math.floor((start - sessionStart) / timeframe) * timeframe;
     const last = output[output.length - 1];
     if (!last || last.time !== bucket) output.push({ ...bar, time: bucket });
-    else { last.high = Math.max(last.high, bar.high); last.low = Math.min(last.low, bar.low); last.close = bar.close; last.volume = (last.volume ?? 0) + (bar.volume ?? 0); }
+    else { last.high = Math.max(last.high, bar.high); last.low = Math.min(last.low, bar.low); last.close = bar.close; if (last.volume !== undefined && bar.volume !== undefined) last.volume += bar.volume; else delete last.volume; }
   }
   return output;
 }

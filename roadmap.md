@@ -1,5 +1,11 @@
 # Roadmap
 
+## Replay local-first repair
+- [ ] Local execution, debounced version-checked sync, and owner/day-scoped reload recovery
+- [ ] Persistent chart, incremental candles, truthful volume and responsive replay controls
+- [ ] Historical date/provider evidence and calendar states
+- [ ] Regression tests, authenticated offline replay flow, phone layout, and final evidence report
+
 ## F&O build pack (phases 01–04) — done
 - [x] 01 GTT: gtt_orders migration + flags + wake-on-demand cron, `gtt` API, `gtt-eval` evaluator, trade ticket GTT + OCO, Orders GTT section — API verified live (create/list/modify/cancel, OCO)
 - [x] 02 AMO: fno_orders AMO columns + flags, place_limit amo parking, modify_amo, `amo-release` cron — verified live (park → modify → cancel, funds released)

@@ -1,4 +1,7 @@
 .replay-workspace {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   padding-left: var(--app-safe-area-inset-left);
   padding-right: var(--app-safe-area-inset-right);
 }
@@ -41,7 +44,7 @@ html.is-native .replay-glass {
   background: linear-gradient(180deg, hsl(var(--panel-header)), hsl(var(--card)));
 }
 @media (max-width: 767px) {
-  .replay-canvas-size { height: clamp(260px, 43dvh, 440px); }
+  .replay-canvas-size { height: clamp(300px, 48dvh, 480px); }
   .replay-positions-sheet {
     top: auto;
     bottom: 0;
