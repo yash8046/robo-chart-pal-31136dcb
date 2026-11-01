@@ -15,9 +15,9 @@ const tools = [
 ];
 export default function ToolsPage() {
   const { t } = useTranslation();
-  return <ToolLayout title={t('nav.tools', 'Tools')}><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {tools.map(tool => <Button key={tool.path} variant="ghost" asChild className="glass-card h-auto min-h-40 justify-start rounded-lg p-6 text-left whitespace-normal">
-      <Link to={'to' in tool && tool.to ? tool.to : `/tools/${tool.path}`}><div className="flex w-full flex-col gap-6"><div className="flex justify-between"><tool.icon className="h-7 w-7 text-primary" /><ArrowUpRight className="h-5 w-5 text-muted-foreground" /></div><span className="text-lg font-semibold">{t(`tools.${tool.path}`, tool.name)}</span><span className="text-xs text-muted-foreground">Stocks · F&O · Crypto</span></div></Link>
+  return <ToolLayout title={t('nav.tools', 'Tools')}><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    {tools.map(tool => <Button key={tool.path} variant="ghost" asChild className="tool-hub-link h-auto min-h-20 justify-start rounded-lg px-4 py-3 text-left whitespace-normal">
+      <Link to={'to' in tool && tool.to ? tool.to : `/tools/${tool.path}`}><div className="flex w-full items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10"><tool.icon className="h-5 w-5 text-primary" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t(`tools.${tool.path}`, tool.name)}</span><span className="block text-[11px] font-normal text-muted-foreground">Stocks · F&O · Crypto</span></span><ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" /></div></Link>
     </Button>)}
   </div></ToolLayout>;
 }

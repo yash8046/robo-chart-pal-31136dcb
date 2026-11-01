@@ -1,4 +1,7 @@
 .replay-workspace {
+  --replay-surface: linear-gradient(180deg, hsl(var(--card) / .98), hsl(var(--panel-header) / .55));
+  --replay-inset: inset 0 1px 0 hsl(var(--foreground) / .05);
+  --replay-trade-shadow: 0 3px 8px hsl(var(--foreground) / .08), inset 0 1px 0 hsl(var(--background) / .7);
   width: 100%;
   max-width: 100%;
   overflow-x: clip;
@@ -6,10 +9,10 @@
   padding-right: var(--app-safe-area-inset-right);
 }
 .replay-glass {
-  background: linear-gradient(180deg, hsl(var(--card) / 0.9), hsl(var(--card) / 0.68));
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 hsl(var(--foreground) / 0.06);
+  background: var(--replay-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--replay-inset);
 }
 .replay-buy {
   color: hsl(var(--gain));
@@ -22,6 +25,17 @@
   border: 1px solid hsl(var(--loss) / 0.35);
 }
 .replay-canvas-size { height: 440px; min-height: 240px; }
+.replay-trade-strip > button, .replay-quantity { box-shadow: var(--replay-trade-shadow); }
+.replay-dock { position: sticky; bottom: 0; z-index: 20; background: hsl(var(--background) / .98); }
+.fno-workspace .glass-card, .fno-workspace .glass-card-strong { background: var(--replay-surface); box-shadow: var(--replay-inset); border-radius: 8px; }
+.fno-workspace .glass-surface { border-radius: 6px; background: hsl(var(--muted) / .35); box-shadow: none; backdrop-filter: none; }
+.fno-workspace .glass-pill { background: hsl(var(--muted) / .5); box-shadow: none; backdrop-filter: none; }
+.fno-workspace [data-state=active][role=tabpanel] { animation: fno-enter 180ms var(--ease-material-decel); }
+.fno-workspace button { transition: transform 140ms var(--ease-material), opacity 140ms var(--ease-material); }
+.fno-workspace button:active { transform: scale(.97); }
+.fno-workspace .replay-canvas-size, .fno-workspace canvas { animation: none; transition: none; }
+@keyframes fno-enter { from { opacity: .6; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .fno-workspace [role=tabpanel], .fno-workspace button { animation: none; transition: none; transform: none; } }
 .replay-positions-sheet {
   z-index: 200;
   background: hsl(var(--card) / 0.98);
@@ -44,7 +58,7 @@ html.is-native .replay-glass {
   background: linear-gradient(180deg, hsl(var(--panel-header)), hsl(var(--card)));
 }
 @media (max-width: 767px) {
-  .replay-canvas-size { height: clamp(300px, 48dvh, 480px); }
+  .replay-canvas-size { height: clamp(300px, 43dvh, 480px); }
   .replay-positions-sheet {
     top: auto;
     bottom: 0;

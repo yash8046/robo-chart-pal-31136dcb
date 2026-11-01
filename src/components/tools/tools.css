@@ -1,0 +1,8 @@
+.tools-workspace { --tools-surface: hsl(var(--card) / .85); --tools-shadow: inset 0 1px 0 hsl(var(--foreground) / .04); }
+.tools-workspace .glass-card { background: var(--tools-surface); box-shadow: var(--tools-shadow); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.tools-workspace button, .tools-workspace [role=button], .tools-workspace input { min-height: 44px; }
+.tools-workspace button, .tools-workspace a { transition: transform 160ms var(--ease-material), opacity 160ms var(--ease-material); }
+.tools-workspace button:active, .tools-workspace a:active { transform: scale(.985); }
+.tool-hub-link { background: var(--tools-surface); border: 1px solid hsl(var(--border)); box-shadow: var(--tools-shadow); }
+.tool-hub-link:hover { background: hsl(var(--accent)); }
+@media (prefers-reduced-motion: reduce) { .tools-workspace button, .tools-workspace a { transition: none; transform: none; } }
