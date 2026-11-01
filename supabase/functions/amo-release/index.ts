@@ -47,7 +47,7 @@ Deno.serve(async req => {
       const nextDay = sessionDayFor(started + 86_400_000);
       const releaseAt = new Date(`${nextDay}T09:12:00+05:30`).toISOString();
       await admin.from('fno_orders').update({ release_at: releaseAt, parked_session: nextDay })
-        .eq('amo_status', 'parked').lte('release_at', new Date(started).toISOString());
+        .eq('amo_status', 'parked').eq('status', 'pending').lte('release_at', new Date(started).toISOString());
       await run.complete({ rolled: parked.length, next: nextDay });
       return json({ ok: true, rolled: parked.length, next: nextDay });
     }
