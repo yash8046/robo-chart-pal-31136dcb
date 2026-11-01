@@ -35,7 +35,7 @@ Deno.serve(async req => {
     const isSession = !holidays.length && new Date(`${today}T12:00:00+05:30`).getUTCDay() % 6 !== 0;
 
     const parked = must('parked amos', await admin.from('fno_orders').select('*')
-      .eq('amo_status', 'parked').lte('release_at', new Date(started).toISOString()).limit(200)) as FnoOrder[];
+      .eq('amo_status', 'parked').eq('status', 'pending').lte('release_at', new Date(started).toISOString()).limit(200)) as FnoOrder[];
     if (!parked.length) return json({ ok: true, released: 0 });
 
     run = await startJobRun(admin, 'amo-release');
