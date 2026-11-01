@@ -7,7 +7,7 @@ import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edg
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
-import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, placeBracketOrder, placeLimitOrder, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
+import { afterPositionsClosed, cancelOrder, isActive, limitLock, lockFunds, modifyBracket, orderLeg, placeBracketOrder, placeLimitOrder, releaseFunds, roundToTick, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
 import { dailyCloses, loadQuote, marketOf, type FnoServerQuote } from '../_shared/options/quote.ts';
 import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
@@ -212,6 +212,24 @@ Deno.serve(async req => {
     const ctx = { ...ctxBase, market: marketMap() };
 
     if (body.action === 'place_limit') {
+      if (body.amo) {
+        // After-market order: accepted only while closed, parked until the next session open.
+        if (isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'The market is open — place a normal order instead.', code: 'amo_not_in_window' }, 409);
+        const amoFlags = await admin.from('feature_flags').select('key,enabled').in('key', ['amo_enabled', 'amo_trading_kill']);
+        const amoOn = (k: string, fb: boolean) => amoFlags.data?.find((r: { key: string }) => r.key === k)?.enabled ?? fb;
+        if (!amoOn('amo_enabled', true)) return respond({ error: 'After-market orders are turned off right now.', code: 'amo_disabled' }, 403);
+        if (amoOn('amo_trading_kill', false)) return respond({ error: 'After-market orders are paused right now.', code: 'trading_paused' }, 423);
+        try {
+          const result = placeLimitOrder(account, orders, { id: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, limitPrice: body.limitPrice, timeInForce: 'DAY', market }, ctx);
+          const day = sessionDayFor(ctxBase.nowMs + 60_000);
+          const releaseAt = new Date(`${day}T09:12:00+05:30`).toISOString();
+          const parked = result.changed.map(o => ({ ...o, is_amo: true, amo_status: 'parked', parked_session: day, release_at: releaseAt }));
+          const v = await commit(result.account, version, parked, result.trades, result.events);
+          if (v === null) return conflict();
+          account = result.account; version = v;
+          return reply({ amo: { status: 'parked', release_at: releaseAt, session: day } });
+        } catch (e) { return respond({ error: (e as Error).message }, 400); }
+      }
       try { return await finish(placeLimitOrder(account, orders, { id: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, limitPrice: body.limitPrice, timeInForce: body.timeInForce, market }, ctx)); }
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }
