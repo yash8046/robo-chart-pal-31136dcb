@@ -1514,6 +1514,44 @@ export type Database = {
         }
         Relationships: []
       }
+      executions: {
+        Row: {
+          created_at: string
+          execution_id: string
+          order_id: string
+          price: number
+          qty: number
+          snapshot_json: Json | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          execution_id: string
+          order_id: string
+          price: number
+          qty: number
+          snapshot_json?: Json | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          execution_id?: string
+          order_id?: string
+          price?: number
+          qty?: number
+          snapshot_json?: Json | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "executions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "fno_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       experiment_assignments: {
         Row: {
           assigned_at: string
@@ -1998,6 +2036,9 @@ export type Database = {
       }
       fno_orders: {
         Row: {
+          amo_group_id: string | null
+          amo_status: string | null
+          avg_fill_price: number | null
           bracket_group_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
@@ -2005,8 +2046,10 @@ export type Database = {
           executed_at: string | null
           executed_price: number | null
           expiry: string
+          filled_qty: number
           id: string
           instrument: string
+          is_amo: boolean
           kind: string
           limit_price: number | null
           locked_amount: number
@@ -2016,7 +2059,10 @@ export type Database = {
           option_type: string | null
           order_category: string
           parent_order_id: string | null
+          parked_session: string | null
           position_id: string | null
+          release_at: string | null
+          remaining_qty: number | null
           side: string
           status: string
           stop_loss_price: number | null
@@ -2028,6 +2074,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          amo_group_id?: string | null
+          amo_status?: string | null
+          avg_fill_price?: number | null
           bracket_group_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -2035,8 +2084,10 @@ export type Database = {
           executed_at?: string | null
           executed_price?: number | null
           expiry: string
+          filled_qty?: number
           id: string
           instrument: string
+          is_amo?: boolean
           kind: string
           limit_price?: number | null
           locked_amount?: number
@@ -2046,7 +2097,10 @@ export type Database = {
           option_type?: string | null
           order_category: string
           parent_order_id?: string | null
+          parked_session?: string | null
           position_id?: string | null
+          release_at?: string | null
+          remaining_qty?: number | null
           side: string
           status?: string
           stop_loss_price?: number | null
@@ -2058,6 +2112,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          amo_group_id?: string | null
+          amo_status?: string | null
+          avg_fill_price?: number | null
           bracket_group_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -2065,8 +2122,10 @@ export type Database = {
           executed_at?: string | null
           executed_price?: number | null
           expiry?: string
+          filled_qty?: number
           id?: string
           instrument?: string
+          is_amo?: boolean
           kind?: string
           limit_price?: number | null
           locked_amount?: number
@@ -2076,7 +2135,10 @@ export type Database = {
           option_type?: string | null
           order_category?: string
           parent_order_id?: string | null
+          parked_session?: string | null
           position_id?: string | null
+          release_at?: string | null
+          remaining_qty?: number | null
           side?: string
           status?: string
           stop_loss_price?: number | null
@@ -3569,6 +3631,21 @@ export type Database = {
           name?: string
           rank?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      processed_executions: {
+        Row: {
+          created_at: string
+          execution_id: string
+        }
+        Insert: {
+          created_at?: string
+          execution_id: string
+        }
+        Update: {
+          created_at?: string
+          execution_id?: string
         }
         Relationships: []
       }
