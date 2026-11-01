@@ -39,6 +39,7 @@ function FnoOrdersTab({ marketOpen }: { marketOpen: boolean }) {
 
 export default function FnoMarketPage() {
   const [params, setParams] = useSearchParams();
+  useFnoRealtime();
   const { instruments, version } = useFnoRuntimeConfig();
   const settings = useFnoSettings();
   const symbol = instruments.find(i => i.symbol === params.get('symbol'))?.symbol ?? instruments[0]?.symbol ?? 'NIFTY';
