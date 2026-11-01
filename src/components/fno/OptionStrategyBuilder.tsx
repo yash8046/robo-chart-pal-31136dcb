@@ -54,14 +54,23 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
     onError: e => toast.error(e.message),
   });
 
+  const change = quote.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
+
   return (
     <div className="grid gap-3 p-3 lg:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="glass-card flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-2.5 lg:col-span-2">
+        <div className="flex items-baseline gap-2">
+          <span className="font-mono text-lg font-semibold tabular-nums">{quote.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          {change !== null && <span className={cn('font-mono text-xs font-medium', change >= 0 ? 'text-gain' : 'text-loss')}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</span>}
+        </div>
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground"><span>ATM <span className="font-semibold text-foreground">{atm}</span></span><span>IV <span className="font-semibold text-foreground">{(quote.iv * 100).toFixed(1)}%</span></span></div>
+      </div>
       <aside className="glass-card space-y-3 rounded-2xl p-3">
         <div><h2 className="mb-2 text-sm font-semibold">Templates</h2><div className="flex flex-wrap gap-1.5">{STRATEGY_TEMPLATES.map(name => <button key={name} type="button" onClick={() => pick(name)} aria-pressed={template === name} className={cn('min-h-9 rounded-full border px-3 text-xs transition-colors', template === name ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:text-foreground')}>{name}</button>)}</div></div>
         <div className="space-y-2">
           <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Legs · {fmtExpiry(expiry)}</h2><Button variant="ghost" size="sm" className="min-h-11" disabled={legs.length >= 4} onClick={() => { setTemplate('Custom'); setLegs(ls => [...ls, { kind: 'option', optionType: 'CE', strike: atm, side: 'buy', lots: 1 }]); }}><Plus />Add leg</Button></div>
           {legs.map((leg, i) => (
-            <div key={i} className="space-y-2 rounded-xl border border-border p-2">
+            <div key={i} className="glass-surface space-y-2 rounded-xl p-2">
               <div className="flex gap-1">
                 {(['buy', 'sell'] as const).map(s => <Button key={s} variant="outline" size="sm" aria-pressed={leg.side === s} className={cn('min-h-11 flex-1 rounded-full', leg.side === s && (s === 'buy' ? 'replay-buy' : 'replay-sell'))} onClick={() => update(i, { side: s })}>{s === 'buy' ? 'Buy' : 'Sell'}</Button>)}
                 <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Remove leg" onClick={() => { setTemplate('Custom'); setLegs(ls => ls.filter((_, j) => j !== i)); }}><Trash2 /></Button>
