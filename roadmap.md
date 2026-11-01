@@ -1,5 +1,10 @@
 # Roadmap
 
+## AI news shutdown and model investigation (2026-11-01)
+- [ ] Disable all AI news generation triggers and the function itself; preserve unrelated notifications
+- [ ] Trace unexpected Gemini 3 Flash Preview requests and enforce Gemini 3.1 Flash Lite for all active AI paths
+- [ ] Verify live configuration, disabled calls and targeted regression tests
+
 ## F&O replay: real history and unified screen (2026-11-01)
 - [x] Replay contract lot/strike/tick come from fno_instrument_specs (incl. stock contract months) and are re-validated on dataset load (server and app)
 - [x] Real past sessions: completed 1m (≤28 days) / 5m (≤57 days) underlying candles ingested on demand and by a daily index job into replay_datasets; derivative bars from the shared Black-Scholes model; synthetic sample only as labelled fallback
