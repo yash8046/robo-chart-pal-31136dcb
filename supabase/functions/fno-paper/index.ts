@@ -158,6 +158,29 @@ Deno.serve(async req => {
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }
 
+    if (body.action === 'modify_amo') {
+      const order = orders.find(o => o.id === body.orderId);
+      if (!order || order.amo_status !== 'parked') return respond({ error: 'Only parked after-market orders can be modified.', code: 'amo_not_parked' }, 409);
+      const inst0 = findInstrument(order.instrument);
+      if (!inst0) return respond({ error: 'Instrument not found.' }, 404);
+      const quote = await quoteFor(inst0);
+      if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; order not changed.', retryAfterSeconds: 15 });
+      const inst = { ...instrumentForExpiry(inst0, order.expiry), lotSize: order.lot_size };
+      const market = marketOf(quote, ctxBase.nowMs);
+      const leg = orderLeg(order);
+      const limit = roundToTick(body.limitPrice, inst.tickSize);
+      const newLock = limitLock(leg, limit, inst, order.expiry, market, marginPct);
+      const delta = newLock - order.locked_amount;
+      let next = account;
+      try { next = delta > 0 ? lockFunds(account, delta) : releaseFunds(account, -delta); }
+      catch (e) { return respond({ error: (e as Error).message }, 400); }
+      const changed = [{ ...order, limit_price: limit, locked_amount: newLock }];
+      const v = await commit(next, version, changed);
+      if (v === null) return conflict();
+      account = next; version = v;
+      return reply();
+    }
+
     // Remaining actions open or close positions.
     if (body.action === 'close') {
       if (!isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'F&O market is closed. Square-off is available 9:15 AM – 3:30 PM IST on trading days.', code: 'market_closed' }, 409);
