@@ -257,11 +257,13 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (sessionRef.current) return true;
     if (!dataset || !contract || requestBusy.current) return false;
     requestBusy.current = true; setBusy(true); setError('');
+    const token = op.current;
     try {
       const result = await replayRequest<{ session: ReplaySession; capabilities: ReplayCapabilities }>({ action: 'start', datasetId: dataset.id, contractId: contract.id, cursor });
+      if (token !== op.current) return false;
       setSession(result.session); sessionRef.current = result.session; setCaps(result.capabilities);
       setInitialCash(Number(result.session.initial_cash)); setActions(result.session.state.actions); actionsRef.current = result.session.state.actions;
-      local.current = { v: 1, actions: result.session.state.actions, initialCash: Number(result.session.initial_cash), cursor, speed, timeframe, contractId, sessionId: result.session.id };
+      local.current = { v: 1, actions: result.session.state.actions, initialCash: Number(result.session.initial_cash), cursor: clock.current?.index ?? cursor, speed, timeframe, contractId, sessionId: result.session.id };
       return true;
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not start replay.'); return false; }
     finally { requestBusy.current = false; setBusy(false); }

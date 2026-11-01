@@ -41,4 +41,14 @@ Replay workspace is constrained to the viewport, instrument/date controls wrap, 
 
 Results are recorded after commands and authenticated browser checks; see the final report for final counts. No physical Android device was available. Existing accounting intentionally supports independent full-lot entries and full-position closes; Buy/Sell indicate position direction, not netting. Multi-entry averaging and partial exits are not added because that would change the accounting model. Paid 12x progression is engine-tested; 24x is not enabled by existing entitlements.
 
-Full repository lint contains pre-existing violations outside replay, and a full-suite chart-type assertion initially excluded the already-existing Range type. Neither is evidence of a replay execution defect.
+### Commands/results
+
+- `npm test -- src/test/replayLocal.test.ts src/test/replayCursor.test.ts src/test/fnoReplay.test.ts src/test/fnoReplayHistorical.test.ts`: 48 passed across four files.
+- `npm test`: 339 passed, 1 failed (existing chartTypes assertion excludes the already-present Range type). Run preceded the last additional cursor test.
+- `npm run lint`: 1,324 errors / 127 warnings repository-wide. Targeted `bunx eslint` for all changed replay TS/TSX files: zero errors, five warnings (ref cleanup/dependency/fast refresh).
+- Harness build/typecheck: latest entries report `build OK`. Manual `tsc`/build were not run because project checks run automatically.
+- `fno-replay` deployed; authenticated browser and database readback confirmed action snapshots persisted (21 actions, 15 open positions, 3 closed trades at verification).
+
+Authenticated 394×852 browser test forbade `fno-replay` requests: ten option buys changed open positions from 6 to 16 immediately, playback remained active, and no immediate replay request occurred. Only the delayed checkpoint attempted network. Closing a position worked offline; reconnect persisted the action history; reload read back 15 open / 3 closed. Phone, 852×394 rotation, and 1280×1800 desktop had zero horizontal overflow and no page errors. Chart canvas was nonblank and sized 394×356 CSS pixels. Engine tests also cover rapid seeks and the 12x cap.
+
+Unverified: physical Android rendering/performance, paid-account 12x UI, new provider retrieval beyond stored evidence, unusual-hour special-session ingestion, and multi-window conflict UI end-to-end. Partial exits/averaging remain unsupported by the unchanged engine. Fully offline cold-start reload is not supported because only compact state, not candle datasets, is persisted locally.
