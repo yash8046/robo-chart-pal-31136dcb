@@ -132,7 +132,9 @@ export function replayStatistics(ledger: ReplayLedger) {
 export class ReplayClock {
   private timer: ReturnType<typeof setInterval> | null = null;
   index: number;
-  constructor(private timeline: number[], start: number, private onAdvance: (index: number) => void) { this.index = start; }
+  constructor(private timeline: number[], start: number, private onAdvance: (index: number) => void) { this.index = this.clamp(start); }
+  /** Valid zero-based candle index [0, N-1]; 0 for an empty timeline. Navigation clamps instead of throwing. */
+  private clamp(index: number) { const n = this.timeline.length; if (n === 0) return 0; const i = Math.trunc(Number(index)); return Number.isFinite(i) ? Math.max(0, Math.min(i, n - 1)) : 0; }
   get playing() { return this.timer !== null; }
   play(speed: number) {
     this.pause();
@@ -145,8 +147,9 @@ export class ReplayClock {
   pause() { if (this.timer !== null) clearInterval(this.timer); this.timer = null; }
   seek(index: number) {
     this.pause();
-    if (!Number.isInteger(index) || index < 0 || index >= this.timeline.length) throw new Error('Replay bar is out of range.');
-    this.index = index; this.onAdvance(index);
+    if (this.timeline.length === 0) return;
+    const clamped = this.clamp(index);
+    this.index = clamped; this.onAdvance(clamped);
   }
   dispose() { this.pause(); }
 }

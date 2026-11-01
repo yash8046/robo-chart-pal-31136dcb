@@ -16,8 +16,8 @@ describe('historical F&O replay', () => {
     clock.pause(); vi.advanceTimersByTime(5000); expect(clock.index).toBe(1);
     clock.play(1); clock.play(1); expect(vi.getTimerCount()).toBe(1); vi.advanceTimersByTime(1000); expect(clock.index).toBe(2); expect(clock.playing).toBe(false); expect(advance.mock.calls).toEqual([[1],[2]]); clock.dispose(); expect(vi.getTimerCount()).toBe(0);
   });
-  it('rewinds to the exact bar and rejects out-of-range seeks', () => {
-    const clock=new ReplayClock([10,20,30],2,vi.fn()); clock.seek(0); expect(clock.index).toBe(0); expect(()=>clock.seek(3)).toThrow(); clock.dispose();
+  it('rewinds to the exact bar and clamps out-of-range seeks (no throw)', () => {
+    const clock=new ReplayClock([10,20,30],2,vi.fn()); clock.seek(0); expect(clock.index).toBe(0); expect(()=>clock.seek(3)).not.toThrow(); expect(clock.index).toBe(2); clock.dispose();
   });
   it('caps Free and Basic at 1x, while active Pro and Elite support 12x', () => {
     const now=Date.parse('2026-10-31T00:00:00Z');
