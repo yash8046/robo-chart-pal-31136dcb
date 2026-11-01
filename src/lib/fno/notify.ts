@@ -2,7 +2,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { OrderEvent } from '../../../supabase/functions/_shared/options/orders';
 
-const URL = '/#/fno/market?tab=positions';
+const URL = '/#/fno?tab=positions';
 
 /** Same self-push path as equity limit notifications (category price_alert, dedupe keys). */
 async function sendPush(title: string, body: string, data: Record<string, string>) {

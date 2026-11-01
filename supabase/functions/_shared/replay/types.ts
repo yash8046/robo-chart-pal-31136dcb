@@ -5,12 +5,20 @@ export interface ReplayContract {
   strike?: number; optionType?: 'CE' | 'PE'; lotSize: number; multiplier: number;
   tickSize: number; bars: ReplayBar[];
 }
+/** Underlying-derived pricing inputs (prior-session volatility, previous close, exchange ticks). */
+export interface ReplayMarketMeta {
+  symbol: string; prevClose: number | null; iv: number;
+  ivSource: 'india_vix' | 'historical_realized' | 'fallback' | 'synthetic'; ivAsOf: string | null;
+  optionTick?: number; futureTick?: number;
+}
 export interface ReplayDataset {
   id: string; version: number; date: string; source: string; synthetic: boolean;
   permission: string; intervalSeconds: number; validatedAt: string;
   contracts: ReplayContract[]; underlyingReference: ReplayBar[];
   missingIntervals: string[];
   execution: { feePerOrder: number; slippageBps: number; collateral: 'full_notional' };
+  /** Present on datasets derived from underlying candles (real history and dev samples). */
+  market?: ReplayMarketMeta;
 }
 export interface ReplayAction {
   id: string; index: number; type: 'open' | 'close'; contractId: string;

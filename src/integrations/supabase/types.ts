@@ -3982,6 +3982,8 @@ export type Database = {
       replay_datasets: {
         Row: {
           available_after: string
+          bar_count: number | null
+          interval_seconds: number | null
           created_at: string
           id: string
           min_plan: string
@@ -3989,11 +3991,14 @@ export type Database = {
           permission_evidence: string
           source: string
           trading_date: string
+          underlying: string | null
           validated_at: string
           version: number
         }
         Insert: {
           available_after: string
+          bar_count?: number | null
+          interval_seconds?: number | null
           created_at?: string
           id: string
           min_plan?: string
@@ -4001,11 +4006,14 @@ export type Database = {
           permission_evidence: string
           source: string
           trading_date: string
+          underlying?: string | null
           validated_at: string
           version?: number
         }
         Update: {
           available_after?: string
+          bar_count?: number | null
+          interval_seconds?: number | null
           created_at?: string
           id?: string
           min_plan?: string
@@ -4013,6 +4021,7 @@ export type Database = {
           permission_evidence?: string
           source?: string
           trading_date?: string
+          underlying?: string | null
           validated_at?: string
           version?: number
         }

@@ -11,6 +11,11 @@ import { syncIndicators } from '@/lib/chartIndicatorRenderer';
 import { visibleReplayBars } from '../../../supabase/functions/_shared/replay/engine';
 import type { ReplayContract, ReplayDataset } from '../../../supabase/functions/_shared/replay/types';
 
+const BAR_SPACING = 7;
+/** Session times are NSE (IST); the axis must not show the viewer's or UTC clock. */
+const istClock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
+const RIGHT_OFFSET = 6;
+
 function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
@@ -29,18 +34,27 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     const color = (token: string) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()})`;
     const chart = createChart(container.current, {
       autoSize: true,
+      // The lightweight-charts attribution logo sat over the newest candles; credit is kept in the app's notices.
       layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground'), fontFamily: 'Poppins, sans-serif', fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } },
-      timeScale: { timeVisible: true, secondsVisible: false, borderColor: color('--border'), rightOffset: 3 },
-      rightPriceScale: { borderColor: color('--border') },
-      localization: { priceFormatter: price => `₹${price.toFixed(2)}`, timeFormatter: time => new Date(Number(time) * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) },
+      // Fixed spacing: a lone opening bar is never stretched across the chart.
+      timeScale: { timeVisible: true, secondsVisible: false, borderColor: color('--border'), barSpacing: BAR_SPACING, minBarSpacing: 2, rightOffset: RIGHT_OFFSET, shiftVisibleRangeOnNewBar: true, tickMarkFormatter: (time: number) => istClock(Number(time)) },
+      rightPriceScale: { borderColor: color('--border'), scaleMargins: { top: 0.08, bottom: 0.18 } },
+      localization: { priceFormatter: (price: number) => `₹${price.toFixed(2)}`, timeFormatter: (time: number) => istClock(Number(time)) },
       crosshair: { mode: 0 },
     });
-    const candles = chart.addSeries(CandlestickSeries, { upColor: color('--gain'), downColor: color('--loss'), borderVisible: false, wickUpColor: color('--gain'), wickDownColor: color('--loss') });
+    const candleColors = () => ({ upColor: color('--gain'), downColor: color('--loss'), wickUpColor: color('--gain'), wickDownColor: color('--loss') });
+    const candles = chart.addSeries(CandlestickSeries, { ...candleColors(), borderVisible: false });
+    // Volume lives on its own overlay scale in the bottom ~14% band and never prints a value
+    // or price line on the price axis (that label read as a stray "₹1000" level).
     volume.current = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '', color: color('--muted-foreground'), lastValueVisible: false, priceLineVisible: false });
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
     setApi(chart); setSeries(candles);
-    const observer = new MutationObserver(() => { chart.applyOptions({ layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground') }, grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } } }); });
+    const observer = new MutationObserver(() => {
+      chart.applyOptions({ layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground') }, grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } } });
+      candles.applyOptions(candleColors());
+      volume.current?.applyOptions({ color: color('--muted-foreground') });
+    });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => {
       disposed.current = true;
@@ -53,14 +67,18 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   useEffect(() => {
     if (!api || !series || disposed.current) return;
     const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
+    // Index underlyings report no traded volume: show the band only when real volume exists.
+    const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0 }));
     const changed = last.current.contract !== contract.id || last.current.timeframe !== timeframe;
     if (changed || bars.length < last.current.length || bars.length > last.current.length + 1) {
       series.setData(priceBars);
-      volume.current?.setData(bars.map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0 })));
-      if (changed) { api.timeScale().applyOptions({ barSpacing: 8 }); api.timeScale().scrollToRealTime(); }
+      volume.current?.setData(volumeBars);
+      // Frame the view once per contract/timeframe (warm-up bars + right gap); afterwards the
+      // view stays put and new bars scroll in, so the cursor advancing never refits the chart.
+      if (changed) { api.timeScale().applyOptions({ barSpacing: BAR_SPACING, rightOffset: RIGHT_OFFSET }); api.timeScale().scrollToRealTime(); }
     } else {
       const tail = priceBars[priceBars.length - 1];
-      if (tail) { series.update(tail); volume.current?.update({ time: tail.time, value: tail.volume ?? 0 }); }
+      if (tail) { series.update(tail); if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume }); }
     }
     last.current = { contract: contract.id, timeframe, length: bars.length };
     syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);

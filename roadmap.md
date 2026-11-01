@@ -1,5 +1,15 @@
 # Roadmap
 
+## F&O replay: real history and unified screen (2026-11-01)
+- [x] Replay contract lot/strike/tick come from fno_instrument_specs (incl. stock contract months) and are re-validated on dataset load (server and app)
+- [x] Real past sessions: completed 1m (≤28 days) / 5m (≤57 days) underlying candles ingested on demand and by a daily index job into replay_datasets; derivative bars from the shared Black-Scholes model; synthetic sample only as labelled fallback
+- [x] Chart: volume never labels the price axis, candles kept above the volume band, warm-up bars + fixed spacing (no single stretched candle), IST time axis, attribution logo off
+- [x] Start resumes the user's saved session for that day; saved sessions list deduped by id, labelled date · contract · progress, with delete
+- [x] Replay is a tab of /fno (Option Chain | Futures | Positions | Strategy | Replay) using the shared OptionChainTable; Buy/Sell with lots fills at the cursor bar; old /fno/futures, /fno/options, /fno/market links redirect; Charts F&O mode mounts the same panel
+- [x] Mobile nav: 5 items (Charts grouped under Tools); no tab highlighted on pages no tab owns
+- [x] 13 new tests + existing replay/options/tools suites pass; browser check (mocked backend) at 393px light/dark: no overflow, no page errors
+- [ ] Apply migration 0034 and deploy fno-replay + fno-replay-ingest; verify a real ingested day against live Yahoo data (blocked from this sandbox)
+
 ## Additive Tools hub, journal, margin and breadth (2026-11-01)
 - [x] Audit existing backtests, trade records, pricing/accounting, permissions and market caches; approved additive plan
 - [x] Tools hub and old-path redirect; three-market custom/template-only backtests reuse existing engine (F&O underlying history explicitly labelled)

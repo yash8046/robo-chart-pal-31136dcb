@@ -425,6 +425,12 @@ function StatusBarGuard() {
 
 // Page transitions are handled by <PageTransition /> from PageTransition.tsx.
 
+/** /fno/market?… (old deep links, push notifications) → the single F&O screen. */
+function FnoMarketRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/fno${search}`} replace />;
+}
+
 function AuthRoute() {
   const { user, loading } = useAuth();
 
@@ -557,8 +563,8 @@ const App = () => {
               <Route path="/tools/breadth" element={<ProtectedRoute><BreadthPage /></ProtectedRoute>} />
               <Route path="/tools/custom-backtest" element={<ProtectedRoute><BacktestPage key="custom" toolMode="custom" /></ProtectedRoute>} />
               <Route path="/tools/preset-backtest" element={<ProtectedRoute><BacktestPage key="templates" toolMode="templates" /></ProtectedRoute>} />
-              <Route path="/fno" element={<ProtectedRoute><FnoReplayPage /></ProtectedRoute>} />
-              <Route path="/fno/market" element={<ProtectedRoute><FnoMarketPage /></ProtectedRoute>} />
+              <Route path="/fno" element={<ProtectedRoute><FnoMarketPage /></ProtectedRoute>} />
+              <Route path="/fno/market" element={<FnoMarketRedirect />} />
               <Route path="/fno/:kind" element={<ProtectedRoute><FnoReplayPage /></ProtectedRoute>} />
               <Route path="/strategy-builder" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, Bitcoin, CandlestickChart, Briefcase, Wrench, GitBranch } from 'lucide-react';
+import { Activity, Bitcoin, Briefcase, Wrench, GitBranch } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
@@ -9,14 +9,18 @@ import { Capacitor } from '@capacitor/core';
 // Cache once — Capacitor platform never changes at runtime.
 const IS_NATIVE = Capacitor.isNativePlatform();
 
+// Five slots: Charts is grouped under Tools (the Tools hub opens it first), so the
+// bar is not crowded on phones. `match` lists every route a tab owns.
 const tabs = [
-  { to: '/', label: 'Stocks', icon: Activity },
-  { to: '/crypto', label: 'Crypto', icon: Bitcoin },
-  { to: '/fno', label: 'F&O', icon: GitBranch },
-  { to: '/charts', label: 'Charts', icon: CandlestickChart },
-  { to: '/tools', label: 'Tools', icon: Wrench },
-  { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
+  { to: '/', label: 'Stocks', icon: Activity, match: ['/'] },
+  { to: '/crypto', label: 'Crypto', icon: Bitcoin, match: ['/crypto'] },
+  { to: '/fno', label: 'F&O', icon: GitBranch, match: ['/fno'] },
+  { to: '/tools', label: 'Tools', icon: Wrench, match: ['/tools', '/charts', '/backtest', '/strategy-builder'] },
+  { to: '/portfolio', label: 'Portfolio', icon: Briefcase, match: ['/portfolio'] },
 ];
+
+const tabOwns = (match: string[], pathname: string) =>
+  match.some(route => route === '/' ? pathname === '/' : pathname === route || pathname.startsWith(`${route}/`));
 
 export default function MobileBottomNav() {
   const isMobile = useIsMobile();
@@ -85,12 +89,8 @@ export default function MobileBottomNav() {
         />
 
         {(() => {
-          const activeIndex = Math.max(
-            0,
-            visibleTabs.findIndex((tab) =>
-              tab.to === '/' ? location.pathname === '/' : location.pathname.startsWith(tab.to)
-            )
-          );
+          // -1 on pages no tab owns (Credits, Settings, SIP…): no tab is highlighted.
+          const activeIndex = visibleTabs.findIndex((tab) => tabOwns(tab.match, location.pathname));
           const n = visibleTabs.length;
           return (
             <div className="relative flex items-stretch px-1.5 py-1.5 sm:px-2 sm:py-2">
@@ -101,7 +101,8 @@ export default function MobileBottomNav() {
                 style={{
                   left: 'calc(0.375rem + 0.25rem)',
                   width: `calc((100% - 0.75rem) / ${n} - 0.5rem)`,
-                  transform: `translateX(calc((100% + 0.5rem) * ${activeIndex}))`,
+                  transform: `translateX(calc((100% + 0.5rem) * ${Math.max(0, activeIndex)}))`,
+                  opacity: activeIndex < 0 ? 0 : 1,
                   background:
                     'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.14) 100%)',
                   boxShadow: IS_NATIVE
@@ -113,14 +114,12 @@ export default function MobileBottomNav() {
                 }}
               />
               {visibleTabs.map((tab) => {
-                const isActive =
-                  tab.to === '/'
-                    ? location.pathname === '/'
-                    : location.pathname.startsWith(tab.to);
+                const isActive = tabOwns(tab.match, location.pathname);
                 return (
                   <Link
                     key={tab.to}
                     to={tab.to}
+                    aria-current={isActive ? 'page' : undefined}
                     className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] sm:min-h-[58px] group anim-press"
                     style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
                   >

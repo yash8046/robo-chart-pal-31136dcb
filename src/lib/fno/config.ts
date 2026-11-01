@@ -41,3 +41,8 @@ export function useFnoRuntimeConfig(): { instruments: FnoInstrument[]; ready: bo
   });
   return { instruments: activeInstruments(), ready: q.isFetched, version };
 }
+
+/** Instrument picker options shared by live F&O and replay (indices first, then stocks). */
+export function fnoInstrumentOptions(instruments: FnoInstrument[]) {
+  return [...instruments].sort((a, b) => a.kind.localeCompare(b.kind)).map(i => ({ value: i.symbol, label: i.symbol, sublabel: i.name, group: i.kind === 'index' ? 'Indices' : 'Stocks' }));
+}
