@@ -1,5 +1,11 @@
 # Roadmap
 
+## Android F&O / Tools and device-only replay
+- [ ] Compact all six F&O tabs, reference trading strip/positions sheet, Tools controls and transitions
+- [ ] Device-only replay execution/persistence, safe owned cloud imports, truthful candles/volume
+- [ ] Older-date selection with holiday/plan gates and explicit unavailable archives
+- [ ] Regression tests, authenticated offline ten-order flow, portrait/landscape/desktop both-theme checks and report
+
 ## Replay session conflict repair
 - [x] Prevent checkpoints before the resumed cloud version is known
 - [x] Recover compatible stale saves once; retain divergent device progress without runtime errors
