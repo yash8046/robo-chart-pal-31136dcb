@@ -52,22 +52,13 @@ export default function FnoMarketPage() {
   return (
     <DesktopLayout>
       <main className="replay-workspace flex h-[100dvh] min-w-0 flex-col bg-background safe-area-top pb-[calc(var(--app-safe-area-inset-bottom)+88px)] md:pb-0">
-        {!replay && <header className="replay-glass shrink-0 border-b border-border px-3 py-2">
-          <div className="flex items-center gap-2">
-            <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
-            <div className="ml-auto text-right">
-              <p className="font-mono text-base font-semibold tabular-nums">{quote ? quote.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</p>
-              {change !== null && <p className={cn('font-mono text-xs', change >= 0 ? 'text-gain' : 'text-loss')}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</p>}
-            </div>
-            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
-            <span className="glass-pill rounded-full px-2 py-0.5 text-muted-foreground">Lot {quote?.lotSizesByExpiry?.[expiry] ?? inst.lotSize}</span>
-            {quote && <span className="glass-pill rounded-full px-2 py-0.5 text-muted-foreground" title={quote.asOf > 0 ? `As of ${new Date(quote.asOf).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST` : undefined}>IV {(quote.iv * 100).toFixed(1)}% {quote.ivSource === 'historical_realized' ? '· realized' : quote.ivSource === 'india_vix' ? '· VIX' : '· default'}</span>}
-            {settings.tradingKill && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-warning">Orders paused</span>}
-            {inst.reviewDue && <span className="text-warning">Review due</span>}
-            {quote && <span className={cn('rounded-full px-2 py-0.5', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Open' : 'Closed'}</span>}
-          </div>
+        {/* Slim header: instrument + status + refresh only. Spot/change/ATM/IV live in each tab's glass strip (no duplication). */}
+        {!replay && <header className="replay-glass flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
+          <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
+          {settings.tradingKill && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] text-warning">Orders paused</span>}
+          {inst.reviewDue && <span className="text-[10px] text-warning">Review due</span>}
+          {quote && <span className={cn('ml-auto rounded-full px-2 py-0.5 text-[11px] font-medium', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Open' : 'Closed'}</span>}
+          <Button variant="ghost" size="icon" className={cn('min-h-11 min-w-11', !quote && 'ml-auto')} aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
         </header>}
         <Tabs value={tab} onValueChange={v => set({ tab: v })} className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b border-border px-3 py-1.5">

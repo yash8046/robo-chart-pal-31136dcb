@@ -58,3 +58,21 @@ html.is-native .replay-glass {
   .replay-canvas-size { height: 65dvh; }
   .replay-workspace { padding-bottom: var(--app-safe-area-inset-bottom); }
 }
+/* Android/iOS WebView: backdrop-filter re-rasterizes every frame over the live
+   candles and scrolling chain, the #1 cause of F&O-page jank. Drop blur on native
+   inside the F&O/replay workspace and use a solid surface; web keeps the glass. */
+html.is-native .replay-workspace .glass-card,
+html.is-native .replay-workspace .glass-card-strong,
+html.is-native .replay-workspace .glass-surface,
+html.is-native .replay-workspace .glass-pill {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html.is-native .replay-workspace .glass-card,
+html.is-native .replay-workspace .glass-surface,
+html.is-native .replay-workspace .glass-pill {
+  background: hsl(var(--card));
+}
+html.is-native .replay-workspace .glass-card-strong {
+  background: hsl(var(--card));
+}

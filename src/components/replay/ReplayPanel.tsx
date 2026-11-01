@@ -2,7 +2,7 @@
 // replay the underlying's completed candles; futures/option bars come from the shared model
 // with live contract specs, so the same OptionChainTable serves live and replay.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronsLeft, Loader2, Pause, Play, RotateCcw, SkipForward, Minus, Plus, Trash2, History } from 'lucide-react';
+import { CalendarDays, ChevronsLeft, Loader2, Pause, Play, RotateCcw, SkipForward, Minus, Plus, Trash2, History, CandlestickChart, GitBranch, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
 import { Calendar } from '@/components/ui/calendar';
@@ -47,6 +47,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const [session, setSession] = useState<ReplaySession | null>(null);
   const [caps, setCaps] = useState<ReplayCapabilities>(DEFAULT_CAPS);
   const [kind, setKind] = useState<Kind>(initialKind);
+  // One-time "Replay Mode" chooser (Futures / Options), then prompt for a date. Skipped when resuming a link.
+  const [showIntro, setShowIntro] = useState(!initialSessionId);
   const [contractId, setContractId] = useState('');
   const [cursor, setCursor] = useState(0);
   const [timeframe, setTimeframe] = useState(60);
@@ -266,7 +268,24 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
 
   if (!user) return <p className="p-5 text-sm text-muted-foreground">Sign in to replay past F&O sessions.</p>;
 
-  return <div className="replay-workspace min-w-0">
+  const chooseMode = (next: Kind) => { setShowIntro(false); if (next !== kind) switchKind(next); window.setTimeout(() => setCalendarOpen(true), 180); };
+
+  return <div className="replay-workspace relative min-w-0">
+    {showIntro && (
+      <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Choose replay mode">
+        <div className="glass-card-strong w-full max-w-sm rounded-3xl p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div><h2 className="text-base font-semibold">Replay Mode</h2><p className="text-xs text-muted-foreground">Pick a segment, then a past trading day.</p></div>
+            <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" aria-label="Close" onClick={() => setShowIntro(false)}><X /></Button>
+          </div>
+          <div className="grid gap-2.5">
+            <Button variant="outline" className="h-auto justify-start gap-3 rounded-2xl p-4" onClick={() => chooseMode('futures')}><CandlestickChart className="!h-7 !w-7 text-primary" /><span className="text-left"><span className="block text-base font-semibold">Futures</span><span className="block text-xs text-muted-foreground">Replay index/stock futures bar-by-bar</span></span></Button>
+            <Button variant="outline" className="h-auto justify-start gap-3 rounded-2xl p-4" onClick={() => chooseMode('options')}><GitBranch className="!h-7 !w-7 text-primary" /><span className="text-left"><span className="block text-base font-semibold">Options</span><span className="block text-xs text-muted-foreground">Replay the model option chain and trade strikes</span></span></Button>
+          </div>
+          <p className="mt-4 text-[11px] text-muted-foreground">Prices are model values on real underlying candles. Virtual practice only.</p>
+        </div>
+      </div>
+    )}
     {/* Top row: instrument + date */}
     <div className="replay-glass flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
       <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={fnoInstrumentOptions(instruments)} /></div>
