@@ -3982,8 +3982,6 @@ export type Database = {
       replay_datasets: {
         Row: {
           available_after: string
-          bar_count: number | null
-          interval_seconds: number | null
           created_at: string
           id: string
           min_plan: string
@@ -3991,14 +3989,11 @@ export type Database = {
           permission_evidence: string
           source: string
           trading_date: string
-          underlying: string | null
           validated_at: string
           version: number
         }
         Insert: {
           available_after: string
-          bar_count?: number | null
-          interval_seconds?: number | null
           created_at?: string
           id: string
           min_plan?: string
@@ -4006,14 +4001,11 @@ export type Database = {
           permission_evidence: string
           source: string
           trading_date: string
-          underlying?: string | null
           validated_at: string
           version?: number
         }
         Update: {
           available_after?: string
-          bar_count?: number | null
-          interval_seconds?: number | null
           created_at?: string
           id?: string
           min_plan?: string
@@ -4021,7 +4013,6 @@ export type Database = {
           permission_evidence?: string
           source?: string
           trading_date?: string
-          underlying?: string | null
           validated_at?: string
           version?: number
         }
@@ -5590,7 +5581,7 @@ export type Database = {
       }
       admin_revenue_summary:
         | { Args: never; Returns: Json }
-        | { Args: { _include_test?: boolean }; Returns: Json }
+        | { Args: { _include_test: boolean }; Returns: Json }
       admin_revoke_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -5846,6 +5837,7 @@ export type Database = {
         Args: { _user_id: string }
         Returns: Json
       }
+      arm_crypto_sip_dispatch: { Args: never; Returns: undefined }
       assert_not_banned: { Args: { _user_id?: string }; Returns: undefined }
       assert_permission: { Args: { _permission: string }; Returns: undefined }
       assign_experiment_variant: { Args: { _key: string }; Returns: Json }
@@ -5972,6 +5964,7 @@ export type Database = {
         Args: { _token?: string; _user_id: string }
         Returns: undefined
       }
+      dispatch_due_crypto_sips: { Args: never; Returns: undefined }
       effective_paid_plan: { Args: { _user_id: string }; Returns: string }
       email_dispatch_claim: {
         Args: {

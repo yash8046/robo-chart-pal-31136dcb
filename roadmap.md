@@ -1,5 +1,10 @@
 # Roadmap
 
+## AI news shutdown and model investigation (2026-11-01)
+- [x] Pause news-ingest/news-cleanup schedules, disable news_config ingest, delete deployed news-ingest; both endpoints verified 404; unrelated notifications unchanged
+- [x] Trace Flash Preview requests to separate news_config ingest.model, not an automatic provider fallback; corrected to Gemini 3.1 Flash Lite; all nine saved MODEL_ settings and checked user-feature usage already match
+- [x] Seven regression tests pass, including live disabled schedules/config and exact model; both direct news calls return 404
+
 ## F&O replay: real history and unified screen (2026-11-01)
 - [x] Replay contract lot/strike/tick come from fno_instrument_specs (incl. stock contract months) and are re-validated on dataset load (server and app)
 - [x] Real past sessions: completed 1m (≤28 days) / 5m (≤57 days) underlying candles ingested on demand and by a daily index job into replay_datasets; derivative bars from the shared Black-Scholes model; synthetic sample only as labelled fallback

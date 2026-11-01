@@ -12,7 +12,7 @@
 - Charts F&O mode mounts the same replay workspace and chart as the F&O routes, while stock/crypto mode remains separately mounted; this prevents live-market effects and divergent replay accounting. Replay glass styling is scoped and native blur-free to avoid candle-driven WebView repaints.
 - Chart display transforms retain source OHLC timestamps for indicators/drawings; Kagi uses shared-scale line anchors and an orthogonal primitive for repeated-time vertices, never synthetic timestamps or changes to replay/trading data.
 
-- AI model settings and the admin catalogue share a pure modelPolicy module; MODEL_ lookups enforce its selected model before saved/environment overrides, preventing stale settings from silently changing providers while preserving other API settings.
+- AI model settings/admin share modelPolicy; MODEL_ reads reject overrides. Audit live schedules/config too: separately deployed news used news_config, bypassing this policy despite absent synced source.
 
 - Google Play renewal revenue is recorded separately from token-level purchases, keyed by the full store-confirmed successful order ID; derive cycle dates only from prior Google expiry evidence, retain INR provider price and test flags, and never grant credits or rewrite original purchase dates for reporting.
 
