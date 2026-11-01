@@ -3,7 +3,9 @@ import { assertReplaySpecs, buildReplayDataset, fmtReplayExpiry, historicalDatas
 import { candidateReplayDates, normalizeSessionBars, replayIntervalFor } from '../../supabase/functions/_shared/replay/calendar';
 import { sampleReplayDataset, sampleReplayPayload } from '../../supabase/functions/_shared/replay/fixtures';
 import { applyReplayAction, createReplayLedger, exactReplayBar, replayTimeline } from '../../supabase/functions/_shared/replay/engine';
-import { analyticalProvider } from '../../supabase/functions/_shared/options/chain';
+import { analyticalProvider, optionPremium, strikeIv } from '../../supabase/functions/_shared/options/chain';
+import { bsPrice, DEFAULT_RATE, roundTick, yearsTo } from '../../supabase/functions/_shared/options/math';
+import { expiryMs } from '../../supabase/functions/_shared/options/instruments';
 import { FNO_INSTRUMENTS, findInstrument, setFnoInstruments, type FnoInstrument, type FnoInstrumentSpecRow } from '../../supabase/functions/_shared/options/instruments';
 import { dedupeSessions } from '@/lib/replay/repository';
 
@@ -142,5 +144,96 @@ describe('saved replay sessions', () => {
   it('renders one row per session id, newest first', () => {
     const rows = dedupeSessions([{ id: 'a', updated_at: '2026-10-30T10:00:00Z' }, { id: 'b', updated_at: '2026-10-31T10:00:00Z' }, { id: 'a', updated_at: '2026-10-30T10:00:00Z' }]);
     expect(rows.map(r => r.id)).toEqual(['b', 'a']);
+  });
+});
+
+/** Rebuilds the replay chain exactly as ReplayPanel does: shared Black-Scholes model at the
+ *  replayed underlying bar, filtered to the dataset's listed strikes. */
+function replayChainAt(dataset: ReturnType<typeof buildReplayDataset>, expiry: string, cursor: number) {
+  const inst = findInstrument(dataset.market!.symbol)!;
+  const ref = dataset.underlyingReference[cursor];
+  const strikes = new Set(dataset.contracts.filter(c => c.kind === 'options' && c.expiry === expiry).map(c => Number(c.strike)));
+  return { ref, rows: analyticalProvider.computeChain(inst, expiry, replayMarket(dataset.market!, ref.close, ref.time), 40).filter(r => strikes.has(r.strike)) };
+}
+const optExpiry = (dataset: ReturnType<typeof buildReplayDataset>) => dataset.contracts.find(c => c.kind === 'options')!.expiry;
+
+describe('replay option chain = live chain, for every underlying', () => {
+  it('resolves spot from THIS underlying\'s reference bar and centers ATM there (not a shared ~24000 series)', () => {
+    for (const [symbol, approx] of [['NIFTY', 24000], ['BANKNIFTY', 52000], ['SENSEX', 80000]] as const) {
+      const dataset = sampleReplayDataset('2026-10-28', symbol);
+      const { ref, rows } = replayChainAt(dataset, optExpiry(dataset), 150);
+      expect(ref.close).toBeGreaterThan(approx * 0.9);
+      expect(ref.close).toBeLessThan(approx * 1.1);
+      const atm = rows.find(r => r.ce.moneyness === 'ATM')!;
+      const step = findInstrument(symbol)!.strikeStep;
+      expect(Math.abs(atm.strike - ref.close)).toBeLessThanOrEqual(step / 2);
+    }
+  });
+
+  it('prices every strike with the SAME Black-Scholes model/greeks the live chain uses', () => {
+    const inst = findInstrument('BANKNIFTY')!;
+    const dataset = sampleReplayDataset('2026-10-28', 'BANKNIFTY');
+    const expiry = optExpiry(dataset);
+    const { ref, rows } = replayChainAt(dataset, expiry, 100);
+    const market = replayMarket(dataset.market!, ref.close, ref.time);
+    const T = yearsTo(expiryMs(expiry), market.nowMs);
+    for (const row of rows) {
+      for (const q of [row.ce, row.pe]) {
+        const iv = strikeIv(q.strike, market);
+        expect(q.ltp).toBe(roundTick(bsPrice(q.type, ref.close, q.strike, T, DEFAULT_RATE, iv), inst.tickSize, T > 0));
+        expect(q.ltp).toBe(optionPremium(q.type, q.strike, expiry, market, inst.tickSize));
+      }
+      expect(typeof row.ce.delta).toBe('number');
+      expect(typeof row.ce.theta).toBe('number');
+    }
+  });
+
+  it('marks ITM/OTM relative to the replayed spot (CE ITM below spot, PE ITM above)', () => {
+    const dataset = sampleReplayDataset('2026-10-28', 'NIFTY');
+    const { ref, rows } = replayChainAt(dataset, optExpiry(dataset), 150);
+    for (const row of rows) {
+      if (row.ce.moneyness === 'ATM') continue; // the ATM strike may sit just above or below spot
+      if (row.strike < ref.close) { expect(row.ce.moneyness).toBe('ITM'); expect(row.pe.moneyness).toBe('OTM'); }
+      else { expect(row.ce.moneyness).toBe('OTM'); expect(row.pe.moneyness).toBe('ITM'); }
+    }
+  });
+
+  it('tracks the replaying underlying bar-by-bar: as spot rises, CE premiums rise and PE fall, and ATM/CHG follow', () => {
+    const dataset = sampleReplayDataset('2026-10-28', 'NIFTY');
+    const expiry = optExpiry(dataset);
+    // find two cursors with a clear spot difference
+    const closes = dataset.underlyingReference.map(b => b.close);
+    const lo = closes.indexOf(Math.min(...closes.slice(0, 200)));
+    const hi = closes.indexOf(Math.max(...closes.slice(0, 200)));
+    const low = replayChainAt(dataset, expiry, lo);
+    const high = replayChainAt(dataset, expiry, hi);
+    expect(high.ref.close).toBeGreaterThan(low.ref.close);
+    const atmStrike = low.rows.find(r => r.ce.moneyness === 'ATM')!.strike;
+    const ceLow = low.rows.find(r => r.strike === atmStrike)!.ce.ltp;
+    const ceHigh = high.rows.find(r => r.strike === atmStrike)!.ce.ltp;
+    const peLow = low.rows.find(r => r.strike === atmStrike)!.pe.ltp;
+    const peHigh = high.rows.find(r => r.strike === atmStrike)!.pe.ltp;
+    expect(ceHigh).toBeGreaterThan(ceLow);
+    expect(peHigh).toBeLessThan(peLow);
+    // CHG is a live number that moves with spot (not null, differs between bars)
+    const chgLow = low.rows.find(r => r.strike === atmStrike)!.ce.changePct;
+    const chgHigh = high.rows.find(r => r.strike === atmStrike)!.ce.changePct;
+    expect(chgLow).not.toBeNull();
+    expect(chgHigh).not.toBe(chgLow);
+  });
+
+  it('works for a stock underlying with its own spot and per-month lot/step', () => {
+    const stock: FnoInstrument = { symbol: 'RELIANCE', name: 'Reliance', kind: 'stock', underlyingYahoo: 'RELIANCE.NS', lotSize: 500, tickSize: 0.05, strikeStep: 20, exchange: 'NSE', expiry: { weekday: 2, weekly: false }, ivFactor: 1, fallbackIv: 0.25, contractMonths: { '2026-11': { lot_size: 250, strike_step: 20 }, '2026-12': { lot_size: 500, strike_step: 20 } } };
+    const base = sampleReplayPayload('NIFTY', '2026-10-28');
+    const payload: ReplayUnderlyingPayload = { ...base, symbol: 'RELIANCE', id: historicalDatasetId('RELIANCE', '2026-10-28'), synthetic: false, ivSource: 'historical_realized', ivAsOf: '2026-10-27', bars: base.bars.map(b => ({ ...b, open: b.open / 17, high: b.high / 17, low: b.low / 17, close: b.close / 17 })), optionTick: 0.05, futureTick: 0.05, source: 'Yahoo Finance 1-minute RELIANCE candles', permission: 'Real underlying candles; model-derived derivative prices.' };
+    // Register the stock the way the app does from fno_instrument_specs, so findInstrument resolves it.
+    setFnoInstruments([...FNO_INSTRUMENTS.map(i => specRow(i)), specRow(stock, { contract_months: { '2026-11': { lot_size: 250, strike_step: 20 }, '2026-12': { lot_size: 500, strike_step: 20 } } })]);
+    const dataset = buildReplayDataset(payload, stock);
+    const { ref, rows } = replayChainAt(dataset, optExpiry(dataset), 120);
+    expect(ref.close).toBeGreaterThan(1300);
+    expect(ref.close).toBeLessThan(1500);
+    expect(rows.length).toBeGreaterThan(0);
+    const atm = rows.find(r => r.ce.moneyness === 'ATM')!;
+    expect(Math.abs(atm.strike - ref.close)).toBeLessThanOrEqual(20 / 2);
   });
 });

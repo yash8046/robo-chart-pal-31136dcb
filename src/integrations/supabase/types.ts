@@ -1514,6 +1514,44 @@ export type Database = {
         }
         Relationships: []
       }
+      executions: {
+        Row: {
+          created_at: string
+          execution_id: string
+          order_id: string
+          price: number
+          qty: number
+          snapshot_json: Json | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          execution_id: string
+          order_id: string
+          price: number
+          qty: number
+          snapshot_json?: Json | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          execution_id?: string
+          order_id?: string
+          price?: number
+          qty?: number
+          snapshot_json?: Json | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "executions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "fno_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       experiment_assignments: {
         Row: {
           assigned_at: string
@@ -1998,6 +2036,9 @@ export type Database = {
       }
       fno_orders: {
         Row: {
+          amo_group_id: string | null
+          amo_status: string | null
+          avg_fill_price: number | null
           bracket_group_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
@@ -2005,8 +2046,10 @@ export type Database = {
           executed_at: string | null
           executed_price: number | null
           expiry: string
+          filled_qty: number
           id: string
           instrument: string
+          is_amo: boolean
           kind: string
           limit_price: number | null
           locked_amount: number
@@ -2016,7 +2059,10 @@ export type Database = {
           option_type: string | null
           order_category: string
           parent_order_id: string | null
+          parked_session: string | null
           position_id: string | null
+          release_at: string | null
+          remaining_qty: number | null
           side: string
           status: string
           stop_loss_price: number | null
@@ -2028,6 +2074,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          amo_group_id?: string | null
+          amo_status?: string | null
+          avg_fill_price?: number | null
           bracket_group_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -2035,8 +2084,10 @@ export type Database = {
           executed_at?: string | null
           executed_price?: number | null
           expiry: string
+          filled_qty?: number
           id: string
           instrument: string
+          is_amo?: boolean
           kind: string
           limit_price?: number | null
           locked_amount?: number
@@ -2046,7 +2097,10 @@ export type Database = {
           option_type?: string | null
           order_category: string
           parent_order_id?: string | null
+          parked_session?: string | null
           position_id?: string | null
+          release_at?: string | null
+          remaining_qty?: number | null
           side: string
           status?: string
           stop_loss_price?: number | null
@@ -2058,6 +2112,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          amo_group_id?: string | null
+          amo_status?: string | null
+          avg_fill_price?: number | null
           bracket_group_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -2065,8 +2122,10 @@ export type Database = {
           executed_at?: string | null
           executed_price?: number | null
           expiry?: string
+          filled_qty?: number
           id?: string
           instrument?: string
+          is_amo?: boolean
           kind?: string
           limit_price?: number | null
           locked_amount?: number
@@ -2076,7 +2135,10 @@ export type Database = {
           option_type?: string | null
           order_category?: string
           parent_order_id?: string | null
+          parked_session?: string | null
           position_id?: string | null
+          release_at?: string | null
+          remaining_qty?: number | null
           side?: string
           status?: string
           stop_loss_price?: number | null
@@ -2227,6 +2289,78 @@ export type Database = {
           user_id?: string
           verified_at?: string | null
           verified_server_side?: boolean
+        }
+        Relationships: []
+      }
+      gtt_orders: {
+        Row: {
+          created_at: string
+          expires_at: string
+          expiry: string
+          group_id: string
+          gtt_type: Database["public"]["Enums"]["gtt_type"]
+          id: string
+          instrument: string
+          kind: string
+          last_reason: string | null
+          limit_price: number | null
+          lot_size: number
+          lots: number
+          option_type: string | null
+          order_type: string
+          side: string
+          status: Database["public"]["Enums"]["gtt_status"]
+          strike: number | null
+          trigger_dir: Database["public"]["Enums"]["gtt_dir"]
+          trigger_price: number
+          triggered_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          expiry: string
+          group_id: string
+          gtt_type: Database["public"]["Enums"]["gtt_type"]
+          id?: string
+          instrument: string
+          kind: string
+          last_reason?: string | null
+          limit_price?: number | null
+          lot_size: number
+          lots: number
+          option_type?: string | null
+          order_type: string
+          side: string
+          status?: Database["public"]["Enums"]["gtt_status"]
+          strike?: number | null
+          trigger_dir: Database["public"]["Enums"]["gtt_dir"]
+          trigger_price: number
+          triggered_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          expiry?: string
+          group_id?: string
+          gtt_type?: Database["public"]["Enums"]["gtt_type"]
+          id?: string
+          instrument?: string
+          kind?: string
+          last_reason?: string | null
+          limit_price?: number | null
+          lot_size?: number
+          lots?: number
+          option_type?: string | null
+          order_type?: string
+          side?: string
+          status?: Database["public"]["Enums"]["gtt_status"]
+          strike?: number | null
+          trigger_dir?: Database["public"]["Enums"]["gtt_dir"]
+          trigger_price?: number
+          triggered_at?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -3500,6 +3634,21 @@ export type Database = {
         }
         Relationships: []
       }
+      processed_executions: {
+        Row: {
+          created_at: string
+          execution_id: string
+        }
+        Insert: {
+          created_at?: string
+          execution_id: string
+        }
+        Update: {
+          created_at?: string
+          execution_id?: string
+        }
+        Relationships: []
+      }
       profile_onboarding_audit: {
         Row: {
           account_country: string | null
@@ -3982,37 +4131,46 @@ export type Database = {
       replay_datasets: {
         Row: {
           available_after: string
+          bar_count: number | null
           created_at: string
           id: string
+          interval_seconds: number | null
           min_plan: string
           payload: Json
           permission_evidence: string
           source: string
           trading_date: string
+          underlying: string | null
           validated_at: string
           version: number
         }
         Insert: {
           available_after: string
+          bar_count?: number | null
           created_at?: string
           id: string
+          interval_seconds?: number | null
           min_plan?: string
           payload: Json
           permission_evidence: string
           source: string
           trading_date: string
+          underlying?: string | null
           validated_at: string
           version?: number
         }
         Update: {
           available_after?: string
+          bar_count?: number | null
           created_at?: string
           id?: string
+          interval_seconds?: number | null
           min_plan?: string
           payload?: Json
           permission_evidence?: string
           source?: string
           trading_date?: string
+          underlying?: string | null
           validated_at?: string
           version?: number
         }
@@ -6202,6 +6360,7 @@ export type Database = {
         }
         Returns: Json
       }
+      gtt_sync_eval_schedule: { Args: never; Returns: undefined }
       has_permission: {
         Args: { _permission: string; _user_id: string }
         Returns: boolean
@@ -6887,6 +7046,9 @@ export type Database = {
     }
     Enums: {
       app_role: "super_admin" | "admin" | "moderator" | "support" | "analyst"
+      gtt_dir: "above" | "below"
+      gtt_status: "active" | "triggered" | "cancelled" | "expired" | "rejected"
+      gtt_type: "single" | "oco"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -7015,6 +7177,9 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["super_admin", "admin", "moderator", "support", "analyst"],
+      gtt_dir: ["above", "below"],
+      gtt_status: ["active", "triggered", "cancelled", "expired", "rejected"],
+      gtt_type: ["single", "oco"],
     },
   },
 } as const

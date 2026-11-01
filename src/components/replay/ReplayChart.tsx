@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { CandlestickSeries, ColorType, createChart, HistogramSeries, type IChartApi, type ISeriesApi, type Time } from 'lightweight-charts';
+import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import { BarChart3, Crosshair, Minus, TrendingUp, Undo2, Redo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ChartOverlay from '@/components/ChartOverlay';
@@ -15,12 +15,20 @@ const BAR_SPACING = 7;
 /** Session times are NSE (IST); the axis must not show the viewer's or UTC clock. */
 const istClock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
 const RIGHT_OFFSET = 6;
+const cssColor = (token: string) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()})`;
+const inr = (n: number) => `${n < 0 ? '-' : '+'}₹${Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean }) {
+/** Open positions on the charted contract, for on-chart entry lines + P&L badge. */
+export interface ChartPosition { id: string; side: 'buy' | 'sell'; lots: number; entry: number }
+/** A ledger action plotted on the chart: entry or exit at a bar, exits carry the realized P&L. */
+export interface ChartFill { time: number; side: 'buy' | 'sell'; kind: 'entry' | 'exit'; lots: number; pnl?: number }
+
+function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0, fills = [] }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number; fills?: ChartFill[] }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
   const [series, setSeries] = useState<ISeriesApi<'Candlestick'> | null>(null);
   const volume = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const priceLines = useRef<Map<string, IPriceLine>>(new Map());
   const disposed = useRef(false);
   const indicatorSeries = useRef<Map<string, ISeriesApi<never>[]>>(new Map());
   const drawings = useChartDrawings(`replay:${userId}:${dataset.id}:${contract.id}`);
@@ -31,7 +39,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   useEffect(() => {
     if (!container.current) return;
     disposed.current = false;
-    const color = (token: string) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()})`;
+    const color = cssColor;
     const chart = createChart(container.current, {
       autoSize: true,
       // The lightweight-charts attribution logo sat over the newest candles; credit is kept in the app's notices.
@@ -58,7 +66,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => {
       disposed.current = true;
-      observer.disconnect(); indicatorSeries.current.clear(); volume.current = null;
+      observer.disconnect(); indicatorSeries.current.clear(); volume.current = null; priceLines.current.clear();
       // Overlay effects unsubscribe after the parent cleanup; dispose only after
       // those subscriptions are gone so they cannot schedule draws on a dead chart.
       requestAnimationFrame(() => chart.remove());
@@ -83,6 +91,47 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     last.current = { contract: contract.id, timeframe, length: bars.length };
     syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);
   }, [api, series, bars, timeframe, contract.id, indicators.indicators]);
+
+  // Dashed entry line + axis label for each open position on the charted contract (reconciled by id).
+  useEffect(() => {
+    if (!series || disposed.current) return;
+    const lines = priceLines.current;
+    const wanted = new Map(positions.map(p => [p.id, p]));
+    for (const [id, line] of [...lines]) if (!wanted.has(id)) { try { series.removePriceLine(line); } catch { /* series gone */ } lines.delete(id); }
+    for (const p of positions) {
+      const opts = { price: p.entry, color: p.side === 'buy' ? cssColor('--gain') : cssColor('--loss'), lineWidth: 1 as const, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: `${p.side === 'buy' ? '+' : '-'}${p.lots} lot${p.lots > 1 ? 's' : ''}` };
+      const existing = lines.get(p.id);
+      if (existing) existing.applyOptions(opts); else lines.set(p.id, series.createPriceLine(opts));
+    }
+  }, [series, positions]);
+
+  // Entry/exit markers at the bars where ledger actions happened; exits carry the P&L badge.
+  const fillMarkers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  useEffect(() => {
+    if (!series || disposed.current) return;
+    const markers: SeriesMarker<Time>[] = [];
+    for (const fill of fills) {
+      // Snap to the visible (possibly aggregated) bar at or before the action's bar.
+      let target: number | undefined;
+      for (const bar of bars) { if (bar.time <= fill.time) target = bar.time; else break; }
+      if (target === undefined) continue;
+      const isBuy = fill.side === 'buy';
+      markers.push({
+        time: target as Time,
+        position: isBuy ? 'belowBar' : 'aboveBar',
+        shape: isBuy ? 'arrowUp' : 'arrowDown',
+        color: fill.kind === 'exit' ? (fill.pnl !== undefined && fill.pnl < 0 ? cssColor('--loss') : cssColor('--gain')) : isBuy ? cssColor('--gain') : cssColor('--loss'),
+        text: fill.kind === 'exit' && fill.pnl !== undefined ? `${fill.lots}L · ${inr(fill.pnl)}` : `${fill.lots}L`,
+        size: 1,
+      });
+    }
+    markers.sort((a, b) => Number(a.time) - Number(b.time));
+    try {
+      if (fillMarkers.current) fillMarkers.current.setMarkers(markers);
+      else fillMarkers.current = createSeriesMarkers(series, markers);
+    } catch { /* series gone */ }
+  }, [series, fills, bars]);
+  useEffect(() => () => { fillMarkers.current = null; }, []);
   return <div className="flex h-full min-h-0 flex-col">
     <div className="replay-glass order-last flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border px-2 py-1 md:order-first md:border-b md:border-t-0">
       <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setIndicatorsOpen(true)}><BarChart3 />Indicators</Button>
@@ -96,6 +145,10 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     </div>
     <div className="relative min-h-0 flex-1 overscroll-contain touch-none" data-replay-chart>
       <div ref={container} className="absolute inset-0" />
+      {netLots !== 0 && <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-2 rounded-full border border-border bg-card/90 px-2.5 py-1 text-xs font-semibold shadow-sm backdrop-blur-sm">
+        <span className={netLots > 0 ? 'text-gain' : 'text-loss'}>{netLots > 0 ? '+' : ''}{netLots} lot{Math.abs(netLots) > 1 ? 's' : ''}</span>
+        {pnl !== null && <span className={pnl >= 0 ? 'text-gain' : 'text-loss'}>{inr(pnl)}</span>}
+      </div>}
       <div className="absolute inset-0" style={{ pointerEvents: drawings.drawingMode === 'none' ? 'none' : 'auto' }}>
         <ChartOverlay chart={api} series={series} drawingMode={drawings.drawingMode} drawingModeRef={drawings.drawingModeRef} drawings={drawings.drawings} onAddDrawing={drawings.addDrawing} onFinishDrawing={drawings.finishDrawing} onRemoveDrawing={drawings.removeDrawing} onUpdateDrawing={drawings.updateDrawing} onCommitDragUndo={drawings.commitDragUndo} candleData={bars} />
       </div>

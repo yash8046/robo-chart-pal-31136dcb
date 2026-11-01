@@ -7,7 +7,7 @@ import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edg
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
-import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, placeBracketOrder, placeLimitOrder, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
+import { afterPositionsClosed, cancelOrder, isActive, limitLock, lockFunds, modifyBracket, orderLeg, placeBracketOrder, placeLimitOrder, releaseFunds, roundToTick, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
 import { dailyCloses, loadQuote, marketOf, type FnoServerQuote } from '../_shared/options/quote.ts';
 import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
@@ -25,10 +25,11 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('open'), version: Version, symbol: Symbol, expiry: Expiry, strategyName: z.string().max(40).optional(), legs: z.array(Leg).min(1).max(4) }),
   z.object({ action: z.literal('close'), version: Version, positionId: z.string().uuid() }),
   z.object({ action: z.literal('reset'), version: Version }),
-  z.object({ action: z.literal('place_limit'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, limitPrice: Price, timeInForce: z.enum(['DAY', 'IOC']) }),
+  z.object({ action: z.literal('place_limit'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, limitPrice: Price, timeInForce: z.enum(['DAY', 'IOC']), amo: z.boolean().optional() }),
   z.object({ action: z.literal('place_bracket'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, stopLoss: Price, target: Price }),
   z.object({ action: z.literal('cancel_order'), version: Version, orderId: z.string().uuid() }),
   z.object({ action: z.literal('modify_sl_tp'), version: Version, groupId: z.string().uuid(), stopLoss: Price, target: Price }),
+  z.object({ action: z.literal('modify_amo'), version: Version, orderId: z.string().uuid(), limitPrice: Price }),
   z.object({ action: z.literal('fill_orders') }),
 ]);
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -157,6 +158,29 @@ Deno.serve(async req => {
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }
 
+    if (body.action === 'modify_amo') {
+      const order = orders.find(o => o.id === body.orderId);
+      if (!order || order.amo_status !== 'parked') return respond({ error: 'Only parked after-market orders can be modified.', code: 'amo_not_parked' }, 409);
+      const inst0 = findInstrument(order.instrument);
+      if (!inst0) return respond({ error: 'Instrument not found.' }, 404);
+      const quote = await quoteFor(inst0);
+      if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; order not changed.', retryAfterSeconds: 15 });
+      const inst = { ...instrumentForExpiry(inst0, order.expiry), lotSize: order.lot_size };
+      const market = marketOf(quote, ctxBase.nowMs);
+      const leg = orderLeg(order);
+      const limit = roundToTick(body.limitPrice, inst.tickSize);
+      const newLock = limitLock(leg, limit, inst, order.expiry, market, marginPct);
+      const delta = newLock - order.locked_amount;
+      let next = account;
+      try { next = delta > 0 ? lockFunds(account, delta) : releaseFunds(account, -delta); }
+      catch (e) { return respond({ error: (e as Error).message }, 400); }
+      const changed = [{ ...order, limit_price: limit, locked_amount: newLock }];
+      const v = await commit(next, version, changed);
+      if (v === null) return conflict();
+      account = next; version = v;
+      return reply();
+    }
+
     // Remaining actions open or close positions.
     if (body.action === 'close') {
       if (!isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'F&O market is closed. Square-off is available 9:15 AM – 3:30 PM IST on trading days.', code: 'market_closed' }, 409);
@@ -188,6 +212,24 @@ Deno.serve(async req => {
     const ctx = { ...ctxBase, market: marketMap() };
 
     if (body.action === 'place_limit') {
+      if (body.amo) {
+        // After-market order: accepted only while closed, parked until the next session open.
+        if (isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'The market is open — place a normal order instead.', code: 'amo_not_in_window' }, 409);
+        const amoFlags = await admin.from('feature_flags').select('key,enabled').in('key', ['amo_enabled', 'amo_trading_kill']);
+        const amoOn = (k: string, fb: boolean) => amoFlags.data?.find((r: { key: string }) => r.key === k)?.enabled ?? fb;
+        if (!amoOn('amo_enabled', true)) return respond({ error: 'After-market orders are turned off right now.', code: 'amo_disabled' }, 403);
+        if (amoOn('amo_trading_kill', false)) return respond({ error: 'After-market orders are paused right now.', code: 'trading_paused' }, 423);
+        try {
+          const result = placeLimitOrder(account, orders, { id: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, limitPrice: body.limitPrice, timeInForce: 'DAY', market }, ctx);
+          const day = sessionDayFor(ctxBase.nowMs + 60_000);
+          const releaseAt = new Date(`${day}T09:12:00+05:30`).toISOString();
+          const parked = result.changed.map(o => ({ ...o, is_amo: true, amo_status: 'parked', parked_session: day, release_at: releaseAt }));
+          const v = await commit(result.account, version, parked, result.trades, result.events);
+          if (v === null) return conflict();
+          account = result.account; version = v;
+          return reply({ amo: { status: 'parked', release_at: releaseAt, session: day } });
+        } catch (e) { return respond({ error: (e as Error).message }, 400); }
+      }
       try { return await finish(placeLimitOrder(account, orders, { id: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, limitPrice: body.limitPrice, timeInForce: body.timeInForce, market }, ctx)); }
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }

@@ -2,14 +2,15 @@
 // replay the underlying's completed candles; futures/option bars come from the shared model
 // with live contract specs, so the same OptionChainTable serves live and replay.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronsLeft, Loader2, Pause, Play, RotateCcw, SkipForward, Minus, Plus, Trash2, History } from 'lucide-react';
+import { CalendarDays, ChevronsLeft, Loader2, Pause, Play, RotateCcw, SkipForward, Minus, Plus, Trash2, History, CandlestickChart, GitBranch, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import ReplayChart from '@/components/replay/ReplayChart';
+import { toast } from 'sonner';
+import ReplayChart, { type ChartFill, type ChartPosition } from '@/components/replay/ReplayChart';
 import ReplayPositions, { replayMoney, replayTime } from '@/components/replay/ReplayPositions';
 import OptionChainTable from '@/components/fno/OptionChainTable';
 import '@/components/replay/replay.css';
@@ -46,6 +47,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const [session, setSession] = useState<ReplaySession | null>(null);
   const [caps, setCaps] = useState<ReplayCapabilities>(DEFAULT_CAPS);
   const [kind, setKind] = useState<Kind>(initialKind);
+  // One-time "Replay Mode" chooser (Futures / Options), then prompt for a date. Skipped when resuming a link.
+  const [showIntro, setShowIntro] = useState(!initialSessionId);
   const [contractId, setContractId] = useState('');
   const [cursor, setCursor] = useState(0);
   const [timeframe, setTimeframe] = useState(60);
@@ -194,7 +197,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     pause();
     if (!(await ensureSession())) return;
     const ok = await checkpoint({ order: { id: crypto.randomUUID(), type: 'open', index: cursor, contractId, side, lots } });
-    if (ok) void refreshSessions();
+    if (ok) { toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} order filled · ${lots} lot${lots > 1 ? 's' : ''} ${contract?.symbol ?? ''}`.trim()); void refreshSessions(); }
   };
   const exit = (position: ReplayPosition) => void checkpoint({ contractId: position.contractId, order: { id: crypto.randomUUID(), type: 'close', index: cursor, contractId: position.contractId, positionId: position.id } });
   const seek = (index: number) => { pause(); if (session) void checkpoint({ index }); else { clock.current?.seek(index); setCursor(index); } };
@@ -254,13 +257,46 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (target) selectContract(target.id);
   };
 
+  // On-chart entry lines + badge: open positions on the charted contract, and net lots / live P&L there.
+  const chartPositions = useMemo<ChartPosition[]>(() => (ledger && contract ? ledger.positions.filter(p => p.contractId === contract.id).map(p => ({ id: p.id, side: p.side, lots: p.lots, entry: p.entry })) : []), [ledger, contract]);
+  const chartNetLots = chartPositions.reduce((sum, p) => sum + (p.side === 'buy' ? p.lots : -p.lots), 0);
+  const chartPnl = useMemo(() => (ledger && dataset && contract ? ledger.positions.filter(p => p.contractId === contract.id).reduce((sum, p) => sum + (replayUnrealized(p, dataset, timestamp) ?? 0), 0) : null), [ledger, dataset, contract, timestamp]);
+  // Entry/exit markers for every ledger action on the charted contract (exits show realized P&L).
+  const chartFills = useMemo<ChartFill[]>(() => {
+    if (!ledger || !contract) return [];
+    const fills: ChartFill[] = [];
+    for (const p of ledger.positions.filter(item => item.contractId === contract.id)) fills.push({ time: p.entryTime, side: p.side, kind: 'entry', lots: p.lots });
+    for (const t of ledger.trades.filter(item => item.contractId === contract.id)) {
+      fills.push({ time: t.entryTime, side: t.side, kind: 'entry', lots: t.lots });
+      fills.push({ time: t.exitTime, side: t.side === 'buy' ? 'sell' : 'buy', kind: 'exit', lots: t.lots, pnl: t.netPnl });
+    }
+    return fills;
+  }, [ledger, contract]);
+
   const availableDates = useMemo(() => new Set(days.map(day => day.trading_date)), [days]);
   const sessions = dedupeSessions(catalog?.sessions ?? []);
   const lotsValid = Number.isInteger(lots) && lots >= 1 && lots <= 100;
 
   if (!user) return <p className="p-5 text-sm text-muted-foreground">Sign in to replay past F&O sessions.</p>;
 
-  return <div className="replay-workspace min-w-0">
+  const chooseMode = (next: Kind) => { setShowIntro(false); if (next !== kind) switchKind(next); window.setTimeout(() => setCalendarOpen(true), 180); };
+
+  return <div className="replay-workspace relative min-w-0">
+    {showIntro && (
+      <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Choose replay mode">
+        <div className="glass-card-strong w-full max-w-sm rounded-3xl p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div><h2 className="text-base font-semibold">Replay Mode</h2><p className="text-xs text-muted-foreground">Pick a segment, then a past trading day.</p></div>
+            <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" aria-label="Close" onClick={() => setShowIntro(false)}><X /></Button>
+          </div>
+          <div className="grid gap-2.5">
+            <Button variant="outline" className="h-auto justify-start gap-3 rounded-2xl p-4" onClick={() => chooseMode('futures')}><CandlestickChart className="!h-7 !w-7 text-primary" /><span className="text-left"><span className="block text-base font-semibold">Futures</span><span className="block text-xs text-muted-foreground">Replay index/stock futures bar-by-bar</span></span></Button>
+            <Button variant="outline" className="h-auto justify-start gap-3 rounded-2xl p-4" onClick={() => chooseMode('options')}><GitBranch className="!h-7 !w-7 text-primary" /><span className="text-left"><span className="block text-base font-semibold">Options</span><span className="block text-xs text-muted-foreground">Replay the model option chain and trade strikes</span></span></Button>
+          </div>
+          <p className="mt-4 text-[11px] text-muted-foreground">Prices are model values on real underlying candles. Virtual practice only.</p>
+        </div>
+      </div>
+    )}
     {/* Top row: instrument + date */}
     <div className="replay-glass flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
       <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={fnoInstrumentOptions(instruments)} /></div>
@@ -306,7 +342,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" disabled={busy} onClick={() => { pause(); if (session) void checkpoint({ timeframe: value }); else setTimeframe(value); }}>{timeframeLabel(value)}</Button>)}</div>
-      <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} /></div>
+      <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} /></div>
 
       {/* Scrubber + transport */}
       <div className="replay-glass space-y-2 border-t border-border px-3 py-2">
@@ -341,8 +377,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       </div>
 
       {kind === 'options' && reference && <section className="border-t border-border" aria-label="Replay option chain">
-        <p className="px-3 pt-2 text-xs text-muted-foreground">Option chain at {replayTime(reference.time)} IST · {symbol} {reference.close.toFixed(2)} · tap a premium to chart and trade it</p>
-        {chainRows.length ? <OptionChainTable rows={chainRows} spot={reference.close} onPick={pickOption} /> : <p className="p-3 text-xs text-muted-foreground">Option chain unavailable for this expiry.</p>}
+        <p className="px-3 pt-2 text-[11px] text-muted-foreground">At {replayTime(reference.time)} IST · tap a premium to chart and trade it</p>
+        {chainRows.length ? <OptionChainTable rows={chainRows} spot={reference.close} change={dataset.market?.prevClose ? ((reference.close - dataset.market.prevClose) / dataset.market.prevClose) * 100 : null} iv={dataset.market?.iv ?? null} onPick={pickOption} /> : <p className="p-3 text-xs text-muted-foreground">Option chain unavailable for this expiry.</p>}
       </section>}
       {ledger && <ReplayPositions open={positionsOpen} onClose={() => setPositionsOpen(false)} ledger={ledger} dataset={dataset} timestamp={timestamp} onExit={exit} busy={busy} />}
     </>}

@@ -10,13 +10,14 @@ import { atmStrike } from '../../../supabase/functions/_shared/options/chain';
 import { availableCash, legCharges, priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
 import { limitLock, roundToTick, validateBracketLevels, type TimeInForce } from '../../../supabase/functions/_shared/options/orders';
 import type { LegSpec, Side } from '../../../supabase/functions/_shared/options/strategy';
-import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
+import { fmtExpiry, inr, marketInputs, useFnoAccount, useGttOrders, type FnoQuote, type GttLegInput } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
 import { notifyFnoEvents, notifyFnoPlaced } from '@/lib/fno/notify';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 
 export interface FnoTicket { kind: 'option' | 'future'; optionType?: 'CE' | 'PE'; strike?: number; expiry: string; side: Side }
-type OrderType = 'market' | 'limit' | 'bracket';
+type OrderType = 'market' | 'limit' | 'bracket' | 'gtt';
+type GttDir = 'above' | 'below';
 
 interface Props { ticket: FnoTicket | null; quote: FnoQuote | undefined; onClose: () => void }
 
@@ -35,7 +36,16 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const [limit, setLimit] = useState('');
   const [sl, setSl] = useState('');
   const [target, setTarget] = useState('');
-  useEffect(() => { if (ticket) { setSide(ticket.side); setLots(1); setType('market'); setTif('DAY'); setLimit(''); setSl(''); setTarget(''); } }, [ticket]);
+  const [amo, setAmo] = useState(false);
+  const [gttDir, setGttDir] = useState<GttDir>('above');
+  const [gttTrigger, setGttTrigger] = useState('');
+  const [gttLimit, setGttLimit] = useState('');
+  const [gttOrderType, setGttOrderType] = useState<'limit' | 'market'>('limit');
+  const [oco, setOco] = useState(false);
+  const [ocoTrigger, setOcoTrigger] = useState('');
+  const [ocoLimit, setOcoLimit] = useState('');
+  const gtt = useGttOrders();
+  useEffect(() => { if (ticket) { setSide(ticket.side); setLots(1); setType('market'); setTif('DAY'); setLimit(''); setSl(''); setTarget(''); setAmo(false); setGttDir('above'); setGttTrigger(''); setGttLimit(''); setGttOrderType('limit'); setOco(false); setOcoTrigger(''); setOcoLimit(''); } }, [ticket]);
   // Hide the floating nav and bot while the ticket is open (shared sheet-open contract).
   useEffect(() => {
     if (!ticket) return;
@@ -77,8 +87,14 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const title = ticket ? `${quote?.symbol ?? ''} ${fmtExpiry(ticket.expiry)} ${ticket.kind === 'future' ? 'FUT' : `${ticket.strike} ${ticket.optionType}`}` : '';
   const isAtm = ticket?.kind === 'option' && quote && ticket.strike === atmStrike(quote.spot, quote.strikeStep);
   const marketOpen = !!quote?.marketOpen;
-  const pending = account.open.isPending || account.placeLimit.isPending || account.placeBracket.isPending;
-  const canSubmit = !tradingKill && !pending && (type === 'limit' ? limitNum > 0 && (tif === 'DAY' || marketOpen) : marketOpen) && !(type === 'bracket' && bracketError);
+  const pending = account.open.isPending || account.placeLimit.isPending || account.placeBracket.isPending || gtt.create.isPending;
+  const gttTriggerNum = Number(gttTrigger) > 0 ? Number(gttTrigger) : 0;
+  const gttLimitNum = Number(gttLimit) > 0 ? Number(gttLimit) : 0;
+  const ocoTriggerNum = Number(ocoTrigger) > 0 ? Number(ocoTrigger) : 0;
+  const ocoLimitNum = Number(ocoLimit) > 0 ? Number(ocoLimit) : 0;
+  const ocoError = oco && gttTriggerNum > 0 && ocoTriggerNum > 0 && !(gttTriggerNum > ocoTriggerNum) ? 'The Above trigger must be higher than the Below trigger.' : null;
+  const gttValid = gttTriggerNum > 0 && (gttOrderType === 'market' || gttLimitNum > 0) && (!oco || (ocoTriggerNum > 0 && (gttOrderType === 'market' || ocoLimitNum > 0) && !ocoError));
+  const canSubmit = !tradingKill && !pending && (type === 'gtt' ? gttValid : type === 'limit' ? limitNum > 0 && (amo || tif === 'DAY' || marketOpen) : marketOpen) && !(type === 'bracket' && bracketError);
 
   const firstTrade = () => { awardXP('FNO_TRADE').catch(() => {}); unlockAchievement('fno_first_trade').catch(() => {}); };
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : 'Order failed');
@@ -86,14 +102,24 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const submit = () => {
     if (!ticket || !quote || !preview) return;
     const base = { symbol: quote.symbol, expiry: ticket.expiry };
+    if (type === 'gtt') {
+      const legBase = { instrument: quote.symbol, expiry: ticket.expiry, kind: ticket.kind, optionType: ticket.optionType, strike: ticket.strike, side, lots };
+      const leg: GttLegInput = { ...legBase, triggerPrice: gttTriggerNum, triggerDir: gttDir, orderType: gttOrderType, ...(gttOrderType === 'limit' ? { limitPrice: gttLimitNum } : {}) };
+      const ocoLeg: GttLegInput | undefined = oco ? { ...legBase, triggerPrice: ocoTriggerNum, triggerDir: gttDir === 'above' ? 'below' : 'above', orderType: gttOrderType, ...(gttOrderType === 'limit' ? { limitPrice: ocoLimitNum } : {}) } : undefined;
+      // OCO convention: the "above" leg is the target, the "below" leg the stop.
+      const ordered = ocoLeg ? (leg.triggerDir === 'above' ? { leg, oco: ocoLeg } : { leg: ocoLeg, oco: leg }) : { leg };
+      gtt.create.mutate(ordered, { onSuccess: () => onClose(), onError: fail });
+      return;
+    }
     if (type === 'market') {
       account.open.mutate({ ...base, legs: [preview.leg] }, {
         onSuccess: () => { toast.success(`${side === 'buy' ? 'Bought' : 'Sold'} ${lots} lot${lots > 1 ? 's' : ''} · ${title}`); firstTrade(); onClose(); },
         onError: fail,
       });
     } else if (type === 'limit') {
-      account.placeLimit.mutate({ ...base, leg: preview.leg, limitPrice: limitNum, timeInForce: tif }, {
+      account.placeLimit.mutate({ ...base, leg: preview.leg, limitPrice: limitNum, timeInForce: amo ? 'DAY' : tif, amo }, {
         onSuccess: r => {
+          if (amo) { toast.success(`After-market order parked · releases at the next open`); onClose(); return; }
           const placed = r.orders?.[0];
           const filled = r.events?.some(e => e.type === 'filled');
           if (!r.events?.length && placed) notifyFnoPlaced(title, 'limit', limitNum, placed.id);
@@ -112,7 +138,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   };
 
   const priceLabel = ticket?.kind === 'future' ? 'price' : 'premium';
-  const cta = type === 'market' ? 'Market' : type === 'limit' ? `Limit ${tif}` : 'Bracket';
+  const cta = type === 'market' ? 'Market' : type === 'limit' ? (amo ? 'AMO · next open' : `Limit ${tif}`) : type === 'gtt' ? (oco ? 'GTT · OCO' : 'GTT') : 'Bracket';
 
   return (
     <Sheet open={!!ticket} onOpenChange={open => { if (!open) onClose(); }}>
@@ -121,12 +147,16 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
           <SheetTitle className="flex items-center gap-2 font-mono">{title}{isAtm && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">ATM</span>}</SheetTitle>
           <SheetDescription>Virtual-money practice order at the server model price.</SheetDescription>
         </SheetHeader>
-        {preview && inst && <div className="mt-4 space-y-4">
+        {preview && inst && <div className="mt-3 space-y-4">
+          <div className="glass-card flex items-baseline justify-between rounded-2xl px-4 py-2.5">
+            <span className="text-xs text-muted-foreground">{ticket?.kind === 'future' ? 'Futures price' : 'Premium'} now</span>
+            <span className="font-mono text-xl font-semibold tabular-nums">{inr(preview.price)}</span>
+          </div>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Order side">
             {(['buy', 'sell'] as const).map(s => <Button key={s} variant="outline" aria-pressed={side === s} onClick={() => setSide(s)} className={cn('min-h-11 rounded-full', side === s && (s === 'buy' ? 'replay-buy' : 'replay-sell'))}>{s === 'buy' ? 'Buy' : 'Sell'}</Button>)}
           </div>
-          <div className="grid grid-cols-3 gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Order type">
-            {(['market', 'limit', 'bracket'] as const).map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-9 rounded-full text-xs capitalize transition-colors', type === t ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
+          <div className="glass-pill grid grid-cols-4 gap-1 rounded-full p-0.5" role="group" aria-label="Order type">
+            {(['market', 'limit', 'bracket', 'gtt'] as const).map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-9 rounded-full text-xs uppercase transition-colors', type === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
           </div>
           <div className="flex items-center justify-between gap-3">
             <div><p className="text-xs text-muted-foreground">Quantity (lots)</p><p className="font-mono text-xs text-muted-foreground">{lots} × {inst.lotSize} = {preview.units} units</p></div>
@@ -136,10 +166,15 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
             <label className="block text-xs text-muted-foreground">Limit {priceLabel}
               <Input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label={`Limit ${priceLabel}`} />
             </label>
-            <div className="grid grid-cols-2 gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Time in force">
-              {(['DAY', 'IOC'] as const).map(t => <button key={t} type="button" aria-pressed={tif === t} onClick={() => setTif(t)} className={cn('min-h-9 rounded-full text-xs', tif === t ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground')}>{t === 'DAY' ? 'DAY · till 3:30 PM' : 'IOC · now or cancel'}</button>)}
+            <div className="glass-pill grid grid-cols-2 gap-1 rounded-full p-0.5" role="group" aria-label="Time in force">
+              {(['DAY', 'IOC'] as const).map(t => <button key={t} type="button" aria-pressed={tif === t} onClick={() => setTif(t)} className={cn('min-h-9 rounded-full text-xs', tif === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t === 'DAY' ? 'DAY · till 3:30 PM' : 'IOC · now or cancel'}</button>)}
             </div>
-            <p className="text-[11px] text-muted-foreground">{side === 'buy' ? `Fills when the model ${priceLabel} falls to ${limitNum ? limitNum.toFixed(2) : '—'} or below.` : `Fills when the model ${priceLabel} rises to ${limitNum ? limitNum.toFixed(2) : '—'} or above.`} {!marketOpen && tif === 'DAY' && 'Market closed — queued for the next trading session.'}</p>
+            <p className="text-[11px] text-muted-foreground">{side === 'buy' ? `Fills when the model ${priceLabel} falls to ${limitNum ? limitNum.toFixed(2) : '—'} or below.` : `Fills when the model ${priceLabel} rises to ${limitNum ? limitNum.toFixed(2) : '—'} or above.`} {!marketOpen && !amo && tif === 'DAY' && 'Market closed — queued for the next trading session.'}</p>
+            {!marketOpen && <button type="button" role="switch" aria-checked={amo} onClick={() => setAmo(v => !v)} className={cn('flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs', amo ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground')}>
+              <span className="font-medium">After-market order (AMO)</span>
+              <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', amo ? 'bg-primary/20' : 'bg-muted')}>{amo ? 'ON' : 'OFF'}</span>
+            </button>}
+            {amo && !marketOpen && <p className="text-[11px] text-muted-foreground">Parked now — the server re-validates and places it at the next session open. You can modify or cancel it until then.</p>}
           </div>}
           {type === 'bracket' && <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
@@ -147,6 +182,28 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
               <label className="block text-xs text-muted-foreground">Target {priceLabel}<Input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="Target premium" /></label>
             </div>
             <p className={cn('text-[11px]', bracketError ? 'text-warning' : 'text-muted-foreground')}>{bracketError ?? 'Enters at market; the first of stop-loss or target squares off the position and cancels the other.'}</p>
+          </div>}
+          {type === 'gtt' && <div className="space-y-2">
+            <div className="glass-pill grid grid-cols-2 gap-1 rounded-full p-0.5" role="group" aria-label="Trigger direction">
+              {(['above', 'below'] as const).map(d => <button key={d} type="button" aria-pressed={gttDir === d} onClick={() => setGttDir(d)} className={cn('min-h-9 rounded-full text-xs capitalize', gttDir === d ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{d === 'above' ? 'Trigger Above' : 'Trigger Below'}</button>)}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-xs text-muted-foreground">Trigger {priceLabel}<Input inputMode="decimal" value={gttTrigger} onChange={e => setGttTrigger(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="Trigger price" /></label>
+              {gttOrderType === 'limit' ? <label className="block text-xs text-muted-foreground">Limit {priceLabel}<Input inputMode="decimal" value={gttLimit} onChange={e => setGttLimit(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="GTT limit price" /></label>
+                : <div className="flex items-end pb-1 text-[11px] text-muted-foreground">Places a market order on trigger.</div>}
+            </div>
+            <div className="glass-pill grid grid-cols-2 gap-1 rounded-full p-0.5" role="group" aria-label="GTT order type">
+              {(['limit', 'market'] as const).map(t => <button key={t} type="button" aria-pressed={gttOrderType === t} onClick={() => setGttOrderType(t)} className={cn('min-h-9 rounded-full text-xs capitalize', gttOrderType === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
+            </div>
+            <button type="button" role="switch" aria-checked={oco} onClick={() => setOco(v => !v)} className={cn('flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs', oco ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground')}>
+              <span className="font-medium">OCO — second leg (target + stop)</span>
+              <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', oco ? 'bg-primary/20' : 'bg-muted')}>{oco ? 'ON' : 'OFF'}</span>
+            </button>
+            {oco && <div className="grid grid-cols-2 gap-2">
+              <label className="block text-xs text-muted-foreground">{gttDir === 'above' ? 'Below' : 'Above'} trigger<Input inputMode="decimal" value={ocoTrigger} onChange={e => setOcoTrigger(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="OCO trigger price" /></label>
+              {gttOrderType === 'limit' && <label className="block text-xs text-muted-foreground">OCO limit<Input inputMode="decimal" value={ocoLimit} onChange={e => setOcoLimit(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="OCO limit price" /></label>}
+            </div>}
+            <p className={cn('text-[11px]', ocoError ? 'text-warning' : 'text-muted-foreground')}>{ocoError ?? `Watches the model ${priceLabel} server-side for up to a year — even while the app is closed. ${oco ? 'When one leg triggers, the other cancels.' : ''}`}</p>
           </div>}
           <dl className="glass-card space-y-1.5 rounded-2xl p-3 text-sm">
             <Row label={ticket?.kind === 'future' ? 'Futures price (now)' : 'Premium (now)'} value={inr(preview.price)} />
@@ -157,7 +214,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
             <Row label="Available virtual cash" value={avail === null ? '—' : inr(avail)} />
           </dl>
           {tradingKill && <p className="text-xs text-warning">New F&O practice orders are paused by the admin. The chain stays available.</p>}
-          {!tradingKill && !marketOpen && type !== 'limit' && <p className="text-xs text-warning">Market closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; a DAY limit can be queued now.</p>}
+          {!tradingKill && !marketOpen && type !== 'limit' && type !== 'gtt' && <p className="text-xs text-warning">Market closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; a DAY limit, AMO or GTT can be queued now.</p>}
           <Button className={cn('min-h-12 w-full rounded-full text-base font-semibold', side === 'buy' ? 'replay-buy' : 'replay-sell')} variant="outline" disabled={!canSubmit} onClick={submit}>
             {pending && <Loader2 className="animate-spin" />}{side === 'buy' ? 'Buy' : 'Sell'} {lots} lot{lots > 1 ? 's' : ''} · {cta}
           </Button>
