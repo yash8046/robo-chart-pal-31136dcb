@@ -121,12 +121,16 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
           <SheetTitle className="flex items-center gap-2 font-mono">{title}{isAtm && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">ATM</span>}</SheetTitle>
           <SheetDescription>Virtual-money practice order at the server model price.</SheetDescription>
         </SheetHeader>
-        {preview && inst && <div className="mt-4 space-y-4">
+        {preview && inst && <div className="mt-3 space-y-4">
+          <div className="glass-card flex items-baseline justify-between rounded-2xl px-4 py-2.5">
+            <span className="text-xs text-muted-foreground">{ticket?.kind === 'future' ? 'Futures price' : 'Premium'} now</span>
+            <span className="font-mono text-xl font-semibold tabular-nums">{inr(preview.price)}</span>
+          </div>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Order side">
             {(['buy', 'sell'] as const).map(s => <Button key={s} variant="outline" aria-pressed={side === s} onClick={() => setSide(s)} className={cn('min-h-11 rounded-full', side === s && (s === 'buy' ? 'replay-buy' : 'replay-sell'))}>{s === 'buy' ? 'Buy' : 'Sell'}</Button>)}
           </div>
-          <div className="grid grid-cols-3 gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Order type">
-            {(['market', 'limit', 'bracket'] as const).map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-9 rounded-full text-xs capitalize transition-colors', type === t ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
+          <div className="glass-pill grid grid-cols-3 gap-1 rounded-full p-0.5" role="group" aria-label="Order type">
+            {(['market', 'limit', 'bracket'] as const).map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-9 rounded-full text-xs capitalize transition-colors', type === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
           </div>
           <div className="flex items-center justify-between gap-3">
             <div><p className="text-xs text-muted-foreground">Quantity (lots)</p><p className="font-mono text-xs text-muted-foreground">{lots} × {inst.lotSize} = {preview.units} units</p></div>
@@ -136,8 +140,8 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
             <label className="block text-xs text-muted-foreground">Limit {priceLabel}
               <Input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label={`Limit ${priceLabel}`} />
             </label>
-            <div className="grid grid-cols-2 gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Time in force">
-              {(['DAY', 'IOC'] as const).map(t => <button key={t} type="button" aria-pressed={tif === t} onClick={() => setTif(t)} className={cn('min-h-9 rounded-full text-xs', tif === t ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground')}>{t === 'DAY' ? 'DAY · till 3:30 PM' : 'IOC · now or cancel'}</button>)}
+            <div className="glass-pill grid grid-cols-2 gap-1 rounded-full p-0.5" role="group" aria-label="Time in force">
+              {(['DAY', 'IOC'] as const).map(t => <button key={t} type="button" aria-pressed={tif === t} onClick={() => setTif(t)} className={cn('min-h-9 rounded-full text-xs', tif === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t === 'DAY' ? 'DAY · till 3:30 PM' : 'IOC · now or cancel'}</button>)}
             </div>
             <p className="text-[11px] text-muted-foreground">{side === 'buy' ? `Fills when the model ${priceLabel} falls to ${limitNum ? limitNum.toFixed(2) : '—'} or below.` : `Fills when the model ${priceLabel} rises to ${limitNum ? limitNum.toFixed(2) : '—'} or above.`} {!marketOpen && tif === 'DAY' && 'Market closed — queued for the next trading session.'}</p>
           </div>}

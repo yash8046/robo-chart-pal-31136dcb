@@ -65,7 +65,7 @@ export default function FnoPositions({ marketOpen }: { marketOpen: boolean }) {
   return (
     <div className="space-y-4 p-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[['Available', availableCash(a)], ['Margin & order locks', a.blocked], ['Realized P&L', realized], ['Starting cash', a.initialCash]].map(([label, v]) => <div key={label as string} className="glass-card rounded-2xl p-3"><p className="text-[11px] text-muted-foreground">{label}</p><p className={cn('font-mono font-semibold tabular-nums', label === 'Realized P&L' && pnlCls(v as number))}>{inr(v as number, 0)}</p></div>)}
+        {[['Available', availableCash(a)], ['Margin & order locks', a.blocked], ['Realized P&L', realized], ['Starting cash', a.initialCash]].map(([label, v]) => <div key={label as string} className={cn('glass-card rounded-2xl p-3', label === 'Realized P&L' && (v as number) !== 0 && ((v as number) > 0 ? 'border-gain/40' : 'border-loss/40'))}><p className="text-[11px] text-muted-foreground">{label}</p><p className={cn('font-mono font-semibold tabular-nums', label === 'Realized P&L' && pnlCls(v as number))}>{inr(v as number, 0)}</p></div>)}
       </div>
       <FnoOpenOrders orders={account.data.orders ?? []} marketOpen={marketOpen} />
       <section aria-label="Open positions" className="space-y-2">
