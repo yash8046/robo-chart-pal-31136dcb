@@ -1,9 +1,9 @@
 # Roadmap
 
 ## AI news shutdown and model investigation (2026-11-01)
-- [ ] Disable all AI news generation triggers and the function itself; preserve unrelated notifications
-- [ ] Trace unexpected Gemini 3 Flash Preview requests and enforce Gemini 3.1 Flash Lite for all active AI paths
-- [ ] Verify live configuration, disabled calls and targeted regression tests
+- [x] Pause news-ingest/news-cleanup schedules, disable news_config ingest, delete deployed news-ingest; both endpoints verified 404; unrelated notifications unchanged
+- [x] Trace Flash Preview requests to separate news_config ingest.model, not an automatic provider fallback; corrected to Gemini 3.1 Flash Lite; all nine saved MODEL_ settings and checked user-feature usage already match
+- [x] Seven regression tests pass, including live disabled schedules/config and exact model; both direct news calls return 404
 
 ## F&O replay: real history and unified screen (2026-11-01)
 - [x] Replay contract lot/strike/tick come from fno_instrument_specs (incl. stock contract months) and are re-validated on dataset load (server and app)
