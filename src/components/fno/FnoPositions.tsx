@@ -8,7 +8,6 @@ import { availableCash, positionMtm, priceLeg, type ClosedFnoPosition, type FnoP
 import { netGreeks } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import FnoOpenOrders from './FnoOpenOrders';
 
 const legLabel = (l: FnoPosition['legs'][number]) => `${l.side === 'buy' ? 'B' : 'S'} ${l.lots}× ${l.kind === 'future' ? 'FUT' : `${l.strike} ${l.optionType}`}`;
 const pnlCls = (v: number) => v > 0 ? 'text-gain' : v < 0 ? 'text-loss' : 'text-muted-foreground';

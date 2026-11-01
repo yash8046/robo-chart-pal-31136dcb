@@ -5,25 +5,36 @@ import DesktopLayout from '@/components/DesktopLayout';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import AnimatedNumber from '@/components/AnimatedNumber';
 import { cn } from '@/lib/utils';
 import '@/components/replay/replay.css';
 import OptionChainTable from '@/components/fno/OptionChainTable';
 import FuturesPanel from '@/components/fno/FuturesPanel';
 import FnoPositions from '@/components/fno/FnoPositions';
+import FnoOpenOrders from '@/components/fno/FnoOpenOrders';
 import OptionStrategyBuilder from '@/components/fno/OptionStrategyBuilder';
 import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
 import { analyticalProvider } from '../../supabase/functions/_shared/options/chain';
-import { fmtExpiry, marketInputs, useFnoQuote } from '@/lib/fno/api';
+import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { fnoInstrumentOptions, useFnoRuntimeConfig, useFnoSettings } from '@/lib/fno/config';
 import { FnoExplainButton } from '@/components/fno/FnoAiInsight';
 import FnoDisabled from '@/components/fno/FnoDisabled';
 import ReplayPanel from '@/components/replay/ReplayPanel';
 
 /** One F&O screen: live practice tabs plus Replay (past sessions) as a mode, not a separate silo. */
-const TABS = ['chain', 'futures', 'positions', 'strategy', 'replay'] as const;
+const TABS = ['chain', 'futures', 'positions', 'orders', 'strategy', 'replay'] as const;
 type Tab = typeof TABS[number];
 const RANGES = [5, 10, 15] as const;
+const IV_LABEL: Record<string, string> = { india_vix: 'IV · India VIX', historical_realized: 'IV · realized vol', fallback: 'IV · fallback' };
+
+function FnoOrdersTab({ marketOpen }: { marketOpen: boolean }) {
+  const account = useFnoAccount();
+  if (account.isLoading) return <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading orders…</p>;
+  if (account.error) return <div className="p-4 text-sm text-loss">{account.error.message} <Button variant="link" onClick={() => account.refetch()}>Retry</Button></div>;
+  if (!account.data) return null;
+  return <div className="p-3"><FnoOpenOrders orders={account.data.orders ?? []} marketOpen={marketOpen} /></div>;
+}
 
 export default function FnoMarketPage() {
   const [params, setParams] = useSearchParams();
@@ -52,18 +63,29 @@ export default function FnoMarketPage() {
   return (
     <DesktopLayout>
       <main className="replay-workspace flex h-[100dvh] min-w-0 flex-col bg-background safe-area-top pb-[calc(var(--app-safe-area-inset-bottom)+88px)] md:pb-0">
-        {/* Slim header: instrument + status + refresh only. Spot/change/ATM/IV live in each tab's glass strip (no duplication). */}
-        {!replay && <header className="replay-glass flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-          <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
-          {settings.tradingKill && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] text-warning">Orders paused</span>}
-          {inst.reviewDue && <span className="text-[10px] text-warning">Review due</span>}
-          {quote && <span className={cn('ml-auto rounded-full px-2 py-0.5 text-[11px] font-medium', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Open' : 'Closed'}</span>}
-          <Button variant="ghost" size="icon" className={cn('min-h-11 min-w-11', !quote && 'ml-auto')} aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
+        {/* Sticky header: instrument, spot LTP + day change, status badges, refresh. */}
+        {!replay && <header className="replay-glass shrink-0 border-b border-border px-3 py-2">
+          <div className="flex items-center gap-2">
+            <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
+            {quote && <div className="min-w-0 leading-tight">
+              <AnimatedNumber value={quote.spot} cacheKey={`fno-spot-${symbol}`} format={v => inr(v)} className="block truncate font-mono text-sm font-semibold tabular-nums" />
+              {change !== null && <span className={cn('font-mono text-[11px] tabular-nums', change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-muted-foreground')}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</span>}
+            </div>}
+            {quote && <span className={cn('ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Open' : 'Closed'}</span>}
+            <Button variant="ghost" size="icon" className={cn('min-h-11 min-w-11 shrink-0', !quote && 'ml-auto')} aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
+          </div>
+          <div className="mt-1.5 flex gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Instrument details">
+            <span className="pill-chip shrink-0 text-[10px]">Lot {quote?.lotSize ?? inst.lotSize}</span>
+            {expiry && <span className="pill-chip shrink-0 text-[10px]">Exp {fmtExpiry(expiry)}</span>}
+            {quote && <span className="pill-chip shrink-0 text-[10px]">{IV_LABEL[quote.ivSource] ?? 'IV'}</span>}
+            {settings.tradingKill && <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] text-warning">Orders paused</span>}
+            {inst.reviewDue && <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] text-warning">Review due</span>}
+          </div>
         </header>}
         <Tabs value={tab} onValueChange={v => set({ tab: v })} className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b border-border px-3 py-1.5">
-            <TabsList className="grid h-auto w-full grid-cols-5 rounded-full bg-muted/60 p-1">
-              {([['chain', 'Option Chain'], ['futures', 'Futures'], ['positions', 'Positions'], ['strategy', 'Strategy'], ['replay', 'Replay']] as const).map(([v, label]) => <TabsTrigger key={v} value={v} className="min-h-9 rounded-full px-1 text-[11px] sm:text-xs data-[state=active]:bg-primary/15 data-[state=active]:text-primary">{label}</TabsTrigger>)}
+            <TabsList className="grid h-auto w-full grid-cols-6 rounded-full bg-muted/60 p-1">
+              {([['chain', 'Chain'], ['futures', 'Futures'], ['positions', 'Positions'], ['orders', 'Orders'], ['strategy', 'Strategy'], ['replay', 'Replay']] as const).map(([v, label]) => <TabsTrigger key={v} value={v} className="min-h-9 rounded-full px-1 text-[11px] sm:text-xs data-[state=active]:bg-primary/15 data-[state=active]:text-primary">{label}</TabsTrigger>)}
             </TabsList>
             {(tab === 'chain' || tab === 'strategy') && quote && <div className="mt-1.5 flex gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Expiry">
               {quote.expiries.map(e => <button key={e} type="button" aria-pressed={e === expiry} onClick={() => setExpiry(e)} className={cn('min-h-9 shrink-0 rounded-full border px-3 text-xs', e === expiry ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}>{fmtExpiry(e)}{isMonthlyExpiry(inst, e) ? ' · M' : ' · W'}</button>)}
@@ -79,6 +101,7 @@ export default function FnoMarketPage() {
               <TabsContent value="strategy" className="mt-0">{expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}</TabsContent>
             </>}
             <TabsContent value="positions" className="mt-0"><FnoPositions marketOpen={!!quote?.marketOpen} /></TabsContent>
+            <TabsContent value="orders" className="mt-0"><FnoOrdersTab marketOpen={!!quote?.marketOpen} /></TabsContent>
             <TabsContent value="replay" className="mt-0">{replay && <ReplayPanel symbol={symbol} onSymbolChange={v => set({ symbol: v })} initialKind={params.get('kind') === 'options' ? 'options' : 'futures'} initialSessionId={params.get('session')} />}</TabsContent>
             {!replay && <footer className="space-y-1 px-4 py-4 text-[11px] leading-snug text-muted-foreground">
               <p>Premiums are Black-Scholes model prices, not exchange quotes. Index volatility uses India VIX; stock volatility uses completed historical closes. OI and volume are unavailable. Underlying prices may be delayed.</p>
