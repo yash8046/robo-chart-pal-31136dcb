@@ -10,8 +10,8 @@ import { createPushBatcher, must, startJobRun } from '../_shared/notifications/j
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, istDate } from '../_shared/options/instruments.ts';
 import { loadQuote, marketOf } from '../_shared/options/quote.ts';
-import { priceLeg, openFnoPosition, type FnoAccount } from '../_shared/options/ledger.ts';
-import { placeLimitOrder, orderLeg, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
+import { priceLeg, openFnoPosition, closeFnoPosition, type FnoAccount } from '../_shared/options/ledger.ts';
+import { placeLimitOrder, afterPositionsClosed, orderLeg, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
 import { quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
 import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
