@@ -86,6 +86,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     // One clock per dataset, not per candle or control render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeline]);
+  // Keep the cursor inside the current timeline when the dataset changes (stale saved cursor, shorter day).
+  useEffect(() => { if (timeline.length) setCursor(c => Math.min(Math.max(0, c), timeline.length - 1)); }, [timeline.length]);
   useEffect(() => { if (speed > caps.maxSpeed) { clock.current?.pause(); setPlaying(false); setSpeed(caps.maxSpeed); } }, [caps.maxSpeed, speed]);
   useEffect(() => {
     const stop = () => { if (document.hidden) { clock.current?.pause(); setPlaying(false); } };
@@ -108,7 +110,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     const savedContract = data.contracts.find(item => item.id === saved.contract_id);
     setContractId(savedContract?.id ?? defaultContract(data, kind, saved.cursor)?.id ?? '');
     if (savedContract) setKind(savedContract.kind);
-    setCursor(saved.cursor); clock.current?.seek(Math.min(saved.cursor, replayTimeline(data).length - 1));
+    // Clamp the restored cursor to the loaded dataset; the [timeline] effect rebuilds the clock at this index.
+    setCursor(Math.max(0, Math.min(saved.cursor, replayTimeline(data).length - 1)));
     setSpeed(Math.min(Number(saved.speed), nextCaps.maxSpeed)); setTimeframe(saved.timeframe);
   };
 
@@ -137,7 +140,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       const data = await loadReplayDataset(user.id, datasetId);
       if (token !== op.current) return;
       const start = replayStartCursor(replayTimeline(data).length);
-      setDataset(data); setContractId(defaultContract(data, kind, start)?.id ?? ''); setCursor(start); clock.current?.seek(start);
+      setDataset(data); setContractId(defaultContract(data, kind, start)?.id ?? ''); setCursor(start);
       setTimeframe(data.intervalSeconds); setSpeed(1);
     } catch (e) {
       if (token !== op.current) return;
@@ -170,7 +173,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (!dataset || !sessionRef.current || requestBusy.current) return false;
     pause(); requestBusy.current = true; setBusy(true); setError('');
     const current = sessionRef.current;
-    const index = changes.index ?? cursor;
+    const index = Math.max(0, Math.min(changes.index ?? cursor, Math.max(0, timeline.length - 1)));
     try {
       const result = await replayRequest<{ session: ReplaySession; capabilities: ReplayCapabilities }>({ action: 'checkpoint', sessionId: current.id, version: current.version, cursor: index, speed: changes.speed ?? speed, timeframe: changes.timeframe ?? timeframe, contractId: changes.contractId ?? contractId, order: changes.order });
       setSession(result.session); sessionRef.current = result.session; setCaps(result.capabilities); setCursor(index); clock.current?.seek(index); setSpeed(Number(result.session.speed)); setTimeframe(result.session.timeframe); setContractId(result.session.contract_id);
