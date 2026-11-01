@@ -1,10 +1,11 @@
 # Roadmap
 
 ## Replay local-first repair
-- [ ] Local execution, debounced version-checked sync, and owner/day-scoped reload recovery
-- [ ] Persistent chart, incremental candles, truthful volume and responsive replay controls
-- [ ] Historical date/provider evidence and calendar states
-- [ ] Regression tests, authenticated offline replay flow, phone layout, and final evidence report
+- [x] Local execution, debounced version-checked sync, and owner/day-scoped reload recovery
+- [x] Persistent chart, incremental candles, truthful volume and responsive replay controls
+- [x] Historical date/provider evidence and calendar states — NIFTY 29 Oct verified; Dec 2024 not available
+- [x] Replay regression tests, authenticated ten-order offline/playback/close/reload flow, phone/landscape/desktop checks, and evidence report
+- Physical Android validation unavailable; full repository lint and the unrelated existing Range chart-type test remain failing outside this replay scope.
 
 ## F&O build pack (phases 01–04) — done
 - [x] 01 GTT: gtt_orders migration + flags + wake-on-demand cron, `gtt` API, `gtt-eval` evaluator, trade ticket GTT + OCO, Orders GTT section — API verified live (create/list/modify/cancel, OCO)

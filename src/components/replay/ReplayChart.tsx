@@ -97,11 +97,10 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   }, [dataset.id]);
   useEffect(() => {
     if (!api || !series || disposed.current) return;
-    const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
-    // Index underlyings report no traded volume: show the band only when real volume exists.
-    const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0 }));
     const changed = last.current.dataset !== dataset.id || last.current.contract !== contract.id || last.current.timeframe !== timeframe;
     if (changed || bars.length < last.current.length) {
+      const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
+      const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0 }));
       series.setData(priceBars);
       volume.current?.setData(volumeBars);
       // Frame the view once per contract/timeframe (warm-up bars + right gap); afterwards the
@@ -109,14 +108,14 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       if (changed) { api.timeScale().applyOptions({ barSpacing: BAR_SPACING, rightOffset: RIGHT_OFFSET }); api.timeScale().scrollToRealTime(); }
     } else {
       // Update previous aggregate tail and every newly completed bar, preserving viewport and drawings.
-      for (let i = Math.max(0, last.current.length - 1); i < priceBars.length; i++) {
-        const tail = priceBars[i];
+      for (let i = Math.max(0, last.current.length - 1); i < bars.length; i++) {
+        const tail = { ...bars[i], time: bars[i].time as Time };
         series.update(tail);
         if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume });
       }
     }
     last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length };
-    syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);
+    if (indicators.indicators.length || indicatorSeries.current.size) syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);
   }, [api, series, bars, timeframe, contract.id, dataset.id, indicators.indicators]);
 
   // Dashed entry line + axis label for each open position on the charted contract (reconciled by id).
