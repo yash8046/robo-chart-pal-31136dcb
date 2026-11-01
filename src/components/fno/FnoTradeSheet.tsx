@@ -87,8 +87,14 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const title = ticket ? `${quote?.symbol ?? ''} ${fmtExpiry(ticket.expiry)} ${ticket.kind === 'future' ? 'FUT' : `${ticket.strike} ${ticket.optionType}`}` : '';
   const isAtm = ticket?.kind === 'option' && quote && ticket.strike === atmStrike(quote.spot, quote.strikeStep);
   const marketOpen = !!quote?.marketOpen;
-  const pending = account.open.isPending || account.placeLimit.isPending || account.placeBracket.isPending;
-  const canSubmit = !tradingKill && !pending && (type === 'limit' ? limitNum > 0 && (tif === 'DAY' || marketOpen) : marketOpen) && !(type === 'bracket' && bracketError);
+  const pending = account.open.isPending || account.placeLimit.isPending || account.placeBracket.isPending || gtt.create.isPending;
+  const gttTriggerNum = Number(gttTrigger) > 0 ? Number(gttTrigger) : 0;
+  const gttLimitNum = Number(gttLimit) > 0 ? Number(gttLimit) : 0;
+  const ocoTriggerNum = Number(ocoTrigger) > 0 ? Number(ocoTrigger) : 0;
+  const ocoLimitNum = Number(ocoLimit) > 0 ? Number(ocoLimit) : 0;
+  const ocoError = oco && gttTriggerNum > 0 && ocoTriggerNum > 0 && !(gttTriggerNum > ocoTriggerNum) ? 'The Above trigger must be higher than the Below trigger.' : null;
+  const gttValid = gttTriggerNum > 0 && (gttOrderType === 'market' || gttLimitNum > 0) && (!oco || (ocoTriggerNum > 0 && (gttOrderType === 'market' || ocoLimitNum > 0) && !ocoError));
+  const canSubmit = !tradingKill && !pending && (type === 'gtt' ? gttValid : type === 'limit' ? limitNum > 0 && (amo || tif === 'DAY' || marketOpen) : marketOpen) && !(type === 'bracket' && bracketError);
 
   const firstTrade = () => { awardXP('FNO_TRADE').catch(() => {}); unlockAchievement('fno_first_trade').catch(() => {}); };
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : 'Order failed');
@@ -96,14 +102,24 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const submit = () => {
     if (!ticket || !quote || !preview) return;
     const base = { symbol: quote.symbol, expiry: ticket.expiry };
+    if (type === 'gtt') {
+      const legBase = { instrument: quote.symbol, expiry: ticket.expiry, kind: ticket.kind, optionType: ticket.optionType, strike: ticket.strike, side, lots };
+      const leg: GttLegInput = { ...legBase, triggerPrice: gttTriggerNum, triggerDir: gttDir, orderType: gttOrderType, ...(gttOrderType === 'limit' ? { limitPrice: gttLimitNum } : {}) };
+      const ocoLeg: GttLegInput | undefined = oco ? { ...legBase, triggerPrice: ocoTriggerNum, triggerDir: gttDir === 'above' ? 'below' : 'above', orderType: gttOrderType, ...(gttOrderType === 'limit' ? { limitPrice: ocoLimitNum } : {}) } : undefined;
+      // OCO convention: the "above" leg is the target, the "below" leg the stop.
+      const ordered = ocoLeg ? (leg.triggerDir === 'above' ? { leg, oco: ocoLeg } : { leg: ocoLeg, oco: leg }) : { leg };
+      gtt.create.mutate(ordered, { onSuccess: () => onClose(), onError: fail });
+      return;
+    }
     if (type === 'market') {
       account.open.mutate({ ...base, legs: [preview.leg] }, {
         onSuccess: () => { toast.success(`${side === 'buy' ? 'Bought' : 'Sold'} ${lots} lot${lots > 1 ? 's' : ''} · ${title}`); firstTrade(); onClose(); },
         onError: fail,
       });
     } else if (type === 'limit') {
-      account.placeLimit.mutate({ ...base, leg: preview.leg, limitPrice: limitNum, timeInForce: tif }, {
+      account.placeLimit.mutate({ ...base, leg: preview.leg, limitPrice: limitNum, timeInForce: amo ? 'DAY' : tif, amo }, {
         onSuccess: r => {
+          if (amo) { toast.success(`After-market order parked · releases at the next open`); onClose(); return; }
           const placed = r.orders?.[0];
           const filled = r.events?.some(e => e.type === 'filled');
           if (!r.events?.length && placed) notifyFnoPlaced(title, 'limit', limitNum, placed.id);
