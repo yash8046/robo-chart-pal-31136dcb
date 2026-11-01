@@ -62,7 +62,7 @@ Deno.serve(async req => {
           user_ids: [user_id], category: 'price_alert', topic: 'fno_settlement', topic_key: dedupe, ignore_daily_cap: true,
           title: `F&O practice: ${result.settled.length} position${result.settled.length > 1 ? 's' : ''} settled at expiry`,
           body: `${names} (${day}) settled at the official close · realized ${inr(total)} virtual. Margin released.`,
-          data: { deep_link: '/fno/market?tab=positions', url: '/fno/market?tab=positions', dedupe_key: dedupe, type: 'fno_settlement' },
+          data: { deep_link: '/fno?tab=positions', url: '/fno?tab=positions', dedupe_key: dedupe, type: 'fno_settlement' },
         });
       }
       after = rows[rows.length - 1].user_id;

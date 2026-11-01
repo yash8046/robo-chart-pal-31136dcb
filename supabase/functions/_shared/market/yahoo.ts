@@ -23,6 +23,9 @@ export interface YahooChartOpts {
   symbol: string;
   interval?: string;   // e.g. '1m','5m','1d'
   range?: string;      // e.g. '1d','5d','1mo'
+  /** Explicit window in epoch seconds; used instead of `range` when both are set. */
+  period1?: number;
+  period2?: number;
   region?: string;
   includePrePost?: boolean;
   timeoutMs?: number;
@@ -55,7 +58,10 @@ export async function fetchChart(opts: YahooChartOpts): Promise<{
 }> {
   const url = new URL(`${CHART_BASE}/${encodeURIComponent(opts.symbol)}`);
   if (opts.interval) url.searchParams.set("interval", opts.interval);
-  if (opts.range) url.searchParams.set("range", opts.range);
+  if (opts.period1 !== undefined && opts.period2 !== undefined) {
+    url.searchParams.set("period1", String(Math.floor(opts.period1)));
+    url.searchParams.set("period2", String(Math.floor(opts.period2)));
+  } else if (opts.range) url.searchParams.set("range", opts.range);
   if (opts.region) url.searchParams.set("region", opts.region);
   url.searchParams.set("includePrePost", String(!!opts.includePrePost));
 

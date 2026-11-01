@@ -13,6 +13,6 @@ export function orderNotification(userId: string, event: OrderEvent) {
       ? `Premium ${money(event.price ?? 0)}${event.realized !== undefined ? ` · realized ${event.realized >= 0 ? '+' : '-'}${money(Math.abs(event.realized))}` : ''} (virtual). Locked funds reconciled.`
       : `${event.reason ?? 'Order closed'}. Locked funds released.`,
     data: { type: `fno_order_${event.type}`, order_id: event.orderId, dedupe_key: key,
-      url: '/fno/market?tab=positions', deep_link: '/fno/market?tab=positions' },
+      url: '/fno?tab=positions', deep_link: '/fno?tab=positions' },
   };
 }
