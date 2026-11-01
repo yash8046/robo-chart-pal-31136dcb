@@ -81,7 +81,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   actionsRef.current = actions;
   local.current = session ? { v: 1, actions, initialCash, cursor, speed, timeframe, contractId, sessionId: session.id } : null;
   const persist = () => { if (user && dataset && local.current) writeLocalReplay(user.id, dataset.id, local.current); };
-  const scheduleSync = () => { persist(); };
+  const saveDevice = () => { persist(); };
 
   const timeline = useMemo(() => dataset ? replayTimeline(dataset) : [], [dataset]);
   const contract = dataset?.contracts.find(item => item.id === contractId);
@@ -110,7 +110,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   }, [previousDataset, contractId, timeframe]);
 
   useEffect(() => {
-    const next = new ReplayClock(timeline, cursor, index => { if (local.current) local.current.cursor = index; setCursor(index); if (index >= timeline.length - 1) { setPlaying(false); scheduleSync(); } });
+    const next = new ReplayClock(timeline, cursor, index => { if (local.current) local.current.cursor = index; setCursor(index); if (index >= timeline.length - 1) { setPlaying(false); saveDevice(); } });
     clock.current = next;
     return () => { next.dispose(); if (clock.current === next) clock.current = null; };
     // One clock per dataset, not per candle or control render.
@@ -120,7 +120,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   useEffect(() => { if (timeline.length) setCursor(c => Math.min(Math.max(0, c), timeline.length - 1)); }, [timeline.length]);
   useEffect(() => { if (speed > caps.maxSpeed) { clock.current?.pause(); setPlaying(false); setSpeed(caps.maxSpeed); } }, [caps.maxSpeed, speed]);
   useEffect(() => {
-    const stop = () => { if (document.hidden) { clock.current?.pause(); setPlaying(false); scheduleSync(); } };
+    const stop = () => { if (document.hidden) { clock.current?.pause(); setPlaying(false); saveDevice(); } };
     document.addEventListener('visibilitychange', stop);
     return () => document.removeEventListener('visibilitychange', stop);
   }, []);
@@ -236,7 +236,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (!dataset || !current) return;
     try {
       const next = appendLocalReplayAction(current.initialCash, actionsRef.current, dataset, current.cursor, action);
-      actionsRef.current = next; current.actions = next; setActions(next); scheduleSync();
+      actionsRef.current = next; current.actions = next; setActions(next); saveDevice();
       toast.success(action.type === 'close' ? 'Position closed' : `${action.side === 'buy' ? 'Buy' : 'Sell'} order filled`);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Replay order failed.'); }
   };
@@ -245,12 +245,12 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (current) appendAction({ id: crypto.randomUUID(), type: 'open', index: current.cursor, contractId: current.contractId, side, lots });
   };
   const exit = (position: ReplayPosition) => { if (local.current) appendAction({ id: crypto.randomUUID(), type: 'close', index: local.current.cursor, contractId: position.contractId, positionId: position.id }); };
-  const seek = (index: number) => { pause(); const next = clampReplayCursor(index, timeline.length); clock.current?.seek(next); setCursor(next); if (local.current) local.current.cursor = next; scheduleSync(); };
-  const selectContract = (id: string) => { setContractId(id); if (local.current) local.current.contractId = id; scheduleSync(); };
-  const setLocalSpeed = (value: number) => { const next = Math.min(value, caps.maxSpeed); setSpeed(next); if (local.current) local.current.speed = next; if (playing) clock.current?.play(next); scheduleSync(); };
-  const setLocalTimeframe = (value: number) => { setTimeframe(value); if (local.current) local.current.timeframe = value; scheduleSync(); };
+  const seek = (index: number) => { pause(); const next = clampReplayCursor(index, timeline.length); clock.current?.seek(next); setCursor(next); if (local.current) local.current.cursor = next; saveDevice(); };
+  const selectContract = (id: string) => { setContractId(id); if (local.current) local.current.contractId = id; saveDevice(); };
+  const setLocalSpeed = (value: number) => { const next = Math.min(value, caps.maxSpeed); setSpeed(next); if (local.current) local.current.speed = next; if (playing) clock.current?.play(next); saveDevice(); };
+  const setLocalTimeframe = (value: number) => { setTimeframe(value); if (local.current) local.current.timeframe = value; saveDevice(); };
   const togglePlay = () => {
-    if (playing) { pause(); scheduleSync(); return; }
+    if (playing) { pause(); saveDevice(); return; }
     if (cursor < timeline.length - 1) { clock.current?.seek(cursor); clock.current?.play(speed); setPlaying(true); }
   };
   const switchKind = (next: Kind) => {
@@ -332,6 +332,21 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
 
   const chooseMode = (next: Kind) => { setShowIntro(false); if (next !== kind) switchKind(next); window.setTimeout(() => setCalendarOpen(true), 180); };
 
+  const datePicker = (
+      <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+        <PopoverTrigger asChild><Button variant="outline" aria-label="Replay date" className="min-h-11 shrink-0 justify-start gap-2 text-xs" disabled={busy || loading || !catalog}><CalendarDays />{dataset ? new Date(`${dataset.date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Date'}</Button></PopoverTrigger>
+        <PopoverContent align="start" className="w-auto max-w-[96vw] p-0">
+          <Calendar mode="single" defaultMonth={dataset ? new Date(`${dataset.date}T12:00:00`) : undefined} selected={dataset && !dataset.synthetic ? new Date(`${dataset.date}T12:00:00`) : undefined}
+            captionLayout="dropdown-buttons" fromYear={2024} toYear={new Date().getFullYear()}
+            classNames={{ cell: 'h-11 w-11 relative p-0 text-center', day: 'h-11 w-11 rounded-md p-0 text-sm', head_cell: 'w-11 text-xs text-muted-foreground', nav_button: 'h-11 w-11 inline-flex items-center justify-center rounded-md border border-border' }}
+            disabled={date => !completedReplayDate(ymdOf(date), Date.now(), days.some(d => d.trading_date === ymdOf(date) && d.stored)) || (!caps.advanced && !availableDates.has(ymdOf(date)))}
+            onSelect={date => { if (!date) return; const day = days.find(item => item.trading_date === ymdOf(date)); setCalendarOpen(false); void openDay(day?.id ?? historicalDatasetId(symbol, ymdOf(date)), catalog?.sessions ?? []); }} />
+          <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">{caps.advanced ? 'Completed trading days · older dates require verified archive data.' : 'Your plan includes the most recent eligible trading days.'}</p>
+          {samples.length > 0 && <div className="border-t border-border px-3 py-2"><p className="mb-1 text-[11px] font-medium text-warning">Dev fallback · synthetic, not market data</p>{samples.map(day => <Button key={day.id} variant="ghost" size="sm" className="min-h-11 w-full justify-start text-xs" onClick={() => { setCalendarOpen(false); void openDay(day.id, catalog?.sessions ?? []); }}>{dayLabel(day.trading_date)} · Synthetic sample</Button>)}</div>}
+        </PopoverContent>
+      </Popover>
+  );
+
   return <div className="replay-workspace relative min-w-0">
     {showIntro && (
       <div className="fixed inset-0 z-[190] flex items-center justify-center bg-background/70 p-4" role="dialog" aria-modal="true" aria-label="Choose replay mode">
@@ -351,6 +366,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     {/* Top row: instrument + date */}
     <div className="replay-glass flex items-center gap-2 border-b border-border px-3 py-1">
       <div className="min-w-0 flex-1 sm:max-w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={fnoInstrumentOptions(instruments)} /></div>
+      {!dataset && datePicker}
       {dataset && <span className={cn('shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]', dataset.synthetic ? 'bg-warning/15 text-warning' : 'bg-gain/15 text-gain')}>{dataset.synthetic ? 'Synthetic sample' : `Real · ${dataset.intervalSeconds / 60}m`}</span>}
     </div>
 
@@ -390,18 +406,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       <div className="replay-dock replay-glass border-y border-border px-3 py-2">
         <Slider aria-label="Replay position" min={0} max={Math.max(1, timeline.length - 1)} step={1} value={[safeCursor]} onValueChange={values => seek(values[0])} onValueCommit={values => seek(values[0])} />
         <div className="replay-transport mt-2 flex items-center gap-1">
-      <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-        <PopoverTrigger asChild><Button variant="outline" aria-label="Replay date" className="min-h-11 shrink-0 justify-start gap-2 text-xs" disabled={busy || loading || !catalog}><CalendarDays />{dataset ? new Date(`${dataset.date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Date'}</Button></PopoverTrigger>
-        <PopoverContent align="start" className="w-auto max-w-[96vw] p-0">
-          <Calendar mode="single" defaultMonth={dataset ? new Date(`${dataset.date}T12:00:00`) : undefined} selected={dataset && !dataset.synthetic ? new Date(`${dataset.date}T12:00:00`) : undefined}
-            captionLayout="dropdown-buttons" fromYear={2024} toYear={new Date().getFullYear()}
-            classNames={{ cell: 'h-11 w-11 relative p-0 text-center', day: 'h-11 w-11 rounded-md p-0 text-sm', head_cell: 'w-11 text-xs text-muted-foreground', nav_button: 'h-11 w-11 inline-flex items-center justify-center rounded-md border border-border' }}
-            disabled={date => !completedReplayDate(ymdOf(date), Date.now(), days.some(d => d.trading_date === ymdOf(date) && d.stored)) || (!caps.advanced && !availableDates.has(ymdOf(date)))}
-            onSelect={date => { if (!date) return; const day = days.find(item => item.trading_date === ymdOf(date)); setCalendarOpen(false); void openDay(day?.id ?? historicalDatasetId(symbol, ymdOf(date)), catalog?.sessions ?? []); }} />
-          <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">{caps.advanced ? 'Completed trading days · older dates require verified archive data.' : 'Your plan includes the most recent eligible trading days.'}</p>
-          {samples.length > 0 && <div className="border-t border-border px-3 py-2"><p className="mb-1 text-[11px] font-medium text-warning">Dev fallback · synthetic, not market data</p>{samples.map(day => <Button key={day.id} variant="ghost" size="sm" className="min-h-11 w-full justify-start text-xs" onClick={() => { setCalendarOpen(false); void openDay(day.id, catalog?.sessions ?? []); }}>{dayLabel(day.trading_date)} · Synthetic sample</Button>)}</div>}
-        </PopoverContent>
-      </Popover>
+          {datePicker}
           <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Reset to session start" aria-label="Reset to session start" onClick={() => seek(replayStartCursor(timeline.length))}><RotateCcw /></Button>
           <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Replay positions" aria-label="Replay positions" onClick={() => setPositionsOpen(true)}><ClipboardList /></Button>
           <Button className="min-h-11 min-w-14 flex-1 rounded-full" title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause replay' : 'Play replay'} onClick={togglePlay} disabled={!playing && safeCursor === timeline.length - 1}>{playing ? <Pause /> : <Play />}</Button>
