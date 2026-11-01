@@ -138,7 +138,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   };
 
   const priceLabel = ticket?.kind === 'future' ? 'price' : 'premium';
-  const cta = type === 'market' ? 'Market' : type === 'limit' ? `Limit ${tif}` : 'Bracket';
+  const cta = type === 'market' ? 'Market' : type === 'limit' ? (amo ? 'AMO · next open' : `Limit ${tif}`) : type === 'gtt' ? (oco ? 'GTT · OCO' : 'GTT') : 'Bracket';
 
   return (
     <Sheet open={!!ticket} onOpenChange={open => { if (!open) onClose(); }}>
@@ -155,8 +155,8 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Order side">
             {(['buy', 'sell'] as const).map(s => <Button key={s} variant="outline" aria-pressed={side === s} onClick={() => setSide(s)} className={cn('min-h-11 rounded-full', side === s && (s === 'buy' ? 'replay-buy' : 'replay-sell'))}>{s === 'buy' ? 'Buy' : 'Sell'}</Button>)}
           </div>
-          <div className="glass-pill grid grid-cols-3 gap-1 rounded-full p-0.5" role="group" aria-label="Order type">
-            {(['market', 'limit', 'bracket'] as const).map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-9 rounded-full text-xs capitalize transition-colors', type === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
+          <div className="glass-pill grid grid-cols-4 gap-1 rounded-full p-0.5" role="group" aria-label="Order type">
+            {(['market', 'limit', 'bracket', 'gtt'] as const).map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-9 rounded-full text-xs uppercase transition-colors', type === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
           </div>
           <div className="flex items-center justify-between gap-3">
             <div><p className="text-xs text-muted-foreground">Quantity (lots)</p><p className="font-mono text-xs text-muted-foreground">{lots} × {inst.lotSize} = {preview.units} units</p></div>
