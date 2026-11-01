@@ -4131,37 +4131,46 @@ export type Database = {
       replay_datasets: {
         Row: {
           available_after: string
+          bar_count: number | null
           created_at: string
           id: string
+          interval_seconds: number | null
           min_plan: string
           payload: Json
           permission_evidence: string
           source: string
           trading_date: string
+          underlying: string | null
           validated_at: string
           version: number
         }
         Insert: {
           available_after: string
+          bar_count?: number | null
           created_at?: string
           id: string
+          interval_seconds?: number | null
           min_plan?: string
           payload: Json
           permission_evidence: string
           source: string
           trading_date: string
+          underlying?: string | null
           validated_at: string
           version?: number
         }
         Update: {
           available_after?: string
+          bar_count?: number | null
           created_at?: string
           id?: string
+          interval_seconds?: number | null
           min_plan?: string
           payload?: Json
           permission_evidence?: string
           source?: string
           trading_date?: string
+          underlying?: string | null
           validated_at?: string
           version?: number
         }
