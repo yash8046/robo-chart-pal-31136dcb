@@ -8,6 +8,7 @@ import IndicatorManagerModal from '@/components/IndicatorManagerModal';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { syncIndicators } from '@/lib/chartIndicatorRenderer';
+import { validReplayChartBars } from '@/lib/replay/chartData';
 import { visibleReplayBars } from '../../../supabase/functions/_shared/replay/engine';
 import type { ReplayContract, ReplayDataset } from '../../../supabase/functions/_shared/replay/types';
 
@@ -34,14 +35,30 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   const drawings = useChartDrawings(`replay:${userId}:${dataset.id}:${contract.id}`);
   const indicators = useChartIndicators();
   const [indicatorsOpen, setIndicatorsOpen] = useState(false);
-  const bars = useMemo(() => visibleReplayBars(contract, timestamp, timeframe, dataset.intervalSeconds), [contract, timestamp, timeframe, dataset.intervalSeconds]);
-  const last = useRef<{ contract: string; timeframe: number; length: number }>({ contract: '', timeframe: 0, length: 0 });
+  const bars = useMemo(() => validReplayChartBars(visibleReplayBars(contract, timestamp, timeframe, dataset.intervalSeconds)), [contract, timestamp, timeframe, dataset.intervalSeconds]);
+  const last = useRef<{ dataset: string; contract: string; timeframe: number; length: number }>({ dataset: '', contract: '', timeframe: 0, length: 0 });
   useEffect(() => {
-    if (!container.current) return;
+    const element = container.current;
+    if (!element) return;
+    let chart: IChartApi | null = null;
+    let themeObserver: MutationObserver | null = null;
+    let frame = 0;
+    const resizeObserver = new ResizeObserver(() => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const { width, height } = element.getBoundingClientRect();
+        if (width <= 0 || height <= 0) return;
+        if (!chart) initialize(width, height);
+        else { chart.resize(width, height); chart.timeScale().fitContent(); }
+      });
+    });
+    const initialize = (width: number, height: number) => {
     disposed.current = false;
+    last.current = { dataset: '', contract: '', timeframe: 0, length: 0 };
     const color = cssColor;
-    const chart = createChart(container.current, {
-      autoSize: true,
+    const created = createChart(element, {
+      width, height,
+      autoSize: false,
       // The lightweight-charts attribution logo sat over the newest candles; credit is kept in the app's notices.
       layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground'), fontFamily: 'Poppins, sans-serif', fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } },
@@ -51,46 +68,56 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       localization: { priceFormatter: (price: number) => `₹${price.toFixed(2)}`, timeFormatter: (time: number) => istClock(Number(time)) },
       crosshair: { mode: 0 },
     });
+    chart = created;
     const candleColors = () => ({ upColor: color('--gain'), downColor: color('--loss'), wickUpColor: color('--gain'), wickDownColor: color('--loss') });
-    const candles = chart.addSeries(CandlestickSeries, { ...candleColors(), borderVisible: false });
+    const candles = created.addSeries(CandlestickSeries, { ...candleColors(), borderVisible: false });
     // Volume lives on its own overlay scale in the bottom ~14% band and never prints a value
     // or price line on the price axis (that label read as a stray "₹1000" level).
-    volume.current = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '', color: color('--muted-foreground'), lastValueVisible: false, priceLineVisible: false });
+    volume.current = created.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '', color: color('--muted-foreground'), lastValueVisible: false, priceLineVisible: false });
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
-    setApi(chart); setSeries(candles);
+    setApi(created); setSeries(candles);
     const observer = new MutationObserver(() => {
-      chart.applyOptions({ layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground') }, grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } } });
+      created.applyOptions({ layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground') }, grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } } });
       candles.applyOptions(candleColors());
       volume.current?.applyOptions({ color: color('--muted-foreground') });
     });
+    themeObserver = observer;
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    };
+    const rect = element.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) initialize(rect.width, rect.height);
+    resizeObserver.observe(element);
     return () => {
       disposed.current = true;
-      observer.disconnect(); indicatorSeries.current.clear(); volume.current = null; priceLines.current.clear();
-      // Overlay effects unsubscribe after the parent cleanup; dispose only after
-      // those subscriptions are gone so they cannot schedule draws on a dead chart.
-      requestAnimationFrame(() => chart.remove());
+      resizeObserver.disconnect(); themeObserver?.disconnect(); cancelAnimationFrame(frame);
+      indicatorSeries.current.clear(); volume.current = null; priceLines.current.clear(); fillMarkers.current = null;
+      const old = chart;
+      requestAnimationFrame(() => old?.remove());
     };
-  }, []);
+  }, [dataset.id]);
   useEffect(() => {
     if (!api || !series || disposed.current) return;
     const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
     // Index underlyings report no traded volume: show the band only when real volume exists.
     const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0 }));
-    const changed = last.current.contract !== contract.id || last.current.timeframe !== timeframe;
-    if (changed || bars.length < last.current.length || bars.length > last.current.length + 1) {
+    const changed = last.current.dataset !== dataset.id || last.current.contract !== contract.id || last.current.timeframe !== timeframe;
+    if (changed || bars.length < last.current.length) {
       series.setData(priceBars);
       volume.current?.setData(volumeBars);
       // Frame the view once per contract/timeframe (warm-up bars + right gap); afterwards the
       // view stays put and new bars scroll in, so the cursor advancing never refits the chart.
       if (changed) { api.timeScale().applyOptions({ barSpacing: BAR_SPACING, rightOffset: RIGHT_OFFSET }); api.timeScale().scrollToRealTime(); }
     } else {
-      const tail = priceBars[priceBars.length - 1];
-      if (tail) { series.update(tail); if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume }); }
+      // Update previous aggregate tail and every newly completed bar, preserving viewport and drawings.
+      for (let i = Math.max(0, last.current.length - 1); i < priceBars.length; i++) {
+        const tail = priceBars[i];
+        series.update(tail);
+        if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume });
+      }
     }
-    last.current = { contract: contract.id, timeframe, length: bars.length };
+    last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length };
     syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);
-  }, [api, series, bars, timeframe, contract.id, indicators.indicators]);
+  }, [api, series, bars, timeframe, contract.id, dataset.id, indicators.indicators]);
 
   // Dashed entry line + axis label for each open position on the charted contract (reconciled by id).
   useEffect(() => {
