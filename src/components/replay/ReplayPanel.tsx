@@ -113,6 +113,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   useEffect(() => {
     if (!user || !dataset || !session) return;
     const owner = user.id, day = dataset.id, id = session.id;
+    let cancelled = false;
     const queue = new ReplayBackgroundSync(() => cloudReady.current && !syncBlocked.current && local.current?.sessionId === id ? { ...local.current, actions: [...local.current.actions] } : null, async snapshot => {
       const current = sessionRef.current;
       if (!current || current.id !== id) return;

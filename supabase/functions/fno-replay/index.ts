@@ -196,7 +196,8 @@ Deno.serve(async req => {
     const session = row as ReplaySession;
     const { dataset, source } = await resolveDataset(admin, session.dataset_id, userId, false);
     if (body.action === 'resume') return respond({ session: { ...session, speed: Math.min(Number(session.speed), caps.maxSpeed) }, capabilities: caps, ...source });
-    if (session.version !== body.version) return respond({ error: 'Session changed in another window. Resume it again.', code: 'session_conflict' }, 409);
+    // Expected CAS contention is a recoverable application state, not a runtime failure.
+    if (session.version !== body.version) return respond({ status: 'conflict', code: 'session_conflict', session, capabilities: caps });
     assertReplaySpeed(body.speed, caps);
     if (body.cursor >= replayTimeline(dataset).length || !REPLAY_TIMEFRAMES.includes(body.timeframe) || body.timeframe < dataset.intervalSeconds || body.timeframe % dataset.intervalSeconds !== 0 || !dataset.contracts.some(contract => contract.id === body.contractId)) return respond({ error: 'Invalid replay cursor, timeframe or contract.' }, 400);
     const actions = body.actions ?? session.state.actions ?? [];
@@ -214,7 +215,12 @@ Deno.serve(async req => {
     if (body.actions) state = { ...state, actions: body.actions as ReplayAction[] };
     const { data: committed, error: commitError } = await admin.rpc('replay_commit_checkpoint', { _session_id: session.id, _user_id: userId, _expected_version: body.version, _cursor: body.cursor, _speed: body.speed, _timeframe: body.timeframe, _contract_id: body.contractId, _state: state });
     if (commitError) throw new Error('Replay action could not be saved.');
-    if (committed?.error) return respond({ error: 'Session changed in another window. Resume it again.', code: 'session_conflict' }, 409);
+    if (committed?.error) {
+      const { data: latest, error: latestError } = await admin.from('replay_sessions').select('*').eq('id', session.id).eq('user_id', userId).maybeSingle();
+      if (latestError) throw new Error('Replay session could not be refreshed.');
+      if (!latest) return respond({ error: 'Replay session not found.' }, 404);
+      return respond({ status: 'conflict', code: 'session_conflict', session: latest, capabilities: caps });
+    }
     return respond({ session: committed, capabilities: caps });
   } catch (error) {
     if (error instanceof UnavailableError) return respond({ status: 'unavailable', message: error.message, retryAfterSeconds: 60 });
