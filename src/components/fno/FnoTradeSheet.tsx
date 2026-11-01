@@ -214,7 +214,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
             <Row label="Available virtual cash" value={avail === null ? '—' : inr(avail)} />
           </dl>
           {tradingKill && <p className="text-xs text-warning">New F&O practice orders are paused by the admin. The chain stays available.</p>}
-          {!tradingKill && !marketOpen && type !== 'limit' && <p className="text-xs text-warning">Market closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; a DAY limit can be queued now.</p>}
+          {!tradingKill && !marketOpen && type !== 'limit' && type !== 'gtt' && <p className="text-xs text-warning">Market closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; a DAY limit, AMO or GTT can be queued now.</p>}
           <Button className={cn('min-h-12 w-full rounded-full text-base font-semibold', side === 'buy' ? 'replay-buy' : 'replay-sell')} variant="outline" disabled={!canSubmit} onClick={submit}>
             {pending && <Loader2 className="animate-spin" />}{side === 'buy' ? 'Buy' : 'Sell'} {lots} lot{lots > 1 ? 's' : ''} · {cta}
           </Button>
