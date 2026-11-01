@@ -17,6 +17,7 @@ import '@/components/replay/replay.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { fnoInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
+import { appendLocalReplayAction, clampReplayCursor, readLocalReplay, writeLocalReplay, removeLocalReplay, ReplayBackgroundSync, type LocalReplayRecord } from '@/lib/replay/local';
 import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, ReplayUnavailableError, type ReplayCatalog, type ReplayDatasetSource, type ReplaySavedSession } from '@/lib/replay/repository';
 import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
 import { fmtReplayExpiry, replayContractLabel, replayMarket, replayStartCursor } from '../../../supabase/functions/_shared/replay/historical';
@@ -45,6 +46,11 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const [catalog, setCatalog] = useState<ReplayCatalog | null>(null);
   const [dataset, setDataset] = useState<ReplayDataset | null>(null);
   const [session, setSession] = useState<ReplaySession | null>(null);
+  const [actions, setActions] = useState<ReplayAction[]>([]);
+  const [initialCash, setInitialCash] = useState(0);
+  const actionsRef = useRef<ReplayAction[]>([]);
+  const local = useRef<LocalReplayRecord | null>(null);
+  const sync = useRef<ReplayBackgroundSync<LocalReplayRecord> | null>(null);
   const [caps, setCaps] = useState<ReplayCapabilities>(DEFAULT_CAPS);
   const [kind, setKind] = useState<Kind>(initialKind);
   // One-time "Replay Mode" chooser (Futures / Options), then prompt for a date. Skipped when resuming a link.
@@ -68,19 +74,23 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const sessionRef = useRef<ReplaySession | null>(null);
   const pendingResume = useRef<string | null>(initialSessionId);
   sessionRef.current = session;
+  actionsRef.current = actions;
+  local.current = session ? { v: 1, actions, initialCash, cursor, speed, timeframe, contractId, sessionId: session.id } : null;
+  const persist = () => { if (user && dataset && local.current) writeLocalReplay(user.id, dataset.id, local.current); };
+  const scheduleSync = () => { persist(); sync.current?.schedule(); };
 
   const timeline = useMemo(() => dataset ? replayTimeline(dataset) : [], [dataset]);
   const contract = dataset?.contracts.find(item => item.id === contractId);
   const timestamp = timeline[cursor] ?? 0;
   const bar = contract ? exactReplayBar(contract, timestamp) : undefined;
-  const ledger = useMemo(() => session && dataset ? rebuildReplayLedger(Number(session.initial_cash), session.state.actions, dataset, cursor) : null, [session, dataset, cursor]);
+  const ledger = useMemo(() => session && dataset ? rebuildReplayLedger(initialCash, actions, dataset, cursor) : null, [session, dataset, actions, initialCash, cursor]);
   const stats = ledger ? replayStatistics(ledger) : null;
   const unrealized = ledger && dataset ? ledger.positions.reduce((sum, position) => sum + (replayUnrealized(position, dataset, timestamp) ?? 0), 0) : 0;
   const days = useMemo(() => catalog?.days ?? [], [catalog]);
   const samples = catalog?.samples ?? [];
 
   useEffect(() => {
-    const next = new ReplayClock(timeline, cursor, index => { setCursor(index); if (index >= timeline.length - 1) setPlaying(false); });
+    const next = new ReplayClock(timeline, cursor, index => { if (local.current) local.current.cursor = index; setCursor(index); if (index >= timeline.length - 1) { setPlaying(false); scheduleSync(); } });
     clock.current = next;
     return () => { next.dispose(); if (clock.current === next) clock.current = null; };
     // One clock per dataset, not per candle or control render.
@@ -96,6 +106,41 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   }, []);
   const pause = () => { clock.current?.pause(); setPlaying(false); };
 
+  useEffect(() => {
+    if (!user || !dataset || !session) return;
+    const owner = user.id, day = dataset.id, id = session.id;
+    const queue = new ReplayBackgroundSync(() => local.current?.sessionId === id ? { ...local.current, actions: [...local.current.actions] } : null, async snapshot => {
+      const current = sessionRef.current;
+      if (!current || current.id !== id) return;
+      try {
+        const result = await replayRequest<{ session: ReplaySession }>({ action: 'checkpoint', sessionId: id, version: current.version, cursor: snapshot.cursor, speed: snapshot.speed, timeframe: snapshot.timeframe, contractId: snapshot.contractId, actions: snapshot.actions });
+        if (sessionRef.current?.id !== id) return;
+        sessionRef.current = result.session;
+        // Only advance the persistence version; never reset the local cursor/actions on an acknowledgement.
+        setSession(result.session);
+        if (local.current) writeLocalReplay(owner, day, local.current);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('another window')) {
+          const resumed = await replayRequest<{ session: ReplaySession }>({ action: 'resume', sessionId: id });
+          if (sessionRef.current?.id === id) {
+            const remote = resumed.session.state.actions;
+            const common = remote.every((a, i) => snapshot.actions[i]?.id === a.id);
+            if (!common) throw new Error('Replay changed in another window. Local progress is saved; reopen to reconcile.');
+            sessionRef.current = resumed.session; setSession(resumed.session);
+          }
+        }
+        throw error;
+      }
+    }, () => toast.info('Replay saved on this device. Cloud sync pending.', { id: 'replay-sync' }));
+    sync.current = queue;
+    const save = () => { if (local.current?.sessionId === id) writeLocalReplay(owner, day, local.current); queue.schedule(); };
+    window.addEventListener('online', save); window.addEventListener('pagehide', save);
+    queue.schedule();
+    return () => { if (local.current?.sessionId === id) writeLocalReplay(owner, day, local.current); queue.dispose(); if (sync.current === queue) sync.current = null; window.removeEventListener('online', save); window.removeEventListener('pagehide', save); };
+    // Queue lifetime belongs to the owner/day/session, not each acknowledgement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, dataset?.id, session?.id]);
+
   const defaultContract = (data: ReplayDataset, wanted: Kind, at: number): ReplayContract | undefined => {
     if (wanted === 'futures') return data.contracts.find(item => item.kind === 'futures') ?? data.contracts[0];
     const options = data.contracts.filter(item => item.kind === 'options');
@@ -106,13 +151,18 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   };
 
   const applySession = (data: ReplayDataset, saved: ReplaySession, nextCaps: ReplayCapabilities) => {
+    const cached = user ? readLocalReplay(user.id, data) : null;
+    const restored = cached && cached.sessionId === saved.id ? cached : null;
+    const currentActions = restored?.actions ?? saved.state.actions;
+    const cash = Number(saved.initial_cash);
+    setActions(currentActions); actionsRef.current = currentActions; setInitialCash(cash);
     setDataset(data); setSession(saved); sessionRef.current = saved; setCaps(nextCaps);
-    const savedContract = data.contracts.find(item => item.id === saved.contract_id);
+    const savedContract = data.contracts.find(item => item.id === (restored?.contractId ?? saved.contract_id));
     setContractId(savedContract?.id ?? defaultContract(data, kind, saved.cursor)?.id ?? '');
     if (savedContract) setKind(savedContract.kind);
     // Clamp the restored cursor to the loaded dataset; the [timeline] effect rebuilds the clock at this index.
-    setCursor(Math.max(0, Math.min(saved.cursor, replayTimeline(data).length - 1)));
-    setSpeed(Math.min(Number(saved.speed), nextCaps.maxSpeed)); setTimeframe(saved.timeframe);
+    setCursor(clampReplayCursor(restored?.cursor ?? saved.cursor, replayTimeline(data).length));
+    setSpeed(Math.min(restored?.speed ?? Number(saved.speed), nextCaps.maxSpeed)); setTimeframe(restored?.timeframe ?? saved.timeframe);
   };
 
   const resumeSession = useCallback(async (id: string) => {
@@ -133,20 +183,36 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const openDay = useCallback(async (datasetId: string, saved: ReplaySavedSession[]) => {
     if (!user) return;
     const existing = dedupeSessions(saved.filter(item => item.dataset_id === datasetId && !item.retired))[0];
-    if (existing) { await resumeSession(existing.id); return; }
     const token = ++op.current;
-    pause(); setLoading(true); setError(''); setUnavailable(''); setSession(null); sessionRef.current = null;
+    pause(); persist(); setLoading(true); setError(''); setUnavailable(''); setDataset(null); setSession(null); sessionRef.current = null;
     try {
       const data = await loadReplayDataset(user.id, datasetId);
       if (token !== op.current) return;
-      const start = replayStartCursor(replayTimeline(data).length);
-      setDataset(data); setContractId(defaultContract(data, kind, start)?.id ?? ''); setCursor(start);
-      setTimeframe(data.intervalSeconds); setSpeed(1);
+      const cached = readLocalReplay(user.id, data);
+      if (cached) {
+        applySession(data, { id: cached.sessionId, dataset_id: data.id, contract_id: cached.contractId, cursor: cached.cursor, speed: cached.speed, timeframe: cached.timeframe, initial_cash: cached.initialCash, version: 0, state: rebuildReplayLedger(cached.initialCash, cached.actions, data, cached.cursor) }, caps);
+        setLoading(false);
+      } else {
+        const start = replayStartCursor(replayTimeline(data).length);
+        setDataset(data); setActions([]); actionsRef.current = []; setInitialCash(0);
+        setContractId(defaultContract(data, kind, start)?.id ?? ''); setCursor(start); setTimeframe(data.intervalSeconds); setSpeed(1);
+      }
+      const id = cached?.sessionId ?? existing?.id;
+      if (id) {
+        try {
+          const result = await replayRequest<{ session: ReplaySession; capabilities: ReplayCapabilities }>({ action: 'resume', sessionId: id });
+          if (token !== op.current) return;
+          // Local hydration is already interactive; remote response only establishes version/caps.
+          if (cached) { sessionRef.current = result.session; setSession(result.session); setCaps(result.capabilities); }
+          else applySession(data, result.session, result.capabilities);
+        } catch (e) { if (!cached) throw e; toast.info('Local replay restored. Cloud sync pending.'); }
+      }
     } catch (e) {
       if (token !== op.current) return;
       if (e instanceof ReplayUnavailableError) setUnavailable(e.message); else setError(e instanceof Error ? e.message : 'Replay day unavailable.');
     } finally { if (token === op.current) setLoading(false); }
-  }, [user, kind, resumeSession]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, kind]);
 
   const refreshCatalog = useCallback(async () => {
     if (!user) return;
@@ -169,19 +235,6 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   }, [user, symbol]);
   useEffect(() => { void refreshCatalog(); }, [refreshCatalog, plan]);
 
-  const checkpoint = async (changes: { index?: number; speed?: number; contractId?: string; timeframe?: number; order?: ReplayAction } = {}): Promise<boolean> => {
-    if (!dataset || !sessionRef.current || requestBusy.current) return false;
-    pause(); requestBusy.current = true; setBusy(true); setError('');
-    const current = sessionRef.current;
-    const index = Math.max(0, Math.min(changes.index ?? cursor, Math.max(0, timeline.length - 1)));
-    try {
-      const result = await replayRequest<{ session: ReplaySession; capabilities: ReplayCapabilities }>({ action: 'checkpoint', sessionId: current.id, version: current.version, cursor: index, speed: changes.speed ?? speed, timeframe: changes.timeframe ?? timeframe, contractId: changes.contractId ?? contractId, order: changes.order });
-      setSession(result.session); sessionRef.current = result.session; setCaps(result.capabilities); setCursor(index); clock.current?.seek(index); setSpeed(Number(result.session.speed)); setTimeframe(result.session.timeframe); setContractId(result.session.contract_id);
-      return true;
-    } catch (e) { setError(e instanceof Error ? e.message : 'Replay action failed.'); return false; }
-    finally { requestBusy.current = false; setBusy(false); }
-  };
-
   /** Server start = resume-or-create for this (user, day); no duplicate rows. */
   const ensureSession = async (): Promise<boolean> => {
     if (sessionRef.current) return true;
@@ -190,24 +243,34 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     try {
       const result = await replayRequest<{ session: ReplaySession; capabilities: ReplayCapabilities }>({ action: 'start', datasetId: dataset.id, contractId: contract.id, cursor });
       setSession(result.session); sessionRef.current = result.session; setCaps(result.capabilities);
+      setInitialCash(Number(result.session.initial_cash)); setActions(result.session.state.actions); actionsRef.current = result.session.state.actions;
+      local.current = { v: 1, actions: result.session.state.actions, initialCash: Number(result.session.initial_cash), cursor, speed, timeframe, contractId, sessionId: result.session.id };
       return true;
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not start replay.'); return false; }
     finally { requestBusy.current = false; setBusy(false); }
   };
 
-  /** Buy/Sell fill at the current cursor bar's completed close, priced by the server. */
-  const order = async (side: 'buy' | 'sell') => {
-    pause();
-    if (!(await ensureSession())) return;
-    const ok = await checkpoint({ order: { id: crypto.randomUUID(), type: 'open', index: cursor, contractId, side, lots } });
-    if (ok) { toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} order filled · ${lots} lot${lots > 1 ? 's' : ''} ${contract?.symbol ?? ''}`.trim()); void refreshSessions(); }
+  const appendAction = (action: ReplayAction) => {
+    const current = local.current;
+    if (!dataset || !current) return;
+    try {
+      const next = appendLocalReplayAction(current.initialCash, actionsRef.current, dataset, current.cursor, action);
+      actionsRef.current = next; current.actions = next; setActions(next); scheduleSync();
+      toast.success(action.type === 'close' ? 'Position closed' : `${action.side === 'buy' ? 'Buy' : 'Sell'} order filled`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Replay order failed.'); }
   };
-  const exit = (position: ReplayPosition) => void checkpoint({ contractId: position.contractId, order: { id: crypto.randomUUID(), type: 'close', index: cursor, contractId: position.contractId, positionId: position.id } });
-  const seek = (index: number) => { pause(); if (session) void checkpoint({ index }); else { clock.current?.seek(index); setCursor(index); } };
-  const selectContract = (id: string) => { pause(); if (session) void checkpoint({ contractId: id }); else setContractId(id); };
-  const togglePlay = async () => {
-    if (playing) { pause(); if (session) await checkpoint(); return; }
-    if (session && !(await checkpoint())) return;
+  const order = async (side: 'buy' | 'sell') => {
+    if (!sessionRef.current && !(await ensureSession())) return;
+    const current = local.current;
+    if (current) appendAction({ id: crypto.randomUUID(), type: 'open', index: current.cursor, contractId: current.contractId, side, lots });
+  };
+  const exit = (position: ReplayPosition) => { if (local.current) appendAction({ id: crypto.randomUUID(), type: 'close', index: local.current.cursor, contractId: position.contractId, positionId: position.id }); };
+  const seek = (index: number) => { pause(); const next = clampReplayCursor(index, timeline.length); clock.current?.seek(next); setCursor(next); if (local.current) local.current.cursor = next; scheduleSync(); };
+  const selectContract = (id: string) => { setContractId(id); if (local.current) local.current.contractId = id; scheduleSync(); };
+  const setLocalSpeed = (value: number) => { const next = Math.min(value, caps.maxSpeed); setSpeed(next); if (local.current) local.current.speed = next; if (playing) clock.current?.play(next); scheduleSync(); };
+  const setLocalTimeframe = (value: number) => { setTimeframe(value); if (local.current) local.current.timeframe = value; scheduleSync(); };
+  const togglePlay = () => {
+    if (playing) { pause(); scheduleSync(); return; }
     if (cursor < timeline.length - 1) { clock.current?.seek(cursor); clock.current?.play(speed); setPlaying(true); }
   };
   const switchKind = (next: Kind) => {
@@ -217,16 +280,13 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (target && target.id !== contractId) selectContract(target.id);
   };
 
-  const refreshSessions = async () => {
-    try { const result = await replayRequest<ReplayCatalog>({ action: 'catalog', symbol }); setCatalog(current => current ? { ...current, sessions: result.sessions } : result); } catch { /* list refresh only */ }
-  };
   const deleteSession = async (id: string) => {
     if (confirmDelete !== id) { setConfirmDelete(id); return; }
     setConfirmDelete(''); setError('');
     try {
       await replayRequest({ action: 'delete', sessionId: id });
       setCatalog(current => current ? { ...current, sessions: current.sessions.filter(item => item.id !== id) } : current);
-      if (sessionRef.current?.id === id) { setSession(null); sessionRef.current = null; }
+      if (sessionRef.current?.id === id) { if (dataset) removeLocalReplay(user.id, dataset.id); setSession(null); sessionRef.current = null; setActions([]); }
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not delete the saved session.'); }
   };
   const openSaved = (item: ReplaySavedSession) => {
@@ -296,13 +356,13 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
             <Button variant="outline" className="h-auto justify-start gap-3 rounded-2xl p-4" onClick={() => chooseMode('futures')}><CandlestickChart className="!h-7 !w-7 text-primary" /><span className="text-left"><span className="block text-base font-semibold">Futures</span><span className="block text-xs text-muted-foreground">Replay index/stock futures bar-by-bar</span></span></Button>
             <Button variant="outline" className="h-auto justify-start gap-3 rounded-2xl p-4" onClick={() => chooseMode('options')}><GitBranch className="!h-7 !w-7 text-primary" /><span className="text-left"><span className="block text-base font-semibold">Options</span><span className="block text-xs text-muted-foreground">Replay the model option chain and trade strikes</span></span></Button>
           </div>
-          <p className="mt-4 text-[11px] text-muted-foreground">Prices are model values on real underlying candles. Virtual practice only.</p>
+          <p className="mt-4 text-[11px] text-muted-foreground">Prices are model estimates on real underlying candles. Virtual practice only.</p>
         </div>
       </div>
     )}
     {/* Top row: instrument + date */}
     <div className="replay-glass flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-      <div className="w-40 shrink-0 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={fnoInstrumentOptions(instruments)} /></div>
+      <div className="min-w-0 flex-1 basis-36 sm:max-w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={fnoInstrumentOptions(instruments)} /></div>
       <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
         <PopoverTrigger asChild><Button variant="outline" aria-label="Replay date" className="min-h-11 shrink-0 justify-start gap-2 text-xs" disabled={busy || loading || !catalog}><CalendarDays />{dataset ? dayLabel(dataset.date) : 'Pick a date'}</Button></PopoverTrigger>
         <PopoverContent align="start" className="w-auto max-w-[min(92vw,340px)] p-0">
@@ -324,19 +384,19 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       <p className={cn('border-b border-border px-3 py-1.5 text-[11px] leading-snug', dataset.synthetic ? 'text-warning' : 'text-muted-foreground')}>
         {dataset.synthetic
           ? 'SYNTHETIC DEV SAMPLE — not market data. Shown only because no real day is saved for this instrument.'
-          : `${dataset.source}. Futures/options are model prices on these candles${dataset.market ? ` (IV ${(dataset.market.iv * 100).toFixed(1)}% ${dataset.market.ivSource === 'india_vix' ? `India VIX ${dataset.market.ivAsOf ?? ''}` : dataset.market.ivSource === 'historical_realized' ? `realized to ${dataset.market.ivAsOf ?? ''}` : 'default'})` : ''}.`}
+          : `${dataset.source}. Futures/options are model estimates on these candles${dataset.market ? ` (IV ${(dataset.market.iv * 100).toFixed(1)}% ${dataset.market.ivSource === 'india_vix' ? `India VIX ${dataset.market.ivAsOf ?? ''}` : dataset.market.ivSource === 'historical_realized' ? `realized to ${dataset.market.ivAsOf ?? ''}` : 'default'})` : ''}.`}
         {dataset.missingIntervals.length > 0 && <span className="text-warning"> Missing candles: {dataset.missingIntervals.slice(0, 6).join(', ')}{dataset.missingIntervals.length > 6 ? '…' : ''}</span>}
       </p>
 
       {/* Contract row */}
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <div className="flex rounded-full bg-muted/60 p-1" role="group" aria-label="Contract type">
-          {(['futures', 'options'] as const).map(value => <button key={value} type="button" aria-pressed={kind === value} disabled={busy} onClick={() => switchKind(value)} className={cn('min-h-9 rounded-full px-3 text-xs', kind === value ? 'bg-primary/15 text-primary' : 'text-muted-foreground')}>{value === 'futures' ? 'Futures' : 'Options'}</button>)}
+          {(['futures', 'options'] as const).map(value => <Button variant="ghost" key={value} type="button" aria-pressed={kind === value} onClick={() => switchKind(value)} className={cn('min-h-11 rounded-full px-3 text-xs', kind === value ? 'bg-primary/15 text-primary' : 'text-muted-foreground')}>{value === 'futures' ? 'Futures' : 'Options'}</Button>)}
         </div>
         <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-thin" role="group" aria-label="Expiry">
           {(kind === 'futures' ? futureContracts.map(item => ({ key: item.id, expiry: item.expiry, active: item.id === contractId, onClick: () => selectContract(item.id) }))
             : optionExpiries.map(expiry => ({ key: expiry, expiry, active: chainExpiry === expiry, onClick: () => pickOptionExpiry(expiry) })))
-            .map(item => <button key={item.key} type="button" aria-pressed={item.active} disabled={busy} onClick={item.onClick} className={cn('min-h-9 shrink-0 rounded-full border px-3 text-xs', item.active ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}>{fmtReplayExpiry(item.expiry)}</button>)}
+            .map(item => <Button variant="ghost" key={item.key} type="button" aria-pressed={item.active} onClick={item.onClick} className={cn('min-h-11 shrink-0 rounded-full border px-3 text-xs', item.active ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}>{fmtReplayExpiry(item.expiry)}</Button>)}
         </div>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-2 px-3 pb-2">
@@ -344,27 +404,27 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
         <span className="font-mono text-lg font-semibold tabular-nums">{bar ? replayMoney(bar.close) : 'No bar'}</span>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" disabled={busy} onClick={() => { pause(); if (session) void checkpoint({ timeframe: value }); else setTimeframe(value); }}>{timeframeLabel(value)}</Button>)}</div>
+      <div className="flex gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" disabled={busy} onClick={() => setLocalTimeframe(value)}>{timeframeLabel(value)}</Button>)}</div>
       <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} /></div>
 
       {/* Scrubber + transport */}
       <div className="replay-glass space-y-2 border-t border-border px-3 py-2">
-        <Slider aria-label="Replay position" min={0} max={Math.max(1, timeline.length - 1)} step={1} value={[cursor]} disabled={busy} onValueChange={values => { pause(); setCursor(values[0]); }} onValueCommit={values => seek(values[0])} />
+        <Slider aria-label="Replay position" min={0} max={Math.max(1, timeline.length - 1)} step={1} value={[cursor]} onValueChange={values => seek(values[0])} onValueCommit={values => seek(values[0])} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Reset to session start" aria-label="Reset to session start" onClick={() => seek(replayStartCursor(timeline.length))} disabled={busy}><RotateCcw /></Button>
-            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Step back" aria-label="Step back one bar" onClick={() => seek(Math.max(0, cursor - 1))} disabled={busy || cursor === 0}><ChevronsLeft /></Button>
-            <Button size="icon" className="min-h-11 min-w-11" title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause replay' : 'Play replay'} onClick={() => void togglePlay()} disabled={busy || (!playing && cursor === timeline.length - 1)}>{playing ? <Pause /> : <Play />}</Button>
-            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Step forward" aria-label="Step forward one bar" onClick={() => seek(Math.min(timeline.length - 1, cursor + 1))} disabled={busy || cursor === timeline.length - 1}><SkipForward /></Button>
+            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Reset to session start" aria-label="Reset to session start" onClick={() => seek(replayStartCursor(timeline.length))}><RotateCcw /></Button>
+            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Step back" aria-label="Step back one bar" onClick={() => seek(Math.max(0, cursor - 1))} disabled={cursor === 0}><ChevronsLeft /></Button>
+            <Button size="icon" className="min-h-11 min-w-11" title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause replay' : 'Play replay'} onClick={() => void togglePlay()} disabled={(!playing && cursor === timeline.length - 1)}>{playing ? <Pause /> : <Play />}</Button>
+            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Step forward" aria-label="Step forward one bar" onClick={() => seek(Math.min(timeline.length - 1, cursor + 1))} disabled={cursor === timeline.length - 1}><SkipForward /></Button>
           </div>
-          <div className="flex items-center gap-2"><span className="text-[11px] tabular-nums text-muted-foreground">{cursor + 1}/{timeline.length}</span><AppSelect value={String(speed)} onChange={value => { pause(); if (session) void checkpoint({ speed: Number(value) }); else setSpeed(Number(value)); }} options={REPLAY_SPEEDS.filter(value => value <= caps.maxSpeed).map(value => ({ value: String(value), label: `${value}x` }))} className="w-20" disabled={busy} /></div>
+          <div className="flex items-center gap-2"><span className="text-[11px] tabular-nums text-muted-foreground">{cursor + 1}/{timeline.length}</span><AppSelect value={String(speed)} onChange={value => setLocalSpeed(Number(value))} options={REPLAY_SPEEDS.filter(value => value <= caps.maxSpeed).map(value => ({ value: String(value), label: `${value}x` }))} className="w-20" disabled={busy} /></div>
         </div>
         {cursor === timeline.length - 1 && <p className="text-xs text-muted-foreground">End of session.</p>}
       </div>
 
       {/* Order row at the cursor bar */}
       <div className="space-y-2 border-t border-border px-3 py-3">
-        <div className="grid grid-cols-[1fr_1.35fr_1fr] items-center gap-2">
+        <div className="grid grid-cols-[1fr_148px_1fr] items-center gap-2">
           <Button className="replay-buy min-h-12 rounded-full" disabled={busy || !bar || !lotsValid} onClick={() => void order('buy')}>{busy && <Loader2 className="animate-spin" />}Buy</Button>
           <div className="replay-glass flex min-w-0 items-center rounded-full"><Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0 rounded-full" aria-label="Decrease lots" disabled={busy || lots <= 1} onClick={() => setLots(value => Math.max(1, value - 1))}><Minus /></Button><input aria-label="Order lots" type="number" min={1} max={100} step={1} value={lots} onChange={event => setLots(Number(event.target.value))} className="min-h-11 w-full min-w-0 bg-transparent text-center text-sm font-semibold text-foreground" /><Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0 rounded-full" aria-label="Increase lots" disabled={busy || lots >= 100} onClick={() => setLots(value => Math.min(100, value + 1))}><Plus /></Button></div>
           <Button className="replay-sell min-h-12 rounded-full" disabled={busy || !bar || !lotsValid} onClick={() => void order('sell')}>Sell</Button>
@@ -374,9 +434,9 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
           <div><span className="text-muted-foreground">Cash</span><p className="mt-0.5 font-semibold tabular-nums">{replayMoney(ledger?.cash ?? 0)}</p></div>
           <div><span className="text-muted-foreground">Realized</span><p className={cn('mt-0.5 font-semibold tabular-nums', (stats?.realized ?? 0) < 0 ? 'text-loss' : 'text-gain')}>{replayMoney(stats?.realized ?? 0)}</p></div>
           <div><span className="text-muted-foreground">Unrealized</span><p className={cn('mt-0.5 font-semibold tabular-nums', unrealized < 0 ? 'text-loss' : 'text-gain')}>{replayMoney(unrealized)}</p></div>
-          <Button variant="outline" className="min-h-11 rounded-full" onClick={() => { pause(); setPositionsOpen(true); }}>Positions ({ledger?.positions.length ?? 0})</Button>
+          <Button variant="outline" className="min-h-11 rounded-full" onClick={() => { pause(); setPositionsOpen(true); }}>Positions ({ledger?.positions.length ?? 0} / {ledger?.trades.length ?? 0} closed)</Button>
         </div>}
-        <p className="text-[10px] leading-relaxed text-muted-foreground">Server-priced at the completed bar close · {replayMoney(dataset.execution.feePerOrder)} practice fee per order · replay cash is separate from your portfolio and live F&O practice.</p>
+        <p className="text-[10px] leading-relaxed text-muted-foreground">Completed historical bar close · {replayMoney(dataset.execution.feePerOrder)} practice fee per order · replay cash is separate from your portfolio and live F&O practice.</p>
       </div>
 
       {kind === 'options' && reference && <section className="border-t border-border" aria-label="Replay option chain">

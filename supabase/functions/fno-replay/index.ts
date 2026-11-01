@@ -21,7 +21,7 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('start'), datasetId: DatasetId, contractId: z.string().max(100), cursor: z.number().int().min(0).default(0) }),
   z.object({ action: z.literal('resume'), sessionId: z.string().uuid() }),
   z.object({ action: z.literal('delete'), sessionId: z.string().uuid() }),
-  z.object({ action: z.literal('checkpoint'), sessionId: z.string().uuid(), version: z.number().int().min(0), cursor: z.number().int().min(0), speed: z.number(), timeframe: z.number().int(), contractId: z.string().max(100), order: Action.optional() }),
+  z.object({ action: z.literal('checkpoint'), sessionId: z.string().uuid(), version: z.number().int().min(0), cursor: z.number().int().min(0), speed: z.number(), timeframe: z.number().int(), contractId: z.string().max(100), order: Action.optional(), actions: z.array(Action).max(500).optional() }),
 ]);
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 class HttpError extends Error { constructor(message: string, public status: number) { super(message); } }
@@ -199,13 +199,19 @@ Deno.serve(async req => {
     if (session.version !== body.version) return respond({ error: 'Session changed in another window. Resume it again.', code: 'session_conflict' }, 409);
     assertReplaySpeed(body.speed, caps);
     if (body.cursor >= replayTimeline(dataset).length || !REPLAY_TIMEFRAMES.includes(body.timeframe) || body.timeframe < dataset.intervalSeconds || body.timeframe % dataset.intervalSeconds !== 0 || !dataset.contracts.some(contract => contract.id === body.contractId)) return respond({ error: 'Invalid replay cursor, timeframe or contract.' }, 400);
-    const actions = session.state.actions ?? [];
+    const actions = body.actions ?? session.state.actions ?? [];
+    if (body.actions) {
+      if (new Set(actions.map(a => a.id)).size !== actions.length || actions.some(a => a.index >= replayTimeline(dataset).length)) return respond({ error: 'Invalid replay action history.' }, 400);
+      // Recompute every supplied action from immutable historical candles and server-owned initial cash.
+      rebuildReplayLedger(Number(session.initial_cash), actions, dataset, replayTimeline(dataset).length - 1);
+    }
     // Viewing the future never executes orders. Rewinding abandons future trades.
     let state = rebuildReplayLedger(Number(session.initial_cash), actions, dataset, body.cursor);
     if (body.order) {
       if (body.order.index !== body.cursor || body.order.contractId !== body.contractId) return respond({ error: 'Order does not match the replay clock or contract.' }, 400);
       state = applyReplayAction(state, body.order as ReplayAction, dataset);
     }
+    if (body.actions) state = { ...state, actions: body.actions as ReplayAction[] };
     const { data: committed, error: commitError } = await admin.rpc('replay_commit_checkpoint', { _session_id: session.id, _user_id: userId, _expected_version: body.version, _cursor: body.cursor, _speed: body.speed, _timeframe: body.timeframe, _contract_id: body.contractId, _state: state });
     if (commitError) throw new Error('Replay action could not be saved.');
     if (committed?.error) return respond({ error: 'Session changed in another window. Resume it again.', code: 'session_conflict' }, 409);
