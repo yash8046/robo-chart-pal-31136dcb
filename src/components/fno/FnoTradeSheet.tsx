@@ -10,7 +10,7 @@ import { atmStrike } from '../../../supabase/functions/_shared/options/chain';
 import { availableCash, legCharges, priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
 import { limitLock, roundToTick, validateBracketLevels, type TimeInForce } from '../../../supabase/functions/_shared/options/orders';
 import type { LegSpec, Side } from '../../../supabase/functions/_shared/options/strategy';
-import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
+import { fmtExpiry, inr, marketInputs, useFnoAccount, useGttOrders, type FnoQuote, type GttLegInput } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
 import { notifyFnoEvents, notifyFnoPlaced } from '@/lib/fno/notify';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -36,7 +36,16 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const [limit, setLimit] = useState('');
   const [sl, setSl] = useState('');
   const [target, setTarget] = useState('');
-  useEffect(() => { if (ticket) { setSide(ticket.side); setLots(1); setType('market'); setTif('DAY'); setLimit(''); setSl(''); setTarget(''); } }, [ticket]);
+  const [amo, setAmo] = useState(false);
+  const [gttDir, setGttDir] = useState<GttDir>('above');
+  const [gttTrigger, setGttTrigger] = useState('');
+  const [gttLimit, setGttLimit] = useState('');
+  const [gttOrderType, setGttOrderType] = useState<'limit' | 'market'>('limit');
+  const [oco, setOco] = useState(false);
+  const [ocoTrigger, setOcoTrigger] = useState('');
+  const [ocoLimit, setOcoLimit] = useState('');
+  const gtt = useGttOrders();
+  useEffect(() => { if (ticket) { setSide(ticket.side); setLots(1); setType('market'); setTif('DAY'); setLimit(''); setSl(''); setTarget(''); setAmo(false); setGttDir('above'); setGttTrigger(''); setGttLimit(''); setGttOrderType('limit'); setOco(false); setOcoTrigger(''); setOcoLimit(''); } }, [ticket]);
   // Hide the floating nav and bot while the ticket is open (shared sheet-open contract).
   useEffect(() => {
     if (!ticket) return;
