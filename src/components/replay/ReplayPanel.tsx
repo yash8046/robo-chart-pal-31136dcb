@@ -17,6 +17,7 @@ import '@/components/replay/replay.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { fnoInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
+import { registerOfflineReplay } from '@/lib/replay/offline';
 import { appendLocalReplayAction, clampReplayCursor, readLocalReplay, writeLocalReplay, removeLocalReplay, localReplayDays, localReplaySummary, type LocalReplayRecord } from '@/lib/replay/local';
 import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, ReplayUnavailableError, type ReplayCatalog, type ReplayDatasetSource, type ReplaySavedSession } from '@/lib/replay/repository';
 import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
@@ -89,9 +90,9 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const sessionId = session?.id;
   const ledger = useMemo(() => sessionId && dataset ? rebuildReplayLedger(initialCash, actions, dataset, safeCursor) : null, [sessionId, dataset, actions, initialCash, safeCursor]);
   const stats = useMemo(() => ledger ? replayStatistics(ledger) : null, [ledger]);
-  const unrealized = ledger && dataset ? ledger.positions.reduce((sum, position) => sum + (replayUnrealized(position, dataset, timestamp) ?? 0), 0) : 0;
   const days = useMemo(() => catalog?.days ?? [], [catalog]);
   const samples = catalog?.samples ?? [];
+  useEffect(() => { if (dataset && session) return registerOfflineReplay(); }, [dataset?.id, session?.id]);
 
   useEffect(() => {
     const next = new ReplayClock(timeline, cursor, index => { if (local.current) local.current.cursor = index; setCursor(index); if (index >= timeline.length - 1) { setPlaying(false); scheduleSync(); } });

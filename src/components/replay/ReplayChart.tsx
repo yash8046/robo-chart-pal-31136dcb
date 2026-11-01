@@ -159,7 +159,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   }, [series, fills, bars]);
   useEffect(() => () => { fillMarkers.current = null; }, []);
   return <div className="flex h-full min-h-0 flex-col">
-    <div className="replay-glass order-last flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border px-2 py-1 md:order-first md:border-b md:border-t-0">
+    <div className="replay-glass flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1">
       <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setIndicatorsOpen(true)}><BarChart3 />Indicators</Button>
       {advanced ? <ChartDrawingTools activeMode={drawings.drawingMode} onModeChange={drawings.setDrawingMode} drawings={drawings.drawings} onClearAll={drawings.clearAllDrawings} onUndo={drawings.undo} onRedo={drawings.redo} canUndo={drawings.canUndo} canRedo={drawings.canRedo} /> : <>
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Crosshair" aria-label="Crosshair" onClick={() => drawings.setDrawingMode('none')}><Crosshair /></Button>

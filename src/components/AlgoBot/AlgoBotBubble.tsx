@@ -19,7 +19,7 @@ const AlgoBotPanel = lazy(() =>
 
 // Charts is a focused trading workspace — the bubble was overlapping the
 // floating drawing toolbar / edit toolbar, so we hide it there entirely.
-const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin', '/charts'];
+const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin', '/charts', '/fno'];
 const CHARTS_ROUTES: string[] = [];
 
 export default function AlgoBotBubble() {
