@@ -23,7 +23,18 @@ export function readLocalReplay(uid: string, dataset: ReplayDataset): LocalRepla
   } catch { try { localStorage.removeItem(key); } catch { /* storage unavailable */ } return null; }
 }
 export function writeLocalReplay(uid: string, datasetId: string, record: LocalReplayRecord) {
-  try { localStorage.setItem(replayStorageKey(uid, datasetId), JSON.stringify(record)); } catch { /* quota/private WebView: memory still works */ }
+  try {
+    localStorage.setItem(replayStorageKey(uid, datasetId), JSON.stringify(record));
+    const key = `algoinsight:replay:index:${uid}`;
+    const ids = JSON.parse(localStorage.getItem(key) ?? '[]') as string[];
+    localStorage.setItem(key, JSON.stringify([datasetId, ...ids.filter(id => id !== datasetId)].slice(0, 100)));
+  } catch { /* quota/private WebView: memory still works */ }
+}
+export function localReplayDays(uid: string): string[] {
+  try { const ids: unknown = JSON.parse(localStorage.getItem(`algoinsight:replay:index:${uid}`) ?? '[]'); return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string' && !!localStorage.getItem(replayStorageKey(uid, id))) : []; } catch { return []; }
+}
+export function localReplaySummary(uid: string, datasetId: string): LocalReplayRecord | null {
+  try { return recordSchema.parse(JSON.parse(localStorage.getItem(replayStorageKey(uid, datasetId)) ?? 'null')) as LocalReplayRecord; } catch { return null; }
 }
 export function removeLocalReplay(uid: string, datasetId: string) {
   try { localStorage.removeItem(replayStorageKey(uid, datasetId)); } catch { /* unavailable */ }
