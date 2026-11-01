@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type Time } from 'lightweight-charts';
+import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import { BarChart3, Crosshair, Minus, TrendingUp, Undo2, Redo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ChartOverlay from '@/components/ChartOverlay';
@@ -20,8 +20,10 @@ const inr = (n: number) => `${n < 0 ? '-' : '+'}₹${Math.abs(n).toLocaleString(
 
 /** Open positions on the charted contract, for on-chart entry lines + P&L badge. */
 export interface ChartPosition { id: string; side: 'buy' | 'sell'; lots: number; entry: number }
+/** A ledger action plotted on the chart: entry or exit at a bar, exits carry the realized P&L. */
+export interface ChartFill { time: number; side: 'buy' | 'sell'; kind: 'entry' | 'exit'; lots: number; pnl?: number }
 
-function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0 }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number }) {
+function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0, fills = [] }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number; fills?: ChartFill[] }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
   const [series, setSeries] = useState<ISeriesApi<'Candlestick'> | null>(null);
