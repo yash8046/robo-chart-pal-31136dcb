@@ -1,5 +1,10 @@
 # Roadmap
 
+## Replay session conflict repair
+- [x] Prevent checkpoints before the resumed cloud version is known
+- [x] Recover compatible stale saves once; retain divergent device progress without runtime errors
+- [x] 55 regression tests passed; signed-in save/reload and forced stale-version recovery verified with HTTP 200, no page errors
+
 ## Replay local-first repair
 - [x] Local execution, debounced version-checked sync, and owner/day-scoped reload recovery
 - [x] Persistent chart, incremental candles, truthful volume and responsive replay controls
