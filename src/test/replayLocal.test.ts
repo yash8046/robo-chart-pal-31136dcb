@@ -12,6 +12,18 @@ beforeEach(() => localStorage.clear());
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); setIndianHolidays(null); });
 
 describe('local-first replay', () => {
+  it('cached hydration never checkpoints version 0 before resume supplies the cloud version', async () => {
+    vi.useFakeTimers(); const record = initial(); let ready = false; let version = 0;
+    const send = vi.fn().mockResolvedValue(undefined);
+    const sync = new ReplayBackgroundSync(() => ready ? { record, version } : null, send, vi.fn());
+    sync.schedule(); await vi.advanceTimersByTimeAsync(1400);
+    expect(send).not.toHaveBeenCalled();
+    version = 9; ready = true; record.cursor = 20; sync.schedule();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ record, version: 9 });
+    sync.dispose();
+  });
   it('10 rapid orders execute locally, leave cursor/playback intact, and send one trailing snapshot after 700ms', async () => {
     vi.useFakeTimers();
     const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
