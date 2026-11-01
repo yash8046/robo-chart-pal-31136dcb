@@ -104,6 +104,34 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       if (existing) existing.applyOptions(opts); else lines.set(p.id, series.createPriceLine(opts));
     }
   }, [series, positions]);
+
+  // Entry/exit markers at the bars where ledger actions happened; exits carry the P&L badge.
+  const fillMarkers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  useEffect(() => {
+    if (!series || disposed.current) return;
+    const markers: SeriesMarker<Time>[] = [];
+    for (const fill of fills) {
+      // Snap to the visible (possibly aggregated) bar at or before the action's bar.
+      let target: number | undefined;
+      for (const bar of bars) { if (bar.time <= fill.time) target = bar.time; else break; }
+      if (target === undefined) continue;
+      const isBuy = fill.side === 'buy';
+      markers.push({
+        time: target as Time,
+        position: isBuy ? 'belowBar' : 'aboveBar',
+        shape: isBuy ? 'arrowUp' : 'arrowDown',
+        color: fill.kind === 'exit' ? (fill.pnl !== undefined && fill.pnl < 0 ? cssColor('--loss') : cssColor('--gain')) : isBuy ? cssColor('--gain') : cssColor('--loss'),
+        text: fill.kind === 'exit' && fill.pnl !== undefined ? `${fill.lots}L · ${inr(fill.pnl)}` : `${fill.lots}L`,
+        size: 1,
+      });
+    }
+    markers.sort((a, b) => Number(a.time) - Number(b.time));
+    try {
+      if (fillMarkers.current) fillMarkers.current.setMarkers(markers);
+      else fillMarkers.current = createSeriesMarkers(series, markers);
+    } catch { /* series gone */ }
+  }, [series, fills, bars]);
+  useEffect(() => () => { fillMarkers.current = null; }, []);
   return <div className="flex h-full min-h-0 flex-col">
     <div className="replay-glass order-last flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border px-2 py-1 md:order-first md:border-b md:border-t-0">
       <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setIndicatorsOpen(true)}><BarChart3 />Indicators</Button>
