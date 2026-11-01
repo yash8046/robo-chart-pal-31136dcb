@@ -9,7 +9,8 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import ReplayChart from '@/components/replay/ReplayChart';
+import { toast } from 'sonner';
+import ReplayChart, { type ChartPosition } from '@/components/replay/ReplayChart';
 import ReplayPositions, { replayMoney, replayTime } from '@/components/replay/ReplayPositions';
 import OptionChainTable from '@/components/fno/OptionChainTable';
 import '@/components/replay/replay.css';
@@ -194,7 +195,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     pause();
     if (!(await ensureSession())) return;
     const ok = await checkpoint({ order: { id: crypto.randomUUID(), type: 'open', index: cursor, contractId, side, lots } });
-    if (ok) void refreshSessions();
+    if (ok) { toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} order filled · ${lots} lot${lots > 1 ? 's' : ''} ${contract?.symbol ?? ''}`.trim()); void refreshSessions(); }
   };
   const exit = (position: ReplayPosition) => void checkpoint({ contractId: position.contractId, order: { id: crypto.randomUUID(), type: 'close', index: cursor, contractId: position.contractId, positionId: position.id } });
   const seek = (index: number) => { pause(); if (session) void checkpoint({ index }); else { clock.current?.seek(index); setCursor(index); } };
@@ -254,6 +255,11 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (target) selectContract(target.id);
   };
 
+  // On-chart entry lines + badge: open positions on the charted contract, and net lots / live P&L there.
+  const chartPositions = useMemo<ChartPosition[]>(() => (ledger && contract ? ledger.positions.filter(p => p.contractId === contract.id).map(p => ({ id: p.id, side: p.side, lots: p.lots, entry: p.entry })) : []), [ledger, contract]);
+  const chartNetLots = chartPositions.reduce((sum, p) => sum + (p.side === 'buy' ? p.lots : -p.lots), 0);
+  const chartPnl = useMemo(() => (ledger && dataset && contract ? ledger.positions.filter(p => p.contractId === contract.id).reduce((sum, p) => sum + (replayUnrealized(p, dataset, timestamp) ?? 0), 0) : null), [ledger, dataset, contract, timestamp]);
+
   const availableDates = useMemo(() => new Set(days.map(day => day.trading_date)), [days]);
   const sessions = dedupeSessions(catalog?.sessions ?? []);
   const lotsValid = Number.isInteger(lots) && lots >= 1 && lots <= 100;
@@ -306,7 +312,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" disabled={busy} onClick={() => { pause(); if (session) void checkpoint({ timeframe: value }); else setTimeframe(value); }}>{timeframeLabel(value)}</Button>)}</div>
-      <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} /></div>
+      <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} /></div>
 
       {/* Scrubber + transport */}
       <div className="replay-glass space-y-2 border-t border-border px-3 py-2">
