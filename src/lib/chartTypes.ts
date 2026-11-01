@@ -9,7 +9,7 @@ import { KagiPrimitive, type KagiSegment } from './chartPrimitives/kagiPrimitive
 
 export type ChartType =
   | 'candles' | 'hollow' | 'heikin' | 'bars'
-  | 'line' | 'area' | 'baseline' | 'renko' | 'columns' | 'kagi';
+  | 'line' | 'area' | 'baseline' | 'renko' | 'columns' | 'kagi' | 'range';
 
 export interface ChartTypeDef { value: ChartType; label: string; short: string; icon: string; }
 
@@ -24,6 +24,7 @@ export const CHART_TYPES: ChartTypeDef[] = [
   { value: 'renko',    label: 'Renko',           short: 'Renko',    icon: '◰' },
   { value: 'columns',  label: 'Columns',         short: 'Cols',     icon: '▥' },
   { value: 'kagi',     label: 'Kagi',            short: 'Kagi',     icon: '┓' },
+  { value: 'range',    label: 'Range bars',      short: 'Range',    icon: '▭' },
 ];
 
 const STORAGE_KEY = 'algoinsight:chartType';
@@ -194,10 +195,37 @@ export function toRenko(candles: Bar[], brickSize?: number): Bar[] {
   return bricks;
 }
 
+// ---------- Range bars (each bar closes after a fixed price move R; auto = 0.5% of mean) ----------
+export function toRangeBars(candles: Bar[], rangeSize?: number): Bar[] {
+  if (!candles.length) return [];
+  const mean = candles.reduce((s, c) => s + c.close, 0) / candles.length;
+  const R = rangeSize && rangeSize > 0 ? rangeSize : Math.max(mean * 0.005, 0.0001);
+  const out: Bar[] = [];
+  let open = candles[0].close;
+  for (const c of candles) {
+    // Bridge the move from the running open to this candle's close in fixed R steps.
+    while (Math.abs(c.close - open) >= R) {
+      const up = c.close > open;
+      const close = up ? open + R : open - R;
+      out.push({ time: c.time, open, high: up ? close : open, low: up ? open : close, close });
+      open = close;
+    }
+  }
+  // Bars may share a candle's timestamp — lightweight-charts needs strictly ascending times.
+  for (let i = 1; i < out.length; i++) {
+    const prev = out[i - 1].time, cur = out[i].time;
+    if (typeof prev === 'number' && typeof cur === 'number' && cur <= prev) {
+      out[i].time = prev + 1;
+    }
+  }
+  return out;
+}
+
 export function transformCandles(candles: Bar[], type: ChartType): Bar[] {
   switch (type) {
     case 'heikin': return toHeikinAshi(candles);
     case 'renko':  return toRenko(candles);
+    case 'range':  return toRangeBars(candles);
     default:       return candles;
   }
 }
@@ -266,6 +294,7 @@ export function addPriceSeries(chart: IChartApi, type: ChartType): ISeriesApi<an
       } as any);
     case 'heikin':
     case 'renko':
+    case 'range':
     case 'candles':
     default:
       return chart.addSeries(CandlestickSeries, {
