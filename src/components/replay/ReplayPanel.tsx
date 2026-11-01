@@ -261,6 +261,17 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const chartPositions = useMemo<ChartPosition[]>(() => (ledger && contract ? ledger.positions.filter(p => p.contractId === contract.id).map(p => ({ id: p.id, side: p.side, lots: p.lots, entry: p.entry })) : []), [ledger, contract]);
   const chartNetLots = chartPositions.reduce((sum, p) => sum + (p.side === 'buy' ? p.lots : -p.lots), 0);
   const chartPnl = useMemo(() => (ledger && dataset && contract ? ledger.positions.filter(p => p.contractId === contract.id).reduce((sum, p) => sum + (replayUnrealized(p, dataset, timestamp) ?? 0), 0) : null), [ledger, dataset, contract, timestamp]);
+  // Entry/exit markers for every ledger action on the charted contract (exits show realized P&L).
+  const chartFills = useMemo<ChartFill[]>(() => {
+    if (!ledger || !contract) return [];
+    const fills: ChartFill[] = [];
+    for (const p of ledger.positions.filter(item => item.contractId === contract.id)) fills.push({ time: p.entryTime, side: p.side, kind: 'entry', lots: p.lots });
+    for (const t of ledger.trades.filter(item => item.contractId === contract.id)) {
+      fills.push({ time: t.entryTime, side: t.side, kind: 'entry', lots: t.lots });
+      fills.push({ time: t.exitTime, side: t.side === 'buy' ? 'sell' : 'buy', kind: 'exit', lots: t.lots, pnl: t.netPnl });
+    }
+    return fills;
+  }, [ledger, contract]);
 
   const availableDates = useMemo(() => new Set(days.map(day => day.trading_date)), [days]);
   const sessions = dedupeSessions(catalog?.sessions ?? []);
