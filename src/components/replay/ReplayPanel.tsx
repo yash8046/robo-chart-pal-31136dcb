@@ -53,6 +53,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const [initialCash, setInitialCash] = useState(0);
   const actionsRef = useRef<ReplayAction[]>([]);
   const local = useRef<LocalReplayRecord | null>(null);
+  const localOwner = useRef<string | null>(null);
   const [caps, setCaps] = useState<ReplayCapabilities>(DEFAULT_CAPS);
   const [kind, setKind] = useState<Kind>(initialKind);
   // One-time "Replay Mode" chooser (Futures / Options), then prompt for a date. Skipped when resuming a link.
@@ -80,7 +81,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   sessionRef.current = session;
   actionsRef.current = actions;
   local.current = session ? { v: 1, actions, initialCash, cursor, speed, timeframe, contractId, sessionId: session.id } : null;
-  const persist = () => { if (user && dataset && local.current) writeLocalReplay(user.id, dataset.id, local.current); };
+  const persist = () => { if (user && localOwner.current === user.id && dataset && local.current) writeLocalReplay(user.id, dataset.id, local.current); };
   const saveDevice = () => { persist(); };
 
   const timeline = useMemo(() => dataset ? replayTimeline(dataset) : [], [dataset]);
@@ -145,6 +146,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   };
 
   const applySession = (data: ReplayDataset, saved: ReplaySession, nextCaps: ReplayCapabilities) => {
+    localOwner.current = user?.id ?? null;
     const cached = user ? readLocalReplay(user.id, data) : null;
     const restored = cached;
     const currentActions = restored?.actions ?? saved.state.actions;
@@ -212,6 +214,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
 
   const refreshCatalog = useCallback(async () => {
     if (!user) return;
+    if (localOwner.current !== user.id) { setDataset(null); setSession(null); local.current = null; }
     const token = ++op.current;
     setLoading(true); setError(''); setUnavailable('');
     try {

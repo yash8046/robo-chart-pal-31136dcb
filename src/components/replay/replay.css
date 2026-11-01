@@ -58,7 +58,7 @@ html.is-native .replay-glass {
   background: linear-gradient(180deg, hsl(var(--panel-header)), hsl(var(--card)));
 }
 @media (max-width: 767px) {
-  .replay-canvas-size { height: clamp(240px, 32dvh, 400px); }
+  .replay-canvas-size { height: 240px; }
   .replay-positions-sheet {
     top: auto;
     bottom: 0;
