@@ -8,7 +8,6 @@ import { availableCash, positionMtm, priceLeg, type ClosedFnoPosition, type FnoP
 import { netGreeks } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import FnoOpenOrders from './FnoOpenOrders';
 
 const legLabel = (l: FnoPosition['legs'][number]) => `${l.side === 'buy' ? 'B' : 'S'} ${l.lots}× ${l.kind === 'future' ? 'FUT' : `${l.strike} ${l.optionType}`}`;
 const pnlCls = (v: number) => v > 0 ? 'text-gain' : v < 0 ? 'text-loss' : 'text-muted-foreground';
@@ -67,7 +66,6 @@ export default function FnoPositions({ marketOpen }: { marketOpen: boolean }) {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[['Available', availableCash(a)], ['Margin & order locks', a.blocked], ['Realized P&L', realized], ['Starting cash', a.initialCash]].map(([label, v]) => <div key={label as string} className={cn('glass-card rounded-2xl p-3', label === 'Realized P&L' && (v as number) !== 0 && ((v as number) > 0 ? 'border-gain/40' : 'border-loss/40'))}><p className="text-[11px] text-muted-foreground">{label}</p><p className={cn('font-mono font-semibold tabular-nums', label === 'Realized P&L' && pnlCls(v as number))}>{inr(v as number, 0)}</p></div>)}
       </div>
-      <FnoOpenOrders orders={account.data.orders ?? []} marketOpen={marketOpen} />
       <section aria-label="Open positions" className="space-y-2">
         <h2 className="text-sm font-semibold">Open positions ({a.positions.length})</h2>
         {a.positions.length === 0 ? <p className="text-sm text-muted-foreground">No open F&O positions. Tap a premium in the option chain to place a practice order.</p> : a.positions.map(p => <PositionCard key={p.id} position={p} closing={closingId === p.id} marketOpen={marketOpen} onClose={() => close(p.id)} />)}
