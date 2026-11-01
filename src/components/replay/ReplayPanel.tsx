@@ -319,7 +319,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
 
   return <div className="replay-workspace relative min-w-0">
     {showIntro && (
-      <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Choose replay mode">
+      <div className="fixed inset-0 z-[190] flex items-center justify-center bg-background/70 p-4" role="dialog" aria-modal="true" aria-label="Choose replay mode">
         <div className="replay-mode-dialog w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-lg">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-semibold">Replay Mode</h2>

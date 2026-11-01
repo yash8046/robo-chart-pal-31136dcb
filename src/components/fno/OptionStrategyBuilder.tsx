@@ -114,9 +114,9 @@ export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuo
           <Metric label="Prob. of profit" value={analysis.probabilityOfProfit === null ? '—' : `${(analysis.probabilityOfProfit * 100).toFixed(0)}%`} />
           <Metric label="Net Δ / Θ / ν" value={[analysis.greeks.delta, analysis.greeks.theta, analysis.greeks.vega].map(v => (Math.abs(v) < 0.5 ? 0 : v).toFixed(0)).join(' / ')} />
         </div>}
-        <div className="sticky bottom-0 glass-card-strong flex flex-wrap items-center gap-2 rounded-2xl p-3">
+        <div className="sticky bottom-0 z-20 border-t border-border bg-card flex flex-wrap items-center gap-2 p-3">
           <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">{tradingKill ? 'New practice orders are paused by the admin.' : futureBlocked ? 'Futures legs need a monthly expiry.' : quote.marketOpen ? 'Every leg fills together at the server model price.' : 'Market closed — you can explore payoffs now; orders open 9:15 AM IST.'}</p>
-          <Button className="min-h-11 rounded-full px-5" disabled={!legs.length || futureBlocked || !quote.marketOpen || tradingKill || account.open.isPending} onClick={submit}>{account.open.isPending && <Loader2 className="animate-spin" />}Add to practice positions</Button>
+          <Button className="min-h-11 w-full rounded-lg px-4 sm:w-auto" disabled={!legs.length || futureBlocked || !quote.marketOpen || tradingKill || account.open.isPending} onClick={submit}>{account.open.isPending && <Loader2 className="animate-spin" />}Add to practice positions</Button>
         </div>
         {aiEnabled && legs.length > 0 && !futureBlocked && <FnoExplainButton label="Explain this strategy" payload={{ mode: 'strategy', symbol: quote.symbol, expiry, legs }} onExplained={() => { awardXP('FNO_PAYOFF_ANALYZED').catch(() => {}); unlockAchievement('fno_payoff_analyzed').catch(() => {}); }} />}
         <p className="text-[11px] text-muted-foreground">Payoff, probability and greeks are model estimates (Black-Scholes, lognormal). Observations only — not a recommendation.</p>

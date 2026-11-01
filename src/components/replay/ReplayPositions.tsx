@@ -17,7 +17,7 @@ export default function ReplayPositions({ open, onClose, ledger, dataset, timest
   }, [open]);
   const stats = replayStatistics(ledger);
   return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }}><DialogContent className="replay-positions-sheet replay-glass max-h-[85dvh] overflow-y-auto sm:max-w-xl" data-native-ad-blocker>
-    <DialogHeader><DialogTitle>Replay Positions</DialogTitle></DialogHeader>
+    <DialogHeader className="sticky -top-6 z-10 border-b border-border bg-card py-3"><DialogTitle>Replay Positions</DialogTitle></DialogHeader>
     <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
       <div className="flex items-center gap-3 border-b border-border pb-3"><CheckCircle2 className={cn('h-6 w-6 shrink-0', stats.realized < 0 ? 'text-loss' : 'text-gain')} /><div className="min-w-0 flex-1"><p className="text-sm font-semibold">Realized P&L</p><p className="text-xs text-muted-foreground">{stats.completed} trade{stats.completed === 1 ? '' : 's'}</p></div><p className={cn('text-lg font-semibold tabular-nums', stats.realized < 0 ? 'text-loss' : 'text-gain')}>{replayMoney(stats.realized)}</p></div>
       <div className="grid grid-cols-3 gap-2 text-center"><div><p className="text-[11px] text-muted-foreground">Win rate</p><p className="text-lg font-semibold">{stats.winRate.toFixed(1)}%</p></div><div><p className="text-lg font-semibold text-gain">{stats.wins}</p><p className="text-[11px] text-muted-foreground">Wins</p></div><div><p className="text-lg font-semibold text-loss">{stats.losses}</p><p className="text-[11px] text-muted-foreground">Losses</p></div></div>
