@@ -1,5 +1,6 @@
 import { Fragment, memo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { ChainRow, OptionQuote } from '../../../supabase/functions/_shared/options/chain';
 import type { OptionType } from '../../../supabase/functions/_shared/options/math';
@@ -29,7 +30,7 @@ function DualSide({ q, mirror, onPick }: { q: OptionQuote; mirror: boolean; onPi
     <td key="d" className={cn(HIDE[1], 'px-2 py-2 text-right text-muted-foreground', tint)}>{q.delta.toFixed(2)}</td>,
     <td key="iv" className={cn(HIDE[2], 'px-2 py-2 text-right text-muted-foreground', tint)}>{(q.iv * 100).toFixed(1)}</td>,
     <td key="c" className={cn('px-2 py-2 text-right', tint, q.changePct === null ? 'text-muted-foreground' : q.changePct >= 0 ? 'text-gain' : 'text-loss')}>{pct(q.changePct)}</td>,
-    <td key="l" className={cn('p-0 text-right', tint)}><button type="button" onClick={onPick} aria-label={`Trade ${q.strike} ${q.type} at ${num(q.ltp)}`} className="min-h-11 w-full px-2 font-mono font-semibold text-foreground hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none">{num(q.ltp)}</button></td>,
+    <td key="l" className={cn('p-0 text-right', tint)}><Button variant="ghost" type="button" onClick={onPick} aria-label={`Trade ${q.strike} ${q.type} at ${num(q.ltp)}`} className="min-h-11 w-full px-2 font-mono font-semibold text-foreground hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none">{num(q.ltp)}</Button></td>,
   ];
   return <>{mirror ? [...cells].reverse() : cells}</>;
 }
@@ -84,7 +85,7 @@ function SingleTable({ rows, spot, side, onPick }: Pick<Props, 'rows' | 'spot' |
                   {row.strike}
                   <span className="ml-1.5 text-[9px] font-normal text-muted-foreground">{q.moneyness}</span>
                 </td>
-                <td className="p-0 text-right"><button type="button" onClick={() => onPick(side, row.strike)} aria-label={`Trade ${row.strike} ${side} at ${num(q.ltp)}`} className="min-h-11 w-full px-3 text-right font-mono font-semibold text-foreground hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none">{num(q.ltp)}</button></td>
+                <td className="p-0 text-right"><Button variant="ghost" type="button" onClick={() => onPick(side, row.strike)} aria-label={`Trade ${row.strike} ${side} at ${num(q.ltp)}`} className="min-h-11 w-full px-3 text-right font-mono font-semibold text-foreground hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none">{num(q.ltp)}</Button></td>
                 <td className={cn('px-3 py-2.5 text-right', q.changePct === null ? 'text-muted-foreground' : q.changePct >= 0 ? 'text-gain' : 'text-loss')}>{pct(q.changePct)}</td>
                 <td className="hidden px-3 py-2.5 text-right text-muted-foreground sm:table-cell">{(q.iv * 100).toFixed(1)}</td>
                 <td className="hidden px-3 py-2.5 text-right text-muted-foreground sm:table-cell">{q.delta.toFixed(2)}</td>
@@ -105,9 +106,9 @@ function OptionChainTable({ rows, spot, onPick, change = null, iv = null }: Prop
   return (
     <div className="space-y-2 px-2 pt-2">
       {/* Glass header strip: spot · change · ATM · IV */}
-      <div className="glass-card flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-2.5">
+      <div className="glass-card flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-4 py-2.5">
         <div className="flex items-baseline gap-2">
-          <span className="font-mono text-lg font-semibold tabular-nums">{num(spot)}</span>
+          <span className="font-mono text-base font-semibold tabular-nums">{num(spot)}</span>
           {change !== null && <span className={cn('font-mono text-xs font-medium', change >= 0 ? 'text-gain' : 'text-loss')}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</span>}
         </div>
         <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
@@ -119,17 +120,17 @@ function OptionChainTable({ rows, spot, onPick, change = null, iv = null }: Prop
       {/* Segmented view switch + single-side paging */}
       <div className="flex items-center justify-between gap-2">
         <div className="glass-pill flex items-center rounded-full p-0.5" role="group" aria-label="Option chain view">
-          {views.map(v => <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)} className={cn('min-h-9 rounded-full px-3.5 text-xs font-medium transition-colors', view === v.id ? 'bg-primary/20 text-primary' : 'text-muted-foreground')}>{v.label}</button>)}
+          {views.map(v => <Button variant="ghost" key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)} className={cn('min-h-11 rounded-full px-3.5 text-xs font-medium transition-colors', view === v.id ? 'bg-primary/20 text-primary' : 'text-muted-foreground')}>{v.label}</Button>)}
         </div>
         {view !== 'both' && (
           <div className="flex items-center gap-1">
-            <button type="button" aria-label="Show calls" disabled={view === 'calls'} onClick={() => setView('calls')} className="flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground disabled:text-primary"><ChevronLeft className="h-4 w-4" />Call</button>
-            <button type="button" aria-label="Show puts" disabled={view === 'puts'} onClick={() => setView('puts')} className="flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground disabled:text-primary">Put<ChevronRight className="h-4 w-4" /></button>
+            <Button variant="ghost" type="button" aria-label="Show calls" disabled={view === 'calls'} onClick={() => setView('calls')} className="flex min-h-11 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground disabled:text-primary"><ChevronLeft className="h-4 w-4" />Call</Button>
+            <Button variant="ghost" type="button" aria-label="Show puts" disabled={view === 'puts'} onClick={() => setView('puts')} className="flex min-h-11 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground disabled:text-primary">Put<ChevronRight className="h-4 w-4" /></Button>
           </div>
         )}
       </div>
 
-      <div className="glass-card overflow-hidden rounded-2xl">
+      <div className="glass-card overflow-hidden rounded-lg">
         {view === 'both' ? <DualTable rows={rows} spot={spot} onPick={onPick} /> : <SingleTable rows={rows} spot={spot} side={view === 'calls' ? 'CE' : 'PE'} onPick={onPick} />}
       </div>
       <p className="px-1 pb-1 text-[10px] text-muted-foreground">Premiums are Black-Scholes model values. OI, PCR and Max Pain need a licensed options feed and are not shown.</p>
