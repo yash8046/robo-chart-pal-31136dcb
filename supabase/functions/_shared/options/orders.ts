@@ -40,6 +40,16 @@ export interface FnoOrder {
   position_id: string | null;
   created_at: string;
   metadata: Record<string, unknown>;
+  /** After-market order lifecycle (parked until the next session open). */
+  is_amo?: boolean;
+  amo_status?: 'parked' | 'released' | 'rejected' | 'expired' | 'cancelled' | null;
+  amo_group_id?: string | null;
+  parked_session?: string | null;
+  release_at?: string | null;
+  /** Live-fill tracking (server-written; lots filled so far and VWAP). */
+  filled_qty?: number;
+  remaining_qty?: number | null;
+  avg_fill_price?: number | null;
 }
 
 export interface OrderEvent {

@@ -16,7 +16,8 @@ import { notifyFnoEvents, notifyFnoPlaced } from '@/lib/fno/notify';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 
 export interface FnoTicket { kind: 'option' | 'future'; optionType?: 'CE' | 'PE'; strike?: number; expiry: string; side: Side }
-type OrderType = 'market' | 'limit' | 'bracket';
+type OrderType = 'market' | 'limit' | 'bracket' | 'gtt';
+type GttDir = 'above' | 'below';
 
 interface Props { ticket: FnoTicket | null; quote: FnoQuote | undefined; onClose: () => void }
 

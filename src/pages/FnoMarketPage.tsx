@@ -17,6 +17,7 @@ import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
 import { analyticalProvider } from '../../supabase/functions/_shared/options/chain';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
+import { useFnoRealtime } from '@/lib/fno/realtime';
 import { fnoInstrumentOptions, useFnoRuntimeConfig, useFnoSettings } from '@/lib/fno/config';
 import { FnoExplainButton } from '@/components/fno/FnoAiInsight';
 import FnoDisabled from '@/components/fno/FnoDisabled';
@@ -38,6 +39,7 @@ function FnoOrdersTab({ marketOpen }: { marketOpen: boolean }) {
 
 export default function FnoMarketPage() {
   const [params, setParams] = useSearchParams();
+  useFnoRealtime();
   const { instruments, version } = useFnoRuntimeConfig();
   const settings = useFnoSettings();
   const symbol = instruments.find(i => i.symbol === params.get('symbol'))?.symbol ?? instruments[0]?.symbol ?? 'NIFTY';

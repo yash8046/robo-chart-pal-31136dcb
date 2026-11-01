@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import ReplayChart, { type ChartPosition } from '@/components/replay/ReplayChart';
+import ReplayChart, { type ChartFill, type ChartPosition } from '@/components/replay/ReplayChart';
 import ReplayPositions, { replayMoney, replayTime } from '@/components/replay/ReplayPositions';
 import OptionChainTable from '@/components/fno/OptionChainTable';
 import '@/components/replay/replay.css';
@@ -261,6 +261,17 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const chartPositions = useMemo<ChartPosition[]>(() => (ledger && contract ? ledger.positions.filter(p => p.contractId === contract.id).map(p => ({ id: p.id, side: p.side, lots: p.lots, entry: p.entry })) : []), [ledger, contract]);
   const chartNetLots = chartPositions.reduce((sum, p) => sum + (p.side === 'buy' ? p.lots : -p.lots), 0);
   const chartPnl = useMemo(() => (ledger && dataset && contract ? ledger.positions.filter(p => p.contractId === contract.id).reduce((sum, p) => sum + (replayUnrealized(p, dataset, timestamp) ?? 0), 0) : null), [ledger, dataset, contract, timestamp]);
+  // Entry/exit markers for every ledger action on the charted contract (exits show realized P&L).
+  const chartFills = useMemo<ChartFill[]>(() => {
+    if (!ledger || !contract) return [];
+    const fills: ChartFill[] = [];
+    for (const p of ledger.positions.filter(item => item.contractId === contract.id)) fills.push({ time: p.entryTime, side: p.side, kind: 'entry', lots: p.lots });
+    for (const t of ledger.trades.filter(item => item.contractId === contract.id)) {
+      fills.push({ time: t.entryTime, side: t.side, kind: 'entry', lots: t.lots });
+      fills.push({ time: t.exitTime, side: t.side === 'buy' ? 'sell' : 'buy', kind: 'exit', lots: t.lots, pnl: t.netPnl });
+    }
+    return fills;
+  }, [ledger, contract]);
 
   const availableDates = useMemo(() => new Set(days.map(day => day.trading_date)), [days]);
   const sessions = dedupeSessions(catalog?.sessions ?? []);
@@ -331,7 +342,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" disabled={busy} onClick={() => { pause(); if (session) void checkpoint({ timeframe: value }); else setTimeframe(value); }}>{timeframeLabel(value)}</Button>)}</div>
-      <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} /></div>
+      <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} /></div>
 
       {/* Scrubber + transport */}
       <div className="replay-glass space-y-2 border-t border-border px-3 py-2">

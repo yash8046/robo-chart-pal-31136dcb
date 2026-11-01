@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type Time } from 'lightweight-charts';
+import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import { BarChart3, Crosshair, Minus, TrendingUp, Undo2, Redo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ChartOverlay from '@/components/ChartOverlay';
@@ -20,8 +20,10 @@ const inr = (n: number) => `${n < 0 ? '-' : '+'}₹${Math.abs(n).toLocaleString(
 
 /** Open positions on the charted contract, for on-chart entry lines + P&L badge. */
 export interface ChartPosition { id: string; side: 'buy' | 'sell'; lots: number; entry: number }
+/** A ledger action plotted on the chart: entry or exit at a bar, exits carry the realized P&L. */
+export interface ChartFill { time: number; side: 'buy' | 'sell'; kind: 'entry' | 'exit'; lots: number; pnl?: number }
 
-function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0 }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number }) {
+function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0, fills = [] }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number; fills?: ChartFill[] }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
   const [series, setSeries] = useState<ISeriesApi<'Candlestick'> | null>(null);
@@ -102,6 +104,34 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       if (existing) existing.applyOptions(opts); else lines.set(p.id, series.createPriceLine(opts));
     }
   }, [series, positions]);
+
+  // Entry/exit markers at the bars where ledger actions happened; exits carry the P&L badge.
+  const fillMarkers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  useEffect(() => {
+    if (!series || disposed.current) return;
+    const markers: SeriesMarker<Time>[] = [];
+    for (const fill of fills) {
+      // Snap to the visible (possibly aggregated) bar at or before the action's bar.
+      let target: number | undefined;
+      for (const bar of bars) { if (bar.time <= fill.time) target = bar.time; else break; }
+      if (target === undefined) continue;
+      const isBuy = fill.side === 'buy';
+      markers.push({
+        time: target as Time,
+        position: isBuy ? 'belowBar' : 'aboveBar',
+        shape: isBuy ? 'arrowUp' : 'arrowDown',
+        color: fill.kind === 'exit' ? (fill.pnl !== undefined && fill.pnl < 0 ? cssColor('--loss') : cssColor('--gain')) : isBuy ? cssColor('--gain') : cssColor('--loss'),
+        text: fill.kind === 'exit' && fill.pnl !== undefined ? `${fill.lots}L · ${inr(fill.pnl)}` : `${fill.lots}L`,
+        size: 1,
+      });
+    }
+    markers.sort((a, b) => Number(a.time) - Number(b.time));
+    try {
+      if (fillMarkers.current) fillMarkers.current.setMarkers(markers);
+      else fillMarkers.current = createSeriesMarkers(series, markers);
+    } catch { /* series gone */ }
+  }, [series, fills, bars]);
+  useEffect(() => () => { fillMarkers.current = null; }, []);
   return <div className="flex h-full min-h-0 flex-col">
     <div className="replay-glass order-last flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border px-2 py-1 md:order-first md:border-b md:border-t-0">
       <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setIndicatorsOpen(true)}><BarChart3 />Indicators</Button>

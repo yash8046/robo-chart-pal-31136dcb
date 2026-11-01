@@ -107,16 +107,18 @@ Deno.serve(async req => {
         const ctx = { nowMs: Date.now(), marginPct, entriesBlocked: false, market: (s: string) => (s === gtt.instrument ? market : null) };
         let result;
         try {
-          if (gtt.order_type === 'market' || matching.length) {
-            // Market GTT (or an exit of an existing position): open/close at the server price now.
-            if (matching.length) {
-              const { closeFnoPosition, afterPositionsClosed } = await import('../_shared/options/ledger.ts').then(m => ({ closeFnoPosition: m.closeFnoPosition, afterPositionsClosed: m.afterPositionsClosed }))
-                .catch(() => ({ closeFnoPosition: null, afterPositionsClosed: null } as never));
-              void closeFnoPosition; void afterPositionsClosed;
-            }
+          if (matching.length) {
+            // Exit GTT: square off the matched position at the server price.
+            const position = matching[0];
+            const exitPrices = position.legs.map(l => priceLeg(l, inst, position.expiry, market));
+            const next = closeFnoPosition(accountRow.state, position.id, exitPrices, 'square_off', Date.now());
+            const closed = next.history[0];
+            result = afterPositionsClosed(next, activeOrders, [closed], Date.now());
+            result.events.push({ orderId: gtt.id, type: 'filled', category: 'limit', label, price, realized: closed.realized });
+          } else if (gtt.order_type === 'market') {
             const priced = { ...leg, id: crypto.randomUUID(), entryPrice: price };
             const next = openFnoPosition(accountRow.state, { id: crypto.randomUUID(), inst, expiry: gtt.expiry, legs: [priced], strategyName: 'GTT', market, marginPct });
-            result = { account: next, changed: [] as FnoOrder[], trades: [], events: [{ orderId: gtt.id, type: 'filled' as const, category: 'limit' as const, label, price }] };
+            result = { account: next, orders: activeOrders, changed: [] as FnoOrder[], trades: [], events: [{ orderId: gtt.id, type: 'filled' as const, category: 'limit' as const, label, price }] };
           } else {
             result = placeLimitOrder(accountRow.state, activeOrders, {
               id: crypto.randomUUID(), inst, expiry: gtt.expiry, leg,
