@@ -29,7 +29,7 @@ function GttCard({ group }: { group: GttOrder[] }) {
             <span className={first.side === 'buy' ? 'text-gain' : 'text-loss'}>{first.side === 'buy' ? 'Buy' : 'Sell'}</span>
             {gttLabel(first)} · {fmtExpiry(first.expiry)}
             {first.gtt_type === 'oco' && <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-normal text-primary">OCO</span>}
-            <span className={cn('rounded-full px-1.5 py-0.5 text-[10px] font-normal capitalize', GTT_STATUS_CLS[first.status])}>{first.status}{first.last_reason && first.status !== 'active' ? ` · ${first.last_reason.replaceAll('_', ' ')}` : ''}</span>
+            <span className={cn('rounded-full px-1.5 py-0.5 text-[10px] font-normal capitalize', GTT_STATUS_CLS[first.status])}>{first.status}{first.last_reason && first.status !== 'active' ? ` · ${first.last_reason.replace(/_/g, ' ')}` : ''}</span>
           </p>
           <p className="mt-0.5 text-muted-foreground">{first.lots} lot{first.lots > 1 ? 's' : ''} · expires {new Date(first.expires_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
         </div>
