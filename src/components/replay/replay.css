@@ -26,7 +26,7 @@
 }
 .replay-canvas-size { height: 440px; min-height: 240px; }
 .replay-trade-strip > button, .replay-quantity { box-shadow: var(--replay-trade-shadow); }
-.replay-dock { position: sticky; bottom: 0; z-index: 20; background: hsl(var(--background) / .98); }
+.replay-dock { position: relative; z-index: 20; background: hsl(var(--background) / .98); }
 .fno-workspace .glass-card, .fno-workspace .glass-card-strong { background: var(--replay-surface); box-shadow: var(--replay-inset); border-radius: 8px; }
 .fno-workspace .glass-surface { border-radius: 6px; background: hsl(var(--muted) / .35); box-shadow: none; backdrop-filter: none; }
 .fno-workspace .glass-pill { background: hsl(var(--muted) / .5); box-shadow: none; backdrop-filter: none; }
@@ -58,7 +58,7 @@ html.is-native .replay-glass {
   background: linear-gradient(180deg, hsl(var(--panel-header)), hsl(var(--card)));
 }
 @media (max-width: 767px) {
-  .replay-canvas-size { height: clamp(300px, 43dvh, 480px); }
+  .replay-canvas-size { height: clamp(240px, 32dvh, 400px); }
   .replay-positions-sheet {
     top: auto;
     bottom: 0;
