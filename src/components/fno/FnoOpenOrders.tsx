@@ -126,16 +126,30 @@ function BracketCard({ group, marketOpen }: { group: FnoOrder[]; marketOpen: boo
 
 export default function FnoOpenOrders({ orders, marketOpen }: { orders: FnoOrder[]; marketOpen: boolean }) {
   const account = useFnoAccount();
+  const gtt = useGttOrders();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const active = orders.filter(o => o.status === 'pending' || o.status === 'open');
-  const limits = active.filter(o => o.order_category === 'limit');
+  const amos = active.filter(o => o.amo_status === 'parked');
+  const limits = active.filter(o => o.order_category === 'limit' && o.amo_status !== 'parked');
   const brackets = Object.values(active.filter(o => o.bracket_group_id && (o.order_category === 'stop_loss' || o.order_category === 'target')).reduce<Record<string, FnoOrder[]>>((acc, o) => { (acc[o.bracket_group_id!] ??= []).push(o); return acc; }, {})).filter(g => g.some(o => o.order_category === 'stop_loss') && g.some(o => o.order_category === 'target'));
   const recent = orders.filter(o => !(o.status === 'pending' || o.status === 'open') && o.order_category === 'limit').slice(0, 8);
+  const gttGroups = Object.values((gtt.data?.gtts ?? []).reduce<Record<string, GttOrder[]>>((acc, g) => { (acc[g.group_id] ??= []).push(g); return acc; }, {}));
+  const activeGtts = gttGroups.filter(g => g[0].status === 'active');
+  const pastGtts = gttGroups.filter(g => g[0].status !== 'active').slice(0, 5);
   const cancel = (o: FnoOrder) => { setCancelling(o.id); account.cancelOrder.mutate(o.id, { onSuccess: () => toast.success(`Order cancelled · ${inr(o.locked_amount)} released`), onError: e => toast.error(e.message), onSettled: () => setCancelling(null) }); };
   return (
     <section aria-label="Open orders" className="space-y-2">
       <h2 className="text-sm font-semibold">Open orders ({limits.length + brackets.length})</h2>
       {limits.length + brackets.length === 0 && <p className="text-sm text-muted-foreground">No open F&O orders. Choose Limit or Bracket in the order ticket.</p>}
+      {amos.length > 0 && <div className="space-y-2 pt-1">
+        <h3 className="text-xs font-semibold text-muted-foreground">AMO · parked ({amos.length})</h3>
+        {amos.map(o => <AmoCard key={o.id} order={o} />)}
+      </div>}
+      {(activeGtts.length > 0 || pastGtts.length > 0) && <div className="space-y-2 pt-1">
+        <h3 className="text-xs font-semibold text-muted-foreground">GTT ({activeGtts.length} active)</h3>
+        {activeGtts.map(g => <GttCard key={g[0].group_id} group={g} />)}
+        {pastGtts.length > 0 && <details className="text-xs"><summary className="min-h-11 cursor-pointer py-3 text-muted-foreground">Past GTTs ({pastGtts.length})</summary><div className="space-y-2">{pastGtts.map(g => <GttCard key={g[0].group_id} group={g} />)}</div></details>}
+      </div>}
       {limits.map(o => (
         <article key={o.id} className="glass-card flex items-center justify-between gap-2 rounded-2xl p-3 text-xs">
           <div className="min-w-0">
