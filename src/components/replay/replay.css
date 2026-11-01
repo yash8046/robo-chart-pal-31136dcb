@@ -61,7 +61,7 @@ html.is-native .replay-glass {
   .replay-canvas-size { height: 240px; }
   .replay-positions-sheet {
     top: auto;
-    bottom: 0;
+    bottom: var(--app-safe-area-inset-bottom);
     transform: translateX(-50%);
     width: 100%;
     max-width: 100%;

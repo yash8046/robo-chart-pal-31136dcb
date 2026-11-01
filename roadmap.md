@@ -1,10 +1,10 @@
 # Roadmap
 
 ## Android F&O / Tools and device-only replay
-- [ ] Compact all six F&O tabs, reference trading strip/positions sheet, Tools controls and transitions
-- [ ] Device-only replay execution/persistence, safe owned cloud imports, truthful candles/volume
-- [ ] Older-date selection with holiday/plan gates and explicit unavailable archives
-- [ ] Regression tests, authenticated offline ten-order flow, portrait/landscape/desktop both-theme checks and report
+- [x] Compact all six F&O tabs, reference trading strip/positions sheet, Tools controls and transitions
+- [x] Device-only replay execution/persistence, safe owned cloud imports, truthful candles/volume and stored prior-day context
+- [x] Older-date selection with holiday/plan gates; 29 Oct 375 bars verified; Dec 2024 explicitly unavailable
+- [x] 105 regression tests; authenticated offline ten-order/close/reload flow with zero replay uploads; six-tab/Tools both-theme viewport checks; docs/38 report
 
 ## Replay session conflict repair
 - [x] Prevent checkpoints before the resumed cloud version is known
