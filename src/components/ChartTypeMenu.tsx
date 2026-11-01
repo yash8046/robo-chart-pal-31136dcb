@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CandlestickChart, ChevronDown, BarChart3, BarChart2,
-  LineChart, AreaChart, Activity, LayoutGrid, Check, ChartColumn, Waypoints,
+  LineChart, AreaChart, Activity, LayoutGrid, Check, ChartColumn, Waypoints, Rows3,
 } from 'lucide-react';
 import { CHART_TYPES, loadKagiSettings, saveKagiSettings, type KagiSettings, type ChartType } from '@/lib/chartTypes';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,7 @@ const ICONS: Record<ChartType, React.ComponentType<{ className?: string }>> = {
   renko:    LayoutGrid,
   columns:  ChartColumn,
   kagi:     Waypoints,
+  range:    Rows3,
 };
 
 export interface ChartTypeMenuProps {
