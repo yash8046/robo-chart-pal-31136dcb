@@ -5,9 +5,12 @@ import type { ReplayContract, ReplayDataset } from '../../../supabase/functions/
 export default function ReplayOptionChain({ dataset, contract, timestamp, onSelect }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; onSelect: (id: string) => void }) {
   const options = dataset.contracts.filter(item => item.kind === 'options' && item.underlying === contract.underlying && item.expiry === contract.expiry);
   const strikes = [...new Set(options.map(item => Number(item.strike)))].sort((a, b) => a - b);
-  const reference = dataset.underlyingReference.find(bar => bar.time === timestamp);
-  // Sample BANKNIFTY has no corresponding reference series: never reuse NIFTY as BANKNIFTY.
-  const spot = contract.underlying === 'NIFTY' ? reference?.close : undefined;
+  // Spot per underlying = the near-expiry future for THIS underlying at the current replay bar
+  // (sample futures track the underlying spot). Works for every underlying, not just NIFTY.
+  const nearFuture = dataset.contracts
+    .filter(item => item.kind === 'futures' && item.underlying === contract.underlying)
+    .sort((a, b) => a.expiry.localeCompare(b.expiry))[0];
+  const spot = nearFuture ? exactReplayBar(nearFuture, timestamp)?.close : undefined;
   const atm = spot === undefined ? undefined : strikes.reduce((best, strike) => Math.abs(strike - spot) < Math.abs(best - spot) ? strike : best, strikes[0]);
   return <div className="border-y border-border py-3">
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Option chain</h2><span className="text-xs text-muted-foreground">Underlying reference: {spot === undefined ? 'Unavailable' : `₹${spot.toFixed(2)}`}</span></div>
@@ -21,6 +24,6 @@ export default function ReplayOptionChain({ dataset, contract, timestamp, onSele
         return <Button key={type} variant={item?.id === contract.id ? 'secondary' : 'ghost'} className={`h-auto min-h-11 flex-col gap-0 tabular-nums ${itm ? 'text-primary' : ''}`} disabled={!item || !bar} onClick={() => { if (item) onSelect(item.id); }} aria-label={`${strike} ${type}`}><span>{bar ? bar.close.toFixed(2) : '—'}</span>{spot !== undefined && <span className="text-[9px]">{itm ? 'ITM' : 'OTM'}</span>}</Button>;
       })}
     </div>)}
-    <p className="mt-2 text-[10px] text-muted-foreground">OI · IV · Bid / Ask: unavailable</p>
+    <p className="mt-2 text-[10px] text-muted-foreground">Premiums are Black-Scholes model estimates · OI · IV · Bid / Ask: unavailable</p>
   </div>;
 }

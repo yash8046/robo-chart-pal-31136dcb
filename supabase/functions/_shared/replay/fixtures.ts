@@ -1,5 +1,6 @@
 import type { ReplayBar, ReplayContract, ReplayDataset } from './types.ts';
 import { roundMoney, validateDataset } from './engine.ts';
+import { bsPrice, DEFAULT_RATE, yearsTo } from '../options/math.ts';
 
 export const SAMPLE_REPLAY_DATES = ['2026-10-28', '2026-10-29'];
 export const SAMPLE_DATASET_ID = (date: string) => `sample-india-v1-${date}`;
@@ -16,19 +17,38 @@ export function sampleReplayDataset(date: string): ReplayDataset {
       return { time: start + (index + 1) * 60, open, high: roundMoney(Math.max(open, close) + Math.abs(factor) * 3 + 0.5), low: roundMoney(Math.max(0.05, Math.min(open, close) - Math.abs(factor) * 3 - 0.5)), close, volume: 1000 + (index % 19) * 73 };
     });
   }
+  // Option premiums are Black-Scholes of the underlying spot bar (same model as the live chain),
+  // so the replay option chain and each option's own chart stay consistent and track the
+  // underlying. Still synthetic sample data, not exchange records.
+  function optionBars(spotSeries: ReplayBar[], strike: number, optionType: 'CE' | 'PE', expiryMs: number, iv: number): ReplayBar[] {
+    return spotSeries.map(u => {
+      const T = yearsTo(expiryMs, u.time * 1000);
+      const px = (S: number) => roundMoney(Math.max(0.05, bsPrice(optionType, S, strike, T, DEFAULT_RATE, iv)));
+      const open = px(u.open), close = px(u.close);
+      const hi = optionType === 'CE' ? px(u.high) : px(u.low);
+      const lo = optionType === 'CE' ? px(u.low) : px(u.high);
+      return { time: u.time, open, high: Math.max(open, close, hi), low: Math.max(0.05, Math.min(open, close, lo)), close, volume: u.volume };
+    });
+  }
   const contracts: ReplayContract[] = [];
   for (const underlying of ['NIFTY', 'BANKNIFTY']) {
     const base = underlying === 'NIFTY' ? 24000 : 52000;
     // Lot sizes must match live F&O specs (fno_instrument_specs): NIFTY 65, BANKNIFTY 30.
     // Real historical datasets must source lotSize/strikeStep/tickSize from that table, not here.
     const lotSize = underlying === 'NIFTY' ? 65 : 30;
+    const strikeStep = underlying === 'NIFTY' ? 50 : 100;
+    const iv = underlying === 'NIFTY' ? 0.15 : 0.18;
+    // The underlying spot path; the near future tracks it with zero synthetic basis so the
+    // option chain can read spot per-underlying from that future.
+    const spotSeries = bars(base, 1, 0);
     for (const expiry of ['2026-11-24', '2026-12-29']) {
       const common = { underlying, expiry, lotSize, multiplier: 1, tickSize: 0.05 };
-      contracts.push({ ...common, id: `${underlying}-${expiry}-FUT-SAMPLE`, symbol: `${underlying} ${expiry} FUT · Sample`, kind: 'futures', bars: bars(base + 75, 1, expiry.endsWith('29') ? 24 : 0) });
-      for (const delta of [-100, 0, 100]) {
-        const strike = base + delta;
+      const expiryMs = Date.parse(`${expiry}T15:30:00+05:30`);
+      contracts.push({ ...common, id: `${underlying}-${expiry}-FUT-SAMPLE`, symbol: `${underlying} ${expiry} FUT · Sample`, kind: 'futures', bars: spotSeries });
+      for (const step of [-2, -1, 0, 1, 2]) {
+        const strike = base + step * strikeStep;
         for (const optionType of ['CE', 'PE'] as const) {
-          contracts.push({ ...common, id: `${underlying}-${expiry}-${strike}-${optionType}-SAMPLE`, symbol: `${underlying} ${expiry} ${strike} ${optionType} · Sample`, kind: 'options', strike, optionType, bars: bars(160 + Math.max(0, optionType === 'CE' ? -delta : delta) * 0.5, optionType === 'CE' ? 0.65 : -0.55, expiry.endsWith('29') ? 40 : 0) });
+          contracts.push({ ...common, id: `${underlying}-${expiry}-${strike}-${optionType}-SAMPLE`, symbol: `${underlying} ${expiry} ${strike} ${optionType} · Sample`, kind: 'options', strike, optionType, bars: optionBars(spotSeries, strike, optionType, expiryMs, iv) });
         }
       }
     }
