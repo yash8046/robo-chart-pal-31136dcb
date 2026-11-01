@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { WifiOff, RefreshCw } from 'lucide-react';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
+import { useReplayAvailableOffline } from '@/lib/replay/offline';
 
 /**
  * Full-screen "No Internet" overlay.
@@ -12,6 +13,7 @@ import { useConnectivity } from '@/contexts/ConnectivityContext';
  */
 export default function NoInternetOverlay() {
   const { status, recheck } = useConnectivity();
+  const replayReady = useReplayAvailableOffline();
   const [retrying, setRetrying] = useState(false);
   const [visible, setVisible] = useState(false);
 
@@ -26,7 +28,7 @@ export default function NoInternetOverlay() {
     }
   }, [status]);
 
-  if (!visible && status !== 'offline') return null;
+  if (replayReady || (!visible && status !== 'offline')) return null;
 
   const handleRetry = async () => {
     if (retrying) return;

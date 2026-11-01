@@ -86,8 +86,8 @@ export default function FnoMarketPage() {
         </header>}
         <Tabs value={tab} onValueChange={v => set({ tab: v })} className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b border-border px-3 py-1.5">
-            <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted/40 p-1 scrollbar-thin">
-              {([['chain', 'Chain'], ['futures', 'Futures'], ['positions', 'Positions'], ['orders', 'Orders'], ['strategy', 'Strategy'], ['replay', 'Replay']] as const).map(([v, label]) => <TabsTrigger key={v} value={v} className="min-h-11 shrink-0 rounded-md px-3 text-xs data-[state=active]:bg-primary/15 data-[state=active]:text-primary">{label}</TabsTrigger>)}
+            <TabsList className="grid h-auto w-full grid-cols-6 gap-0 rounded-lg bg-muted/40 p-0.5">
+              {([['chain', 'Chain'], ['futures', 'Futures'], ['positions', 'Positions'], ['orders', 'Orders'], ['strategy', 'Strategy'], ['replay', 'Replay']] as const).map(([v, label]) => <TabsTrigger key={v} value={v} className="min-h-11 min-w-0 rounded-md px-0 text-[10px] sm:text-xs data-[state=active]:bg-primary/15 data-[state=active]:text-primary">{label}</TabsTrigger>)}
             </TabsList>
             {(tab === 'chain' || tab === 'strategy') && quote && <div className="mt-1.5 flex gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Expiry">
               {quote.expiries.map(e => <Button variant="ghost" key={e} type="button" aria-pressed={e === expiry} onClick={() => setExpiry(e)} className={cn('min-h-11 shrink-0 rounded-full border px-3 text-xs', e === expiry ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}>{fmtExpiry(e)}{isMonthlyExpiry(inst, e) ? ' · M' : ' · W'}</Button>)}
