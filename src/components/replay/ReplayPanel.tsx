@@ -84,7 +84,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const contract = dataset?.contracts.find(item => item.id === contractId);
   const timestamp = timeline[cursor] ?? 0;
   const bar = contract ? exactReplayBar(contract, timestamp) : undefined;
-  const ledger = useMemo(() => session && dataset ? rebuildReplayLedger(initialCash, actions, dataset, cursor) : null, [session, dataset, actions, initialCash, cursor]);
+  const sessionId = session?.id;
+  const ledger = useMemo(() => sessionId && dataset ? rebuildReplayLedger(initialCash, actions, dataset, cursor) : null, [sessionId, dataset, actions, initialCash, cursor]);
   const stats = useMemo(() => ledger ? replayStatistics(ledger) : null, [ledger]);
   const unrealized = ledger && dataset ? ledger.positions.reduce((sum, position) => sum + (replayUnrealized(position, dataset, timestamp) ?? 0), 0) : 0;
   const days = useMemo(() => catalog?.days ?? [], [catalog]);
