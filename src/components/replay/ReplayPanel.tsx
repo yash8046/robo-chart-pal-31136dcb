@@ -20,7 +20,7 @@ import { fnoInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
 import { registerOfflineReplay } from '@/lib/replay/offline';
 import { appendLocalReplayAction, clampReplayCursor, readLocalReplay, writeLocalReplay, removeLocalReplay, localReplayDays, localReplaySummary, type LocalReplayRecord } from '@/lib/replay/local';
 import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, ReplayUnavailableError, type ReplayCatalog, type ReplayDatasetSource, type ReplaySavedSession } from '@/lib/replay/repository';
-import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
+import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, visibleReplayBars, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
 import { historicalDatasetId, parseReplayDatasetId, fmtReplayExpiry, replayContractLabel, replayMarket, replayStartCursor } from '../../../supabase/functions/_shared/replay/historical';
 import { completedReplayDate } from '../../../supabase/functions/_shared/replay/calendar';
 import { analyticalProvider } from '../../../supabase/functions/_shared/options/chain';
@@ -47,6 +47,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const { instruments } = useFnoRuntimeConfig();
   const [catalog, setCatalog] = useState<ReplayCatalog | null>(null);
   const [dataset, setDataset] = useState<ReplayDataset | null>(null);
+  const [previousDataset, setPreviousDataset] = useState<ReplayDataset | null>(null);
   const [session, setSession] = useState<ReplaySession | null>(null);
   const [actions, setActions] = useState<ReplayAction[]>([]);
   const [initialCash, setInitialCash] = useState(0);
@@ -93,6 +94,20 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const days = useMemo(() => catalog?.days ?? [], [catalog]);
   const samples = catalog?.samples ?? [];
   useEffect(() => { if (dataset && session) return registerOfflineReplay(); }, [dataset?.id, session?.id]);
+  useEffect(() => {
+    setPreviousDataset(null);
+    if (!user || !dataset || dataset.synthetic) return;
+    const prior = days.filter(d => d.stored && !d.synthetic && d.trading_date < dataset.date).sort((a, b) => b.trading_date.localeCompare(a.trading_date))[0];
+    if (!prior) return;
+    let cancelled = false;
+    void loadReplayDataset(user.id, prior.id).then(data => { if (!cancelled) setPreviousDataset(data); }).catch(() => { /* Optional context remains absent on unavailable history. */ });
+    return () => { cancelled = true; };
+  }, [user?.id, dataset?.id, days]);
+  const contextBars = useMemo(() => {
+    const prior = previousDataset?.contracts.find(c => c.id === contractId);
+    if (!prior || !previousDataset) return [];
+    return visibleReplayBars(prior, prior.bars.at(-1)?.time ?? 0, timeframe, previousDataset.intervalSeconds).slice(-80);
+  }, [previousDataset, contractId, timeframe]);
 
   useEffect(() => {
     const next = new ReplayClock(timeline, cursor, index => { if (local.current) local.current.cursor = index; setCursor(index); if (index >= timeline.length - 1) { setPlaying(false); scheduleSync(); } });
@@ -370,7 +385,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       </div>
 
       <div className="flex min-w-0 gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" onClick={() => setLocalTimeframe(value)}>{timeframeLabel(value)}</Button>)}</div>
-      <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} /></div>
+      <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} contextBars={contextBars} /></div>
 
       <div className="replay-dock replay-glass border-y border-border px-3 py-2">
         <Slider aria-label="Replay position" min={0} max={Math.max(1, timeline.length - 1)} step={1} value={[safeCursor]} onValueChange={values => seek(values[0])} onValueCommit={values => seek(values[0])} />

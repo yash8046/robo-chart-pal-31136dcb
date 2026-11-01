@@ -10,7 +10,7 @@ import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { syncIndicators } from '@/lib/chartIndicatorRenderer';
 import { validReplayChartBars } from '@/lib/replay/chartData';
 import { visibleReplayBars } from '../../../supabase/functions/_shared/replay/engine';
-import type { ReplayContract, ReplayDataset } from '../../../supabase/functions/_shared/replay/types';
+import type { ReplayBar, ReplayContract, ReplayDataset } from '../../../supabase/functions/_shared/replay/types';
 
 const BAR_SPACING = 7;
 /** Session times are NSE (IST); the axis must not show the viewer's or UTC clock. */
@@ -24,7 +24,7 @@ export interface ChartPosition { id: string; side: 'buy' | 'sell'; lots: number;
 /** A ledger action plotted on the chart: entry or exit at a bar, exits carry the realized P&L. */
 export interface ChartFill { time: number; side: 'buy' | 'sell'; kind: 'entry' | 'exit'; lots: number; pnl?: number }
 
-function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0, fills = [] }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number; fills?: ChartFill[] }) {
+function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0, fills = [], contextBars = [] }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number; fills?: ChartFill[]; contextBars?: ReplayBar[] }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
   const [series, setSeries] = useState<ISeriesApi<'Candlestick'> | null>(null);
@@ -35,8 +35,8 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   const drawings = useChartDrawings(`replay:${userId}:${dataset.id}:${contract.id}`);
   const indicators = useChartIndicators();
   const [indicatorsOpen, setIndicatorsOpen] = useState(false);
-  const bars = useMemo(() => validReplayChartBars(visibleReplayBars(contract, timestamp, timeframe, dataset.intervalSeconds)), [contract, timestamp, timeframe, dataset.intervalSeconds]);
-  const last = useRef<{ dataset: string; contract: string; timeframe: number; length: number }>({ dataset: '', contract: '', timeframe: 0, length: 0 });
+  const bars = useMemo(() => validReplayChartBars([...contextBars.filter(b => b.time < (dataset.underlyingReference[0]?.time ?? 0)), ...visibleReplayBars(contract, timestamp, timeframe, dataset.intervalSeconds)]), [contract, timestamp, timeframe, dataset.intervalSeconds, dataset.underlyingReference, contextBars]);
+  const last = useRef<{ dataset: string; contract: string; timeframe: number; length: number; first?: number }>({ dataset: '', contract: '', timeframe: 0, length: 0 });
   useEffect(() => {
     const element = container.current;
     if (!element) return;
@@ -98,7 +98,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   useEffect(() => {
     if (!api || !series || disposed.current) return;
     const changed = last.current.dataset !== dataset.id || last.current.contract !== contract.id || last.current.timeframe !== timeframe;
-    if (changed || bars.length < last.current.length) {
+    if (changed || bars.length < last.current.length || bars[0]?.time !== last.current.first) {
       const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
       const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0 }));
       series.setData(priceBars);
@@ -114,7 +114,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
         if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume });
       }
     }
-    last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length };
+    last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length, first: bars[0]?.time };
     if (indicators.indicators.length || indicatorSeries.current.size) syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);
   }, [api, series, bars, timeframe, contract.id, dataset.id, indicators.indicators]);
 
