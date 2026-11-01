@@ -4,7 +4,7 @@ import type { ReplayAction, ReplayDataset } from '../../../supabase/functions/_s
 
 const actionSchema = z.object({ id: z.string().uuid(), index: z.number().int().nonnegative(), type: z.enum(['open', 'close']), contractId: z.string().min(1), side: z.enum(['buy', 'sell']).optional(), lots: z.number().int().min(1).max(100).optional(), positionId: z.string().uuid().optional() });
 const recordSchema = z.object({ v: z.literal(1), actions: z.array(actionSchema).max(500), cursor: z.number().int(), speed: z.number().refine(n => REPLAY_SPEEDS.includes(n)), timeframe: z.number().int(), contractId: z.string(), initialCash: z.number().finite().positive(), sessionId: z.string().uuid() });
-export type LocalReplayRecord = z.infer<typeof recordSchema>;
+export interface LocalReplayRecord { v: 1; actions: ReplayAction[]; cursor: number; speed: number; timeframe: number; contractId: string; initialCash: number; sessionId: string }
 export const replayStorageKey = (uid: string, datasetId: string) => `algoinsight:replay:v1:${uid}:${datasetId}`;
 export const clampReplayCursor = (cursor: number, count: number) => Number.isFinite(cursor) ? Math.max(0, Math.min(Math.trunc(cursor), Math.max(0, count - 1))) : 0;
 
@@ -13,7 +13,7 @@ export function readLocalReplay(uid: string, dataset: ReplayDataset): LocalRepla
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
-    const saved = recordSchema.parse(JSON.parse(raw));
+    const saved = recordSchema.parse(JSON.parse(raw)) as LocalReplayRecord;
     const actions = saved.actions.filter(a => a.index < dataset.underlyingReference.length);
     // Validate the entire action history, not just the currently visible prefix.
     rebuildReplayLedger(saved.initialCash, actions, dataset, dataset.underlyingReference.length - 1);
