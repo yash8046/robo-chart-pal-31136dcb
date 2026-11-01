@@ -1,16 +1,28 @@
-import { Fragment, memo } from 'react';
+import { Fragment, memo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ChainRow, OptionQuote } from '../../../supabase/functions/_shared/options/chain';
 import type { OptionType } from '../../../supabase/functions/_shared/options/math';
 
-interface Props { rows: ChainRow[]; spot: number; onPick: (type: OptionType, strike: number) => void }
+type ChainView = 'both' | 'calls' | 'puts';
+interface Props {
+  rows: ChainRow[];
+  spot: number;
+  onPick: (type: OptionType, strike: number) => void;
+  /** Underlying change % for the header strip (optional). */
+  change?: number | null;
+  /** ATM implied volatility, 0–1 (optional). */
+  iv?: number | null;
+}
 
 const pct = (v: number | null) => v === null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`;
 const num = (v: number, d = 2) => v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ── dual (both-sides) view ───────────────────────────────────────────────
 const HEAD = ['θ', 'δ', 'IV', 'Chg', 'LTP'];
 const HIDE = ['hidden lg:table-cell', 'hidden sm:table-cell', 'hidden sm:table-cell', '', ''];
 
-function Side({ q, mirror, onPick }: { q: OptionQuote; mirror: boolean; onPick: () => void }) {
+function DualSide({ q, mirror, onPick }: { q: OptionQuote; mirror: boolean; onPick: () => void }) {
   const tint = q.moneyness === 'ITM' ? (q.type === 'CE' ? 'bg-gain/5' : 'bg-loss/5') : '';
   const cells = [
     <td key="th" className={cn(HIDE[0], 'px-2 py-2 text-right text-muted-foreground', tint)}>{num(q.theta)}</td>,
@@ -22,27 +34,105 @@ function Side({ q, mirror, onPick }: { q: OptionQuote; mirror: boolean; onPick: 
   return <>{mirror ? [...cells].reverse() : cells}</>;
 }
 
-function OptionChainTable({ rows, spot, onPick }: Props) {
+function DualTable({ rows, spot, onPick }: Pick<Props, 'rows' | 'spot' | 'onPick'>) {
   const spotIndex = rows.findIndex(r => r.strike > spot);
   return (
     <div className="overflow-x-auto scrollbar-thin">
-      <div className="flex justify-between px-2 pt-2 text-[10px] font-semibold uppercase tracking-wide"><span className="text-gain">Calls (CE)</span><span className="text-loss">Puts (PE)</span></div>
       <table className="w-full min-w-[340px] border-collapse font-mono text-xs tabular-nums">
-        <thead className="sticky top-0 z-10 replay-glass text-[10px] uppercase tracking-wide text-muted-foreground">
+        <thead className="sticky top-0 z-10 glass-surface text-[10px] uppercase tracking-wide text-muted-foreground">
+          <tr><th colSpan={5} className="px-2 py-1 text-left font-semibold text-gain">Calls</th><th className="px-2 py-1" /><th colSpan={5} className="px-2 py-1 text-right font-semibold text-loss">Puts</th></tr>
           <tr>{HEAD.map((h, i) => <th key={`c${h}`} className={cn('px-2 py-1 text-right font-medium', HIDE[i])}>{h}</th>)}<th className="px-2 py-1 text-center font-medium">Strike</th>{[...HEAD].reverse().map((h, i) => <th key={`p${h}`} className={cn('px-2 py-1 text-right font-medium', HIDE[4 - i])}>{h}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
             <Fragment key={row.strike}>
-              <tr className={cn('border-b border-border/50', row.ce.moneyness === 'ATM' && 'bg-primary/10', i === spotIndex && 'border-t-2 border-t-primary')}>
-                <Side q={row.ce} mirror={false} onPick={() => onPick('CE', row.strike)} />
+              <tr className={cn('border-b border-border/40', row.ce.moneyness === 'ATM' && 'bg-primary/10', i === spotIndex && 'border-t-2 border-t-primary')}>
+                <DualSide q={row.ce} mirror={false} onPick={() => onPick('CE', row.strike)} />
                 <td className={cn('relative px-2 py-2 text-center font-semibold', row.ce.moneyness === 'ATM' ? 'text-primary' : 'text-foreground')}>{i === spotIndex && <span aria-label={`Spot ${num(spot)}`} className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold text-primary-foreground">Spot {num(spot)}</span>}{row.strike}</td>
-                <Side q={row.pe} mirror onPick={() => onPick('PE', row.strike)} />
+                <DualSide q={row.pe} mirror onPick={() => onPick('PE', row.strike)} />
               </tr>
             </Fragment>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// ── single-side view ──────────────────────────────────────────────────────
+function SingleTable({ rows, spot, side, onPick }: Pick<Props, 'rows' | 'spot' | 'onPick'> & { side: 'CE' | 'PE' }) {
+  const spotIndex = rows.findIndex(r => r.strike > spot);
+  return (
+    <div className="overflow-x-auto scrollbar-thin">
+      <table className="w-full min-w-[300px] border-collapse font-mono text-xs tabular-nums">
+        <thead className="sticky top-0 z-10 glass-surface text-[10px] uppercase tracking-wide text-muted-foreground">
+          <tr>
+            <th className="px-3 py-1.5 text-left font-medium">Strike</th>
+            <th className="px-3 py-1.5 text-right font-medium">{side === 'CE' ? 'Call' : 'Put'} LTP</th>
+            <th className="px-3 py-1.5 text-right font-medium">Chg</th>
+            <th className="hidden px-3 py-1.5 text-right font-medium sm:table-cell">IV</th>
+            <th className="hidden px-3 py-1.5 text-right font-medium sm:table-cell">δ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => {
+            const q = side === 'CE' ? row.ce : row.pe;
+            return (
+              <tr key={row.strike} className={cn('border-b border-border/40', q.moneyness === 'ATM' && 'bg-primary/10', i === spotIndex && 'border-t-2 border-t-primary', q.moneyness === 'ITM' && (side === 'CE' ? 'bg-gain/5' : 'bg-loss/5'))}>
+                <td className={cn('relative px-3 py-2.5 text-left font-semibold', q.moneyness === 'ATM' ? 'text-primary' : 'text-foreground')}>
+                  {i === spotIndex && <span aria-label={`Spot ${num(spot)}`} className="absolute left-3 top-0 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold text-primary-foreground">Spot {num(spot)}</span>}
+                  {row.strike}
+                  <span className="ml-1.5 text-[9px] font-normal text-muted-foreground">{q.moneyness}</span>
+                </td>
+                <td className="p-0 text-right"><button type="button" onClick={() => onPick(side, row.strike)} aria-label={`Trade ${row.strike} ${side} at ${num(q.ltp)}`} className="min-h-11 w-full px-3 text-right font-mono font-semibold text-foreground hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none">{num(q.ltp)}</button></td>
+                <td className={cn('px-3 py-2.5 text-right', q.changePct === null ? 'text-muted-foreground' : q.changePct >= 0 ? 'text-gain' : 'text-loss')}>{pct(q.changePct)}</td>
+                <td className="hidden px-3 py-2.5 text-right text-muted-foreground sm:table-cell">{(q.iv * 100).toFixed(1)}</td>
+                <td className="hidden px-3 py-2.5 text-right text-muted-foreground sm:table-cell">{q.delta.toFixed(2)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function OptionChainTable({ rows, spot, onPick, change = null, iv = null }: Props) {
+  const [view, setView] = useState<ChainView>('both');
+  const atm = rows.find(r => r.ce.moneyness === 'ATM')?.strike ?? null;
+  const views: { id: ChainView; label: string }[] = [{ id: 'calls', label: 'Calls' }, { id: 'both', label: 'Both' }, { id: 'puts', label: 'Puts' }];
+
+  return (
+    <div className="space-y-2 px-2 pt-2">
+      {/* Glass header strip: spot · change · ATM · IV */}
+      <div className="glass-card flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-2.5">
+        <div className="flex items-baseline gap-2">
+          <span className="font-mono text-lg font-semibold tabular-nums">{num(spot)}</span>
+          {change !== null && <span className={cn('font-mono text-xs font-medium', change >= 0 ? 'text-gain' : 'text-loss')}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</span>}
+        </div>
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          {atm !== null && <span>ATM <span className="font-semibold text-foreground">{atm}</span></span>}
+          {iv !== null && <span>IV <span className="font-semibold text-foreground">{(iv * 100).toFixed(1)}%</span></span>}
+        </div>
+      </div>
+
+      {/* Segmented view switch + single-side paging */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="glass-pill flex items-center rounded-full p-0.5" role="group" aria-label="Option chain view">
+          {views.map(v => <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)} className={cn('min-h-9 rounded-full px-3.5 text-xs font-medium transition-colors', view === v.id ? 'bg-primary/20 text-primary' : 'text-muted-foreground')}>{v.label}</button>)}
+        </div>
+        {view !== 'both' && (
+          <div className="flex items-center gap-1">
+            <button type="button" aria-label="Show calls" disabled={view === 'calls'} onClick={() => setView('calls')} className="flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground disabled:text-primary"><ChevronLeft className="h-4 w-4" />Call</button>
+            <button type="button" aria-label="Show puts" disabled={view === 'puts'} onClick={() => setView('puts')} className="flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground disabled:text-primary">Put<ChevronRight className="h-4 w-4" /></button>
+          </div>
+        )}
+      </div>
+
+      <div className="glass-card overflow-hidden rounded-2xl">
+        {view === 'both' ? <DualTable rows={rows} spot={spot} onPick={onPick} /> : <SingleTable rows={rows} spot={spot} side={view === 'calls' ? 'CE' : 'PE'} onPick={onPick} />}
+      </div>
+      <p className="px-1 pb-1 text-[10px] text-muted-foreground">Premiums are Black-Scholes model values. OI, PCR and Max Pain need a licensed options feed and are not shown.</p>
     </div>
   );
 }

@@ -347,8 +347,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       </div>
 
       {kind === 'options' && reference && <section className="border-t border-border" aria-label="Replay option chain">
-        <p className="px-3 pt-2 text-xs text-muted-foreground">Option chain at {replayTime(reference.time)} IST · {symbol} {reference.close.toFixed(2)} · tap a premium to chart and trade it</p>
-        {chainRows.length ? <OptionChainTable rows={chainRows} spot={reference.close} onPick={pickOption} /> : <p className="p-3 text-xs text-muted-foreground">Option chain unavailable for this expiry.</p>}
+        <p className="px-3 pt-2 text-[11px] text-muted-foreground">At {replayTime(reference.time)} IST · tap a premium to chart and trade it</p>
+        {chainRows.length ? <OptionChainTable rows={chainRows} spot={reference.close} change={dataset.market?.prevClose ? ((reference.close - dataset.market.prevClose) / dataset.market.prevClose) * 100 : null} iv={dataset.market?.iv ?? null} onPick={pickOption} /> : <p className="p-3 text-xs text-muted-foreground">Option chain unavailable for this expiry.</p>}
       </section>}
       {ledger && <ReplayPositions open={positionsOpen} onClose={() => setPositionsOpen(false)} ledger={ledger} dataset={dataset} timestamp={timestamp} onExit={exit} busy={busy} />}
     </>}
