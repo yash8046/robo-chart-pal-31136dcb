@@ -52,9 +52,11 @@ export class ReplayBackgroundSync<T> {
     const snapshot = this.read();
     if (!snapshot) return;
     this.dirty = false; this.running = true;
-    try { await this.send(snapshot); }
+    let succeeded = false;
+    try { await this.send(snapshot); succeeded = true; }
     catch (error) { this.dirty = true; this.failed(error); }
     finally { this.running = false; }
+    if (succeeded && this.dirty) this.schedule();
     // Retry only on another transition/online event, never a background retry storm.
   }
   dispose() { this.disposed = true; if (this.timer) clearTimeout(this.timer); }
