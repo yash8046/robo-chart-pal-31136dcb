@@ -18,7 +18,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { fnoInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
 import { appendLocalReplayAction, clampReplayCursor, readLocalReplay, writeLocalReplay, removeLocalReplay, ReplayBackgroundSync, type LocalReplayRecord } from '@/lib/replay/local';
-import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, ReplayUnavailableError, type ReplayCatalog, type ReplayDatasetSource, type ReplaySavedSession } from '@/lib/replay/repository';
+import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, ReplayUnavailableError, ReplayRequestError, type ReplayCatalog, type ReplayDatasetSource, type ReplaySavedSession } from '@/lib/replay/repository';
 import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
 import { fmtReplayExpiry, replayContractLabel, replayMarket, replayStartCursor } from '../../../supabase/functions/_shared/replay/historical';
 import { analyticalProvider } from '../../../supabase/functions/_shared/options/chain';
@@ -73,6 +73,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const requestBusy = useRef(false);
   const sessionRef = useRef<ReplaySession | null>(null);
   const pendingResume = useRef<string | null>(initialSessionId);
+  const syncBlocked = useRef(false);
   sessionRef.current = session;
   actionsRef.current = actions;
   local.current = session ? { v: 1, actions, initialCash, cursor, speed, timeframe, contractId, sessionId: session.id } : null;
@@ -100,7 +101,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   useEffect(() => { if (timeline.length) setCursor(c => Math.min(Math.max(0, c), timeline.length - 1)); }, [timeline.length]);
   useEffect(() => { if (speed > caps.maxSpeed) { clock.current?.pause(); setPlaying(false); setSpeed(caps.maxSpeed); } }, [caps.maxSpeed, speed]);
   useEffect(() => {
-    const stop = () => { if (document.hidden) { clock.current?.pause(); setPlaying(false); } };
+    const stop = () => { if (document.hidden) { clock.current?.pause(); setPlaying(false); scheduleSync(); } };
     document.addEventListener('visibilitychange', stop);
     return () => document.removeEventListener('visibilitychange', stop);
   }, []);
@@ -109,7 +110,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   useEffect(() => {
     if (!user || !dataset || !session) return;
     const owner = user.id, day = dataset.id, id = session.id;
-    const queue = new ReplayBackgroundSync(() => local.current?.sessionId === id ? { ...local.current, actions: [...local.current.actions] } : null, async snapshot => {
+    const queue = new ReplayBackgroundSync(() => !syncBlocked.current && local.current?.sessionId === id ? { ...local.current, actions: [...local.current.actions] } : null, async snapshot => {
       const current = sessionRef.current;
       if (!current || current.id !== id) return;
       try {
@@ -125,9 +126,18 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
           if (sessionRef.current?.id === id) {
             const remote = resumed.session.state.actions;
             const common = remote.every((a, i) => snapshot.actions[i]?.id === a.id);
-            if (!common) throw new Error('Replay changed in another window. Local progress is saved; reopen to reconcile.');
+            if (!common) { syncBlocked.current = true; setError('Replay changed in another window. Local progress is retained; choose a saved session to reconcile.'); throw error; }
             sessionRef.current = resumed.session; setSession(resumed.session);
           }
+        }
+        if (error instanceof ReplayRequestError && error.status === 400 && local.current?.sessionId === id) {
+          // Definitive rejection: discard only the rejected snapshot's new actions; keep later local taps.
+          const accepted = new Set(current.state.actions.map(a => a.id));
+          const rejected = new Set(snapshot.actions.filter(a => !accepted.has(a.id)).map(a => a.id));
+          const next = actionsRef.current.filter(a => !rejected.has(a.id));
+          try { rebuildReplayLedger(local.current.initialCash, next, dataset, dataset.underlyingReference.length - 1); }
+          catch { syncBlocked.current = true; setError('Rejected replay actions need reconciliation. Local progress is retained.'); throw error; }
+          local.current.actions = next; actionsRef.current = next; setActions(next); persist(); toast.error(error.message);
         }
         throw error;
       }
@@ -184,6 +194,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     if (!user) return;
     const existing = dedupeSessions(saved.filter(item => item.dataset_id === datasetId && !item.retired))[0];
     const token = ++op.current;
+    syncBlocked.current = false;
     pause(); persist(); setLoading(true); setError(''); setUnavailable(''); setDataset(null); setSession(null); sessionRef.current = null;
     try {
       const data = await loadReplayDataset(user.id, datasetId);
@@ -203,7 +214,12 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
           const result = await replayRequest<{ session: ReplaySession; capabilities: ReplayCapabilities }>({ action: 'resume', sessionId: id });
           if (token !== op.current) return;
           // Local hydration is already interactive; remote response only establishes version/caps.
-          if (cached) { sessionRef.current = result.session; setSession(result.session); setCaps(result.capabilities); }
+          if (cached) {
+            const remote = result.session.state.actions;
+            const samePrefix = remote.every((a, i) => cached.actions[i]?.id === a.id);
+            if (!samePrefix) { syncBlocked.current = true; setError('Cloud and device replay differ. Device progress is retained; cloud sync is paused.'); }
+            sessionRef.current = result.session; setSession(result.session); setCaps(result.capabilities); setInitialCash(Number(result.session.initial_cash));
+          }
           else applySession(data, result.session, result.capabilities);
         } catch (e) { if (!cached) throw e; toast.info('Local replay restored. Cloud sync pending.'); }
       }

@@ -15,6 +15,7 @@ export type ReplayDatasetSource = { payload: ReplayUnderlyingPayload; instrument
 
 /** Market-data source could not supply the day (typed, not a crash). */
 export class ReplayUnavailableError extends Error {}
+export class ReplayRequestError extends Error { constructor(message: string, public status: number, public code?: string) { super(message); } }
 
 export async function replayRequest<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('fno-replay', { body });
@@ -22,7 +23,7 @@ export async function replayRequest<T>(body: Record<string, unknown>): Promise<T
     const context = (error as { context?: Response }).context;
     if (context) {
       const payload = await context.json().catch(() => null);
-      if (payload?.error) throw new Error(payload.error);
+      if (payload?.error) throw new ReplayRequestError(payload.error, context.status, payload.code);
     }
     throw new Error(error.message);
   }
