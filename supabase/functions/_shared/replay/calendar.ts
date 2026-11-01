@@ -26,6 +26,12 @@ export function replayIntervalFor(date: string, nowMs: number): 60 | 300 | null 
 }
 
 export type ReplayDateState = 'session' | 'weekend' | 'holiday' | 'no_local_data' | 'load_failed';
+/** Calendar eligibility is independent of the provider's archival retention. */
+export function completedReplayDate(date: string, nowMs: number, stored = false): boolean {
+  const close = Date.parse(`${date}T15:45:00+05:30`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(close) || nowMs < close) return false;
+  return stored || replayDateState(date, false) === 'no_local_data';
+}
 /** A verified stored session wins over weekend heuristics (special exchange sessions). */
 export function replayDateState(date: string, stored: boolean, failed = false): ReplayDateState {
   if (failed) return 'load_failed';

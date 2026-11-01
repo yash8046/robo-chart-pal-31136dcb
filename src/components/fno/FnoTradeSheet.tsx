@@ -142,13 +142,13 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
 
   return (
     <Sheet open={!!ticket} onOpenChange={open => { if (!open) onClose(); }}>
-      <SheetContent side="bottom" className="glass-card-strong z-[200] max-h-[88dvh] overflow-y-auto rounded-t-2xl pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">
+      <SheetContent side="bottom" className="fno-workspace replay-workspace replay-glass z-[200] max-h-[88dvh] overflow-y-auto rounded-t-2xl pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 font-mono">{title}{isAtm && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">ATM</span>}</SheetTitle>
           <SheetDescription>Virtual-money practice order at the server model price.</SheetDescription>
         </SheetHeader>
-        {preview && inst && <div className="mt-3 space-y-4">
-          <div className="glass-card flex items-baseline justify-between rounded-2xl px-4 py-2.5">
+        {preview && inst && <div className="mt-3 space-y-3">
+          <div className="flex items-baseline justify-between border-b border-border px-4 py-2.5">
             <span className="text-xs text-muted-foreground">{ticket?.kind === 'future' ? 'Futures price' : 'Premium'} now</span>
             <span className="font-mono text-xl font-semibold tabular-nums">{inr(preview.price)}</span>
           </div>
@@ -156,10 +156,10 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
             {(['buy', 'sell'] as const).map(s => <Button key={s} variant="outline" aria-pressed={side === s} onClick={() => setSide(s)} className={cn('min-h-11 rounded-full', side === s && (s === 'buy' ? 'replay-buy' : 'replay-sell'))}>{s === 'buy' ? 'Buy' : 'Sell'}</Button>)}
           </div>
           <div className="glass-pill grid grid-cols-4 gap-1 rounded-full p-0.5" role="group" aria-label="Order type">
-            {(['market', 'limit', 'bracket', 'gtt'] as const).map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-9 rounded-full text-xs uppercase transition-colors', type === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
+            {(['market', 'limit', 'bracket', 'gtt'] as const).map(t => <Button variant="ghost" key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} className={cn('min-h-11 rounded-full text-xs uppercase transition-colors', type === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</Button>)}
           </div>
           <div className="flex items-center justify-between gap-3">
-            <div><p className="text-xs text-muted-foreground">Quantity (lots)</p><p className="font-mono text-xs text-muted-foreground">{lots} × {inst.lotSize} = {preview.units} units</p></div>
+            <div><p className="text-xs text-muted-foreground">Quantity (lots)</p><p className="font-mono text-base font-semibold">{preview.units} units · {lots} lot{lots > 1 ? 's' : ''}</p></div>
             <div className="flex items-center gap-1"><Button variant="outline" size="icon" className="min-h-11 min-w-11 rounded-full" aria-label="Fewer lots" onClick={() => setLots(l => Math.max(1, l - 1))}><Minus /></Button><span className="w-8 text-center font-mono font-semibold">{lots}</span><Button variant="outline" size="icon" className="min-h-11 min-w-11 rounded-full" aria-label="More lots" onClick={() => setLots(l => Math.min(50, l + 1))}><Plus /></Button></div>
           </div>
           {type === 'limit' && <div className="space-y-2">
@@ -167,13 +167,13 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
               <Input inputMode="decimal" value={limit} onChange={e => setLimit(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label={`Limit ${priceLabel}`} />
             </label>
             <div className="glass-pill grid grid-cols-2 gap-1 rounded-full p-0.5" role="group" aria-label="Time in force">
-              {(['DAY', 'IOC'] as const).map(t => <button key={t} type="button" aria-pressed={tif === t} onClick={() => setTif(t)} className={cn('min-h-9 rounded-full text-xs', tif === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t === 'DAY' ? 'DAY · till 3:30 PM' : 'IOC · now or cancel'}</button>)}
+              {(['DAY', 'IOC'] as const).map(t => <Button variant="ghost" key={t} type="button" aria-pressed={tif === t} onClick={() => setTif(t)} className={cn('min-h-11 rounded-full text-xs', tif === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t === 'DAY' ? 'DAY · till 3:30 PM' : 'IOC · now or cancel'}</Button>)}
             </div>
             <p className="text-[11px] text-muted-foreground">{side === 'buy' ? `Fills when the model ${priceLabel} falls to ${limitNum ? limitNum.toFixed(2) : '—'} or below.` : `Fills when the model ${priceLabel} rises to ${limitNum ? limitNum.toFixed(2) : '—'} or above.`} {!marketOpen && !amo && tif === 'DAY' && 'Market closed — queued for the next trading session.'}</p>
-            {!marketOpen && <button type="button" role="switch" aria-checked={amo} onClick={() => setAmo(v => !v)} className={cn('flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs', amo ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground')}>
+            {!marketOpen && <Button variant="ghost" type="button" role="switch" aria-checked={amo} onClick={() => setAmo(v => !v)} className={cn('flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs', amo ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground')}>
               <span className="font-medium">After-market order (AMO)</span>
               <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', amo ? 'bg-primary/20' : 'bg-muted')}>{amo ? 'ON' : 'OFF'}</span>
-            </button>}
+            </Button>}
             {amo && !marketOpen && <p className="text-[11px] text-muted-foreground">Parked now — the server re-validates and places it at the next session open. You can modify or cancel it until then.</p>}
           </div>}
           {type === 'bracket' && <div className="space-y-2">
@@ -185,7 +185,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
           </div>}
           {type === 'gtt' && <div className="space-y-2">
             <div className="glass-pill grid grid-cols-2 gap-1 rounded-full p-0.5" role="group" aria-label="Trigger direction">
-              {(['above', 'below'] as const).map(d => <button key={d} type="button" aria-pressed={gttDir === d} onClick={() => setGttDir(d)} className={cn('min-h-9 rounded-full text-xs capitalize', gttDir === d ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{d === 'above' ? 'Trigger Above' : 'Trigger Below'}</button>)}
+              {(['above', 'below'] as const).map(d => <Button variant="ghost" key={d} type="button" aria-pressed={gttDir === d} onClick={() => setGttDir(d)} className={cn('min-h-11 rounded-full text-xs capitalize', gttDir === d ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{d === 'above' ? 'Trigger Above' : 'Trigger Below'}</Button>)}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-xs text-muted-foreground">Trigger {priceLabel}<Input inputMode="decimal" value={gttTrigger} onChange={e => setGttTrigger(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="Trigger price" /></label>
@@ -193,19 +193,19 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
                 : <div className="flex items-end pb-1 text-[11px] text-muted-foreground">Places a market order on trigger.</div>}
             </div>
             <div className="glass-pill grid grid-cols-2 gap-1 rounded-full p-0.5" role="group" aria-label="GTT order type">
-              {(['limit', 'market'] as const).map(t => <button key={t} type="button" aria-pressed={gttOrderType === t} onClick={() => setGttOrderType(t)} className={cn('min-h-9 rounded-full text-xs capitalize', gttOrderType === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</button>)}
+              {(['limit', 'market'] as const).map(t => <Button variant="ghost" key={t} type="button" aria-pressed={gttOrderType === t} onClick={() => setGttOrderType(t)} className={cn('min-h-11 rounded-full text-xs capitalize', gttOrderType === t ? 'bg-primary/20 font-semibold text-primary' : 'text-muted-foreground')}>{t}</Button>)}
             </div>
-            <button type="button" role="switch" aria-checked={oco} onClick={() => setOco(v => !v)} className={cn('flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs', oco ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground')}>
+            <Button variant="ghost" type="button" role="switch" aria-checked={oco} onClick={() => setOco(v => !v)} className={cn('flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs', oco ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground')}>
               <span className="font-medium">OCO — second leg (target + stop)</span>
               <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', oco ? 'bg-primary/20' : 'bg-muted')}>{oco ? 'ON' : 'OFF'}</span>
-            </button>
+            </Button>
             {oco && <div className="grid grid-cols-2 gap-2">
               <label className="block text-xs text-muted-foreground">{gttDir === 'above' ? 'Below' : 'Above'} trigger<Input inputMode="decimal" value={ocoTrigger} onChange={e => setOcoTrigger(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="OCO trigger price" /></label>
               {gttOrderType === 'limit' && <label className="block text-xs text-muted-foreground">OCO limit<Input inputMode="decimal" value={ocoLimit} onChange={e => setOcoLimit(e.target.value)} className="mt-1 min-h-11 rounded-xl font-mono" aria-label="OCO limit price" /></label>}
             </div>}
             <p className={cn('text-[11px]', ocoError ? 'text-warning' : 'text-muted-foreground')}>{ocoError ?? `Watches the model ${priceLabel} server-side for up to a year — even while the app is closed. ${oco ? 'When one leg triggers, the other cancels.' : ''}`}</p>
           </div>}
-          <dl className="glass-card space-y-1.5 rounded-2xl p-3 text-sm">
+          <dl className="space-y-1.5 border-y border-border p-3 text-sm">
             <Row label={ticket?.kind === 'future' ? 'Futures price (now)' : 'Premium (now)'} value={inr(preview.price)} />
             {type !== 'limit' && <Row label={ticket?.kind === 'future' ? 'Contract value' : side === 'buy' ? 'Premium paid' : 'Premium received'} value={inr(preview.value)} />}
             {type !== 'limit' && preview.margin > 0 && <Row label="Margin blocked (est.)" value={inr(preview.margin)} />}

@@ -14,10 +14,10 @@ const pnlCls = (v: number) => v > 0 ? 'text-gain' : v < 0 ? 'text-loss' : 'text-
 
 function PositionCard({ position, onClose, closing, marketOpen }: { position: FnoPosition; onClose: () => void; closing: boolean; marketOpen: boolean }) {
   const { data } = useFnoQuote(position.instrument);
-  const inst = findInstrument(position.instrument)!;
+  const inst = findInstrument(position.instrument);
   const quote = data?.status === 'available' ? data.quote : undefined;
   const market = quote ? marketInputs(quote) : null;
-  const marks = market ? position.legs.map(l => priceLeg(l, inst, position.expiry, market)) : null;
+  const marks = market && inst ? position.legs.map(l => priceLeg(l, inst, position.expiry, market)) : null;
   const mtm = marks ? positionMtm(position, marks) : null;
   const g = market ? netGreeks(position.legs, position.lotSize, position.expiry, market) : null;
   return (
@@ -62,9 +62,9 @@ export default function FnoPositions({ marketOpen }: { marketOpen: boolean }) {
   };
   const csv = () => { exportCsv(a.history); trackFeatureUse('export_uses').catch(() => {}); };
   return (
-    <div className="space-y-4 p-3">
+    <div className="space-y-3 p-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[['Available', availableCash(a)], ['Margin & order locks', a.blocked], ['Realized P&L', realized], ['Starting cash', a.initialCash]].map(([label, v]) => <div key={label as string} className={cn('glass-card rounded-2xl p-3', label === 'Realized P&L' && (v as number) !== 0 && ((v as number) > 0 ? 'border-gain/40' : 'border-loss/40'))}><p className="text-[11px] text-muted-foreground">{label}</p><p className={cn('font-mono font-semibold tabular-nums', label === 'Realized P&L' && pnlCls(v as number))}>{inr(v as number, 0)}</p></div>)}
+        {[['Available', availableCash(a)], ['Margin & order locks', a.blocked], ['Realized P&L', realized], ['Starting cash', a.initialCash]].map(([label, v]) => <div key={label as string} className={cn('border-b border-border p-2', label === 'Realized P&L' && (v as number) !== 0 && ((v as number) > 0 ? 'border-gain/40' : 'border-loss/40'))}><p className="text-[11px] text-muted-foreground">{label}</p><p className={cn('font-mono font-semibold tabular-nums', label === 'Realized P&L' && pnlCls(v as number))}>{inr(v as number, 0)}</p></div>)}
       </div>
       <section aria-label="Open positions" className="space-y-2">
         <h2 className="text-sm font-semibold">Open positions ({a.positions.length})</h2>

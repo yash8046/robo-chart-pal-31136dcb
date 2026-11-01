@@ -9,7 +9,7 @@ export interface ReplayDay { id: string; trading_date: string; interval: number 
 export interface ReplaySavedSession extends Pick<ReplaySession, 'id' | 'dataset_id' | 'contract_id' | 'cursor' | 'updated_at'> {
   date: string | null; underlying: string | null; synthetic: boolean; total: number; progress: number | null; retired: boolean;
 }
-export interface ReplayCatalog { capabilities: ReplayCapabilities; symbol: string; days: ReplayDay[]; samples: ReplayDay[]; sessions: ReplaySavedSession[] }
+export interface ReplayCatalog { capabilities: ReplayCapabilities; initialCash: number; symbol: string; days: ReplayDay[]; samples: ReplayDay[]; sessions: ReplaySavedSession[] }
 /** Server answer carrying everything needed to rebuild the identical dataset locally. */
 export type ReplayDatasetSource = { payload: ReplayUnderlyingPayload; instrument: FnoInstrument } | { dataset: ReplayDataset };
 

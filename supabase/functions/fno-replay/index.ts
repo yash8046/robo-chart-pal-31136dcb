@@ -9,7 +9,7 @@ import { settingsFromFlags } from '../_shared/options/settings.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { findInstrument, isInstrumentActive, type FnoInstrument } from '../_shared/options/instruments.ts';
 import { assertReplaySpecs, buildReplayDataset, historicalDatasetId, parseReplayDatasetId, REPLAY_PAYLOAD_FORMAT, sampleDatasetId, type ReplayUnderlyingPayload } from '../_shared/replay/historical.ts';
-import { candidateReplayDates, replayIntervalFor } from '../_shared/replay/calendar.ts';
+import { candidateReplayDates, completedReplayDate, replayIntervalFor } from '../_shared/replay/calendar.ts';
 import { ingestUnderlyingDay } from '../_shared/replay/ingest.ts';
 
 const SymbolParam = z.string().regex(/^[A-Z0-9&_-]{1,20}$/);
@@ -159,7 +159,9 @@ Deno.serve(async req => {
         const total = meta?.kind === 'sample' ? 375 : barCounts.get(row.dataset_id) ?? 0;
         return { ...row, date: meta?.date ?? null, underlying: meta?.symbol ?? null, synthetic: meta?.kind === 'sample', total, retired: !meta || (meta.kind === 'historical' && !barCounts.has(row.dataset_id)), progress: total > 1 ? Math.min(100, Math.round(row.cursor / (total - 1) * 100)) : null };
       });
-      return respond({ capabilities: caps, symbol, days, samples, sessions });
+      const { data: balance, error: balanceError } = await admin.from('portfolio_balance').select('initial_balance').eq('user_id', userId).eq('market', 'stock').maybeSingle();
+      if (balanceError || !(Number(balance?.initial_balance) > 0)) throw new HttpError('Practice starting cash is unavailable.', 409);
+      return respond({ capabilities: caps, initialCash: Number(balance.initial_balance), symbol, days, samples, sessions });
     }
 
     const assertAccessible = async (datasetId: string) => {
@@ -168,7 +170,14 @@ Deno.serve(async req => {
       const inst = findInstrument(meta.symbol);
       if (!inst) throw new HttpError('This instrument is not available for replay.', 400);
       const { days, samples } = await catalogFor(admin, inst, caps, freeDates, Date.now());
-      if (![...days, ...samples].some(day => day.id === datasetId)) throw new HttpError('This date is outside your plan’s available replay dates.', 403);
+      if ([...days, ...samples].some(day => day.id === datasetId)) return;
+      if (meta.kind === 'historical' && caps.advanced && completedReplayDate(meta.date, Date.now())) {
+        const { data: archived, error: archiveError } = await admin.from('replay_datasets').select('id').eq('id', datasetId).lte('available_after', new Date().toISOString()).maybeSingle();
+        if (archiveError) throw new Error('Historical archive could not be checked.');
+        if (!archived && replayIntervalFor(meta.date, Date.now()) === null) throw new UnavailableError(`Intraday history for ${meta.date} is outside the current source's retention. A verified archival dataset is required.`);
+        return;
+      }
+      throw new HttpError('This date is outside your plan’s available replay dates.', 403);
     };
 
     if (body.action === 'dataset') {

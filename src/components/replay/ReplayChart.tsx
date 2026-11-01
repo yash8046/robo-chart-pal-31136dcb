@@ -49,7 +49,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
         const { width, height } = element.getBoundingClientRect();
         if (width <= 0 || height <= 0) return;
         if (!chart) initialize(width, height);
-        else { chart.resize(width, height); chart.timeScale().fitContent(); }
+        else { chart.resize(width, height); }
       });
     });
     const initialize = (width: number, height: number) => {
@@ -171,7 +171,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     </div>
     <div className="relative min-h-0 flex-1 overscroll-contain touch-none" data-replay-chart>
       <div ref={container} className="absolute inset-0" />
-      {netLots !== 0 && <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-2 rounded-full border border-border bg-card/90 px-2.5 py-1 text-xs font-semibold shadow-sm backdrop-blur-sm">
+      {netLots !== 0 && <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-semibold shadow-sm">
         <span className={netLots > 0 ? 'text-gain' : 'text-loss'}>{netLots > 0 ? '+' : ''}{netLots} lot{Math.abs(netLots) > 1 ? 's' : ''}</span>
         {pnl !== null && <span className={pnl >= 0 ? 'text-gain' : 'text-loss'}>{inr(pnl)}</span>}
       </div>}
