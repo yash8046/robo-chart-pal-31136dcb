@@ -1,6 +1,6 @@
 // Pure helpers for the historical replay pipeline: which past sessions can be ingested,
 // at what resolution, and how raw provider candles become validated completed bars.
-import { isTradingDay } from '../tradingCalendar.ts';
+import { isTradingDay, getHolidayName } from '../tradingCalendar.ts';
 import { istDate } from '../options/instruments.ts';
 import type { ReplayBar } from './types.ts';
 
@@ -17,11 +17,25 @@ const hhmm = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, 
 
 /** Finest interval still retrievable for that session, or null once it has aged out. */
 export function replayIntervalFor(date: string, nowMs: number): 60 | 300 | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T15:30:00+05:30`))) return null;
   const age = (nowMs - Date.parse(`${date}T15:30:00+05:30`)) / DAY_MS;
   if (age < 0) return null;
   if (age <= ONE_MINUTE_MAX_AGE_DAYS) return 60;
   if (age <= FIVE_MINUTE_MAX_AGE_DAYS) return 300;
   return null;
+}
+
+export type ReplayDateState = 'session' | 'weekend' | 'holiday' | 'no_local_data' | 'load_failed';
+/** A verified stored session wins over weekend heuristics (special exchange sessions). */
+export function replayDateState(date: string, stored: boolean, failed = false): ReplayDateState {
+  if (failed) return 'load_failed';
+  if (stored) return 'session';
+  const time = Date.parse(`${date}T12:00:00+05:30`);
+  if (!Number.isFinite(time)) return 'no_local_data';
+  if (getHolidayName(time, 'IN')) return 'holiday';
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(time);
+  if (weekday === 'Sat' || weekday === 'Sun') return 'weekend';
+  return 'no_local_data';
 }
 
 /** Completed Indian trading sessions still fetchable from the provider, newest first. */

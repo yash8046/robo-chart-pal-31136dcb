@@ -84,7 +84,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const timestamp = timeline[cursor] ?? 0;
   const bar = contract ? exactReplayBar(contract, timestamp) : undefined;
   const ledger = useMemo(() => session && dataset ? rebuildReplayLedger(initialCash, actions, dataset, cursor) : null, [session, dataset, actions, initialCash, cursor]);
-  const stats = ledger ? replayStatistics(ledger) : null;
+  const stats = useMemo(() => ledger ? replayStatistics(ledger) : null, [ledger]);
   const unrealized = ledger && dataset ? ledger.positions.reduce((sum, position) => sum + (replayUnrealized(position, dataset, timestamp) ?? 0), 0) : 0;
   const days = useMemo(() => catalog?.days ?? [], [catalog]);
   const samples = catalog?.samples ?? [];
@@ -168,7 +168,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const resumeSession = useCallback(async (id: string) => {
     if (!user || requestBusy.current) return;
     const token = ++op.current;
-    pause(); requestBusy.current = true; setBusy(true); setError(''); setUnavailable('');
+    pause(); persist(); setDataset(null); requestBusy.current = true; setBusy(true); setError(''); setUnavailable('');
     try {
       const result = await replayRequest<{ session: ReplaySession; capabilities: ReplayCapabilities } & ReplayDatasetSource>({ action: 'resume', sessionId: id });
       if (token !== op.current) return;
@@ -369,7 +369,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
           <Calendar mode="single" defaultMonth={dataset ? new Date(`${dataset.date}T12:00:00`) : undefined} selected={dataset && !dataset.synthetic ? new Date(`${dataset.date}T12:00:00`) : undefined}
             disabled={date => !availableDates.has(ymdOf(date))}
             onSelect={date => { if (!date) return; const day = days.find(item => item.trading_date === ymdOf(date)); setCalendarOpen(false); if (day) void openDay(day.id, catalog?.sessions ?? []); }} />
-          <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">{days.length} past sessions with real {symbol} candles. Days not yet saved load from market data on first open.</p>
+          <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">{days.length ? `${dayLabel(days[days.length - 1].trading_date)} – ${dayLabel(days[0].trading_date)} · ${days.filter(day => day.stored).length} verified saved days. Other dates require a successful history load.` : 'No historical dates available.'}</p>
           {samples.length > 0 && <div className="border-t border-border px-3 py-2"><p className="mb-1 text-[11px] font-medium text-warning">Dev fallback · synthetic, not market data</p>{samples.map(day => <Button key={day.id} variant="ghost" size="sm" className="min-h-11 w-full justify-start text-xs" onClick={() => { setCalendarOpen(false); void openDay(day.id, catalog?.sessions ?? []); }}>{dayLabel(day.trading_date)} · Synthetic sample</Button>)}</div>}
         </PopoverContent>
       </Popover>
@@ -404,7 +404,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
         <span className="font-mono text-lg font-semibold tabular-nums">{bar ? replayMoney(bar.close) : 'No bar'}</span>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" disabled={busy} onClick={() => setLocalTimeframe(value)}>{timeframeLabel(value)}</Button>)}</div>
+      <div className="flex min-w-0 gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" onClick={() => setLocalTimeframe(value)}>{timeframeLabel(value)}</Button>)}</div>
       <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} /></div>
 
       {/* Scrubber + transport */}
