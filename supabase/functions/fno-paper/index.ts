@@ -25,10 +25,11 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('open'), version: Version, symbol: Symbol, expiry: Expiry, strategyName: z.string().max(40).optional(), legs: z.array(Leg).min(1).max(4) }),
   z.object({ action: z.literal('close'), version: Version, positionId: z.string().uuid() }),
   z.object({ action: z.literal('reset'), version: Version }),
-  z.object({ action: z.literal('place_limit'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, limitPrice: Price, timeInForce: z.enum(['DAY', 'IOC']) }),
+  z.object({ action: z.literal('place_limit'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, limitPrice: Price, timeInForce: z.enum(['DAY', 'IOC']), amo: z.boolean().optional() }),
   z.object({ action: z.literal('place_bracket'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, stopLoss: Price, target: Price }),
   z.object({ action: z.literal('cancel_order'), version: Version, orderId: z.string().uuid() }),
   z.object({ action: z.literal('modify_sl_tp'), version: Version, groupId: z.string().uuid(), stopLoss: Price, target: Price }),
+  z.object({ action: z.literal('modify_amo'), version: Version, orderId: z.string().uuid(), limitPrice: Price }),
   z.object({ action: z.literal('fill_orders') }),
 ]);
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
