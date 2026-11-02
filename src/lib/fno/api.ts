@@ -18,8 +18,21 @@ export interface FnoAccountResult { account: FnoAccount; version: number; market
 
 export class FnoRequestError extends Error { constructor(message: string, public code?: string) { super(message); } }
 
+async function authedInvoke(name: string, body: Record<string, unknown>) {
+  const call = async (token?: string) => supabase.functions.invoke(name, { body, headers: token ? { Authorization: `Bearer ${token}` } : undefined });
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new FnoRequestError('Please sign in again.', 'unauthorized');
+  let result = await call(session.access_token);
+  const status = (result.error as { context?: Response } | null)?.context?.status;
+  if (status === 401) {
+    const { data: refreshed } = await supabase.auth.refreshSession();
+    if (refreshed.session && refreshed.session.user.id === session.user.id) result = await call(refreshed.session.access_token);
+  }
+  return result;
+}
+
 export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('fno-paper', { body });
+  const { data, error } = await authedInvoke('fno-paper', body);
   if (error) {
     const context = (error as { context?: Response }).context;
     const payload = context ? await context.json().catch(() => null) : null;
@@ -107,7 +120,7 @@ export interface GttLegInput {
 }
 
 export async function gttRequest<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('gtt', { body });
+  const { data, error } = await authedInvoke('gtt', body);
   if (error) {
     const context = (error as { context?: Response }).context;
     const payload = context ? await context.json().catch(() => null) : null;
