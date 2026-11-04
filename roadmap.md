@@ -1,9 +1,9 @@
 # Roadmap
 
 ## F&O chart / chain price discrepancy
-- [ ] Audit contract, expiry, timestamp and pricing provenance across charts and chain
-- [ ] Repair proven mismatches without changing live or replay accounting
-- [ ] Run affected pricing/chart regressions and authenticated price comparison; report actual-data limitations
+- [x] Audit contract, expiry, timestamp and pricing provenance across charts and chain
+- [x] Align quote pricing instant, replay effective ticks/listed strikes and chart opening timestamps without changing accounting
+- [x] 97 regressions passed; signed-in NIFTY 3 Nov real underlying history (375 bars), chain/chart ₹314.40 match, futures/source labels verified; exchange derivative data remains unavailable
 
 ## Android F&O / Tools and device-only replay
 - [x] Compact all six F&O tabs, reference trading strip/positions sheet, Tools controls and transitions
