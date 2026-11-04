@@ -1,5 +1,10 @@
 import type { ReplayBar } from '../../../supabase/functions/_shared/replay/types';
 
+/** Execution bars complete at time; chart axes consistently label their opening time. */
+export function replayChartTimestamps(bars: ReplayBar[], timeframe: number, intervalSeconds: number): ReplayBar[] {
+  return timeframe === intervalSeconds ? bars.map(bar => ({ ...bar, time: bar.time - intervalSeconds })) : bars;
+}
+
 /** Last defensive boundary before lightweight-charts: never sort or repair bad OHLCV. */
 export function validReplayChartBars(bars: ReplayBar[]): ReplayBar[] {
   let previous = -Infinity;

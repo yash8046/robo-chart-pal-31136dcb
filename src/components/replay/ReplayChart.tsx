@@ -8,7 +8,7 @@ import IndicatorManagerModal from '@/components/IndicatorManagerModal';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { syncIndicators } from '@/lib/chartIndicatorRenderer';
-import { validReplayChartBars } from '@/lib/replay/chartData';
+import { replayChartTimestamps, validReplayChartBars } from '@/lib/replay/chartData';
 import { visibleReplayBars } from '../../../supabase/functions/_shared/replay/engine';
 import type { ReplayBar, ReplayContract, ReplayDataset } from '../../../supabase/functions/_shared/replay/types';
 
@@ -35,7 +35,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   const drawings = useChartDrawings(`replay:${userId}:${dataset.id}:${contract.id}`);
   const indicators = useChartIndicators();
   const [indicatorsOpen, setIndicatorsOpen] = useState(false);
-  const bars = useMemo(() => validReplayChartBars([...contextBars.filter(b => b.time < (dataset.underlyingReference[0]?.time ?? 0)), ...visibleReplayBars(contract, timestamp, timeframe, dataset.intervalSeconds)]), [contract, timestamp, timeframe, dataset.intervalSeconds, dataset.underlyingReference, contextBars]);
+  const bars = useMemo(() => validReplayChartBars(replayChartTimestamps([...contextBars.filter(b => b.time < (dataset.underlyingReference[0]?.time ?? 0)), ...visibleReplayBars(contract, timestamp, timeframe, dataset.intervalSeconds)], timeframe, dataset.intervalSeconds)), [contract, timestamp, timeframe, dataset.intervalSeconds, dataset.underlyingReference, contextBars]);
   const last = useRef<{ dataset: string; contract: string; timeframe: number; length: number; first?: number }>({ dataset: '', contract: '', timeframe: 0, length: 0 });
   useEffect(() => {
     const element = container.current;
@@ -139,7 +139,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     for (const fill of fills) {
       // Snap to the visible (possibly aggregated) bar at or before the action's bar.
       let target: number | undefined;
-      for (const bar of bars) { if (bar.time <= fill.time) target = bar.time; else break; }
+      for (const bar of bars) { if (bar.time <= fill.time - dataset.intervalSeconds) target = bar.time; else break; }
       if (target === undefined) continue;
       const isBuy = fill.side === 'buy';
       markers.push({
@@ -156,7 +156,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       if (fillMarkers.current) fillMarkers.current.setMarkers(markers);
       else fillMarkers.current = createSeriesMarkers(series, markers);
     } catch { /* series gone */ }
-  }, [series, fills, bars]);
+  }, [series, fills, bars, dataset.intervalSeconds]);
   useEffect(() => () => { fillMarkers.current = null; }, []);
   return <div className="flex h-full min-h-0 flex-col">
     <div className="replay-glass flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1">
