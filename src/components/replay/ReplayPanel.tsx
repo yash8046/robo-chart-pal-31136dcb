@@ -266,8 +266,15 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const deleteSession = async (id: string) => {
     if (confirmDelete !== id) { setConfirmDelete(id); return; }
     setConfirmDelete(''); setError('');
+    const item = sessions.find(s => s.id === id);
+    const isCloudOnly = !!item && !deviceDays.has(item.dataset_id);
+    // Cloud sessions must be deleted server-side or they reappear on the next catalog refresh.
+    // Local-only sessions have no server row; a failed request (offline) must not block deleting them.
+    try { await replayRequest({ action: 'delete', sessionId: id }); }
+    catch (e) {
+      if (isCloudOnly) { setError(e instanceof Error ? e.message : 'Could not delete the saved session.'); return; }
+    }
     try {
-      const item = sessions.find(s => s.id === id);
       if (user && item) removeLocalReplay(user.id, item.dataset_id);
       setCatalog(current => current ? { ...current, sessions: current.sessions.filter(item => item.id !== id) } : current);
       if (sessionRef.current?.id === id) { if (dataset) removeLocalReplay(user.id, dataset.id); setSession(null); sessionRef.current = null; setActions([]); }
