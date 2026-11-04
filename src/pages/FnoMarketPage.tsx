@@ -56,7 +56,7 @@ export default function FnoMarketPage() {
   const [ticket, setTicket] = useState<FnoTicket | null>(null);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => quote && expiry && inst ? analyticalProvider.computeChain(inst, expiry, marketInputs(quote, quote.asOf), range) : [], [quote, expiry, inst, range, version]);
+  const rows = useMemo(() => quote && expiry && inst ? analyticalProvider.computeChain(inst, expiry, marketInputs(quote), range) : [], [quote, expiry, inst, range, version]);
   const change = quote?.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
 
   if (!settings.enabled) return <FnoDisabled />;
@@ -77,6 +77,8 @@ export default function FnoMarketPage() {
             <Button variant="ghost" size="icon" className={cn('min-h-11 min-w-11 shrink-0', !quote && 'ml-auto')} aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
           </div>
           <div className="mt-1.5 flex gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Instrument details">
+            <span className="pill-chip shrink-0 text-[10px]">Model prices</span>
+            {quote && <span className="pill-chip shrink-0 text-[10px]">Spot · {quote.asOf > 0 ? new Date(quote.asOf).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST' : 'time unavailable'}</span>}
             <span className="pill-chip shrink-0 text-[10px]">Lot {quote?.lotSize ?? inst.lotSize}</span>
             {expiry && <span className="pill-chip shrink-0 text-[10px]">Exp {fmtExpiry(expiry)}</span>}
             {quote && <span className="pill-chip shrink-0 text-[10px]">{IV_LABEL[quote.ivSource] ?? 'IV'}</span>}

@@ -25,6 +25,7 @@ export default function FuturesPanel({ quote, onTrade }: { quote: FnoQuote; onTr
             <p className="text-xs text-muted-foreground">Lot {f.lotSize} · Basis <span className={f.basis >= 0 ? 'text-gain' : 'text-loss'}>{f.basis >= 0 ? '+' : ''}{f.basis.toFixed(2)}</span></p>
           </div>
           <div className="text-right font-mono">
+            <p className="text-[10px] text-muted-foreground">Model fair value</p>
             <p className="font-semibold tabular-nums">{inr(f.ltp)}</p>
             {f.changePct !== null && <p className={`text-xs ${f.changePct >= 0 ? 'text-gain' : 'text-loss'}`}>{f.changePct >= 0 ? '+' : ''}{f.changePct.toFixed(2)}%</p>}
           </div>

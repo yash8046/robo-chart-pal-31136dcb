@@ -95,18 +95,31 @@ function quote(inst: FnoInstrument, type: OptionType, strike: number, expiry: st
   };
 }
 
+/** Explicit listed strikes keep the replay table on the dataset's contract universe. */
+export function chainForStrikes(inst: FnoInstrument, expiry: string, market: MarketInputs, strikes: number[]): ChainRow[] {
+  inst = instrumentForExpiry(inst, expiry);
+  const atm = atmStrike(market.spot, inst.strikeStep);
+  return [...new Set(strikes)].sort((a, b) => a - b).map(strike => ({
+    strike,
+    ce: quote(inst, 'CE', strike, expiry, market, atm),
+    pe: quote(inst, 'PE', strike, expiry, market, atm),
+  }));
+}
+
+/** All displayed values for a quote use its server pricing instant, not render time. */
+export function snapshotMarket(q: { spot: number; prevClose: number | null; iv: number; asOf: number; pricedAt?: number; optionTick?: number; futureTick?: number }, nowMs?: number): MarketInputs {
+  const timestamp = nowMs ?? q.pricedAt ?? q.asOf;
+  if (!Number.isFinite(timestamp) || timestamp <= 0) throw new Error('Quote pricing time is unavailable. Refresh the quote.');
+  return { spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs: timestamp, optionTick: q.optionTick, futureTick: q.futureTick };
+}
+
 export const analyticalProvider: OptionChainProvider = {
   source: 'model',
   listExpiries,
   genStrikes,
   computeChain(inst, expiry, market, strikeCount = 15) {
     inst = instrumentForExpiry(inst, expiry);
-    const atm = atmStrike(market.spot, inst.strikeStep);
-    return genStrikes(market.spot, inst.strikeStep, strikeCount).map(strike => ({
-      strike,
-      ce: quote(inst, 'CE', strike, expiry, market, atm),
-      pe: quote(inst, 'PE', strike, expiry, market, atm),
-    }));
+    return chainForStrikes(inst, expiry, market, genStrikes(market.spot, inst.strikeStep, strikeCount));
   },
 };
 
