@@ -1,5 +1,7 @@
 # Frontend architecture
 
+- F&O displays use one server pricing instant per quote across chain, futures, ticket and positions; replay chart axes label bar opens while execution retains completion timestamps, preventing clock drift and interval offsets.
+
 - Fullscreen ad preparation is demand-driven and deduplicated in flight; initialization, account refresh and dismissal never refill caches, while visible banners/native slots retain their existing lifecycle to avoid speculative requests.
 - Notification Settings uses the same pure timing rules as scheduled functions so displayed stock-midday time cannot drift from dispatch.
 

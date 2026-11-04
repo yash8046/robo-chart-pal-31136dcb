@@ -6,7 +6,7 @@ import { instrumentForExpiry, isFnoMarketOpen, istDate, listExpiries, type FnoIn
 import type { MarketInputs } from './chain.ts';
 import { realizedVolatility, stockTicks } from './volatility.ts';
 
-export interface FnoServerQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
+export interface FnoServerQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; pricedAt?: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
 
 const QUOTE_TTL_MS = 10_000;
 const quoteCache = new Map<string, { at: number; quote: FnoServerQuote }>();
@@ -67,7 +67,7 @@ export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
     if (!(live.regularMarketPrice && live.regularMarketPrice > 0)) throw new Error('no_spot');
     const now = Date.now();
     const quote: FnoServerQuote = {
-      symbol: inst.symbol, spot: live.regularMarketPrice, prevClose: live.previousClose,
+      symbol: inst.symbol, spot: live.regularMarketPrice, prevClose: live.previousClose, pricedAt: now,
       iv: historical ? historical.iv : vix ? (vix / 100) * inst.ivFactor : inst.fallbackIv, ivSource: historical ? 'historical_realized' : vix ? 'india_vix' : 'fallback',
       ...(historical ? { ivAsOf: historical.asOf, optionTick: historical.optionTick, futureTick: historical.futureTick } : {}),
       asOf: typeof (live.raw as Record<string, unknown>)?.regularMarketTime === 'number' ? Number((live.raw as Record<string, unknown>).regularMarketTime) * 1000 : 0, marketOpen: isFnoMarketOpen(now),

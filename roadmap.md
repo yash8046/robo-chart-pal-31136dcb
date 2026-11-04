@@ -1,5 +1,10 @@
 # Roadmap
 
+## F&O chart / chain price discrepancy
+- [ ] Audit contract, expiry, timestamp and pricing provenance across charts and chain
+- [ ] Repair proven mismatches without changing live or replay accounting
+- [ ] Run affected pricing/chart regressions and authenticated price comparison; report actual-data limitations
+
 ## Android F&O / Tools and device-only replay
 - [x] Compact all six F&O tabs, reference trading strip/positions sheet, Tools controls and transitions
 - [x] Device-only replay execution/persistence, safe owned cloud imports, truthful candles/volume and stored prior-day context

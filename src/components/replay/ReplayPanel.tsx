@@ -23,7 +23,7 @@ import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, R
 import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, visibleReplayBars, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
 import { historicalDatasetId, parseReplayDatasetId, fmtReplayExpiry, replayContractLabel, replayMarket, replayStartCursor } from '../../../supabase/functions/_shared/replay/historical';
 import { completedReplayDate } from '../../../supabase/functions/_shared/replay/calendar';
-import { analyticalProvider } from '../../../supabase/functions/_shared/options/chain';
+import { chainForStrikes } from '../../../supabase/functions/_shared/options/chain';
 import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import type { ReplayAction, ReplayCapabilities, ReplayContract, ReplayDataset, ReplayPosition, ReplaySession } from '../../../supabase/functions/_shared/replay/types';
 
@@ -295,7 +295,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     const inst = findInstrument(dataset.market.symbol);
     if (!inst) return [];
     const strikes = new Set(dataset.contracts.filter(item => item.kind === 'options' && item.expiry === chainExpiry).map(item => Number(item.strike)));
-    try { return analyticalProvider.computeChain(inst, chainExpiry, replayMarket(dataset.market, reference.close, reference.time), 40).filter(row => strikes.has(row.strike)); }
+    try { return chainForStrikes(inst, chainExpiry, replayMarket(dataset.market, reference.close, reference.time), [...strikes]); }
     catch { return []; }
   }, [dataset, reference, chainExpiry, kind]);
   const pickOption = (type: 'CE' | 'PE', strike: number) => {
@@ -377,7 +377,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     <div className="replay-glass flex items-center gap-2 border-b border-border px-3 py-1">
       <div className="min-w-0 flex-1 sm:max-w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={fnoInstrumentOptions(instruments)} /></div>
       {!dataset && datePicker}
-      {dataset && <span className={cn('shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]', dataset.synthetic ? 'bg-warning/15 text-warning' : 'bg-gain/15 text-gain')}>{dataset.synthetic ? 'Synthetic sample' : `Real · ${dataset.intervalSeconds / 60}m`}</span>}
+      {dataset && <span className={cn('shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]', dataset.synthetic ? 'bg-warning/15 text-warning' : 'bg-gain/15 text-gain')}>{dataset.synthetic ? 'Synthetic sample' : `Model · ${dataset.intervalSeconds / 60}m`}</span>}
     </div>
 
     {loading && <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol} history…</p>}

@@ -103,9 +103,9 @@ function deriveBars(underlying: ReplayBar[], meta: ReplayMarketMeta, rising: boo
 export function buildReplayDataset(payload: ReplayUnderlyingPayload, inst: FnoInstrument): ReplayDataset {
   if (payload.format !== REPLAY_PAYLOAD_FORMAT || payload.symbol !== inst.symbol) throw new Error('Replay data does not match this instrument.');
   if (!(payload.iv > 0 && payload.iv < 3) || !payload.bars.length) throw new Error('Replay data is incomplete.');
-  const meta: ReplayMarketMeta = { symbol: inst.symbol, prevClose: payload.prevClose, iv: payload.iv, ivSource: payload.ivSource, ivAsOf: payload.ivAsOf, optionTick: payload.optionTick, futureTick: payload.futureTick };
   const optionTick = payload.optionTick ?? inst.tickSize;
   const futureTick = payload.futureTick ?? inst.tickSize;
+  const meta: ReplayMarketMeta = { symbol: inst.symbol, prevClose: payload.prevClose, iv: payload.iv, ivSource: payload.ivSource, ivAsOf: payload.ivAsOf, optionTick, futureTick };
   const { options, futures } = replayExpiries(inst, payload.date);
   if (!options.length && !futures.length) throw new Error(`Contract metadata for ${inst.symbol} on ${payload.date} is unavailable.`);
   const contracts: ReplayContract[] = [];
