@@ -13,6 +13,7 @@ import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -105,9 +106,10 @@ export default function SettingsPage() {
     // other column at its DB default — which then "resets" the user's
     // other toggles on the next load. Persisting the full snapshot keeps
     // every switch in sync with what the UI shows.
+    const { user_timezone, ...deliveryPrefs } = nextPrefs;
     await (supabase as any)
       .from('notification_preferences')
-      .upsert({ user_id: user.id, ...nextPrefs }, { onConflict: 'user_id' });
+      .upsert({ user_id: user.id, ...(usesLocalIosPreferences() ? deliveryPrefs : nextPrefs) }, { onConflict: 'user_id' });
 
     // Notify the per-market section to re-sync its UI state immediately.
     window.dispatchEvent(new CustomEvent('notification-prefs-updated', { detail: patch }));

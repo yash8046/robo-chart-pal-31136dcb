@@ -1,10 +1,11 @@
 # Roadmap
 
 ## iOS onboarding privacy
-- [ ] Remove iOS personal-information prompts; use Apple-provided name locally
-- [ ] Keep iOS appearance/region/avatar preferences local; disable analytics collection
-- [ ] Preserve authenticated server trading/billing safeguards and test onboarding/readback
-- [ ] Document unavoidable server-owned functional records and physical iOS validation limits
+- [x] Remove iOS personal-information prompts; use Apple-provided name locally
+- [x] Keep iOS appearance/region/avatar preferences local; disable optional analytics collection and ATT prompt
+- [x] Preserve authenticated server trading/billing safeguards; 44 tests and signed-in minimal setup/readback verified
+- [x] Document unavoidable server-owned functional records and physical iOS validation limits in docs/40-ios-privacy.md
+- [ ] Installed iOS Apple sign-in, push, ads and purchase regression — requires Xcode/iPhone, unavailable in sandbox
 
 ## F&O chart / chain price discrepancy
 - [x] Audit contract, expiry, timestamp and pricing provenance across charts and chain
