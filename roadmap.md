@@ -1,5 +1,11 @@
 # Roadmap
 
+## iOS onboarding privacy
+- [ ] Remove iOS personal-information prompts; use Apple-provided name locally
+- [ ] Keep iOS appearance/region/avatar preferences local; disable analytics collection
+- [ ] Preserve authenticated server trading/billing safeguards and test onboarding/readback
+- [ ] Document unavoidable server-owned functional records and physical iOS validation limits
+
 ## F&O chart / chain price discrepancy
 - [x] Audit contract, expiry, timestamp and pricing provenance across charts and chain
 - [x] Align quote pricing instant, replay effective ticks/listed strikes and chart opening timestamps without changing accounting
