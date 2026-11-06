@@ -10,6 +10,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 const SESSION_KEY = 'pa:session';
 const SESSION_TTL_MS = 30 * 60 * 1000;
@@ -65,6 +66,7 @@ function touchSession() {
 }
 
 async function flush() {
+  if (usesLocalIosPreferences()) { buffer = []; return; }
   if (!buffer.length) return;
   const items = buffer.splice(0, buffer.length);
   try {
@@ -85,6 +87,7 @@ function scheduleFlush() {
 }
 
 export function trackEvent(name: string, properties: Record<string, unknown> = {}, durationMs?: number) {
+  if (usesLocalIosPreferences()) return;
   try {
     const session = readSession();
     touchSession();
@@ -108,6 +111,7 @@ let currentPath: string | null = null;
 let pathEnteredAt = 0;
 
 export function trackPageView(path: string) {
+  if (usesLocalIosPreferences()) return;
   const now = Date.now();
   if (currentPath && currentPath !== path) {
     trackEvent('page_view', { path: currentPath }, now - pathEnteredAt);
@@ -120,6 +124,7 @@ export function trackPageView(path: string) {
 
 /** Initialize global listeners. Idempotent. */
 export function initProductAnalytics() {
+  if (usesLocalIosPreferences()) return;
   if (started) return;
   started = true;
   readSession(); // ensure session row

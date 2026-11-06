@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { setCanonicalName, resolveDisplayName } from '@/lib/displayName';
 import { detectUserTimezone, COMMON_TIMEZONES, allTimezones } from '@/lib/marketHours';
 import { toast } from 'sonner';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 const COUNTRIES = [
   'India', 'United States', 'United Kingdom', 'Canada', 'Australia',
@@ -57,6 +58,7 @@ export default function ProfileSettingsSection({
 
   useEffect(() => {
     if (!user) return;
+    if (usesLocalIosPreferences()) return;
     (async () => {
       const { data } = await supabase
         .from('profiles')
@@ -98,6 +100,7 @@ export default function ProfileSettingsSection({
   const dirty = !isEqual(row, saved);
 
   const handleSave = async () => {
+    if (usesLocalIosPreferences()) return;
     if (!user || !dirty) return;
     setSaving(true);
     const payload: ProfileUpdate = {
@@ -132,6 +135,7 @@ export default function ProfileSettingsSection({
   // Theme is an instant preference — kept separate from the Save flow.
   const setThemePref = async (t: 'system' | 'dark' | 'light') => {
     setTheme(t);
+    if (usesLocalIosPreferences()) return;
     if (!user) return;
     await supabase.from('profiles').update({ theme_preference: t }).eq('id', user.id);
     setSaved(s => ({ ...s, theme_preference: t }));
@@ -140,7 +144,7 @@ export default function ProfileSettingsSection({
 
   return (
     <>
-      {showProfile && (
+      {showProfile && !usesLocalIosPreferences() && (
       <section className="px-4 pt-6">
         <div className="flex items-center gap-2 mb-3">
           <UserIcon className="w-4 h-4 text-primary" />

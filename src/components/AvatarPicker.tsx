@@ -7,6 +7,7 @@ import AchievementIcon from '@/components/AchievementIcon';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { toast } from 'sonner';
 import { getCurrentAvatarPresetId, setCurrentAvatarPresetId } from '@/lib/currentAvatar';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 interface Props {
   onClose: () => void;
@@ -27,6 +28,12 @@ export default function AvatarPicker({ onClose }: Props) {
   const handleSave = async () => {
     if (!user) { onClose(); return; }
     if (selected === currentId) { onClose(); return; }
+    if (usesLocalIosPreferences()) {
+      setCurrentAvatarPresetId(user.id, selected);
+      toast.success('Avatar updated');
+      onClose();
+      return;
+    }
     setSaving(true);
 
     // Run BOTH writes and surface failures — previously profiles errors were swallowed
