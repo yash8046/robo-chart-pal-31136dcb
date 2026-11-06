@@ -3720,6 +3720,7 @@ export type Database = {
           highest_achievement_profit: number
           id: string
           last_ip_country: string | null
+          minimal_personal_data_setup: boolean
           notification_markets: string[]
           notification_timezone: string
           onboarding_completed: boolean
@@ -3748,6 +3749,7 @@ export type Database = {
           highest_achievement_profit?: number
           id: string
           last_ip_country?: string | null
+          minimal_personal_data_setup?: boolean
           notification_markets?: string[]
           notification_timezone?: string
           onboarding_completed?: boolean
@@ -3776,6 +3778,7 @@ export type Database = {
           highest_achievement_profit?: number
           id?: string
           last_ip_country?: string | null
+          minimal_personal_data_setup?: boolean
           notification_markets?: string[]
           notification_timezone?: string
           onboarding_completed?: boolean
@@ -6085,6 +6088,7 @@ export type Database = {
         Returns: number
       }
       cleanup_stock_quotes_cache: { Args: never; Returns: undefined }
+      complete_minimal_account_setup: { Args: never; Returns: undefined }
       consume_credits: {
         Args: {
           _amount: number
