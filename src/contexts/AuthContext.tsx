@@ -8,6 +8,7 @@ import { setActiveCurrency } from '@/lib/exchangeRate';
 import { setSmcStorageUserId } from '@/lib/smcStorage';
 import { setLearningStorageUserId } from '@/lib/tradingEducation';
 import { ensureAuthenticatedAccount } from '@/lib/appleAuthFlow';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 interface AuthContextType {
   user: User | null;
@@ -110,6 +111,13 @@ function resetUserScopedState() {
  */
 async function assignRandomAvatarIfMissing(user: User | null) {
   if (!user) return;
+  if (usesLocalIosPreferences()) {
+    if (!localStorage.getItem(`avatar_preset:${user.id}`)) {
+      const { pickRandomAvatarPresetId } = await import('@/lib/gamificationEngine');
+      localStorage.setItem(`avatar_preset:${user.id}`, pickRandomAvatarPresetId(user.id));
+    }
+    return;
+  }
   try {
     const metaCurrent = (user.user_metadata as { avatar_preset?: string } | null)?.avatar_preset;
     if (metaCurrent && metaCurrent !== 'default') return;

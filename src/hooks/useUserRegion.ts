@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { setActiveCurrency } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
+import { readIosPreferences, saveIosPreferences, usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 export type UserRegion = 'INDIA' | 'GLOBAL';
 export type DisplayCurrency = 'INR' | 'USD';
@@ -31,6 +32,18 @@ export function useUserRegion() {
 
   const refresh = useCallback(async () => {
     if (!user) { setLoading(false); return; }
+    if (usesLocalIosPreferences()) {
+      const local = readIosPreferences(user.id);
+      const next: UserRegionState = {
+        ...DEFAULT_STATE, ...local,
+        display_currency: local.user_region === 'GLOBAL' ? 'USD' : 'INR',
+        region_chosen_at: local.region_chosen_at || 'device-default',
+      };
+      setState(next);
+      setActiveCurrency(next.display_currency);
+      setLoading(false);
+      return;
+    }
     const { data } = await (supabase as any)
       .from('profiles')
       .select('user_region, display_currency, region_chosen_at, notification_markets, notification_timezone')
@@ -69,11 +82,21 @@ export function useUserRegion() {
     setLoading(false);
   }, [user]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    window.addEventListener('ios-device-preferences-updated', refresh);
+    return () => window.removeEventListener('ios-device-preferences-updated', refresh);
+  }, [refresh]);
 
   const update = useCallback(async (patch: Partial<UserRegionState>) => {
     if (!user) return;
     const next = { ...state, ...patch };
+    if (usesLocalIosPreferences()) {
+      saveIosPreferences(user.id, { ...patch, region_chosen_at: patch.region_chosen_at || state.region_chosen_at || 'device-default' });
+      setState(next);
+      setActiveCurrency(next.user_region === 'GLOBAL' ? 'USD' : 'INR');
+      return;
+    }
     setState(next);
     if (patch.display_currency) setActiveCurrency(patch.display_currency);
     await (supabase as any).from('profiles').update(patch).eq('id', user.id);
@@ -85,6 +108,10 @@ export function useUserRegion() {
   ) => {
     if (!user) return;
     const display_currency: DisplayCurrency = region === 'GLOBAL' ? 'USD' : 'INR';
+    if (usesLocalIosPreferences()) {
+      await update({ user_region: region, display_currency, notification_markets: markets, region_chosen_at: new Date().toISOString() });
+      return;
+    }
     // BUG-10 fix: respect the user's actual device timezone instead of hardcoding
     // NY/Kolkata. A Global user in London or an India user in Singapore should
     // get notifications at their local times, not arbitrarily ET/IST.
@@ -125,10 +152,14 @@ export function useUserRegion() {
     // truth and avoids the double-conversion bug we hit when seeding in USD.
     await (supabase as any).rpc('pt_ensure_balance', {});
     setState((s) => ({ ...s, ...patch } as UserRegionState));
-  }, [user]);
+  }, [user, update]);
 
   const dismissLegacyInfo = useCallback(async () => {
     if (!user) return;
+    if (usesLocalIosPreferences()) {
+      await update({ region_chosen_at: 'device-default' });
+      return;
+    }
     const patch = {
       region_chosen_at: new Date().toISOString(),
       user_region: 'INDIA' as UserRegion,
@@ -137,7 +168,7 @@ export function useUserRegion() {
     await (supabase as any).from('profiles').update(patch).eq('id', user.id);
     setState((s) => ({ ...s, ...patch }));
     setActiveCurrency('INR');
-  }, [user]);
+  }, [user, update]);
 
   return { ...state, loading, refresh, update, completeRegionSelection, dismissLegacyInfo };
 }

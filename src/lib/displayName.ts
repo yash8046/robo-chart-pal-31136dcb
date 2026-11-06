@@ -16,6 +16,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { iosDisplayName, usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 const cacheKey = (userId: string) => `algoinsight_profile_name:${userId}`;
 
@@ -67,6 +68,7 @@ function emailPrefix(user: User | null | undefined): string {
 
 /** Resolve the canonical display name from the currently known saved value. */
 export function resolveDisplayName(user: User | null | undefined): string {
+  if (user && usesLocalIosPreferences()) return iosDisplayName(user.id, providerName(user));
   return (savedName || providerName(user) || emailPrefix(user) || 'Trader').trim();
 }
 
@@ -100,6 +102,11 @@ export function clearCanonicalName() {
 export async function loadCanonicalName(user: User | null | undefined) {
   if (!user) {
     clearCanonicalName();
+    return;
+  }
+  if (usesLocalIosPreferences()) {
+    setCanonicalName(user.id, iosDisplayName(user.id, providerName(user)));
+    loadedForUser = user.id;
     return;
   }
   if (loadedForUser === user.id || loadInFlight === user.id) return;

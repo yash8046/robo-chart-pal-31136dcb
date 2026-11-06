@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { initPushNotifications, getNotificationPermissionStatus } from '@/lib/pushNotifications';
 import { toast } from 'sonner';
+import { readIosPreferences, saveIosPreferences, usesLocalIosPreferences } from '@/lib/iosPrivacy';
 import {
   MARKET_LABELS,
   MARKET_SESSIONS,
@@ -98,7 +99,9 @@ export default function NotificationsMarketsSection() {
 
       // Auto-detect & persist timezone the very first time
       const detected = detectUserTimezone();
-      if (!data || (data.user_timezone === 'Asia/Kolkata' && detected !== 'Asia/Kolkata')) {
+      if (usesLocalIosPreferences()) {
+        merged.user_timezone = readIosPreferences(user.id).notification_timezone || detected;
+      } else if (!data || (data.user_timezone === 'Asia/Kolkata' && detected !== 'Asia/Kolkata')) {
         merged.user_timezone = detected;
         await (supabase as any)
           .from('notification_preferences')
@@ -137,12 +140,17 @@ export default function NotificationsMarketsSection() {
     if (!user) return;
     const next = { ...prefs, ...patch };
     setPrefs(next);
+    if (usesLocalIosPreferences() && patch.user_timezone) {
+      saveIosPreferences(user.id, { notification_timezone: patch.user_timezone });
+      return;
+    }
     // Persist the full snapshot so a first-time INSERT doesn't leave
     // every other column at its DB default (which would visibly reset
     // unrelated toggles on the next load).
+    const { user_timezone, ...deliveryPrefs } = next;
     await (supabase as any)
       .from('notification_preferences')
-      .upsert({ user_id: user.id, ...next, ...pushPrefs }, { onConflict: 'user_id' });
+      .upsert({ user_id: user.id, ...(usesLocalIosPreferences() ? deliveryPrefs : next), ...pushPrefs }, { onConflict: 'user_id' });
   };
 
   const toggleMarket = (m: MarketId) => {
@@ -164,9 +172,10 @@ export default function NotificationsMarketsSection() {
     if (!user) return;
     const next = { ...pushPrefs, ...patch };
     setPushPrefs(next);
+    const { user_timezone, ...deliveryPrefs } = prefs;
     await (supabase as any)
       .from('notification_preferences')
-      .upsert({ user_id: user.id, ...prefs, ...next }, { onConflict: 'user_id' });
+      .upsert({ user_id: user.id, ...(usesLocalIosPreferences() ? deliveryPrefs : prefs), ...next }, { onConflict: 'user_id' });
   };
 
   const toggleSlot = (market: MarketId, slot: string, value: boolean) => {

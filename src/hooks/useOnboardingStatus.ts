@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 const RETRY_DELAYS_MS = [1000, 3000, 8000, 15000];
 
@@ -45,6 +46,22 @@ export function useOnboardingStatus() {
       return;
     }
     attempt.current = 0;
+
+    // No iOS demographic wizard. The server still records the minimal setup
+    // flag so existing practice/replay authorization stays fail-closed.
+    if (usesLocalIosPreferences() && !data?.onboarding_completed) {
+      const { error: setupError } = await supabase.rpc('complete_minimal_account_setup');
+      if (setupError) {
+        const delay = RETRY_DELAYS_MS[Math.min(attempt.current, RETRY_DELAYS_MS.length - 1)];
+        attempt.current += 1;
+        retryTimer.current = window.setTimeout(() => { void refetch(); }, delay);
+        setLoading(false);
+        return;
+      }
+      setCompleted(true);
+      setLoading(false);
+      return;
+    }
 
     if (data?.onboarding_completed) {
       setCompleted(true);

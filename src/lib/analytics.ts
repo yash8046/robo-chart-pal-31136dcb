@@ -1,6 +1,7 @@
 // Unified Firebase Analytics — works on web (Firebase JS SDK) and native Android (Capacitor plugin)
 import { Capacitor } from '@capacitor/core';
 import { getFirebaseApp } from './firebaseClient';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 let webAnalytics: any = null;
 let initialized = false;
@@ -22,6 +23,13 @@ async function initWebAnalytics() {
 export async function initAnalytics() {
   if (initialized) return;
   initialized = true;
+  if (usesLocalIosPreferences()) {
+    try {
+      const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');
+      await FirebaseAnalytics.setEnabled({ enabled: false });
+    } catch { /* disabled by native defaults too */ }
+    return;
+  }
   try {
     if (Capacitor.isNativePlatform()) {
       const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');
@@ -36,6 +44,7 @@ export async function initAnalytics() {
 
 /** Log a custom event with optional params. */
 export async function logEvent(name: string, params: Record<string, any> = {}) {
+  if (usesLocalIosPreferences()) return;
   try {
     if (Capacitor.isNativePlatform()) {
       const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');
@@ -53,6 +62,7 @@ export async function logEvent(name: string, params: Record<string, any> = {}) {
 
 /** Track a screen / route view. */
 export async function logScreenView(screenName: string, screenClass?: string) {
+  if (usesLocalIosPreferences()) return;
   try {
     if (Capacitor.isNativePlatform()) {
       const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');
@@ -71,6 +81,7 @@ export async function logScreenView(screenName: string, screenClass?: string) {
 
 /** Associate analytics events with the current user (or pass null to clear). */
 export async function setAnalyticsUserId(userId: string | null) {
+  if (usesLocalIosPreferences()) return;
   try {
     if (Capacitor.isNativePlatform()) {
       const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');
@@ -86,6 +97,7 @@ export async function setAnalyticsUserId(userId: string | null) {
 
 /** Set a user property for segmentation. */
 export async function setAnalyticsUserProperty(key: string, value: string) {
+  if (usesLocalIosPreferences()) return;
   try {
     if (Capacitor.isNativePlatform()) {
       const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');

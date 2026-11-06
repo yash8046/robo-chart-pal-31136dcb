@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { APP_VERSION, BUILD_NUMBER, PLATFORM } from '@/lib/appVersion';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 export type UpdateEvent =
   | 'update_prompt_shown'
@@ -18,6 +19,7 @@ export async function trackUpdateEvent(
     metadata?: Record<string, unknown>;
   } = {},
 ) {
+  if (usesLocalIosPreferences()) return;
   try {
     const { data: { user } } = await supabase.auth.getUser();
     await (supabase as any).from('app_update_events').insert({

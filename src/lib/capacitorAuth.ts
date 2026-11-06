@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { supabase } from '@/integrations/supabase/client';
 import { appleAuthErrorMessage, ensureAuthenticatedAccount } from '@/lib/appleAuthFlow';
+import { saveIosPreferences } from '@/lib/iosPrivacy';
 
 const CUSTOM_SCHEME = 'com.algo.insight';
 const CALLBACK_PATH = 'auth/callback';
@@ -370,7 +371,7 @@ export async function nativeAppleSignIn(): Promise<{ error?: Error }> {
     const idToken = res?.response?.identityToken;
     if (!idToken) return { error: new Error('Apple did not return an identity token.') };
 
-    const { error } = await supabase.auth.signInWithIdToken({
+    const { data: appleSession, error } = await supabase.auth.signInWithIdToken({
       provider: 'apple',
       token: idToken,
       nonce: rawNonce,
@@ -387,14 +388,9 @@ export async function nativeAppleSignIn(): Promise<{ error?: Error }> {
     const givenName = res.response.givenName?.trim() || '';
     const familyName = res.response.familyName?.trim() || '';
     const fullName = `${givenName} ${familyName}`.trim();
-    if (fullName) {
-      try {
-        const { data } = await supabase.auth.getUser();
-        if (!data.user?.user_metadata?.full_name) {
-          await supabase.auth.updateUser({ data: { full_name: fullName.slice(0, 50) } });
-        }
-      } catch {}
-    }
+    // Apple supplies this once. Keep it on this device, never upload it or
+    // request it again; later authorizations retain the local first response.
+    if (fullName && appleSession.user) saveIosPreferences(appleSession.user.id, { appleName: fullName });
     return {};
   } catch (e: any) {
     const msg = e?.message || String(e);

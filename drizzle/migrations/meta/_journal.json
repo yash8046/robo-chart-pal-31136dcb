@@ -288,6 +288,13 @@
       "when": 1793557108607,
       "tag": "0040_fno_commit_amo_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1793941091103,
+      "tag": "0041_minimal_personal_data_account_setup",
+      "breakpoints": true
     }
   ]
 }
