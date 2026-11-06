@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { setActiveCurrency } from '@/lib/exchangeRate';
+import { readIosPreferences, usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 export type AccountRegion = 'INDIA' | 'GLOBAL';
 
@@ -19,6 +20,10 @@ export function currencyForRegion(region: string | null | undefined): 'INR' | 'U
  * so no screen can be left showing the wrong currency.
  */
 export async function syncAccountCurrency(userId: string): Promise<void> {
+  if (usesLocalIosPreferences()) {
+    setActiveCurrency(currencyForRegion(readIosPreferences(userId).user_region));
+    return;
+  }
   try {
     const { data, error } = await (supabase as any)
       .from('profiles')

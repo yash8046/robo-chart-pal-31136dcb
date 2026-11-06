@@ -1,5 +1,7 @@
 # Frontend architecture
 
+- Native iOS skips demographic onboarding via authenticated minimal setup; provider names, region/currency, appearance, avatars and chart UI stay device-local, while server-priced ledgers, billing, delivery preferences and access checks remain authoritative. Analytics is disabled on iOS to avoid optional telemetry collection.
+
 - F&O displays use one server pricing instant per quote across chain, futures, ticket and positions; replay chart axes label bar opens while execution retains completion timestamps, preventing clock drift and interval offsets.
 
 - Fullscreen ad preparation is demand-driven and deduplicated in flight; initialization, account refresh and dismissal never refill caches, while visible banners/native slots retain their existing lifecycle to avoid speculative requests.
