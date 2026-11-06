@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import BrandLogo from '@/components/BrandLogo';
 import BrandWordmark from '@/components/BrandWordmark';
 import { appleAuthErrorMessage, debugAppleAuth, getAppleAuthRuntime, getNativeBridgeCallbackUrl, getWebAppleCallbackUrl } from '@/lib/appleAuthFlow';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 // ReDoS-safe input validation with bounded length caps.
 // zod's .email() uses a linear-time matcher; we additionally cap length
@@ -216,7 +217,7 @@ export default function AuthPage() {
       return;
     }
     let safeFullName = '';
-    if (!isLogin) {
+    if (!isLogin && !usesLocalIosPreferences()) {
       const nameParsed = fullNameSchema.safeParse(fullName);
       if (!nameParsed.success) {
         toast.error(nameParsed.error.issues[0]?.message || 'Invalid name');
@@ -242,7 +243,7 @@ export default function AuthPage() {
         // Custom verification: account + one-time link created server-side,
         // email delivered through Resend (never the default sender).
         const { data, error } = await supabase.functions.invoke('request-signup', {
-          body: { email: emailParsed.data, password: passwordParsed.data, full_name: safeFullName },
+          body: { email: emailParsed.data, password: passwordParsed.data, ...(usesLocalIosPreferences() ? {} : { full_name: safeFullName }) },
         });
         if (error) {
           let msg = error.message;
@@ -352,7 +353,7 @@ export default function AuthPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
-            {!isLogin && signupEnabled && (
+            {!isLogin && signupEnabled && !usesLocalIosPreferences() && (
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <input type="text" placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)}
