@@ -1,4 +1,3 @@
-import AppTrackingTransparency
 import Foundation
 import UIKit
 import GoogleMobileAds
@@ -39,46 +38,21 @@ import GoogleMobileAds
         startedAt = CFAbsoluteTimeGetCurrent()
         lock.unlock()
 
-        // Apple 2.1 / ATT: ask for tracking permission BEFORE the ads SDK
-        // starts (and therefore before any ad identifier is collected).
-        requestTrackingThenStartAds()
+        // iOS privacy: never request tracking authorization or enable IDFA.
+        startContextualAds()
 
     }
 
-    private func requestTrackingThenStartAds() {
+    private func startContextualAds() {
         let startSdk = {
             NSLog("[Startup] AdMob initialization started")
             MobileAds.shared.start { _ in self.markReady(reason: "sdk") }
-            // Bounded fallback, armed only AFTER the ATT decision so no ad
-            // can load while the tracking prompt is still pending.
+            // Bounded readiness fallback; ads never block app content.
             DispatchQueue.main.asyncAfter(deadline: .now() + self.readinessFallbackSeconds) {
                 if !self.isReady { self.markReady(reason: "timeout-fallback") }
             }
         }
-        guard #available(iOS 14, *) else { DispatchQueue.main.async(execute: startSdk); return }
-        // The system prompt is silently ignored unless the app is .active,
-        // so wait for activation (important on iOS 17+/27).
-        func ask() {
-            ATTrackingManager.requestTrackingAuthorization { status in
-                NSLog("[ATT] status=\(status.rawValue)")
-                DispatchQueue.main.async(execute: startSdk)
-            }
-        }
-        DispatchQueue.main.async {
-            if ATTrackingManager.trackingAuthorizationStatus != .notDetermined { startSdk(); return }
-            if UIApplication.shared.applicationState == .active {
-                // Small delay so the prompt isn't swallowed during launch.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { ask() }
-            } else {
-                var token: NSObjectProtocol?
-                token = NotificationCenter.default.addObserver(
-                    forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-                ) { _ in
-                    if let t = token { NotificationCenter.default.removeObserver(t) }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { ask() }
-                }
-            }
-        }
+        DispatchQueue.main.async(execute: startSdk)
     }
 
     private func markReady(reason: String) {
