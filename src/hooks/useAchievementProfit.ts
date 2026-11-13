@@ -57,10 +57,9 @@ export function useAchievementProfit() {
   }, [user]);
 
   /**
-   * Push the locally-computed live profit to the server. The RPC sums trade
-   * data from the DB and adds these extras (e.g. crypto/SIP unrealized which
-   * the DB doesn't have current prices for), then updates the watermark
-   * server-side. Throttled to once every 30s to avoid spam.
+   * Ask the server to recalculate the watermark from its own records. The
+   * local value is ignored (kept for API compatibility). Throttled to once
+   * every 30s to avoid spam.
    */
   const syncFromLocal = useCallback(async (localCurrentProfit: number) => {
     if (!user) return;
