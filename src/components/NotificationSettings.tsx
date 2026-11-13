@@ -23,9 +23,8 @@ const DEFAULTS: Prefs = {
 };
 
 const ROWS: { key: keyof Prefs; label: string; desc: string }[] = [
-  { key: 'portfolio_updates', label: 'Portfolio movers', desc: 'When a holding (stock, crypto or SIP) moves ±3% or more' },
+  { key: 'portfolio_updates', label: 'Portfolio movers', desc: 'Paid plans · at most hourly during market hours when a holding moves ±3% or more' },
   { key: 'watchlist_alerts', label: 'Watchlist movers', desc: 'Hourly during market hours when a watchlist stock moves ±3% or more' },
-  { key: 'market_insights', label: 'Market bells', desc: 'India: 9:15 AM & 3:30 PM IST · US: 7 PM & 11 PM IST' },
   { key: 'education',       label: 'Daily learning tips',   desc: '6:30 PM IST — one bite-sized concept per day' },
   { key: 'price_alerts',    label: 'Price alerts',          desc: 'When a watched stock crosses your threshold' },
   { key: 'sip_updates',     label: 'SIP & portfolio',       desc: 'SIP installments and portfolio milestones' },

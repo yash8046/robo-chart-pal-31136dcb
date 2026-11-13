@@ -143,7 +143,8 @@ export const CRYPTO_EVENT_SLOTS: { id: string; label: string; desc: string }[] =
 /** Crypto scheduled slots projected to a specific user timezone, ready for UI. */
 export function getCryptoScheduledSlots(userTz: string, refUtcMs = Date.now()): ScheduledSlot[] {
   return CRYPTO_SCHEDULED_SLOTS.map(({ id, hour, minute, label }) => {
-    const utcMs = marketDateOnUtc(refUtcMs, userTz, hour, minute);
+    // Dispatch is anchored to IST; show it converted to the user's zone.
+    const utcMs = marketDateOnUtc(refUtcMs, 'Asia/Kolkata', hour, minute);
     return {
       id, label, utcMs,
       localTime: fmtTime(utcMs, userTz),

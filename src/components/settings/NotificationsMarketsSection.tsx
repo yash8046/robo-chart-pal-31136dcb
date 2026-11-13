@@ -18,6 +18,7 @@ import {
   allTimezones,
   COMMON_TIMEZONES,
 } from '@/lib/marketHours';
+import { DEFAULT_MARKET_SCHEDULE } from '../../../supabase/functions/_shared/notifications/timing';
 
 type Prefs = {
   user_timezone: string;
@@ -29,14 +30,11 @@ type Prefs = {
 const DEFAULTS: Prefs = {
   user_timezone: 'Asia/Kolkata',
   notifications_enabled: true,
-  selected_notification_markets: ['IN', 'US', 'CRYPTO'],
+  selected_notification_markets: ['IN', 'CRYPTO'],
   market_schedule_preferences: {
-    IN: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: true, pre_close_60: false, close: true, eod_summary: true },
-    US: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: false, close: true, eod_summary: true },
-    CRYPTO: {
-      morning_brief: true, midday: true, eod_summary: true,
-      limit_executed: true, stop_loss_hit: true, take_profit_hit: true,
-    },
+    IN: { ...DEFAULT_MARKET_SCHEDULE.IN },
+    US: { ...DEFAULT_MARKET_SCHEDULE.US },
+    CRYPTO: { ...DEFAULT_MARKET_SCHEDULE.CRYPTO, limit_executed: true, stop_loss_hit: true, take_profit_hit: true },
   },
 };
 
@@ -56,9 +54,8 @@ const PUSH_DEFAULTS: PushPrefs = {
 };
 
 const PUSH_ROWS: { key: keyof PushPrefs; label: string; desc: string }[] = [
-  { key: 'portfolio_updates', label: 'Portfolio movers', desc: 'When a holding (stock, crypto or SIP) moves ±3% or more' },
+  { key: 'portfolio_updates', label: 'Portfolio movers', desc: 'Paid plans · at most hourly during market hours when a holding moves ±3% or more' },
   { key: 'watchlist_alerts', label: 'Watchlist movers', desc: 'Hourly during market hours when a watchlist stock moves ±3% or more' },
-  { key: 'market_insights', label: 'Market bells', desc: 'India: 9:15 AM & 3:30 PM IST · US: 7 PM & 11 PM IST' },
   { key: 'education',       label: 'Daily learning tips',   desc: '6:30 PM IST — one bite-sized concept per day' },
   { key: 'price_alerts',    label: 'Price alerts',          desc: 'When a watched stock crosses your threshold' },
   { key: 'sip_updates',     label: 'SIP & portfolio',       desc: 'SIP installments and portfolio milestones' },
@@ -354,7 +351,7 @@ function MarketScheduleCard({
                 <p className="text-[9.5px] font-mono text-muted-foreground/80">{s.localTime} · {userTz}</p>
               </div>
               <Switch
-                checked={slotPrefs[s.id] !== false}
+                checked={slotPrefs[s.id] === true}
                 onCheckedChange={(v) => onToggleSlot(s.id, v)}
               />
             </div>
