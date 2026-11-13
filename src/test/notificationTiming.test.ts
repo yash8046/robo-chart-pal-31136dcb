@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { getStockMarketSlots } from '@/lib/marketHours';
-import { stockMiddayMinute, DIGEST_CRON, CRYPTO_MOVER_TYPES } from '../../supabase/functions/_shared/notifications/timing';
+import { getStockMarketSlots, getCryptoScheduledSlots } from '@/lib/marketHours';
+import { stockMiddayMinute, JOB_CRON, DEFAULT_MARKET_SCHEDULE, defaultNotificationMarkets } from '../../supabase/functions/_shared/notifications/timing';
+import { syncsAchievements } from '@/lib/deviceAchievements';
 
 describe('requested notification timing', () => {
   it('sets India midday to 12:20 instead of the 12:22 midpoint', () => {
@@ -11,14 +12,39 @@ describe('requested notification timing', () => {
   it('preserves the US local midpoint', () => {
     expect(stockMiddayMinute('US', 570, 960)).toBe(765);
   });
-  it('separates noon and 9pm digests without increasing job frequency', () => {
-    expect(DIGEST_CRON.stocks).toBe('5 7,16 * * 1-5');
-    expect(DIGEST_CRON.cryptoMovers).toBe('10 3,7,11,15 * * *');
-    // Existing session summaries stay at 12:00/21:00 IST, so neither
-    // changed digest shares their UTC minute (:30).
-    expect(DIGEST_CRON.stocks.split(' ')[0]).not.toBe('30');
-    expect(DIGEST_CRON.cryptoMovers.split(' ')[0]).not.toBe('30');
-    expect(CRYPTO_MOVER_TYPES[20]).toBe('losers');
-    expect(CRYPTO_MOVER_TYPES[21]).toBeUndefined();
+  it('runs portfolio movers once an hour, only in market hours', () => {
+    const [minute, hours] = JOB_CRON.portfolioMovers.split(' ');
+    expect(minute).toBe('15'); // a single run per hour
+    expect(hours.split(',').map(Number)).toEqual([4, 5, 6, 7, 8, 9, 14, 15, 16, 17, 18, 19, 20]);
+    expect(JOB_CRON.portfolioMovers.endsWith('1-5')).toBe(true);
+  });
+  it('sends milestones at 17:00 IST, not 03:00 IST', () => {
+    expect(JOB_CRON.milestones).toBe('30 11 * * *');
+  });
+});
+
+describe('default notification structure', () => {
+  it('India 3/day, US 2/day, crypto 1/day', () => {
+    const on = (m: keyof typeof DEFAULT_MARKET_SCHEDULE) => Object.entries(DEFAULT_MARKET_SCHEDULE[m]).filter(([, v]) => v).map(([k]) => k);
+    expect(on('IN')).toEqual(['open', 'midday', 'eod_summary']);
+    expect(on('US')).toEqual(['open', 'eod_summary']);
+    expect(on('CRYPTO')).toEqual(['eod_summary']);
+  });
+  it('picks markets from the account region', () => {
+    expect(defaultNotificationMarkets('INDIA')).toEqual(['IN', 'CRYPTO']);
+    expect(defaultNotificationMarkets('GLOBAL')).toEqual(['US', 'CRYPTO']);
+  });
+  it('shows the crypto 9 PM IST slot at the matching local time', () => {
+    const slot = getCryptoScheduledSlots('America/New_York', Date.parse('2026-11-13T10:00:00Z')).find(s => s.id === 'eod_summary');
+    expect(slot?.utcMs).toBe(Date.parse('2026-11-13T15:30:00Z'));
+  });
+});
+
+describe('achievement sync', () => {
+  it('syncs only paid plans, including Basic ₹99', () => {
+    expect(syncsAchievements('starter')).toBe(false);
+    expect(syncsAchievements('starter_plus')).toBe(true);
+    expect(syncsAchievements('trader')).toBe(true);
+    expect(syncsAchievements('pro')).toBe(true);
   });
 });
