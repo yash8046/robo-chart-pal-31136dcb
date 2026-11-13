@@ -245,14 +245,14 @@ export function useGamification() {
       return;
     }
 
-    // DB-level dedupe: real INSERT (not upsert) — if a row already exists,
-    // the unique constraint will return code 23505 and we skip the celebration.
-    const { error: insertErr } = await supabase
-      .from('user_achievements')
-      .insert({ user_id: user.id, achievement_id: achievementId });
+    // Server-verified claim: the database checks the achievement against
+    // server-owned evidence (trades, profit watermark, streaks, levels…) and
+    // inserts it only when earned. Direct inserts are not permitted.
+    const { data: claimStatus, error: claimErr } = await supabase.rpc('claim_achievement', {
+      _achievement_id: achievementId,
+    });
 
-    const alreadyExisted = !!insertErr && (insertErr as any).code === '23505';
-    if (alreadyExisted) {
+    if (!claimErr && claimStatus === 'already') {
       // Mark as unlocked locally so future calls short-circuit, but DON'T celebrate or re-award XP.
       setState(prev => ({
         ...prev,
@@ -265,11 +265,10 @@ export function useGamification() {
       return;
     }
 
-    // Any other error (e.g. offline / network failure) — abort silently.
+    // Network error or not (yet) eligible on the server — abort silently.
     // Do NOT celebrate, do NOT award XP, do NOT mark as unlocked locally.
-    // The migration hook will retry the unlock on the next session when online,
-    // and that retry will be the single source of truth for the celebration.
-    if (insertErr) {
+    // The migration hook retries on the next session.
+    if (claimErr || claimStatus !== 'unlocked') {
       inFlightUnlocksRef.current.delete(achievementId);
       return;
     }

@@ -11,7 +11,6 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { fetchAllTickers } from '@/lib/binanceApi';
-import { supabase } from '@/integrations/supabase/client';
 
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 let lastStockRefresh = 0;
@@ -51,10 +50,8 @@ export function usePositionPriceRefresh(options?: RefreshOptions) {
             if (!active) return;
             const price = data.regularMarketPrice || data.candles?.at(-1)?.close;
             if (price && price > 0) {
+              // Display-only: stored position prices are refreshed server-side.
               updateStockPrice(pos.symbol, price, data.previousClose || pos.entryPrice);
-              const normalized = useTradingStore.getState().positions.find((p) => p.id === pos.id);
-              const finalPrice = normalized?.currentPrice ?? price;
-              supabase.from('paper_positions').update({ current_price: finalPrice }).eq('id', pos.id).then(() => {});
             }
           } catch {}
         })
@@ -84,13 +81,8 @@ export function usePositionPriceRefresh(options?: RefreshOptions) {
           symbols.map(async (symbol) => {
             const lastUsd = Number(tickers.get(symbol)?.lastPrice);
             if (!Number.isFinite(lastUsd) || lastUsd <= 0) return;
+            // Display-only: stored position prices are refreshed server-side.
             updateCryptoPrice(symbol, lastUsd);
-            const matching = useCryptoStore.getState().positions.filter((p) => p.pair === symbol);
-            await Promise.allSettled(
-              matching.map((p) =>
-                supabase.from('paper_positions').update({ current_price: p.currentPrice }).eq('id', p.id)
-              )
-            );
           })
         );
         if (active) lastCryptoRefresh = Date.now();
