@@ -129,7 +129,8 @@ Deno.serve(async (req) => {
       user_ids: [uid],
       title: `${emoji} Milestone unlocked!`,
       body: `You crossed ${t.label}. Keep going!`,
-      category: "announcement",
+      // Settings lists milestones under "SIP & portfolio" (sip_updates).
+      category: "sip_update",
       ignore_daily_cap: true,
       data: {
         type: "milestone",

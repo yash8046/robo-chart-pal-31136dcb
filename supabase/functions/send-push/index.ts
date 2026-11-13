@@ -28,6 +28,9 @@ async function chunkedIn(ids: string[], run: (slice: string[]) => PromiseLike<{ 
   return out;
 }
 
+// Inbox rows have no per-user name; drop the {name} token instead of storing it raw.
+const stripNameToken = (s: string) => (s || '').replace(/,\s*\{name\}/g, '').replace(/\{name\},?\s*/g, '').trim();
+
 const PREF_COLUMN: Record<string, string> = {
   price_alert: 'price_alerts', sip: 'sip_updates', announcement: 'announcements',
   market_insight: 'market_insights', education: 'education', portfolio_update: 'portfolio_updates',
@@ -152,7 +155,7 @@ async function sendToAllEligible(admin: any, o: {
       }
 
       if (!o.isBroadcast && !o.skip_center && !o.dry_run && !o.test) {
-        const centerRows = [...users].map((uid) => ({ user_id: uid, category: storedCategory, title: o.title, body: o.body, data: notifPayload }));
+        const centerRows = [...users].map((uid) => ({ user_id: uid, category: storedCategory, title: stripNameToken(o.title), body: stripNameToken(o.body), data: notifPayload }));
         const { error } = await admin.from('notifications').insert(centerRows);
         if (error && error.code !== '23505') console.warn('[send-push] notif insert err', error);
         stats.center_written += centerRows.length;
@@ -699,7 +702,7 @@ async function personalSend(ctx: any): Promise<Response> {
         const rows = targetUserIds.map((uid) => ({
           user_id: uid,
           category: storedCategory,
-          title, body,
+          title: stripNameToken(title), body: stripNameToken(body),
           data: notifPayload,
         }));
         for (let i = 0; i < rows.length; i += 500) {
