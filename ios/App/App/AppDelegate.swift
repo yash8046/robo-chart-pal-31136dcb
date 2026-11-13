@@ -82,8 +82,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
-        // Restart any tasks that were paused (or not yet started) while the application was inactive.
-        StartupTraceLog.mark("App became active")
+        // Scene lifecycle: activation is traced in SceneDelegate.sceneDidBecomeActive.
     }
 
 
