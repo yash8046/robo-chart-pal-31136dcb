@@ -1,6 +1,6 @@
 # Edge Function Rules
 
-- Notification timings live in shared notifications/timing.ts and feed Settings plus session/mover jobs; existing cron jobs are rescheduled in place without changing their authenticated commands or increasing cadence, keeping user-visible times and dispatch aligned.
+- Notification timings and default schedules live in shared notifications/timing.ts and feed Settings, onboarding and session/mover jobs; every scheduled push must map to a Settings toggle (no substitute or digest pushes); existing cron jobs are rescheduled in place without changing their authenticated commands or increasing cadence, keeping user-visible times and dispatch aligned.
 
 - Generation entrypoints append shared ai/writingQuality.ts rules after purpose/tier/language instructions; perform evidence then editorial checks in the same call, preserving providers, schemas, compliance and billing. Additional model reviews require explicit opt-in because quality rules must not multiply paid calls.
 
