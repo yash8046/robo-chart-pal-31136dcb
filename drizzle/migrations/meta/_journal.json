@@ -295,6 +295,13 @@
       "when": 1793941091103,
       "tag": "0041_minimal_personal_data_account_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1794565078395,
+      "tag": "0042_server_verified_achievements",
+      "breakpoints": true
     }
   ]
 }
