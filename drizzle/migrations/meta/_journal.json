@@ -309,6 +309,13 @@
       "when": 1794566022903,
       "tag": "0043_paid_portfolio_alerts_and_achievement_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1794566709739,
+      "tag": "0044_audit_logs_keep_deleted_actor",
+      "breakpoints": true
     }
   ]
 }
