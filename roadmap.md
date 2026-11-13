@@ -40,3 +40,11 @@
 - Live GTT trigger during market hours (evaluator skips when closed) — verify next session
 - AMO release at 09:12 IST next trading day — verify next session
 - Realtime fill delivery on installed Android device
+
+## Notifications, onboarding reset, paid-only achievement sync
+- [ ] Set onboarding to not completed for svskdmw476@privaterelay.appleid.com
+- [ ] Remove notifications not shown in Settings (crypto movers 08:40/12:40/16:40/20:40, top gainers digest, closed-market crypto substitutes, 3 AM milestones)
+- [ ] Portfolio movers: paid plans only, at most once per hour, market hours only
+- [ ] Lean default schedule for all users (region-based markets, ~3–5/day) and Settings copy that matches dispatch
+- [ ] Clear the 40k-row notification inbox history
+- [ ] Achievements: paid users sync to server; free users keep them on device; upgrade syncs device achievements
