@@ -4,8 +4,8 @@
  * Reads `profiles.highest_achievement_profit` (the high-water mark used by
  * milestone achievements — it never decreases) and `current_achievement_profit`
  * (the latest snapshot for display). Pushes any locally-computed value that
- * exceeds the stored watermark back to the server via the `recalc_achievement_profit`
- * RPC, which also incorporates server-side trade + position data.
+ * Asks the server to recalculate it via `recalc_achievement_profit`, which uses
+ * only server-side trade + position data (the app cannot write it).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -41,7 +41,7 @@ export function useAchievementProfit() {
         .eq('id', user.id)
         .maybeSingle();
       if (data) {
-        const highest = Math.max(cached, Number(data.highest_achievement_profit ?? 0));
+        const highest = Number(data.highest_achievement_profit ?? 0);
         const current = Number(data.current_achievement_profit ?? 0);
         localStorage.setItem(STORAGE_KEY(user.id), String(highest));
         setState({
@@ -68,38 +68,23 @@ export function useAchievementProfit() {
     if (now - lastSyncRef.current < 30_000 && localCurrentProfit <= state.highest) return;
     lastSyncRef.current = now;
 
-    // Pass only the unrealized extras the server can't compute (crypto/SIP
-    // positions live client-side). We pass the WHOLE local total under
-    // _extra_unrealized=0 strategy isn't right — instead, pass localCurrent
-    // minus what the server already knows. Safer: ask the RPC for the truth
-    // then take max() with localCurrent.
-    const { data } = await supabase.rpc('recalc_achievement_profit', {
+    // The server computes the watermark from its own trade and position
+    // records; the app never writes it.
+    void localCurrentProfit;
+    const { data, error } = await supabase.rpc('recalc_achievement_profit', {
       _user_id: user.id,
       _extra_realized: 0,
       _extra_unrealized: 0,
     });
+    if (error) return;
     const row = Array.isArray(data) ? data[0] : data;
     const serverHighest = Number(row?.out_highest ?? 0);
     const serverCurrent = Number(row?.out_current ?? 0);
-    const mergedCurrent = Math.max(serverCurrent, localCurrentProfit);
-    const mergedHighest = Math.max(serverHighest, mergedCurrent, state.highest);
-
-    // If local pushed the watermark higher than the server saw, persist it.
-    if (mergedHighest > serverHighest) {
-      await supabase
-        .from('profiles')
-        .update({
-          highest_achievement_profit: mergedHighest,
-          current_achievement_profit: mergedCurrent,
-          achievement_profit_last_recalc: new Date().toISOString(),
-        })
-        .eq('id', user.id);
-    }
-    localStorage.setItem(STORAGE_KEY(user.id), String(mergedHighest));
+    localStorage.setItem(STORAGE_KEY(user.id), String(serverHighest));
     setState({
-      highest: mergedHighest,
-      current: mergedCurrent,
-      lastRecalc: new Date().toISOString(),
+      highest: serverHighest,
+      current: serverCurrent,
+      lastRecalc: row?.out_last_recalc ?? new Date().toISOString(),
       loaded: true,
     });
   }, [user, state.highest]);
