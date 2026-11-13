@@ -404,7 +404,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
           >
             {step === 0 && <StepWelcome onContinue={goNext} />}
             {step === 1 && (
-              <StepRegion region={region} onChange={setRegion} />
+              <StepRegion region={region} onChange={(r) => { setRegion(r); setPrefs(p => ({ ...p, selected_notification_markets: defaultNotificationMarkets(r) })); }} />
             )}
             {step === 2 && (
               <StepProfile
