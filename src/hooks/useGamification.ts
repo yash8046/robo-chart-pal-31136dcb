@@ -18,6 +18,8 @@ import {
 import { useStreak } from '@/hooks/useStreak';
 import { useDailyMissions } from '@/hooks/useDailyMissions';
 import { useDailyXPCap } from '@/hooks/useDailyXPCap';
+import { useSubscription } from '@/hooks/useSubscription';
+import { addDeviceAchievement, readDeviceAchievements, removeDeviceAchievements, syncsAchievements } from '@/lib/deviceAchievements';
 
 export interface CelebrationEvent {
   type: 'level_up' | 'achievement' | 'mission_complete';
@@ -83,6 +85,12 @@ export function useGamification() {
   const { streak, streakXPEarned } = useStreak();
   const { missions, trackAction: trackMissionAction, refetch: refetchMissions, bonusAwarded } = useDailyMissions();
   const { checkAndIncrement } = useDailyXPCap();
+  const { plan, loading: planLoading } = useSubscription();
+  const isPaid = !planLoading && syncsAchievements(plan);
+  const isPaidRef = useRef(isPaid);
+  isPaidRef.current = isPaid;
+
+  const serverAchievementsRef = useRef<Set<string>>(new Set());
 
   // Fetch user level + achievements
   const fetchState = useCallback(async () => {
@@ -111,7 +119,10 @@ export function useGamification() {
         await supabase.from('user_levels').insert({ user_id: user.id, xp: 0, level: 1, tag: 'Beginner' });
       }
 
-      const unlockedAchievements = (achieveRes.data || []).map((a: any) => a.achievement_id);
+      const serverIds = (achieveRes.data || []).map((a: any) => a.achievement_id as string);
+      // Free-plan achievements are kept on this device only.
+      const unlockedAchievements = Array.from(new Set([...serverIds, ...readDeviceAchievements(user.id)]));
+      serverAchievementsRef.current = new Set(serverIds);
       const derivedLevel = getLevelFromXP(xp);
       const safeLevel = Math.max(1, Math.min(storedLevel, derivedLevel));
       const currentFloor = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel - 1);
@@ -245,6 +256,32 @@ export function useGamification() {
       return;
     }
 
+    // Free plans: keep the achievement on this device only (no server write,
+    // no server XP). It is claimed on the server after an upgrade.
+    const celebrateLocal = () => {
+      addDeviceAchievement(user.id, achievementId);
+      setState(prev => ({
+        ...prev,
+        unlockedAchievements: prev.unlockedAchievements.includes(achievementId)
+          ? prev.unlockedAchievements
+          : [...prev.unlockedAchievements, achievementId],
+      }));
+      celebratedRef.current.add(achievementId);
+      inFlightUnlocksRef.current.delete(achievementId);
+      setCelebration(prev => {
+        const next = { type: 'achievement', achievement } as CelebrationEvent;
+        if (prev) {
+          celebrationQueueRef.current.push(next);
+          return prev;
+        }
+        return next;
+      });
+    };
+    if (!isPaidRef.current) {
+      celebrateLocal();
+      return;
+    }
+
     // Server-verified claim: the database checks the achievement against
     // server-owned evidence (trades, profit watermark, streaks, levels…) and
     // inserts it only when earned. Direct inserts are not permitted.
@@ -262,6 +299,12 @@ export function useGamification() {
       }));
       celebratedRef.current.add(achievementId);
       inFlightUnlocksRef.current.delete(achievementId);
+      return;
+    }
+
+    // Server sees a free plan (e.g. lapsed) — fall back to device storage.
+    if (!claimErr && claimStatus === 'not_paid') {
+      celebrateLocal();
       return;
     }
 
@@ -297,6 +340,35 @@ export function useGamification() {
       return next;
     });
   }, [user, loading, addXPDirect]);
+
+  // Upgrade sync: once on a paid plan, claim device-only achievements on the
+  // server (still verified there). Synced ones leave device storage; XP for
+  // them is granted only after the server accepts the claim.
+  const syncingRef = useRef(false);
+  useEffect(() => {
+    if (!user || !isPaid || loading || !fetchedRef.current || syncingRef.current) return;
+    const pending = readDeviceAchievements(user.id).filter(id => !serverAchievementsRef.current.has(id));
+    if (!pending.length) return;
+    syncingRef.current = true;
+    (async () => {
+      const synced: string[] = [];
+      for (const id of pending) {
+        const { data: status, error } = await supabase.rpc('claim_achievement', { _achievement_id: id });
+        if (error) break;
+        if (status === 'unlocked' || status === 'already') {
+          synced.push(id);
+          serverAchievementsRef.current.add(id);
+          if (status === 'unlocked') {
+            const a = getAchievementById(id);
+            if (a) await addXPDirect(a.xpReward);
+          }
+        }
+        if (status === 'not_paid') break;
+      }
+      removeDeviceAchievements(user.id, synced);
+      syncingRef.current = false;
+    })();
+  }, [user, isPaid, loading, addXPDirect]);
 
   const trackFeatureUse = useCallback(async (key: TrackingKey) => {
     if (!user) return 0;

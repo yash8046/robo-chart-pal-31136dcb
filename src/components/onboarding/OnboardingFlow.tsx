@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DEFAULT_MARKET_SCHEDULE, defaultNotificationMarkets } from '../../../supabase/functions/_shared/notifications/timing';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
@@ -74,11 +75,11 @@ type NotifPrefs = {
 
 const DEFAULT_PREFS: NotifPrefs = {
   notifications_enabled: true,
-  selected_notification_markets: ['IN', 'US', 'CRYPTO'],
+  selected_notification_markets: ['IN', 'CRYPTO'],
   market_schedule_preferences: {
-    IN: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: true, pre_close_60: false, close: true, eod_summary: true },
-    US: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: false, close: true, eod_summary: true },
-    CRYPTO: { morning_brief: true, midday: true, eod_summary: true, limit_executed: true, stop_loss_hit: true, take_profit_hit: true },
+    IN: { ...DEFAULT_MARKET_SCHEDULE.IN },
+    US: { ...DEFAULT_MARKET_SCHEDULE.US },
+    CRYPTO: { ...DEFAULT_MARKET_SCHEDULE.CRYPTO, limit_executed: true, stop_loss_hit: true, take_profit_hit: true },
   },
   top_gainers_frequency: 'open_close',
   top_losers_frequency: 'off',
@@ -403,7 +404,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
           >
             {step === 0 && <StepWelcome onContinue={goNext} />}
             {step === 1 && (
-              <StepRegion region={region} onChange={setRegion} />
+              <StepRegion region={region} onChange={(r) => { setRegion(r); setPrefs(p => ({ ...p, selected_notification_markets: defaultNotificationMarkets(r) })); }} />
             )}
             {step === 2 && (
               <StepProfile
@@ -956,7 +957,7 @@ function StepNotificationConfig({
           </div>
           <Row label="Price alerts" desc="When a symbol crosses your set price" checked={prefs.price_alerts} onChange={(v) => onPrefs({ price_alerts: v })} />
           <Row label="Watchlist movers" desc="Any watchlist symbol moving ≥3% today" checked={prefs.watchlist_alerts} onChange={(v) => onPrefs({ watchlist_alerts: v })} />
-          <Row label="Portfolio movers" desc="A holding moves ≥3% today" checked={prefs.portfolio_updates} onChange={(v) => onPrefs({ portfolio_updates: v })} />
+          <Row label="Portfolio movers" desc="Paid plans · a holding moves ≥3% (at most hourly)" checked={prefs.portfolio_updates} onChange={(v) => onPrefs({ portfolio_updates: v })} />
           <Row label="Limit order filled" desc="Your limit BUY/SELL order executes" checked={prefs.limit_filled} onChange={(v) => onPrefs({ limit_filled: v })} />
           <Row label="Stop-loss hit" desc="A stop-loss order triggers" checked={prefs.stop_loss_hit} onChange={(v) => onPrefs({ stop_loss_hit: v })} />
           <Row label="Target / take-profit hit" desc="A take-profit order fills" checked={prefs.take_profit_hit} onChange={(v) => onPrefs({ take_profit_hit: v })} />
@@ -969,7 +970,6 @@ function StepNotificationConfig({
             <span className="text-lg">💡</span>
             <p className="text-[13px] font-bold text-foreground">Insights & updates</p>
           </div>
-          <Row label="Market insights" desc="Top gainers, losers, crypto movers" checked={prefs.market_insights} onChange={(v) => onPrefs({ market_insights: v })} />
           <Row label="Learning tips" desc="Daily educational nuggets" checked={prefs.education} onChange={(v) => onPrefs({ education: v })} />
           <Row label="App announcements" desc="New features & important updates" checked={prefs.announcements} onChange={(v) => onPrefs({ announcements: v })} last />
         </div>
@@ -1053,7 +1053,7 @@ function CryptoMarketCard({
           key={s.id}
           label={s.label}
           desc={`${s.localTime} · ${timezone}`}
-          checked={slots[s.id] !== false}
+          checked={slots[s.id] === true}
           onChange={(v) => onSlot(s.id, v)}
           last={i === slotList.length - 1}
         />
