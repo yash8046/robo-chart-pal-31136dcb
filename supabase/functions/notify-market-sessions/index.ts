@@ -289,15 +289,10 @@ Deno.serve(async (req) => {
     // Determine which stock markets are *actually trading today* (weekend +
     // exchange-holiday aware). Closed markets are skipped entirely — no
     // substitute pushes, so only slots shown in Settings are ever sent.
-    const closedStockMarkets: Market[] = [];
-
     for (const m of stockMarkets) {
       const info = getZoneInfo(now, MARKETS[m].zone);
       const tradingToday = !isWeekend(info.weekday) && isTradingDay(now, m);
-      if (!tradingToday) {
-        closedStockMarkets.push(m);
-        continue;
-      }
+      if (!tradingToday) continue;
       const prefs = (u.market_schedule_preferences || {})[m] || {};
 
       for (const s of slotsForMarket(m)) {
