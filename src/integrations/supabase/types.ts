@@ -6043,6 +6043,10 @@ export type Database = {
         Returns: Json
       }
       claim_achievement: { Args: { _achievement_id: string }; Returns: string }
+      claim_achievement_verified: {
+        Args: { _achievement_id: string }
+        Returns: string
+      }
       claim_billing_events: {
         Args: { _limit?: number }
         Returns: {

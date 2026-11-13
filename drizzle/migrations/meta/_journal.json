@@ -302,6 +302,13 @@
       "when": 1794565078395,
       "tag": "0042_server_verified_achievements",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1794566022903,
+      "tag": "0043_paid_portfolio_alerts_and_achievement_sync",
+      "breakpoints": true
     }
   ]
 }
