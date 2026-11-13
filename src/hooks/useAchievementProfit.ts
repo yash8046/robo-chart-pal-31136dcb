@@ -3,7 +3,7 @@
  *
  * Reads `profiles.highest_achievement_profit` (the high-water mark used by
  * milestone achievements — it never decreases) and `current_achievement_profit`
- * (the latest snapshot for display). Pushes any locally-computed value that
+ * (the latest snapshot for display).
  * Asks the server to recalculate it via `recalc_achievement_profit`, which uses
  * only server-side trade + position data (the app cannot write it).
  */
@@ -65,7 +65,7 @@ export function useAchievementProfit() {
   const syncFromLocal = useCallback(async (localCurrentProfit: number) => {
     if (!user) return;
     const now = Date.now();
-    if (now - lastSyncRef.current < 30_000 && localCurrentProfit <= state.highest) return;
+    if (now - lastSyncRef.current < 30_000) return;
     lastSyncRef.current = now;
 
     // The server computes the watermark from its own trade and position
@@ -87,7 +87,7 @@ export function useAchievementProfit() {
       lastRecalc: row?.out_last_recalc ?? new Date().toISOString(),
       loaded: true,
     });
-  }, [user, state.highest]);
+  }, [user]);
 
   return { ...state, syncFromLocal };
 }
