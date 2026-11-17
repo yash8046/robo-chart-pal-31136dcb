@@ -3,7 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { setActiveCurrency } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
-import { readIosPreferences, saveIosPreferences, usesLocalIosPreferences } from '@/lib/iosPrivacy';
+import { saveIosPreferences, usesLocalIosPreferences } from '@/lib/iosPrivacy';
+import { ensureIosRegionImported } from '@/lib/accountCurrency';
 
 export type UserRegion = 'INDIA' | 'GLOBAL';
 export type DisplayCurrency = 'INR' | 'USD';
@@ -33,7 +34,7 @@ export function useUserRegion() {
   const refresh = useCallback(async () => {
     if (!user) { setLoading(false); return; }
     if (usesLocalIosPreferences()) {
-      const local = readIosPreferences(user.id);
+      const local = await ensureIosRegionImported(user.id);
       const next: UserRegionState = {
         ...DEFAULT_STATE, ...local,
         display_currency: local.user_region === 'GLOBAL' ? 'USD' : 'INR',
