@@ -12,6 +12,8 @@ export interface IosDevicePreferences {
   region_chosen_at?: string;
   notification_timezone?: string;
   notification_markets?: ('IN_STOCKS' | 'US_STOCKS' | 'CRYPTO')[];
+  /** Set once the account's existing saved region has been read (read-only). */
+  server_region_checked?: boolean;
 }
 
 const keyFor = (owner: string) => `algoinsight:ios-preferences:${owner}`;

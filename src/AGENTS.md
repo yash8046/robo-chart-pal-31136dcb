@@ -1,6 +1,6 @@
 # Frontend architecture
 
-- Native iOS skips demographic onboarding via authenticated minimal setup; provider names, region/currency, appearance, avatars and chart UI stay device-local, while server-priced ledgers, billing, delivery preferences and access checks remain authoritative. Analytics is disabled on iOS to avoid optional telemetry collection.
+- Native iOS skips demographic onboarding via authenticated minimal setup; provider names, region/currency (seeded once by a read-only import of the account's saved region so existing Global accounts stay USD), appearance, avatars and chart UI stay device-local, while server-priced ledgers, billing, delivery preferences and access checks remain authoritative. Analytics is disabled on iOS to avoid optional telemetry collection.
 
 - F&O displays use one server pricing instant per quote across chain, futures, ticket and positions; replay chart axes label bar opens while execution retains completion timestamps, preventing clock drift and interval offsets.
 

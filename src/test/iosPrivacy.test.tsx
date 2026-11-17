@@ -81,7 +81,21 @@ describe('native iOS privacy', () => {
     expect(readIosPreferences('ios-owner').user_region).toBe('GLOBAL');
     await syncAccountCurrency('ios-owner');
     expect(mocks.setCurrency).toHaveBeenLastCalledWith('USD');
-    expect(mocks.from).not.toHaveBeenCalled();
+    // Only the one-time read of the existing saved region; nothing written.
+    expect(mocks.from).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('keeps an existing Global account on USD after updating, without writing to the server', async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: { user_region: 'GLOBAL', region_chosen_at: '2026-01-01T00:00:00Z' }, error: null });
+    const { result } = renderHook(() => useUserRegion());
+    await waitFor(() => expect(result.current.user_region).toBe('GLOBAL'));
+    expect(result.current.display_currency).toBe('USD');
+    expect(mocks.setCurrency).toHaveBeenLastCalledWith('USD');
+    expect(readIosPreferences('ios-owner').user_region).toBe('GLOBAL');
+    await syncAccountCurrency('ios-owner');
+    expect(mocks.setCurrency).toHaveBeenLastCalledWith('USD');
+    expect(mocks.from).toHaveBeenCalledTimes(1);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,8 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
+import { currencyForRegion, ensureIosRegionImported } from '@/lib/accountCurrency';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getCachedUsdToInrRate, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { estimateExitCharges, type ChargeMarket } from '@/lib/tradingCharges';
@@ -364,8 +366,11 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
     const sub = subRes?.data || null;
     const sipPlans = (sipPlansRes?.data || []) as any[];
     const sipHoldings = (sipHoldingsRes?.data || []) as any[];
-    const region = normalizeProfileRegion(p?.user_region);
-    const displayCurrency = displayCurrencyFor(region, p?.display_currency);
+    // iOS keeps the chosen region on the device; follow it so the assistant
+    // matches the currency shown everywhere else in the app.
+    const iosRegion = usesLocalIosPreferences() ? (await ensureIosRegionImported(userId)).user_region : undefined;
+    const region = normalizeProfileRegion(iosRegion ?? p?.user_region);
+    const displayCurrency = displayCurrencyFor(region, iosRegion ? currencyForRegion(iosRegion) : p?.display_currency);
     const sip = await buildSipSummary(sipPlans, sipHoldings, region);
 
     const joinedAt = p?.created_at || null;
