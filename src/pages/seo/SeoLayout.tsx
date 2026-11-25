@@ -61,11 +61,11 @@ export function SeoLayout({
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
               <Button variant="ghost" size="icon" className="website-icon website-theme-toggle h-11 w-11" aria-label={resolvedTheme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}><Sun className="hidden dark:block" /><Moon className="dark:hidden" /></Button>
-              <Button asChild className="website-button website-header-action h-11 px-4 text-sm"><a href={ctaHref}>{ctaLabel}</a></Button>
+              <Button asChild className="website-button website-header-action h-11 px-4 text-sm"><a href="/?app=1#/login">Sign in</a></Button>
               <Button variant="ghost" size="icon" className="website-icon website-menu-toggle h-11 w-11" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="website-menu" onClick={() => setMenuOpen(!menuOpen)} onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false); }}>{menuOpen ? <X /> : <Menu />}</Button>
             </div>
           </div>
-          {menuOpen && <nav id="website-menu" aria-label="Mobile navigation" className="website-mobile-menu" onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false); }}>{navigation.map(item => <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className="website-nav-link">{item.label}</NavLink>)}<Button asChild className="website-button h-11"><a href={ctaHref}>{ctaLabel}</a></Button></nav>}
+          {menuOpen && <nav id="website-menu" aria-label="Mobile navigation" className="website-mobile-menu" onKeyDown={event => { if (event.key === 'Escape') setMenuOpen(false); }}>{navigation.map(item => <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className="website-nav-link">{item.label}</NavLink>)}<Button asChild className="website-button h-11"><a href="/?app=1#/login">Sign in</a></Button></nav>}
         </div>
       </header>
 
