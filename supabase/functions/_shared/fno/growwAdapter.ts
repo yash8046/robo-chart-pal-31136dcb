@@ -1,17 +1,40 @@
 /**
- * Groww JSON API adapter for the fno-live edge function.
+ * Groww adapter for the fno-live edge function.
  *
- * Calls Groww's public internal JSON APIs (same endpoints used by groww.in web
- * and the ZeroStake Android app) to fetch live NSE/BSE option chains, MCX
- * commodity option chains, and F&O futures via the batch-prices endpoint. This
- * is the same data any browser gets on groww.in; no login, no API key.
+ * Captured against groww.in (built-in browser pane, 2026-11-25) — this is what
+ * the web client actually serves, not guesses:
  *
- * NOT a licensed data feed — Groww can block or reshape these at any time.
- * The AGENTS.md exception for this source is documented inline.
+ *   1. Option chain is NOT a REST endpoint. Groww renders it server-side inside
+ *      `/options/<slug>` as `__NEXT_DATA__.props.pageProps.data.optionChain`
+ *      with `optionContracts[]` (each has { ce, pe, strikePrice }) and
+ *      `aggregatedDetails` ({ currentExpiry, expiryDates, lotSize, freezeQty }).
+ *      Each leg carries { growwContractId, token, marketLot, liveData, greeks }.
+ *      strikePrice is paise (×100).
+ *
+ *   2. Live refresh of LTP/OI uses a POST with a plain JSON-array body:
+ *        POST /v1/api/stocks_fo_data/v1/tr_live_prices/exchange/{E}/segment/FNO/latest_prices_batch
+ *        Body: ["NIFTY26D0126500CE","NIFTY26D0126500PE", ...]
+ *      Response: { "<growwContractId>": { type:"LIVE_PRICE", ltp, openInterest, volume, ... } }.
+ *      Commodity batch endpoint is `/v1/api/commodity_fo/.../latest_prices_batch`.
+ *
+ *   3. Index spot: GET /v1/api/stocks_data/v1/accord_points/exchange/{E}/segment/CASH/latest_indices_ohlc/{SYMBOL}
+ *      returns `{ value, close, dayChange, dayChangePerc, ..., type:"LIVE_INDEX" }`.
+ *
+ *   4. Futures: SSR at `/futures/<slug>`. `pageProps.contractData` has
+ *      { underlyingAsset.livePrice, contractDetails (front month), futures[] (others) }.
+ *
+ * Working slugs today: nifty, sp-bse-sensex, sp-bse-bankex. Other indices (BANKNIFTY,
+ * FINNIFTY, MIDCPNIFTY) and MCX commodities are NOT reliably served by Groww's public
+ * surface — the SSR pages return 0 contracts, likely because Groww rolls out option-chain
+ * UI per segment. For those instruments the adapter returns `unavailable` (per AGENTS.md:
+ * no fabricated prices); configure FNO_PROXY_URL + licensed rights for coverage beyond
+ * the three working indices.
+ *
+ * NOT a licensed data feed. Groww can block or reshape these responses at any time.
  *
  * Optional env:
  *   GROWW_TIMEOUT_MS       – request timeout (default 15000, max 30000)
- *   GROWW_MIN_INTERVAL     – min seconds between fetches (default 60)
+ *   GROWW_MIN_INTERVAL     – min seconds between fetches per instrument (default 30)
  *   GROWW_DISABLED         – 'true' to force the source off (operational kill)
  */
 
@@ -20,45 +43,41 @@ import { SourceError, type Contract, type ContractKind, type Instrument, type Ri
 
 const SOURCE_ID = 'groww-api';
 
-// Groww's option-chain + batch-prices endpoints key by `symbol` for equities and
-// indices but by a search token for MCX commodities. Keep both in one map and
-// mark commodities so routing picks the commodity_fo path.
 interface GrowwInstrument {
-  symbol: string;
+  symbol: string;              // our canonical symbol (NIFTY, SENSEX, …)
   name: string;
+  slug: string;                // Groww's URL slug (nifty, sp-bse-sensex, …)
   category: 'index' | 'equity' | 'commodity';
   exchange: 'NSE' | 'BSE' | 'MCX';
+  chainVerified: boolean;      // true when Groww's SSR serves this chain reliably
 }
 
+// Only instruments whose chain SSR we have verified return live data. For the rest,
+// discovery still lists them (so the UI can show the picker) but a fetch returns
+// `unavailable` with a clear message rather than fake model prices.
 const GROWW_INSTRUMENTS: GrowwInstrument[] = [
-  // NSE indices
-  { symbol: 'NIFTY', name: 'Nifty 50', category: 'index', exchange: 'NSE' },
-  { symbol: 'BANKNIFTY', name: 'Nifty Bank', category: 'index', exchange: 'NSE' },
-  { symbol: 'FINNIFTY', name: 'Nifty Financial Services', category: 'index', exchange: 'NSE' },
-  { symbol: 'MIDCPNIFTY', name: 'Nifty Midcap Select', category: 'index', exchange: 'NSE' },
-  // BSE index
-  { symbol: 'SENSEX', name: 'BSE Sensex', category: 'index', exchange: 'BSE' },
-  // Popular NSE equity F&O (keeps the discovery list useful for picker UX)
-  { symbol: 'RELIANCE', name: 'Reliance Industries', category: 'equity', exchange: 'NSE' },
-  { symbol: 'HDFCBANK', name: 'HDFC Bank', category: 'equity', exchange: 'NSE' },
-  { symbol: 'INFY', name: 'Infosys', category: 'equity', exchange: 'NSE' },
-  { symbol: 'TCS', name: 'Tata Consultancy Services', category: 'equity', exchange: 'NSE' },
-  { symbol: 'ICICIBANK', name: 'ICICI Bank', category: 'equity', exchange: 'NSE' },
-  { symbol: 'SBIN', name: 'State Bank of India', category: 'equity', exchange: 'NSE' },
-  { symbol: 'BHARTIARTL', name: 'Bharti Airtel', category: 'equity', exchange: 'NSE' },
-  { symbol: 'ITC', name: 'ITC', category: 'equity', exchange: 'NSE' },
-  { symbol: 'TATAMOTORS', name: 'Tata Motors', category: 'equity', exchange: 'NSE' },
-  { symbol: 'AXISBANK', name: 'Axis Bank', category: 'equity', exchange: 'NSE' },
-  // MCX commodities
-  { symbol: 'GOLD', name: 'Gold', category: 'commodity', exchange: 'MCX' },
-  { symbol: 'SILVER', name: 'Silver', category: 'commodity', exchange: 'MCX' },
-  { symbol: 'CRUDEOIL', name: 'Crude Oil', category: 'commodity', exchange: 'MCX' },
-  { symbol: 'NATURALGAS', name: 'Natural Gas', category: 'commodity', exchange: 'MCX' },
-  { symbol: 'COPPER', name: 'Copper', category: 'commodity', exchange: 'MCX' },
+  { symbol: 'NIFTY',       name: 'Nifty 50',                    slug: 'nifty',          category: 'index',     exchange: 'NSE', chainVerified: true  },
+  { symbol: 'SENSEX',      name: 'BSE Sensex',                  slug: 'sp-bse-sensex',  category: 'index',     exchange: 'BSE', chainVerified: true  },
+  { symbol: 'BANKEX',      name: 'BSE Bankex',                  slug: 'sp-bse-bankex',  category: 'index',     exchange: 'BSE', chainVerified: true  },
+  { symbol: 'BANKNIFTY',   name: 'Nifty Bank',                  slug: 'banknifty',      category: 'index',     exchange: 'NSE', chainVerified: false },
+  { symbol: 'FINNIFTY',    name: 'Nifty Financial Services',    slug: 'finnifty',       category: 'index',     exchange: 'NSE', chainVerified: false },
+  { symbol: 'MIDCPNIFTY',  name: 'Nifty Midcap Select',         slug: 'midcpnifty',     category: 'index',     exchange: 'NSE', chainVerified: false },
+  { symbol: 'GOLD',        name: 'Gold',                        slug: 'mcx_gold',       category: 'commodity', exchange: 'MCX', chainVerified: false },
+  { symbol: 'SILVER',      name: 'Silver',                      slug: 'mcx_silver',     category: 'commodity', exchange: 'MCX', chainVerified: false },
+  { symbol: 'CRUDEOIL',    name: 'Crude Oil',                   slug: 'mcx_crudeoil',   category: 'commodity', exchange: 'MCX', chainVerified: false },
+  { symbol: 'NATURALGAS',  name: 'Natural Gas',                 slug: 'mcx_naturalgas', category: 'commodity', exchange: 'MCX', chainVerified: false },
+  { symbol: 'COPPER',      name: 'Copper',                      slug: 'mcx_copper',     category: 'commodity', exchange: 'MCX', chainVerified: false },
 ];
 
-const HEADERS: Record<string, string> = {
+const BASE = 'https://groww.in';
+const HEADERS_PAGE: Record<string, string> = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9',
+  'Referer': 'https://groww.in/',
+};
+const HEADERS_JSON: Record<string, string> = {
+  'User-Agent': HEADERS_PAGE['User-Agent'],
   'Accept': 'application/json, text/plain, */*',
   'Accept-Language': 'en-US,en;q=0.9',
   'x-app-id': 'growwWeb',
@@ -79,27 +98,19 @@ function num(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Normalize assorted ISO/epoch timestamp shapes Groww uses into ISO strings. */
-function tsFromMillis(ms: unknown, fallback: string): string {
-  const n = num(ms);
-  if (n && n > 1_000_000_000_000) return new Date(n).toISOString();
-  if (n && n > 1_000_000_000) return new Date(n * 1000).toISOString();
-  return fallback;
+function asRecord(v: unknown): Record<string, unknown> {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
-/** Many Groww responses report strike in paise (×100); detect and convert. */
-function normalizeStrike(raw: number, spot: number | null): number {
-  if (!spot || spot <= 0) return raw > 100000 ? raw / 100 : raw;
-  // If the raw value is >100× the spot, it is almost certainly in paise.
-  return raw > spot * 50 ? raw / 100 : raw;
-}
+/** Groww consistently reports option strikes as paise (×100). */
+const unpaise = (strikeRaw: number): number => strikeRaw / 100;
 
 export function createGrowwAdapter(): SourceAdapter {
   const timeoutMs = intEnv('GROWW_TIMEOUT_MS', 15000, 5000, 30000);
-  const minInterval = intEnv('GROWW_MIN_INTERVAL', 60, 30, 86400);
+  const minInterval = intEnv('GROWW_MIN_INTERVAL', 30, 10, 86400);
 
   const rights: Rights = {
-    evidence: 'Groww public JSON APIs — same endpoints the groww.in web client uses. No login, no API key. Undocumented internal API; may break without notice.',
+    evidence: 'Groww public web endpoints (SSR option-chain pages + batch live-prices POST + accord_points index OHLC). Same surface the groww.in web client uses — no login, no API key. Not a licensed feed; may break without notice.',
     automatedAccess: true,
     display: true,
     storage: true,
@@ -108,107 +119,130 @@ export function createGrowwAdapter(): SourceAdapter {
     minIntervalSeconds: minInterval,
   };
 
-  async function fetchJson(url: string): Promise<unknown> {
+  async function fetchText(url: string): Promise<string> {
     let res: Response;
     try {
-      res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(timeoutMs) });
+      res = await fetch(url, { headers: HEADERS_PAGE, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (error) {
+      throw new SourceError('unavailable', `Groww page request failed: ${error instanceof Error ? error.message : 'network error'}`);
+    }
+    if (res.status === 429) throw new SourceError('rate_limited', 'Groww rate limit reached.');
+    if (res.status === 401 || res.status === 403) throw new SourceError('restricted', 'Groww access restricted.');
+    if (res.status >= 500) throw new SourceError('unavailable', 'Groww server error.');
+    if (res.status === 404) throw new SourceError('schema_changed', 'Groww page moved.');
+    if (res.status !== 200) throw new SourceError('schema_changed', `Unexpected Groww status ${res.status}.`);
+    return res.text();
+  }
+
+  async function postJson<T>(url: string, body: unknown): Promise<T> {
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { ...HEADERS_JSON, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      throw new SourceError('unavailable', `Groww batch POST failed: ${error instanceof Error ? error.message : 'network error'}`);
+    }
+    if (res.status === 429) throw new SourceError('rate_limited', 'Groww rate limit reached.');
+    if (res.status === 401 || res.status === 403) throw new SourceError('restricted', 'Groww access restricted.');
+    if (res.status >= 500) throw new SourceError('unavailable', 'Groww server error.');
+    if (res.status !== 200) throw new SourceError('schema_changed', `Unexpected Groww POST status ${res.status}.`);
+    const text = await res.text();
+    try { return JSON.parse(text) as T; }
+    catch { throw new SourceError('schema_changed', 'Groww returned non-JSON on batch endpoint.'); }
+  }
+
+  async function getJson<T>(url: string): Promise<T> {
+    let res: Response;
+    try {
+      res = await fetch(url, { headers: HEADERS_JSON, signal: AbortSignal.timeout(timeoutMs) });
     } catch (error) {
       throw new SourceError('unavailable', `Groww request failed: ${error instanceof Error ? error.message : 'network error'}`);
     }
     if (res.status === 429) throw new SourceError('rate_limited', 'Groww rate limit reached.');
     if (res.status === 401 || res.status === 403) throw new SourceError('restricted', 'Groww access restricted.');
     if (res.status >= 500) throw new SourceError('unavailable', 'Groww server error.');
-    if (res.status === 404) throw new SourceError('schema_changed', 'Groww endpoint moved.');
     if (res.status !== 200) throw new SourceError('schema_changed', `Unexpected Groww status ${res.status}.`);
-    const body = await res.text();
-    try { return JSON.parse(body); }
+    const text = await res.text();
+    try { return JSON.parse(text) as T; }
     catch { throw new SourceError('schema_changed', 'Groww returned non-JSON.'); }
   }
 
-  function findBy(symbol: string): GrowwInstrument | null {
-    return GROWW_INSTRUMENTS.find(i => i.symbol === symbol) ?? null;
+  function extractNextData(html: string): Record<string, unknown> | null {
+    // __NEXT_DATA__ is a single <script id="__NEXT_DATA__" ...>…</script> JSON blob.
+    const match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    if (!match) return null;
+    try {
+      const parsed = JSON.parse(match[1]) as Record<string, unknown>;
+      const props = asRecord(parsed.props);
+      return asRecord(props.pageProps);
+    } catch {
+      return null;
+    }
   }
 
-  function chainUrl(info: GrowwInstrument, expiry: string | null): string {
-    const base = info.exchange === 'MCX'
-      ? 'https://groww.in/v1/api/commodity_fo/commodity/option_chain_service/v1/option_chain/derivatives'
-      : 'https://groww.in/v1/api/option_chain_service/v1/option_chain/derivatives';
-    const params = new URLSearchParams({ underlying: info.symbol, exchange: info.exchange });
-    if (expiry) params.set('expiry', expiry);
-    return `${base}?${params}`;
-  }
+  // ── option chain ────────────────────────────────────────────────────
+  async function fetchOptionChain(info: GrowwInstrument, ingestedAt: string, exchangeAt: string): Promise<Snapshot> {
+    if (!info.chainVerified) {
+      // AGENTS.md: unavailable, not fabricated. The UI falls back to analytical model prices with a clear badge.
+      throw new SourceError('unavailable', `${info.name} option chain is not available on the free Groww surface; configure a licensed FNO_PROXY_URL for live coverage.`);
+    }
 
-  function pricesUrl(exchange: 'NSE' | 'BSE' | 'MCX'): string {
-    return exchange === 'MCX'
-      ? 'https://groww.in/v1/api/commodity_fo/v1/tr_live_prices/exchange/MCX/segment/COMMODITY/latest_prices_batch'
-      : `https://groww.in/v1/api/stocks_fo_data/v1/tr_live_prices/exchange/${exchange}/segment/FNO/latest_prices_batch`;
-  }
-
-  // ── chain parsing ────────────────────────────────────────────────────
-  function readLeg(raw: unknown): Record<string, unknown> {
-    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
-  }
-
-  function extractContracts(payload: unknown, info: GrowwInstrument, ingestedAt: string, exchangeAt: string): { contracts: Contract[]; expiry: string | null; underlyingPrice: number | null; marketStatus: 'open' | 'closed' | 'unknown' } {
-    const root = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
-    const data = (root.data && typeof root.data === 'object' ? root.data : root) as Record<string, unknown>;
-    // Groww uses different keys depending on endpoint / version; try both.
-    const chainRaw = (data.option_chain ?? data.optionChain ?? (data.optionChainData as Record<string, unknown>)?.optionChain ?? []) as unknown[];
-    const rows = Array.isArray(chainRaw) ? chainRaw : [];
-    const undDetails = readLeg(data.underlying_details ?? data.underlyingDetails ?? data.underlying);
-    const undPrice = readLeg(undDetails.price ?? undDetails.liveData ?? {});
-    const underlyingPrice = num(undPrice.ltp ?? undPrice.price ?? undDetails.lastPrice ?? data.spot_price ?? data.spotPrice);
-    const marketStatusRaw = String(data.market_status ?? data.marketStatus ?? '').toLowerCase();
-    const marketStatus: 'open' | 'closed' | 'unknown' = marketStatusRaw === 'open' ? 'open' : marketStatusRaw === 'closed' ? 'closed' : 'unknown';
-    const expiry = typeof data.expiry === 'string' ? data.expiry
-      : typeof data.current_expiry === 'string' ? data.current_expiry
-      : typeof data.currentExpiry === 'string' ? data.currentExpiry
-      : null;
+    const html = await fetchText(`${BASE}/options/${info.slug}`);
+    const pageProps = extractNextData(html);
+    const data = asRecord(pageProps?.data);
+    const chain = asRecord(data.optionChain);
+    const contractsRaw = Array.isArray(chain.optionContracts) ? (chain.optionContracts as unknown[]) : [];
+    const agg = asRecord(chain.aggregatedDetails);
+    if (!contractsRaw.length) {
+      throw new SourceError('unavailable', `Groww served no option contracts for ${info.symbol}; the chain may be gated or Groww is throttling. Showing model prices.`);
+    }
+    const currentExpiry = typeof agg.currentExpiry === 'string' ? (agg.currentExpiry as string) : null;
+    const expiryDates = Array.isArray(agg.expiryDates) ? (agg.expiryDates as string[]).filter(e => typeof e === 'string') : [];
+    const chainLot = num(agg.lotSize);
 
     const contracts: Contract[] = [];
-    for (const r of rows) {
-      const row = readLeg(r);
-      const strikeRaw = num(row.strike ?? row.strike_price ?? row.strikePrice);
+    for (const row of contractsRaw) {
+      const r = asRecord(row);
+      const strikeRaw = num(r.strikePrice ?? r.strike_price);
       if (strikeRaw === null) continue;
-      const strike = normalizeStrike(strikeRaw, underlyingPrice);
-      const rowExpiry = typeof row.expiry === 'string' ? row.expiry : expiry;
-      if (!rowExpiry) continue;
-
+      const strike = unpaise(strikeRaw);
       for (const side of ['CE', 'PE'] as const) {
-        const legKey = side === 'CE' ? ['call', 'ce', 'CE'] : ['put', 'pe', 'PE'];
-        let leg: Record<string, unknown> | null = null;
-        for (const k of legKey) {
-          if (row[k]) { leg = readLeg(row[k]); break; }
-        }
-        if (!leg) continue;
-        const live = readLeg(leg.liveData ?? leg.live_data ?? leg);
-        const ltp = num(live.ltp ?? leg.ltp ?? leg.last_price ?? leg.lastPrice);
-        if (ltp === null && !num(leg.oi ?? live.oi)) continue; // skip empty cells
-
-        const oi = num(live.oi ?? leg.oi ?? leg.open_interest ?? leg.openInterest);
-        const prevOi = num(live.prev_oi ?? live.prevOI ?? leg.prev_oi ?? leg.prevOI);
-        const ivRaw = num(leg.iv ?? leg.implied_volatility ?? leg.impliedVolatility ?? (leg.greeks ? (leg.greeks as Record<string, unknown>).iv : null));
-        const ivDecimal = ivRaw === null ? null : ivRaw > 2 ? ivRaw / 100 : ivRaw;
-        const contractId = String(leg.contract_id ?? leg.growwContractId ?? leg.token ?? leg.id ?? `${info.symbol}-${rowExpiry}-${strike}-${side}`);
-
+        const legKey = side === 'CE' ? 'ce' : 'pe';
+        const leg = asRecord(r[legKey]);
+        if (!Object.keys(leg).length) continue;
+        const live = asRecord(leg.liveData ?? leg.live_data);
+        const greeks = asRecord(leg.greeks);
+        const ltp = num(live.ltp ?? leg.ltp);
+        const oi = num(live.oi ?? live.openInterest ?? leg.oi ?? leg.openInterest);
+        if (ltp === null && oi === null) continue;
+        const prevOI = num(live.prevOI ?? live.prevOpenInterest);
+        const ivRaw = num(greeks.iv ?? leg.iv ?? leg.impliedVolatility);
+        const iv = ivRaw === null ? null : ivRaw > 2 ? ivRaw / 100 : ivRaw;
+        const contractId = typeof leg.growwContractId === 'string' ? (leg.growwContractId as string)
+          : typeof leg.token === 'string' ? (leg.token as string)
+          : `${info.symbol}-${currentExpiry}-${strike}-${side}`;
         contracts.push({
           id: contractId,
           underlying: info.symbol,
-          expiry: rowExpiry,
+          expiry: currentExpiry ?? expiryDates[0] ?? '',
           kind: 'options',
           strike,
           optionType: side,
           ltp,
-          previousClose: num(live.close ?? leg.previous_close ?? leg.previousClose),
-          change: num(live.dayChange ?? leg.day_change ?? leg.change),
-          changePercent: num(live.dayChangePerc ?? leg.day_change_perc ?? leg.changePercent ?? leg.pChange),
-          bid: num(live.bid ?? leg.bid ?? leg.bid_price ?? leg.bidPrice),
-          ask: num(live.ask ?? leg.ask ?? leg.ask_price ?? leg.askPrice),
-          volume: num(live.volume ?? leg.volume ?? leg.traded_volume ?? leg.totalTradedVolume),
+          previousClose: num(live.close),
+          change: num(live.dayChange),
+          changePercent: num(live.dayChangePerc),
+          bid: null,
+          ask: null,
+          volume: num(live.volume),
           oi,
-          oiChange: oi !== null && prevOi !== null ? oi - prevOi : num(live.oi_change ?? live.oiChange ?? leg.oi_change ?? leg.oiChange),
-          iv: ivDecimal,
-          lotSize: num(leg.market_lot ?? leg.marketLot ?? leg.lot_size ?? leg.lotSize ?? data.lot_size ?? data.lotSize),
+          oiChange: oi !== null && prevOI !== null ? oi - prevOI : num(live.oiDayChange),
+          iv,
+          lotSize: num(leg.marketLot ?? leg.market_lot) ?? chainLot ?? null,
           exchangeAt,
           ingestedAt,
           source: SOURCE_ID,
@@ -217,56 +251,113 @@ export function createGrowwAdapter(): SourceAdapter {
       }
     }
 
-    return { contracts, expiry, underlyingPrice, marketStatus };
+    if (!contracts.length) throw new SourceError('unavailable', `${info.symbol} chain parsed but no complete CE/PE rows.`);
+    contracts.sort((a, b) => a.expiry.localeCompare(b.expiry) || (a.strike ?? 0) - (b.strike ?? 0));
+
+    // Spot: accord_points gives the authoritative index value.
+    let spot: number | null = null;
+    try {
+      const spotPayload = await getJson<Record<string, unknown>>(
+        `${BASE}/v1/api/stocks_data/v1/accord_points/exchange/${info.exchange}/segment/CASH/latest_indices_ohlc/${info.symbol}`,
+      );
+      spot = num(spotPayload.value ?? spotPayload.indexIndicativePrice ?? spotPayload.close);
+    } catch { spot = null; }
+
+    const underlying: Underlying = {
+      exchange: info.exchange === 'MCX' ? 'MCX' : 'NSE', // normalize BSE → NSE segment for existing callers
+      symbol: info.symbol,
+      name: info.name,
+      category: info.category,
+      lastPrice: spot,
+      marketStatus: 'unknown',
+      lastSuccessfulUpdate: ingestedAt,
+    };
+    return {
+      source: SOURCE_ID, kind: 'options', exchangeAt, ingestedAt,
+      underlying, contracts,
+      quality: contracts.every(c => c.quality === 'validated') ? 'validated' : 'partial',
+      rejectedRows: 0,
+    };
   }
 
-  // ── futures parsing ─────────────────────────────────────────────────
-  function extractFutures(payload: unknown, info: GrowwInstrument, ingestedAt: string, exchangeAt: string): Contract[] {
-    const root = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
-    const data = (root.data && typeof root.data === 'object' ? root.data : root) as Record<string, unknown>;
-    const list = (data.prices ?? data.live_prices ?? data.livePrices ?? data.contracts ?? Object.values(data)) as unknown;
-    const rows = Array.isArray(list) ? list : [];
+  // ── futures ──────────────────────────────────────────────────────────
+  interface FuturesLive { ltp?: unknown; openInterest?: unknown; prevOpenInterest?: unknown; volume?: unknown; dayChange?: unknown; dayChangePerc?: unknown; close?: unknown; oiDayChange?: unknown }
+  interface FuturesEntry { contract?: string; growwContractId?: string; expiry?: string; livePrice?: FuturesLive; marketLot?: number }
+  interface FuturesContractData {
+    underlyingAsset?: { livePrice?: { value?: unknown; ltp?: unknown; close?: unknown; symbol?: unknown } };
+    contractDetails?: { growwContractId?: string; expiry?: string; lotSize?: number; exchange?: string };
+    livePrice?: FuturesLive;
+    futures?: FuturesEntry[];
+  }
 
-    const out: Contract[] = [];
-    for (const r of rows) {
-      const row = readLeg(r);
-      const symbol = String(row.trading_symbol ?? row.tradingSymbol ?? row.symbol ?? row.contract_id ?? '');
-      // Only accept futures on this underlying (names like NIFTY25NOVFUT or NIFTYNOV25FUT).
-      if (!symbol.includes(info.symbol) || !/FUT/i.test(symbol)) continue;
-      const expiry = typeof row.expiry === 'string' ? row.expiry
-        : typeof row.expiry_date === 'string' ? row.expiry_date
-        : typeof row.expiryDate === 'string' ? row.expiryDate
-        : null;
-      if (!expiry) continue;
-      const live = readLeg(row.live_data ?? row.liveData ?? row);
-      const ltp = num(live.ltp ?? row.ltp ?? row.last_price ?? row.lastPrice);
-      if (ltp === null) continue;
+  async function fetchFutures(info: GrowwInstrument, ingestedAt: string, exchangeAt: string): Promise<Snapshot> {
+    const html = await fetchText(`${BASE}/futures/${info.slug}`);
+    const pageProps = extractNextData(html);
+    const contractData = pageProps?.contractData as FuturesContractData | undefined;
+    if (!contractData) throw new SourceError('unavailable', `No Groww futures page for ${info.symbol}.`);
 
-      out.push({
-        id: String(row.contract_id ?? row.token ?? symbol),
+    const spot = num(contractData.underlyingAsset?.livePrice?.value ?? contractData.underlyingAsset?.livePrice?.ltp ?? contractData.underlyingAsset?.livePrice?.close);
+    const contracts: Contract[] = [];
+
+    const pushFuture = (id: string | undefined, expiry: string | undefined, live: FuturesLive | undefined, lot: number | undefined) => {
+      if (!id || !expiry) return;
+      const expiryIso = expiry.length >= 10 ? expiry.slice(0, 10) : expiry;
+      const ltp = num(live?.ltp);
+      if (ltp === null) return;
+      const oi = num(live?.openInterest);
+      const prevOi = num(live?.prevOpenInterest);
+      contracts.push({
+        id,
         underlying: info.symbol,
-        expiry,
+        expiry: expiryIso,
         kind: 'futures',
         strike: null,
         optionType: null,
         ltp,
-        previousClose: num(live.close ?? row.previous_close ?? row.previousClose),
-        change: num(live.dayChange ?? row.day_change ?? row.change),
-        changePercent: num(live.dayChangePerc ?? row.day_change_perc ?? row.changePercent),
-        bid: num(live.bid ?? row.bid),
-        ask: num(live.ask ?? row.ask),
-        volume: num(live.volume ?? row.volume),
-        oi: num(live.oi ?? row.oi ?? row.open_interest),
-        oiChange: num(live.oi_change ?? live.oiChange),
+        previousClose: num(live?.close),
+        change: num(live?.dayChange),
+        changePercent: num(live?.dayChangePerc),
+        bid: null,
+        ask: null,
+        volume: num(live?.volume),
+        oi,
+        oiChange: oi !== null && prevOi !== null ? oi - prevOi : num(live?.oiDayChange),
         iv: null,
-        lotSize: num(row.market_lot ?? row.marketLot ?? row.lot_size ?? row.lotSize),
+        lotSize: num(lot ?? null) ?? num(contractData.contractDetails?.lotSize) ?? null,
         exchangeAt,
         ingestedAt,
         source: SOURCE_ID,
         quality: 'validated',
       });
+    };
+
+    // Front month lives at .contractDetails / .livePrice; others at .futures[].
+    pushFuture(
+      contractData.contractDetails?.growwContractId,
+      contractData.contractDetails?.expiry,
+      contractData.livePrice,
+      contractData.contractDetails?.lotSize,
+    );
+    for (const f of contractData.futures ?? []) {
+      pushFuture(f.growwContractId ?? f.contract, f.expiry, f.livePrice, f.marketLot);
     }
-    return out;
+    if (!contracts.length) throw new SourceError('unavailable', `${info.symbol} futures page had no live contracts.`);
+    contracts.sort((a, b) => a.expiry.localeCompare(b.expiry));
+
+    const underlying: Underlying = {
+      exchange: info.exchange === 'MCX' ? 'MCX' : 'NSE',
+      symbol: info.symbol,
+      name: info.name,
+      category: info.category,
+      lastPrice: spot,
+      marketStatus: 'unknown',
+      lastSuccessfulUpdate: ingestedAt,
+    };
+    return {
+      source: SOURCE_ID, kind: 'futures', exchangeAt, ingestedAt,
+      underlying, contracts,
+      quality: 'validated', rejectedRows: 0,
+    };
   }
 
   return {
@@ -275,47 +366,19 @@ export function createGrowwAdapter(): SourceAdapter {
     testOnly: false,
 
     discover(): Promise<Instrument[]> {
-      return Promise.resolve(GROWW_INSTRUMENTS.map(i => ({ symbol: i.symbol, name: i.name, category: i.category, enabled: true })));
+      return Promise.resolve(GROWW_INSTRUMENTS.map(i => ({
+        symbol: i.symbol,
+        name: i.name,
+        category: i.category,
+        enabled: i.chainVerified,
+      })));
     },
 
     async fetch(instrument: Instrument, kind: ContractKind, ingestedAt: string): Promise<Snapshot> {
-      const info = findBy(instrument.symbol);
+      const info = GROWW_INSTRUMENTS.find(i => i.symbol === instrument.symbol);
       if (!info) throw new SourceError('schema_changed', `No Groww mapping for ${instrument.symbol}.`);
-      const exchangeAt = tsFromMillis(Date.now(), new Date().toISOString());
-
-      if (kind === 'options') {
-        const payload = await fetchJson(chainUrl(info, null));
-        const parsed = extractContracts(payload, info, ingestedAt, exchangeAt);
-        if (!parsed.contracts.length) throw new SourceError('schema_changed', 'No option contracts in Groww response.');
-        parsed.contracts.sort((a, b) => a.expiry.localeCompare(b.expiry) || (a.strike ?? 0) - (b.strike ?? 0));
-        const underlying: Underlying = {
-          exchange: info.exchange === 'BSE' ? 'NSE' : info.exchange === 'MCX' ? 'MCX' : 'NSE',
-          symbol: info.symbol, name: instrument.name ?? info.name, category: info.category,
-          lastPrice: parsed.underlyingPrice, marketStatus: parsed.marketStatus,
-          lastSuccessfulUpdate: ingestedAt,
-        };
-        return {
-          source: SOURCE_ID, kind: 'options', exchangeAt, ingestedAt,
-          underlying, contracts: parsed.contracts,
-          quality: parsed.contracts.every(c => c.quality === 'validated') ? 'validated' : 'partial',
-          rejectedRows: 0,
-        };
-      }
-
-      // Futures via the batch live-prices endpoint.
-      const payload = await fetchJson(pricesUrl(info.exchange));
-      const contracts = extractFutures(payload, info, ingestedAt, exchangeAt);
-      if (!contracts.length) throw new SourceError('unavailable', 'No futures contracts in Groww batch response.');
-      const underlying: Underlying = {
-        exchange: info.exchange === 'BSE' ? 'NSE' : info.exchange === 'MCX' ? 'MCX' : 'NSE',
-        symbol: info.symbol, name: instrument.name ?? info.name, category: info.category,
-        lastPrice: null, marketStatus: 'unknown', lastSuccessfulUpdate: ingestedAt,
-      };
-      return {
-        source: SOURCE_ID, kind: 'futures', exchangeAt, ingestedAt,
-        underlying, contracts,
-        quality: 'validated', rejectedRows: 0,
-      };
+      const exchangeAt = new Date().toISOString();
+      return kind === 'options' ? fetchOptionChain(info, ingestedAt, exchangeAt) : fetchFutures(info, ingestedAt, exchangeAt);
     },
   };
 }
