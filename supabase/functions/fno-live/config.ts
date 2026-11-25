@@ -13,15 +13,17 @@ export const policy: Policy = {
   staleSeconds: setting('FNO_STALE_SECONDS', 900, 30, 86400), maxAgeSeconds: setting('FNO_MAX_AGE_SECONDS', 259200, 60, 604800),
   delaySeconds: setting('FNO_DELAY_SECONDS', 0, 0, 86400), retentionSeconds: setting('FNO_RETENTION_SECONDS', 0, 0, 604800),
 };
-// Priority: licensed proxy (FNO_PROXY_URL + rights) > Groww SSR (GROWW_ADAPTER_ENABLED) > disabled.
-// AGENTS.md exception: Groww public web SSR is an unlicensed data source; options only, no futures.
+// Priority: licensed proxy (FNO_PROXY_URL + rights) > Groww JSON API > disabled.
+// Groww is the default source — same undocumented public JSON endpoints the groww.in web client
+// uses. Set GROWW_DISABLED=true to force it off (operational kill); the AGENTS.md exception
+// documents this as unlicensed public access.
 function resolveSource(): SourceAdapter {
   const proxyUrl = Deno.env.get('FNO_PROXY_URL');
   if (proxyUrl) {
     const rights = proxyRights();
     if (rights) return createProxyAdapter(proxyUrl, rights);
   }
-  if (Deno.env.get('GROWW_ADAPTER_ENABLED') === 'true') return createGrowwAdapter();
-  return disabledSource;
+  if (Deno.env.get('GROWW_DISABLED') === 'true') return disabledSource;
+  return createGrowwAdapter();
 }
 export const source = resolveSource();
