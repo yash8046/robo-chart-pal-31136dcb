@@ -43,7 +43,7 @@ export async function readInstruments(source: string): Promise<Instrument[]> {
   if (catalogue?.source === source && catalogue.until > Date.now()) return catalogue.items;
   const { data, error } = await db().from('fno_instruments').select('symbol,name,category,enabled').eq('source', source).eq('enabled', true).order('symbol').limit(500);
   if (error) throw new Error('Contract discovery unavailable.');
-  const items = (data ?? []).filter(row => row.category === 'index' || row.category === 'equity') as Instrument[];
+  const items = (data ?? []).filter(row => row.category === 'index' || row.category === 'equity' || row.category === 'commodity') as Instrument[];
   catalogue = { source, until: Date.now() + 300000, items }; return items;
 }
 /** Backend-only discovery replacement; only invoked by a provider integration after permission validation. */

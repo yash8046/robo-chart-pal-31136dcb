@@ -7,10 +7,15 @@ import { createLogger } from '../_shared/telemetry/logger.ts';
 import { readInstruments, snapshotStore } from './store.ts';
 import { policy, source } from './config.ts';
 
-const marketOpen = (now: number) => {
+const nseOpen = (now: number) => {
   const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
   return isTradingDay(now, 'IN') && minutes >= 555 && minutes < 930;
 };
+const mcxOpen = (now: number) => {
+  const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+  return isTradingDay(now, 'IN') && minutes >= 540 && minutes < 1410;
+};
+const marketOpen = (now: number) => nseOpen(now) || mcxOpen(now);
 const logger = createLogger('fno-live');
 const service = new IngestionService(source, snapshotStore, policy, Date.now, marketOpen, false, data => logger.info('ingestion', data));
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });

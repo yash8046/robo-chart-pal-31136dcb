@@ -1,7 +1,7 @@
 export type ContractKind = 'options' | 'futures';
 export type Quality = 'validated' | 'partial';
 export interface Underlying {
-  exchange: 'NSE'; symbol: string; name: string; category: 'index' | 'equity';
+  exchange: 'NSE' | 'MCX'; symbol: string; name: string; category: 'index' | 'equity' | 'commodity';
   lastPrice: number | null; marketStatus: 'open' | 'closed' | 'unknown'; lastSuccessfulUpdate: string;
 }
 export interface Contract {
@@ -27,7 +27,7 @@ export const DEFAULT_POLICY: Policy = {
   mode: 'snapshot', refreshSeconds: 300, memorySeconds: 30, staleSeconds: 900,
   maxAgeSeconds: 259200, delaySeconds: 0, retentionSeconds: 0,
 };
-export interface Instrument { symbol: string; name: string; category: 'index' | 'equity'; enabled: boolean }
+export interface Instrument { symbol: string; name: string; category: 'index' | 'equity' | 'commodity'; enabled: boolean }
 export type DataResult =
   | { status: 'available' | 'degraded'; snapshot: Snapshot; freshness: { ageSeconds: number; stale: boolean; delayed: boolean; marketClosed: boolean }; message?: string; retryAfterSeconds: number }
   | { status: 'unavailable'; code: string; message: string; retryAfterSeconds: number };
