@@ -6013,6 +6013,7 @@ export type Database = {
       }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
       billing_period_key: { Args: { _cycle_start: string }; Returns: string }
+      can_cloud_sync: { Args: never; Returns: boolean }
       cancel_limit_order: {
         Args: { _order_id: string; _user_id: string }
         Returns: Json
@@ -6926,6 +6927,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      request_is_local_first: { Args: never; Returns: boolean }
       reroll_daily_mission: {
         Args: {
           _mission_db_id: string

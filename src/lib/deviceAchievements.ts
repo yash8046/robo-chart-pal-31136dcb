@@ -1,3 +1,4 @@
+import { isPaidPlan } from '@/lib/cloudSyncPolicy';
 /**
  * Free-plan achievements live only on this device (per account). Paid plans
  * sync through the server-verified claim; on upgrade, device achievements are
@@ -34,5 +35,5 @@ export function removeDeviceAchievements(userId: string, synced: string[]): void
 
 /** Plans that sync achievements to the server (any paid plan, including Basic ₹99). */
 export function syncsAchievements(plan: string | null | undefined): boolean {
-  return !!plan && plan !== 'starter';
+  return isPaidPlan(plan);
 }

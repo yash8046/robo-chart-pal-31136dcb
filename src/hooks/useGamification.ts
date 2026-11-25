@@ -19,7 +19,12 @@ import { useStreak } from '@/hooks/useStreak';
 import { useDailyMissions } from '@/hooks/useDailyMissions';
 import { useDailyXPCap } from '@/hooks/useDailyXPCap';
 import { useSubscription } from '@/hooks/useSubscription';
-import { addDeviceAchievement, readDeviceAchievements, removeDeviceAchievements, syncsAchievements } from '@/lib/deviceAchievements';
+import { addDeviceAchievement, readDeviceAchievements, removeDeviceAchievements } from '@/lib/deviceAchievements';
+import { canSyncToCloud, publishCloudSync } from '@/lib/cloudSyncPolicy';
+import { addXp, checkCap, istDate, readProgress, updateProgress, writeProgress, xpToUpload } from '@/lib/deviceProgress';
+import { seedProgressFromCloud } from '@/lib/deviceProgressSeed';
+import { DAILY_CAPS } from '@/lib/gamificationEngine';
+import type { SyncMode } from '@/hooks/useStreak';
 
 export interface CelebrationEvent {
   type: 'level_up' | 'achievement' | 'mission_complete';
@@ -82,19 +87,61 @@ export function useGamification() {
     return () => window.removeEventListener('user-counters-hydrated', onHydrated);
   }, []);
 
-  const { streak, streakXPEarned } = useStreak();
-  const { missions, trackAction: trackMissionAction, refetch: refetchMissions, bonusAwarded } = useDailyMissions();
-  const { checkAndIncrement } = useDailyXPCap();
+  // Central sync policy: the plan comes from the server-verified subscription.
   const { plan, loading: planLoading } = useSubscription();
-  const isPaid = !planLoading && syncsAchievements(plan);
+  const mode: SyncMode = !user || planLoading ? 'loading' : canSyncToCloud(plan) ? 'cloud' : 'local';
+  const isPaid = mode === 'cloud';
   const isPaidRef = useRef(isPaid);
   isPaidRef.current = isPaid;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    publishCloudSync(user?.id ?? null, mode === 'cloud');
+  }, [user?.id, mode]);
+  // Re-load from the right store whenever the plan switches between free and paid.
+  const lastModeRef = useRef(mode);
+  useEffect(() => {
+    if (lastModeRef.current !== mode && mode !== 'loading') fetchedRef.current = false;
+    lastModeRef.current = mode;
+  }, [mode]);
+
+  const { streak, streakXPEarned } = useStreak(mode);
+  const { missions, trackAction: trackMissionAction, refetch: refetchMissions, bonusAwarded } = useDailyMissions(mode);
+  const { checkAndIncrement: checkCloudCap } = useDailyXPCap();
+  const checkAndIncrement = useCallback(async (action: XPAction): Promise<boolean> => {
+    if (modeRef.current !== 'local' || !user) return checkCloudCap(action);
+    const cap = DAILY_CAPS[action];
+    if (!cap) return true;
+    let allowed = false;
+    updateProgress(user.id, (p) => {
+      const r = checkCap(p, action, cap, istDate());
+      allowed = r.allowed;
+      return r.progress;
+    });
+    return allowed;
+  }, [user, checkCloudCap]);
 
   const serverAchievementsRef = useRef<Set<string>>(new Set());
 
   // Fetch user level + achievements
   const fetchState = useCallback(async () => {
-    if (!user) return false;
+    if (!user || mode === 'loading') return false;
+    if (mode === 'local') {
+      // Free plan: progress lives on this device (copied once from the cloud).
+      await seedProgressFromCloud(user.id);
+      const xp = readProgress(user.id).xp;
+      const level = getLevelFromXP(xp);
+      const floor = level <= 1 ? 0 : getThresholdForLevel(level - 1);
+      const need = getXPForNextLevel(level);
+      serverAchievementsRef.current = new Set();
+      setState({
+        xp, level, tag: getTagForLevel(level), progress: getXPProgress(xp, level),
+        xpToNext: need, xpInLevel: Math.min(Math.max(0, xp - floor), need),
+        unlockedAchievements: readDeviceAchievements(user.id),
+      });
+      setLoading(false);
+      return true;
+    }
     try {
       const [levelRes, achieveRes] = await Promise.all([
         supabase.from('user_levels').select('*').eq('user_id', user.id).single(),
@@ -109,15 +156,24 @@ export function useGamification() {
 
       let xp = 0;
       let storedLevel = 1;
-      let tag = 'Beginner';
 
       if (levelRes.data) {
         xp = levelRes.data.xp;
         storedLevel = levelRes.data.level;
-        tag = levelRes.data.tag;
       } else {
         await supabase.from('user_levels').insert({ user_id: user.id, xp: 0, level: 1, tag: 'Beginner' });
       }
+
+      // Upgrade sync: XP earned on the device while free goes up once.
+      // Uses the difference, so re-running never double-counts.
+      const device = readProgress(user.id);
+      const delta = xpToUpload(device.xp, xp);
+      if (delta > 0) {
+        const { data: up, error: upErr } = await supabase.rpc('award_xp', { _user_id: user.id, _amount: delta });
+        const r = up as Record<string, unknown> | null;
+        if (!upErr && r && !r.error) { xp = Number(r.xp); storedLevel = Number(r.level); }
+      }
+      writeProgress(user.id, { ...readProgress(user.id), seeded: true, xp: Math.max(xp, device.xp) });
 
       const serverIds = (achieveRes.data || []).map((a: any) => a.achievement_id as string);
       // Free-plan achievements are kept on this device only.
@@ -145,7 +201,7 @@ export function useGamification() {
       setLoading(false);
       return false;
     }
-  }, [user]);
+  }, [user, mode]);
 
   // Award streak XP once on login — only AFTER initial fetch completes
   const streakXPAwardedRef = useRef(false);
@@ -188,6 +244,13 @@ export function useGamification() {
   const addXPDirect = useCallback(async (amount: number) => {
     if (!user || amount <= 0) return;
 
+    if (modeRef.current === 'local') {
+      let res!: ReturnType<typeof addXp>;
+      updateProgress(user.id, (p) => { res = addXp(p, amount); return res.progress; });
+      applyXp(res.xp, res.prevLevel, amount);
+      return;
+    }
+
     const { data: rawData, error } = await supabase.rpc('award_xp', {
       _user_id: user.id,
       _amount: amount,
@@ -200,10 +263,14 @@ export function useGamification() {
     }
 
     const newXP = Number(result.xp);
-    const newLevel = Number(result.level);
-    const safeLevel = getLevelFromXP(newXP);
+    updateProgress(user.id, (p) => ({ ...p, xp: Math.max(p.xp, newXP) }));
+    applyXp(newXP, Number(result.prev_level), amount);
+  }, [user]);
+
+  const applyXp = useCallback((newXP: number, prevLevel: number, amount: number) => {
+    const newLevel = getLevelFromXP(newXP);
+    const safeLevel = newLevel;
     const newTag = getTagForLevel(safeLevel);
-    const prevLevel = Number(result.prev_level);
 
     const currentFloor = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel - 1);
     const xpNeededThisLevel = getXPForNextLevel(safeLevel);

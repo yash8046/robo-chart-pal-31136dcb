@@ -2,6 +2,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { getStreakXP } from '@/lib/gamificationEngine';
+import { istDate, nextStreak, updateProgress } from '@/lib/deviceProgress';
+import { seedProgressFromCloud } from '@/lib/deviceProgressSeed';
+
+export type SyncMode = 'loading' | 'local' | 'cloud';
 
 export interface StreakState {
   currentStreak: number;
@@ -10,7 +14,7 @@ export interface StreakState {
   todayCheckedIn: boolean;
 }
 
-export function useStreak() {
+export function useStreak(mode: SyncMode = 'cloud') {
   const { user } = useAuth();
   const [streak, setStreak] = useState<StreakState>({
     currentStreak: 0,
@@ -21,7 +25,24 @@ export function useStreak() {
   const [streakXPEarned, setStreakXPEarned] = useState(0);
 
   const checkIn = useCallback(async (): Promise<number> => {
-    if (!user) return 0;
+    if (!user || mode === 'loading') return 0;
+    const today = istDate();
+
+    if (mode === 'local') {
+      // Free plan: streak is kept on this device only.
+      await seedProgressFromCloud(user.id);
+      let already = false;
+      const p = updateProgress(user.id, (prev) => {
+        const r = nextStreak(prev.streak, today);
+        already = r.alreadyCheckedIn;
+        return { ...prev, streak: r.streak };
+      });
+      setStreak({ currentStreak: p.streak.current, longestStreak: p.streak.longest, lastLoginDate: today, todayCheckedIn: true });
+      if (already) return 0;
+      const xp = getStreakXP(p.streak.current);
+      setStreakXPEarned(xp);
+      return xp;
+    }
 
     const { data: rawData, error } = await supabase.rpc('check_in_streak', {
       _user_id: user.id,
@@ -42,7 +63,11 @@ export function useStreak() {
     const longestStreak = Number(result.longest_streak);
     const alreadyCheckedIn = Boolean(result.already_checked_in);
 
-    const today = new Date().toISOString().split('T')[0];
+    // Mirror on the device so a lapsed plan continues from here.
+    updateProgress(user.id, (prev) => ({
+      ...prev,
+      streak: { current: currentStreak, longest: Math.max(longestStreak, prev.streak.longest), last: today },
+    }));
     setStreak({ currentStreak, longestStreak, lastLoginDate: today, todayCheckedIn: true });
 
     if (alreadyCheckedIn) return 0;
@@ -50,11 +75,11 @@ export function useStreak() {
     const xp = getStreakXP(currentStreak);
     setStreakXPEarned(xp);
     return xp;
-  }, [user]);
+  }, [user, mode]);
 
   useEffect(() => {
-    if (user) checkIn();
-  }, [user, checkIn]);
+    if (user && mode !== 'loading') checkIn();
+  }, [user, mode, checkIn]);
 
   return { streak, streakXPEarned };
 }

@@ -12,6 +12,7 @@
 import { appVersionHeaders } from '@/lib/appVersion';
 import { useUpdateStore } from '@/stores/updateStore';
 import { trackUpdateEvent } from '@/lib/updateAnalytics';
+import { needsSyncPolicyHeader, SYNC_POLICY_HEADER, SYNC_POLICY_VALUE } from '@/lib/cloudSyncPolicy';
 
 let installed = false;
 
@@ -47,6 +48,12 @@ export function installFetchInterceptor() {
       const baseHeaders = appVersionHeaders();
       const headers = new Headers(init.headers || (typeof input !== 'string' && !(input instanceof URL) ? (input as Request).headers : undefined));
       for (const [k, v] of Object.entries(baseHeaders)) headers.set(k, v);
+      nextInit = { ...init, headers };
+    } else if (needsSyncPolicyHeader(url)) {
+      // Database calls accept any header; this marks the local-first version
+      // so the database applies the subscription sync rule (older versions don't send it).
+      const headers = new Headers(init.headers || (typeof input !== 'string' && !(input instanceof URL) ? (input as Request).headers : undefined));
+      headers.set(SYNC_POLICY_HEADER, SYNC_POLICY_VALUE);
       nextInit = { ...init, headers };
     }
 

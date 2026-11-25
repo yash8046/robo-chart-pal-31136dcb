@@ -9,6 +9,7 @@
  *     uninstalls.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { cloudSyncAllowedFor, onCloudSyncChange } from '@/lib/cloudSyncPolicy';
 
 const TRACKING_KEYS = [
   'ai_insight_uses',
@@ -62,6 +63,8 @@ export function getUserCounter(userId: string, key: TrackingKey): number {
  * Write-through upsert to cloud. Best-effort — never blocks UI.
  */
 function pushToCloud(userId: string, key: TrackingKey, value: number) {
+  // Free plans keep usage counters on the device only.
+  if (!cloudSyncAllowedFor(userId)) return;
   try {
     void supabase
       .from('user_tracking_counters')
@@ -121,7 +124,8 @@ export async function hydrateUserCountersFromCloud(userId: string): Promise<void
         upserts.push({ user_id: userId, key: k, value: winner, updated_at: nowIso });
       }
     }
-    if (upserts.length) {
+    // Free plans only read the cloud copy once; nothing is uploaded.
+    if (upserts.length && cloudSyncAllowedFor(userId)) {
       await supabase
         .from('user_tracking_counters')
         .upsert(upserts, { onConflict: 'user_id,key' });
@@ -132,3 +136,11 @@ export async function hydrateUserCountersFromCloud(userId: string): Promise<void
     lastHydratedUserId = null;
   }
 }
+
+// When a plan becomes paid, reconcile again so device counters upload once.
+onCloudSyncChange((cloud, userId) => {
+  if (cloud && userId) {
+    lastHydratedUserId = null;
+    void hydrateUserCountersFromCloud(userId);
+  }
+});
