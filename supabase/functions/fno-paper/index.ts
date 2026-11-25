@@ -4,7 +4,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
-import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
+import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isMarketOpenFor, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
 import { afterPositionsClosed, cancelOrder, isActive, limitLock, lockFunds, modifyBracket, orderLeg, placeBracketOrder, placeLimitOrder, releaseFunds, roundToTick, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
@@ -183,10 +183,10 @@ Deno.serve(async req => {
 
     // Remaining actions open or close positions.
     if (body.action === 'close') {
-      if (!isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'F&O market is closed. Square-off is available 9:15 AM – 3:30 PM IST on trading days.', code: 'market_closed' }, 409);
       const position = account.positions.find(p => p.id === body.positionId);
       if (!position) return respond({ error: 'Position not found.' }, 404);
       const inst = findInstrument(position.instrument)!;
+      if (!isMarketOpenFor(inst, ctxBase.nowMs)) return respond({ error: inst.exchange === 'MCX' ? 'MCX market is closed. Square-off is available 9:00 AM – 11:30 PM IST on trading days.' : 'F&O market is closed. Square-off is available 9:15 AM – 3:30 PM IST on trading days.', code: 'market_closed' }, 409);
       const quote = await quoteFor(inst);
       if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; position not squared off.', retryAfterSeconds: 15 });
       const market = marketOf(quote);
@@ -234,7 +234,7 @@ Deno.serve(async req => {
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }
 
-    if (!isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'F&O market is closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; use a DAY limit to queue.', code: 'market_closed' }, 409);
+    if (!isMarketOpenFor(inst, ctxBase.nowMs)) return respond({ error: inst.exchange === 'MCX' ? 'MCX market is closed. Market and bracket orders are accepted 9:00 AM – 11:30 PM IST on trading days; use a DAY limit to queue.' : 'F&O market is closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; use a DAY limit to queue.', code: 'market_closed' }, 409);
 
     if (body.action === 'place_bracket') {
       try { return await finish(placeBracketOrder(account, orders, { entryOrderId: crypto.randomUUID(), positionId: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, stopLoss: body.stopLoss, target: body.target, market }, ctx)); }

@@ -2,7 +2,7 @@
 // Shared by fno-paper (fills) and fno-ai-insight (chain summaries); per-instance cache.
 import { fetchChart, fetchLivePrice } from '../market/yahoo.ts';
 import { adminClient } from '../edgeGuard.ts';
-import { instrumentForExpiry, isFnoMarketOpen, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
+import { instrumentForExpiry, isMarketOpenFor, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
 import type { MarketInputs } from './chain.ts';
 import { realizedVolatility, stockTicks } from './volatility.ts';
 
@@ -70,7 +70,7 @@ export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
       symbol: inst.symbol, spot: live.regularMarketPrice, prevClose: live.previousClose, pricedAt: now,
       iv: historical ? historical.iv : vix ? (vix / 100) * inst.ivFactor : inst.fallbackIv, ivSource: historical ? 'historical_realized' : vix ? 'india_vix' : 'fallback',
       ...(historical ? { ivAsOf: historical.asOf, optionTick: historical.optionTick, futureTick: historical.futureTick } : {}),
-      asOf: typeof (live.raw as Record<string, unknown>)?.regularMarketTime === 'number' ? Number((live.raw as Record<string, unknown>).regularMarketTime) * 1000 : 0, marketOpen: isFnoMarketOpen(now),
+      asOf: typeof (live.raw as Record<string, unknown>)?.regularMarketTime === 'number' ? Number((live.raw as Record<string, unknown>).regularMarketTime) * 1000 : 0, marketOpen: isMarketOpenFor(inst, now),
       expiries: listExpiries(inst, now), futuresExpiries: listExpiries({ ...inst, expiry: { ...inst.expiry, weekly: false } }, now),
       lotSize: inst.lotSize, strikeStep: inst.strikeStep,
       lotSizesByExpiry: Object.fromEntries(listExpiries(inst, now).map(expiry => [expiry, instrumentForExpiry(inst, expiry).lotSize])),

@@ -29,11 +29,20 @@ export interface OptionQuote extends Greeks {
   intrinsic: number;
   timeValue: number;
   moneyness: 'ITM' | 'ATM' | 'OTM';
+  /** Open interest from the live feed (null when model-priced or feed omits it). */
+  oi?: number | null;
+  /** Change in open interest since previous session. */
+  oiChange?: number | null;
+  /** Traded volume from the live feed. */
+  volume?: number | null;
+  /** Best bid/ask premium from the live feed. */
+  bid?: number | null;
+  ask?: number | null;
 }
 
 export interface ChainRow { strike: number; ce: OptionQuote; pe: OptionQuote }
 
-export interface FutureQuote { expiry: string; ltp: number; basis: number; changePct: number | null; lotSize: number }
+export interface FutureQuote { expiry: string; ltp: number; basis: number; changePct: number | null; lotSize: number; oi?: number | null; volume?: number | null }
 
 export interface OptionChainProvider {
   readonly source: 'model' | 'licensed';

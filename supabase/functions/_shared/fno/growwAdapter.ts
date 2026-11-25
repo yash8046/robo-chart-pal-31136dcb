@@ -38,7 +38,14 @@ const GROWW_SEARCH_IDS: Record<string, string> = {
   ITC: 'itc-ltd',
   TATAMOTORS: 'tata-motors-ltd',
   AXISBANK: 'axis-bank-ltd',
+  GOLD: 'gold',
+  SILVER: 'silver',
+  CRUDEOIL: 'crudeoil',
+  NATURALGAS: 'naturalgas',
+  COPPER: 'copper',
 };
+
+const COMMODITY_SYMBOLS = new Set(['GOLD', 'SILVER', 'CRUDEOIL', 'NATURALGAS', 'COPPER']);
 
 const HEADERS: Record<string, string> = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -102,7 +109,7 @@ export function createGrowwAdapter(): SourceAdapter {
       const items: Instrument[] = Object.entries(GROWW_SEARCH_IDS).map(([symbol]) => ({
         symbol,
         name: symbol,
-        category: indices.has(symbol) ? 'index' as const : 'equity' as const,
+        category: COMMODITY_SYMBOLS.has(symbol) ? 'commodity' as const : indices.has(symbol) ? 'index' as const : 'equity' as const,
         enabled: true,
       }));
       discoveryCache = { until: Date.now() + 3600_000, items };
@@ -119,7 +126,11 @@ export function createGrowwAdapter(): SourceAdapter {
         throw new SourceError('unavailable', 'Futures live prices are not available from the Groww web source. Configure a licensed data proxy.');
       }
 
-      const url = `https://groww.in/options/${encodeURIComponent(searchId)}`;
+      // MCX commodities live at a different URL path.
+      const isCommodity = COMMODITY_SYMBOLS.has(instrument.symbol) || instrument.category === 'commodity';
+      const url = isCommodity
+        ? `https://groww.in/commodities/${encodeURIComponent(searchId)}`
+        : `https://groww.in/options/${encodeURIComponent(searchId)}`;
       const html = await fetchPage(url);
       const data = extractSSRData(html);
       return normalizeGrowwOptions(data, instrument, SOURCE_ID, ingestedAt);

@@ -15,10 +15,10 @@ import FnoOpenOrders from '@/components/fno/FnoOpenOrders';
 import OptionStrategyBuilder from '@/components/fno/OptionStrategyBuilder';
 import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
-import { analyticalProvider } from '../../supabase/functions/_shared/options/chain';
-import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
+import { fmtExpiry, inr, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useFnoRealtime } from '@/lib/fno/realtime';
 import { fnoInstrumentOptions, useFnoRuntimeConfig, useFnoSettings } from '@/lib/fno/config';
+import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { FnoExplainButton } from '@/components/fno/FnoAiInsight';
 import FnoDisabled from '@/components/fno/FnoDisabled';
 import ReplayPanel from '@/components/replay/ReplayPanel';
@@ -55,8 +55,11 @@ export default function FnoMarketPage() {
   const [range, setRange] = useState<number>(10);
   const [ticket, setTicket] = useState<FnoTicket | null>(null);
 
+  const liveChain = useFnoLiveChain({ symbol, expiry, quote, range, enabled: !replay });
+  const liveFutures = useFnoLiveFutures({ symbol, quote, enabled: !replay });
+  // Bump the live chain re-render when runtime config version changes so new specs apply.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => quote && expiry && inst ? analyticalProvider.computeChain(inst, expiry, marketInputs(quote), range) : [], [quote, expiry, inst, range, version]);
+  const rows = useMemo(() => liveChain.rows, [liveChain.rows, version]);
   const change = quote?.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
 
   if (!settings.enabled) return <FnoDisabled />;
@@ -77,7 +80,9 @@ export default function FnoMarketPage() {
             <Button variant="ghost" size="icon" className={cn('min-h-11 min-w-11 shrink-0', !quote && 'ml-auto')} aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
           </div>
           <div className="mt-1.5 flex gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Instrument details">
-            <span className="pill-chip shrink-0 text-[10px]">Model prices</span>
+            <span className={cn('pill-chip shrink-0 text-[10px]', liveChain.source === 'live' && 'bg-gain/15 text-gain')}>
+              {liveChain.source === 'live' ? `Live · ${liveChain.providerName ?? 'feed'}` : liveChain.source === 'unavailable' ? 'Feed offline' : 'Model prices'}
+            </span>
             {quote && <span className="pill-chip shrink-0 text-[10px]">Spot · {quote.asOf > 0 ? new Date(quote.asOf).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST' : 'time unavailable'}</span>}
             <span className="pill-chip shrink-0 text-[10px]">Lot {quote?.lotSize ?? inst.lotSize}</span>
             {expiry && <span className="pill-chip shrink-0 text-[10px]">Exp {fmtExpiry(expiry)}</span>}
@@ -100,15 +105,17 @@ export default function FnoMarketPage() {
             {!replay && isLoading && <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol}…</p>}
             {!replay && data?.status === 'unavailable' && <p className="p-4 text-sm text-warning">{data.message} Retrying in {data.retryAfterSeconds}s.</p>}
             {quote && <>
-              <TabsContent value="chain" className="mt-0">{settings.aiEnabled && expiry && <div className="px-3 pt-3"><FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} /></div>}<OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} /></TabsContent>
-              <TabsContent value="futures" className="mt-0"><FuturesPanel quote={quote} onTrade={setTicket} /></TabsContent>
+              <TabsContent value="chain" className="mt-0">{settings.aiEnabled && expiry && <div className="px-3 pt-3"><FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} /></div>}<OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} /></TabsContent>
+              <TabsContent value="futures" className="mt-0"><FuturesPanel quote={quote} board={liveFutures.board} source={liveFutures.source} sourceMessage={liveFutures.message} onTrade={setTicket} /></TabsContent>
               <TabsContent value="strategy" className="mt-0">{expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}</TabsContent>
             </>}
             <TabsContent value="positions" className="mt-0"><FnoPositions marketOpen={!!quote?.marketOpen} /></TabsContent>
             <TabsContent value="orders" className="mt-0"><FnoOrdersTab marketOpen={!!quote?.marketOpen} /></TabsContent>
             <TabsContent value="replay" className="mt-0">{replay && <ReplayPanel symbol={symbol} onSymbolChange={v => set({ symbol: v })} initialKind={params.get('kind') === 'options' ? 'options' : 'futures'} initialSessionId={params.get('session')} />}</TabsContent>
             {!replay && <footer className="space-y-1 px-3 py-3 text-[11px] leading-snug text-muted-foreground">
-              <p>Premiums are Black-Scholes model prices, not exchange quotes. Index volatility uses India VIX; stock volatility uses completed historical closes. OI and volume are unavailable. Underlying prices may be delayed.</p>
+              {liveChain.source === 'live'
+                ? <p>Live option chain via {liveChain.providerName ?? 'provider'}. Greeks are Black-Scholes using the live IV. Fills remain at the server's model price.</p>
+                : <p>Premiums are Black-Scholes model prices, not exchange quotes. Index volatility uses India VIX; stock volatility uses completed historical closes. {liveChain.source === 'unavailable' && liveChain.message ? liveChain.message : 'Underlying prices may be delayed.'}</p>}
               <p>Practice with virtual money only. Not SEBI/SEC registered; nothing here is investment advice.</p>
             </footer>}
           </div>

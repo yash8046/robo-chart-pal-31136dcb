@@ -3,7 +3,7 @@
 // the latest NSE/BSE circular before each release (exchanges revise them periodically).
 import { isTradingDay } from '../tradingCalendar.ts';
 
-export type InstrumentKind = 'index' | 'stock';
+export type InstrumentKind = 'index' | 'stock' | 'commodity';
 export type ExpiryRule = { weekday: 1 | 2 | 3 | 4 | 5; weekly: boolean };
 
 export interface FnoInstrument {
@@ -14,7 +14,7 @@ export interface FnoInstrument {
   lotSize: number;
   tickSize: number;
   strikeStep: number;
-  exchange: 'NSE' | 'BSE';
+  exchange: 'NSE' | 'BSE' | 'MCX';
   expiry: ExpiryRule;
   /** Model IV multiplier applied to India VIX (or fallback IV) for this underlying. */
   ivFactor: number;
@@ -30,6 +30,13 @@ export const FNO_INSTRUMENTS: readonly FnoInstrument[] = [
   { symbol: 'FINNIFTY', name: 'Nifty Financial Services', kind: 'index', underlyingYahoo: 'NIFTY_FIN_SERVICE.NS', lotSize: 60, tickSize: 0.05, strikeStep: 50, exchange: 'NSE', expiry: { weekday: 2, weekly: false }, ivFactor: 1.05, fallbackIv: 0.15 },
   { symbol: 'MIDCPNIFTY', name: 'Nifty Midcap Select', kind: 'index', underlyingYahoo: 'NIFTY_MID_SELECT.NS', lotSize: 120, tickSize: 0.05, strikeStep: 25, exchange: 'NSE', expiry: { weekday: 2, weekly: false }, ivFactor: 1.25, fallbackIv: 0.18 },
   { symbol: 'SENSEX', name: 'BSE Sensex', kind: 'index', underlyingYahoo: '^BSESN', lotSize: 20, tickSize: 0.05, strikeStep: 100, exchange: 'BSE', expiry: { weekday: 4, weekly: true }, ivFactor: 1, fallbackIv: 0.14 },
+  // MCX commodity options — monthly expiries (last Thursday of contract month). Lot sizes/IV are
+  // the standard MCX specs effective 2026; admin can override via fno_instrument_specs.
+  { symbol: 'GOLD', name: 'Gold (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 100, tickSize: 1, strikeStep: 100, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
+  { symbol: 'SILVER', name: 'Silver (MCX)', kind: 'commodity', underlyingYahoo: 'SI=F', lotSize: 30, tickSize: 1, strikeStep: 250, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'CRUDEOIL', name: 'Crude Oil (MCX)', kind: 'commodity', underlyingYahoo: 'CL=F', lotSize: 100, tickSize: 1, strikeStep: 50, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.28 },
+  { symbol: 'NATURALGAS', name: 'Natural Gas (MCX)', kind: 'commodity', underlyingYahoo: 'NG=F', lotSize: 1250, tickSize: 0.1, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.40 },
+  { symbol: 'COPPER', name: 'Copper (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 2500, tickSize: 0.05, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
 ];
 
 export interface FnoInstrumentSpecRow {
@@ -49,9 +56,11 @@ export function specRowsToInstruments(rows: FnoInstrumentSpecRow[]): { instrumen
   for (const r of [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))) {
     const lot = Number(r.lot_size), step = Number(r.strike_step), tick = Number(r.tick_size), wd = Number(r.expiry_weekday);
     if (!r.symbol || !(lot > 0) || !(step > 0) || !(tick > 0) || !(wd >= 1 && wd <= 5)) continue;
+    const kind: InstrumentKind = r.kind === 'commodity' ? 'commodity' : r.kind === 'stock' ? 'stock' : 'index';
+    const exchange: FnoInstrument['exchange'] = r.exchange === 'MCX' ? 'MCX' : r.exchange === 'BSE' ? 'BSE' : 'NSE';
     instruments.push({
-      symbol: r.symbol, name: r.name, kind: r.kind === 'stock' ? 'stock' : 'index', underlyingYahoo: r.underlying_yahoo,
-      lotSize: lot, tickSize: tick, strikeStep: step, exchange: r.exchange === 'BSE' ? 'BSE' : 'NSE',
+      symbol: r.symbol, name: r.name, kind, underlyingYahoo: r.underlying_yahoo,
+      lotSize: lot, tickSize: tick, strikeStep: step, exchange,
       expiry: { weekday: wd as ExpiryRule['weekday'], weekly: !!r.weekly_expiry },
       ivFactor: Number(r.iv_factor) > 0 ? Number(r.iv_factor) : 1, fallbackIv: Number(r.fallback_iv) > 0 ? Number(r.fallback_iv) : 0.15,
       contractMonths: parseContractMonths(r.contract_months), reviewDue: r.review_due ?? undefined,
@@ -95,6 +104,19 @@ export function instrumentForExpiry(inst: FnoInstrument, expiry: string): FnoIns
   const month = inst.contractMonths?.[expiry.slice(0, 7)];
   if (inst.kind === 'stock' && !month) throw new Error('Stock contract metadata needs review for this expiry.');
   return month ? { ...inst, lotSize: month.lot_size, strikeStep: month.strike_step } : inst;
+}
+
+/** MCX commodity session: trading day, 09:00–23:30 IST. */
+export function isMcxMarketOpen(nowMs: number): boolean {
+  if (!isTradingDay(nowMs, 'IN')) return false;
+  const ist = new Date(nowMs + IST_OFFSET_MS);
+  const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  return minutes >= 9 * 60 && minutes < 23 * 60 + 30;
+}
+
+/** Market-open check for the instrument's exchange (MCX has longer hours than NSE/BSE). */
+export function isMarketOpenFor(inst: FnoInstrument, nowMs: number): boolean {
+  return inst.exchange === 'MCX' ? isMcxMarketOpen(nowMs) : isFnoMarketOpen(nowMs);
 }
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;

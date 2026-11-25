@@ -14,43 +14,58 @@ interface Props {
   change?: number | null;
   /** ATM implied volatility, 0–1 (optional). */
   iv?: number | null;
+  /** Where the chain came from; drives the footer copy + the OI/volume cells. */
+  source?: 'live' | 'model' | 'unavailable';
+  sourceMessage?: string;
 }
 
 const pct = (v: number | null) => v === null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`;
 const num = (v: number, d = 2) => v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+const compact = (v: number | null | undefined) => v === null || v === undefined ? '—' : Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(2)}L` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}K` : `${v}`;
 
 // ── dual (both-sides) view ───────────────────────────────────────────────
-const HEAD = ['θ', 'δ', 'IV', 'Chg', 'LTP'];
-const HIDE = ['hidden lg:table-cell', 'hidden sm:table-cell', 'hidden sm:table-cell', '', ''];
+// Model view: theta, delta, IV, change, LTP. Live view adds OI alongside LTP.
+const HEAD_MODEL = ['θ', 'δ', 'IV', 'Chg', 'LTP'];
+const HIDE_MODEL = ['hidden lg:table-cell', 'hidden sm:table-cell', 'hidden sm:table-cell', '', ''];
+const HEAD_LIVE = ['OI', 'IV', 'Vol', 'Chg', 'LTP'];
+const HIDE_LIVE = ['hidden md:table-cell', 'hidden lg:table-cell', 'hidden sm:table-cell', '', ''];
 
-function DualSide({ q, mirror, onPick }: { q: OptionQuote; mirror: boolean; onPick: () => void }) {
+function DualSide({ q, mirror, onPick, live }: { q: OptionQuote; mirror: boolean; onPick: () => void; live: boolean }) {
   const tint = q.moneyness === 'ITM' ? (q.type === 'CE' ? 'bg-gain/5' : 'bg-loss/5') : '';
-  const cells = [
-    <td key="th" className={cn(HIDE[0], 'px-2 py-2 text-right text-muted-foreground', tint)}>{num(q.theta)}</td>,
-    <td key="d" className={cn(HIDE[1], 'px-2 py-2 text-right text-muted-foreground', tint)}>{q.delta.toFixed(2)}</td>,
-    <td key="iv" className={cn(HIDE[2], 'px-2 py-2 text-right text-muted-foreground', tint)}>{(q.iv * 100).toFixed(1)}</td>,
+  const cells = live ? [
+    <td key="oi" className={cn(HIDE_LIVE[0], 'px-2 py-2 text-right text-muted-foreground', tint)}>{compact(q.oi)}</td>,
+    <td key="iv" className={cn(HIDE_LIVE[1], 'px-2 py-2 text-right text-muted-foreground', tint)}>{(q.iv * 100).toFixed(1)}</td>,
+    <td key="vol" className={cn(HIDE_LIVE[2], 'px-2 py-2 text-right text-muted-foreground', tint)}>{compact(q.volume)}</td>,
+    <td key="c" className={cn('px-2 py-2 text-right', tint, q.changePct === null ? 'text-muted-foreground' : q.changePct >= 0 ? 'text-gain' : 'text-loss')}>{pct(q.changePct)}</td>,
+    <td key="l" className={cn('p-0 text-right', tint)}><Button variant="ghost" type="button" onClick={onPick} aria-label={`Trade ${q.strike} ${q.type} at ${num(q.ltp)}`} className="min-h-11 w-full px-2 font-mono font-semibold text-foreground hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none">{num(q.ltp)}</Button></td>,
+  ] : [
+    <td key="th" className={cn(HIDE_MODEL[0], 'px-2 py-2 text-right text-muted-foreground', tint)}>{num(q.theta)}</td>,
+    <td key="d" className={cn(HIDE_MODEL[1], 'px-2 py-2 text-right text-muted-foreground', tint)}>{q.delta.toFixed(2)}</td>,
+    <td key="iv" className={cn(HIDE_MODEL[2], 'px-2 py-2 text-right text-muted-foreground', tint)}>{(q.iv * 100).toFixed(1)}</td>,
     <td key="c" className={cn('px-2 py-2 text-right', tint, q.changePct === null ? 'text-muted-foreground' : q.changePct >= 0 ? 'text-gain' : 'text-loss')}>{pct(q.changePct)}</td>,
     <td key="l" className={cn('p-0 text-right', tint)}><Button variant="ghost" type="button" onClick={onPick} aria-label={`Trade ${q.strike} ${q.type} at ${num(q.ltp)}`} className="min-h-11 w-full px-2 font-mono font-semibold text-foreground hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none">{num(q.ltp)}</Button></td>,
   ];
   return <>{mirror ? [...cells].reverse() : cells}</>;
 }
 
-function DualTable({ rows, spot, onPick }: Pick<Props, 'rows' | 'spot' | 'onPick'>) {
+function DualTable({ rows, spot, onPick, live }: Pick<Props, 'rows' | 'spot' | 'onPick'> & { live: boolean }) {
   const spotIndex = rows.findIndex(r => r.strike > spot);
+  const head = live ? HEAD_LIVE : HEAD_MODEL;
+  const hide = live ? HIDE_LIVE : HIDE_MODEL;
   return (
     <div className="overflow-x-auto scrollbar-thin">
       <table className="w-full min-w-[340px] border-collapse font-mono text-xs tabular-nums">
         <thead className="sticky top-0 z-10 glass-surface text-[10px] uppercase tracking-wide text-muted-foreground">
           <tr><th colSpan={5} className="px-2 py-1 text-left font-semibold text-gain">Calls</th><th className="px-2 py-1" /><th colSpan={5} className="px-2 py-1 text-right font-semibold text-loss">Puts</th></tr>
-          <tr>{HEAD.map((h, i) => <th key={`c${h}`} className={cn('px-2 py-1 text-right font-medium', HIDE[i])}>{h}</th>)}<th className="px-2 py-1 text-center font-medium">Strike</th>{[...HEAD].reverse().map((h, i) => <th key={`p${h}`} className={cn('px-2 py-1 text-right font-medium', HIDE[4 - i])}>{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={`c${h}`} className={cn('px-2 py-1 text-right font-medium', hide[i])}>{h}</th>)}<th className="px-2 py-1 text-center font-medium">Strike</th>{[...head].reverse().map((h, i) => <th key={`p${h}`} className={cn('px-2 py-1 text-right font-medium', hide[4 - i])}>{h}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
             <Fragment key={row.strike}>
               <tr className={cn('border-b border-border/40', row.ce.moneyness === 'ATM' && 'bg-primary/10', i === spotIndex && 'border-t-2 border-t-primary')}>
-                <DualSide q={row.ce} mirror={false} onPick={() => onPick('CE', row.strike)} />
+                <DualSide q={row.ce} mirror={false} live={live} onPick={() => onPick('CE', row.strike)} />
                 <td className={cn('relative px-2 py-2 text-center font-semibold', row.ce.moneyness === 'ATM' ? 'text-primary' : 'text-foreground')}>{i === spotIndex && <span aria-label={`Spot ${num(spot)}`} className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold text-primary-foreground">Spot {num(spot)}</span>}{row.strike}</td>
-                <DualSide q={row.pe} mirror onPick={() => onPick('PE', row.strike)} />
+                <DualSide q={row.pe} mirror live={live} onPick={() => onPick('PE', row.strike)} />
               </tr>
             </Fragment>
           ))}
@@ -98,10 +113,11 @@ function SingleTable({ rows, spot, side, onPick }: Pick<Props, 'rows' | 'spot' |
   );
 }
 
-function OptionChainTable({ rows, spot, onPick, change = null, iv = null }: Props) {
+function OptionChainTable({ rows, spot, onPick, change = null, iv = null, source = 'model', sourceMessage }: Props) {
   const [view, setView] = useState<ChainView>('both');
   const atm = rows.find(r => r.ce.moneyness === 'ATM')?.strike ?? null;
   const views: { id: ChainView; label: string }[] = [{ id: 'calls', label: 'Calls' }, { id: 'both', label: 'Both' }, { id: 'puts', label: 'Puts' }];
+  const live = source === 'live';
 
   return (
     <div className="space-y-2 px-2 pt-2">
@@ -131,9 +147,15 @@ function OptionChainTable({ rows, spot, onPick, change = null, iv = null }: Prop
       </div>
 
       <div className="glass-card overflow-hidden rounded-lg">
-        {view === 'both' ? <DualTable rows={rows} spot={spot} onPick={onPick} /> : <SingleTable rows={rows} spot={spot} side={view === 'calls' ? 'CE' : 'PE'} onPick={onPick} />}
+        {view === 'both' ? <DualTable rows={rows} spot={spot} onPick={onPick} live={live} /> : <SingleTable rows={rows} spot={spot} side={view === 'calls' ? 'CE' : 'PE'} onPick={onPick} />}
       </div>
-      <p className="px-1 pb-1 text-[10px] text-muted-foreground">Premiums are Black-Scholes model values. OI, PCR and Max Pain need a licensed options feed and are not shown.</p>
+      <p className="px-1 pb-1 text-[10px] text-muted-foreground">
+        {live
+          ? 'Live LTP, OI and volume from the provider; Greeks are Black-Scholes using the live IV. Fills execute at the server’s model price.'
+          : source === 'unavailable'
+            ? (sourceMessage ?? 'Live feed unavailable — showing Black-Scholes model values.')
+            : 'Premiums are Black-Scholes model values. OI, PCR and Max Pain need a licensed options feed.'}
+      </p>
     </div>
   );
 }

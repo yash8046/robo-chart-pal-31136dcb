@@ -1,0 +1,246 @@
+// Live option chain integration for the F&O UI.
+// Calls the authenticated fno-live edge function, transforms Contract[] into the
+// ChainRow[] shape the OptionChainTable renders, computes Greeks locally from the
+// live IV, and falls back to the analytical Black-Scholes model when the provider
+// returns `status: unavailable`.
+
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import type { Contract } from '../../../supabase/functions/_shared/fno/model';
+import { analyticalProvider, atmStrike, futuresBoard, type ChainRow, type FutureQuote, type OptionQuote } from '../../../supabase/functions/_shared/options/chain';
+import { DEFAULT_RATE, greeks as bsGreeks, intrinsic as bsIntrinsic, yearsTo, type OptionType } from '../../../supabase/functions/_shared/options/math';
+import { expiryMs, findInstrument } from '../../../supabase/functions/_shared/options/instruments';
+import { marketInputs, type FnoQuote } from './api';
+
+export type LiveChainSource = 'live' | 'model' | 'unavailable';
+
+export interface LiveChainResult {
+  rows: ChainRow[];
+  source: LiveChainSource;
+  status?: 'available' | 'degraded' | 'unavailable';
+  message?: string;
+  ageSeconds?: number;
+  marketClosed?: boolean;
+  stale?: boolean;
+  snapshotAt?: string;
+  providerName?: string;
+  retryAfterSeconds?: number;
+}
+
+interface LiveSuccess {
+  status: 'available' | 'degraded';
+  snapshot: { source: string; exchangeAt: string; contracts: Contract[]; underlying: { lastPrice: number | null; marketStatus: string } };
+  freshness: { ageSeconds: number; stale: boolean; marketClosed: boolean };
+  expiries?: string[];
+  message?: string;
+  retryAfterSeconds?: number;
+}
+
+interface LiveUnavailable { status: 'unavailable'; code: string; message: string; retryAfterSeconds: number }
+
+type LiveResponse = LiveSuccess | LiveUnavailable;
+
+async function invokeFnoLive(body: Record<string, unknown>): Promise<LiveResponse | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return null;
+  const { data, error } = await supabase.functions.invoke('fno-live', {
+    body,
+    headers: { Authorization: `Bearer ${session.access_token}` },
+  });
+  if (error) {
+    const context = (error as { context?: Response }).context;
+    const status = context?.status;
+    if (status === 429) return { status: 'unavailable', code: 'rate_limited', message: 'Live feed is rate-limited. Showing model prices.', retryAfterSeconds: 30 };
+    if (status === 404 || status === 400) return { status: 'unavailable', code: 'not_configured', message: 'Live feed is not available for this instrument.', retryAfterSeconds: 300 };
+    throw error;
+  }
+  return data as LiveResponse;
+}
+
+function moneyness(strike: number, spot: number, atm: number, type: OptionType): 'ITM' | 'ATM' | 'OTM' {
+  if (strike === atm) return 'ATM';
+  if (type === 'CE') return strike < spot ? 'ITM' : 'OTM';
+  return strike > spot ? 'ITM' : 'OTM';
+}
+
+function quoteFromContract(contract: Contract, spot: number, atm: number, expiry: string, nowMs: number, fallbackIv: number): OptionQuote {
+  const type: OptionType = contract.optionType === 'PE' ? 'PE' : 'CE';
+  const strike = Number(contract.strike ?? 0);
+  // Prefer provider IV; fall back to the quote's base IV when the row is missing it.
+  const iv = contract.iv && Number.isFinite(contract.iv) && contract.iv > 0 ? contract.iv : fallbackIv;
+  const T = yearsTo(expiryMs(expiry), nowMs);
+  const g = bsGreeks(type, spot, strike, T, DEFAULT_RATE, iv);
+  const intr = bsIntrinsic(type, spot, strike);
+  const ltp = contract.ltp ?? 0;
+  return {
+    strike,
+    type,
+    ltp,
+    changePct: contract.changePercent ?? null,
+    iv,
+    intrinsic: intr,
+    timeValue: Math.max(0, ltp - intr),
+    moneyness: moneyness(strike, spot, atm, type),
+    ...g,
+    oi: contract.oi ?? null,
+    oiChange: contract.oiChange ?? null,
+    volume: contract.volume ?? null,
+    bid: contract.bid ?? null,
+    ask: contract.ask ?? null,
+  };
+}
+
+function transformContracts(contracts: Contract[], expiry: string, spot: number, step: number, nowMs: number, fallbackIv: number, range: number): ChainRow[] {
+  const atm = atmStrike(spot, step);
+  const byStrike = new Map<number, { ce?: Contract; pe?: Contract }>();
+  for (const c of contracts) {
+    if (c.expiry !== expiry || c.strike === null) continue;
+    const entry = byStrike.get(c.strike) ?? {};
+    if (c.optionType === 'CE') entry.ce = c;
+    else if (c.optionType === 'PE') entry.pe = c;
+    byStrike.set(c.strike, entry);
+  }
+  const rows: ChainRow[] = [];
+  for (const [strike, pair] of byStrike) {
+    const ce = pair.ce ? quoteFromContract(pair.ce, spot, atm, expiry, nowMs, fallbackIv) : null;
+    const pe = pair.pe ? quoteFromContract(pair.pe, spot, atm, expiry, nowMs, fallbackIv) : null;
+    if (!ce || !pe) continue;
+    rows.push({ strike, ce, pe });
+  }
+  rows.sort((a, b) => a.strike - b.strike);
+  // Trim symmetrically around ATM to the same `range` window the model view uses.
+  const atmIndex = rows.findIndex(r => r.strike === atm);
+  if (atmIndex < 0 || range <= 0) return rows;
+  const start = Math.max(0, atmIndex - range);
+  const end = Math.min(rows.length, atmIndex + range + 1);
+  return rows.slice(start, end);
+}
+
+export interface UseLiveChainInput {
+  symbol: string;
+  expiry: string;
+  quote: FnoQuote | undefined;
+  range: number;
+  enabled: boolean;
+}
+
+export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLiveChainInput): LiveChainResult {
+  const query = useQuery({
+    queryKey: ['fno-live-chain', symbol, expiry],
+    queryFn: () => invokeFnoLive({ operation: 'option-chain', underlying: symbol, expiry, offset: 0, limit: 200 }),
+    enabled: enabled && !!symbol && !!expiry,
+    staleTime: 20_000,
+    refetchInterval: data => {
+      const d = (data as { state?: { data?: LiveResponse | null } }).state?.data;
+      if (!d) return 60_000;
+      if (d.status === 'unavailable') return Math.max(30_000, (d.retryAfterSeconds ?? 60) * 1000);
+      return d.freshness.marketClosed ? 120_000 : 30_000;
+    },
+    refetchIntervalInBackground: false,
+    retry: 1,
+  });
+
+  const inst = useMemo(() => findInstrument(symbol), [symbol]);
+
+  return useMemo<LiveChainResult>(() => {
+    const data = query.data;
+    const modelFallback = (reason?: string): LiveChainResult => {
+      if (!quote || !inst || !expiry) return { rows: [], source: 'unavailable', message: reason ?? 'Live feed unavailable.' };
+      const rows = analyticalProvider.computeChain(inst, expiry, marketInputs(quote), range);
+      return { rows, source: 'model', message: reason };
+    };
+    if (!enabled || !inst || !expiry || !quote) return modelFallback();
+    if (query.isLoading) return modelFallback();
+    if (!data) return modelFallback('Sign in required for live feed.');
+    if (data.status === 'unavailable') {
+      return { ...modelFallback(data.message), status: 'unavailable', retryAfterSeconds: data.retryAfterSeconds };
+    }
+    const spot = data.snapshot.underlying.lastPrice ?? quote.spot;
+    const step = quote.strikeStep ?? inst.strikeStep;
+    const rows = transformContracts(data.snapshot.contracts, expiry, spot, step, quote.pricedAt ?? quote.asOf ?? Date.now(), quote.iv, range);
+    if (!rows.length) return { ...modelFallback('Live feed has no strikes for this expiry.'), status: 'degraded' };
+    return {
+      rows,
+      source: 'live',
+      status: data.status,
+      ageSeconds: data.freshness.ageSeconds,
+      stale: data.freshness.stale,
+      marketClosed: data.freshness.marketClosed,
+      snapshotAt: data.snapshot.exchangeAt,
+      providerName: data.snapshot.source,
+      message: data.message,
+    };
+  }, [query.data, query.isLoading, enabled, inst, expiry, quote, range]);
+}
+
+// ── Live futures board ────────────────────────────────────────────────────
+
+export interface LiveFuturesResult {
+  board: FutureQuote[];
+  source: LiveChainSource;
+  status?: 'available' | 'degraded' | 'unavailable';
+  message?: string;
+  ageSeconds?: number;
+  marketClosed?: boolean;
+  snapshotAt?: string;
+  providerName?: string;
+}
+
+function futuresFromContracts(contracts: Contract[], spot: number): FutureQuote[] {
+  return contracts
+    .filter(c => c.kind === 'futures')
+    .map(c => {
+      const ltp = c.ltp ?? 0;
+      const basis = Number((ltp - spot).toFixed(2));
+      return {
+        expiry: c.expiry,
+        ltp,
+        basis,
+        changePct: c.changePercent ?? null,
+        lotSize: c.lotSize ?? 0,
+        oi: c.oi ?? null,
+        volume: c.volume ?? null,
+      } as FutureQuote;
+    })
+    .sort((a, b) => a.expiry.localeCompare(b.expiry));
+}
+
+export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; quote: FnoQuote | undefined; enabled: boolean }): LiveFuturesResult {
+  const query = useQuery({
+    queryKey: ['fno-live-futures', symbol],
+    queryFn: () => invokeFnoLive({ operation: 'futures', underlying: symbol, offset: 0, limit: 50 }),
+    enabled: enabled && !!symbol,
+    staleTime: 20_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    retry: 1,
+  });
+
+  const inst = useMemo(() => findInstrument(symbol), [symbol]);
+
+  return useMemo<LiveFuturesResult>(() => {
+    const data = query.data;
+    const modelFallback = (reason?: string): LiveFuturesResult => {
+      if (!quote || !inst) return { board: [], source: 'unavailable', message: reason };
+      return { board: futuresBoard(inst, marketInputs(quote)), source: 'model', message: reason };
+    };
+    if (!enabled || !inst || !quote) return modelFallback();
+    if (query.isLoading) return modelFallback();
+    if (!data) return modelFallback('Sign in required for live feed.');
+    if (data.status === 'unavailable') return { ...modelFallback(data.message), status: 'unavailable' };
+    const spot = data.snapshot.underlying.lastPrice ?? quote.spot;
+    const board = futuresFromContracts(data.snapshot.contracts, spot);
+    if (!board.length) return { ...modelFallback('Live feed has no futures contracts.'), status: 'degraded' };
+    return {
+      board,
+      source: 'live',
+      status: data.status,
+      ageSeconds: data.freshness.ageSeconds,
+      marketClosed: data.freshness.marketClosed,
+      snapshotAt: data.snapshot.exchangeAt,
+      providerName: data.snapshot.source,
+      message: data.message,
+    };
+  }, [query.data, query.isLoading, enabled, inst, quote]);
+}
