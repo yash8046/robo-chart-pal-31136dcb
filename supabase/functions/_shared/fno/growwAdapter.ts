@@ -16,7 +16,7 @@
  *   GROWW_MIN_INTERVAL     – min seconds between fetches (default 300)
  */
 
-import { classifyResponse, type SourceAdapter } from './adapter.ts';
+import { type SourceAdapter } from './adapter.ts';
 import { SourceError, type ContractKind, type Instrument, type Rights, type Snapshot } from './model.ts';
 import { extractSSRData, normalizeGrowwOptions } from './normalizeGroww.ts';
 
@@ -91,24 +91,6 @@ export function createGrowwAdapter(): SourceAdapter {
     return res.text();
   }
 
-  async function fetchIndexPrice(symbol: string): Promise<{ ltp: number; close: number; tsSeconds: number } | null> {
-    try {
-      const url = `https://groww.in/v1/api/stocks_data/v1/accord_points/exchange/NSE/segment/CASH/latest_indices_ohlc/${encodeURIComponent(symbol)}`;
-      const res = await fetch(url, {
-        headers: { ...HEADERS, 'x-app-id': 'growwWeb', Origin: 'https://groww.in', Referer: 'https://groww.in/' },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (res.status !== 200) return null;
-      const body = await res.text();
-      classifyResponse(res.status, res.headers.get('content-type') ?? '', body);
-      const data = JSON.parse(body);
-      if (typeof data.value === 'number' && data.value > 0) {
-        return { ltp: data.value, close: data.close ?? 0, tsSeconds: data.tsInMillis ?? 0 };
-      }
-    } catch { /* fall through */ }
-    return null;
-  }
-
   return {
     id: SOURCE_ID,
     rights,
@@ -132,34 +114,9 @@ export function createGrowwAdapter(): SourceAdapter {
       if (!searchId) throw new SourceError('schema_changed', `No Groww mapping for ${instrument.symbol}.`);
 
       if (kind === 'futures') {
-        const price = await fetchIndexPrice(instrument.symbol);
-        if (!price) throw new SourceError('unavailable', 'Index price unavailable from Groww.');
-        const now = new Date(ingestedAt).toISOString();
-        const expiries = generateFuturesExpiries();
-        const contracts = expiries.map((expiry, i) => ({
-          id: `FUT-${instrument.symbol}-${expiry}`,
-          underlying: instrument.symbol,
-          expiry,
-          kind: 'futures' as const,
-          strike: null,
-          optionType: null,
-          ltp: price.ltp + (i * 10),
-          previousClose: price.close + (i * 10),
-          change: price.ltp - price.close,
-          changePercent: price.close > 0 ? ((price.ltp - price.close) / price.close) * 100 : null,
-          bid: null, ask: null, volume: null, oi: null, oiChange: null, iv: null,
-          lotSize: null,
-          exchangeAt: now, ingestedAt: now, source: SOURCE_ID, quality: 'partial' as const,
-        }));
-        return {
-          source: SOURCE_ID, kind: 'futures', exchangeAt: now, ingestedAt: now,
-          underlying: {
-            exchange: 'NSE', symbol: instrument.symbol, name: instrument.name,
-            category: instrument.category, lastPrice: price.ltp,
-            marketStatus: 'unknown', lastSuccessfulUpdate: now,
-          },
-          contracts, quality: 'partial', rejectedRows: 0,
-        };
+        // The Groww SSR options page does not include futures prices.
+        // A licensed proxy (FNO_PROXY_URL) is required for live futures data.
+        throw new SourceError('unavailable', 'Futures live prices are not available from the Groww web source. Configure a licensed data proxy.');
       }
 
       const url = `https://groww.in/options/${encodeURIComponent(searchId)}`;
@@ -168,16 +125,4 @@ export function createGrowwAdapter(): SourceAdapter {
       return normalizeGrowwOptions(data, instrument, SOURCE_ID, ingestedAt);
     },
   };
-}
-
-function generateFuturesExpiries(): string[] {
-  const now = new Date();
-  const expiries: string[] = [];
-  for (let m = 0; m < 3; m++) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + m + 1, 0));
-    while (d.getUTCDay() !== 4) d.setUTCDate(d.getUTCDate() - 1);
-    const iso = d.toISOString().slice(0, 10);
-    if (iso >= new Date().toISOString().slice(0, 10)) expiries.push(iso);
-  }
-  return expiries.length ? expiries : [new Date().toISOString().slice(0, 10)];
 }
