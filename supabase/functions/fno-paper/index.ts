@@ -78,7 +78,7 @@ Deno.serve(async req => {
 
     const commit = async (state: FnoAccount, expected: number, changed: FnoOrder[] = [], trades: TradeRow[] = [], events: BookResult['events'] = []): Promise<number | null> => {
       const { data, error: rpcError } = await admin.rpc('fno_commit_order_account', { _user_id: userId, _expected_version: expected, _state: state, _orders: changed, _trades: trades, _events: events });
-      if (rpcError) throw new Error('Practice account could not be saved.');
+      if (rpcError) { console.error('fno-paper commit failed', rpcError.code, rpcError.message); throw new Error('Practice account could not be saved.'); }
       return typeof data === 'number' ? data : null;
     };
     const recentOrders = async () => {

@@ -316,6 +316,13 @@
       "when": 1794566709739,
       "tag": "0044_audit_logs_keep_deleted_actor",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1795596696835,
+      "tag": "0045_migration",
+      "breakpoints": true
     }
   ]
 }
