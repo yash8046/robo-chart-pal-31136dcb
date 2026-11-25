@@ -42,11 +42,11 @@ export function useFnoRuntimeConfig(): { instruments: FnoInstrument[]; ready: bo
   return { instruments: activeInstruments(), ready: q.isFetched, version };
 }
 
-/** Instrument picker options shared by live F&O and replay (indices first, then stocks, then commodities). */
+/** Instrument picker options shared by live F&O and replay (indices first, then stocks). */
 export function fnoInstrumentOptions(instruments: FnoInstrument[]) {
-  const order: Record<string, number> = { index: 0, stock: 1, commodity: 2 };
+  const order: Record<string, number> = { index: 0, stock: 1 };
   return [...instruments].sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9)).map(i => ({
     value: i.symbol, label: i.symbol, sublabel: i.name,
-    group: i.kind === 'index' ? 'Indices' : i.kind === 'commodity' ? 'Commodities (MCX)' : 'Stocks',
+    group: i.kind === 'index' ? 'Indices' : 'Stocks',
   }));
 }
