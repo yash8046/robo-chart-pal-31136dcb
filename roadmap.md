@@ -48,3 +48,10 @@
 - [x] Lean default schedule for all users (region-based markets, ~3–5/day) and Settings copy that matches dispatch
 - [x] Clear the 40k-row notification inbox history
 - [x] Achievements: paid users sync to server; free users keep them on device; upgrade syncs device achievements
+
+## Subscription-based cloud sync (local-first)
+- [x] Central sync rule (app + database), version marker on database calls; older versions unchanged
+- [x] Free: XP, levels, streak, daily missions, XP caps, achievements, usage counters on device; one-time read-only copy of existing cloud progress
+- [x] Paid: cloud sync + device mirror; upgrade uploads missing XP/mission steps once; lapse falls back to device without reset
+- [x] Mission bonus credits stay cloud for all plans
+- [ ] Device trading engine for free users (stock/crypto market, limit, bracket, SIP, P&L, history) + server-verified upload on upgrade (`sync-import`) — large, next step
