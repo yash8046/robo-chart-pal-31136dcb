@@ -2,6 +2,8 @@ import { useCallback, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { fnoSupabase } from '@/integrations/supabase/fnoClient';
+import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import { availableCash, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
 import type { LegSpec } from '../../../supabase/functions/_shared/options/strategy';
 import { snapshotMarket } from '../../../supabase/functions/_shared/options/chain';
@@ -43,6 +45,36 @@ export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+/**
+ * Fetch a FnoQuote-compatible payload from THIS project's fno-live, backed by
+ * Groww. Used when fno-paper on Lovable doesn't know the symbol (MCX commodities
+ * are the common case) and as a safety net when fno-paper returns 'unavailable'.
+ */
+async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
+  try {
+    const { data, error } = await fnoSupabase.functions.invoke('fno-live', {
+      body: { operation: 'quote', underlying: symbol },
+    });
+    if (error || !data) return { status: 'unavailable', message: error?.message ?? 'Live quote unavailable.', retryAfterSeconds: 30 };
+    const d = data as { status?: string; quote?: FnoQuote; message?: string; retryAfterSeconds?: number };
+    if (!d.quote || d.status === 'unavailable') return { status: 'unavailable', message: d.message ?? 'Live quote unavailable.', retryAfterSeconds: d.retryAfterSeconds ?? 30 };
+    const inst = findInstrument(symbol);
+    const quote: FnoQuote = {
+      ...d.quote,
+      // Spec-driven fallbacks when the live response omits a field (iv defaults, ticks).
+      iv: d.quote.iv ?? inst?.fallbackIv ?? 0.2,
+      ivSource: d.quote.iv ? 'historical_realized' : 'fallback',
+      lotSize: d.quote.lotSize || inst?.lotSize || 0,
+      strikeStep: d.quote.strikeStep ?? inst?.strikeStep ?? 50,
+      optionTick: inst?.tickSize,
+      futureTick: inst?.tickSize,
+    };
+    return { status: 'available', quote };
+  } catch (e) {
+    return { status: 'unavailable', message: e instanceof Error ? e.message : 'Live quote unavailable.', retryAfterSeconds: 30 };
+  }
+}
+
 /** Live underlying + model IV; polls at the admin-set interval in session, 60s when closed; paused in background tabs. */
 export function useFnoQuote(symbol: string, enabled = true) {
   const settings = useFnoSettings();
@@ -51,7 +83,21 @@ export function useFnoQuote(symbol: string, enabled = true) {
   const pollSeconds = chainPollSeconds(settings, advanced);
   return useQuery({
     queryKey: ['fno-quote', symbol],
-    queryFn: () => fnoRequest<FnoQuoteResult>({ action: 'quote', symbol }),
+    queryFn: async (): Promise<FnoQuoteResult> => {
+      try {
+        const res = await fnoRequest<FnoQuoteResult>({ action: 'quote', symbol });
+        if (res.status === 'available') return res;
+        // fno-paper said unavailable (unknown instrument on Lovable, e.g. MCX) —
+        // fall back to this project's Groww-backed quote.
+        const live = await fetchLiveQuote(symbol);
+        return live.status === 'available' ? live : res;
+      } catch (e) {
+        // fno-paper threw (unsupported symbol, bad instrument) — try the live path.
+        const live = await fetchLiveQuote(symbol);
+        if (live.status === 'available') return live;
+        throw e;
+      }
+    },
     enabled,
     staleTime: Math.max(2_000, pollSeconds * 1000 - 1_000),
     refetchInterval: query => {

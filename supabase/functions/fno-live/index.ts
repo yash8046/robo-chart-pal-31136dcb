@@ -57,6 +57,47 @@ Deno.serve(async req => {
     if (source.id === 'unconfigured') return respond({ status: 'unavailable', code: 'not_configured', message: 'An authorized F&O data source is not configured.', retryAfterSeconds: policy.refreshSeconds } satisfies DataResult);
     const instrument = instruments.find(row => row.symbol === input.underlying);
     if (!instrument) return respond({ error: 'Instrument not supported by the approved source.' }, 400);
+
+    // Quote operation: minimal underlying+expiries payload shaped like FnoQuote so
+    // the UI's useFnoQuote can treat this project as a quote source for MCX/indices
+    // without needing Lovable's fno-paper to redeploy. Driven off the chain snapshot.
+    if (input.operation === 'quote') {
+      const chainResult = await service.read(instrument, 'options');
+      if (chainResult.status === 'unavailable') return respond(chainResult);
+      const snap = chainResult.snapshot;
+      const expiries = [...new Set(snap.contracts.map(c => c.expiry))].sort();
+      const lotByExpiry: Record<string, number> = {};
+      for (const c of snap.contracts) {
+        const lot = Number(c.lotSize);
+        if (Number.isFinite(lot) && lot > 0 && !(c.expiry in lotByExpiry)) lotByExpiry[c.expiry] = lot;
+      }
+      const defaultLot = expiries[0] ? lotByExpiry[expiries[0]] : null;
+      const strikes = [...new Set(snap.contracts.map(c => Number(c.strike)).filter(s => Number.isFinite(s) && s > 0))].sort((a, b) => a - b);
+      const strikeStep = strikes.length >= 2 ? strikes[1] - strikes[0] : null;
+      const spot = snap.underlying.lastPrice;
+      const exchangeAtMs = Date.parse(snap.exchangeAt);
+      return respond({
+        status: chainResult.status,
+        quote: {
+          symbol: input.underlying,
+          spot,
+          prevClose: null,
+          iv: null,            // UI falls back to India VIX / fallbackIv when null
+          ivSource: 'fallback',
+          asOf: Number.isFinite(exchangeAtMs) ? exchangeAtMs : Date.now(),
+          pricedAt: Date.now(),
+          marketOpen: marketOpen(Date.now()),
+          expiries,
+          futuresExpiries: expiries,
+          lotSize: defaultLot ?? 0,
+          strikeStep,
+          lotSizesByExpiry: lotByExpiry,
+        },
+        source: snap.source,
+        freshness: chainResult.freshness,
+      });
+    }
+
     const result = await service.read(instrument, input.kind, input.operation === 'replay' && input.at ? Date.parse(input.at) : undefined);
     if (result.status === 'unavailable') return respond(result);
     const filtered = filterContracts(result.snapshot, input.expiry, Date.now(), input.operation === 'replay');
