@@ -15,6 +15,7 @@ import { expiryMs, findInstrument } from '../../../supabase/functions/_shared/op
 import { marketInputs, type FnoQuote } from './api';
 import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
+import { useFnoStream } from './stream';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 
 export type LiveChainSource = 'live' | 'model' | 'unavailable';
@@ -135,21 +136,35 @@ export interface UseLiveChainInput {
 
 export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLiveChainInput): LiveChainResult {
   // Chain cadence follows the same tiered policy as the quote:
-  //   free  → freePollSeconds (5 s default)
-  //   pro   → proPollSeconds  (1 s default; admin can push to the 1 s floor)
+  //   free  → REST poll via useQuery at freePollSeconds (5 s default)
+  //   pro   → WebSocket push via fno-stream at proPollSeconds (0.4 s default)
   //   closed/degraded → degradedPollSeconds (30 s default)
-  // The server is single-flight per instrument, so many clients polling at 1 s
-  // still fan out to one Groww call per `refreshSeconds` tick.
+  // The server is single-flight per instrument, so many clients subscribed at
+  // 0.4 s still fan out to one Groww call per `refreshSeconds` tick.
   const settings = useFnoSettings();
   const { plan } = useSubscription();
   // Plan-string tier (see fno/api.ts for the rationale — not replay authz).
   const advanced = plan === 'pro' || plan === 'trader';
   const basePollSeconds = chainPollSeconds(settings, advanced);
+
+  // Pro tier uses the WebSocket push stream. REST polling stays as the
+  // fallback (and the only path for free tier) so transient WS failures
+  // never leave the board stuck.
+  const streamCadenceMs = Math.max(200, Math.round(basePollSeconds * 1000));
+  const stream = useFnoStream({
+    symbol,
+    expiry,
+    kind: 'options',
+    cadenceMs: streamCadenceMs,
+    enabled: enabled && advanced && !!symbol && !!expiry,
+  });
+
   const query = useQuery({
     queryKey: ['fno-live-chain', symbol, expiry],
     queryFn: () => invokeFnoLive({ operation: 'option-chain', underlying: symbol, expiry, offset: 0, limit: 200 }),
-    enabled: enabled && !!symbol && !!expiry,
-    // Allow React Query to refetch at every planned tick, no additional staleness floor.
+    // Free tier polls directly. Pro tier only polls as a slow backup while
+    // the stream reconnects — using the degraded cadence floor (30 s).
+    enabled: enabled && !!symbol && !!expiry && (!advanced || !stream),
     staleTime: Math.max(500, basePollSeconds * 1000 - 500),
     refetchInterval: query => {
       const d = query.state.data;
@@ -165,8 +180,12 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
 
   const inst = useMemo(() => findInstrument(symbol), [symbol]);
 
+  // Prefer stream data when it has arrived; fall through to React Query otherwise.
+  const live: LiveResponse | null = stream ?? (query.data as LiveResponse | null) ?? null;
+  const liveIsLoading = !stream && query.isLoading;
+
   return useMemo<LiveChainResult>(() => {
-    const data = query.data;
+    const data = live;
     const modelFallback = (reason?: string): LiveChainResult => {
       if (!quote || !inst || !expiry) return { rows: [], source: 'unavailable', message: reason ?? 'Live feed unavailable.' };
       const rows = analyticalProvider.computeChain(inst, expiry, marketInputs(quote), range);
@@ -233,10 +252,17 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
   const { plan } = useSubscription();
   const advanced = plan === 'pro' || plan === 'trader';
   const pollSeconds = chainPollSeconds(settings, advanced);
+  const streamCadenceMs = Math.max(200, Math.round(pollSeconds * 1000));
+  const stream = useFnoStream({
+    symbol,
+    kind: 'futures',
+    cadenceMs: streamCadenceMs,
+    enabled: enabled && advanced && !!symbol,
+  });
   const query = useQuery({
     queryKey: ['fno-live-futures', symbol],
     queryFn: () => invokeFnoLive({ operation: 'futures', underlying: symbol, offset: 0, limit: 50 }),
-    enabled: enabled && !!symbol,
+    enabled: enabled && !!symbol && (!advanced || !stream),
     staleTime: Math.max(500, pollSeconds * 1000 - 500),
     refetchInterval: pollSeconds * 1000,
     refetchIntervalInBackground: false,
@@ -246,7 +272,7 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
   const inst = useMemo(() => findInstrument(symbol), [symbol]);
 
   return useMemo<LiveFuturesResult>(() => {
-    const data = query.data;
+    const data = (stream ?? query.data) as LiveResponse | null;
     const modelFallback = (reason?: string): LiveFuturesResult => {
       if (!quote || !inst) return { board: [], source: 'unavailable', message: reason };
       return { board: futuresBoard(inst, marketInputs(quote)), source: 'model', message: reason };

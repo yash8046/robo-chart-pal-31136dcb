@@ -9,9 +9,10 @@ import { storelessStore } from './storelessStore.ts';
 /** True when deployed to a Supabase without the fno_* snapshot/claim tables. */
 export const STORELESS = Deno.env.get('FNO_STORELESS') === 'true';
 export const store: Store = STORELESS ? storelessStore : snapshotStore;
+// Accepts fractional seconds so pro cadence (0.4 s) can propagate from env.
 const setting = (name: string, fallback: number, min: number, max: number) => {
   const raw = Deno.env.get(name); const value = raw === undefined ? fallback : Number(raw);
-  return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.floor(value))) : fallback;
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 };
 const mode = Deno.env.get('FNO_MODE');
 // Server-side cadence. The IngestionService is single-flight per instrument, so
@@ -26,8 +27,10 @@ const mode = Deno.env.get('FNO_MODE');
 // provider complains; lower to 1 if the upstream can take it.
 export const policy: Policy = {
   ...DEFAULT_POLICY, mode: mode === 'delayed' || mode === 'replay' ? mode : 'snapshot',
-  refreshSeconds: setting('FNO_REFRESH_SECONDS', 5, 1, 86400),
-  memorySeconds: setting('FNO_MEMORY_SECONDS', 2, 1, 300),
+  // 0.4 s server tick = pro-tier cadence floor. Single-flight memory cache
+  // keeps concurrent REST/WS requests sharing the same Groww fetch.
+  refreshSeconds: setting('FNO_REFRESH_SECONDS', 0.4, 0.1, 86400),
+  memorySeconds: setting('FNO_MEMORY_SECONDS', 0.3, 0.1, 300),
   staleSeconds: setting('FNO_STALE_SECONDS', 900, 30, 86400), maxAgeSeconds: setting('FNO_MAX_AGE_SECONDS', 259200, 60, 604800),
   delaySeconds: setting('FNO_DELAY_SECONDS', 0, 0, 86400), retentionSeconds: setting('FNO_RETENTION_SECONDS', 0, 0, 604800),
 };

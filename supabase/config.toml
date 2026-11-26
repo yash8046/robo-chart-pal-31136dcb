@@ -91,3 +91,9 @@ verify_jwt = false
 # can run on a Supabase separate from where the user signed in.
 [functions.groww-stocks]
   verify_jwt = false
+
+# WebSocket push stream for F&O pro tier. Anon-callable for the same cross-
+# project reason as fno-live. Client restricts stream opening to pro users;
+# rate limit `fno-stream-open` caps concurrent connections per user/IP.
+[functions.fno-stream]
+  verify_jwt = false

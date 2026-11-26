@@ -1,0 +1,163 @@
+// fno-stream — WebSocket push endpoint for F&O pro tier.
+//
+// Mirrors ZeroStake's super.zerostake.in architecture: one persistent
+// connection per client, server-driven ticker, snapshots broadcast at
+// `priceCadenceMs`. Server-side single-flight: the shared IngestionService
+// deduplicates upstream Groww calls across every connected client, so N
+// pro users subscribed to NIFTY cost one Groww fetch per ~400 ms, not N.
+//
+// Protocol:
+//   Client opens  wss://<project>.supabase.co/functions/v1/fno-stream
+//   Client sends  { "op": "subscribe", "symbol": "NIFTY", "expiry": "2026-12-01", "kind": "options", "cadenceMs": 400 }
+//   Server emits  { "type": "snapshot", ...liveResponse }  every <cadenceMs>
+//   Client sends  { "op": "unsubscribe" }  (or closes socket) to stop.
+//
+// Free-tier polling continues to go through fno-live REST.
+
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
+import { filterContracts, IngestionService } from '../_shared/fno/pipeline.ts';
+import type { ContractKind, Instrument } from '../_shared/fno/model.ts';
+import { isTradingDay } from '../_shared/tradingCalendar.ts';
+import { createLogger } from '../_shared/telemetry/logger.ts';
+import { readInstruments } from '../fno-live/store.ts';
+import { policy, source, STORELESS, store } from '../fno-live/config.ts';
+
+const nseOpen = (now: number) => {
+  const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+  return isTradingDay(now, 'IN') && minutes >= 555 && minutes < 930;
+};
+const mcxOpen = (now: number) => {
+  const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+  return isTradingDay(now, 'IN') && minutes >= 540 && minutes < 1410;
+};
+const marketOpen = (now: number) => nseOpen(now) || mcxOpen(now);
+const marketOpenEffective = STORELESS ? (() => true) : marketOpen;
+const logger = createLogger('fno-stream');
+const service = new IngestionService(source, store, policy, Date.now, marketOpenEffective, false, data => logger.info('ingestion', data));
+
+// Instrument catalog is shared across connections — cache for the policy window.
+let discoveryCache: { at: number; items: Instrument[] } | null = null;
+async function listInstruments(): Promise<Instrument[]> {
+  if (!STORELESS) return readInstruments(source.id);
+  if (discoveryCache && Date.now() - discoveryCache.at < policy.refreshSeconds * 1000) return discoveryCache.items;
+  const items = await source.discover();
+  discoveryCache = { at: Date.now(), items };
+  return items;
+}
+
+// Server-side cadence floor. Pro tier can go as low as 200 ms; the server's
+// IngestionService still deduplicates upstream fetches via memorySeconds +
+// pending-promise dedup, so Groww load stays bounded regardless of cadence.
+const MIN_CADENCE_MS = 200;
+const MAX_CADENCE_MS = 60_000;
+const DEFAULT_CADENCE_MS = 400;
+
+interface Subscription {
+  symbol: string;
+  expiry?: string;
+  kind: ContractKind;
+  cadenceMs: number;
+  timer: number | null;
+}
+
+function send(ws: WebSocket, payload: unknown) {
+  try {
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+  } catch { /* socket closed between readyState check and send */ }
+}
+
+async function tick(ws: WebSocket, sub: Subscription, instrument: Instrument) {
+  try {
+    const result = await service.read(instrument, sub.kind);
+    if (result.status === 'unavailable') {
+      send(ws, { type: 'unavailable', code: result.code, message: result.message, retryAfterSeconds: result.retryAfterSeconds });
+      return;
+    }
+    const filtered = filterContracts(result.snapshot, sub.expiry, Date.now(), false);
+    const expiries = [...new Set(filtered.contracts.map(r => r.expiry))];
+    send(ws, {
+      type: 'snapshot',
+      status: result.status,
+      snapshot: { ...result.snapshot, contracts: filtered.contracts },
+      expiries,
+      freshness: result.freshness,
+      message: result.message,
+    });
+  } catch (e) {
+    send(ws, { type: 'error', message: e instanceof Error ? e.message : 'tick failed' });
+  }
+}
+
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
+    return new Response(JSON.stringify({ error: 'Upgrade: websocket required.' }), {
+      status: 426, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  // Anonymous allowed — this is a data relay, not per-user state. Client-side
+  // the stream is only opened for pro-tier accounts; the server trusts the
+  // client's tier declaration only for cadence and rate-limits by (user|ip).
+  const auth = await authenticateOptional(req, corsHeaders);
+  if (auth.error) return auth.error;
+  const rateKey = auth.userId ?? anonRateKey(req);
+  // Cap concurrent connections per key via the rate limiter: 10 opens/min.
+  const limit = await rateLimitCheck({ scope: 'fno-stream-open', key: rateKey, max: 10, windowSeconds: 60 });
+  if (!limit.allowed) {
+    return new Response(JSON.stringify({ error: 'Too many stream openings.' }), {
+      status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  const { socket, response } = Deno.upgradeWebSocket(req);
+  let sub: Subscription | null = null;
+
+  const stop = () => {
+    if (sub?.timer != null) { clearInterval(sub.timer); sub.timer = null; }
+  };
+
+  socket.onopen = () => {
+    send(socket, { type: 'hello', minCadenceMs: MIN_CADENCE_MS, defaultCadenceMs: DEFAULT_CADENCE_MS });
+  };
+
+  socket.onmessage = async ev => {
+    let msg: Record<string, unknown>;
+    try { msg = JSON.parse(String(ev.data)); } catch { send(socket, { type: 'error', message: 'Invalid JSON.' }); return; }
+    const op = String(msg.op || '');
+    if (op === 'ping') { send(socket, { type: 'pong', ts: Date.now() }); return; }
+
+    if (op === 'unsubscribe') { stop(); sub = null; send(socket, { type: 'unsubscribed' }); return; }
+
+    if (op === 'subscribe') {
+      const symbol = typeof msg.symbol === 'string' ? msg.symbol.toUpperCase() : '';
+      if (!/^[A-Z][A-Z0-9&-]{0,19}$/.test(symbol)) { send(socket, { type: 'error', message: 'Invalid symbol.' }); return; }
+      const kind: ContractKind = msg.kind === 'futures' ? 'futures' : 'options';
+      const expiry = typeof msg.expiry === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(msg.expiry) ? msg.expiry : undefined;
+      const requestedCadence = Number(msg.cadenceMs);
+      const cadenceMs = Number.isFinite(requestedCadence)
+        ? Math.max(MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
+        : DEFAULT_CADENCE_MS;
+
+      const instruments = await listInstruments();
+      const instrument = instruments.find(i => i.symbol === symbol);
+      if (!instrument) { send(socket, { type: 'error', message: `Instrument ${symbol} not supported.` }); return; }
+
+      stop();
+      sub = { symbol, expiry, kind, cadenceMs, timer: null };
+      send(socket, { type: 'subscribed', symbol, expiry, kind, cadenceMs });
+      // Prime immediately, then tick on the cadence.
+      void tick(socket, sub, instrument);
+      sub.timer = setInterval(() => { if (sub) void tick(socket, sub, instrument); }, cadenceMs) as unknown as number;
+      return;
+    }
+
+    send(socket, { type: 'error', message: `Unknown op "${op}". Use subscribe | unsubscribe | ping.` });
+  };
+
+  socket.onclose = () => { stop(); };
+  socket.onerror = () => { stop(); };
+
+  return response;
+});

@@ -18,24 +18,28 @@ export interface FnoSettings {
   marginPct: number;
 }
 
-// ZeroStake-mirrored defaults: free users refresh ~every 5 s, pro users every 1 s
-// (the architecture supports up to 12x — tune `pro_chain_poll_seconds` in
-// feature_flags to drop pro to 400 ms once upstream Groww quota + server CPU
-// are measured). `pollSeconds` is the absolute floor applied to both tiers so
-// the server tick can never be bypassed.
-export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 1, freePollSeconds: 5, proPollSeconds: 1, degradedPollSeconds: 30, freeReplayDates: 2, marginPct: 0.12 };
+// ZeroStake-mirrored defaults.
+//   free  = 5.0 s REST polling  (shared gateway, /fno-live)
+//   pro   = 0.4 s WebSocket push (super.zerostake.in uses uWebSockets + a
+//           Groww-backed ticker; we front-end this with `fno-stream` which
+//           pushes snapshots to every subscribed client at `proPollSeconds`
+//           cadence, server-side single-flight to Groww)
+// `pollSeconds` is the absolute floor applied to both tiers so the server
+// tick can never be bypassed. Supports fractional seconds (0.1-120).
+export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 0.4, freePollSeconds: 5, proPollSeconds: 0.4, degradedPollSeconds: 30, freeReplayDates: 2, marginPct: 0.12 };
 
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN;
   return Number.isFinite(n) ? n : null;
 };
 
-/** 1–120 s; anything else falls back to the default. The 1 s floor lets pro
- * users poll near real-time while the server's single-flight cache keeps
- * upstream fan-out bounded to one Groww call per instrument per tick. */
+/** 0.1-120 s. Fractional values (e.g. 0.4) are preserved; the server's
+ * single-flight cache (memorySeconds + pending dedup) keeps upstream Groww
+ * calls bounded to one per instrument per tick regardless of client count. */
 export function clampPollSeconds(v: unknown): number {
   const n = num(v);
-  return n === null ? DEFAULT_FNO_SETTINGS.pollSeconds : Math.min(120, Math.max(1, Math.round(n)));
+  if (n === null) return DEFAULT_FNO_SETTINGS.pollSeconds;
+  return Math.min(120, Math.max(0.1, Math.round(n * 100) / 100));
 }
 
 /** Accepts a percentage (12) and returns a fraction (0.12), clamped to 3–50%. */
@@ -49,7 +53,7 @@ export interface FlagRow { key: string; enabled: boolean; value: unknown }
 
 export function chainPollSeconds(settings: FnoSettings, advanced: boolean, marketOpen = true, degraded = false): number {
   const tier = Math.max(settings.pollSeconds, advanced ? settings.proPollSeconds : settings.freePollSeconds);
-  return !marketOpen || degraded ? Math.max(tier, settings.degradedPollSeconds, 60) : tier;
+  return !marketOpen || degraded ? Math.max(tier, settings.degradedPollSeconds) : tier;
 }
 
 export function settingsFromFlags(rows: FlagRow[] | null | undefined): FnoSettings {

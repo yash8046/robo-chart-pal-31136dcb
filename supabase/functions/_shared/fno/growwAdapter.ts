@@ -84,6 +84,13 @@ function intEnv(name: string, fallback: number, min: number, max: number): numbe
   return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
 }
 
+function floatEnv(name: string, fallback: number, min: number, max: number): number {
+  const raw = Deno.env.get(name);
+  if (raw === undefined) return fallback;
+  const v = Number(raw);
+  return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+}
+
 function num(value: unknown): number | null {
   if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
   const n = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''));
@@ -171,11 +178,12 @@ function readLeg(leg: unknown, info: GrowwInstrument, expiry: string, strike: nu
 // ── Adapter ────────────────────────────────────────────────────────────────
 export function createGrowwAdapter(): SourceAdapter {
   const timeoutMs = intEnv('GROWW_TIMEOUT_MS', 15000, 5000, 30000);
-  // 2 s floor between upstream Groww calls per instrument. The IngestionService
-  // is single-flight (one fetch shared across every subscribed client), so this
-  // caps Groww load at 30 req/min/instrument even under heavy fan-out. Raise
-  // via GROWW_MIN_INTERVAL if Groww starts rate-limiting us.
-  const minInterval = intEnv('GROWW_MIN_INTERVAL', 2, 1, 86400);
+  // 0.4 s floor between upstream Groww calls per instrument (ZeroStake-mirrored
+  // pro cadence). The IngestionService is single-flight (one fetch shared across
+  // every subscribed REST/WS client), so this caps Groww load at ~150 req/min
+  // per instrument even under heavy fan-out. Raise via GROWW_MIN_INTERVAL if
+  // Groww starts rate-limiting us.
+  const minInterval = floatEnv('GROWW_MIN_INTERVAL', 0.4, 0.1, 86400);
 
   const rights: Rights = {
     evidence: 'Groww public REST endpoints — the same ones the ZeroStake Android client (libapp.so) and the groww.in web client call: /v1/api/option_chain_service/.../derivatives/{slug} and the commodity_fo mirror; live refresh via /latest_prices_batch POST. No login, no API key. Not a licensed feed — may be rate-limited or reshaped.',
