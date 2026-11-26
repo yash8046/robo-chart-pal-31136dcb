@@ -16,7 +16,15 @@ export interface ReplayDataset {
   permission: string; intervalSeconds: number; validatedAt: string;
   contracts: ReplayContract[]; underlyingReference: ReplayBar[];
   missingIntervals: string[];
-  execution: { feePerOrder: number; slippageBps: number; collateral: 'full_notional' };
+  // `collateral: 'margin'` blocks `marginPct * notional` per lot (ZeroStake-style);
+  // `full_notional` keeps the legacy behaviour so saved sessions replay identically.
+  execution: {
+    feePerOrder: number;
+    slippageBps: number;
+    collateral: 'full_notional' | 'margin';
+    /** Fraction of notional locked when collateral === 'margin'. 0.12 = 12%. */
+    marginPct?: number;
+  };
   /** Present on datasets derived from underlying candles (real history and dev samples). */
   market?: ReplayMarketMeta;
 }

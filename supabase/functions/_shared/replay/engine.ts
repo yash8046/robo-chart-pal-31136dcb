@@ -17,7 +17,12 @@ export function assertReplaySpeed(speed: number, capabilities: ReplayCapabilitie
 export function validateDataset(dataset: ReplayDataset): ReplayDataset {
   if (dataset.version !== 1 || !/^\d{4}-\d{2}-\d{2}$/.test(dataset.date) || !dataset.source || !dataset.permission || !dataset.validatedAt) throw new Error('Dataset provenance is incomplete.');
   if (!Number.isInteger(dataset.intervalSeconds) || dataset.intervalSeconds < 60 || !dataset.contracts.length || dataset.contracts.length > 100) throw new Error('Unsupported dataset resolution or size.');
-  if (!Number.isFinite(dataset.execution.feePerOrder) || dataset.execution.feePerOrder < 0 || !Number.isFinite(dataset.execution.slippageBps) || dataset.execution.slippageBps < 0 || dataset.execution.slippageBps > 1000 || dataset.execution.collateral !== 'full_notional') throw new Error('Invalid execution assumptions.');
+  if (!Number.isFinite(dataset.execution.feePerOrder) || dataset.execution.feePerOrder < 0 || !Number.isFinite(dataset.execution.slippageBps) || dataset.execution.slippageBps < 0 || dataset.execution.slippageBps > 1000) throw new Error('Invalid execution assumptions.');
+  if (dataset.execution.collateral !== 'full_notional' && dataset.execution.collateral !== 'margin') throw new Error('Unsupported collateral mode.');
+  if (dataset.execution.collateral === 'margin') {
+    const m = dataset.execution.marginPct;
+    if (!Number.isFinite(m) || Number(m) <= 0 || Number(m) > 1) throw new Error('Margin collateral requires a marginPct in (0, 1].');
+  }
   const ids = new Set<string>();
   for (const contract of dataset.contracts) {
     if (ids.has(contract.id)) throw new Error('Duplicate contract.');
@@ -91,8 +96,16 @@ export function applyReplayAction(ledger: ReplayLedger, action: ReplayAction, da
     const lots = Number(action.lots);
     const quantity = lots * contract.lotSize;
     const entry = executionPrice(bar.close, action.side, dataset, contract.tickSize);
-    const collateral = roundMoney(entry * quantity * contract.multiplier);
-    if (ledger.cash < collateral + fee) throw new Error('Insufficient virtual funds for full-notional collateral and entry fee.');
+    const notional = entry * quantity * contract.multiplier;
+    const collateral = roundMoney(
+      dataset.execution.collateral === 'margin'
+        ? notional * (dataset.execution.marginPct ?? 0.12)
+        : notional,
+    );
+    if (ledger.cash < collateral + fee) {
+      const mode = dataset.execution.collateral === 'margin' ? 'margin' : 'full-notional';
+      throw new Error(`Insufficient virtual funds for ${mode} collateral and entry fee.`);
+    }
     next.cash = roundMoney(ledger.cash - collateral - fee);
     next.positions.push({ id: action.id, contractId: contract.id, symbol: contract.symbol, side: action.side, lots, quantity, multiplier: contract.multiplier, entry, entryTime: timestamp, entryFee: fee, collateral });
   } else {

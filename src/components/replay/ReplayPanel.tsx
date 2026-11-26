@@ -2,7 +2,7 @@
 // replay the underlying's completed candles; futures/option bars come from the shared model
 // with live contract specs, so the same OptionChainTable serves live and replay.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronsLeft, Loader2, Pause, Play, RotateCcw, SkipForward, Minus, Plus, Trash2, History, ClipboardList, CandlestickChart, GitBranch, X } from 'lucide-react';
+import { CalendarDays, ChevronsLeft, Loader2, Pause, Play, RotateCcw, Settings2, SkipForward, Minus, Plus, Trash2, History, ClipboardList, CandlestickChart, GitBranch, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
 import { Calendar } from '@/components/ui/calendar';
@@ -19,6 +19,8 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { fnoInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
 import { registerOfflineReplay } from '@/lib/replay/offline';
 import { appendLocalReplayAction, clampReplayCursor, readLocalReplay, writeLocalReplay, removeLocalReplay, localReplayDays, localReplaySummary, type LocalReplayRecord } from '@/lib/replay/local';
+import { applyReplayOverrides, clampFee, clampMargin, readReplayOverrides, writeReplayOverrides, type ReplayOverrides } from '@/lib/replay/settings';
+import ReplaySettingsSheet from '@/components/replay/ReplaySettingsSheet';
 import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, ReplayUnavailableError, type ReplayCatalog, type ReplayDatasetSource, type ReplaySavedSession } from '@/lib/replay/repository';
 import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, visibleReplayBars, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
 import { historicalDatasetId, parseReplayDatasetId, fmtReplayExpiry, replayContractLabel, replayMarket, replayStartCursor } from '../../../supabase/functions/_shared/replay/historical';
@@ -71,6 +73,8 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const [unavailable, setUnavailable] = useState('');
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [overrides, setOverrides] = useState<ReplayOverrides>(() => readReplayOverrides());
   const clock = useRef<ReplayClock | null>(null);
   const op = useRef(0);
   const requestBusy = useRef(false);
@@ -90,7 +94,12 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const timestamp = timeline[safeCursor] ?? 0;
   const bar = contract ? exactReplayBar(contract, timestamp) : undefined;
   const sessionId = session?.id;
-  const ledger = useMemo(() => sessionId && dataset ? rebuildReplayLedger(initialCash, actions, dataset, safeCursor) : null, [sessionId, dataset, actions, initialCash, safeCursor]);
+  // Apply the user's brokerage + margin preferences to the dataset before every
+  // ledger evaluation — the shipped dataset stays untouched on disk, only the
+  // in-memory copy picks up the override. All existing actions replay against
+  // the tuned fee/margin because applyReplayAction reads execution each call.
+  const tunedDataset = useMemo(() => dataset ? applyReplayOverrides(dataset, overrides) : null, [dataset, overrides]);
+  const ledger = useMemo(() => sessionId && tunedDataset ? rebuildReplayLedger(initialCash, actions, tunedDataset, safeCursor) : null, [sessionId, tunedDataset, actions, initialCash, safeCursor]);
   const stats = useMemo(() => ledger ? replayStatistics(ledger) : null, [ledger]);
   const days = useMemo(() => catalog?.days ?? [], [catalog]);
   const samples = catalog?.samples ?? [];
@@ -236,9 +245,12 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
 
   const appendAction = (action: ReplayAction) => {
     const current = local.current;
-    if (!dataset || !current) return;
+    if (!dataset || !tunedDataset || !current) return;
     try {
-      const next = appendLocalReplayAction(current.initialCash, actionsRef.current, dataset, current.cursor, action);
+      // Use the tuned dataset so the fill is priced with the user's brokerage
+      // and (for margin) their locked collateral — the ledger stays consistent
+      // with what the UI shows.
+      const next = appendLocalReplayAction(current.initialCash, actionsRef.current, tunedDataset, current.cursor, action);
       actionsRef.current = next; current.actions = next; setActions(next); saveDevice();
       toast.success(action.type === 'close' ? 'Position closed' : `${action.side === 'buy' ? 'Buy' : 'Sell'} order filled`);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Replay order failed.'); }
@@ -434,7 +446,27 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
           <p className="mt-2 text-center text-[10px] text-muted-foreground">Cash {replayMoney(ledger?.cash ?? 0)} · Realized {replayMoney(stats?.realized ?? 0)}</p>
         </div>
       </div>
-      <p className="px-3 py-2 text-[10px] leading-snug text-muted-foreground">Virtual practice · historical close fills · {replayMoney(dataset.execution.feePerOrder)} fee · device-only replay</p>
+      <div className="flex items-center justify-between gap-2 px-3 py-2 text-[10px] leading-snug text-muted-foreground">
+        <p className="min-w-0">
+          Virtual practice · {tunedDataset?.execution.collateral === 'margin' ? `margin ${((tunedDataset?.execution.marginPct ?? 0.12) * 100).toFixed(0)}%` : 'full-notional'} · {replayMoney(tunedDataset?.execution.feePerOrder ?? dataset.execution.feePerOrder)} fee · device-only
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          className="min-h-9 shrink-0 gap-1 rounded-full px-2 text-[10px] font-semibold"
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Replay settings — brokerage and margin"
+        >
+          <Settings2 className="h-3.5 w-3.5" /> Settings
+        </Button>
+      </div>
+      <ReplaySettingsSheet
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        value={overrides}
+        onChange={next => { setOverrides(next); writeReplayOverrides(next); }}
+      />
 
       {kind === 'options' && reference && <section className="border-t border-border" aria-label="Replay option chain">
         <p className="px-3 pt-2 text-[11px] text-muted-foreground">At {replayTime(reference.time)} IST · tap a premium to chart and trade it</p>

@@ -83,7 +83,10 @@ export function replayMarket(meta: ReplayMarketMeta, spot: number, timeSeconds: 
   return { spot, prevClose: meta.prevClose, iv: meta.iv, nowMs: timeSeconds * 1000, optionTick: meta.optionTick, futureTick: meta.futureTick };
 }
 
-/** Derived contract bar: price is monotonic in spot (rising for calls/futures, falling for puts). */
+/** Derived contract bar: price is monotonic in spot (rising for calls/futures, falling for puts).
+ * Volume is carried over from the underlying so the chart's volume histogram has data for
+ * derived contracts too — exchange option volumes are unavailable without a licensed feed,
+ * and the underlying volume is the proxy ZeroStake's APK exposes in its replay charts. */
 function deriveBars(underlying: ReplayBar[], meta: ReplayMarketMeta, rising: boolean, tick: number, price: (market: MarketInputs) => number): ReplayBar[] {
   const at = (spot: number, time: number) => Math.max(tick, price(replayMarket(meta, spot, time)));
   return underlying.map(bar => {
@@ -91,7 +94,8 @@ function deriveBars(underlying: ReplayBar[], meta: ReplayMarketMeta, rising: boo
     const close = at(bar.close, bar.time);
     const up = at(rising ? bar.high : bar.low, bar.time);
     const down = at(rising ? bar.low : bar.high, bar.time);
-    return { time: bar.time, open, close, high: Math.max(up, open, close), low: Math.min(down, open, close) };
+    const base = { time: bar.time, open, close, high: Math.max(up, open, close), low: Math.min(down, open, close) };
+    return bar.volume !== undefined ? { ...base, volume: bar.volume } : base;
   });
 }
 
@@ -124,7 +128,11 @@ export function buildReplayDataset(payload: ReplayUnderlyingPayload, inst: FnoIn
   const dataset = validateDataset({
     id: payload.id, version: 1, date: payload.date, source: payload.source, synthetic: payload.synthetic, permission: payload.permission,
     intervalSeconds: payload.intervalSeconds, validatedAt: payload.validatedAt, contracts, underlyingReference: payload.bars,
-    missingIntervals: payload.missingIntervals ?? [], execution: { feePerOrder: 20, slippageBps: 0, collateral: 'full_notional' }, market: meta,
+    // Margin collateral at 12% matches the live F&O ledger default (fno/settings:
+    // DEFAULT_FNO_SETTINGS.marginPct) and the ZeroStake pro replay flow, so a
+    // NIFTY lot locks ~₹2 L instead of ₹17 L and ₹10 L starting cash is enough
+    // for a handful of concurrent positions.
+    missingIntervals: payload.missingIntervals ?? [], execution: { feePerOrder: 20, slippageBps: 0, collateral: 'margin', marginPct: 0.12 }, market: meta,
   });
   assertReplaySpecs(dataset, inst);
   return dataset;

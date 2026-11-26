@@ -109,7 +109,12 @@ async function resolveDataset(admin: Admin, id: string, userId: string, allowIng
 
 /** Default capabilities for anonymous callers: no plan gating, basic speeds. */
 const ANON_CAPS: ReplayCapabilities = { maxSpeed: 1, plan: 'starter', advanced: false };
-const ANON_INITIAL_CASH = 100_000;
+// 10 lakh = 10x the old ₹1 L floor. With margin collateral at 12 % this fits
+// ~3 NIFTY lots (~₹2 L each) or many stock/index option lots and still leaves
+// headroom; the full-notional legacy mode needs this much to open a single
+// index future, so the previous ₹1 L immediately tripped
+// "Insufficient virtual funds".
+const ANON_INITIAL_CASH = 1_000_000;
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
