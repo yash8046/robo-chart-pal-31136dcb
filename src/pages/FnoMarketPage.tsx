@@ -7,6 +7,7 @@ import { AppSelect } from '@/components/ui/app-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 import '@/components/replay/replay.css';
 import OptionChainTable from '@/components/fno/OptionChainTable';
 import FuturesPanel from '@/components/fno/FuturesPanel';
@@ -14,6 +15,7 @@ import FnoPositions from '@/components/fno/FnoPositions';
 import FnoOpenOrders from '@/components/fno/FnoOpenOrders';
 import OptionStrategyBuilder from '@/components/fno/OptionStrategyBuilder';
 import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
+import FnoMobileLayout from '@/components/fno/mobile/FnoMobileLayout';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
 import { fmtExpiry, inr, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useFnoRealtime } from '@/lib/fno/realtime';
@@ -48,6 +50,7 @@ interface FnoMarketPageProps {
 
 export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel }: FnoMarketPageProps = {}) {
   const [params, setParams] = useSearchParams();
+  const isMobile = useIsMobile();
   useFnoRealtime();
   const { instruments: allInstruments, version } = useFnoRuntimeConfig();
   const instruments = useMemo(
@@ -80,6 +83,48 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
 
   if (!settings.enabled) return <FnoDisabled />;
   if (!inst) return <DesktopLayout><p className="p-4 text-muted-foreground">No instruments available.</p></DesktopLayout>;
+
+  // Mobile viewport gets the dedicated mobile layout. Desktop keeps the
+  // existing comprehensive F&O workspace below.
+  if (isMobile) {
+    return (
+      <>
+        <FnoMobileLayout
+          tab={tab}
+          onTabChange={v => set({ tab: v })}
+          symbol={symbol}
+          onSymbolChange={v => { setExpiry(''); set({ symbol: v }); }}
+          instruments={instruments}
+          pickerLabel={pickerLabel}
+          inst={inst}
+          quote={quote}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          onRefresh={() => refetch()}
+          expiry={expiry}
+          onExpiryChange={setExpiry}
+          range={range}
+          onRangeChange={setRange}
+          liveChain={{ ...liveChain, rows }}
+          liveFutures={liveFutures}
+          replayChildren={replay ? (
+            <ReplayPanel
+              symbol={symbol}
+              onSymbolChange={v => set({ symbol: v })}
+              initialKind={params.get('kind') === 'options' ? 'options' : 'futures'}
+              initialSessionId={params.get('session')}
+            />
+          ) : null}
+          onTrade={setTicket}
+          tradingKill={settings.tradingKill}
+          aiEnabled={settings.aiEnabled}
+          showMcxLink={!marketFilter}
+          change={change}
+        />
+        <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+      </>
+    );
+  }
 
   return (
     <DesktopLayout>

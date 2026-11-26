@@ -16,13 +16,21 @@ import { FnoExplainButton, FnoViewGenerator } from './FnoAiInsight';
 
 const fmtMoney = (v: number | null) => v === null ? 'Unlimited' : inr(v, 0);
 
-export default function OptionStrategyBuilder({ quote, expiry }: { quote: FnoQuote; expiry: string }) {
+export default function OptionStrategyBuilder({
+  quote,
+  expiry,
+  initialTemplate = 'Iron Condor',
+}: {
+  quote: FnoQuote;
+  expiry: string;
+  initialTemplate?: StrategyTemplate;
+}) {
   const baseInst = findInstrument(quote.symbol);
   if (!baseInst) throw new Error('Unsupported instrument.');
   const inst = instrumentForExpiry(baseInst, expiry);
   const atm = atmStrike(quote.spot, inst.strikeStep);
-  const [template, setTemplate] = useState<StrategyTemplate | 'Custom'>('Iron Condor');
-  const [legs, setLegs] = useState<LegSpec[]>(() => buildTemplate('Iron Condor', atm, inst.strikeStep));
+  const [template, setTemplate] = useState<StrategyTemplate | 'Custom'>(initialTemplate);
+  const [legs, setLegs] = useState<LegSpec[]>(() => buildTemplate(initialTemplate, atm, inst.strikeStep));
   const account = useFnoAccount();
   const { aiEnabled, tradingKill, marginPct } = useFnoSettings();
   const { awardXP, unlockAchievement } = useGamificationContext();
