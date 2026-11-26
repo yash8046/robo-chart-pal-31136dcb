@@ -14,9 +14,20 @@ const setting = (name: string, fallback: number, min: number, max: number) => {
   return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.floor(value))) : fallback;
 };
 const mode = Deno.env.get('FNO_MODE');
+// Server-side cadence. The IngestionService is single-flight per instrument, so
+// one upstream Groww fetch is shared across every concurrent client — the fan-out
+// cost of a short refresh window is one HTTP call per `refreshSeconds`, not one
+// per client. Defaults mirror ZeroStake's own cadence (super.zerostake.in polls
+// Groww once per ~1–2 s on hot symbols and serves the cached snapshot to every
+// subscriber below it):
+//   refreshSeconds = 5  → one Groww call per 5 s per instrument (free-tier tick)
+//   memorySeconds  = 2  → in-process cache for 2 s so burst refetches dedupe
+// Raise these via Supabase env (FNO_REFRESH_SECONDS / FNO_MEMORY_SECONDS) if a
+// provider complains; lower to 1 if the upstream can take it.
 export const policy: Policy = {
   ...DEFAULT_POLICY, mode: mode === 'delayed' || mode === 'replay' ? mode : 'snapshot',
-  refreshSeconds: setting('FNO_REFRESH_SECONDS', 300, 30, 86400), memorySeconds: setting('FNO_MEMORY_SECONDS', 30, 5, 300),
+  refreshSeconds: setting('FNO_REFRESH_SECONDS', 5, 1, 86400),
+  memorySeconds: setting('FNO_MEMORY_SECONDS', 2, 1, 300),
   staleSeconds: setting('FNO_STALE_SECONDS', 900, 30, 86400), maxAgeSeconds: setting('FNO_MAX_AGE_SECONDS', 259200, 60, 604800),
   delaySeconds: setting('FNO_DELAY_SECONDS', 0, 0, 86400), retentionSeconds: setting('FNO_RETENTION_SECONDS', 0, 0, 604800),
 };

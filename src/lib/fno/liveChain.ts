@@ -13,6 +13,10 @@ import { analyticalProvider, atmStrike, futuresBoard, type ChainRow, type Future
 import { DEFAULT_RATE, greeks as bsGreeks, intrinsic as bsIntrinsic, yearsTo, type OptionType } from '../../../supabase/functions/_shared/options/math';
 import { expiryMs, findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import { marketInputs, type FnoQuote } from './api';
+import { useFnoSettings } from './config';
+import { useSubscription } from '@/hooks/useSubscription';
+import { replayCapabilities } from '../../../supabase/functions/_shared/replay/engine';
+import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 
 export type LiveChainSource = 'live' | 'model' | 'unavailable';
 
@@ -131,16 +135,29 @@ export interface UseLiveChainInput {
 }
 
 export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLiveChainInput): LiveChainResult {
+  // Chain cadence follows the same tiered policy as the quote:
+  //   free  → freePollSeconds (5 s default)
+  //   pro   → proPollSeconds  (1 s default; admin can push to the 1 s floor)
+  //   closed/degraded → degradedPollSeconds (30 s default)
+  // The server is single-flight per instrument, so many clients polling at 1 s
+  // still fan out to one Groww call per `refreshSeconds` tick.
+  const settings = useFnoSettings();
+  const { plan, subscription } = useSubscription();
+  const advanced = replayCapabilities(plan, subscription?.billing_cycle_end ?? null, Date.now()).advanced;
+  const basePollSeconds = chainPollSeconds(settings, advanced);
   const query = useQuery({
     queryKey: ['fno-live-chain', symbol, expiry],
     queryFn: () => invokeFnoLive({ operation: 'option-chain', underlying: symbol, expiry, offset: 0, limit: 200 }),
     enabled: enabled && !!symbol && !!expiry,
-    staleTime: 20_000,
-    refetchInterval: data => {
-      const d = (data as { state?: { data?: LiveResponse | null } }).state?.data;
-      if (!d) return 60_000;
-      if (d.status === 'unavailable') return Math.max(30_000, (d.retryAfterSeconds ?? 60) * 1000);
-      return d.freshness.marketClosed ? 120_000 : 30_000;
+    // Allow React Query to refetch at every planned tick, no additional staleness floor.
+    staleTime: Math.max(500, basePollSeconds * 1000 - 500),
+    refetchInterval: query => {
+      const d = query.state.data;
+      if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;
+      if (d.status === 'unavailable') {
+        return Math.max((d.retryAfterSeconds ?? 60) * 1000, chainPollSeconds(settings, advanced, true, true) * 1000);
+      }
+      return chainPollSeconds(settings, advanced, !d.freshness.marketClosed, d.status === 'degraded' || d.freshness.stale) * 1000;
     },
     refetchIntervalInBackground: false,
     retry: 1,
@@ -212,12 +229,16 @@ function futuresFromContracts(contracts: Contract[], spot: number): FutureQuote[
 }
 
 export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; quote: FnoQuote | undefined; enabled: boolean }): LiveFuturesResult {
+  const settings = useFnoSettings();
+  const { plan, subscription } = useSubscription();
+  const advanced = replayCapabilities(plan, subscription?.billing_cycle_end ?? null, Date.now()).advanced;
+  const pollSeconds = chainPollSeconds(settings, advanced);
   const query = useQuery({
     queryKey: ['fno-live-futures', symbol],
     queryFn: () => invokeFnoLive({ operation: 'futures', underlying: symbol, offset: 0, limit: 50 }),
     enabled: enabled && !!symbol,
-    staleTime: 20_000,
-    refetchInterval: 60_000,
+    staleTime: Math.max(500, pollSeconds * 1000 - 500),
+    refetchInterval: pollSeconds * 1000,
     refetchIntervalInBackground: false,
     retry: 1,
   });

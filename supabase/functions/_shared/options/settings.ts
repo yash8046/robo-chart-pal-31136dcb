@@ -18,17 +18,24 @@ export interface FnoSettings {
   marginPct: number;
 }
 
-export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 5, freePollSeconds: 30, proPollSeconds: 5, degradedPollSeconds: 60, freeReplayDates: 2, marginPct: 0.12 };
+// ZeroStake-mirrored defaults: free users refresh ~every 5 s, pro users every 1 s
+// (the architecture supports up to 12x — tune `pro_chain_poll_seconds` in
+// feature_flags to drop pro to 400 ms once upstream Groww quota + server CPU
+// are measured). `pollSeconds` is the absolute floor applied to both tiers so
+// the server tick can never be bypassed.
+export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 1, freePollSeconds: 5, proPollSeconds: 1, degradedPollSeconds: 30, freeReplayDates: 2, marginPct: 0.12 };
 
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN;
   return Number.isFinite(n) ? n : null;
 };
 
-/** 3–120 s; anything else falls back to the default. */
+/** 1–120 s; anything else falls back to the default. The 1 s floor lets pro
+ * users poll near real-time while the server's single-flight cache keeps
+ * upstream fan-out bounded to one Groww call per instrument per tick. */
 export function clampPollSeconds(v: unknown): number {
   const n = num(v);
-  return n === null ? DEFAULT_FNO_SETTINGS.pollSeconds : Math.min(120, Math.max(3, Math.round(n)));
+  return n === null ? DEFAULT_FNO_SETTINGS.pollSeconds : Math.min(120, Math.max(1, Math.round(n)));
 }
 
 /** Accepts a percentage (12) and returns a fraction (0.12), clamped to 3–50%. */

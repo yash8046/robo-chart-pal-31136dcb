@@ -49,7 +49,13 @@ Deno.serve(async req => {
     let input: ReturnType<typeof parseRequest>;
     try { input = parseRequest(await req.json().catch(() => null)); } catch (error) { return respond({ error: error instanceof Error ? error.message : 'Invalid contract request.' }, 400); }
     const rateKey = auth.userId ?? anonRateKey(req);
-    const limit = await rateLimitCheck({ scope: 'fno-live', key: rateKey, max: 10, windowSeconds: 60 });
+    // 120 requests / 60 s = 2 req/s per user. Pro cadence (1 s poll on chain,
+    // futures, quote) peaks at ~1 req/s per subscribed board → one subscribed
+    // instrument comfortably fits, three in parallel still fit under the ceiling.
+    // The server's single-flight memory cache (memorySeconds=2) deduplicates
+    // concurrent requests for the same instrument so raising this ceiling does
+    // NOT raise upstream Groww load — upstream is capped by GROWW_MIN_INTERVAL.
+    const limit = await rateLimitCheck({ scope: 'fno-live', key: rateKey, max: 120, windowSeconds: 60 });
     if (!limit.allowed) return respond({ error: 'Wait a moment before refreshing.' }, 429);
     const instruments = await listInstruments();
     if (input.operation === 'status') return respond({ status: source.id === 'unconfigured' ? 'unavailable' : 'configured', source: source.id, mode: policy.mode, refreshSeconds: policy.refreshSeconds, delaySeconds: policy.delaySeconds, marketOpen: marketOpen(Date.now()), supportedInstruments: instruments.length });

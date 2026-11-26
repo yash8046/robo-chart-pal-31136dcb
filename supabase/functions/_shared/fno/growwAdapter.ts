@@ -171,7 +171,11 @@ function readLeg(leg: unknown, info: GrowwInstrument, expiry: string, strike: nu
 // ── Adapter ────────────────────────────────────────────────────────────────
 export function createGrowwAdapter(): SourceAdapter {
   const timeoutMs = intEnv('GROWW_TIMEOUT_MS', 15000, 5000, 30000);
-  const minInterval = intEnv('GROWW_MIN_INTERVAL', 30, 10, 86400);
+  // 2 s floor between upstream Groww calls per instrument. The IngestionService
+  // is single-flight (one fetch shared across every subscribed client), so this
+  // caps Groww load at 30 req/min/instrument even under heavy fan-out. Raise
+  // via GROWW_MIN_INTERVAL if Groww starts rate-limiting us.
+  const minInterval = intEnv('GROWW_MIN_INTERVAL', 2, 1, 86400);
 
   const rights: Rights = {
     evidence: 'Groww public REST endpoints — the same ones the ZeroStake Android client (libapp.so) and the groww.in web client call: /v1/api/option_chain_service/.../derivatives/{slug} and the commodity_fo mirror; live refresh via /latest_prices_batch POST. No login, no API key. Not a licensed feed — may be rate-limited or reshaped.',
