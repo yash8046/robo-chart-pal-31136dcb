@@ -723,6 +723,40 @@ export default function StockDetailPage() {
             if (company?.header) {
               next.name = company.header.displayName || prev.name;
               next.exchange = company.header.isNseTradable ? 'NSE' : (company.header.isBseTradable ? 'BSE' : prev.exchange);
+              if (company.header.industryName) {
+                next.industry = company.header.industryName;
+                next.sector = company.header.industryName;
+              }
+              // Groww's fundamentals array has pre-formatted strings; parse them.
+              const raw = company.raw as Record<string, unknown>;
+              const funds = Array.isArray(raw.fundamentals) ? raw.fundamentals as Array<Record<string, unknown>> : [];
+              const byShort: Record<string, string> = {};
+              for (const f of funds) {
+                const k = (typeof f.shortName === 'string' ? f.shortName : typeof f.name === 'string' ? f.name : '').trim();
+                if (k && typeof f.value === 'string') byShort[k] = f.value;
+              }
+              const parseNum = (s?: string | null): number | null => {
+                if (!s) return null;
+                // "₹18,57,476Cr" → 1.857476e13 ; "19.43" → 19.43 ; "8.69%" → 8.69
+                const txt = s.replace(/[₹,%]/g, '').trim();
+                const mult = /Cr\b/i.test(txt) ? 1e7 : /Lac\b|Lakh\b/i.test(txt) ? 1e5 : 1;
+                const n = Number(txt.replace(/(Cr|Lac|Lakh)/i, '').trim());
+                return Number.isFinite(n) ? n * mult : null;
+              };
+              const mcap = parseNum(byShort['Mkt Cap']);                  if (mcap) next.marketCap = mcap;
+              const pe   = parseNum(byShort['P/E Ratio(TTM)']);           if (pe && pe > 0) next.peRatio = pe;
+              const eps  = parseNum(byShort['EPS(TTM)']);                 if (eps && eps > 0) next.eps = eps;
+              const dy   = parseNum(byShort['Div Yield']);                if (dy !== null && dy >= 0) next.dividendYield = dy;
+              // 52-week range from priceData.{nse|bse}.{yearHighPrice,yearLowPrice}.
+              const pd = raw.priceData as Record<string, Record<string, unknown>> | undefined;
+              const exch = pd?.nse ?? pd?.bse ?? {};
+              const high = Number(exch.yearHighPrice);  if (Number.isFinite(high) && high > 0) next.high52w = high;
+              const low  = Number(exch.yearLowPrice);   if (Number.isFinite(low)  && low  > 0) next.low52w  = low;
+              // Fuller business summary / sector when available.
+              const details = (raw.details ?? {}) as Record<string, unknown>;
+              if (typeof details.businessSummary === 'string' && details.businessSummary) {
+                (next as unknown as Record<string, unknown>).description = details.businessSummary;
+              }
             }
             return next;
           });

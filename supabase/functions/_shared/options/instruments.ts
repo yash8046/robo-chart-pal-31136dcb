@@ -73,8 +73,15 @@ export function specRowsToInstruments(rows: FnoInstrumentSpecRow[]): { instrumen
 /** Applies the admin-managed instrument list; an empty list keeps the built-in defaults. */
 export function setFnoInstruments(rows: FnoInstrumentSpecRow[] | null): void {
   const mapped = rows ? specRowsToInstruments(rows) : { instruments: [], inactive: [] };
-  registry = mapped.instruments.length ? mapped.instruments : [...FNO_INSTRUMENTS];
-  inactive = new Set(mapped.instruments.length ? mapped.inactive : []);
+  // Merge: DB rows win per symbol, built-ins fill in whatever the DB omits.
+  // Lovable's fno_instrument_specs only has indices + stocks (no MCX rows), so
+  // replacing wholesale dropped GOLD/SILVER/CRUDEOIL/NATURALGAS/COPPER and broke
+  // the /mcx page and the commodity entries in the F&O picker.
+  const bySymbol = new Map<string, FnoInstrument>();
+  for (const b of FNO_INSTRUMENTS) bySymbol.set(b.symbol, b);
+  for (const d of mapped.instruments) bySymbol.set(d.symbol, d);
+  registry = [...bySymbol.values()];
+  inactive = new Set(mapped.inactive);
 }
 
 /** Every known instrument (including inactive ones, so open positions keep their spec). */

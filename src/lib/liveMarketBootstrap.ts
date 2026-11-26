@@ -14,6 +14,7 @@
  */
 import { connectAllMiniTickerWebSocket } from '@/lib/binanceApi';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { getGrowwQuote } from '@/lib/stocks/growwStocks';
 import {
   useLiveMarketStore,
   getStockRefreshMs,
@@ -66,6 +67,31 @@ async function fetchOne(key: string) {
     !!meta.symbolIsYahoo ||
     (!!meta.yahooSymbol && (meta.yahooSymbol.includes('.') || meta.yahooSymbol.startsWith('^')));
   const region = meta.region || (isIndianYahooSymbol(fetchSym) ? 'IN' : undefined);
+  // For Indian cash-segment stocks (not indices, not metals) prefer Groww — same
+  // source the ZeroStake APK uses. Yahoo stays the fallback so US/metal/index
+  // subs are untouched and transient Groww failures do not blank the price.
+  const isIndexSym = fetchSym.startsWith('^');
+  const canUseGroww = region === 'IN' && !isIndexSym;
+  if (canUseGroww) {
+    try {
+      const growwSymbol = (meta.yahooSymbol || key).replace(/\.(NS|BO)$/i, '').toUpperCase();
+      const q = await getGrowwQuote(growwSymbol, 'NSE');
+      if (q && q.ltp != null && q.ltp > 0) {
+        const prev = q.close != null && q.close > 0 ? q.close : undefined;
+        const quote: LiveQuote = {
+          price: q.ltp,
+          changePct: q.dayChangePerc ?? (prev ? ((q.ltp - prev) / prev) * 100 : 0),
+          change: q.dayChange ?? (prev ? q.ltp - prev : 0),
+          prevClose: prev,
+          ts: Date.now(),
+        };
+        useLiveMarketStore.getState().setStockPrice(key, quote);
+        return;
+      }
+    } catch {
+      /* fall through to Yahoo */
+    }
+  }
   try {
     const data = await fetchYahooFinanceData(
       fetchSym,

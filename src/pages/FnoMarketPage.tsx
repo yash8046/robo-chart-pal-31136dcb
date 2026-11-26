@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2, RefreshCw } from 'lucide-react';
 import DesktopLayout from '@/components/DesktopLayout';
 import { Button } from '@/components/ui/button';
@@ -93,6 +93,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
               {change !== null && <span className={cn('font-mono text-[11px] tabular-nums', change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-muted-foreground')}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</span>}
             </div>}
             {quote && <span className={cn('ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Open' : 'Closed'}</span>}
+            {!marketFilter && <Button asChild variant="ghost" size="sm" className="min-h-11 shrink-0 px-2 text-[11px] font-semibold"><Link to="/mcx" aria-label="Open MCX commodities">MCX</Link></Button>}
             <Button variant="ghost" size="icon" className={cn('min-h-11 min-w-11 shrink-0', !quote && 'ml-auto')} aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
           </div>
           <div className="mt-1.5 flex gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Instrument details">
