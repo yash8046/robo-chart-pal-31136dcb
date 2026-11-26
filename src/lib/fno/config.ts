@@ -1,15 +1,48 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { FNO_ON_SEPARATE_PROJECT } from '@/integrations/supabase/fnoClient';
 import { useAllFlags } from '@/lib/featureFlags';
 import { activeInstruments, setFnoInstruments, type FnoInstrument, type FnoInstrumentSpecRow } from '../../../supabase/functions/_shared/options/instruments';
 import { setIndianHolidays } from '../../../supabase/functions/_shared/tradingCalendar';
-import { holidayRowsToMap, settingsFromFlags, type FnoSettings, type HolidayRow } from '../../../supabase/functions/_shared/options/settings';
+import { DEFAULT_FNO_SETTINGS, holidayRowsToMap, settingsFromFlags, type FnoSettings, type HolidayRow } from '../../../supabase/functions/_shared/options/settings';
+
+// When F&O is deployed to the user's OWN Supabase (VITE_FNO_SUPABASE_URL),
+// Lovable's feature_flags table no longer owns F&O cadence — it would be
+// authoritative for a DB on a different project than the one serving F&O,
+// which is exactly the leak we want to close. These keys come from the F&O
+// code defaults instead; the rest (fno_enabled, kill switches, etc.) are
+// still honored from Lovable since that's where entitlement state lives.
+const FNO_SPLIT_IGNORED_FLAGS = new Set<string>([
+  'fno_chain_poll_seconds',
+  'free_chain_poll_seconds',
+  'pro_chain_poll_seconds',
+  'fno_degraded_poll_seconds',
+]);
 
 /** Admin switches for F&O, live via the realtime feature-flag store. */
 export function useFnoSettings(): FnoSettings {
   const flags = useAllFlags();
-  return useMemo(() => settingsFromFlags(Object.values(flags).map(f => ({ key: f.key, enabled: f.enabled, value: f.value }))), [flags]);
+  return useMemo(() => {
+    const rows = Object.values(flags)
+      .filter(f => !(FNO_ON_SEPARATE_PROJECT && FNO_SPLIT_IGNORED_FLAGS.has(f.key)))
+      .map(f => ({ key: f.key, enabled: f.enabled, value: f.value }));
+    const merged = settingsFromFlags(rows);
+    // Belt-and-braces: even when the flag is forwarded from Lovable, never let
+    // a value above DEFAULT_FNO_SETTINGS stick for pro cadence if F&O is on
+    // our own backend — the user pays for a faster tier and shouldn't lose it
+    // to a stale admin seed.
+    if (FNO_ON_SEPARATE_PROJECT) {
+      return {
+        ...merged,
+        pollSeconds: DEFAULT_FNO_SETTINGS.pollSeconds,
+        freePollSeconds: DEFAULT_FNO_SETTINGS.freePollSeconds,
+        proPollSeconds: DEFAULT_FNO_SETTINGS.proPollSeconds,
+        degradedPollSeconds: DEFAULT_FNO_SETTINGS.degradedPollSeconds,
+      };
+    }
+    return merged;
+  }, [flags]);
 }
 
 let configVersion = 0;
