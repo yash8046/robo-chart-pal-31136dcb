@@ -17,7 +17,12 @@ const mcxOpen = (now: number) => {
 };
 const marketOpen = (now: number) => nseOpen(now) || mcxOpen(now);
 const logger = createLogger('fno-live');
-const service = new IngestionService(source, store, policy, Date.now, marketOpen, false, data => logger.info('ingestion', data));
+// Storeless mode has an empty in-memory cache on cold start; if we respect the
+// "market closed" gate the function returns `no_released_snapshot` forever outside
+// 09:15–15:30 IST because it never runs the first fetch. Groww actually serves the
+// last-traded snapshot 24/7, so when storeless we force the gate open.
+const marketOpenEffective = STORELESS ? (() => true) : marketOpen;
+const service = new IngestionService(source, store, policy, Date.now, marketOpenEffective, false, data => logger.info('ingestion', data));
 
 // Storeless mode (FNO_STORELESS=true): the function is deployed to a Supabase
 // without the fno_instruments catalog table, so discovery comes from the adapter
