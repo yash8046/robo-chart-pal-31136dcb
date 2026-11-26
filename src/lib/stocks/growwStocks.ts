@@ -54,6 +54,105 @@ export interface GrowwCompany {
   raw: Record<string, unknown>;
 }
 
+// Parsed view over the raw company payload — the shapes Groww's web returns.
+export interface GrowwCompanyDetails {
+  fullName: string | null;
+  parentCompany: string | null;
+  headquarters: string | null;
+  websiteUrl: string | null;
+  ceo: string | null;
+  managingDirector: string | null;
+  foundedYear: number | null;
+  businessSummary: string | null;
+}
+
+export interface GrowwFundamentalRow { name: string; shortName: string; value: string }
+
+export interface GrowwPriceData { yearHighPrice: number | null; yearLowPrice: number | null }
+
+export interface GrowwShareholdingQuarter {
+  quarter: string;           // e.g. "Sep '26"
+  promoters: number;         // percentages, 0..100
+  fii: number;
+  dii: number;
+  publicHolders: number;     // "public" is reserved in TS, so publicHolders
+  others: number;
+}
+
+export function parseGrowwDetails(raw: Record<string, unknown>): GrowwCompanyDetails {
+  const d = (raw.details ?? {}) as Record<string, unknown>;
+  const s = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const n = (v: unknown): number | null => {
+    if (v == null) return null;
+    const x = Number(v);
+    return Number.isFinite(x) ? x : null;
+  };
+  return {
+    fullName: s(d.fullName),
+    parentCompany: s(d.parentCompany),
+    headquarters: s(d.headquarters),
+    websiteUrl: s(d.websiteUrl),
+    ceo: s(d.ceo),
+    managingDirector: s(d.managingDirector),
+    foundedYear: n(d.foundedYear),
+    businessSummary: s(d.businessSummary),
+  };
+}
+
+export function parseGrowwFundamentals(raw: Record<string, unknown>): GrowwFundamentalRow[] {
+  const arr = Array.isArray(raw.fundamentals) ? (raw.fundamentals as Array<Record<string, unknown>>) : [];
+  const out: GrowwFundamentalRow[] = [];
+  for (const row of arr) {
+    const name = typeof row.name === 'string' ? row.name : '';
+    const shortName = typeof row.shortName === 'string' ? row.shortName : name;
+    const value = typeof row.value === 'string' ? row.value : '';
+    if (name && value) out.push({ name, shortName, value });
+  }
+  return out;
+}
+
+export function parseGrowwPriceData(raw: Record<string, unknown>, exchange: GrowwExchange = 'NSE'): GrowwPriceData {
+  const pd = (raw.priceData ?? {}) as Record<string, Record<string, unknown>> | undefined;
+  const bucket = pd?.[exchange.toLowerCase()] ?? pd?.nse ?? pd?.bse ?? {};
+  const n = (v: unknown): number | null => {
+    const x = Number(v); return Number.isFinite(x) && x > 0 ? x : null;
+  };
+  return { yearHighPrice: n(bucket.yearHighPrice), yearLowPrice: n(bucket.yearLowPrice) };
+}
+
+// shareholdingPatternV2.data is an object keyed by quarter → { promoters, fii, dii, others, public }.
+// Returns quarters newest-first with numeric percentages (0..100).
+export function parseGrowwShareholding(raw: Record<string, unknown>): GrowwShareholdingQuarter[] {
+  const v2 = (raw.shareholdingPatternV2 ?? {}) as Record<string, unknown>;
+  const data = (v2.data ?? {}) as Record<string, unknown>;
+  const n = (x: unknown): number => {
+    const v = Number(x); return Number.isFinite(v) ? v : 0;
+  };
+  const entries: GrowwShareholdingQuarter[] = [];
+  for (const [quarter, raw] of Object.entries(data)) {
+    const row = (raw ?? {}) as Record<string, unknown>;
+    entries.push({
+      quarter,
+      promoters: n(row.promoters),
+      fii: n(row.fii),
+      dii: n(row.dii),
+      publicHolders: n(row.public),
+      others: n(row.others),
+    });
+  }
+  // Groww returns quarters in reverse-chronological order already, but be defensive:
+  // sort by a parsed month index (Sep > Jun > Mar > Dec of prior year, …).
+  const monthIdx = (q: string): number => {
+    const m = /^([A-Za-z]{3})\s*'?(\d{2})/.exec(q);
+    if (!m) return 0;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const mi = months.indexOf(m[1]);
+    const yr = 2000 + Number(m[2]);
+    return yr * 12 + mi;
+  };
+  return entries.sort((a, b) => monthIdx(b.quarter) - monthIdx(a.quarter));
+}
+
 async function invoke<T>(body: Record<string, unknown>): Promise<T | null> {
   const { data, error } = await fnoSupabase.functions.invoke('groww-stocks', { body });
   if (error) {

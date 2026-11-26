@@ -271,6 +271,15 @@ serve(async (req) => {
       const keyStats = result.defaultKeyStatistics || {};
       const profile = result.assetProfile || {};
 
+      // Yahoo's assetProfile — surface company-level info so US stocks get
+      // About / CEO / HQ / Website on the detail page, mirroring Groww for Indian.
+      const officers = Array.isArray(profile.companyOfficers) ? profile.companyOfficers : [];
+      const findOfficer = (titleRe: RegExp) =>
+        officers.find((o: any) => typeof o?.title === "string" && titleRe.test(o.title))?.name || null;
+      const hqParts = [profile.address1, profile.city, profile.state, profile.country]
+        .filter((p: unknown) => typeof p === "string" && (p as string).trim());
+      const headquarters = hqParts.length ? hqParts.join(", ") : null;
+
       const payload = {
         marketCap: getRaw(summary.marketCap),
         peRatio: getRaw(summary.trailingPE),
@@ -284,6 +293,11 @@ serve(async (req) => {
         avgVolume: getRaw(summary.averageVolume),
         dividendYield: getRaw(summary.dividendYield),
         beta: getRaw(summary.beta),
+        about: typeof profile.longBusinessSummary === "string" ? profile.longBusinessSummary : null,
+        website: typeof profile.website === "string" ? profile.website : null,
+        headquarters,
+        ceo: findOfficer(/\bCEO\b|Chief Executive/i),
+        foundedYear: null,
         sourceSymbol: resolvedSymbol,
       };
       await persistFundamentals(supabase, normalizedSymbol, resolvedSymbol, payload);

@@ -43,7 +43,15 @@ import { syncNativeAppOpenSuppression, trackStockDetailOpenForAd } from '@/lib/a
 import { isFreshDetailSnapshot } from '@/lib/detailCachePolicy';
 import DetailPriceChart from '@/components/DetailPriceChart';
 import { detailChangeReference, intradaySeconds } from '@/lib/detailTimeframes';
-import { getGrowwCompany, getGrowwQuote } from '@/lib/stocks/growwStocks';
+import {
+  getGrowwCompany,
+  getGrowwQuote,
+  parseGrowwDetails,
+  parseGrowwFundamentals,
+  parseGrowwPriceData,
+  parseGrowwShareholding,
+  type GrowwShareholdingQuarter,
+} from '@/lib/stocks/growwStocks';
 
 
 interface StockFundamentals {
@@ -71,6 +79,18 @@ interface StockFundamentals {
   beta?: number;
   dayHigh?: number;
   dayLow?: number;
+  // Enriched company info (populated from Groww for Indian stocks; Yahoo for US).
+  about?: string;
+  ceo?: string;
+  managingDirector?: string;
+  foundedYear?: number;
+  headquarters?: string;
+  website?: string;
+  isin?: string;
+  parentCompany?: string;
+  shareholding?: GrowwShareholdingQuarter[];
+  companyLogoUrl?: string;
+  dataSource?: 'groww' | 'yahoo';
 }
 
 interface NiftyConstituent {
@@ -719,6 +739,7 @@ export default function StockDetailPage() {
               if (quote.high != null && quote.high > 0) next.dayHigh = quote.high;
               if (quote.low != null && quote.low > 0) next.dayLow = quote.low;
               if (quote.volume != null && quote.volume > 0) next.volume = quote.volume;
+              next.dataSource = 'groww';
             }
             if (company?.header) {
               next.name = company.header.displayName || prev.name;
@@ -727,14 +748,13 @@ export default function StockDetailPage() {
                 next.industry = company.header.industryName;
                 next.sector = company.header.industryName;
               }
-              // Groww's fundamentals array has pre-formatted strings; parse them.
+              if (company.header.isin) next.isin = company.header.isin;
+              if (company.header.logoUrl) next.companyLogoUrl = company.header.logoUrl;
+
               const raw = company.raw as Record<string, unknown>;
-              const funds = Array.isArray(raw.fundamentals) ? raw.fundamentals as Array<Record<string, unknown>> : [];
+              const funds = parseGrowwFundamentals(raw);
               const byShort: Record<string, string> = {};
-              for (const f of funds) {
-                const k = (typeof f.shortName === 'string' ? f.shortName : typeof f.name === 'string' ? f.name : '').trim();
-                if (k && typeof f.value === 'string') byShort[k] = f.value;
-              }
+              for (const f of funds) byShort[f.shortName] = f.value;
               const parseNum = (s?: string | null): number | null => {
                 if (!s) return null;
                 // "₹18,57,476Cr" → 1.857476e13 ; "19.43" → 19.43 ; "8.69%" → 8.69
@@ -743,20 +763,33 @@ export default function StockDetailPage() {
                 const n = Number(txt.replace(/(Cr|Lac|Lakh)/i, '').trim());
                 return Number.isFinite(n) ? n * mult : null;
               };
-              const mcap = parseNum(byShort['Mkt Cap']);                  if (mcap) next.marketCap = mcap;
-              const pe   = parseNum(byShort['P/E Ratio(TTM)']);           if (pe && pe > 0) next.peRatio = pe;
-              const eps  = parseNum(byShort['EPS(TTM)']);                 if (eps && eps > 0) next.eps = eps;
-              const dy   = parseNum(byShort['Div Yield']);                if (dy !== null && dy >= 0) next.dividendYield = dy;
-              // 52-week range from priceData.{nse|bse}.{yearHighPrice,yearLowPrice}.
-              const pd = raw.priceData as Record<string, Record<string, unknown>> | undefined;
-              const exch = pd?.nse ?? pd?.bse ?? {};
-              const high = Number(exch.yearHighPrice);  if (Number.isFinite(high) && high > 0) next.high52w = high;
-              const low  = Number(exch.yearLowPrice);   if (Number.isFinite(low)  && low  > 0) next.low52w  = low;
-              // Fuller business summary / sector when available.
-              const details = (raw.details ?? {}) as Record<string, unknown>;
-              if (typeof details.businessSummary === 'string' && details.businessSummary) {
-                (next as unknown as Record<string, unknown>).description = details.businessSummary;
-              }
+              const mcap = parseNum(byShort['Mkt Cap']);        if (mcap) next.marketCap = mcap;
+              const pe   = parseNum(byShort['P/E Ratio(TTM)']); if (pe && pe > 0) next.peRatio = pe;
+              const eps  = parseNum(byShort['EPS(TTM)']);       if (eps && eps > 0) next.eps = eps;
+              // Groww gives "0.44%" (percent); the app's display convention is the
+              // fraction form (Yahoo's 0.0044), so divide by 100 to stay consistent.
+              const dy   = parseNum(byShort['Div Yield']);      if (dy !== null && dy >= 0) next.dividendYield = dy / 100;
+
+              // 52-week range from Groww's typed priceData.
+              const pd = parseGrowwPriceData(raw, company.header.isNseTradable ? 'NSE' : 'BSE');
+              if (pd.yearHighPrice) next.high52w = pd.yearHighPrice;
+              if (pd.yearLowPrice)  next.low52w  = pd.yearLowPrice;
+
+              // Company details — About / CEO / HQ / Founded / Website.
+              const det = parseGrowwDetails(raw);
+              if (det.businessSummary) next.about = det.businessSummary;
+              if (det.ceo) next.ceo = det.ceo;
+              if (det.managingDirector) next.managingDirector = det.managingDirector;
+              if (det.headquarters) next.headquarters = det.headquarters;
+              if (det.foundedYear) next.foundedYear = det.foundedYear;
+              if (det.websiteUrl) next.website = det.websiteUrl;
+              if (det.parentCompany) next.parentCompany = det.parentCompany;
+
+              // Shareholding history (newest-first).
+              const sh = parseGrowwShareholding(raw);
+              if (sh.length) next.shareholding = sh;
+
+              next.dataSource = 'groww';
             }
             return next;
           });
@@ -774,26 +807,37 @@ export default function StockDetailPage() {
 
 
       // 3) Enrich with fundamentals in the background (non-blocking).
+      //    When Groww already supplied the values for an Indian stock we keep
+      //    Groww's — Yahoo stays a fallback for US stocks and for fields Groww
+      //    does not expose (beta, revenue, avgVolume).
       if (tf === '1D') supabase.functions
         .invoke('yahoo-finance-fundamentals', { body: { symbol: yahooSym } })
         .then(({ data: fundData }) => {
           if (!fundData || fundData.error) return;
           setData(prev => {
             if (!prev || prev.yahooSymbol !== yahooSym) return prev;
+            const keepGroww = prev.dataSource === 'groww';
+            const pick = <T,>(growwValue: T | undefined, yahooValue: T | undefined): T | undefined =>
+              keepGroww && growwValue != null ? growwValue : (yahooValue ?? growwValue);
             const enriched = {
               ...prev,
-            marketCap: fundData.marketCap != null ? fundData.marketCap * convRate : prev.marketCap,
-            peRatio: fundData.peRatio ?? prev.peRatio,
-            eps: fundData.eps != null ? fundData.eps * convRate : prev.eps,
-            revenue: fundData.revenue != null ? fundData.revenue * convRate : prev.revenue,
-            high52w: fundData.high52w ? fundData.high52w * convRate : prev.high52w,
-            low52w: fundData.low52w ? fundData.low52w * convRate : prev.low52w,
-            sector: fundData.sector || prev.sector,
-            industry: fundData.industry || prev.industry,
-            volume: fundData.volume ?? prev.volume,
-            avgVolume: fundData.avgVolume ?? prev.avgVolume,
-            dividendYield: fundData.dividendYield ?? prev.dividendYield,
-            beta: fundData.beta ?? prev.beta,
+              marketCap: pick(prev.marketCap, fundData.marketCap != null ? fundData.marketCap * convRate : undefined),
+              peRatio: pick(prev.peRatio, fundData.peRatio ?? undefined),
+              eps: pick(prev.eps, fundData.eps != null ? fundData.eps * convRate : undefined),
+              revenue: pick(prev.revenue, fundData.revenue != null ? fundData.revenue * convRate : undefined),
+              high52w: pick(prev.high52w, fundData.high52w ? fundData.high52w * convRate : undefined),
+              low52w: pick(prev.low52w, fundData.low52w ? fundData.low52w * convRate : undefined),
+              sector: pick(prev.sector, fundData.sector || undefined),
+              industry: pick(prev.industry, fundData.industry || undefined),
+              volume: pick(prev.volume, fundData.volume ?? undefined),
+              avgVolume: fundData.avgVolume ?? prev.avgVolume,
+              dividendYield: pick(prev.dividendYield, fundData.dividendYield ?? undefined),
+              beta: fundData.beta ?? prev.beta,
+              // Company-level info from Yahoo's assetProfile — keep Groww values when present.
+              about: pick(prev.about, typeof fundData.about === 'string' ? fundData.about : undefined),
+              ceo: pick(prev.ceo, typeof fundData.ceo === 'string' ? fundData.ceo : undefined),
+              headquarters: pick(prev.headquarters, typeof fundData.headquarters === 'string' ? fundData.headquarters : undefined),
+              website: pick(prev.website, typeof fundData.website === 'string' ? fundData.website : undefined),
             };
             updateRecentlyViewedStock({
               symbol: enriched.symbol,
@@ -1136,6 +1180,60 @@ export default function StockDetailPage() {
                 <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} infoTerm={item.infoTerm} />
               ))}
             </div>
+            {data.dataSource === 'groww' && (
+              <p className="text-[9px] text-muted-foreground/40 mt-2 px-1">Source: Groww</p>
+            )}
+          </div>
+        )}
+
+        {/* About the Company */}
+        {data.about && (
+          <div className="px-4 pb-5">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">About {data.name}</p>
+            <div className="rounded-2xl bg-card/40 p-4">
+              <AboutParagraph text={data.about} />
+            </div>
+          </div>
+        )}
+
+        {/* Company Info — CEO, Founded, HQ, Website, ISIN, Parent */}
+        {(data.ceo || data.managingDirector || data.foundedYear || data.headquarters || data.website || data.isin || data.parentCompany) && (
+          <div className="px-4 pb-5">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Company Info</p>
+            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
+              {data.ceo && <InfoRow label="CEO" value={data.ceo} />}
+              {data.managingDirector && data.managingDirector !== data.ceo && <InfoRow label="Managing Director" value={data.managingDirector} />}
+              {data.foundedYear && <InfoRow label="Founded" value={String(data.foundedYear)} />}
+              {data.headquarters && <InfoRow label="Headquarters" value={data.headquarters} />}
+              {data.parentCompany && <InfoRow label="Parent" value={data.parentCompany} />}
+              {data.isin && <InfoRow label="ISIN" value={data.isin} mono />}
+              {data.website && (
+                <div className="flex justify-between items-center gap-3">
+                  <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Website</span>
+                  <a
+                    href={data.website.startsWith('http') ? data.website : `https://${data.website}`}
+                    target="_blank" rel="noopener noreferrer"
+                    className="text-xs font-semibold text-primary truncate max-w-[60%]"
+                  >
+                    {data.website.replace(/^https?:\/\//, '')}
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Shareholding Pattern — last 5 quarters, newest first */}
+        {data.shareholding && data.shareholding.length > 0 && (
+          <div className="px-4 pb-5">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Shareholding Pattern</p>
+            <div className="rounded-2xl bg-card/40 p-4 space-y-4">
+              <ShareholdingLegend />
+              {data.shareholding.slice(0, 5).map((row) => (
+                <ShareholdingBar key={row.quarter} row={row} />
+              ))}
+              <p className="text-[9px] text-muted-foreground/40">Source: Groww (updated quarterly)</p>
+            </div>
           </div>
         )}
 
@@ -1329,6 +1427,101 @@ function FundCard({ icon: Icon, label, value, infoTerm }: { icon: any; label: st
         {infoTerm && <InfoButton term={infoTerm} size={11} showLearningHint={false} />}
       </div>
       <p className={`${unavailable ? 'font-sans text-[10px] leading-snug text-muted-foreground/50' : 'font-mono text-sm font-bold text-foreground'}`}>{value}</p>
+    </div>
+  );
+}
+
+function InfoRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="flex justify-between items-start gap-3">
+      <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider shrink-0 pt-0.5">{label}</span>
+      <span className={`text-xs font-semibold text-foreground/80 text-right ${mono ? 'font-mono' : ''}`}>{value}</span>
+    </div>
+  );
+}
+
+function AboutParagraph({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const limit = 240;
+  const needsClamp = text.length > limit;
+  const shown = expanded || !needsClamp ? text : text.slice(0, limit).trimEnd() + '…';
+  return (
+    <div className="space-y-2">
+      <p className="text-[11.5px] leading-relaxed text-foreground/75 whitespace-pre-line">{shown}</p>
+      {needsClamp && (
+        <button
+          onClick={() => setExpanded(e => !e)}
+          className="text-[10px] font-semibold uppercase tracking-wider text-primary active:scale-95 transition-transform"
+        >
+          {expanded ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const SHAREHOLDING_COLORS: Record<keyof GrowwShareholdingQuarter, string> = {
+  quarter: '',
+  promoters: 'bg-blue-500',
+  fii: 'bg-emerald-500',
+  dii: 'bg-amber-500',
+  publicHolders: 'bg-purple-500',
+  others: 'bg-rose-400',
+};
+const SHAREHOLDING_LABELS: Array<{ key: Exclude<keyof GrowwShareholdingQuarter, 'quarter'>; label: string }> = [
+  { key: 'promoters', label: 'Promoters' },
+  { key: 'fii', label: 'FII' },
+  { key: 'dii', label: 'DII' },
+  { key: 'publicHolders', label: 'Public' },
+  { key: 'others', label: 'Others' },
+];
+
+function ShareholdingLegend() {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+      {SHAREHOLDING_LABELS.map(({ key, label }) => (
+        <div key={key} className="flex items-center gap-1.5">
+          <span className={`w-2.5 h-2.5 rounded-sm ${SHAREHOLDING_COLORS[key]}`} />
+          <span className="text-[10px] text-muted-foreground/70">{label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ShareholdingBar({ row }: { row: GrowwShareholdingQuarter }) {
+  const total = Math.max(
+    0.01,
+    row.promoters + row.fii + row.dii + row.publicHolders + row.others,
+  );
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] text-muted-foreground/60 font-mono">{row.quarter}</span>
+        <span className="text-[10px] text-muted-foreground/40 font-mono">100%</span>
+      </div>
+      <div className="flex h-5 rounded-md overflow-hidden bg-muted/20">
+        {SHAREHOLDING_LABELS.map(({ key, label }) => {
+          const pct = (row[key] / total) * 100;
+          if (pct < 0.5) return null;
+          return (
+            <div
+              key={key}
+              className={`${SHAREHOLDING_COLORS[key]} transition-all`}
+              style={{ width: `${pct}%` }}
+              title={`${label}: ${row[key].toFixed(2)}%`}
+            />
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-5 gap-1 text-[9px] font-mono text-muted-foreground/70">
+        {SHAREHOLDING_LABELS.map(({ key, label }) => (
+          <div key={key} className="flex flex-col items-center">
+            <span>{label}</span>
+            <span className="text-foreground/80 font-semibold">{row[key].toFixed(1)}%</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
