@@ -10,7 +10,7 @@ import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { findInstrument, isInstrumentActive, type FnoInstrument } from '../_shared/options/instruments.ts';
 import { assertReplaySpecs, buildReplayDataset, historicalDatasetId, parseReplayDatasetId, REPLAY_PAYLOAD_FORMAT, sampleDatasetId, type ReplayUnderlyingPayload } from '../_shared/replay/historical.ts';
 import { candidateReplayDates, completedReplayDate, replayIntervalFor } from '../_shared/replay/calendar.ts';
-import { ingestUnderlyingDay } from '../_shared/replay/ingest.ts';
+import { fetchUnderlyingDay, ingestUnderlyingDay } from '../_shared/replay/ingest.ts';
 
 const SymbolParam = z.string().regex(/^[A-Z0-9&_-]{1,20}$/);
 const DatasetId = z.string().min(1).max(100);
@@ -129,20 +129,54 @@ Deno.serve(async req => {
     const body = parsed.data;
     const admin = adminClient();
 
-    // Anonymous path: historical catalog + dataset only, no user state, no plan gating.
-    // Everything else requires a verified user from this project.
+    // Anonymous path: historical catalog + dataset, driven entirely from the
+    // trading-day calendar + Groww charting_service. No DB tables required, so
+    // this works on a fresh Supabase (storeless). Session persistence still
+    // needs a verified user from THIS project; checkpoint/resume/delete 401.
     if (!userId) {
-      await loadFnoRuntime(admin);
+      try { await loadFnoRuntime(admin); } catch { /* defaults are fine when the DB has no fno tables */ }
       if (body.action === 'catalog') {
         const symbol = body.symbol ?? 'NIFTY';
         const inst = findInstrument(symbol);
-        if (!inst || !isInstrumentActive(symbol)) return respond({ error: 'This instrument is not available for replay.' }, 400);
-        const { days, samples } = await catalogFor(admin, inst, ANON_CAPS, 2, Date.now());
+        if (!inst) return respond({ error: 'This instrument is not available for replay.' }, 400);
+        const nowMs = Date.now();
+        // Candidate days = every past trading day within the provider's retention window.
+        const days: CatalogDay[] = candidateReplayDates(nowMs).map(date => ({
+          id: historicalDatasetId(inst.symbol, date),
+          trading_date: date,
+          interval: replayIntervalFor(date, nowMs),
+          stored: false,
+          synthetic: false,
+          source: 'Groww charting_service',
+          min_plan: 'free',
+        }));
+        const samples = hasSampleReplay(inst.symbol)
+          ? SAMPLE_REPLAY_DATES.map(date => ({
+              id: sampleDatasetId(inst.symbol, date),
+              trading_date: date,
+              interval: 60,
+              stored: true,
+              synthetic: true,
+              source: 'Synthetic development sample',
+              min_plan: 'free',
+            }))
+          : [];
         return respond({ capabilities: ANON_CAPS, initialCash: ANON_INITIAL_CASH, symbol, days, samples, sessions: [] });
       }
       if (body.action === 'dataset') {
-        const { source } = await resolveDataset(admin, body.datasetId, 'anonymous', true);
-        return respond({ ...source, capabilities: ANON_CAPS });
+        const parsed = parseReplayDatasetId(body.datasetId);
+        if (!parsed) return respond({ error: 'Invalid dataset id.' }, 400);
+        const inst = findInstrument(parsed.symbol);
+        if (!inst) return respond({ error: 'Unknown underlying.' }, 400);
+        try {
+          const payload = parsed.kind === 'sample'
+            ? sampleReplayPayload(parsed.symbol, parsed.date)
+            : await fetchUnderlyingDay(inst, parsed.date);
+          if (!payload) return respond({ status: 'unavailable', message: 'Historical candles unavailable for this day.', retryAfterSeconds: 60 });
+          return respond({ payload, instrument: inst, capabilities: ANON_CAPS });
+        } catch (e) {
+          return respond({ status: 'unavailable', message: e instanceof Error ? e.message : 'Historical candles unavailable.', retryAfterSeconds: 60 });
+        }
       }
       return respond({ error: 'Sign in to save or resume replay sessions.' }, 401);
     }

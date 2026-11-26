@@ -43,6 +43,7 @@ import { syncNativeAppOpenSuppression, trackStockDetailOpenForAd } from '@/lib/a
 import { isFreshDetailSnapshot } from '@/lib/detailCachePolicy';
 import DetailPriceChart from '@/components/DetailPriceChart';
 import { detailChangeReference, intradaySeconds } from '@/lib/detailTimeframes';
+import { getGrowwCompany, getGrowwQuote } from '@/lib/stocks/growwStocks';
 
 
 interface StockFundamentals {
@@ -691,6 +692,43 @@ export default function StockDetailPage() {
       setLoading(false);
       setChartLoading(false);
       hasLoadedRef.current = true;
+
+      // Groww overlay for Indian cash-segment stocks: the APK uses Groww for the
+      // live LTP + company header, so swap them in whenever Groww can serve it.
+      // Non-blocking; Yahoo stays the fallback if Groww returns null.
+      if (isIndian && !isMetal && !normalizedSymbol.startsWith('^')) {
+        const growwSymbol = normalizedSymbol.replace(/\.(NS|BO)$/i, '').toUpperCase();
+        void (async () => {
+          const [quote, company] = await Promise.all([
+            getGrowwQuote(growwSymbol, 'NSE').catch(() => null),
+            getGrowwCompany({ ticker: growwSymbol }).catch(() => null),
+          ]);
+          if (revision !== fetchRevision.current) return;
+          if (!quote && !company) return;
+          setData(prev => {
+            if (!prev || prev.yahooSymbol !== yahooSym) return prev;
+            const next: StockFundamentals = { ...prev };
+            if (quote?.ltp && quote.ltp > 0) {
+              next.price = quote.ltp;
+              livePriceRef.current = quote.ltp;
+              const ref = periodRefRef.current || quote.close || prev.previousClose;
+              if (ref > 0) {
+                next.change = quote.ltp - ref;
+                next.changePercent = ((quote.ltp - ref) / ref) * 100;
+              }
+              if (quote.high != null && quote.high > 0) next.dayHigh = quote.high;
+              if (quote.low != null && quote.low > 0) next.dayLow = quote.low;
+              if (quote.volume != null && quote.volume > 0) next.volume = quote.volume;
+            }
+            if (company?.header) {
+              next.name = company.header.displayName || prev.name;
+              next.exchange = company.header.isNseTradable ? 'NSE' : (company.header.isBseTradable ? 'BSE' : prev.exchange);
+            }
+            return next;
+          });
+        })();
+      }
+
       // Write through to module cache so the next visit paints instantly.
       detailCache.set(DETAIL_KEY(displaySymbol, tf), { data: baseData, candles, ts: Date.now() });
       detailCache.set(DETAIL_KEY(symbol, tf), { data: baseData, candles, ts: Date.now() });

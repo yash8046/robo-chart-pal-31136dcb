@@ -86,3 +86,8 @@ verify_jwt = false
 
 [functions.fno-replay]
   verify_jwt = false
+
+# Groww-backed stock data (live quote, candles, company). Anon-callable so this
+# can run on a Supabase separate from where the user signed in.
+[functions.groww-stocks]
+  verify_jwt = false
