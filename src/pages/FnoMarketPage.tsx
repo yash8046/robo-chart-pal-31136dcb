@@ -16,6 +16,7 @@ import FnoOpenOrders from '@/components/fno/FnoOpenOrders';
 import OptionStrategyBuilder from '@/components/fno/OptionStrategyBuilder';
 import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
 import FnoMobileLayout from '@/components/fno/mobile/FnoMobileLayout';
+import FnoTerminalLayout from '@/components/fno/terminal/FnoTerminalLayout';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
 import { fmtExpiry, inr, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useFnoRealtime } from '@/lib/fno/realtime';
@@ -84,9 +85,45 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   if (!settings.enabled) return <FnoDisabled />;
   if (!inst) return <DesktopLayout><p className="p-4 text-muted-foreground">No instruments available.</p></DesktopLayout>;
 
-  // Mobile viewport gets the dedicated mobile layout. Desktop keeps the
-  // existing comprehensive F&O workspace below.
-  if (isMobile) {
+  // Mobile viewport gets the F&O Trading Terminal — unified LIVE + REPLAY shell
+  // with a big candle chart up top and an inline order ticket. The older
+  // tabbed mobile layout is still available at ?view=tabs for anyone who
+  // prefers the chain-first density.
+  const wantsTabs = params.get('view') === 'tabs';
+  if (isMobile && !wantsTabs) {
+    const mode: 'live' | 'replay' = replay ? 'replay' : 'live';
+    return (
+      <>
+        <FnoTerminalLayout
+          symbol={symbol}
+          onSymbolChange={v => { setExpiry(''); set({ symbol: v }); }}
+          instruments={instruments}
+          pickerLabel={pickerLabel}
+          inst={inst}
+          quote={quote}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          onRefresh={() => refetch()}
+          change={change}
+          mode={mode}
+          onModeChange={m => set({ tab: m === 'replay' ? 'replay' : 'chain' })}
+          replayChildren={
+            <ReplayPanel
+              symbol={symbol}
+              onSymbolChange={v => set({ symbol: v })}
+              initialKind={params.get('kind') === 'options' ? 'options' : 'futures'}
+              initialSessionId={params.get('session')}
+            />
+          }
+          expiry={expiry}
+          onExpiryChange={setExpiry}
+          onOpenPositions={() => set({ tab: 'positions', view: 'tabs' })}
+          onOpenOrders={() => set({ tab: 'orders', view: 'tabs' })}
+        />
+      </>
+    );
+  }
+  if (isMobile && wantsTabs) {
     return (
       <>
         <FnoMobileLayout

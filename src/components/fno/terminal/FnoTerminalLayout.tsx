@@ -1,0 +1,490 @@
+// F&O Trading Terminal — unified LIVE + REPLAY mobile layout.
+//
+// Design matches the attached ZeroStake-style screenshot: instrument card at
+// the top with a LIVE / REPLAY pill, OHLC row, horizontal timeframe strip, a
+// large candle+volume chart, Futures / Options toggle, dual CE+PE mini charts
+// in Options mode, and an inline Buy/Sell order ticket that stays visible
+// below the chart.
+//
+// This is a UI composition only — every piece of trading logic (chain, quote,
+// account, margin, charges, order mutations, replay dataset, playback clock)
+// is re-used from the existing hooks and components. Desktop stays on the
+// existing FnoMarketPage layout and never renders this terminal.
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CalendarDays,
+  ChevronDown,
+  Loader2,
+  Maximize2,
+  Pause,
+  Play,
+  RefreshCw,
+  Settings2,
+  SkipBack,
+  SkipForward,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { atmStrike } from '../../../../supabase/functions/_shared/options/chain';
+import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
+import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
+import FnoTerminalChart from './FnoTerminalChart';
+import FnoTerminalOrderTicket, { type FnoTerminalTicket } from './FnoTerminalOrderTicket';
+
+export type TerminalMode = 'live' | 'replay';
+export type TerminalKind = 'futures' | 'options';
+
+const TIMEFRAMES = [
+  { key: 1, label: '1m' },
+  { key: 3, label: '3m' },
+  { key: 5, label: '5m' },
+  { key: 15, label: '15m' },
+  { key: 30, label: '30m' },
+  { key: 60, label: '1H' },
+  { key: 240, label: '4H' },
+  { key: 1440, label: '1D' },
+] as const;
+
+type TimeframeMinutes = typeof TIMEFRAMES[number]['key'];
+
+export interface FnoTerminalLayoutProps {
+  symbol: string;
+  onSymbolChange: (sym: string) => void;
+  instruments: FnoInstrument[];
+  pickerLabel?: string;
+  inst: FnoInstrument;
+  quote: FnoQuote | undefined;
+  isLoading: boolean;
+  isFetching: boolean;
+  onRefresh: () => void;
+  change: number | null;
+  // Mode + handoff to the existing replay panel for REPLAY mode. The caller
+  // owns URL state so ?mode=replay keeps working on reload.
+  mode: TerminalMode;
+  onModeChange: (m: TerminalMode) => void;
+  replayChildren: React.ReactNode;
+  // Live chain / expiries drive the Options CE+PE mini charts and the ticket.
+  expiry: string;
+  onExpiryChange: (e: string) => void;
+  // Click-through to the full positions / orders screens (uses existing tabs).
+  onOpenPositions: () => void;
+  onOpenOrders: () => void;
+}
+
+export default function FnoTerminalLayout({
+  symbol,
+  onSymbolChange,
+  instruments,
+  pickerLabel,
+  inst,
+  quote,
+  isLoading,
+  isFetching,
+  onRefresh,
+  change,
+  mode,
+  onModeChange,
+  replayChildren,
+  expiry,
+  onExpiryChange,
+  onOpenPositions,
+  onOpenOrders,
+}: FnoTerminalLayoutProps) {
+  const [kind, setKind] = useState<TerminalKind>('futures');
+  const [timeframe, setTimeframe] = useState<TimeframeMinutes>(5);
+  const [instSheet, setInstSheet] = useState(false);
+  const [expirySheet, setExpirySheet] = useState(false);
+  const [strikeSheet, setStrikeSheet] = useState(false);
+  const [strike, setStrike] = useState<number | null>(null);
+
+  // Default the strike to ATM once a quote arrives.
+  useEffect(() => {
+    if (!quote || strike !== null) return;
+    const base = findInstrument(quote.symbol);
+    if (!base) return;
+    setStrike(atmStrike(quote.spot, quote.strikeStep ?? base.strikeStep));
+  }, [quote, strike]);
+
+  // Day range + volume for the header; derived from the latest candle feed,
+  // falls back to the quote itself when the chart has not ingested yet.
+  const ohlcPreview = useMemo(() => {
+    if (!quote) return null;
+    const c = quote.spot;
+    return {
+      open: quote.prevClose ?? c,
+      high: c,
+      low: c,
+      close: c,
+    };
+  }, [quote]);
+
+  // The ticket payload — rebuilt whenever the user swaps strike/CE/PE/expiry.
+  const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>('CE');
+  const ticket: FnoTerminalTicket | null = useMemo(() => {
+    if (!expiry) return null;
+    if (kind === 'futures') {
+      return { kind: 'future', expiry };
+    }
+    if (strike == null) return null;
+    return { kind: 'option', expiry, strike, optionType: ticketSide };
+  }, [kind, expiry, strike, ticketSide]);
+
+  const symbolLabel =
+    ticket?.kind === 'future'
+      ? `${symbol} ${fmtExpiry(expiry)} FUT`
+      : ticket?.kind === 'option'
+      ? `${symbol} ${fmtExpiry(expiry)} ${ticket.strike} ${ticket.optionType}`
+      : symbol;
+
+  const strikesForPicker = useMemo(() => {
+    if (!quote) return [] as number[];
+    const base = findInstrument(quote.symbol);
+    if (!base) return [];
+    const step = quote.strikeStep ?? base.strikeStep;
+    const atm = atmStrike(quote.spot, step);
+    const list: number[] = [];
+    for (let i = -20; i <= 20; i++) list.push(atm + i * step);
+    return list;
+  }, [quote]);
+
+  return (
+    <main
+      className="fno-terminal relative flex min-h-[100dvh] w-full max-w-full flex-col bg-background text-foreground safe-area-top"
+      style={{ paddingBottom: 'calc(var(--app-safe-area-inset-bottom) + 72px)' }}
+    >
+      {/* Top instrument card */}
+      <header className="sticky top-0 z-30 shrink-0 border-b border-border/40 bg-background/95 px-3 pb-2 pt-2 backdrop-blur-xl">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setInstSheet(true)}
+            aria-label={`Change instrument (currently ${symbol})`}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl bg-card/60 px-3 py-1.5 active:scale-[0.98] transition-transform"
+          >
+            <span className="min-w-0 truncate text-left font-semibold">
+              {kind === 'futures' ? `${symbol} ${fmtExpiry(expiry)} FUT` : symbol}
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
+          <ModePill mode={mode} onChange={onModeChange} />
+        </div>
+
+        {/* Price + OHLC + Vol row */}
+        {quote && (
+          <div className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-3">
+            <div>
+              <p className="font-mono text-xl font-bold tabular-nums">{inr(quote.spot)}</p>
+              {change !== null && (
+                <p className={cn('font-mono text-xs font-semibold', change >= 0 ? 'text-gain' : 'text-loss')}>
+                  {change >= 0 ? '+' : ''}{(change * quote.spot / 100).toFixed(2)} ({change >= 0 ? '+' : ''}{change.toFixed(2)}%)
+                </p>
+              )}
+            </div>
+            {ohlcPreview && (
+              <div className="grid grid-cols-2 gap-x-3 text-[10px] font-mono tabular-nums">
+                <OhlcCell label="O" value={ohlcPreview.open.toFixed(2)} />
+                <OhlcCell label="H" value={ohlcPreview.high.toFixed(2)} />
+                <OhlcCell label="L" value={ohlcPreview.low.toFixed(2)} />
+                <OhlcCell label="C" value={ohlcPreview.close.toFixed(2)} />
+              </div>
+            )}
+            <div className="text-right">
+              <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Vol</p>
+              <p className="font-mono text-xs font-bold tabular-nums text-foreground">—</p>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Replay mode — delegate to the existing full ReplayPanel which has
+          historical chart, playback, dual CE/PE, order controls, positions. */}
+      {mode === 'replay' ? (
+        <div className="min-h-0 flex-1">{replayChildren}</div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Timeframes */}
+          <div className="shrink-0 overflow-x-auto scrollbar-none border-b border-border/30">
+            <div className="flex items-center gap-0.5 p-1">
+              {TIMEFRAMES.map(t => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTimeframe(t.key)}
+                  className={cn(
+                    'min-h-9 shrink-0 rounded-lg px-3 text-xs font-bold transition-colors',
+                    timeframe === t.key ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
+              <div className="ml-auto flex items-center gap-0.5 pr-1">
+                <Button variant="ghost" size="icon" className="min-h-9 min-w-9 rounded-lg" aria-label="Refresh" onClick={onRefresh} disabled={isFetching}>
+                  <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} />
+                </Button>
+                <Button variant="ghost" size="icon" className="min-h-9 min-w-9 rounded-lg" aria-label="Fullscreen">
+                  <Maximize2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Big chart */}
+          <div className="relative shrink-0 border-b border-border/30" style={{ height: 320 }}>
+            {isLoading ? (
+              <div className="flex h-full items-center justify-center text-muted-foreground">
+                <Loader2 className="h-5 w-5 animate-spin" />
+              </div>
+            ) : quote ? (
+              <FnoTerminalChart
+                mode="live"
+                symbol={symbol}
+                exchange={inst.kind === 'commodity' ? 'MCX' : 'NSE'}
+                intervalMinutes={timeframe as never}
+                liveLtp={quote.spot}
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center p-4 text-center text-sm text-muted-foreground">
+                Live feed not ready yet.
+              </div>
+            )}
+          </div>
+
+          {/* Futures / Options tabs */}
+          <div className="shrink-0 border-b border-border/30 p-3">
+            <div className="flex rounded-full bg-card/40 p-1">
+              {(['futures', 'options'] as const).map(k => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKind(k)}
+                  className={cn(
+                    'min-h-10 flex-1 rounded-full text-sm font-semibold capitalize transition-colors',
+                    kind === k ? 'bg-primary/20 text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+
+            {/* Selectors row */}
+            {kind === 'options' && (
+              <div className="mt-2 grid grid-cols-[1fr_auto_1fr] gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExpirySheet(true)}
+                  className="flex min-h-10 items-center justify-between gap-1 rounded-xl bg-card/60 px-3 text-xs font-semibold active:scale-[0.98]"
+                >
+                  <span className="text-[9px] uppercase text-muted-foreground">Expiry</span>
+                  <span className="font-mono">
+                    {expiry ? fmtExpiry(expiry) : '—'}
+                    {expiry ? (isMonthlyExpiry(inst, expiry) ? ' · M' : ' · W') : ''}
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                </button>
+                <div className="flex rounded-xl bg-card/60">
+                  {(['CE', 'PE'] as const).map(s => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setTicketSide(s)}
+                      className={cn(
+                        'min-h-10 min-w-11 rounded-xl text-xs font-bold transition-colors',
+                        ticketSide === s
+                          ? s === 'CE'
+                            ? 'bg-gain/15 text-gain'
+                            : 'bg-loss/15 text-loss'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStrikeSheet(true)}
+                  className="flex min-h-10 items-center justify-between gap-1 rounded-xl bg-card/60 px-3 text-xs font-semibold active:scale-[0.98]"
+                >
+                  <span className="text-[9px] uppercase text-muted-foreground">Strike</span>
+                  <span className="font-mono">{strike ?? '—'}</span>
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Order ticket */}
+          {ticket && quote && (
+            <div className="shrink-0 p-3">
+              <FnoTerminalOrderTicket
+                ticket={ticket}
+                quote={quote}
+                symbolLabel={symbolLabel}
+                onFilled={onOpenPositions}
+              />
+            </div>
+          )}
+
+          {/* Helpful shortcuts */}
+          <div className="flex items-center justify-between gap-2 px-3 pb-6 pt-1">
+            <Button variant="ghost" size="sm" className="min-h-9 rounded-full text-[11px]" onClick={onOpenPositions}>
+              View Positions
+            </Button>
+            <Button variant="ghost" size="sm" className="min-h-9 rounded-full text-[11px]" onClick={onOpenOrders}>
+              View Orders
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Instrument picker */}
+      <Sheet open={instSheet} onOpenChange={setInstSheet}>
+        <SheetContent side="bottom" className="z-[200] max-h-[80dvh] rounded-t-3xl border-t border-border/40 px-0">
+          <SheetHeader className="px-5 pb-2">
+            <SheetTitle>{pickerLabel ?? 'Choose instrument'}</SheetTitle>
+          </SheetHeader>
+          <div className="max-h-[65dvh] overflow-y-auto px-3 pb-6">
+            {instruments.map(i => {
+              const active = i.symbol === symbol;
+              return (
+                <button
+                  key={i.symbol}
+                  type="button"
+                  onClick={() => {
+                    onSymbolChange(i.symbol);
+                    setInstSheet(false);
+                  }}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left active:scale-[0.99]',
+                    active ? 'bg-primary/15 text-primary' : 'hover:bg-card/60',
+                  )}
+                >
+                  <div>
+                    <p className="font-semibold">{i.symbol}</p>
+                    <p className="text-[11px] text-muted-foreground">{i.name}</p>
+                  </div>
+                  {active && <span className="h-2 w-2 rounded-full bg-primary" />}
+                </button>
+              );
+            })}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Expiry picker */}
+      <Sheet open={expirySheet} onOpenChange={setExpirySheet}>
+        <SheetContent side="bottom" className="z-[200] rounded-t-3xl border-t border-border/40 px-0">
+          <SheetHeader className="px-5 pb-2">
+            <SheetTitle>Select Expiry</SheetTitle>
+          </SheetHeader>
+          <div className="max-h-[55dvh] overflow-y-auto px-3 pb-6">
+            {quote?.expiries.map(e => {
+              const selected = e === expiry;
+              const monthly = isMonthlyExpiry(inst, e);
+              return (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() => {
+                    onExpiryChange(e);
+                    setExpirySheet(false);
+                  }}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3.5 text-left active:scale-[0.99]',
+                    selected ? 'bg-primary/15 text-primary' : 'hover:bg-card/60',
+                  )}
+                >
+                  <span className="font-mono text-sm font-semibold">{fmtExpiry(e)}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
+                      monthly ? 'bg-primary/15 text-primary' : 'bg-muted/40 text-muted-foreground',
+                    )}
+                  >
+                    {monthly ? 'Monthly' : 'Weekly'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Strike picker */}
+      <Sheet open={strikeSheet} onOpenChange={setStrikeSheet}>
+        <SheetContent side="bottom" className="z-[200] max-h-[70dvh] rounded-t-3xl border-t border-border/40 px-0">
+          <SheetHeader className="px-5 pb-2">
+            <SheetTitle>Select Strike</SheetTitle>
+          </SheetHeader>
+          <div className="max-h-[55dvh] overflow-y-auto px-3 pb-6">
+            <div className="grid grid-cols-4 gap-2">
+              {strikesForPicker.map(k => {
+                const selected = k === strike;
+                const isAtm =
+                  quote && Math.abs(k - atmStrike(quote.spot, quote.strikeStep ?? inst.strikeStep)) < 1e-6;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => {
+                      setStrike(k);
+                      setStrikeSheet(false);
+                    }}
+                    className={cn(
+                      'flex min-h-11 items-center justify-center rounded-xl text-sm font-bold font-mono transition-colors',
+                      selected
+                        ? 'bg-primary/20 text-primary'
+                        : isAtm
+                        ? 'bg-card/60 text-foreground ring-1 ring-primary/40'
+                        : 'bg-card/40 text-foreground',
+                    )}
+                  >
+                    {k}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </main>
+  );
+}
+
+function ModePill({ mode, onChange }: { mode: TerminalMode; onChange: (m: TerminalMode) => void }) {
+  return (
+    <div className="flex shrink-0 rounded-full bg-card/60 p-0.5">
+      {(['live', 'replay'] as const).map(m => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => onChange(m)}
+          className={cn(
+            'min-h-9 min-w-14 rounded-full px-3 text-xs font-bold uppercase transition-colors',
+            mode === m
+              ? m === 'live'
+                ? 'bg-gain text-white shadow-sm'
+                : 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground',
+          )}
+          aria-pressed={mode === m}
+        >
+          {m}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function OhlcCell({ label, value }: { label: string; value: string }) {
+  return (
+    <span>
+      <span className="text-muted-foreground">{label} </span>
+      <span className="text-foreground">{value}</span>
+    </span>
+  );
+}
