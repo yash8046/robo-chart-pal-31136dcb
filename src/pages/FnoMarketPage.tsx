@@ -37,12 +37,28 @@ function FnoOrdersTab({ marketOpen }: { marketOpen: boolean }) {
   return <div className="p-3"><FnoOpenOrders orders={account.data.orders ?? []} marketOpen={marketOpen} /></div>;
 }
 
-export default function FnoMarketPage() {
+interface FnoMarketPageProps {
+  /** Restrict the instrument picker to one kind (e.g. 'commodity' for /mcx). */
+  marketFilter?: 'index' | 'stock' | 'commodity';
+  /** Fallback symbol when the URL carries none and the filtered list isn't empty. */
+  defaultSymbol?: string;
+  /** Overrides the "F&O instrument" placeholder in the symbol picker. */
+  pickerLabel?: string;
+}
+
+export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel }: FnoMarketPageProps = {}) {
   const [params, setParams] = useSearchParams();
   useFnoRealtime();
-  const { instruments, version } = useFnoRuntimeConfig();
+  const { instruments: allInstruments, version } = useFnoRuntimeConfig();
+  const instruments = useMemo(
+    () => marketFilter ? allInstruments.filter(i => i.kind === marketFilter) : allInstruments,
+    [allInstruments, marketFilter],
+  );
   const settings = useFnoSettings();
-  const symbol = instruments.find(i => i.symbol === params.get('symbol'))?.symbol ?? instruments[0]?.symbol ?? 'NIFTY';
+  const symbol = instruments.find(i => i.symbol === params.get('symbol'))?.symbol
+    ?? instruments.find(i => i.symbol === defaultSymbol)?.symbol
+    ?? instruments[0]?.symbol
+    ?? (marketFilter === 'commodity' ? 'GOLD' : 'NIFTY');
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? params.get('tab') as Tab : 'chain';
   const set = (patch: Record<string, string>) => setParams(p => { const n = new URLSearchParams(p); Object.entries(patch).forEach(([k, v]) => n.set(k, v)); return n; }, { replace: true });
   const inst = findInstrument(symbol);
@@ -71,7 +87,7 @@ export default function FnoMarketPage() {
         {/* Sticky header: instrument, spot LTP + day change, status badges, refresh. */}
         {!replay && <header className="replay-glass shrink-0 border-b border-border px-3 py-2">
           <div className="flex items-center gap-2">
-            <div className="min-w-0 w-32 sm:w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
+            <div className="min-w-0 w-32 sm:w-56"><AppSelect compact searchable placeholder={pickerLabel ?? 'F&O instrument'} value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
             {quote && <div className="min-w-0 leading-tight">
               <AnimatedNumber value={quote.spot} cacheKey={`fno-spot-${symbol}`} format={v => inr(v)} className="block truncate font-mono text-sm font-semibold tabular-nums" />
               {change !== null && <span className={cn('font-mono text-[11px] tabular-nums', change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-muted-foreground')}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</span>}

@@ -102,6 +102,7 @@ const MarginPage = lazyWithRetry(() => import("./pages/tools/MarginPage.tsx"));
 const BreadthPage = lazyWithRetry(() => import("./pages/tools/BreadthPage.tsx"));
 const FnoReplayPage = lazyWithRetry(() => import("./pages/FnoReplayPage.tsx"));
 const FnoMarketPage = lazyWithRetry(() => import("./pages/FnoMarketPage.tsx"));
+const McxPage = lazyWithRetry(() => import("./pages/McxPage.tsx"));
 const AdminFnoPage = lazyWithRetry(() => import("./pages/admin/AdminFnoPage.tsx"));
 // Legal pages are tiny + critical (linked from app stores, auth flows, deep links).
 // Eager-import them so they ship in the main bundle and can never fail with a
@@ -566,6 +567,7 @@ const App = () => {
               <Route path="/fno" element={<ProtectedRoute><FnoMarketPage /></ProtectedRoute>} />
               <Route path="/fno/market" element={<FnoMarketRedirect />} />
               <Route path="/fno/:kind" element={<ProtectedRoute><FnoReplayPage /></ProtectedRoute>} />
+              <Route path="/mcx" element={<ProtectedRoute><McxPage /></ProtectedRoute>} />
               <Route path="/strategy-builder" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               
               <Route path="/sip" element={<ProtectedRoute><SipPage /></ProtectedRoute>} />

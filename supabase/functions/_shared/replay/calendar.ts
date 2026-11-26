@@ -7,9 +7,14 @@ import type { ReplayBar } from './types.ts';
 const DAY_MS = 86_400_000;
 const SESSION_OPEN_MIN = 9 * 60 + 15;
 const SESSION_CLOSE_MIN = 15 * 60 + 30;
-/** Provider intraday retention: 1-minute bars ~30 days, 5-minute bars ~60 days. */
+/**
+ * Provider intraday retention. Updated when the primary source became Groww's
+ * charting_service (same endpoint the ZeroStake APK uses), which serves ~30
+ * days of 1-minute bars and ~1 year of 5-minute bars — the Yahoo-era 57-day
+ * cap was cutting off anything before early October.
+ */
 export const ONE_MINUTE_MAX_AGE_DAYS = 28;
-export const FIVE_MINUTE_MAX_AGE_DAYS = 57;
+export const FIVE_MINUTE_MAX_AGE_DAYS = 365;
 const MIN_COVERAGE = 0.8;
 
 const istMinute = (seconds: number) => Math.floor(((seconds * 1000 + 19_800_000) % DAY_MS) / 60_000);
