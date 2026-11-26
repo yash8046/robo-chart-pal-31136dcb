@@ -2,6 +2,13 @@ import { DEFAULT_POLICY, type Policy } from '../_shared/fno/model.ts';
 import { disabledSource, type SourceAdapter } from '../_shared/fno/adapter.ts';
 import { createGrowwAdapter } from '../_shared/fno/growwAdapter.ts';
 import { createProxyAdapter, proxyRights } from '../_shared/fno/proxyAdapter.ts';
+import type { Store } from '../_shared/fno/pipeline.ts';
+import { snapshotStore } from './store.ts';
+import { storelessStore } from './storelessStore.ts';
+
+/** True when deployed to a Supabase without the fno_* snapshot/claim tables. */
+export const STORELESS = Deno.env.get('FNO_STORELESS') === 'true';
+export const store: Store = STORELESS ? storelessStore : snapshotStore;
 const setting = (name: string, fallback: number, min: number, max: number) => {
   const raw = Deno.env.get(name); const value = raw === undefined ? fallback : Number(raw);
   return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.floor(value))) : fallback;

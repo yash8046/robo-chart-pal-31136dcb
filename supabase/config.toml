@@ -76,3 +76,13 @@ project_id = "wfqgedgfwyfnqporblww"
 
 [functions.request-password-reset]
 verify_jwt = false
+
+# F&O live feed and historical replay. verify_jwt is off so the function can
+# serve requests whose Authorization JWT was issued by a DIFFERENT Supabase
+# project (Lovable session calling the user's own Supabase). The function code
+# treats missing/foreign auth as anonymous and rate-limits by IP.
+[functions.fno-live]
+  verify_jwt = false
+
+[functions.fno-replay]
+  verify_jwt = false

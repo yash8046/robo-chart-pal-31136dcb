@@ -94,6 +94,43 @@ export async function authenticateRequest(
   }
 }
 
+/**
+ * Like authenticateRequest but tolerant of anonymous callers and JWTs issued
+ * by a different Supabase project. Used by data-relay functions (fno-live,
+ * fno-replay) that this project deploys to its OWN Supabase while the user
+ * signs in on Lovable's Supabase — the Lovable JWT cannot be verified here,
+ * so we fall back to anonymous and let the caller rate-limit by IP.
+ * Returns { userId: null, error: null } for anonymous; never a 401 unless the
+ * JWT came from THIS project and was explicitly invalid or the user is banned.
+ */
+export async function authenticateOptional(req: Request, corsHeaders: Record<string, string>): Promise<AuthResult> {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader?.startsWith("Bearer ")) return { userId: null, error: null };
+  // Try to verify against our project; on failure treat as anonymous, don't 401.
+  try {
+    const c = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data } = await c.auth.getUser();
+    if (!data?.user?.id) return { userId: null, error: null };
+    if (await isUserBanned(data.user.id)) return { userId: null, error: bannedResponse(corsHeaders) };
+    return { userId: data.user.id, error: null };
+  } catch {
+    return { userId: null, error: null };
+  }
+}
+
+/** Best-effort stable key for rate limiting anonymous callers: IP, else UA, else "anon". */
+export function anonRateKey(req: Request): string {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    || req.headers.get("cf-connecting-ip")
+    || req.headers.get("x-real-ip")
+    || null;
+  if (ip) return `ip:${ip}`;
+  const ua = req.headers.get("user-agent");
+  return ua ? `ua:${ua.slice(0, 64)}` : "anon";
+}
+
 // ---------------- Fingerprint ----------------
 
 export interface ClientFingerprint {

@@ -1,4 +1,4 @@
-import { supabase } from '@/integrations/supabase/client';
+import { fnoSupabase } from '@/integrations/supabase/fnoClient';
 import { validateDataset } from '../../../supabase/functions/_shared/replay/engine';
 import { assertReplaySpecs, buildReplayDataset, type ReplayUnderlyingPayload } from '../../../supabase/functions/_shared/replay/historical';
 import type { FnoInstrument } from '../../../supabase/functions/_shared/options/instruments';
@@ -18,7 +18,7 @@ export class ReplayUnavailableError extends Error {}
 export class ReplayRequestError extends Error { constructor(message: string, public status: number, public code?: string) { super(message); } }
 
 export async function replayRequest<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('fno-replay', { body });
+  const { data, error } = await fnoSupabase.functions.invoke('fno-replay', { body });
   if (error) {
     const context = (error as { context?: Response }).context;
     if (context) {

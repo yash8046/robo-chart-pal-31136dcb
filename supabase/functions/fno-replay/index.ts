@@ -1,6 +1,6 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
-import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
+import { adminClient, anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
 import { applyReplayAction, assertReplaySpeed, createReplayLedger, rebuildReplayLedger, replayCapabilities, replayTimeline, REPLAY_TIMEFRAMES, validateDataset } from '../_shared/replay/engine.ts';
 import { hasSampleReplay, SAMPLE_REPLAY_DATES, sampleReplayPayload } from '../_shared/replay/fixtures.ts';
 import type { ReplayAction, ReplayCapabilities, ReplayDataset, ReplaySession } from '../_shared/replay/types.ts';
@@ -107,18 +107,45 @@ async function resolveDataset(admin: Admin, id: string, userId: string, allowIng
   return { dataset, source: { dataset } };
 }
 
+/** Default capabilities for anonymous callers: no plan gating, basic speeds. */
+const ANON_CAPS: ReplayCapabilities = { maxSpeed: 1, plan: 'starter', advanced: false };
+const ANON_INITIAL_CASH = 100_000;
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  const auth = await authenticateRequest(req, corsHeaders);
-  if (auth.error || !auth.userId) return auth.error ?? respond({ error: 'Sign in required.' }, 401);
+  // fno-replay serves anonymous callers for data-only actions (catalog, dataset)
+  // so this function can run on a Supabase that is DIFFERENT from where the user
+  // signs in. Per-user actions (start/resume/delete/checkpoint) still require a
+  // valid user id from THIS project and otherwise return 401.
+  const auth = await authenticateOptional(req, corsHeaders);
+  if (auth.error) return auth.error;
   const userId = auth.userId;
+  const rateKey = userId ?? anonRateKey(req);
   try {
-    const limit = await rateLimitCheck({ scope: 'fno-replay', key: userId, max: 120, windowSeconds: 60 });
+    const limit = await rateLimitCheck({ scope: 'fno-replay', key: rateKey, max: 120, windowSeconds: 60 });
     if (!limit.allowed) return respond({ error: 'Too many replay actions. Wait a moment.' }, 429);
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return respond({ error: 'Invalid replay action.', details: parsed.error.flatten().fieldErrors }, 400);
     const body = parsed.data;
     const admin = adminClient();
+
+    // Anonymous path: historical catalog + dataset only, no user state, no plan gating.
+    // Everything else requires a verified user from this project.
+    if (!userId) {
+      await loadFnoRuntime(admin);
+      if (body.action === 'catalog') {
+        const symbol = body.symbol ?? 'NIFTY';
+        const inst = findInstrument(symbol);
+        if (!inst || !isInstrumentActive(symbol)) return respond({ error: 'This instrument is not available for replay.' }, 400);
+        const { days, samples } = await catalogFor(admin, inst, ANON_CAPS, 2, Date.now());
+        return respond({ capabilities: ANON_CAPS, initialCash: ANON_INITIAL_CASH, symbol, days, samples, sessions: [] });
+      }
+      if (body.action === 'dataset') {
+        const { source } = await resolveDataset(admin, body.datasetId, 'anonymous', true);
+        return respond({ ...source, capabilities: ANON_CAPS });
+      }
+      return respond({ error: 'Sign in to save or resume replay sessions.' }, 401);
+    }
 
     if (body.action === 'delete') {
       const { error } = await admin.from('replay_sessions').delete().eq('id', body.sessionId).eq('user_id', userId);

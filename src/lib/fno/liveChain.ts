@@ -7,6 +7,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { FNO_ON_SEPARATE_PROJECT, fnoSupabase } from '@/integrations/supabase/fnoClient';
 import type { Contract } from '../../../supabase/functions/_shared/fno/model';
 import { analyticalProvider, atmStrike, futuresBoard, type ChainRow, type FutureQuote, type OptionQuote } from '../../../supabase/functions/_shared/options/chain';
 import { DEFAULT_RATE, greeks as bsGreeks, intrinsic as bsIntrinsic, yearsTo, type OptionType } from '../../../supabase/functions/_shared/options/math';
@@ -42,12 +43,16 @@ interface LiveUnavailable { status: 'unavailable'; code: string; message: string
 type LiveResponse = LiveSuccess | LiveUnavailable;
 
 async function invokeFnoLive(body: Record<string, unknown>): Promise<LiveResponse | null> {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return null;
-  const { data, error } = await supabase.functions.invoke('fno-live', {
-    body,
-    headers: { Authorization: `Bearer ${session.access_token}` },
-  });
+  // When F&O is pointed at a separate Supabase project (VITE_FNO_SUPABASE_URL),
+  // the Lovable session JWT won't validate there — call anonymously. Otherwise
+  // forward the user's session so the shared Supabase enforces per-user limits.
+  const headers: Record<string, string> = {};
+  if (!FNO_ON_SEPARATE_PROJECT) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return null;
+    headers.Authorization = `Bearer ${session.access_token}`;
+  }
+  const { data, error } = await fnoSupabase.functions.invoke('fno-live', { body, headers });
   if (error) {
     const context = (error as { context?: Response }).context;
     const status = context?.status;

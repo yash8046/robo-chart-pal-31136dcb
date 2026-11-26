@@ -1,11 +1,11 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
-import { parseRequest, type DataResult } from '../_shared/fno/model.ts';
+import { anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
+import { parseRequest, type DataResult, type Instrument } from '../_shared/fno/model.ts';
 import { filterContracts, IngestionService } from '../_shared/fno/pipeline.ts';
 import { isTradingDay } from '../_shared/tradingCalendar.ts';
 import { createLogger } from '../_shared/telemetry/logger.ts';
-import { readInstruments, snapshotStore } from './store.ts';
-import { policy, source } from './config.ts';
+import { readInstruments } from './store.ts';
+import { policy, source, STORELESS, store } from './config.ts';
 
 const nseOpen = (now: number) => {
   const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
@@ -17,19 +17,36 @@ const mcxOpen = (now: number) => {
 };
 const marketOpen = (now: number) => nseOpen(now) || mcxOpen(now);
 const logger = createLogger('fno-live');
-const service = new IngestionService(source, snapshotStore, policy, Date.now, marketOpen, false, data => logger.info('ingestion', data));
+const service = new IngestionService(source, store, policy, Date.now, marketOpen, false, data => logger.info('ingestion', data));
+
+// Storeless mode (FNO_STORELESS=true): the function is deployed to a Supabase
+// without the fno_instruments catalog table, so discovery comes from the adapter
+// directly. Cache per instance for the policy refresh window.
+let discoveryCache: { at: number; items: Instrument[] } | null = null;
+async function listInstruments(): Promise<Instrument[]> {
+  if (!STORELESS) return readInstruments(source.id);
+  if (discoveryCache && Date.now() - discoveryCache.at < policy.refreshSeconds * 1000) return discoveryCache.items;
+  const items = await source.discover();
+  discoveryCache = { at: Date.now(), items };
+  return items;
+}
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return respond({ error: 'Method not allowed.' }, 405);
-  const auth = await authenticateRequest(req, corsHeaders);
-  if (auth.error || !auth.userId) return auth.error ?? respond({ error: 'Sign in required.' }, 401);
+  // fno-live is a data-relay (Groww → UI) with no per-user state, so anonymous
+  // callers are allowed — this project may be deployed to a Supabase that is
+  // DIFFERENT from where the user signed in. Rate-limit by user id when present,
+  // by client IP otherwise.
+  const auth = await authenticateOptional(req, corsHeaders);
+  if (auth.error) return auth.error;
   try {
     let input: ReturnType<typeof parseRequest>;
     try { input = parseRequest(await req.json().catch(() => null)); } catch (error) { return respond({ error: error instanceof Error ? error.message : 'Invalid contract request.' }, 400); }
-    const limit = await rateLimitCheck({ scope: 'fno-live', key: auth.userId, max: 10, windowSeconds: 60 });
+    const rateKey = auth.userId ?? anonRateKey(req);
+    const limit = await rateLimitCheck({ scope: 'fno-live', key: rateKey, max: 10, windowSeconds: 60 });
     if (!limit.allowed) return respond({ error: 'Wait a moment before refreshing.' }, 429);
-    const instruments = await readInstruments(source.id);
+    const instruments = await listInstruments();
     if (input.operation === 'status') return respond({ status: source.id === 'unconfigured' ? 'unavailable' : 'configured', source: source.id, mode: policy.mode, refreshSeconds: policy.refreshSeconds, delaySeconds: policy.delaySeconds, marketOpen: marketOpen(Date.now()), supportedInstruments: instruments.length });
     if (input.operation === 'underlyings') return respond({ status: source.id === 'unconfigured' ? 'unavailable' : 'available', instruments, requestedCoverage: ['NIFTY','HDFCBANK'], message: source.id === 'unconfigured' ? 'An authorized F&O data source is not configured.' : undefined });
     if (source.id === 'unconfigured') return respond({ status: 'unavailable', code: 'not_configured', message: 'An authorized F&O data source is not configured.', retryAfterSeconds: policy.refreshSeconds } satisfies DataResult);
