@@ -15,7 +15,6 @@ import { expiryMs, findInstrument } from '../../../supabase/functions/_shared/op
 import { marketInputs, type FnoQuote } from './api';
 import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
-import { replayCapabilities } from '../../../supabase/functions/_shared/replay/engine';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 
 export type LiveChainSource = 'live' | 'model' | 'unavailable';
@@ -142,8 +141,9 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
   // The server is single-flight per instrument, so many clients polling at 1 s
   // still fan out to one Groww call per `refreshSeconds` tick.
   const settings = useFnoSettings();
-  const { plan, subscription } = useSubscription();
-  const advanced = replayCapabilities(plan, subscription?.billing_cycle_end ?? null, Date.now()).advanced;
+  const { plan } = useSubscription();
+  // Plan-string tier (see fno/api.ts for the rationale — not replay authz).
+  const advanced = plan === 'pro' || plan === 'trader';
   const basePollSeconds = chainPollSeconds(settings, advanced);
   const query = useQuery({
     queryKey: ['fno-live-chain', symbol, expiry],
@@ -230,8 +230,8 @@ function futuresFromContracts(contracts: Contract[], spot: number): FutureQuote[
 
 export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; quote: FnoQuote | undefined; enabled: boolean }): LiveFuturesResult {
   const settings = useFnoSettings();
-  const { plan, subscription } = useSubscription();
-  const advanced = replayCapabilities(plan, subscription?.billing_cycle_end ?? null, Date.now()).advanced;
+  const { plan } = useSubscription();
+  const advanced = plan === 'pro' || plan === 'trader';
   const pollSeconds = chainPollSeconds(settings, advanced);
   const query = useQuery({
     queryKey: ['fno-live-futures', symbol],

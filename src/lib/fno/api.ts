@@ -11,7 +11,6 @@ import type { FnoOrder, OrderEvent, TimeInForce } from '../../../supabase/functi
 import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
-import { replayCapabilities } from '../../../supabase/functions/_shared/replay/engine';
 
 export type { FnoOrder, OrderEvent, TimeInForce };
 export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; pricedAt?: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
@@ -78,8 +77,14 @@ async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
 /** Live underlying + model IV; polls at the admin-set interval in session, 60s when closed; paused in background tabs. */
 export function useFnoQuote(symbol: string, enabled = true) {
   const settings = useFnoSettings();
-  const { plan, subscription } = useSubscription();
-  const advanced = replayCapabilities(plan, subscription?.billing_cycle_end ?? null, Date.now()).advanced;
+  const { plan } = useSubscription();
+  // Cadence tier — not replay authorization. useSubscription has already
+  // downgraded the plan string to 'starter' when billing_cycle_end has lapsed,
+  // so by the time we see 'pro'/'trader' the subscription is known-active.
+  // Using replayCapabilities() here was double-gating on expiresAt and a
+  // just-upgraded pro user (where billing_cycle_end hadn't propagated yet)
+  // silently stayed on the 5 s free cadence.
+  const advanced = plan === 'pro' || plan === 'trader';
   const pollSeconds = chainPollSeconds(settings, advanced);
   return useQuery({
     queryKey: ['fno-quote', symbol],
