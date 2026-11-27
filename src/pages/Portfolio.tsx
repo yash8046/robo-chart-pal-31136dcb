@@ -26,6 +26,7 @@ import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import SipSellInlineButton from '@/components/SipSellInlineButton';
 import OpenOrders from '@/components/OpenOrders';
 import CryptoOpenOrders from '@/components/CryptoOpenOrders';
+import FnoPortfolioOrders from '@/components/fno/FnoPortfolioOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatINR, formatCompactINR as formatCompact, formatCashINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
@@ -256,6 +257,12 @@ export default function Portfolio() {
             {cryptoLimitOrders.some((o) => o.status === 'pending') && (
               <CryptoOpenOrders />
             )}
+
+            {/* F&O queued activity — AMO (parked for next open), GTT (triggers
+                waiting for price). Lives here so users see every parked /
+                trigger-waiting order in one place, like ZeroStake's portfolio. */}
+            <FnoPortfolioOrders />
+
 
 
             {/* Stock Holdings — quantities reserved by open SELL limit orders

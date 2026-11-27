@@ -2,7 +2,8 @@
 // replay the underlying's completed candles; futures/option bars come from the shared model
 // with live contract specs, so the same OptionChainTable serves live and replay.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronsLeft, Loader2, Pause, Play, RotateCcw, Settings2, SkipForward, Minus, Plus, Trash2, History, ClipboardList, CandlestickChart, GitBranch, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, ChevronsLeft, Loader2, Pause, Play, RotateCcw, SkipForward, Minus, Plus, Trash2, History, ClipboardList, CandlestickChart, GitBranch, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
 import { Calendar } from '@/components/ui/calendar';
@@ -19,8 +20,7 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { fnoInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
 import { registerOfflineReplay } from '@/lib/replay/offline';
 import { appendLocalReplayAction, clampReplayCursor, readLocalReplay, writeLocalReplay, removeLocalReplay, localReplayDays, localReplaySummary, type LocalReplayRecord } from '@/lib/replay/local';
-import { applyReplayOverrides, clampFee, clampMargin, readReplayOverrides, writeReplayOverrides, type ReplayOverrides } from '@/lib/replay/settings';
-import ReplaySettingsSheet from '@/components/replay/ReplaySettingsSheet';
+import { applyReplayOverrides, readReplayOverrides, type ReplayOverrides } from '@/lib/replay/settings';
 import { cacheReplayDataset, dedupeSessions, loadReplayDataset, replayRequest, ReplayUnavailableError, type ReplayCatalog, type ReplayDatasetSource, type ReplaySavedSession } from '@/lib/replay/repository';
 import { exactReplayBar, rebuildReplayLedger, ReplayClock, replayStatistics, replayTimeline, replayUnrealized, visibleReplayBars, REPLAY_SPEEDS, REPLAY_TIMEFRAMES } from '../../../supabase/functions/_shared/replay/engine';
 import { historicalDatasetId, parseReplayDatasetId, fmtReplayExpiry, replayContractLabel, replayMarket, replayStartCursor } from '../../../supabase/functions/_shared/replay/historical';
@@ -73,8 +73,19 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
   const [unavailable, setUnavailable] = useState('');
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState('');
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Settings live under Tools → Custom Margin now (persisted to localStorage
+  // from there). Re-read on focus so changes made in Tools apply without a
+  // page reload.
   const [overrides, setOverrides] = useState<ReplayOverrides>(() => readReplayOverrides());
+  useEffect(() => {
+    const refresh = () => setOverrides(readReplayOverrides());
+    window.addEventListener('focus', refresh);
+    window.addEventListener('replay-overrides-changed', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('replay-overrides-changed', refresh);
+    };
+  }, []);
   const clock = useRef<ReplayClock | null>(null);
   const op = useRef(0);
   const requestBusy = useRef(false);
@@ -446,27 +457,9 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
           <p className="mt-2 text-center text-[10px] text-muted-foreground">Cash {replayMoney(ledger?.cash ?? 0)} · Realized {replayMoney(stats?.realized ?? 0)}</p>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-2 px-3 py-2 text-[10px] leading-snug text-muted-foreground">
-        <p className="min-w-0">
-          Virtual practice · {tunedDataset?.execution.collateral === 'margin' ? `margin ${((tunedDataset?.execution.marginPct ?? 0.12) * 100).toFixed(0)}%` : 'full-notional'} · {replayMoney(tunedDataset?.execution.feePerOrder ?? dataset.execution.feePerOrder)} fee · device-only
-        </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          type="button"
-          className="min-h-9 shrink-0 gap-1 rounded-full px-2 text-[10px] font-semibold"
-          onClick={() => setSettingsOpen(true)}
-          aria-label="Replay settings — brokerage and margin"
-        >
-          <Settings2 className="h-3.5 w-3.5" /> Settings
-        </Button>
-      </div>
-      <ReplaySettingsSheet
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        value={overrides}
-        onChange={next => { setOverrides(next); writeReplayOverrides(next); }}
-      />
+      <p className="px-3 py-2 text-[10px] leading-snug text-muted-foreground">
+        Virtual practice · {tunedDataset?.execution.collateral === 'margin' ? `margin ${((tunedDataset?.execution.marginPct ?? 0.12) * 100).toFixed(0)}%` : 'full-notional'} · {replayMoney(tunedDataset?.execution.feePerOrder ?? dataset.execution.feePerOrder)} fee · <Link to="/tools/margin" className="font-semibold text-primary">Tools → Custom Margin</Link> to change
+      </p>
 
       {kind === 'options' && reference && <section className="border-t border-border" aria-label="Replay option chain">
         <p className="px-3 pt-2 text-[11px] text-muted-foreground">At {replayTime(reference.time)} IST · tap a premium to chart and trade it</p>

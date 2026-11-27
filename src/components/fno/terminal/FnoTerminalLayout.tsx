@@ -31,7 +31,8 @@ import { atmStrike } from '../../../../supabase/functions/_shared/options/chain'
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import FnoTerminalChart from './FnoTerminalChart';
-import FnoTerminalOrderTicket, { type FnoTerminalTicket } from './FnoTerminalOrderTicket';
+import FnoTerminalBottomBar from './FnoTerminalBottomBar';
+import { type FnoTerminalTicket } from './FnoTerminalOrderTicket';
 
 export type TerminalMode = 'live' | 'replay';
 export type TerminalKind = 'futures' | 'options';
@@ -231,8 +232,9 @@ export default function FnoTerminalLayout({
             </div>
           </div>
 
-          {/* Big chart */}
-          <div className="relative shrink-0 border-b border-border/30" style={{ height: 320 }}>
+          {/* Big chart — takes most of the vertical space in the live view,
+              exactly like the ZeroStake reference. */}
+          <div className="relative min-h-0 flex-1 border-b border-border/30">
             {isLoading ? (
               <div className="flex h-full items-center justify-center text-muted-foreground">
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -252,27 +254,12 @@ export default function FnoTerminalLayout({
             )}
           </div>
 
-          {/* Futures / Options tabs */}
-          <div className="shrink-0 border-b border-border/30 p-3">
-            <div className="flex rounded-full bg-card/40 p-1">
-              {(['futures', 'options'] as const).map(k => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setKind(k)}
-                  className={cn(
-                    'min-h-10 flex-1 rounded-full text-sm font-semibold capitalize transition-colors',
-                    kind === k ? 'bg-primary/20 text-primary' : 'text-muted-foreground',
-                  )}
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
-
-            {/* Selectors row */}
-            {kind === 'options' && (
-              <div className="mt-2 grid grid-cols-[1fr_auto_1fr] gap-2">
+          {/* Compact Options row — only shown when the user flipped to Options
+              mode. Futures mode skips this entirely so the chart fills the
+              screen, matching the ZeroStake reference. */}
+          {kind === 'options' && (
+            <div className="shrink-0 border-b border-border/30 px-3 pb-2 pt-2">
+              <div className="grid grid-cols-[1fr_auto_1fr] gap-2">
                 <button
                   type="button"
                   onClick={() => setExpirySheet(true)}
@@ -281,7 +268,6 @@ export default function FnoTerminalLayout({
                   <span className="text-[9px] uppercase text-muted-foreground">Expiry</span>
                   <span className="font-mono">
                     {expiry ? fmtExpiry(expiry) : '—'}
-                    {expiry ? (isMonthlyExpiry(inst, expiry) ? ' · M' : ' · W') : ''}
                   </span>
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
                 </button>
@@ -314,30 +300,36 @@ export default function FnoTerminalLayout({
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
                 </button>
               </div>
-            )}
-          </div>
-
-          {/* Order ticket */}
-          {ticket && quote && (
-            <div className="shrink-0 p-3">
-              <FnoTerminalOrderTicket
-                ticket={ticket}
-                quote={quote}
-                symbolLabel={symbolLabel}
-                onFilled={onOpenPositions}
-              />
             </div>
           )}
 
-          {/* Helpful shortcuts */}
-          <div className="flex items-center justify-between gap-2 px-3 pb-6 pt-1">
-            <Button variant="ghost" size="sm" className="min-h-9 rounded-full text-[11px]" onClick={onOpenPositions}>
-              View Positions
-            </Button>
-            <Button variant="ghost" size="sm" className="min-h-9 rounded-full text-[11px]" onClick={onOpenOrders}>
-              View Orders
-            </Button>
-          </div>
+          {/* Sticky ZeroStake-style Buy / Qty / Sell bar */}
+          {ticket && quote && (
+            <FnoTerminalBottomBar ticket={ticket} quote={quote} symbolLabel={symbolLabel} />
+          )}
+
+          {/* Overflow — Futures/Options switcher + view-more shortcuts.
+              Hidden by default to keep the chart dominant. */}
+          <details className="shrink-0 px-3 pb-3 pt-1 text-[11px] text-muted-foreground">
+            <summary className="min-h-9 cursor-pointer select-none rounded-full py-2 text-center">
+              More ·
+              <button
+                type="button"
+                onClick={e => { e.preventDefault(); setKind(kind === 'futures' ? 'options' : 'futures'); }}
+                className="ml-1 font-semibold text-primary"
+              >
+                switch to {kind === 'futures' ? 'Options' : 'Futures'}
+              </button>
+            </summary>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <Button variant="ghost" size="sm" className="min-h-9 rounded-full text-[11px]" onClick={onOpenPositions}>
+                Positions
+              </Button>
+              <Button variant="ghost" size="sm" className="min-h-9 rounded-full text-[11px]" onClick={onOpenOrders}>
+                Orders · AMO · GTT
+              </Button>
+            </div>
+          </details>
         </div>
       )}
 

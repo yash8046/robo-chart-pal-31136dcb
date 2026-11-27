@@ -48,6 +48,9 @@ export function writeReplayOverrides(next: ReplayOverrides): void {
       marginPct: clampMargin(next.marginPct),
       preferMarginCollateral: !!next.preferMarginCollateral,
     }));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('replay-overrides-changed'));
+    }
   } catch {
     /* quota or private mode — silently skip */
   }
