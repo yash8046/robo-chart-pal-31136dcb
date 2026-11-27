@@ -91,6 +91,30 @@ function floatEnv(name: string, fallback: number, min: number, max: number): num
   return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
 }
 
+const MONTH_INDEX: Record<string, string> = {
+  jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+  jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+};
+
+/** Parses Groww's "29 Dec '26" / "29 Dec 2026" / "2026-12-29T…" expiry
+ *  shapes to the canonical YYYY-MM-DD so validSnapshot's isoExpiry accepts
+ *  them. Returns null when the input is not recognisable. */
+export function parseGrowwFuturesExpiry(raw: string): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s) return null;
+  // ISO form (possibly with time suffix): take the date half.
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  // "DD MMM 'YY" / "DD MMM YYYY" / "DD-MMM-YYYY" / "DD-MMM-YY"
+  const m = /^(\d{1,2})[-\s]+([A-Za-z]{3})[-\s]*'?(\d{2,4})'?$/.exec(s);
+  if (!m) return null;
+  const day = m[1].padStart(2, '0');
+  const month = MONTH_INDEX[m[2].toLowerCase()];
+  if (!month) return null;
+  const yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+  return `${yr}-${month}-${day}`;
+}
+
 function num(value: unknown): number | null {
   if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
   const n = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''));
@@ -271,8 +295,13 @@ export function createGrowwAdapter(): SourceAdapter {
       const id = entry.growwContractId ?? entry.contract ?? entry.contractId;
       const expiryRaw = entry.expiry ?? entry.expiryDate;
       if (!id || !expiryRaw) continue;
-      // Groww returns futures expiry as "29 Dec '26 " on NSE but ISO on MCX — normalize to YYYY-MM-DD when possible.
-      const expiryIso = expiryRaw.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(expiryRaw) ? expiryRaw.slice(0, 10) : expiryRaw.trim();
+      // Groww returns futures expiry in three shapes:
+      //   NSE weekly / monthly: "29 Dec '26 " (with trailing space)
+      //   MCX:                  "2026-12-29T00:00:00" (ISO)
+      //   Fallback:             "DD-MMM-YYYY"
+      // Normalize to YYYY-MM-DD so downstream validSnapshot's isoExpiry accepts it.
+      const expiryIso = parseGrowwFuturesExpiry(expiryRaw);
+      if (!expiryIso) continue;
       const live = asRecord(entry.livePrice);
       const ltp = num(live.ltp);
       if (ltp === null) continue;

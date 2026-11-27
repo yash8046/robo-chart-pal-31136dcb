@@ -30,6 +30,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { atmStrike } from '../../../../supabase/functions/_shared/options/chain';
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
+import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
+import { useSubscription } from '@/hooks/useSubscription';
 import FnoTerminalChart from './FnoTerminalChart';
 import FnoTerminalBottomBar from './FnoTerminalBottomBar';
 import { type FnoTerminalTicket } from './FnoTerminalOrderTicket';
@@ -108,35 +110,84 @@ export default function FnoTerminalLayout({
     setStrike(atmStrike(quote.spot, quote.strikeStep ?? base.strikeStep));
   }, [quote, strike]);
 
-  // Day range + volume for the header; derived from the latest candle feed,
-  // falls back to the quote itself when the chart has not ingested yet.
-  const ohlcPreview = useMemo(() => {
+  // ── Live contract price (not spot) ───────────────────────────────────────
+  // The main price card and the chart's liveLtp need to show the LTP of the
+  // *contract* the user is looking at (FUT or CE/PE), not the underlying
+  // spot. For pro users, useFnoLiveFutures and useFnoLiveChain both open the
+  // fno-stream WebSocket at the pro cadence (default 400 ms) — reading them
+  // here is what actually puts a WS tick behind the header. Free users fall
+  // back to the REST poll these hooks already own.
+  const { plan } = useSubscription();
+  const advanced = plan === 'pro' || plan === 'trader';
+  const liveFutures = useFnoLiveFutures({ symbol, quote, enabled: mode === 'live' });
+  const liveChain = useFnoLiveChain({
+    symbol,
+    expiry,
+    quote,
+    range: 10,
+    enabled: mode === 'live' && kind === 'options',
+  });
+
+  // Futures contracts are usually MONTHLY — the chain's weekly `expiry`
+  // (e.g. 2026-12-01) won't match a FUT expiry (2026-12-29). Pick the
+  // nearest futures expiry at/after the current chain expiry; fall back to
+  // the first future on the board.
+  const futuresContract = useMemo(() => {
+    if (kind !== 'futures' || !liveFutures.board.length) return undefined;
+    return liveFutures.board.find(f => f.expiry >= expiry) ?? liveFutures.board[0];
+  }, [liveFutures.board, kind, expiry]);
+  const futuresExpiry = futuresContract?.expiry;
+
+  const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>('CE');
+  const ticket: FnoTerminalTicket | null = useMemo(() => {
+    if (kind === 'futures') {
+      const fexp = futuresExpiry ?? expiry;
+      if (!fexp) return null;
+      return { kind: 'future', expiry: fexp };
+    }
+    if (!expiry || strike == null) return null;
+    return { kind: 'option', expiry, strike, optionType: ticketSide };
+  }, [kind, expiry, futuresExpiry, strike, ticketSide]);
+
+  const optionRow = useMemo(() => {
+    if (kind !== 'options' || strike == null) return null;
+    return liveChain.rows.find(r => r.strike === strike) ?? null;
+  }, [liveChain.rows, kind, strike]);
+
+  const optionQuote = useMemo(() => {
+    if (!optionRow) return null;
+    return ticketSide === 'CE' ? optionRow.ce : optionRow.pe;
+  }, [optionRow, ticketSide]);
+
+  const contractLtp = useMemo(() => {
     if (!quote) return null;
-    const c = quote.spot;
+    if (kind === 'futures') return futuresContract?.ltp ?? null;
+    return optionQuote?.ltp ?? null;
+  }, [kind, futuresContract, optionQuote, quote]);
+
+  const contractChangePct = useMemo(() => {
+    if (kind === 'futures') return futuresContract?.changePct ?? change;
+    return optionQuote?.changePct ?? null;
+  }, [kind, futuresContract, optionQuote, change]);
+
+  // Day range + volume for the header. Prefer the live contract's OHLC when
+  // the chain publishes it; otherwise fall back to the underlying quote.
+  const ohlcPreview = useMemo(() => {
+    const c = contractLtp ?? quote?.spot ?? 0;
+    if (!c) return null;
     return {
-      open: quote.prevClose ?? c,
+      open: quote?.prevClose ?? c,
       high: c,
       low: c,
       close: c,
     };
-  }, [quote]);
-
-  // The ticket payload — rebuilt whenever the user swaps strike/CE/PE/expiry.
-  const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>('CE');
-  const ticket: FnoTerminalTicket | null = useMemo(() => {
-    if (!expiry) return null;
-    if (kind === 'futures') {
-      return { kind: 'future', expiry };
-    }
-    if (strike == null) return null;
-    return { kind: 'option', expiry, strike, optionType: ticketSide };
-  }, [kind, expiry, strike, ticketSide]);
+  }, [contractLtp, quote]);
 
   const symbolLabel =
     ticket?.kind === 'future'
-      ? `${symbol} ${fmtExpiry(expiry)} FUT`
+      ? `${symbol} ${fmtExpiry(ticket.expiry)} FUT`
       : ticket?.kind === 'option'
-      ? `${symbol} ${fmtExpiry(expiry)} ${ticket.strike} ${ticket.optionType}`
+      ? `${symbol} ${fmtExpiry(ticket.expiry)} ${ticket.strike} ${ticket.optionType}`
       : symbol;
 
   const strikesForPicker = useMemo(() => {
@@ -165,21 +216,32 @@ export default function FnoTerminalLayout({
             className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl bg-card/60 px-3 py-1.5 active:scale-[0.98] transition-transform"
           >
             <span className="min-w-0 truncate text-left font-semibold">
-              {kind === 'futures' ? `${symbol} ${fmtExpiry(expiry)} FUT` : symbol}
+              {kind === 'futures'
+                ? `${symbol} ${fmtExpiry(futuresExpiry ?? expiry)} FUT`
+                : symbol}
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
           <ModePill mode={mode} onChange={onModeChange} />
         </div>
 
-        {/* Price + OHLC + Vol row */}
+        {/* Price + OHLC + Vol row — shows the CONTRACT's LTP (FUT or option),
+            not the underlying spot, so a "NIFTY 01 Dec FUT" card reads the
+            futures price (~₹25,920) not the spot (~₹25,864). Spot chip below
+            keeps the underlying handy for reference. Live LTP arrives over the
+            fno-stream WebSocket for pro users. */}
         {quote && (
           <div className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-3">
             <div>
-              <p className="font-mono text-xl font-bold tabular-nums">{inr(quote.spot)}</p>
-              {change !== null && (
-                <p className={cn('font-mono text-xs font-semibold', change >= 0 ? 'text-gain' : 'text-loss')}>
-                  {change >= 0 ? '+' : ''}{(change * quote.spot / 100).toFixed(2)} ({change >= 0 ? '+' : ''}{change.toFixed(2)}%)
+              <p className="font-mono text-xl font-bold tabular-nums">
+                {contractLtp != null ? inr(contractLtp) : inr(quote.spot)}
+              </p>
+              {contractChangePct !== null && (
+                <p className={cn('font-mono text-xs font-semibold', contractChangePct >= 0 ? 'text-gain' : 'text-loss')}>
+                  {contractChangePct >= 0 ? '+' : ''}{contractChangePct.toFixed(2)}%
+                  <span className="ml-2 text-[10px] font-normal text-muted-foreground">
+                    Spot {inr(quote.spot)}
+                  </span>
                 </p>
               )}
             </div>
@@ -245,7 +307,13 @@ export default function FnoTerminalLayout({
                 symbol={symbol}
                 exchange={inst.kind === 'commodity' ? 'MCX' : 'NSE'}
                 intervalMinutes={timeframe as never}
-                liveLtp={quote.spot}
+                // Push the CONTRACT's live LTP into the chart tail candle, not
+                // the underlying spot — otherwise the futures chart grows its
+                // last bar from the spot price and visibly diverges from the
+                // header price. Chart's historical candles are still fetched
+                // from Groww intraday for the underlying (we don't have a per-
+                // contract historical feed for free Groww).
+                liveLtp={contractLtp ?? quote.spot}
               />
             ) : (
               <div className="flex h-full items-center justify-center p-4 text-center text-sm text-muted-foreground">
