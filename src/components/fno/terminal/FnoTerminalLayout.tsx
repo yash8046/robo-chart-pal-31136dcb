@@ -31,6 +31,7 @@ import { atmStrike } from '../../../../supabase/functions/_shared/options/chain'
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
+import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 import { useSubscription } from '@/hooks/useSubscription';
 import FnoTerminalChart from './FnoTerminalChart';
 import FnoTerminalBottomBar from './FnoTerminalBottomBar';
@@ -159,16 +160,50 @@ export default function FnoTerminalLayout({
     return ticketSide === 'CE' ? optionRow.ce : optionRow.pe;
   }, [optionRow, ticketSide]);
 
+  // ── ZeroStake-style batch tick stream ───────────────────────────────────
+  // Subscribe to the EXACT contract ID we're displaying (FUT or CE/PE).
+  // Groww's `/latest_prices_batch` returns a ~500 B payload at the
+  // configured cadence (400 ms for pro), so the header LTP updates sub-
+  // second instead of waiting for the full chain refresh. Pro-only — free
+  // users fall back to the REST chain/futures polls already wired above.
+  const focusedContractId = useMemo(() => {
+    // Groww contract IDs follow a fixed naming pattern — reconstructable
+    // without a round-trip to the chain endpoint.
+    //   Futures: `{SYMBOL}{YY}{MMM}FUT`      e.g. NIFTY26DECFUT
+    //   Options: `{SYMBOL}{YY}{MMM}{STRK}{CE|PE}`
+    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    const build = (exp: string | undefined, suffix: string) => {
+      if (!exp || !/^\d{4}-\d{2}-\d{2}$/.test(exp)) return null;
+      const [y, m] = exp.split('-');
+      return `${symbol}${y.slice(2)}${months[Number(m) - 1]}${suffix}`;
+    };
+    if (kind === 'futures') return build(futuresExpiry ?? expiry, 'FUT');
+    if (kind === 'options' && strike != null) return build(expiry, `${strike}${ticketSide}`);
+    return null;
+  }, [kind, futuresExpiry, expiry, strike, ticketSide, symbol]);
+
+  const batchTicks = useFnoBatchTicks({
+    contractIds: focusedContractId ? [focusedContractId] : [],
+    exchange: inst.kind === 'commodity' ? 'MCX' : 'NSE',
+    cadenceMs: 400,
+    enabled: mode === 'live' && advanced && !!focusedContractId,
+  });
+  const liveTick = focusedContractId ? batchTicks?.[focusedContractId] : undefined;
+
   const contractLtp = useMemo(() => {
+    // Prefer the batch stream (pro, sub-second); otherwise fall back to the
+    // chain/futures snapshot the REST poll already builds for free users.
+    if (liveTick?.ltp != null && liveTick.ltp > 0) return liveTick.ltp;
     if (!quote) return null;
     if (kind === 'futures') return futuresContract?.ltp ?? null;
     return optionQuote?.ltp ?? null;
-  }, [kind, futuresContract, optionQuote, quote]);
+  }, [liveTick, kind, futuresContract, optionQuote, quote]);
 
   const contractChangePct = useMemo(() => {
+    if (liveTick?.dayChangePerc != null) return liveTick.dayChangePerc;
     if (kind === 'futures') return futuresContract?.changePct ?? change;
     return optionQuote?.changePct ?? null;
-  }, [kind, futuresContract, optionQuote, change]);
+  }, [liveTick, kind, futuresContract, optionQuote, change]);
 
   // Day range + volume for the header. Prefer the live contract's OHLC when
   // the chain publishes it; otherwise fall back to the underlying quote.

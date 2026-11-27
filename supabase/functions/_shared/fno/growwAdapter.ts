@@ -146,6 +146,74 @@ export function growwBatchUrl(exchange: 'NSE' | 'BSE' | 'MCX'): string {
     : `${BASE}/v1/api/stocks_fo_data/v1/tr_live_prices/exchange/${exchange}/segment/FNO/latest_prices_batch`;
 }
 
+export interface GrowwBatchTick {
+  contractId: string;
+  ltp: number | null;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number | null;        // previous close
+  dayChange: number | null;
+  dayChangePerc: number | null;
+  volume: number | null;
+  openInterest: number | null;
+  prevOpenInterest: number | null;
+  oiDayChange: number | null;
+  tsInMillis: number | null;
+  lastTradeTime: number | null;
+}
+
+/**
+ * Fetches the live price / OHLC / OI / volume for an EXACT list of F&O contract
+ * IDs in one POST. The ZeroStake APK uses this endpoint as its hot-path live
+ * feed — payload is a few hundred bytes for the 1-3 contracts a user is
+ * actively watching, versus ~50-200 KB for the full chain. This is why their
+ * terminal can poll at ~400 ms without saturating the upstream or the user's
+ * bandwidth.
+ *
+ * Body shape: a bare JSON array of contract IDs (not an object).
+ *   e.g. ["NIFTY26DECFUT", "NIFTY26DEC25900CE"]
+ * Response shape: a dict keyed by contract ID.
+ *   e.g. { "NIFTY26DECFUT": { type:"LIVE_PRICE", ltp:25970, ... } }
+ */
+export async function fetchGrowwBatchPrices(
+  exchange: 'NSE' | 'BSE' | 'MCX',
+  contractIds: string[],
+  timeoutMs = 10_000,
+): Promise<Record<string, GrowwBatchTick>> {
+  if (!contractIds.length) return {};
+  const payload = await fetchJson<Record<string, Record<string, unknown>>>(
+    growwBatchUrl(exchange),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(contractIds),
+    },
+    timeoutMs,
+  );
+  const out: Record<string, GrowwBatchTick> = {};
+  for (const [id, raw] of Object.entries(payload)) {
+    const r = raw as Record<string, unknown>;
+    out[id] = {
+      contractId: id,
+      ltp: num(r.ltp),
+      open: num(r.open),
+      high: num(r.high),
+      low: num(r.low),
+      close: num(r.close),
+      dayChange: num(r.dayChange),
+      dayChangePerc: num(r.dayChangePerc),
+      volume: num(r.volume),
+      openInterest: num(r.openInterest),
+      prevOpenInterest: num(r.prevOpenInterest),
+      oiDayChange: num(r.oiDayChange),
+      tsInMillis: num(r.tsInMillis),
+      lastTradeTime: num(r.lastTradeTime),
+    };
+  }
+  return out;
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 15000): Promise<T> {
   let res: Response;
   try {

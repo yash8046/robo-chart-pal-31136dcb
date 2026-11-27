@@ -1,0 +1,122 @@
+// ZeroStake-style batch tick stream — subscribes to specific Groww contract
+// IDs over the fno-stream WebSocket and pushes each `ticks[id].ltp` to the
+// consumer. Payload per tick is ~500 bytes for a 3-contract subscription,
+// vs ~50-200 KB for the full option chain; this is what powers true sub-
+// second price feel for pro users.
+//
+// Typical use in the terminal:
+//   const ticks = useFnoBatchTicks({
+//     contractIds: ['NIFTY26DECFUT'],
+//     exchange: 'NSE',
+//     cadenceMs: 400,
+//     enabled: advanced,
+//   });
+//   const ltp = ticks?.NIFTY26DECFUT?.ltp;
+
+import { useEffect, useRef, useState } from 'react';
+import { FNO_ON_SEPARATE_PROJECT } from '@/integrations/supabase/fnoClient';
+
+export interface GrowwBatchTick {
+  contractId: string;
+  ltp: number | null;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number | null;
+  dayChange: number | null;
+  dayChangePerc: number | null;
+  volume: number | null;
+  openInterest: number | null;
+  prevOpenInterest: number | null;
+  oiDayChange: number | null;
+  tsInMillis: number | null;
+  lastTradeTime: number | null;
+}
+
+export type BatchTicks = Record<string, GrowwBatchTick>;
+
+interface Options {
+  contractIds: string[];
+  exchange?: 'NSE' | 'BSE' | 'MCX';
+  cadenceMs: number;
+  enabled: boolean;
+}
+
+function wsUrl(): string | null {
+  const base = import.meta.env.VITE_FNO_SUPABASE_URL || (FNO_ON_SEPARATE_PROJECT ? null : import.meta.env.VITE_SUPABASE_URL);
+  if (!base) return null;
+  const u = new URL(String(base));
+  u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+  u.pathname = '/functions/v1/fno-stream';
+  return u.toString();
+}
+
+export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, enabled }: Options): BatchTicks | null {
+  const [ticks, setTicks] = useState<BatchTicks | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const retryRef = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
+
+  // Stable key so a reorder of the same ids does not reconnect.
+  const idsKey = contractIds.slice().sort().join(',');
+
+  useEffect(() => {
+    if (!enabled || !idsKey) {
+      setTicks(null);
+      return;
+    }
+    const endpoint = wsUrl();
+    if (!endpoint) {
+      setTicks(null);
+      return;
+    }
+    let cancelled = false;
+    const connect = () => {
+      if (cancelled) return;
+      let ws: WebSocket;
+      try { ws = new WebSocket(endpoint); } catch { scheduleRetry(); return; }
+      wsRef.current = ws;
+      ws.onopen = () => {
+        retryRef.current.attempt = 0;
+        ws.send(JSON.stringify({
+          op: 'subscribe-batch',
+          contractIds: idsKey.split(','),
+          exchange,
+          cadenceMs,
+        }));
+      };
+      ws.onmessage = ev => {
+        if (cancelled) return;
+        try {
+          const m = JSON.parse(String(ev.data));
+          if (m?.type === 'batch' && m.ticks) {
+            setTicks(prev => ({ ...prev, ...m.ticks }));
+          }
+        } catch { /* ignore */ }
+      };
+      ws.onclose = () => { if (!cancelled) scheduleRetry(); };
+      ws.onerror = () => { try { ws.close(); } catch {} };
+    };
+    const scheduleRetry = () => {
+      if (cancelled) return;
+      retryRef.current.attempt = Math.min(6, retryRef.current.attempt + 1);
+      const delay = Math.min(10_000, 400 * Math.pow(2, retryRef.current.attempt - 1));
+      retryRef.current.timer = setTimeout(connect, delay) as unknown as number;
+    };
+    connect();
+    return () => {
+      cancelled = true;
+      if (retryRef.current.timer != null) {
+        clearTimeout(retryRef.current.timer);
+        retryRef.current.timer = null;
+      }
+      const ws = wsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try { ws.send(JSON.stringify({ op: 'unsubscribe' })); } catch {}
+      }
+      try { ws?.close(); } catch {}
+      wsRef.current = null;
+    };
+  }, [idsKey, exchange, cadenceMs, enabled]);
+
+  return ticks;
+}

@@ -22,6 +22,7 @@ import { isTradingDay } from '../_shared/tradingCalendar.ts';
 import { createLogger } from '../_shared/telemetry/logger.ts';
 import { readInstruments } from '../fno-live/store.ts';
 import { policy, source, STORELESS, store } from '../fno-live/config.ts';
+import { fetchGrowwBatchPrices, findGrowwInstrument } from '../_shared/fno/growwAdapter.ts';
 
 const nseOpen = (now: number) => {
   const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
@@ -61,6 +62,14 @@ interface Subscription {
   timer: number | null;
 }
 
+interface BatchSubscription {
+  type: 'batch';
+  contractIds: string[];
+  exchange: 'NSE' | 'BSE' | 'MCX';
+  cadenceMs: number;
+  timer: number | null;
+}
+
 function send(ws: WebSocket, payload: unknown) {
   try {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
@@ -89,6 +98,24 @@ async function tick(ws: WebSocket, sub: Subscription, instrument: Instrument) {
   }
 }
 
+/** ZeroStake-style batch tick — POST a tiny array of Groww contract IDs and
+ *  push the exact-contract LTP/OHLC/OI/volume straight to the client. Payload
+ *  is ~200-500 bytes vs ~50-200 KB for the full chain, so this is what powers
+ *  real sub-second price feel in the terminal. */
+async function batchTick(ws: WebSocket, sub: BatchSubscription) {
+  try {
+    const ticks = await fetchGrowwBatchPrices(sub.exchange, sub.contractIds, 8_000);
+    send(ws, {
+      type: 'batch',
+      exchange: sub.exchange,
+      ticks,
+      at: Date.now(),
+    });
+  } catch (e) {
+    send(ws, { type: 'error', message: e instanceof Error ? e.message : 'batch tick failed' });
+  }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
@@ -113,9 +140,13 @@ Deno.serve(async req => {
 
   const { socket, response } = Deno.upgradeWebSocket(req);
   let sub: Subscription | null = null;
+  let batch: BatchSubscription | null = null;
 
   const stop = () => {
     if (sub?.timer != null) { clearInterval(sub.timer); sub.timer = null; }
+    if (batch?.timer != null) { clearInterval(batch.timer); batch.timer = null; }
+    sub = null;
+    batch = null;
   };
 
   socket.onopen = () => {
@@ -128,7 +159,27 @@ Deno.serve(async req => {
     const op = String(msg.op || '');
     if (op === 'ping') { send(socket, { type: 'pong', ts: Date.now() }); return; }
 
-    if (op === 'unsubscribe') { stop(); sub = null; send(socket, { type: 'unsubscribed' }); return; }
+    if (op === 'unsubscribe') { stop(); send(socket, { type: 'unsubscribed' }); return; }
+
+    if (op === 'subscribe-batch') {
+      // Hot-path for the terminal: POST a specific contract-ID array at the
+      // chosen cadence. Capped to 12 IDs per subscription so a single client
+      // cannot DoS Groww through us.
+      const ids = Array.isArray(msg.contractIds) ? (msg.contractIds as unknown[]).filter(id => typeof id === 'string').map(String) : [];
+      const unique = [...new Set(ids)].slice(0, 12);
+      if (!unique.length) { send(socket, { type: 'error', message: 'contractIds required (array, 1-12 strings).' }); return; }
+      const exchange: 'NSE' | 'BSE' | 'MCX' = msg.exchange === 'BSE' ? 'BSE' : msg.exchange === 'MCX' ? 'MCX' : 'NSE';
+      const requestedCadence = Number(msg.cadenceMs);
+      const cadenceMs = Number.isFinite(requestedCadence)
+        ? Math.max(MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
+        : DEFAULT_CADENCE_MS;
+      stop();
+      batch = { type: 'batch', contractIds: unique, exchange, cadenceMs, timer: null };
+      send(socket, { type: 'subscribed-batch', contractIds: unique, exchange, cadenceMs });
+      void batchTick(socket, batch);
+      batch.timer = setInterval(() => { if (batch) void batchTick(socket, batch); }, cadenceMs) as unknown as number;
+      return;
+    }
 
     if (op === 'subscribe') {
       const symbol = typeof msg.symbol === 'string' ? msg.symbol.toUpperCase() : '';
