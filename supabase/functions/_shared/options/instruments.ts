@@ -32,11 +32,16 @@ export const FNO_INSTRUMENTS: readonly FnoInstrument[] = [
   { symbol: 'SENSEX', name: 'BSE Sensex', kind: 'index', underlyingYahoo: '^BSESN', lotSize: 20, tickSize: 0.05, strikeStep: 100, exchange: 'BSE', expiry: { weekday: 4, weekly: true }, ivFactor: 1, fallbackIv: 0.14 },
   // MCX commodity options — monthly expiries (last Thursday of contract month). Lot sizes/IV are
   // the standard MCX specs effective 2026; admin can override via fno_instrument_specs.
-  { symbol: 'GOLD', name: 'Gold (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 100, tickSize: 1, strikeStep: 100, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
-  { symbol: 'SILVER', name: 'Silver (MCX)', kind: 'commodity', underlyingYahoo: 'SI=F', lotSize: 30, tickSize: 1, strikeStep: 250, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  // MCX commodity strike steps verified live against Groww's option_chain endpoint
+  // (2026-11 session). Previous values (GOLD 100, SILVER 250, COPPER 5) didn't
+  // match the exchange's actual grid, so the terminal's ATM pick + strike picker
+  // produced strikes with no data (every other row was empty) and the Black-
+  // Scholes model fallback misaligned with the chain.
+  { symbol: 'GOLD', name: 'Gold (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 100, tickSize: 1, strikeStep: 500, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
+  { symbol: 'SILVER', name: 'Silver (MCX)', kind: 'commodity', underlyingYahoo: 'SI=F', lotSize: 30, tickSize: 1, strikeStep: 1000, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
   { symbol: 'CRUDEOIL', name: 'Crude Oil (MCX)', kind: 'commodity', underlyingYahoo: 'CL=F', lotSize: 100, tickSize: 1, strikeStep: 50, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.28 },
   { symbol: 'NATURALGAS', name: 'Natural Gas (MCX)', kind: 'commodity', underlyingYahoo: 'NG=F', lotSize: 1250, tickSize: 0.1, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.40 },
-  { symbol: 'COPPER', name: 'Copper (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 2500, tickSize: 0.05, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'COPPER', name: 'Copper (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 2500, tickSize: 0.05, strikeStep: 10, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
 ];
 
 export interface FnoInstrumentSpecRow {
