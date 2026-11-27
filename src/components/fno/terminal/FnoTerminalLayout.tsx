@@ -133,10 +133,23 @@ export default function FnoTerminalLayout({
   // (e.g. 2026-12-01) won't match a FUT expiry (2026-12-29). Pick the
   // nearest futures expiry at/after the current chain expiry; fall back to
   // the first future on the board.
+  //
+  // For MCX the board may include variants: MCX_GOLDM (mini), MCX_GOLDGUINEA
+  // (guinea), MCX_GOLDTEN etc. Prefer the main contract whose id starts with
+  // `MCX_{SYMBOL}` followed by digits (date), not another letter.
+  const mainContractPattern = useMemo(() => {
+    if (inst.kind !== 'commodity') return null;
+    return new RegExp(`^MCX_${symbol}\\d`);
+  }, [inst.kind, symbol]);
+
   const futuresContract = useMemo(() => {
     if (kind !== 'futures' || !liveFutures.board.length) return undefined;
-    return liveFutures.board.find(f => f.expiry >= expiry) ?? liveFutures.board[0];
-  }, [liveFutures.board, kind, expiry]);
+    const main = mainContractPattern
+      ? liveFutures.board.filter(f => mainContractPattern.test(f.contractId ?? ''))
+      : liveFutures.board;
+    const pool = main.length ? main : liveFutures.board;
+    return pool.find(f => f.expiry >= expiry) ?? pool[0];
+  }, [liveFutures.board, kind, expiry, mainContractPattern]);
   const futuresExpiry = futuresContract?.expiry;
 
   const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>('CE');
@@ -167,20 +180,26 @@ export default function FnoTerminalLayout({
   // second instead of waiting for the full chain refresh. Pro-only — free
   // users fall back to the REST chain/futures polls already wired above.
   const focusedContractId = useMemo(() => {
-    // Groww contract IDs follow a fixed naming pattern — reconstructable
-    // without a round-trip to the chain endpoint.
-    //   Futures: `{SYMBOL}{YY}{MMM}FUT`      e.g. NIFTY26DECFUT
-    //   Options: `{SYMBOL}{YY}{MMM}{STRK}{CE|PE}`
+    // Reconstruct the Groww contract id from the user's current view.
+    //   NSE/BSE Futures: `{SYMBOL}{YY}{MMM}FUT`         e.g. NIFTY26DECFUT
+    //   NSE/BSE Options: `{SYMBOL}{YY}{MMM}{STRK}{CE|PE}`
+    //   MCX   Futures:   `MCX_{SYMBOL}{DD}{MMM}{YY}FUT` e.g. MCX_GOLD04DEC26FUT
+    //   MCX   Options:   `MCX_{SYMBOL}{DD}{MMM}{YY}{STRK}{CE|PE}`
     const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    const isMcx = inst.kind === 'commodity';
     const build = (exp: string | undefined, suffix: string) => {
       if (!exp || !/^\d{4}-\d{2}-\d{2}$/.test(exp)) return null;
-      const [y, m] = exp.split('-');
-      return `${symbol}${y.slice(2)}${months[Number(m) - 1]}${suffix}`;
+      const [y, m, d] = exp.split('-');
+      const mmm = months[Number(m) - 1];
+      const yy = y.slice(2);
+      return isMcx
+        ? `MCX_${symbol}${d}${mmm}${yy}${suffix}`
+        : `${symbol}${yy}${mmm}${suffix}`;
     };
     if (kind === 'futures') return build(futuresExpiry ?? expiry, 'FUT');
     if (kind === 'options' && strike != null) return build(expiry, `${strike}${ticketSide}`);
     return null;
-  }, [kind, futuresExpiry, expiry, strike, ticketSide, symbol]);
+  }, [kind, futuresExpiry, expiry, strike, ticketSide, symbol, inst.kind]);
 
   const batchTicks = useFnoBatchTicks({
     contractIds: focusedContractId ? [focusedContractId] : [],
@@ -193,10 +212,18 @@ export default function FnoTerminalLayout({
   const contractLtp = useMemo(() => {
     // Prefer the batch stream (pro, sub-second); otherwise fall back to the
     // chain/futures snapshot the REST poll already builds for free users.
+    // Treat a 0 LTP as "no tick yet" — MCX futures published by Groww's
+    // chain endpoint come through as 0 for inactive December contracts on
+    // early session days — so we fall back to the underlying spot until a
+    // real tick lands.
     if (liveTick?.ltp != null && liveTick.ltp > 0) return liveTick.ltp;
     if (!quote) return null;
-    if (kind === 'futures') return futuresContract?.ltp ?? null;
-    return optionQuote?.ltp ?? null;
+    if (kind === 'futures') {
+      const fltp = futuresContract?.ltp;
+      return fltp != null && fltp > 0 ? fltp : null;
+    }
+    const oltp = optionQuote?.ltp;
+    return oltp != null && oltp > 0 ? oltp : null;
   }, [liveTick, kind, futuresContract, optionQuote, quote]);
 
   const contractChangePct = useMemo(() => {

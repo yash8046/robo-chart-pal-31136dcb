@@ -242,6 +242,7 @@ function futuresFromContracts(contracts: Contract[], spot: number): FutureQuote[
         lotSize: c.lotSize ?? 0,
         oi: c.oi ?? null,
         volume: c.volume ?? null,
+        contractId: c.id,
       } as FutureQuote;
     })
     .sort((a, b) => a.expiry.localeCompare(b.expiry));

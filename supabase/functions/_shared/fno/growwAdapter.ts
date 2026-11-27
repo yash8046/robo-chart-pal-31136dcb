@@ -358,23 +358,44 @@ export function createGrowwAdapter(): SourceAdapter {
     const spot = num(livePrice.value ?? livePrice.indexIndicativePrice ?? livePrice.ltp ?? livePrice.close);
     const chainLot = num(asRecord(asRecord(payload.optionChain).expiryDetailsDto).expiryLotSize);
 
-    const contracts: Contract[] = [];
+    // Collect every futures entry with a usable id + expiry. For MCX the
+    // chain endpoint returns `livePrice: null` on each futureDto (prices only
+    // come through the batch endpoint), so we still want the contract in the
+    // snapshot — we'll fill its LTP from the batch endpoint right after.
+    interface Pending { id: string; expiryIso: string; entry: FuturesEntry }
+    const pending: Pending[] = [];
     for (const entry of list) {
       const id = entry.growwContractId ?? entry.contract ?? entry.contractId;
       const expiryRaw = entry.expiry ?? entry.expiryDate;
       if (!id || !expiryRaw) continue;
-      // Groww returns futures expiry in three shapes:
-      //   NSE weekly / monthly: "29 Dec '26 " (with trailing space)
-      //   MCX:                  "2026-12-29T00:00:00" (ISO)
-      //   Fallback:             "DD-MMM-YYYY"
-      // Normalize to YYYY-MM-DD so downstream validSnapshot's isoExpiry accepts it.
       const expiryIso = parseGrowwFuturesExpiry(expiryRaw);
       if (!expiryIso) continue;
+      pending.push({ id, expiryIso, entry });
+    }
+
+    // MCX chain never publishes futures livePrice — batch-fetch the LTPs for
+    // every pending id in one POST so GOLD/SILVER FUT don't fall back to spot.
+    const missingLtp = pending.filter(p => num(asRecord(p.entry.livePrice).ltp) === null).map(p => p.id);
+    let batchFill: Record<string, GrowwBatchTick> = {};
+    if (missingLtp.length) {
+      try {
+        batchFill = await fetchGrowwBatchPrices(
+          info.exchange === 'MCX' ? 'MCX' : info.exchange,
+          missingLtp,
+          timeoutMs,
+        );
+      } catch {
+        /* keep whatever the chain endpoint gave us */
+      }
+    }
+
+    const contracts: Contract[] = [];
+    for (const { id, expiryIso, entry } of pending) {
       const live = asRecord(entry.livePrice);
-      const ltp = num(live.ltp);
-      if (ltp === null) continue;
-      const oi = num(live.openInterest ?? live.oi);
-      const prevOi = num(live.prevOpenInterest ?? live.prevOI);
+      const bt = batchFill[id];
+      const ltp = num(live.ltp) ?? bt?.ltp ?? null;
+      const oi = num(live.openInterest ?? live.oi) ?? bt?.openInterest ?? null;
+      const prevOi = num(live.prevOpenInterest ?? live.prevOI) ?? bt?.prevOpenInterest ?? null;
       contracts.push({
         id,
         underlying: info.symbol,
@@ -383,20 +404,20 @@ export function createGrowwAdapter(): SourceAdapter {
         strike: null,
         optionType: null,
         ltp,
-        previousClose: num(live.close),
-        change: num(live.dayChange),
-        changePercent: num(live.dayChangePerc),
+        previousClose: num(live.close) ?? bt?.close ?? null,
+        change: num(live.dayChange) ?? bt?.dayChange ?? null,
+        changePercent: num(live.dayChangePerc) ?? bt?.dayChangePerc ?? null,
         bid: null,
         ask: null,
-        volume: num(live.volume),
+        volume: num(live.volume) ?? bt?.volume ?? null,
         oi,
-        oiChange: oi !== null && prevOi !== null ? oi - prevOi : num(live.oiDayChange),
+        oiChange: oi !== null && prevOi !== null ? oi - prevOi : (num(live.oiDayChange) ?? bt?.oiDayChange ?? null),
         iv: null,
         lotSize: num(entry.marketLot ?? entry.lotSize) ?? chainLot ?? null,
         exchangeAt,
         ingestedAt,
         source: SOURCE_ID,
-        quality: 'validated',
+        quality: ltp === null ? 'partial' : 'validated',
       });
     }
 

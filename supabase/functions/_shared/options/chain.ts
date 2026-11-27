@@ -42,7 +42,7 @@ export interface OptionQuote extends Greeks {
 
 export interface ChainRow { strike: number; ce: OptionQuote; pe: OptionQuote }
 
-export interface FutureQuote { expiry: string; ltp: number; basis: number; changePct: number | null; lotSize: number; oi?: number | null; volume?: number | null }
+export interface FutureQuote { expiry: string; ltp: number; basis: number; changePct: number | null; lotSize: number; oi?: number | null; volume?: number | null; contractId?: string | null }
 
 export interface OptionChainProvider {
   readonly source: 'model' | 'licensed';
