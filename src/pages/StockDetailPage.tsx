@@ -11,6 +11,7 @@ import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { useLiveStockPrice } from '@/hooks/useLivePrice';
+import { useLiveCadence } from '@/hooks/useLiveCadence';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, getCachedUsdToInrRate, formatMoneyINR, getActiveCurrency } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
@@ -418,16 +419,18 @@ export default function StockDetailPage() {
   // Subscribe to centralized live-market store at the PAGE level so the
   // header price/change reflect ticks even before the chart mounts. Merge
   // live values into `data` so all consumers on this page see fresh numbers.
+  const cadence = useLiveCadence();
   const pageLiveMeta = useMemo(
     () => data?.yahooSymbol
       ? {
           yahooSymbol: data.yahooSymbol,
           region: (isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US') as 'IN' | 'US',
           symbolIsYahoo: data.yahooSymbol.includes('.') || data.yahooSymbol.startsWith('^'),
-          refreshMs: 5_000,
+          // Plan-aware: pro/trader → 1 s focus cadence, free → 5 s.
+          refreshMs: cadence.detail,
         }
       : undefined,
-    [data?.yahooSymbol],
+    [data?.yahooSymbol, cadence.detail],
   );
   const pageLiveQuote = useLiveStockPrice(data?.yahooSymbol, pageLiveMeta);
   useEffect(() => {

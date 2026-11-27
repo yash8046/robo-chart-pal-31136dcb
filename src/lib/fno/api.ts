@@ -104,7 +104,10 @@ export function useFnoQuote(symbol: string, enabled = true) {
       }
     },
     enabled,
-    staleTime: Math.max(2_000, pollSeconds * 1000 - 1_000),
+    // No 2 s floor — a hard floor here silently clamped pro's 400 ms cadence
+    // to 2 s. Keep a small buffer so refetchInterval isn't marked stale the
+    // instant it fires, but let the full tier value through.
+    staleTime: Math.max(100, pollSeconds * 1000 - 100),
     refetchInterval: query => {
       const d = query.state.data;
       if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;

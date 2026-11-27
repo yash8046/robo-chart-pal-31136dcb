@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useLiveStockPrices } from '@/hooks/useLivePrice';
+import { useLiveCadence } from '@/hooks/useLiveCadence';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (symbol?: string) => Boolean(symbol && (
@@ -14,6 +15,7 @@ export function useWatchlistQuotes() {
     watchlist: s.watchlist, updatePrice: s.updatePrice,
     loadUserWatchlist: s.loadUserWatchlist, watchlistLoaded: s.watchlistLoaded,
   })));
+  const cadence = useLiveCadence();
   const symbolKey = watchlist.map(w => `${w.symbol}:${w.yahooSymbol || ''}`).join(',');
   useEffect(() => {
     if (!watchlistLoaded) void loadUserWatchlist();
@@ -79,11 +81,11 @@ export function useWatchlistQuotes() {
           yahooSymbol: item.yahooSymbol,
           region: isIndianSymbol(item.yahooSymbol) ? ('IN' as const) : ('US' as const),
           symbolIsYahoo: !!item.yahooSymbol && (item.yahooSymbol.includes('.') || item.yahooSymbol.startsWith('^')),
-          // Watchlist: 30s cadence (list-context, not focus).
-          refreshMs: 30_000,
+          // Plan-aware list cadence: pro/trader → 2 s, free → 30 s.
+          refreshMs: cadence.list,
         },
       })),
-    [symbolKey],
+    [symbolKey, cadence.list],
   );
   const livePrices = useLiveStockPrices(liveEntries);
 

@@ -165,7 +165,7 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
     // Free tier polls directly. Pro tier only polls as a slow backup while
     // the stream reconnects — using the degraded cadence floor (30 s).
     enabled: enabled && !!symbol && !!expiry && (!advanced || !stream),
-    staleTime: Math.max(500, basePollSeconds * 1000 - 500),
+    staleTime: Math.max(100, basePollSeconds * 1000 - 100),
     refetchInterval: query => {
       const d = query.state.data;
       if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;
@@ -263,7 +263,7 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
     queryKey: ['fno-live-futures', symbol],
     queryFn: () => invokeFnoLive({ operation: 'futures', underlying: symbol, offset: 0, limit: 50 }),
     enabled: enabled && !!symbol && (!advanced || !stream),
-    staleTime: Math.max(500, pollSeconds * 1000 - 500),
+    staleTime: Math.max(100, pollSeconds * 1000 - 100),
     refetchInterval: pollSeconds * 1000,
     refetchIntervalInBackground: false,
     retry: 1,

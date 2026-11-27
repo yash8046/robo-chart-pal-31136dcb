@@ -33,8 +33,11 @@ let interactionListenersAttached = false;
 
 // Poll tick cadence — this is only the scheduler tick, not the per-symbol
 // fetch cadence. Each symbol is fetched only when its own `nextDueAt` is
-// reached, so a 5s tick with a 30s-cadence symbol = 1 fetch every 30s.
-const TICK_MS = 5_000;
+// reached, so a 1s tick with a 30s-cadence symbol = 1 fetch every 30s and
+// a pro-tier 1s-cadence subscription actually gets its 1s cadence (previously
+// the 5s scheduler tick clamped pro users to 5s regardless of their
+// per-symbol refreshMs).
+const TICK_MS = 1_000;
 const IDLE_MS = 2 * 60 * 1000; // 2 minutes of no interaction → slow down
 const IDLE_MULTIPLIER = 3;
 const OFF_HOURS_MIN_MS = 15 * 60 * 1000; // 15 min when the market is closed
