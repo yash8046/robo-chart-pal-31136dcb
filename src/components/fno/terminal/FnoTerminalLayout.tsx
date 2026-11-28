@@ -34,8 +34,9 @@ import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 import { useSubscription } from '@/hooks/useSubscription';
 import FnoTerminalChart from './FnoTerminalChart';
-import FnoTerminalBottomBar from './FnoTerminalBottomBar';
-import { type FnoTerminalTicket } from './FnoTerminalOrderTicket';
+import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverlay';
+import FnoTerminalTicket from './FnoTerminalTicket';
+import { type FnoTerminalTicket as FnoTerminalTicketType } from './FnoTerminalOrderTicket';
 
 export type TerminalMode = 'live' | 'replay';
 export type TerminalKind = 'futures' | 'options';
@@ -103,6 +104,19 @@ export default function FnoTerminalLayout({
   const [strikeSheet, setStrikeSheet] = useState(false);
   const [strike, setStrike] = useState<number | null>(null);
 
+  // Live IST clock for the chart toolbar. Ticks every second; pauses when
+  // the tab is hidden to save CPU.
+  const [clockLabel, setClockLabel] = useState(() =>
+    new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }),
+  );
+  useEffect(() => {
+    const tick = () => setClockLabel(
+      new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }),
+    );
+    const id = setInterval(() => { if (!document.hidden) tick(); }, 1000);
+    return () => clearInterval(id);
+  }, []);
+
   // Default the strike to ATM once a quote arrives.
   useEffect(() => {
     if (!quote || strike !== null) return;
@@ -153,7 +167,7 @@ export default function FnoTerminalLayout({
   const futuresExpiry = futuresContract?.expiry;
 
   const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>('CE');
-  const ticket: FnoTerminalTicket | null = useMemo(() => {
+  const ticket: FnoTerminalTicketType | null = useMemo(() => {
     if (kind === 'futures') {
       const fexp = futuresExpiry ?? expiry;
       if (!fexp) return null;
@@ -268,16 +282,18 @@ export default function FnoTerminalLayout({
       className="fno-terminal relative flex min-h-[100dvh] w-full max-w-full flex-col bg-background text-foreground safe-area-top"
       style={{ paddingBottom: 'calc(var(--app-safe-area-inset-bottom) + 72px)' }}
     >
-      {/* Top instrument card */}
-      <header className="sticky top-0 z-30 shrink-0 border-b border-border/40 bg-background/95 px-3 pb-2 pt-2 backdrop-blur-xl">
+      {/* Compact single-row top strip: instrument picker + LIVE/REPLAY. Price,
+          OHLC and Vol now live inside the chart as an overlay (ZeroStake-style)
+          so the chart owns the hero real estate and the header stays thin. */}
+      <header className="sticky top-0 z-30 shrink-0 border-b border-border/40 bg-background/95 px-3 py-1.5 backdrop-blur-xl">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setInstSheet(true)}
             aria-label={`Change instrument (currently ${symbol})`}
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl bg-card/60 px-3 py-1.5 active:scale-[0.98] transition-transform"
+            className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-xl bg-card/60 px-3 py-1 active:scale-[0.98] transition-transform"
           >
-            <span className="min-w-0 truncate text-left font-semibold">
+            <span className="min-w-0 truncate text-left text-sm font-semibold">
               {kind === 'futures'
                 ? `${symbol} ${fmtExpiry(futuresExpiry ?? expiry)} FUT`
                 : symbol}
@@ -286,41 +302,6 @@ export default function FnoTerminalLayout({
           </button>
           <ModePill mode={mode} onChange={onModeChange} />
         </div>
-
-        {/* Price + OHLC + Vol row — shows the CONTRACT's LTP (FUT or option),
-            not the underlying spot, so a "NIFTY 01 Dec FUT" card reads the
-            futures price (~₹25,920) not the spot (~₹25,864). Spot chip below
-            keeps the underlying handy for reference. Live LTP arrives over the
-            fno-stream WebSocket for pro users. */}
-        {quote && (
-          <div className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-3">
-            <div>
-              <p className="font-mono text-xl font-bold tabular-nums">
-                {contractLtp != null ? inr(contractLtp) : inr(quote.spot)}
-              </p>
-              {contractChangePct !== null && (
-                <p className={cn('font-mono text-xs font-semibold', contractChangePct >= 0 ? 'text-gain' : 'text-loss')}>
-                  {contractChangePct >= 0 ? '+' : ''}{contractChangePct.toFixed(2)}%
-                  <span className="ml-2 text-[10px] font-normal text-muted-foreground">
-                    Spot {inr(quote.spot)}
-                  </span>
-                </p>
-              )}
-            </div>
-            {ohlcPreview && (
-              <div className="grid grid-cols-2 gap-x-3 text-[10px] font-mono tabular-nums">
-                <OhlcCell label="O" value={ohlcPreview.open.toFixed(2)} />
-                <OhlcCell label="H" value={ohlcPreview.high.toFixed(2)} />
-                <OhlcCell label="L" value={ohlcPreview.low.toFixed(2)} />
-                <OhlcCell label="C" value={ohlcPreview.close.toFixed(2)} />
-              </div>
-            )}
-            <div className="text-right">
-              <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Vol</p>
-              <p className="font-mono text-xs font-bold tabular-nums text-foreground">—</p>
-            </div>
-          </div>
-        )}
       </header>
 
       {/* Replay mode — delegate to the existing full ReplayPanel which has
@@ -356,40 +337,56 @@ export default function FnoTerminalLayout({
             </div>
           </div>
 
-          {/* Big chart — takes most of the vertical space in the live view,
-              exactly like the ZeroStake reference. */}
-          <div className="relative min-h-0 flex-1 border-b border-border/30">
+          {/* Big chart — hero element, takes most of the vertical space in the
+              live view with the OHLC / Vol overlay anchored top-left (like
+              ZeroStake). The symbol title inside the overlay is the primary
+              touch target for switching instruments on tablets; the header
+              dropdown above handles the phone case. */}
+          <div className="relative min-h-0 flex-1">
             {isLoading ? (
               <div className="flex h-full items-center justify-center text-muted-foreground">
                 <Loader2 className="h-5 w-5 animate-spin" />
               </div>
             ) : quote ? (
-              <FnoTerminalChart
-                mode="live"
-                // MCX commodities need the contract id (MCX_GOLD04DEC26FUT),
-                // not the plain symbol, so Groww's commodity_fo chart endpoint
-                // returns the right candles. NSE/BSE still chart the cash
-                // underlying by symbol — the futures candles track the
-                // underlying intraday and the liveLtp prop grows the tail bar
-                // with the contract's actual LTP.
-                symbol={inst.kind === 'commodity' && focusedContractId ? focusedContractId : symbol}
-                exchange={inst.kind === 'commodity' ? 'MCX' : 'NSE'}
-                intervalMinutes={timeframe as never}
-                liveLtp={contractLtp ?? quote.spot}
-                // Groww's commodity_fo chart endpoint returns empty candles
-                // for unauthenticated callers, so fall back to Yahoo's
-                // continuous commodity futures (GC=F, SI=F, CL=F, NG=F, HG=F)
-                // and scale them to the current MCX LTP so the axis stays in
-                // realistic INR per 10 g / barrel / mmBtu.
-                yahooFallback={inst.kind === 'commodity' ? inst.underlyingYahoo : null}
-                scaleToIndianSpot={inst.kind === 'commodity' ? (contractLtp ?? quote.spot) : null}
-              />
+              <>
+                <FnoTerminalChart
+                  mode="live"
+                  symbol={inst.kind === 'commodity' && focusedContractId ? focusedContractId : symbol}
+                  exchange={inst.kind === 'commodity' ? 'MCX' : 'NSE'}
+                  intervalMinutes={timeframe as never}
+                  liveLtp={contractLtp ?? quote.spot}
+                  yahooFallback={inst.kind === 'commodity' ? inst.underlyingYahoo : null}
+                  scaleToIndianSpot={inst.kind === 'commodity' ? (contractLtp ?? quote.spot) : null}
+                />
+                <FnoTerminalOverlay
+                  symbolLabel={symbolLabel}
+                  timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
+                  ltp={contractLtp ?? quote.spot ?? null}
+                  changePct={contractChangePct ?? change ?? null}
+                  changeAbs={
+                    contractChangePct != null && quote
+                      ? ((contractLtp ?? quote.spot) * contractChangePct) / 100
+                      : null
+                  }
+                  volume={liveTick?.volume ?? null}
+                  onPickTimeframe={() => setInstSheet(true)}
+                />
+              </>
             ) : (
               <div className="flex h-full items-center justify-center p-4 text-center text-sm text-muted-foreground">
                 Live feed not ready yet.
               </div>
             )}
           </div>
+
+          {/* Chart toolbar row — clock + Positions + Search + Layout */}
+          <FnoTerminalChartToolbar
+            clock={clockLabel}
+            marketOpen={!!quote?.marketOpen}
+            onPositions={onOpenPositions}
+            onSearch={() => setInstSheet(true)}
+            onLayout={() => setKind(kind === 'futures' ? 'options' : 'futures')}
+          />
 
           {/* Compact Options row — only shown when the user flipped to Options
               mode. Futures mode skips this entirely so the chart fills the
@@ -440,33 +437,17 @@ export default function FnoTerminalLayout({
             </div>
           )}
 
-          {/* Sticky ZeroStake-style Buy / Qty / Sell bar */}
+          {/* ZeroStake-style trading ticket: Market/Limit + Intraday/Till
+              Expiry + per-side Buy/Sell with required margin on each button. */}
           {ticket && quote && (
-            <FnoTerminalBottomBar ticket={ticket} quote={quote} symbolLabel={symbolLabel} />
+            <FnoTerminalTicket
+              ticket={ticket}
+              quote={quote}
+              symbolLabel={symbolLabel}
+              liveLtp={contractLtp}
+              onFilled={onOpenPositions}
+            />
           )}
-
-          {/* Overflow — Futures/Options switcher + view-more shortcuts.
-              Hidden by default to keep the chart dominant. */}
-          <details className="shrink-0 px-3 pb-3 pt-1 text-[11px] text-muted-foreground">
-            <summary className="min-h-9 cursor-pointer select-none rounded-full py-2 text-center">
-              More ·
-              <button
-                type="button"
-                onClick={e => { e.preventDefault(); setKind(kind === 'futures' ? 'options' : 'futures'); }}
-                className="ml-1 font-semibold text-primary"
-              >
-                switch to {kind === 'futures' ? 'Options' : 'Futures'}
-              </button>
-            </summary>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <Button variant="ghost" size="sm" className="min-h-9 rounded-full text-[11px]" onClick={onOpenPositions}>
-                Positions
-              </Button>
-              <Button variant="ghost" size="sm" className="min-h-9 rounded-full text-[11px]" onClick={onOpenOrders}>
-                Orders · AMO · GTT
-              </Button>
-            </div>
-          </details>
         </div>
       )}
 
