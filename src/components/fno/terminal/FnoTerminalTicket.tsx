@@ -51,7 +51,13 @@ export default function FnoTerminalTicket({ ticket, quote, symbolLabel, liveLtp,
   const marginPct = account.data?.settings?.marginPct ?? settings.marginPct;
   const tradingKill = settings.tradingKill;
 
-  const [orderType, setOrderType] = useState<OrderType>('market');
+  const marketOpen = !!quote.marketOpen;
+  // Default order type: Market when the market is open, Limit (→ AMO on
+  // closed) when it isn't. Users shouldn't hit a disabled Buy/Sell because
+  // they defaulted to the wrong order type at 7 PM when MCX is still
+  // trading weekdays but NSE isn't — the market-closed banner already
+  // explains the AMO behaviour.
+  const [orderType, setOrderType] = useState<OrderType>(marketOpen ? 'market' : 'limit');
   const [product, setProduct] = useState<ProductType>('intraday');
   const [lots, setLots] = useState(1);
   const [limit, setLimit] = useState('');
@@ -60,9 +66,9 @@ export default function FnoTerminalTicket({ ticket, quote, symbolLabel, liveLtp,
   // Reset on contract change so "25,900 CE" doesn't carry state into "25,950 PE".
   useEffect(() => {
     setLots(1);
-    setOrderType('market');
+    setOrderType(marketOpen ? 'market' : 'limit');
     setLimit('');
-  }, [ticket.kind, ticket.optionType, ticket.strike, ticket.expiry]);
+  }, [ticket.kind, ticket.optionType, ticket.strike, ticket.expiry, marketOpen]);
 
   const baseInst = findInstrument(quote.symbol);
   const inst = baseInst ? instrumentForExpiry(baseInst, ticket.expiry) : undefined;
@@ -96,21 +102,27 @@ export default function FnoTerminalTicket({ ticket, quote, symbolLabel, liveLtp,
 
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0;
   const avail = account.data ? availableCash(account.data.account) : null;
-  const marketOpen = !!quote.marketOpen;
+  // Limit orders can always be placed — they park as AMO when the market
+  // is closed and release on the next open. Market orders still need an
+  // open session (can't fill against no quote stream).
   const canSubmit =
     !tradingKill &&
     pending === null &&
     (orderType === 'market' ? marketOpen : limitNum > 0);
 
-  // Pre-fill Limit when the user flips to it (0.5 % through the mid).
+  // Pre-fill Limit when the user flips to it OR when the preview price lands
+  // first (market-closed path starts on Limit, before the live quote
+  // resolves). This is what keeps the Buy/Sell buttons enabled on the
+  // market-closed AMO flow — without a default the user sees `limitNum=0`
+  // and has nothing to tap.
   useEffect(() => {
     if (!preview) return;
     const p = preview.buy.price;
-    if (orderType === 'limit' && !limit) {
+    if (orderType === 'limit' && !limit && p > 0) {
       setLimit(String(roundToTick(p, tick)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderType]);
+  }, [orderType, preview?.buy.price]);
 
   const submit = (side: 'buy' | 'sell') => {
     if (!preview) return;

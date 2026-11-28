@@ -100,6 +100,7 @@ export default function FnoTerminalLayout({
   const [kind, setKind] = useState<TerminalKind>('futures');
   const [timeframe, setTimeframe] = useState<TimeframeMinutes>(5);
   const [instSheet, setInstSheet] = useState(false);
+  const [instSearch, setInstSearch] = useState('');
   const [expirySheet, setExpirySheet] = useState(false);
   const [strikeSheet, setStrikeSheet] = useState(false);
   const [strike, setStrike] = useState<number | null>(null);
@@ -465,36 +466,93 @@ export default function FnoTerminalLayout({
         </div>
       )}
 
-      {/* Instrument picker */}
-      <Sheet open={instSheet} onOpenChange={setInstSheet}>
-        <SheetContent side="bottom" className="z-[200] max-h-[80dvh] rounded-t-3xl border-t border-border/40 px-0">
+      {/* Instrument picker — with filter-as-you-type search. The user had
+          no way to search through the 20+ MCX contracts; we only had a scroll
+          list. Now typing "silver" / "zinc" / "banknifty" narrows the list
+          instantly. Match is a case-insensitive substring on both symbol and
+          long name so "mini" also finds GOLDMINI / SILVERMINI / NATGASMINI. */}
+      <Sheet open={instSheet} onOpenChange={o => { setInstSheet(o); if (!o) setInstSearch(''); }}>
+        <SheetContent side="bottom" className="z-[200] max-h-[85dvh] rounded-t-3xl border-t border-border/40 px-0">
           <SheetHeader className="px-5 pb-2">
-            <SheetTitle>{pickerLabel ?? 'Choose instrument'}</SheetTitle>
+            <SheetTitle>{pickerLabel ?? 'Search instruments'}</SheetTitle>
           </SheetHeader>
-          <div className="max-h-[65dvh] overflow-y-auto px-3 pb-6">
-            {instruments.map(i => {
-              const active = i.symbol === symbol;
-              return (
+          <div className="px-4 pb-2">
+            <label className="flex min-h-11 items-center gap-2 rounded-xl bg-card/60 px-3">
+              <SearchIcon />
+              <input
+                type="text"
+                placeholder="NIFTY · GOLD · ZINC · SILVERMINI …"
+                value={instSearch}
+                onChange={e => setInstSearch(e.target.value)}
+                className="w-full bg-transparent py-2 text-sm outline-none"
+                autoFocus
+                aria-label="Search instruments"
+              />
+              {instSearch && (
                 <button
-                  key={i.symbol}
                   type="button"
-                  onClick={() => {
-                    onSymbolChange(i.symbol);
-                    setInstSheet(false);
-                  }}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left active:scale-[0.99]',
-                    active ? 'bg-primary/15 text-primary' : 'hover:bg-card/60',
-                  )}
+                  onClick={() => setInstSearch('')}
+                  className="rounded-full p-0.5 text-muted-foreground active:bg-muted/40"
+                  aria-label="Clear search"
                 >
-                  <div>
-                    <p className="font-semibold">{i.symbol}</p>
-                    <p className="text-[11px] text-muted-foreground">{i.name}</p>
-                  </div>
-                  {active && <span className="h-2 w-2 rounded-full bg-primary" />}
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <path d="m3 3 10 10M13 3 3 13" />
+                  </svg>
                 </button>
-              );
-            })}
+              )}
+            </label>
+          </div>
+          <div className="max-h-[65dvh] overflow-y-auto px-3 pb-6">
+            {(() => {
+              const q = instSearch.trim().toLowerCase();
+              const filtered = q
+                ? instruments.filter(i =>
+                    i.symbol.toLowerCase().includes(q) || i.name.toLowerCase().includes(q),
+                  )
+                : instruments;
+              if (!filtered.length) {
+                return (
+                  <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+                    No match for "{instSearch}". Try NIFTY, BANKNIFTY, GOLD, SILVER, COPPER…
+                  </p>
+                );
+              }
+              return filtered.map(i => {
+                const active = i.symbol === symbol;
+                return (
+                  <button
+                    key={i.symbol}
+                    type="button"
+                    onClick={() => {
+                      onSymbolChange(i.symbol);
+                      setInstSheet(false);
+                      setInstSearch('');
+                    }}
+                    className={cn(
+                      'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left active:scale-[0.99]',
+                      active ? 'bg-primary/15 text-primary' : 'hover:bg-card/60',
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{i.symbol}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">{i.name}</p>
+                    </div>
+                    <span
+                      className={cn(
+                        'shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider',
+                        i.kind === 'index'
+                          ? 'bg-primary/15 text-primary'
+                          : i.kind === 'stock'
+                          ? 'bg-foreground/10 text-foreground/70'
+                          : 'bg-warning/15 text-warning',
+                      )}
+                    >
+                      {i.kind === 'commodity' ? 'MCX' : i.kind === 'index' ? 'Index' : 'Stock'}
+                    </span>
+                  </button>
+                );
+              });
+            })()}
           </div>
         </SheetContent>
       </Sheet>
@@ -610,5 +668,25 @@ function OhlcCell({ label, value }: { label: string; value: string }) {
       <span className="text-muted-foreground">{label} </span>
       <span className="text-foreground">{value}</span>
     </span>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0 text-muted-foreground"
+      aria-hidden
+    >
+      <circle cx="7" cy="7" r="4.25" />
+      <path d="m10.5 10.5 3 3" />
+    </svg>
   );
 }

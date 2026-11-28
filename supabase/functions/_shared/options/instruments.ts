@@ -32,16 +32,46 @@ export const FNO_INSTRUMENTS: readonly FnoInstrument[] = [
   { symbol: 'SENSEX', name: 'BSE Sensex', kind: 'index', underlyingYahoo: '^BSESN', lotSize: 20, tickSize: 0.05, strikeStep: 100, exchange: 'BSE', expiry: { weekday: 4, weekly: true }, ivFactor: 1, fallbackIv: 0.14 },
   // MCX commodity options — monthly expiries (last Thursday of contract month). Lot sizes/IV are
   // the standard MCX specs effective 2026; admin can override via fno_instrument_specs.
-  // MCX commodity strike steps verified live against Groww's option_chain endpoint
-  // (2026-11 session). Previous values (GOLD 100, SILVER 250, COPPER 5) didn't
-  // match the exchange's actual grid, so the terminal's ATM pick + strike picker
-  // produced strikes with no data (every other row was empty) and the Black-
-  // Scholes model fallback misaligned with the chain.
+  // MCX commodity catalog — mirrors the full set ZeroStake carries in
+  // libapp.so: precious metals (gold/silver + minis + petal/guinea/ten),
+  // base metals (copper/zinc/lead/aluminium/nickel + minis), energy
+  // (crude/natgas + minis), agri (cotton/kapas/mentha/cardamom), and the
+  // two MCX indices (Bulldex, Metldex). Lot sizes / strike steps use the
+  // standard MCX contract specs; Groww's chain adjusts lotSize per expiry
+  // at load time via setFnoInstruments, so the per-month overrides land.
+  //
+  // Verified strike steps against Groww's optionChain endpoint for the
+  // active contracts (GOLD 500, SILVER 1000, COPPER 10, CRUDEOIL 50,
+  // NATURALGAS 5); the rest follow the main contract's convention and
+  // are overridden by DB specs when available.
   { symbol: 'GOLD', name: 'Gold (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 100, tickSize: 1, strikeStep: 500, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
+  { symbol: 'GOLDM', name: 'Gold Mini (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 10, tickSize: 1, strikeStep: 500, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
+  { symbol: 'GOLDMINI', name: 'Gold Mini (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 100, tickSize: 1, strikeStep: 500, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
+  { symbol: 'GOLDGUINEA', name: 'Gold Guinea (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 1, tickSize: 1, strikeStep: 100, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
+  { symbol: 'GOLDPETAL', name: 'Gold Petal (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 8, tickSize: 1, strikeStep: 10, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
+  { symbol: 'GOLDTEN', name: 'Gold Ten (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 10, tickSize: 1, strikeStep: 100, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
   { symbol: 'SILVER', name: 'Silver (MCX)', kind: 'commodity', underlyingYahoo: 'SI=F', lotSize: 30, tickSize: 1, strikeStep: 1000, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
-  { symbol: 'CRUDEOIL', name: 'Crude Oil (MCX)', kind: 'commodity', underlyingYahoo: 'CL=F', lotSize: 100, tickSize: 1, strikeStep: 50, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.28 },
-  { symbol: 'NATURALGAS', name: 'Natural Gas (MCX)', kind: 'commodity', underlyingYahoo: 'NG=F', lotSize: 1250, tickSize: 0.1, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.40 },
+  { symbol: 'SILVERM', name: 'Silver Mini (MCX)', kind: 'commodity', underlyingYahoo: 'SI=F', lotSize: 5, tickSize: 1, strikeStep: 500, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'SILVERMINI', name: 'Silver Mini (MCX)', kind: 'commodity', underlyingYahoo: 'SI=F', lotSize: 5, tickSize: 1, strikeStep: 500, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'SILVERMIC', name: 'Silver Micro (MCX)', kind: 'commodity', underlyingYahoo: 'SI=F', lotSize: 1, tickSize: 1, strikeStep: 100, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
   { symbol: 'COPPER', name: 'Copper (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 2500, tickSize: 0.05, strikeStep: 10, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'ZINC', name: 'Zinc (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 5000, tickSize: 0.05, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'ZINCMINI', name: 'Zinc Mini (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 1000, tickSize: 0.05, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'LEAD', name: 'Lead (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 5000, tickSize: 0.05, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'LEADMINI', name: 'Lead Mini (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 1000, tickSize: 0.05, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'ALUMINIUM', name: 'Aluminium (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 5000, tickSize: 0.05, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'ALUMINI', name: 'Aluminium Mini (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 1000, tickSize: 0.05, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'NICKEL', name: 'Nickel (MCX)', kind: 'commodity', underlyingYahoo: 'HG=F', lotSize: 1500, tickSize: 0.1, strikeStep: 10, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.26 },
+  { symbol: 'CRUDEOIL', name: 'Crude Oil (MCX)', kind: 'commodity', underlyingYahoo: 'CL=F', lotSize: 100, tickSize: 1, strikeStep: 50, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.28 },
+  { symbol: 'CRUDEOILM', name: 'Crude Oil Mini (MCX)', kind: 'commodity', underlyingYahoo: 'CL=F', lotSize: 10, tickSize: 1, strikeStep: 50, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.28 },
+  { symbol: 'NATURALGAS', name: 'Natural Gas (MCX)', kind: 'commodity', underlyingYahoo: 'NG=F', lotSize: 1250, tickSize: 0.1, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.40 },
+  { symbol: 'NATGASMINI', name: 'Natural Gas Mini (MCX)', kind: 'commodity', underlyingYahoo: 'NG=F', lotSize: 250, tickSize: 0.1, strikeStep: 5, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.40 },
+  { symbol: 'COTTON', name: 'Cotton (MCX)', kind: 'commodity', underlyingYahoo: 'CT=F', lotSize: 25, tickSize: 10, strikeStep: 100, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.20 },
+  { symbol: 'KAPAS', name: 'Kapas (MCX)', kind: 'commodity', underlyingYahoo: 'CT=F', lotSize: 200, tickSize: 0.5, strikeStep: 10, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.20 },
+  { symbol: 'MENTHAOIL', name: 'Mentha Oil (MCX)', kind: 'commodity', underlyingYahoo: 'CC=F', lotSize: 360, tickSize: 0.1, strikeStep: 10, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.22 },
+  { symbol: 'CARDAMOM', name: 'Cardamom (MCX)', kind: 'commodity', underlyingYahoo: 'KC=F', lotSize: 100, tickSize: 0.1, strikeStep: 50, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.24 },
+  { symbol: 'MCXBULLDEX', name: 'MCX Bulldex', kind: 'index', underlyingYahoo: 'GC=F', lotSize: 25, tickSize: 1, strikeStep: 50, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
+  { symbol: 'MCXMETLDEX', name: 'MCX Metldex', kind: 'index', underlyingYahoo: 'HG=F', lotSize: 50, tickSize: 1, strikeStep: 50, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.18 },
 ];
 
 export interface FnoInstrumentSpecRow {
