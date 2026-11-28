@@ -23,6 +23,7 @@ import {
   type GrowwInterval,
 } from '../_shared/groww/stocks.ts';
 import { fetchGrowwChart as fetchMcxCommodityChart } from '../_shared/fno/growwHistorical.ts';
+import { fetchAuthenticatedGrowwChart, probeGrowwAuth } from '../_shared/fno/growwChartAuth.ts';
 
 const respond = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -74,12 +75,15 @@ Deno.serve(async req => {
     }
 
     if (action === 'chart') {
-      // MCX commodities use a different Groww chart path and a longer symbol id
-      // (e.g. MCX_GOLD04DEC26FUT), so loosen the symbol regex and allow
-      // exchange === 'MCX' alongside NSE/BSE. For MCX we route to the
-      // commodity_fo chart endpoint via fetchGrowwChart from the historical
-      // module (same one replay uses); NSE/BSE cash still uses the stocks
-      // chart endpoint via fetchGrowwStockChart.
+      // ZeroStake-equivalent chart proxy:
+      //   1. If GROWW_SESSION_COOKIE (or _BEARER / _X_API_KEY) is set, call
+      //      Groww's chart service directly with the credential — same
+      //      mechanism ZeroStake's super.zerostake.in/v1/history uses.
+      //      Accurate, intraday, matches a signed-in Groww tab.
+      //   2. Otherwise fall through to the unauthenticated path:
+      //      - NSE/BSE cash: Groww charting_service v4 (works anon)
+      //      - MCX commodity: Groww commodity_fo v2 (returns [] anon);
+      //        the terminal has its own Yahoo fallback (GC=F / SI=F / …).
       const symbol = typeof body.symbol === 'string' ? body.symbol.trim().toUpperCase() : '';
       if (!/^[A-Z0-9_&-]{1,40}$/.test(symbol)) return respond({ error: 'Invalid symbol.' }, 400);
       const intervalInMinutes = Number(body.intervalInMinutes);
@@ -89,9 +93,33 @@ Deno.serve(async req => {
       if (!Number.isFinite(startTimeInMillis) || !Number.isFinite(endTimeInMillis) || endTimeInMillis <= startTimeInMillis)
         return respond({ error: 'startTimeInMillis / endTimeInMillis invalid.' }, 400);
       const rawExch = body.exchange === 'MCX' ? 'MCX' : (isExchange(body.exchange) ? body.exchange : 'NSE');
+
+      const auth = probeGrowwAuth();
+      if (auth.hasCredential) {
+        // Try the authenticated path first — this is what makes the chart
+        // match a signed-in Groww tab / ZeroStake Pro.
+        const segment: 'CASH' | 'FNO' | 'COMMODITY' = rawExch === 'MCX'
+          ? 'COMMODITY'
+          : /FUT$|CE$|PE$/.test(symbol)
+            ? 'FNO'
+            : 'CASH';
+        const authed = await fetchAuthenticatedGrowwChart({
+          exchange: rawExch,
+          segment,
+          symbol,
+          intervalInMinutes: intervalInMinutes as 1 | 5 | 15 | 30 | 60 | 1440,
+          startTimeInMillis,
+          endTimeInMillis,
+          timeoutMs: 15_000,
+        });
+        if (authed && authed.candles?.length) {
+          return respond({ status: 'available', source: 'groww-auth', via: auth.via, symbol, exchange: rawExch, intervalInMinutes, ...authed });
+        }
+        // Credential present but returned empty — fall through to the
+        // unauthenticated paths below so the user still sees something.
+      }
+
       if (rawExch === 'MCX') {
-        // 60-min max is enforced by the commodity_fo chart endpoint; only
-        // allow intervals it supports.
         if (![1, 5, 15, 30, 60].includes(intervalInMinutes)) {
           return respond({ error: 'MCX chart: interval must be 1/5/15/30/60.' }, 400);
         }
@@ -104,10 +132,16 @@ Deno.serve(async req => {
           endTimeInMillis,
           timeoutMs: 15_000,
         });
-        return respond({ status: 'available', symbol, exchange: 'MCX', intervalInMinutes, ...chart });
+        return respond({ status: 'available', source: 'groww-anon', symbol, exchange: 'MCX', intervalInMinutes, ...chart });
       }
       const chart = await fetchGrowwStockChart(symbol, { intervalInMinutes, startTimeInMillis, endTimeInMillis, exchange: rawExch });
-      return respond({ status: 'available', symbol, exchange: rawExch, intervalInMinutes, ...chart });
+      return respond({ status: 'available', source: 'groww-anon', symbol, exchange: rawExch, intervalInMinutes, ...chart });
+    }
+
+    // Diagnostic — the client can check whether chart auth is live without
+    // guessing from empty payloads.
+    if (action === 'chart-auth-probe') {
+      return respond({ status: 'available', probe: probeGrowwAuth() });
     }
 
     if (action === 'company') {
