@@ -33,7 +33,7 @@ import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 import { useSubscription } from '@/hooks/useSubscription';
-import FnoTerminalChart from './FnoTerminalChart';
+import FnoTerminalChart, { type LatestBarSummary } from './FnoTerminalChart';
 import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverlay';
 import FnoTerminalTicket from './FnoTerminalTicket';
 import { type FnoTerminalTicket as FnoTerminalTicketType } from './FnoTerminalOrderTicket';
@@ -116,6 +116,15 @@ export default function FnoTerminalLayout({
     const id = setInterval(() => { if (!document.hidden) tick(); }, 1000);
     return () => clearInterval(id);
   }, []);
+
+  // Latest bar reported by the chart — drives the on-chart overlay's OHLC +
+  // volume numbers. Prefer this over the batch stream so values match the
+  // candle the user is actually looking at, especially off-hours when the
+  // stream has no fresh ticks but the historical bars are valid.
+  const [latestBar, setLatestBar] = useState<LatestBarSummary | null>(null);
+  useEffect(() => {
+    setLatestBar(null);
+  }, [symbol, timeframe]);
 
   // Default the strike to ATM once a quote arrives.
   useEffect(() => {
@@ -357,18 +366,23 @@ export default function FnoTerminalLayout({
                   liveLtp={contractLtp ?? quote.spot}
                   yahooFallback={inst.kind === 'commodity' ? inst.underlyingYahoo : null}
                   scaleToIndianSpot={inst.kind === 'commodity' ? (contractLtp ?? quote.spot) : null}
+                  onLatestBar={setLatestBar}
                 />
                 <FnoTerminalOverlay
                   symbolLabel={symbolLabel}
                   timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
-                  ltp={contractLtp ?? quote.spot ?? null}
+                  ltp={contractLtp ?? latestBar?.close ?? quote.spot ?? null}
                   changePct={contractChangePct ?? change ?? null}
                   changeAbs={
                     contractChangePct != null && quote
-                      ? ((contractLtp ?? quote.spot) * contractChangePct) / 100
+                      ? ((contractLtp ?? latestBar?.close ?? quote.spot) * contractChangePct) / 100
                       : null
                   }
-                  volume={liveTick?.volume ?? null}
+                  // Prefer the chart's own latest-bar volume — matches the
+                  // last visible bar the user sees. Only fall back to the
+                  // batch stream (session day total) when the chart has no
+                  // bar yet.
+                  volume={latestBar?.volume ?? liveTick?.volume ?? null}
                   onPickTimeframe={() => setInstSheet(true)}
                 />
               </>

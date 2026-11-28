@@ -66,8 +66,20 @@ interface ReplayProps extends CommonProps {
   contextBars?: ReplayBar[];
 }
 
+export interface LatestBarSummary {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number | null;
+}
+
 interface LiveProps extends CommonProps {
   mode: 'live';
+  /** Fires when the chart loads or refreshes with the latest closed bar so the
+   *  terminal's overlay can display real OHLC + volume values. */
+  onLatestBar?: (bar: LatestBarSummary) => void;
 }
 
 export type FnoTerminalChartProps = ReplayProps | LiveProps;
@@ -100,6 +112,7 @@ export default function FnoTerminalChart(props: FnoTerminalChartProps) {
       liveLtp={props.liveLtp ?? null}
       yahooFallback={props.yahooFallback ?? null}
       scaleToIndianSpot={props.scaleToIndianSpot ?? null}
+      onLatestBar={props.onLatestBar}
     />
   );
 }
@@ -111,6 +124,7 @@ function LiveCandleChart({
   liveLtp,
   yahooFallback,
   scaleToIndianSpot,
+  onLatestBar,
 }: {
   symbol: string;
   exchange: GrowwExchange | 'MCX';
@@ -118,6 +132,7 @@ function LiveCandleChart({
   liveLtp: number | null;
   yahooFallback: string | null;
   scaleToIndianSpot: number | null;
+  onLatestBar?: (bar: LatestBarSummary) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
@@ -267,17 +282,43 @@ function LiveCandleChart({
     };
   }, []);
 
-  // Push candles to the chart.
+  // Push candles to the chart. Volume bars inherit each candle's direction
+  // (green for close ≥ open, red for close < open) so the histogram
+  // reinforces the OHLC story instead of a flat gray band.
   useEffect(() => {
     if (!api || !candleSeries.current || !candles.length) return;
+    const up = cssColor('--gain');
+    const down = cssColor('--loss');
     candleSeries.current.setData(
       candles.map(c => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close })),
     );
     volumeSeries.current?.setData(
-      candles.filter(c => c.volume != null && c.volume > 0).map(c => ({ time: c.time as Time, value: c.volume as number })),
+      candles
+        .filter(c => c.volume != null && c.volume > 0)
+        .map(c => ({
+          time: c.time as Time,
+          value: c.volume as number,
+          // Lightweight-charts honours a per-point `color` on the histogram
+          // series. 40 % opacity keeps the band subtle vs the candles above.
+          color: c.close >= c.open ? `${up}66` : `${down}66`,
+        })),
     );
     api.timeScale().scrollToRealTime();
-  }, [api, candles]);
+
+    // Report the latest bar up to the parent overlay so OHLC + volume values
+    // reflect what's actually on the chart (not a separate stream).
+    const tail = candles[candles.length - 1];
+    if (onLatestBar && tail) {
+      onLatestBar({
+        time: tail.time,
+        open: tail.open,
+        high: tail.high,
+        low: tail.low,
+        close: tail.close,
+        volume: tail.volume ?? null,
+      });
+    }
+  }, [api, candles, onLatestBar]);
 
   // Update the tail candle with the streaming LTP so the user sees the bar grow in real time.
   useEffect(() => {
