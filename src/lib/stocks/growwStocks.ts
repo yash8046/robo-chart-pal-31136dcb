@@ -178,7 +178,7 @@ export async function getGrowwQuotes(symbols: string[], exchange: GrowwExchange 
   return out;
 }
 
-export async function getGrowwChart(symbol: string, params: { intervalInMinutes: GrowwInterval; startTimeInMillis: number; endTimeInMillis: number; exchange?: GrowwExchange }): Promise<GrowwCandles | null> {
+export async function getGrowwChart(symbol: string, params: { intervalInMinutes: GrowwInterval; startTimeInMillis: number; endTimeInMillis: number; exchange?: GrowwExchange | 'MCX' }): Promise<GrowwCandles | null> {
   return invoke<GrowwCandles>({ action: 'chart', symbol, ...params });
 }
 

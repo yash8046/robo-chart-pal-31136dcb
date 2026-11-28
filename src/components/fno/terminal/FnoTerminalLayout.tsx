@@ -366,16 +366,23 @@ export default function FnoTerminalLayout({
             ) : quote ? (
               <FnoTerminalChart
                 mode="live"
-                symbol={symbol}
+                // MCX commodities need the contract id (MCX_GOLD04DEC26FUT),
+                // not the plain symbol, so Groww's commodity_fo chart endpoint
+                // returns the right candles. NSE/BSE still chart the cash
+                // underlying by symbol — the futures candles track the
+                // underlying intraday and the liveLtp prop grows the tail bar
+                // with the contract's actual LTP.
+                symbol={inst.kind === 'commodity' && focusedContractId ? focusedContractId : symbol}
                 exchange={inst.kind === 'commodity' ? 'MCX' : 'NSE'}
                 intervalMinutes={timeframe as never}
-                // Push the CONTRACT's live LTP into the chart tail candle, not
-                // the underlying spot — otherwise the futures chart grows its
-                // last bar from the spot price and visibly diverges from the
-                // header price. Chart's historical candles are still fetched
-                // from Groww intraday for the underlying (we don't have a per-
-                // contract historical feed for free Groww).
                 liveLtp={contractLtp ?? quote.spot}
+                // Groww's commodity_fo chart endpoint returns empty candles
+                // for unauthenticated callers, so fall back to Yahoo's
+                // continuous commodity futures (GC=F, SI=F, CL=F, NG=F, HG=F)
+                // and scale them to the current MCX LTP so the axis stays in
+                // realistic INR per 10 g / barrel / mmBtu.
+                yahooFallback={inst.kind === 'commodity' ? inst.underlyingYahoo : null}
+                scaleToIndianSpot={inst.kind === 'commodity' ? (contractLtp ?? quote.spot) : null}
               />
             ) : (
               <div className="flex h-full items-center justify-center p-4 text-center text-sm text-muted-foreground">

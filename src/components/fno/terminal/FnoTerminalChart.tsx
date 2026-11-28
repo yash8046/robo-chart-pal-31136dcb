@@ -29,6 +29,7 @@ import type {
   ReplayDataset,
 } from '../../../../supabase/functions/_shared/replay/types';
 import { getGrowwChart, type GrowwExchange, type GrowwInterval } from '@/lib/stocks/growwStocks';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 
 type Mode = 'live' | 'replay';
 
@@ -42,6 +43,13 @@ interface CommonProps {
   intervalMinutes: GrowwInterval;
   /** Live LTP that comes in from fno-stream — pushed to the last candle so the bar grows in real time. */
   liveLtp?: number | null;
+  /** Yahoo fallback symbol when the primary feed has no candles (used for MCX
+   *  commodities since Groww's commodity_fo chart endpoint is unauthenticated-
+   *  empty — Yahoo's GC=F / SI=F / CL=F / NG=F / HG=F cover the same series). */
+  yahooFallback?: string | null;
+  /** Current MCX LTP in INR used to scale the USD-denominated Yahoo fallback so
+   *  the candle axis sits at the right magnitude. */
+  scaleToIndianSpot?: number | null;
 }
 
 interface ReplayProps extends CommonProps {
@@ -84,7 +92,16 @@ export default function FnoTerminalChart(props: FnoTerminalChartProps) {
       />
     );
   }
-  return <LiveCandleChart symbol={props.symbol} exchange={props.exchange ?? 'NSE'} intervalMinutes={props.intervalMinutes} liveLtp={props.liveLtp ?? null} />;
+  return (
+    <LiveCandleChart
+      symbol={props.symbol}
+      exchange={props.exchange ?? 'NSE'}
+      intervalMinutes={props.intervalMinutes}
+      liveLtp={props.liveLtp ?? null}
+      yahooFallback={props.yahooFallback ?? null}
+      scaleToIndianSpot={props.scaleToIndianSpot ?? null}
+    />
+  );
 }
 
 function LiveCandleChart({
@@ -92,11 +109,15 @@ function LiveCandleChart({
   exchange,
   intervalMinutes,
   liveLtp,
+  yahooFallback,
+  scaleToIndianSpot,
 }: {
   symbol: string;
   exchange: GrowwExchange | 'MCX';
   intervalMinutes: GrowwInterval;
   liveLtp: number | null;
+  yahooFallback: string | null;
+  scaleToIndianSpot: number | null;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
@@ -104,27 +125,71 @@ function LiveCandleChart({
   const volumeSeries = useRef<ISeriesApi<'Histogram'> | null>(null);
   const [candles, setCandles] = useState<Array<{ time: number; open: number; high: number; low: number; close: number; volume?: number | null }>>([]);
 
-  // Initial fetch + 30-second refresh for intraday.
+  // Initial fetch + 30-second refresh for intraday. For MCX commodities we
+  // pass the contract id (e.g. MCX_GOLD04DEC26FUT) — Groww's commodity_fo
+  // chart endpoint keys on contract id, not on the cash symbol. For NSE/BSE
+  // we keep the symbol path (CASH segment) the chart service expects.
   useEffect(() => {
     let cancelled = false;
+
+    // Yahoo quotes commodities in USD (GC=F ≈ $2,600 per oz) but MCX prices
+    // are in INR per 10 g — we don't want the chart axis to be off by 20×.
+    // Rescale the entire series so its closing price matches the current MCX
+    // LTP; this preserves the shape (highs, lows, candles) while the axis
+    // reads in realistic INR.
+    const yahooTfLabel = (() => {
+      const m = Number(intervalMinutes);
+      if (m <= 1) return '1m';
+      if (m <= 5) return '5m';
+      if (m <= 15) return '15m';
+      if (m <= 30) return '30m';
+      if (m <= 60) return '1H';
+      return '1D';
+    })();
+
+    const loadYahooFallback = async () => {
+      if (!yahooFallback) return false;
+      try {
+        const data = await fetchYahooFinanceData(yahooFallback, yahooTfLabel, false, 'US', false, true);
+        if (cancelled) return false;
+        const src = data?.candles ?? [];
+        if (!src.length) return false;
+        const lastClose = src[src.length - 1].close;
+        const scale = scaleToIndianSpot && lastClose > 0 ? scaleToIndianSpot / lastClose : 1;
+        setCandles(src.map(c => ({
+          time: c.time,
+          open: c.open * scale,
+          high: c.high * scale,
+          low: c.low * scale,
+          close: c.close * scale,
+          volume: typeof c.volume === 'number' ? c.volume : null,
+        })));
+        return true;
+      } catch { return false; }
+    };
+
     const load = async () => {
-      // Last ~7 trading days of data, aligned to the interval.
       const end = Date.now();
       const start = end - (intervalMinutes <= 5 ? 7 : intervalMinutes <= 60 ? 30 : 365) * 86400_000;
       try {
-        // For MCX we cannot use the same /exchange path — fall through gracefully.
         const res = await getGrowwChart(symbol, {
           intervalInMinutes: intervalMinutes,
           startTimeInMillis: start,
           endTimeInMillis: end,
-          exchange: exchange === 'MCX' ? 'NSE' : exchange,
+          exchange,
         });
-        if (cancelled || !res?.candles?.length) return;
-        setCandles(
-          res.candles.map(c => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5] ?? null })),
-        );
+        if (cancelled) return;
+        if (res?.candles?.length) {
+          setCandles(
+            res.candles.map(c => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5] ?? null })),
+          );
+          return;
+        }
+        // Groww returned empty — most common on MCX where the public chart
+        // endpoint doesn't serve unauthenticated requests. Fall back to Yahoo.
+        await loadYahooFallback();
       } catch {
-        /* keep previous candles */
+        await loadYahooFallback();
       }
     };
     load();
@@ -133,7 +198,7 @@ function LiveCandleChart({
       cancelled = true;
       clearInterval(t);
     };
-  }, [symbol, exchange, intervalMinutes]);
+  }, [symbol, exchange, intervalMinutes, yahooFallback, scaleToIndianSpot]);
 
   // Initialise chart.
   useEffect(() => {
