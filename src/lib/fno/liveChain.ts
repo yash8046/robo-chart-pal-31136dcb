@@ -6,8 +6,8 @@
 
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { FNO_ON_SEPARATE_PROJECT, fnoSupabase } from '@/integrations/supabase/fnoClient';
+import { requestLiveFno } from './liveRequest';
+import { liveRefreshInterval } from '../../../supabase/functions/_shared/fno/refresh';
 import type { Contract } from '../../../supabase/functions/_shared/fno/model';
 import { analyticalProvider, atmStrike, futuresBoard, type ChainRow, type FutureQuote, type OptionQuote } from '../../../supabase/functions/_shared/options/chain';
 import { DEFAULT_RATE, greeks as bsGreeks, intrinsic as bsIntrinsic, yearsTo, type OptionType } from '../../../supabase/functions/_shared/options/math';
@@ -47,24 +47,7 @@ interface LiveUnavailable { status: 'unavailable'; code: string; message: string
 type LiveResponse = LiveSuccess | LiveUnavailable;
 
 async function invokeFnoLive(body: Record<string, unknown>): Promise<LiveResponse | null> {
-  // When F&O is pointed at a separate Supabase project (VITE_FNO_SUPABASE_URL),
-  // the Lovable session JWT won't validate there — call anonymously. Otherwise
-  // forward the user's session so the shared Supabase enforces per-user limits.
-  const headers: Record<string, string> = {};
-  if (!FNO_ON_SEPARATE_PROJECT) {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return null;
-    headers.Authorization = `Bearer ${session.access_token}`;
-  }
-  const { data, error } = await fnoSupabase.functions.invoke('fno-live', { body, headers });
-  if (error) {
-    const context = (error as { context?: Response }).context;
-    const status = context?.status;
-    if (status === 429) return { status: 'unavailable', code: 'rate_limited', message: 'Live feed is rate-limited. Showing model prices.', retryAfterSeconds: 30 };
-    if (status === 404 || status === 400) return { status: 'unavailable', code: 'not_configured', message: 'Live feed is not available for this instrument.', retryAfterSeconds: 300 };
-    throw error;
-  }
-  return data as LiveResponse;
+  return requestLiveFno<LiveResponse>(body);
 }
 
 function moneyness(strike: number, spot: number, atm: number, type: OptionType): 'ITM' | 'ATM' | 'OTM' {
@@ -166,14 +149,8 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
     // the stream reconnects — using the degraded cadence floor (30 s).
     enabled: enabled && !!symbol && !!expiry && (!advanced || !stream),
     staleTime: Math.max(100, basePollSeconds * 1000 - 100),
-    refetchInterval: query => {
-      const d = query.state.data;
-      if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;
-      if (d.status === 'unavailable') {
-        return Math.max((d.retryAfterSeconds ?? 60) * 1000, chainPollSeconds(settings, advanced, true, true) * 1000);
-      }
-      return chainPollSeconds(settings, advanced, !d.freshness.marketClosed, d.status === 'degraded' || d.freshness.stale) * 1000;
-    },
+    // Paid streaming stays fast; REST is only a slow reconnect backup.
+    refetchInterval: query => liveRefreshInterval(query.state.data, advanced ? Math.max(basePollSeconds, chainPollSeconds(settings, advanced, true, true)) : basePollSeconds, chainPollSeconds(settings, advanced, true, true)),
     refetchIntervalInBackground: false,
     retry: 1,
   });
@@ -212,7 +189,7 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
       providerName: data.snapshot.source,
       message: data.message,
     };
-  }, [query.data, query.isLoading, enabled, inst, expiry, quote, range]);
+  }, [live, query.isLoading, enabled, inst, expiry, quote, range]);
 }
 
 // ── Live futures board ────────────────────────────────────────────────────
@@ -265,7 +242,7 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
     queryFn: () => invokeFnoLive({ operation: 'futures', underlying: symbol, offset: 0, limit: 50 }),
     enabled: enabled && !!symbol && (!advanced || !stream),
     staleTime: Math.max(100, pollSeconds * 1000 - 100),
-    refetchInterval: pollSeconds * 1000,
+    refetchInterval: query => liveRefreshInterval(query.state.data, advanced ? Math.max(pollSeconds, chainPollSeconds(settings, advanced, true, true)) : pollSeconds, chainPollSeconds(settings, advanced, true, true)),
     refetchIntervalInBackground: false,
     retry: 1,
   });
@@ -295,5 +272,5 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
       providerName: data.snapshot.source,
       message: data.message,
     };
-  }, [query.data, query.isLoading, enabled, inst, quote]);
+  }, [stream, query.data, query.isLoading, enabled, inst, quote]);
 }

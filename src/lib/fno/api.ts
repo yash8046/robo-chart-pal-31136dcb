@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { fnoSupabase } from '@/integrations/supabase/fnoClient';
+import { requestLiveFno } from './liveRequest';
 import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import { availableCash, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
 import type { LegSpec } from '../../../supabase/functions/_shared/options/strategy';
@@ -51,10 +51,8 @@ export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
  */
 async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
   try {
-    const { data, error } = await fnoSupabase.functions.invoke('fno-live', {
-      body: { operation: 'quote', underlying: symbol },
-    });
-    if (error || !data) return { status: 'unavailable', message: error?.message ?? 'Live quote unavailable.', retryAfterSeconds: 30 };
+    const data = await requestLiveFno<{ status?: string; quote?: FnoQuote; message?: string; retryAfterSeconds?: number }>({ operation: 'quote', underlying: symbol });
+    if (!data) return { status: 'unavailable', message: 'Live quote unavailable.', retryAfterSeconds: 30 };
     const d = data as { status?: string; quote?: FnoQuote; message?: string; retryAfterSeconds?: number };
     if (!d.quote || d.status === 'unavailable') return { status: 'unavailable', message: d.message ?? 'Live quote unavailable.', retryAfterSeconds: d.retryAfterSeconds ?? 30 };
     const inst = findInstrument(symbol);
@@ -95,7 +93,7 @@ export function useFnoQuote(symbol: string, enabled = true) {
         // fno-paper said unavailable (unknown instrument on Lovable, e.g. MCX) —
         // fall back to this project's Groww-backed quote.
         const live = await fetchLiveQuote(symbol);
-        return live.status === 'available' ? live : res;
+        return live;
       } catch (e) {
         // fno-paper threw (unsupported symbol, bad instrument) — try the live path.
         const live = await fetchLiveQuote(symbol);
