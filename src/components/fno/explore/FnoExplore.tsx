@@ -1,0 +1,322 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import { Compass, Loader2, Search, Star, Wallet, X, ChevronRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { MarketTicker, fetchGrowwIndexSpot, type MarketTickerItem } from '@/components/MarketIndices';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import FnoPositions from '@/components/fno/FnoPositions';
+import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
+import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
+import { chainAnalytics } from '@/lib/fno/chainAnalytics';
+import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
+import {
+  absChange, contractKey, contractName, daysToExpiry, isWatched, popularContracts, readRecent, readWatch,
+  recordRecent, toggleWatch, topMovers, withLive, type FnoContractItem, type SavedContract,
+} from '@/lib/fno/explore';
+import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
+import type { FnoSection } from '../shell/sections';
+
+const TICKER = [
+  { name: 'NIFTY 50', symbol: 'NIFTY' },
+  { name: 'BANK NIFTY', symbol: 'BANKNIFTY' },
+  { name: 'SENSEX', symbol: 'SENSEX' },
+  { name: 'FINNIFTY', symbol: 'FINNIFTY' },
+];
+const PANES = [
+  { key: 'explore', label: 'Explore', icon: Compass },
+  { key: 'watchlist', label: 'Watchlist', icon: Star },
+  { key: 'positions', label: 'Positions', icon: Wallet },
+] as const;
+type Pane = typeof PANES[number]['key'];
+
+const isNseOpen = () => {
+  const d = new Date(Date.now() + 330 * 60_000);
+  const m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return d.getUTCDay() > 0 && d.getUTCDay() < 6 && m >= 555 && m <= 930;
+};
+
+async function yahooSpot(symbol: string): Promise<{ price: number; changePercent: number | null } | null> {
+  const yahoo = findInstrument(symbol)?.underlyingYahoo;
+  if (!yahoo) return null;
+  try {
+    const snap = await fetchYahooFinanceData(yahoo, 'SD_1D', false, 'IN', false, true);
+    const price = Number(snap.regularMarketPrice || snap.candles?.[snap.candles.length - 1]?.close || 0);
+    const prev = Number(snap.previousClose || 0);
+    return price > 0 ? { price, changePercent: prev > 0 ? ((price - prev) / prev) * 100 : null } : null;
+  } catch { return null; }
+}
+
+/** Index ticker for F&O Explore: same MarketTicker as Stocks, live spot from the F&O quote feed. */
+export function FnoIndexTicker({ onSelect }: { onSelect: (symbol: string) => void }) {
+  const q = useQuery({
+    queryKey: ['fno-explore-ticker'],
+    queryFn: async () => Promise.all(TICKER.map(async t => ({ ...t, spot: await fetchGrowwIndexSpot(t.symbol) ?? await yahooSpot(t.symbol) }))),
+    staleTime: 10_000,
+    refetchInterval: () => (isNseOpen() ? 15_000 : 60_000),
+  });
+  // Unpriced indices are left out rather than shown as zero.
+  const items: MarketTickerItem[] = (q.data ?? []).filter(t => t.spot && t.spot.price > 0).map(t => ({ name: t.name, symbol: t.symbol, price: t.spot!.price, changePercent: t.spot!.changePercent ?? 0, displaySymbol: '' }));
+  return <MarketTicker items={items} loading={q.isLoading} onSelect={i => onSelect(i.symbol)} />;
+}
+
+function useSaved(read: () => SavedContract[]) {
+  const [v, setV] = useState(read);
+  useEffect(() => { const f = () => setV(read()); window.addEventListener('fno-lists', f); window.addEventListener('storage', f); return () => { window.removeEventListener('fno-lists', f); window.removeEventListener('storage', f); }; }, [read]);
+  return v;
+}
+
+const pctText = (p: number | null) => p == null ? '—' : `${p > 0 ? '+' : ''}${p.toFixed(2)}%`;
+const tone = (p: number | null) => p == null || p === 0 ? 'text-muted-foreground' : p > 0 ? 'text-gain' : 'text-loss';
+
+function TypeBadge({ type }: { type: FnoContractItem['type'] }) {
+  return <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-[9px] font-bold',
+    type === 'CE' ? 'bg-gain/10 text-gain' : type === 'PE' ? 'bg-loss/10 text-loss' : 'bg-primary/10 text-primary')}>{type === 'IDX' ? 'IDX' : type}</span>;
+}
+
+function Heading({ title, action }: { title: string; action?: ReactNode }) {
+  return <div className="flex items-center justify-between px-1"><h2 className="text-[13px] font-medium text-foreground">{title}</h2>{action}</div>;
+}
+
+function ContractCard({ c, onOpen }: { c: FnoContractItem; onOpen: (c: FnoContractItem) => void }) {
+  const abs = absChange(c.ltp, c.changePct);
+  const [watched, setWatched] = useState(() => isWatched(c.key));
+  return (
+    <div className="relative">
+      <button type="button" onClick={() => onOpen(c)} className="flex min-h-[92px] w-full flex-col justify-between rounded-xl bg-card p-3 text-left transition-transform duration-100 active:scale-[0.98]">
+        <div className="flex items-center gap-2 pr-7">
+          <TypeBadge type={c.type} />
+          <div className="min-w-0">
+            <p className="truncate text-[12px] font-semibold text-foreground">{c.type === 'CE' || c.type === 'PE' ? `${c.strike} ${c.type}` : contractName(c)}</p>
+            <p className="truncate text-[10px] text-muted-foreground">{c.type === 'IDX' ? 'Index' : `${c.type === 'FUT' ? 'Futures' : c.symbol}${c.expiry ? ` · ${fmtExpiry(c.expiry)}` : ''}`}</p>
+          </div>
+        </div>
+        <div className="mt-2 flex items-baseline justify-between gap-2">
+          <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">{inr(c.ltp)}</span>
+          <span className={cn('truncate font-mono text-[10px] tabular-nums', tone(c.changePct))}>{abs != null ? `${abs > 0 ? '+' : ''}${abs.toFixed(2)} ` : ''}{pctText(c.changePct)}</span>
+        </div>
+      </button>
+      {c.type !== 'IDX' && <button type="button" aria-label={watched ? `Remove ${contractName(c)} from watchlist` : `Add ${contractName(c)} to watchlist`} aria-pressed={watched}
+        onClick={() => { toggleWatch(c); setWatched(w => !w); }} className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded-full text-muted-foreground active:scale-95">
+        <Star className={cn('h-3.5 w-3.5', watched && 'fill-primary text-primary')} />
+      </button>}
+    </div>
+  );
+}
+
+function SmallItem({ c, onClick }: { c: SavedContract & { live?: boolean }; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="h-[88px] w-[96px] flex-shrink-0 rounded-xl bg-card p-2 text-center transition-transform duration-100 active:scale-95">
+      <div className="mx-auto mb-1 flex justify-center"><TypeBadge type={c.type} /></div>
+      <p className="truncate text-[11px] font-semibold text-foreground">{c.type === 'IDX' || c.type === 'FUT' ? contractName(c) : `${c.strike} ${c.type}`}</p>
+      <p className="truncate text-[10px] font-semibold text-foreground">{c.ltp > 0 ? inr(c.ltp) : '—'}</p>
+      <p className={cn('truncate text-[10px] font-medium', tone(c.changePct))}>{pctText(c.changePct)}</p>
+    </button>
+  );
+}
+
+interface Props {
+  layout: 'desktop' | 'mobile';
+  inst: FnoInstrument;
+  instruments: FnoInstrument[];
+  onSymbolChange: (s: string) => void;
+  quote: FnoQuote | undefined;
+  isLoading: boolean;
+  unavailableMessage?: string;
+  change: number | null;
+  expiry: string;
+  onExpiryChange: (e: string) => void;
+  liveChain: LiveChainResult;
+  liveFutures: LiveFuturesResult;
+  onOpen: (s: FnoSection) => void;
+  onTrade: (t: FnoTicket) => void;
+  /** Rendered above the ticker on mobile (shared app header). */
+  header?: ReactNode;
+}
+
+/** F&O Explore: market discovery only (ticker, search, recents, contracts, snapshot, expiries, movers). Tools live in the Tools tab. */
+export default function FnoExplore({ layout, inst, instruments, onSymbolChange, quote, isLoading, unavailableMessage, change, expiry, onExpiryChange, liveChain, liveFutures, onOpen, onTrade, header }: Props) {
+  const desktop = layout === 'desktop';
+  const [params, setParams] = useSearchParams();
+  const pane: Pane = (PANES.find(p => p.key === params.get('pane'))?.key) ?? 'explore';
+  const setPane = (p: Pane) => setParams(n => { const x = new URLSearchParams(n); if (p === 'explore') x.delete('pane'); else x.set('pane', p); return x; }, { replace: true });
+  const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [moverDir, setMoverDir] = useState<'gainers' | 'losers'>('gainers');
+  const symbol = inst.symbol;
+  const rows = liveChain.rows;
+  const board = liveFutures.board ?? [];
+  const a = useMemo(() => chainAnalytics(rows), [rows]);
+  const popular = useMemo(() => popularContracts(symbol, expiry, rows, board, a.atm), [symbol, expiry, rows, board, a.atm]);
+  const movers = useMemo(() => topMovers(symbol, expiry, rows, board, moverDir), [symbol, expiry, rows, board, moverDir]);
+  const liveMap = useMemo(() => {
+    const m = new Map<string, FnoContractItem>();
+    for (const c of [...topMovers(symbol, expiry, rows, board, 'gainers', 999), ...topMovers(symbol, expiry, rows, board, 'losers', 999), ...popular]) m.set(c.key, c);
+    if (quote) m.set(contractKey(symbol, 'IDX'), { key: contractKey(symbol, 'IDX'), symbol, type: 'IDX', ltp: quote.spot, changePct: change });
+    return m;
+  }, [symbol, expiry, rows, board, popular, quote, change]);
+  const recent = withLive(useSaved(readRecent), liveMap);
+  const watch = withLive(useSaved(readWatch), liveMap);
+
+  const pickSymbol = (s: string) => {
+    if (!instruments.some(i => i.symbol === s)) return;
+    onSymbolChange(s);
+  };
+  const openContract = (c: FnoContractItem) => {
+    recordRecent(c);
+    if (c.type === 'IDX') { pickSymbol(c.symbol); return; }
+    if (c.symbol !== symbol || !quote) { pickSymbol(c.symbol); return; }
+    if (c.type === 'FUT') onTrade({ kind: 'future', expiry: c.expiry!, side: 'buy' });
+    else { if (c.expiry && c.expiry !== expiry && quote.expiries.includes(c.expiry)) onExpiryChange(c.expiry); onTrade({ kind: 'option', optionType: c.type, strike: c.strike, expiry: c.expiry!, side: 'buy' }); }
+  };
+  const openUnderlying = (s: string) => {
+    pickSymbol(s);
+    const i = instruments.find(x => x.symbol === s);
+    if (i) recordRecent({ key: contractKey(s, 'IDX'), symbol: s, type: 'IDX', ltp: s === symbol && quote ? quote.spot : 0, changePct: s === symbol ? change : null });
+  };
+
+  const results = useMemo(() => {
+    const raw = query.trim().toLowerCase();
+    if (!raw) return [];
+    const wantsFut = /\bfut/.test(raw), wantsOpt = /\b(opt|option|ce|pe|call|put)/.test(raw);
+    const text = raw.replace(/\b(futures?|fut|options?|opt|ce|pe|calls?|puts?)\b/g, '').replace(/\d+/g, '').trim();
+    return instruments.filter(i => !text || i.symbol.toLowerCase().includes(text.replace(/\s+/g, '')) || i.name.toLowerCase().includes(text)).slice(0, 6)
+      .flatMap(i => [
+        ...(!wantsFut && !wantsOpt ? [{ id: `${i.symbol}-u`, label: i.symbol, sub: i.name, go: () => openUnderlying(i.symbol) }] : []),
+        ...(!wantsOpt ? [{ id: `${i.symbol}-f`, label: `${i.symbol} Futures`, sub: 'Futures contracts', go: () => { pickSymbol(i.symbol); onOpen('futures'); } }] : []),
+        ...(!wantsFut ? [{ id: `${i.symbol}-o`, label: `${i.symbol} Options`, sub: 'Option chain', go: () => { pickSymbol(i.symbol); onOpen('chain'); } }] : []),
+      ]).slice(0, 12);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, instruments]);
+
+  const searchBar = (
+    <div className="relative">
+      <div className={cn('flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all', focused && 'border-primary/30 bg-card/60')}>
+        <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground/40" />
+        <input type="text" aria-label="Search F&O" placeholder="Search NIFTY, BANKNIFTY, options, futures..." value={query}
+          onChange={e => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 200)}
+          className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/30" />
+        {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="p-0.5"><X className="h-3.5 w-3.5 text-muted-foreground/40" /></button>}
+      </div>
+      {focused && query && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[320px] overflow-y-auto rounded-2xl glass-card-strong shadow-2xl">
+          {results.length ? results.map(r => (
+            <button key={r.id} type="button" onMouseDown={() => { r.go(); setQuery(''); }} className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/20">
+              <span className="min-w-0"><span className="block text-[13px] font-semibold text-foreground">{r.label}</span><span className="block truncate text-[10px] text-muted-foreground/60">{r.sub}</span></span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+            </button>
+          )) : <div className="px-4 py-6 text-center text-sm text-muted-foreground/40">No F&amp;O instruments found.</div>}
+        </div>
+      )}
+    </div>
+  );
+
+  const segments = (
+    <div className="relative inline-flex rounded-full border border-border/40 p-1 glass-surface" role="tablist" aria-label="F&O views">
+      {PANES.map(p => {
+        const active = pane === p.key;
+        return (
+          <button key={p.key} type="button" role="tab" aria-selected={active} onClick={() => setPane(p.key)}
+            className={cn('relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors duration-200 active:scale-[0.98]', desktop ? 'px-5 py-2 text-[13px]' : 'px-4 py-1.5 text-[12px]', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>
+            {active && <motion.div layoutId="fno-pane-pill" transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }} className="absolute inset-0 -z-10 rounded-full bg-primary/15 ring-1 ring-primary/25" />}
+            <p.icon className="h-3.5 w-3.5" />{p.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const ivMetric = quote ? (quote.ivSource === 'india_vix' ? { label: 'India VIX', value: (quote.iv * 100).toFixed(2) } : { label: 'ATM IV', value: `${(quote.iv * 100).toFixed(1)}%` }) : null;
+  const totalOi = a.hasOi ? rows.reduce((s, r) => s + (r.ce.oi ?? 0) + (r.pe.oi ?? 0), 0) : null;
+  const metrics = [
+    totalOi ? { label: 'Total OI', value: totalOi.toLocaleString('en-IN', { notation: 'compact', maximumFractionDigits: 2 }) } : null,
+    a.pcr != null ? { label: 'PCR', value: a.pcr.toFixed(2) } : null,
+    a.maxPain != null ? { label: 'Max Pain', value: a.maxPain.toLocaleString('en-IN') } : null,
+    ivMetric,
+  ].filter((m): m is { label: string; value: string } => !!m);
+
+  const explore = (
+    <div className={cn(desktop ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]' : 'space-y-6')}>
+      <div className="min-w-0 space-y-6">
+        {recent.length > 0 && <section className="space-y-2">
+          <Heading title="Recently Viewed" />
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">{recent.map(c => <SmallItem key={c.key} c={c} onClick={() => openContract(c)} />)}</div>
+        </section>}
+
+        <section className="space-y-2">
+          <Heading title={`Popular Contracts · ${symbol}`} action={quote && <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{inr(quote.spot)} <span className={tone(change)}>{pctText(change)}</span></span>} />
+          {isLoading ? <p className="flex items-center gap-2 px-1 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading {symbol}…</p>
+            : unavailableMessage ? <p className="px-1 text-xs text-warning">{unavailableMessage}</p>
+            : popular.length === 0 ? <p className="px-1 text-xs text-muted-foreground">Contract prices aren't available right now.</p>
+            : <div className={cn('grid gap-2', desktop ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2')}>
+              {popular.map(c => <ContractCard key={c.key} c={c} onOpen={openContract} />)}
+              <button type="button" onClick={() => onOpen('chain')} className="flex min-h-[92px] items-center justify-center gap-1 rounded-xl border border-dashed border-border/60 bg-card/40 text-[12px] font-semibold text-primary active:scale-[0.98]">View more <ChevronRight className="h-4 w-4" /></button>
+            </div>}
+        </section>
+
+        <section className="space-y-2">
+          <Heading title="Top Movers" action={
+            <div className="inline-flex rounded-full bg-muted/40 p-0.5" role="group" aria-label="Movers direction">
+              {(['gainers', 'losers'] as const).map(d => <button key={d} type="button" aria-pressed={moverDir === d} onClick={() => setMoverDir(d)} className={cn('min-h-8 rounded-full px-3 text-[11px] font-semibold capitalize', moverDir === d ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>{d}</button>)}
+            </div>} />
+          {movers.length ? <div className={cn('grid gap-2', desktop ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2')}>{movers.map(c => <ContractCard key={c.key} c={c} onOpen={openContract} />)}</div>
+            : !isLoading && <p className="px-1 text-xs text-muted-foreground">No {moverDir} with a known change from the previous close yet.</p>}
+        </section>
+      </div>
+
+      <div className="min-w-0 space-y-6">
+        {metrics.length > 0 && <section className="space-y-2">
+          <Heading title="Market Snapshot" />
+          <div className="grid grid-cols-2 gap-2">
+            {metrics.map(m => <div key={m.label} className="rounded-xl bg-card px-3 py-2.5"><p className="text-[10px] font-medium text-muted-foreground">{m.label}</p><p className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-foreground">{m.value}</p></div>)}
+          </div>
+        </section>}
+
+        {quote && quote.expiries.length > 0 && <section className="space-y-2">
+          <Heading title="Upcoming Expiries" />
+          <div className={cn('flex gap-2 pb-1', desktop ? 'flex-wrap' : 'overflow-x-auto scrollbar-thin')}>
+            {quote.expiries.slice(0, 8).map(e => {
+              const d = daysToExpiry(e);
+              return <button key={e} type="button" onClick={() => { onExpiryChange(e); onOpen('chain'); }} className={cn('w-[104px] flex-shrink-0 rounded-xl bg-card p-2.5 text-left active:scale-95', e === expiry && 'ring-1 ring-primary/40')}>
+                <p className="truncate text-[10px] font-medium text-muted-foreground">{symbol}</p>
+                <p className="text-[13px] font-semibold text-foreground">{fmtExpiry(e)}</p>
+                <p className="text-[10px] text-muted-foreground">{isMonthlyExpiry(inst, e) ? 'Monthly' : 'Weekly'} · <span className="text-primary">{d <= 0 ? 'Today' : `${d}d`}</span></p>
+              </button>;
+            })}
+          </div>
+        </section>}
+        <p className="px-1 text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Prices without a live feed are model values. Not SEBI/SEC registered; nothing here is investment advice.</p>
+      </div>
+    </div>
+  );
+
+  const watchPane = watch.length ? (
+    <div className={cn('grid gap-2', desktop ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2')}>{watch.map(c => <ContractCard key={c.key} c={c} onOpen={openContract} />)}</div>
+  ) : <p className="rounded-xl bg-card p-4 text-center text-sm text-muted-foreground">Tap the star on any contract to add it here. Your watchlist stays on this device.</p>;
+
+  const body = pane === 'explore' ? explore : pane === 'watchlist' ? watchPane : <div className="overflow-hidden rounded-xl bg-card"><FnoPositions marketOpen={!!quote?.marketOpen} /></div>;
+
+  if (desktop) return (
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-5 py-4">
+      <FnoIndexTicker onSelect={openUnderlying} />
+      <div className="flex flex-wrap items-center gap-3"><div className="min-w-[280px] flex-1">{searchBar}</div>{segments}</div>
+      {body}
+    </div>
+  );
+  return (
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
+      <div className="sticky top-0 z-30 flex-shrink-0 border-0 border-b border-border/10 glass-card-strong pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <div className="px-4 pb-2 pt-1">
+          {header}
+          <FnoIndexTicker onSelect={openUnderlying} />
+          {searchBar}
+          <div className="mt-3 pb-0.5">{segments}</div>
+        </div>
+      </div>
+      <div data-scroll-container className="min-h-0 flex-1 overflow-y-auto">
+        <div className="space-y-5 px-4 pb-36 pt-4">{body}</div>
+      </div>
+    </div>
+  );
+}
