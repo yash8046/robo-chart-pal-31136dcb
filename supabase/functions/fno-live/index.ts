@@ -6,6 +6,7 @@ import { isTradingDay } from '../_shared/tradingCalendar.ts';
 import { createLogger } from '../_shared/telemetry/logger.ts';
 import { readInstruments } from './store.ts';
 import { policy, source, STORELESS, store } from './config.ts';
+import { refreshLimited } from '../_shared/fno/refresh.ts';
 
 const nseOpen = (now: number) => {
   const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
@@ -56,7 +57,9 @@ Deno.serve(async req => {
     // concurrent requests for the same instrument so raising this ceiling does
     // NOT raise upstream Groww load — upstream is capped by GROWW_MIN_INTERVAL.
     const limit = await rateLimitCheck({ scope: 'fno-live', key: rateKey, max: 120, windowSeconds: 60 });
-    if (!limit.allowed) return respond({ error: 'Wait a moment before refreshing.' }, 429);
+    // Expected feed throttling is an unavailable data state, not a runtime error.
+    // Keep the same protective limit and tell every client when it can retry.
+    if (!limit.allowed) return respond(refreshLimited(limit.retryAfterSeconds));
     const instruments = await listInstruments();
     if (input.operation === 'status') return respond({ status: source.id === 'unconfigured' ? 'unavailable' : 'configured', source: source.id, mode: policy.mode, refreshSeconds: policy.refreshSeconds, delaySeconds: policy.delaySeconds, marketOpen: marketOpen(Date.now()), supportedInstruments: instruments.length });
     if (input.operation === 'underlyings') return respond({ status: source.id === 'unconfigured' ? 'unavailable' : 'available', instruments, requestedCoverage: ['NIFTY','HDFCBANK'], message: source.id === 'unconfigured' ? 'An authorized F&O data source is not configured.' : undefined });
