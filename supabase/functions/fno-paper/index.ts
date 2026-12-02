@@ -7,6 +7,7 @@ import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edg
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isMarketOpenFor, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
+import { totalSpanMargin } from '../_shared/options/spanMargin.ts';
 import { afterPositionsClosed, cancelOrder, isActive, limitLock, lockFunds, modifyBracket, orderLeg, placeBracketOrder, placeLimitOrder, releaseFunds, roundToTick, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
 import { dailyCloses, loadQuote, marketOf, type FnoServerQuote } from '../_shared/options/quote.ts';
@@ -242,8 +243,18 @@ Deno.serve(async req => {
     }
 
     const priced: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market) }));
+    // Compute SPAN+exposure from Zerodha for sell/futures legs so the amount
+    // we block matches the ticket's displayed "Margin (SPAN+Exp)". Falls back
+    // to the ledger's flat-% heuristic when the proxy was unreachable AND the
+    // cache was empty — never silently under-blocks.
+    let marginOverride: number | null = null;
+    try {
+      marginOverride = await totalSpanMargin(priced, inst, body.expiry);
+    } catch (e) {
+      console.error('fno-paper: SPAN proxy failed, falling back to heuristic', e);
+    }
     let next: FnoAccount;
-    try { next = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct }); }
+    try { next = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct, marginOverride: marginOverride ?? undefined }); }
     catch (e) { return respond({ error: (e as Error).message }, 400); }
     return finish({ account: next, orders, changed: [], trades: [], events: [] });
   } catch (e) {

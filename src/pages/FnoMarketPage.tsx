@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { Loader2, RefreshCw, ShoppingBasket } from 'lucide-react';
+import QuickBasketSheet from '@/components/fno/QuickBasketSheet';
+import { addQuickLeg, useFnoBasket } from '@/lib/fno/basket';
+import { toast } from 'sonner';
 import DesktopLayout from '@/components/DesktopLayout';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
@@ -74,6 +77,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const expiry = quote?.expiries.includes(expiryChoice) ? expiryChoice : quote?.expiries[0] ?? '';
   const [range, setRange] = useState<number>(10);
   const [ticket, setTicket] = useState<FnoTicket | null>(null);
+  const [basketOpen, setBasketOpen] = useState(false);
+  const basketCount = useFnoBasket((s) => s.legs.length);
 
   const liveChain = useFnoLiveChain({ symbol, expiry, quote, range, enabled: !replay });
   const liveFutures = useFnoLiveFutures({ symbol, quote, enabled: !replay });
@@ -204,7 +209,11 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
             {!replay && isLoading && <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol}…</p>}
             {!replay && data?.status === 'unavailable' && <p className="p-4 text-sm text-warning">{data.message} Retrying in {data.retryAfterSeconds}s.</p>}
             {quote && <>
-              <TabsContent value="chain" className="mt-0">{settings.aiEnabled && expiry && <div className="px-3 pt-3"><FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} /></div>}<OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} /></TabsContent>
+              <TabsContent value="chain" className="mt-0">{settings.aiEnabled && expiry && <div className="px-3 pt-3"><FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} /></div>}<OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} onQuickAdd={(type, strike, side, ltp) => {
+                const r = addQuickLeg({ symbol, expiry, kind: 'option', optionType: type, strike, side, snapPrice: ltp });
+                if (!r.ok) toast.error(r.reason ?? 'Could not add to basket');
+                else toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} ${strike} ${type} added`);
+              }} /></TabsContent>
               <TabsContent value="futures" className="mt-0"><FuturesPanel quote={quote} board={liveFutures.board} source={liveFutures.source} sourceMessage={liveFutures.message} onTrade={setTicket} /></TabsContent>
               <TabsContent value="strategy" className="mt-0">{expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}</TabsContent>
             </>}
@@ -220,6 +229,23 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           </div>
         </Tabs>
         <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+        {/* Floating basket FAB — appears once legs are staged. ZeroStake has
+            it in the header; we float it so it stays visible across tabs. */}
+        {basketCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setBasketOpen(true)}
+            aria-label={`Open basket (${basketCount} legs)`}
+            className="fixed bottom-20 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-gain text-white shadow-lg shadow-gain/40 active:scale-95"
+            style={{ bottom: 'calc(var(--app-safe-area-inset-bottom, 0px) + 80px)' }}
+          >
+            <ShoppingBasket className="h-6 w-6" />
+            <span className="absolute -top-1 -right-1 grid h-5 min-w-[1.25rem] place-items-center rounded-full bg-background px-1 text-[10px] font-bold text-foreground">
+              {basketCount}
+            </span>
+          </button>
+        )}
+        <QuickBasketSheet open={basketOpen} onOpenChange={setBasketOpen} />
       </main>
     </DesktopLayout>
   );

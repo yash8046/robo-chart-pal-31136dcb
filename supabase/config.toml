@@ -84,6 +84,9 @@ verify_jwt = false
 [functions.fno-live]
   verify_jwt = false
 
+[functions.fno-span-margin]
+  verify_jwt = false
+
 [functions.fno-replay]
   verify_jwt = false
 

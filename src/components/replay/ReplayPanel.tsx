@@ -17,7 +17,7 @@ import OptionChainTable from '@/components/fno/OptionChainTable';
 import '@/components/replay/replay.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
-import { fnoInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
+import { replayInstrumentOptions, useFnoRuntimeConfig } from '@/lib/fno/config';
 import { registerOfflineReplay } from '@/lib/replay/offline';
 import { appendLocalReplayAction, clampReplayCursor, readLocalReplay, writeLocalReplay, removeLocalReplay, localReplayDays, localReplaySummary, type LocalReplayRecord } from '@/lib/replay/local';
 import { applyReplayOverrides, readReplayOverrides, type ReplayOverrides } from '@/lib/replay/settings';
@@ -43,10 +43,20 @@ interface Props {
   initialSessionId?: string | null;
 }
 
+const REPLAY_WHITELIST = new Set(['NIFTY', 'BANKNIFTY', 'SENSEX']);
+
 export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'futures', initialSessionId = null }: Props) {
   const { user } = useAuth();
   const { plan } = useSubscription();
   const { instruments } = useFnoRuntimeConfig();
+
+  // Replay runs only on the 3 indices with reliable backfilled minute history
+  // (NIFTY / BANKNIFTY / SENSEX — ZeroStake parity). If the user lands here
+  // with another symbol (e.g. navigated from a stock F&O detail page),
+  // auto-redirect to NIFTY so the panel always has usable data.
+  useEffect(() => {
+    if (!REPLAY_WHITELIST.has(symbol)) onSymbolChange('NIFTY');
+  }, [symbol, onSymbolChange]);
   const [catalog, setCatalog] = useState<ReplayCatalog | null>(null);
   const [dataset, setDataset] = useState<ReplayDataset | null>(null);
   const [previousDataset, setPreviousDataset] = useState<ReplayDataset | null>(null);
@@ -398,7 +408,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
     )}
     {/* Top row: instrument + date */}
     <div className="replay-glass flex items-center gap-2 border-b border-border px-3 py-1">
-      <div className="min-w-0 flex-1 sm:max-w-56"><AppSelect compact searchable placeholder="F&O instrument" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={fnoInstrumentOptions(instruments)} /></div>
+      <div className="min-w-0 flex-1 sm:max-w-56"><AppSelect compact placeholder="Index" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={replayInstrumentOptions(instruments)} /></div>
       {!dataset && datePicker}
       {dataset && <span className={cn('shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]', dataset.synthetic ? 'bg-warning/15 text-warning' : 'bg-gain/15 text-gain')}>{dataset.synthetic ? 'Synthetic sample' : `Model · ${dataset.intervalSeconds / 60}m`}</span>}
     </div>
@@ -418,7 +428,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       </details>
 
       {/* Contract row */}
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+      <div className="replay-contract-row flex flex-wrap items-center gap-2 px-3 py-2">
         <div className="flex rounded-full bg-muted/60 p-1" role="group" aria-label="Contract type">
           {(['futures', 'options'] as const).map(value => <Button variant="ghost" key={value} type="button" aria-pressed={kind === value} onClick={() => switchKind(value)} className={cn('min-h-11 rounded-full px-3 text-xs', kind === value ? 'bg-primary/15 text-primary' : 'text-muted-foreground')}>{value === 'futures' ? 'Futures' : 'Options'}</Button>)}
         </div>
@@ -428,12 +438,12 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
             .map(item => <Button variant="ghost" key={item.key} type="button" aria-pressed={item.active} onClick={item.onClick} className={cn('min-h-11 shrink-0 rounded-full border px-3 text-xs', item.active ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}>{fmtReplayExpiry(item.expiry)}</Button>)}
         </div>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-2 px-3 pb-2">
+      <div className="replay-contract-header flex flex-wrap items-end justify-between gap-2 px-3 pb-2">
         <div className="min-w-0"><h2 className="break-words text-sm font-semibold">{contract.symbol}</h2><p className="text-[11px] text-muted-foreground">Lot {contract.lotSize} · {replayTime(timestamp)} IST · completed bar</p></div>
         <span className="font-mono text-lg font-semibold tabular-nums">{bar ? replayMoney(bar.close) : 'No bar'}</span>
       </div>
 
-      <div className="flex min-w-0 gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" onClick={() => setLocalTimeframe(value)}>{timeframeLabel(value)}</Button>)}</div>
+      <div className="replay-tf-row flex min-w-0 gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" onClick={() => setLocalTimeframe(value)}>{timeframeLabel(value)}</Button>)}</div>
       <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} contextBars={contextBars} /></div>
 
       <div className="replay-dock replay-glass border-y border-border px-3 py-2">
@@ -445,7 +455,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
           <Button className="min-h-11 min-w-14 flex-1 rounded-full" title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause replay' : 'Play replay'} onClick={togglePlay} disabled={!playing && safeCursor === timeline.length - 1}>{playing ? <Pause /> : <Play />}</Button>
           <AppSelect value={String(speed)} onChange={value => setLocalSpeed(Number(value))} options={REPLAY_SPEEDS.filter(value => value <= caps.maxSpeed).map(value => ({ value: String(value), label: `${value}x` }))} className="w-16 shrink-0" />
         </div>
-        <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground"><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Step back one bar" onClick={() => seek(Math.max(0, safeCursor - 1))} disabled={safeCursor === 0}><ChevronsLeft /></Button><span>{safeCursor + 1}/{timeline.length} · {replayTime(timestamp)} IST{safeCursor === timeline.length - 1 ? ' · End of session' : ''}</span><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Step forward one bar" onClick={() => seek(Math.min(timeline.length - 1, safeCursor + 1))} disabled={safeCursor === timeline.length - 1}><SkipForward /></Button></div>
+        <div className="replay-cursor-row mt-1 flex items-center justify-between text-[10px] text-muted-foreground"><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Step back one bar" onClick={() => seek(Math.max(0, safeCursor - 1))} disabled={safeCursor === 0}><ChevronsLeft /></Button><span>{safeCursor + 1}/{timeline.length} · {replayTime(timestamp)} IST{safeCursor === timeline.length - 1 ? ' · End of session' : ''}</span><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Step forward one bar" onClick={() => seek(Math.min(timeline.length - 1, safeCursor + 1))} disabled={safeCursor === timeline.length - 1}><SkipForward /></Button></div>
         <div className="border-t border-border pt-2">
           <p className="truncate text-center text-xs font-semibold">{contract.symbol}</p>
           <div className="my-1 flex justify-between text-xs font-medium"><span className={chartNetLots < 0 ? 'text-loss' : 'text-gain'}>Net lots {chartNetLots}</span><span className={(chartPnl ?? 0) < 0 ? 'text-loss' : 'text-gain'}>P&L {replayMoney(chartPnl ?? 0)}</span></div>
@@ -454,7 +464,7 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
             <div className="replay-quantity relative grid grid-cols-[44px_minmax(0,1fr)_44px] items-center rounded-2xl border border-border bg-card"><Button variant="ghost" size="icon" className="h-16 min-w-11 rounded-2xl" aria-label="Decrease lots" disabled={lots <= 1} onClick={() => setLots(value => Math.max(1, value - 1))}><Minus /></Button><div className="min-w-0 text-center"><span className="block truncate text-xl font-semibold tabular-nums">{lotsValid ? lots * contract.lotSize : 0}</span><input aria-label="Order lots" type="number" min={1} max={100} step={1} value={lots} onChange={event => setLots(Number(event.target.value))} className="absolute left-1/2 bottom-1 h-5 w-9 -translate-x-1/2 bg-transparent text-center text-[10px] text-muted-foreground" /><span className="ml-8 block text-[10px] text-muted-foreground">lot{lots === 1 ? '' : 's'}</span></div><Button variant="ghost" size="icon" className="h-16 min-w-11 rounded-2xl" aria-label="Increase lots" disabled={lots >= 100} onClick={() => setLots(value => Math.min(100, value + 1))}><Plus /></Button></div>
             <Button variant="outline" className="replay-sell h-16 flex-col gap-0 rounded-2xl" disabled={!session || !bar || !lotsValid} onClick={() => order('sell')}><span className="flex items-center gap-1 text-sm"><Minus className="h-4 w-4" />Sell</span><span className="text-[10px] font-normal">Replay Mode</span></Button>
           </div>
-          <p className="mt-2 text-center text-[10px] text-muted-foreground">Cash {replayMoney(ledger?.cash ?? 0)} · Realized {replayMoney(stats?.realized ?? 0)}</p>
+          <p className="replay-dock-footer mt-2 text-center text-[10px] text-muted-foreground">Cash {replayMoney(ledger?.cash ?? 0)} · Realized {replayMoney(stats?.realized ?? 0)}</p>
         </div>
       </div>
       <p className="px-3 py-2 text-[10px] leading-snug text-muted-foreground">

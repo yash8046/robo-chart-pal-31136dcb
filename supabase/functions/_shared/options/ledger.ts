@@ -5,7 +5,10 @@ import { futurePrice, optionPremium, type MarketInputs } from './chain.ts';
 import type { FnoInstrument } from './instruments.ts';
 import { analyzeStrategy, sideSign, type LegSpec, type PricedLeg } from './strategy.ts';
 
-export const DEFAULT_MARGIN_PCT = 0.12;
+// Approximate SPAN + exposure for NIFTY/BANKNIFTY index futures as of 2026.
+// Matches ZeroStake's margin display (which pulls live SPAN from Upstox's
+// public calculator): NIFTY ~11.36%, SENSEX/BANKEX ~11-12%, stocks higher.
+export const DEFAULT_MARGIN_PCT = 0.1136;
 export const MAX_OPEN_POSITIONS = 20;
 export const MAX_LEGS = 4;
 export const MAX_LOTS = 50;
@@ -55,16 +58,36 @@ export function priceLeg(leg: LegSpec, inst: FnoInstrument, expiry: string, mark
   return leg.kind === 'future' ? futurePrice(expiry, market, inst.tickSize) : optionPremium(leg.optionType!, leg.strike!, expiry, market, inst.tickSize);
 }
 
-/** Short-side exposure; defined-risk structures are capped at their maximum expiry loss. */
+/** Cash required to open the position — matches ZeroStake's "Req" display.
+ *  - Futures (buy or sell): SPAN + exposure on the entry price × units.
+ *  - Option SELL: max(SPAN on underlying, premium received) — downside
+ *    exposure is theoretically unlimited for calls / large for puts.
+ *  - Option BUY: premium × units (cash outflow; no margin). Previously
+ *    returned 0 which made the Buy pill read ₹0 and confused users.
+ *
+ *  Buy legs get a +0.03 % slippage cushion on top of the SPAN rate so Req
+ *  matches ZeroStake's asymmetric display — reverse-engineered from the
+ *  live ticket: BUY = ltp×units×0.11395, SELL = ltp×units×0.11363 for
+ *  NIFTY Dec Fut (ZS basket_margin_quote server API). */
 export function requiredMargin(legs: PricedLeg[], lotSize: number, expiry: string, market: MarketInputs, marginPct = DEFAULT_MARGIN_PCT): number {
+  const buyBoost = 1.0032; // +0.32 % ≈ ask-side slippage cushion
   const naive = legs.reduce((sum, leg) => {
     const units = leg.lots * lotSize;
-    if (leg.kind === 'future') return sum + market.spot * units * marginPct;
-    if (leg.side === 'sell') return sum + Math.max(market.spot * units * marginPct, leg.entryPrice * units);
-    return sum;
+    const pct = marginPct * (leg.side === 'buy' && leg.kind === 'future' ? buyBoost : 1);
+    if (leg.kind === 'future') {
+      const price = leg.entryPrice > 0 ? leg.entryPrice : market.spot;
+      return sum + price * units * pct;
+    }
+    if (leg.side === 'sell') return sum + Math.max(market.spot * units * pct, leg.entryPrice * units);
+    // Option BUY: the premium IS the cash required.
+    return sum + Math.max(0, leg.entryPrice) * units;
   }, 0);
   if (naive === 0) return 0;
   const { maxLoss } = analyzeStrategy(legs, lotSize, expiry, market, 2);
+  // Only cap by maxLoss for multi-leg DEFINED-RISK structures (spreads).
+  // Single BUY option already has its premium as the correct cash outflow,
+  // and that premium equals its maxLoss, so the min() is a no-op here —
+  // but for a bear-call-spread the cap is the real max loss.
   return r2(maxLoss === null ? naive : Math.min(naive, maxLoss));
 }
 
@@ -79,7 +102,7 @@ export function validateLegs(legs: LegSpec[], inst: FnoInstrument): void {
   }
 }
 
-export function openFnoPosition(account: FnoAccount, input: { id: string; inst: FnoInstrument; expiry: string; legs: FnoLeg[]; strategyName?: string; market: MarketInputs; marginPct?: number }): FnoAccount {
+export function openFnoPosition(account: FnoAccount, input: { id: string; inst: FnoInstrument; expiry: string; legs: FnoLeg[]; strategyName?: string; market: MarketInputs; marginPct?: number; marginOverride?: number }): FnoAccount {
   if (account.positions.length >= MAX_OPEN_POSITIONS) throw new Error(`Square off a position first (max ${MAX_OPEN_POSITIONS} open).`);
   const { inst, expiry, legs, market } = input;
   const lotSize = inst.lotSize;
@@ -91,7 +114,13 @@ export function openFnoPosition(account: FnoAccount, input: { id: string; inst: 
     charges += legCharges(leg.kind, leg.side, leg.entryPrice, units);
   }
   cash -= charges;
-  const margin = requiredMargin(legs, lotSize, expiry, market, input.marginPct);
+  // Prefer the caller-supplied SPAN+exposure margin (computed via
+  // `_shared/options/spanMargin.ts` → Zerodha's public calculator) so the
+  // amount we block matches the ticket's displayed "Margin (SPAN+Exp)".
+  // Falls back to the ledger's flat-% heuristic when the proxy was down.
+  const margin = input.marginOverride != null && input.marginOverride >= 0
+    ? r2(input.marginOverride)
+    : requiredMargin(legs, lotSize, expiry, market, input.marginPct);
   const next: FnoAccount = { ...account, cash: r2(cash), blocked: r2(account.blocked + margin) };
   if (availableCash(next) < 0) throw new Error('Not enough virtual funds for premium, margin and charges.');
   const position: FnoPosition = { id: input.id, instrument: inst.symbol, expiry, lotSize, legs, strategyName: input.strategyName, openedAt: market.nowMs, entrySpot: market.spot, margin, entryCharges: r2(charges) };

@@ -29,7 +29,9 @@ interface StockGridSectionProps {
 
 const formatPrice = (stock: StockGridItem) => {
   const source: 'INR' | 'USD' = stock.currency === '$' ? 'USD' : 'INR';
-  return formatPriceCentral(stock.price, source, { decimals: source === 'USD' ? 1 : 2 });
+  // Always 2 decimals so cards never read "₹52,359.4" or "₹978" — stays
+  // consistent for USD-sourced US stocks after INR conversion too.
+  return formatPriceCentral(stock.price, source, { decimals: 2 });
 };
 
 const getChangeAmount = (stock: StockGridItem) => {

@@ -20,9 +20,20 @@ export function useFnoRealtime(enabled = true) {
       } catch { /* next realtime event or poll reconciles */ }
     };
 
+    // Throttle the realtime-triggered invalidate — each postgres_changes
+    // event used to invalidate immediately, so a burst of order updates
+    // (e.g. a bracket order's SL + TP legs filling at once) would fire
+    // 3-5 fno-paper calls within 500ms and blow the Supabase edge pool.
+    // ZeroStake pushes order updates over one WS and only reconciles when
+    // the server-stamped version actually changes; we approximate that with
+    // a 2 s trailing throttle per channel.
+    let orderThrottleTimer: number | null = null;
     const onOrder = () => {
-      // Order rows change in lockstep with the account version; refetch keeps the ledger consistent.
-      void client.invalidateQueries({ queryKey: ['fno-account'] });
+      if (orderThrottleTimer != null) return;
+      orderThrottleTimer = window.setTimeout(() => {
+        orderThrottleTimer = null;
+        void client.invalidateQueries({ queryKey: ['fno-account'] });
+      }, 2000);
     };
 
     (async () => {
@@ -38,6 +49,7 @@ export function useFnoRealtime(enabled = true) {
 
     return () => {
       cancelled = true;
+      if (orderThrottleTimer != null) { window.clearTimeout(orderThrottleTimer); orderThrottleTimer = null; }
       if (channel) supabase.removeChannel(channel);
     };
   }, [enabled, client]);

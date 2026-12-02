@@ -11,11 +11,31 @@ const compact = (v: number | null | undefined): string =>
     : Math.abs(v) >= 1e5
     ? `${(v / 1e5).toFixed(2)}L`
     : Math.abs(v) >= 1000
-    ? `${(v / 1000).toFixed(1)}K`
+    ? `${(v / 1000).toFixed(2)}K`
     : String(v);
 
 const fmt2 = (v: number | null | undefined): string =>
   v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export type ChartSourceBadge = 'groww-auth' | 'groww-anon' | 'yahoo' | null;
+
+const SOURCE_PILL: Record<Exclude<ChartSourceBadge, null>, { label: string; tone: string; title: string }> = {
+  'groww-auth': {
+    label: 'Groww live',
+    tone: 'bg-gain/10 text-gain ring-gain/30',
+    title: 'Chart served by signed-in Groww session — matches a Groww tab.',
+  },
+  'groww-anon': {
+    label: 'Groww anon',
+    tone: 'bg-primary/10 text-primary ring-primary/30',
+    title: 'Chart served by Groww anon chart endpoint (NSE/BSE cash only).',
+  },
+  yahoo: {
+    label: 'Yahoo continuous',
+    tone: 'bg-warning/10 text-warning ring-warning/30',
+    title: 'MCX chart endpoint is unauthenticated — displayed series is Yahoo continuous futures, rescaled to the current MCX LTP. Shape is correct, individual bars may differ from exchange ticks.',
+  },
+};
 
 export default function FnoTerminalOverlay({
   symbolLabel,
@@ -26,6 +46,7 @@ export default function FnoTerminalOverlay({
   volume,
   indicatorCount = 0,
   onPickTimeframe,
+  source = null,
 }: {
   symbolLabel: string;
   timeframe: string;
@@ -35,6 +56,7 @@ export default function FnoTerminalOverlay({
   volume: number | null;
   indicatorCount?: number;
   onPickTimeframe?: () => void;
+  source?: ChartSourceBadge;
 }) {
   const positive = (changePct ?? 0) >= 0;
   return (
@@ -51,15 +73,31 @@ export default function FnoTerminalOverlay({
           {symbolLabel}
         </button>
         <span className="text-[10px] text-muted-foreground">· {timeframe}</span>
+        {/* Source display intentionally hidden — the chart is the chart; no
+         *  provider-identity chrome on the overlay. The tooltip stays available
+         *  for debug by reading the underlying source attribute. */}
+        {source && (
+          <span
+            className="pointer-events-auto sr-only"
+            data-chart-source={source}
+            title={SOURCE_PILL[source].title}
+          >
+            {SOURCE_PILL[source].label}
+          </span>
+        )}
       </div>
       {ltp != null && (
         <div className={cn('font-mono text-[12px] font-bold tabular-nums', positive ? 'text-gain' : 'text-loss')}>
           {fmt2(ltp)}
-          {changePct != null && (
+          {/* Suppress the change block when both the % and absolute are 0:
+            * Groww's chain / batch-tick endpoints publish 0/0 on weekends and
+            * pre-open when they have no previous-close reference, and showing
+            * "(+0.00%)" on the chart hero looks like a stale/broken number. */}
+          {changePct != null && !(changePct === 0 && (changeAbs == null || changeAbs === 0)) && (
             <span className="ml-1.5 text-[10px] font-semibold">
-              {changeAbs != null && (
+              {changeAbs != null && changeAbs !== 0 && (
                 <>
-                  {changeAbs >= 0 ? '+' : ''}
+                  {changeAbs >= 0 ? '+' : '-'}
                   {fmt2(Math.abs(changeAbs))}{' '}
                 </>
               )}
@@ -71,7 +109,7 @@ export default function FnoTerminalOverlay({
       )}
       {volume != null && (
         <div className="font-mono text-[10px] text-muted-foreground">
-          Volume <span className="text-foreground">{compact(volume)}</span>
+          Vol <span className="text-foreground">{compact(volume)}</span>
         </div>
       )}
       {indicatorCount > 0 && (
@@ -89,15 +127,17 @@ export default function FnoTerminalOverlay({
 export function FnoTerminalChartToolbar({
   clock,
   marketOpen,
+  kind,
+  onKindChange,
   onPositions,
   onSearch,
-  onLayout,
 }: {
   clock: string;
   marketOpen: boolean;
+  kind: 'futures' | 'options';
+  onKindChange: (k: 'futures' | 'options') => void;
   onPositions: () => void;
   onSearch: () => void;
-  onLayout: () => void;
 }) {
   return (
     <div className="flex items-center gap-2 border-y border-border/30 bg-background/90 px-3 py-2">
@@ -111,6 +151,27 @@ export function FnoTerminalChartToolbar({
         <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
         {clock}
       </span>
+      {/* Futures / Options segment toggle — the primary way to switch
+          contract kind. The expiry sheet also auto-switches when the user
+          picks across sections, but having a visible toggle makes the
+          current segment legible at all times. */}
+      <div className="flex min-h-9 rounded-full border border-border/50 bg-card/40 p-0.5" role="tablist" aria-label="Contract kind">
+        {(['futures', 'options'] as const).map(k => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={kind === k}
+            onClick={() => onKindChange(k)}
+            className={cn(
+              'min-h-8 rounded-full px-3 text-[11px] font-semibold transition-colors',
+              kind === k ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+            )}
+          >
+            {k === 'futures' ? 'Fut' : 'Opt'}
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         onClick={onPositions}
@@ -121,16 +182,9 @@ export function FnoTerminalChartToolbar({
       <button
         type="button"
         onClick={onSearch}
-        className="flex min-h-9 items-center gap-1.5 rounded-full border border-border/50 bg-card/40 px-3 text-[11px] font-semibold active:scale-[0.97] transition-transform"
-      >
-        <SearchGlyph /> Search
-      </button>
-      <button
-        type="button"
-        onClick={onLayout}
         className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full border border-border/50 bg-card/40 px-3 text-[11px] font-semibold active:scale-[0.97] transition-transform"
       >
-        <LayoutGlyph /> Layout
+        <SearchGlyph /> Search
       </button>
     </div>
   );

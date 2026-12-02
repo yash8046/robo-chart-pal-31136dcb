@@ -23,7 +23,7 @@ import {
   type GrowwInterval,
 } from '../_shared/groww/stocks.ts';
 import { fetchGrowwChart as fetchMcxCommodityChart } from '../_shared/fno/growwHistorical.ts';
-import { fetchAuthenticatedGrowwChart, probeGrowwAuth } from '../_shared/fno/growwChartAuth.ts';
+import { diagnoseAuthenticatedGrowwChart, fetchAuthenticatedGrowwChart, probeGrowwAuth, resolveContractIdViaSearch } from '../_shared/fno/growwChartAuth.ts';
 
 const respond = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -95,25 +95,52 @@ Deno.serve(async req => {
       const rawExch = body.exchange === 'MCX' ? 'MCX' : (isExchange(body.exchange) ? body.exchange : 'NSE');
 
       const auth = probeGrowwAuth();
+      // Optional {symbol, kind, expiry, strike?, side?} used to look up the
+      // canonical contract id via Groww's own search when the client's guess
+      // comes back with 0 candles. Handles SENSEX weekly (D03), MCX monthly
+      // and any other exchange id grammar without the client knowing them.
+      const hint = body.resolveHint as { symbol?: string; kind?: 'futures' | 'options'; expiry?: string; strike?: number; side?: 'CE' | 'PE' } | undefined;
       if (auth.hasCredential) {
-        // Try the authenticated path first — this is what makes the chart
-        // match a signed-in Groww tab / ZeroStake Pro.
-        const segment: 'CASH' | 'FNO' | 'COMMODITY' = rawExch === 'MCX'
-          ? 'COMMODITY'
-          : /FUT$|CE$|PE$/.test(symbol)
-            ? 'FNO'
-            : 'CASH';
-        const authed = await fetchAuthenticatedGrowwChart({
+        const classify = (sym: string): 'CASH' | 'FNO' | 'COMMODITY' =>
+          rawExch === 'MCX'
+            ? 'COMMODITY'
+            : /\d/.test(sym) && /(FUT|CE|PE)$/.test(sym)
+              ? 'FNO'
+              : 'CASH';
+        let effSymbol = symbol;
+        let authed = await fetchAuthenticatedGrowwChart({
           exchange: rawExch,
-          segment,
-          symbol,
+          segment: classify(effSymbol),
+          symbol: effSymbol,
           intervalInMinutes: intervalInMinutes as 1 | 5 | 15 | 30 | 60 | 1440,
           startTimeInMillis,
           endTimeInMillis,
           timeoutMs: 15_000,
         });
+        if ((!authed || !authed.candles?.length) && hint?.kind && hint?.expiry) {
+          const resolved = await resolveContractIdViaSearch({
+            symbol: hint.symbol ?? symbol,
+            kind: hint.kind,
+            expiry: hint.expiry,
+            strike: hint.strike,
+            side: hint.side,
+            exchange: rawExch,
+          });
+          if (resolved && resolved.toUpperCase() !== effSymbol.toUpperCase()) {
+            effSymbol = resolved.toUpperCase();
+            authed = await fetchAuthenticatedGrowwChart({
+              exchange: rawExch,
+              segment: classify(effSymbol),
+              symbol: effSymbol,
+              intervalInMinutes: intervalInMinutes as 1 | 5 | 15 | 30 | 60 | 1440,
+              startTimeInMillis,
+              endTimeInMillis,
+              timeoutMs: 15_000,
+            });
+          }
+        }
         if (authed && authed.candles?.length) {
-          return respond({ status: 'available', source: 'groww-auth', via: auth.via, symbol, exchange: rawExch, intervalInMinutes, ...authed });
+          return respond({ status: 'available', source: 'groww-auth', via: auth.via, symbol: effSymbol, resolvedFrom: effSymbol !== symbol ? symbol : undefined, exchange: rawExch, intervalInMinutes, ...authed });
         }
         // Credential present but returned empty — fall through to the
         // unauthenticated paths below so the user still sees something.
@@ -142,6 +169,40 @@ Deno.serve(async req => {
     // guessing from empty payloads.
     if (action === 'chart-auth-probe') {
       return respond({ status: 'available', probe: probeGrowwAuth() });
+    }
+
+    // Client-callable: given {symbol, kind, expiry, strike?, side?, exchange},
+    // return Groww's canonical contract id. The app uses this to chart any
+    // F&O contract across NSE/BSE/MCX without knowing their id grammars.
+    if (action === 'resolve-contract') {
+      const symbol = typeof body.symbol === 'string' ? body.symbol.trim().toUpperCase() : '';
+      const kind = body.kind === 'futures' || body.kind === 'options' ? body.kind : null;
+      const expiry = typeof body.expiry === 'string' ? body.expiry.trim() : '';
+      if (!symbol || !kind || !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) {
+        return respond({ error: 'resolve-contract needs symbol, kind, expiry (yyyy-mm-dd).' }, 400);
+      }
+      const exchange = body.exchange === 'MCX' || body.exchange === 'BSE' ? body.exchange : 'NSE';
+      const strike = kind === 'options' ? Number(body.strike) : undefined;
+      const side = body.side === 'CE' || body.side === 'PE' ? body.side : undefined;
+      if (kind === 'options' && (!Number.isFinite(strike) || !side)) {
+        return respond({ error: 'options need strike + side (CE|PE).' }, 400);
+      }
+      const id = await resolveContractIdViaSearch({ symbol, kind, expiry, strike, side, exchange });
+      return respond({ status: 'available', contractId: id, exchange });
+    }
+
+    // Diagnostic — raw call against Groww with the configured credential.
+    // Returns the HTTP status + first 400 chars of the body so we can see
+    // exactly why candles come back empty. Never exposes cookie/bearer.
+    if (action === 'chart-auth-diagnose') {
+      const symbol = typeof body.symbol === 'string' ? body.symbol.trim().toUpperCase() : 'RELIANCE';
+      const exchange = body.exchange === 'MCX' ? 'MCX' : (isExchange(body.exchange) ? body.exchange : 'NSE');
+      const segment: 'CASH' | 'FNO' | 'COMMODITY' = exchange === 'MCX' ? 'COMMODITY' : /\d/.test(symbol) && /(FUT|CE|PE)$/.test(symbol) ? 'FNO' : 'CASH';
+      const intervalInMinutes = (isInterval(body.intervalInMinutes) ? body.intervalInMinutes : 1440) as 1 | 5 | 15 | 30 | 60 | 1440;
+      const end = Date.now();
+      const start = end - 30 * 86400_000;
+      const diag = await diagnoseAuthenticatedGrowwChart({ exchange, segment, symbol, intervalInMinutes, startTimeInMillis: start, endTimeInMillis: end });
+      return respond({ status: 'available', diag });
     }
 
     if (action === 'company') {

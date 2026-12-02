@@ -12,7 +12,7 @@ interface Props {
   onTrade: (t: FnoTicket) => void;
 }
 
-const compact = (v: number | null | undefined) => v === null || v === undefined ? null : Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(2)}L` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}K` : `${v}`;
+const compact = (v: number | null | undefined) => v === null || v === undefined ? null : Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(2)}L` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(2)}K` : `${v}`;
 
 export default function FuturesPanel({ quote, board, source, sourceMessage, onTrade }: Props) {
   const change = quote.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;

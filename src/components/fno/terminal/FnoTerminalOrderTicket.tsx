@@ -23,6 +23,7 @@ import { roundToTick } from '../../../../supabase/functions/_shared/options/orde
 import type { LegSpec, Side } from '../../../../supabase/functions/_shared/options/strategy';
 import { inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
+import { useSpanMargin, zerodhaExchange, zerodhaScrip, type SpanLeg } from '@/lib/fno/spanMargin';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 
 type OrderType = 'market' | 'limit';
@@ -47,7 +48,7 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
   const settings = useFnoSettings();
   const { awardXP, unlockAchievement } = useGamificationContext();
 
-  const marginPct = account.data?.settings?.marginPct ?? settings.marginPct;
+  const marginPct = settings.marginPct;
   const tradingKill = settings.tradingKill;
 
   const [side, setSide] = useState<Side>('buy');
@@ -88,6 +89,35 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
       charges: legCharges(ticket.kind, side, price, units),
     };
   }, [inst, quote, ticket, side, lots, marginPct]);
+
+  // Live SPAN+exposure margin for the exact leg — replaces the flat-%
+  // heuristic for option SELLs and futures so the ticket shows the same
+  // "Req" number brokers and ZeroStake display. Null-safe: if the proxy
+  // is unreachable we silently keep `preview.margin` from the ledger.
+  const spanLeg = useMemo<SpanLeg | null>(() => {
+    if (!inst || !preview) return null;
+    // Option BUY cash requirement = premium × units (not a margin). Skip the
+    // SPAN call — it would return the same premium number via net_option_value
+    // and the network round-trip isn't worth it.
+    if (ticket.kind === 'option' && side === 'buy') return null;
+    const baseInst = findInstrument(quote.symbol);
+    const marketKind = baseInst?.kind as 'index' | 'stock' | 'commodity' | 'currency' | undefined;
+    return {
+      exchange: zerodhaExchange(quote.symbol, marketKind),
+      product: ticket.kind === 'future' ? 'FUT' : 'OPT',
+      scrip: zerodhaScrip(quote.symbol, ticket.expiry),
+      option_type: ticket.kind === 'option' ? ticket.optionType : undefined,
+      strike_price: ticket.kind === 'option' ? ticket.strike : undefined,
+      qty: preview.units,
+      trade: side,
+    };
+  }, [inst, preview, ticket, side, quote.symbol]);
+  const span = useSpanMargin(spanLeg ? [spanLeg] : null);
+  const spanTotal = span.data?.total.total ?? null;
+  // Prefer the real SPAN number when available; fall back to the ledger's
+  // heuristic. Keeps the UI responsive — the ledger number renders first and
+  // snaps to the live SPAN number within ~200–800 ms.
+  const displayMargin = spanTotal != null && spanTotal > 0 ? spanTotal : preview?.margin ?? 0;
 
   // Pre-fill the limit price when the user flips to Limit — 0.5 % through for
   // buys, 0.5 % above for sells, just like FnoTradeSheet uses.
@@ -147,7 +177,7 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
 
   const totalCost =
     orderType === 'market'
-      ? (preview?.margin ?? 0) + (preview?.charges ?? 0)
+      ? displayMargin + (preview?.charges ?? 0)
       : limitNum * (lots * (inst?.lotSize ?? 0)) + (preview?.charges ?? 0);
   const remaining = avail != null ? avail - totalCost : null;
   const insufficient = remaining != null && remaining < 0;
@@ -256,7 +286,10 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
 
       {/* Cost breakdown */}
       <div className="grid grid-cols-3 gap-2 border-y border-border/30 py-2.5">
-        <Cell label="Margin Req" value={preview ? inr(preview.margin, 0) : '—'} />
+        <Cell
+          label={spanTotal != null ? 'Margin (SPAN+Exp)' : 'Margin Req'}
+          value={preview ? inr(displayMargin, 0) : '—'}
+        />
         <Cell label="Est. Charges" value={preview ? inr(preview.charges, 2) : '—'} />
         <Cell
           label="Virtual Balance"
@@ -264,6 +297,14 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
           tone={insufficient ? 'loss' : undefined}
         />
       </div>
+      {span.data?.per_leg[0] && (
+        // SPAN+Exposure split — matches how brokers (Zerodha, Upstox) show the
+        // margin so the user can reconcile with their broker's calculator.
+        <p className="-mt-1.5 text-center text-[10px] text-muted-foreground tabular-nums">
+          SPAN {inr(span.data.per_leg[0].span, 0)} · Exp {inr(span.data.per_leg[0].exposure, 0)}
+          {span.data.stale && <span className="ml-1 opacity-60">(cached)</span>}
+        </p>
+      )}
 
       {/* Big CTA — Buy green, Sell red */}
       <button

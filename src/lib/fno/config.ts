@@ -18,6 +18,10 @@ const FNO_SPLIT_IGNORED_FLAGS = new Set<string>([
   'free_chain_poll_seconds',
   'pro_chain_poll_seconds',
   'fno_degraded_poll_seconds',
+  // margin lives in the F&O backend's own settings when F&O is split; a
+  // stale Lovable admin flag used to clamp the client to 12% and the
+  // margin display diverged from ZeroStake (which prices at ~11.36% SPAN).
+  'fno_margin_pct',
 ]);
 
 /** Admin switches for F&O, live via the realtime feature-flag store. */
@@ -39,6 +43,7 @@ export function useFnoSettings(): FnoSettings {
         freePollSeconds: DEFAULT_FNO_SETTINGS.freePollSeconds,
         proPollSeconds: DEFAULT_FNO_SETTINGS.proPollSeconds,
         degradedPollSeconds: DEFAULT_FNO_SETTINGS.degradedPollSeconds,
+        marginPct: DEFAULT_FNO_SETTINGS.marginPct,
       };
     }
     return merged;
@@ -82,4 +87,16 @@ export function fnoInstrumentOptions(instruments: FnoInstrument[]) {
     value: i.symbol, label: i.symbol, sublabel: i.name,
     group: i.kind === 'index' ? 'Indices' : i.kind === 'commodity' ? 'MCX Commodities' : 'Stocks',
   }));
+}
+
+/** Replay-only underlyings. Matches ZeroStake (NIFTY50 / BANKNIFTY / SENSEX)
+ *  because: (a) these are the only symbols with reliably backfilled minute
+ *  history for the preset replay windows, and (b) model option prices for
+ *  single-stock F&O diverge further from the real LTP tape, which makes
+ *  replay P&L misleading. Expand only when we have verified per-contract
+ *  historical quotes for each addition. */
+const REPLAY_WHITELIST = new Set(['NIFTY', 'BANKNIFTY', 'SENSEX']);
+
+export function replayInstrumentOptions(instruments: FnoInstrument[]) {
+  return fnoInstrumentOptions(instruments.filter((i) => REPLAY_WHITELIST.has(i.symbol)));
 }

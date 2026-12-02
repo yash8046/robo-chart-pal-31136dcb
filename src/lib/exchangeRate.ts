@@ -178,7 +178,7 @@ export function currentCurrencySymbol(): string {
 export function formatPrice(
   val: number,
   sourceCurrency: 'INR' | 'USD',
-  opts: { decimals?: number } = {},
+  opts: { decimals?: number; minDecimals?: number } = {},
 ): string {
   const rate = cachedRate ?? 85.5;
   let v = val;
@@ -189,7 +189,12 @@ export function formatPrice(
   const sym = _activeCurrency === 'USD' ? '$' : '₹';
   const locale = _activeCurrency === 'USD' ? 'en-US' : 'en-IN';
   const d = opts.decimals ?? 2;
-  return sym + v.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: d });
+  // Default minDecimals = decimals so 978 shows as 978.00 and 978.3 as
+  // 978.30 — no horizontal jitter and always consistent precision.
+  // Callers can pass {minDecimals: 0} to opt out (e.g. whole-rupee
+  // milestone counters).
+  const mn = opts.minDecimals ?? d;
+  return sym + v.toLocaleString(locale, { minimumFractionDigits: mn, maximumFractionDigits: d });
 }
 
 /**

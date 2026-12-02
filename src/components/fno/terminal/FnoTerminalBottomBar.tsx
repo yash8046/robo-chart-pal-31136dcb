@@ -34,7 +34,7 @@ interface Props {
 export default function FnoTerminalBottomBar({ ticket, quote, symbolLabel }: Props) {
   const account = useFnoAccount();
   const settings = useFnoSettings();
-  const marginPct = account.data?.settings?.marginPct ?? settings.marginPct;
+  const marginPct = settings.marginPct;
   const tradingKill = settings.tradingKill;
 
   const [lots, setLots] = useState(1);
