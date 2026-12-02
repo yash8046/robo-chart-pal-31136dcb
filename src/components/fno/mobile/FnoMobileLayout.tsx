@@ -11,7 +11,7 @@
 // reused from existing components. This file is pure UI composition.
 
 import { useMemo, useState } from 'react';
-import { ChevronDown, Loader2, RefreshCw, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Loader2, RefreshCw, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -64,6 +64,8 @@ export interface FnoMobileLayoutProps {
   // Hide / show "MCX" nav link in header.
   showMcxLink?: boolean;
   change: number | null;
+  /** Dedicated-screen mode: hides the section tab bar and shows a back link to the F&O overview. */
+  onBack?: () => void;
 }
 
 export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
@@ -72,7 +74,7 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
     inst, quote, isLoading, isFetching, onRefresh,
     expiry, onExpiryChange, range, onRangeChange,
     liveChain, liveFutures, replayChildren, onTrade,
-    tradingKill, showMcxLink = true, change,
+    tradingKill, showMcxLink = true, change, onBack,
   } = props;
 
   const [instSheet, setInstSheet] = useState(false);
@@ -90,6 +92,7 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
         <header className="sticky top-0 z-30 shrink-0 border-b border-border/40 bg-background/95 px-3 pb-2 pt-2 backdrop-blur-xl">
           {/* Row 1: symbol + spot + refresh */}
           <div className="flex items-center gap-2">
+            {onBack && <Button variant="ghost" size="icon" aria-label="Back to F&O overview" onClick={onBack} className="min-h-10 min-w-10 shrink-0 rounded-full"><ArrowLeft className="h-4 w-4" /></Button>}
             <button
               type="button"
               onClick={() => setInstSheet(true)}
@@ -180,7 +183,7 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
 
       {/* Tabs — horizontally scrollable so 6 tabs fit on a 320 px screen. */}
       <Tabs value={tab} onValueChange={onTabChange} className="flex min-h-0 flex-1 flex-col">
-        <div className="sticky top-[var(--mobile-header-h,0px)] z-20 shrink-0 border-b border-border/40 bg-background/95 backdrop-blur-xl">
+        <div className={cn(onBack && 'hidden', 'sticky top-[var(--mobile-header-h,0px)] z-20 shrink-0 border-b border-border/40 bg-background/95 backdrop-blur-xl')}>
           <TabsList className="grid h-auto w-full grid-cols-6 items-center gap-0 rounded-none bg-transparent px-1 py-1">
             {(
               [
