@@ -28,7 +28,7 @@ function isNseOpenNow(): boolean {
   return istMin >= 9 * 60 + 15 && istMin <= 15 * 60 + 30;
 }
 
-async function fetchGrowwIndexSpot(symbol: string): Promise<{ price: number; prevClose: number | null; changePercent: number | null } | null> {
+export async function fetchGrowwIndexSpot(symbol: string): Promise<{ price: number; prevClose: number | null; changePercent: number | null } | null> {
   try {
     const { data, error } = await fnoSupabase.functions.invoke('fno-live', {
       body: { operation: 'quote', underlying: symbol },

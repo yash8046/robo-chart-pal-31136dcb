@@ -46,6 +46,7 @@ import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import BrandLogo from '@/components/BrandLogo';
 import BrandWordmark from '@/components/BrandWordmark';
+import HomeHeaderBar from '@/components/home/HomeHeaderBar';
 
 interface MasterStock {
   symbol: string;
@@ -459,33 +460,7 @@ const Index = () => {
         className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]"
       >
         <div className="px-4 pb-2 pt-1">
-          <div className="flex items-center justify-between mb-2.5">
-            <div className="flex items-center gap-1.5">
-              <BrandLogo className="h-7 w-7 rounded-lg" priority />
-              <BrandWordmark className="text-base" />
-            </div>
-            <div className="flex items-center gap-2">
-              <Link data-tour="credits" to="/credits" className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${
-                isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
-              }`}>
-                <Zap className="w-3 h-3" />
-                <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
-              </Link>
-              <DailyMissionsButton />
-              <NotificationCenter />
-              <button
-                type="button"
-                onClick={handleProfileClick}
-                className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-95 transition-transform"
-                style={{ background: 'hsl(var(--primary) / 0.15)' }}
-              >
-                <div className={`w-full h-full rounded-full bg-gradient-to-br ${avatarPreset.gradient} flex items-center justify-center`}>
-                  <AchievementIcon name={avatarPreset.icon} className="w-4 h-4 text-primary" />
-                </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gain border-2 border-background shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
-              </button>
-            </div>
-          </div>
+          <HomeHeaderBar />
 
           <MarketIndices />
 
@@ -629,7 +604,6 @@ const Index = () => {
 
       
       <MarketClosedBanner />
-      <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </div>
   );
 };

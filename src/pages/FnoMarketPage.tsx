@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Loader2, RefreshCw, ShoppingBasket } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Loader2, RefreshCw, ShoppingBasket } from 'lucide-react';
 import QuickBasketSheet from '@/components/fno/QuickBasketSheet';
 import { addQuickLeg, useFnoBasket } from '@/lib/fno/basket';
 import { toast } from 'sonner';
@@ -19,7 +19,8 @@ import OptionStrategyBuilder from '@/components/fno/OptionStrategyBuilder';
 import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
 import FnoMobileLayout from '@/components/fno/mobile/FnoMobileLayout';
 import FnoTerminalLayout from '@/components/fno/terminal/FnoTerminalLayout';
-import FnoOverview from '@/components/fno/shell/FnoOverview';
+import FnoExplore from '@/components/fno/explore/FnoExplore';
+import HomeHeaderBar from '@/components/home/HomeHeaderBar';
 import { FNO_SECTIONS, isFnoSection, type FnoSection } from '@/components/fno/shell/sections';
 import { FnoStatus } from '@/components/fno/shell/FnoUi';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
@@ -55,6 +56,7 @@ interface FnoMarketPageProps {
 export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel }: FnoMarketPageProps = {}) {
   const [params, setParams] = useSearchParams();
   const isMobile = useIsMobile();
+  const navigate = useNavigate();
   useFnoRealtime();
   const { instruments: allInstruments, version } = useFnoRuntimeConfig();
   const instruments = useMemo(
@@ -95,16 +97,28 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   if (!inst) return <DesktopLayout><p className="p-4 text-muted-foreground">No instruments available.</p></DesktopLayout>;
 
   // Mobile: overview hub by default; Trade/Replay open the chart terminal; other tools are dedicated screens.
+  const pickSymbol = (v: string) => { setExpiry(''); set({ symbol: v }); };
+  const exploreProps = {
+    inst, instruments, onSymbolChange: pickSymbol, quote, isLoading, change, expiry, onExpiryChange: setExpiry,
+    liveChain: { ...liveChain, rows }, liveFutures, onOpen: open, onTrade: setTicket,
+  };
+  // Mobile Explore mirrors Stocks Explore: shared app header, index ticker, search, segments. Tools live in the Tools tab.
   if (isMobile && tab === 'overview') {
     return (
-      <main className="fno-mobile flex min-h-[100dvh] w-full flex-col bg-background safe-area-top" style={{ paddingBottom: 'calc(var(--app-safe-area-inset-bottom) + 80px)' }}>
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/95 px-3 py-2 backdrop-blur-xl">
-          <h1 className="text-lg font-bold">F&amp;O</h1>
-          <div className="ml-auto w-40"><AppSelect compact searchable placeholder={pickerLabel ?? 'F&O instrument'} value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
-          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0" aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
-        </header>
-        <FnoOverview layout="mobile" inst={inst} quote={quote} isLoading={isLoading} unavailableMessage={data?.status === 'unavailable' ? data.message : undefined} change={change} expiry={expiry} onExpiryChange={setExpiry} liveChain={{ ...liveChain, rows }} liveFutures={liveFutures} onOpen={open} />
-      </main>
+      <>
+        <FnoExplore layout="mobile" {...exploreProps} unavailableMessage={data?.status === 'unavailable' ? data.message : undefined} header={<HomeHeaderBar />} />
+        <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+      </>
+    );
+  }
+  if (tab === 'overview') {
+    return (
+      <DesktopLayout>
+        <main className="flex h-[100dvh] min-w-0 flex-col overflow-y-auto overscroll-contain bg-background">
+          <FnoExplore layout="desktop" {...exploreProps} unavailableMessage={data?.status === 'unavailable' ? `${data.message} Retrying in ${data.retryAfterSeconds}s.` : undefined} />
+        </main>
+        <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+      </DesktopLayout>
     );
   }
   const wantsTabs = params.get('view') === 'tabs' || ['chain', 'futures', 'positions', 'orders', 'strategy'].includes(tab);
@@ -147,7 +161,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
         <FnoMobileLayout
           tab={tab as 'chain' | 'futures' | 'positions' | 'orders' | 'strategy' | 'replay'}
           onTabChange={v => set({ tab: v })}
-          onBack={() => open('overview')}
+          onBack={() => (params.get('from') === 'tools' ? navigate('/tools') : open('overview'))}
           symbol={symbol}
           onSymbolChange={v => { setExpiry(''); set({ symbol: v }); }}
           instruments={instruments}
@@ -216,7 +230,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
         <div className="flex min-h-0 flex-1">
           {/* Section rail: one destination per workflow instead of six crammed tabs. */}
           <nav aria-label="F&O sections" className="w-56 shrink-0 space-y-0.5 border-r border-border/60 p-3">
-            {FNO_SECTIONS.filter(x => !x.mobileOnly).map(x => {
+            <Link to="/fno" className="mb-2 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted-foreground hover:bg-muted/40 hover:text-foreground"><ArrowLeft className="h-4 w-4" />F&amp;O Explore</Link>
+            {FNO_SECTIONS.filter(x => !x.mobileOnly && x.id !== 'overview').map(x => {
               const active = x.id === tab;
               return <button key={x.id} type="button" aria-current={active ? 'page' : undefined} onClick={() => open(x.id)} className={cn('flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors', active ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground')}>
                 <x.icon className="h-4 w-4 shrink-0" />{x.label}
@@ -225,8 +240,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
             <p className="px-3 pt-4 text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Not SEBI/SEC registered; nothing here is investment advice.</p>
           </nav>
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
-            {tab === 'overview' && <FnoOverview layout="desktop" inst={inst} quote={quote} isLoading={isLoading} unavailableMessage={data?.status === 'unavailable' ? `${data.message} Retrying in ${data.retryAfterSeconds}s.` : undefined} change={change} expiry={expiry} onExpiryChange={setExpiry} liveChain={{ ...liveChain, rows }} liveFutures={liveFutures} onOpen={open} />}
-            {tab !== 'overview' && tab !== 'replay' && <div className="mx-auto w-full max-w-7xl px-5 py-4">
+            {tab !== 'replay' && <div className="mx-auto w-full max-w-7xl px-5 py-4">
               <div className="mb-3 flex flex-wrap items-center gap-3">
                 <div className="mr-auto"><h2 className="text-base font-semibold">{sectionMeta?.label}</h2><p className="text-xs text-muted-foreground">{sectionMeta?.hint}{quote ? ` · Lot ${quote.lotSize ?? inst.lotSize}` : ''}</p></div>
                 {tab === 'chain' && settings.aiEnabled && expiry && <FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} />}
