@@ -27,7 +27,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const account = useFnoAccount();
   const settings = useFnoSettings();
   const tradingKill = settings.tradingKill;
-  const marginPct = account.data?.settings?.marginPct ?? settings.marginPct;
+  const marginPct = settings.marginPct;
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [side, setSide] = useState<Side>('buy');
   const [lots, setLots] = useState(1);

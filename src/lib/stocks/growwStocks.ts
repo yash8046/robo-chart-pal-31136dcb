@@ -28,6 +28,17 @@ export interface GrowwCandles {
   changeValue?: number | null;
   changePerc?: number | null;
   closingPrice?: number | null;
+  /** Which backend path served this response. 'groww-auth' = signed-in cookie
+   *  on the Supabase project (matches a Groww tab); 'groww-anon' = anon Groww
+   *  endpoint (NSE/BSE cash only — MCX returns empty here). */
+  source?: 'groww-auth' | 'groww-anon';
+  via?: 'cookie' | 'bearer' | 'api-key' | 'none';
+}
+
+export interface GrowwChartAuthProbe {
+  hasCredential: boolean;
+  via: 'cookie' | 'bearer' | 'api-key' | 'none';
+  note: string;
 }
 
 export interface GrowwCompanyHeader {
@@ -178,8 +189,33 @@ export async function getGrowwQuotes(symbols: string[], exchange: GrowwExchange 
   return out;
 }
 
-export async function getGrowwChart(symbol: string, params: { intervalInMinutes: GrowwInterval; startTimeInMillis: number; endTimeInMillis: number; exchange?: GrowwExchange | 'MCX' }): Promise<GrowwCandles | null> {
+export interface FnoResolveHint {
+  symbol: string;
+  kind: 'futures' | 'options';
+  expiry: string; // yyyy-mm-dd
+  strike?: number;
+  side?: 'CE' | 'PE';
+}
+
+export async function getGrowwChart(
+  symbol: string,
+  params: {
+    intervalInMinutes: GrowwInterval;
+    startTimeInMillis: number;
+    endTimeInMillis: number;
+    exchange?: GrowwExchange | 'MCX';
+    // Optional — server uses Groww's own search to resolve the canonical
+    // contract id when our constructed id returns 0 candles (handles
+    // SENSEX weekly D-format, BANKEX, MCX, and any new contract shape).
+    resolveHint?: FnoResolveHint;
+  },
+): Promise<GrowwCandles | null> {
   return invoke<GrowwCandles>({ action: 'chart', symbol, ...params });
+}
+
+export async function probeGrowwChartAuth(): Promise<GrowwChartAuthProbe | null> {
+  const d = await invoke<{ probe: GrowwChartAuthProbe }>({ action: 'chart-auth-probe' });
+  return d?.probe ?? null;
 }
 
 export async function getGrowwCompany(opts: { searchId?: string; ticker?: string }): Promise<GrowwCompany | null> {

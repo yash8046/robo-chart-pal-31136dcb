@@ -12,6 +12,19 @@ import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 
+// NSE regular session check (client clock). Keeps weekend/off-hours base
+// cadence at the degraded tier so the hook doesn't pre-fetch at live
+// cadence before the server has told us the market is shut.
+function isNseOpenClient(): boolean {
+  const now = new Date();
+  let istMin = now.getUTCHours() * 60 + now.getUTCMinutes() + 330;
+  let dayShift = 0;
+  if (istMin >= 1440) { istMin -= 1440; dayShift = 1; }
+  const istDay = (now.getUTCDay() + dayShift) % 7;
+  if (istDay === 0 || istDay === 6) return false;
+  return istMin >= 9 * 60 + 15 && istMin <= 15 * 60 + 30;
+}
+
 export type { FnoOrder, OrderEvent, TimeInForce };
 export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; pricedAt?: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
 export type FnoQuoteResult = { status: 'available'; quote: FnoQuote } | { status: 'unavailable'; message: string; retryAfterSeconds: number };
@@ -32,16 +45,110 @@ async function authedInvoke(name: string, body: Record<string, unknown>) {
   return result;
 }
 
+// ── 429 / rate-limit mitigation (ZS pattern: single-flight + backoff) ──
+//
+// Lovable's fno-paper runs on a shared Supabase edge-function pool with a
+// per-project concurrency ceiling. When many tabs / components race on the
+// same read action, utilization hits 1.0 and the gateway returns 429. ZS
+// avoids this by proxying everything through its own single-flight server
+// (super.zerostake.in). We mimic the same pattern client-side:
+//   1. Dedupe concurrent READ requests for the same action+payload — only
+//      one invocation in flight at a time; later callers await the same
+//      promise. Mutations (open/close/place_*/modify_*/cancel_*/reset)
+//      are ALWAYS sent fresh so no user action is silently dropped.
+//   2. On 429, obey Retry-After with exponential backoff capped at 30s,
+//      max 3 retries. During the wait, further callers for the same key
+//      join the same waiting promise (no retry storm).
+//   3. Treat "fill_orders" as a read for dedup too (safe: the server is
+//      idempotent — second concurrent call returns the same board).
+const inflight = new Map<string, Promise<unknown>>();
+const READ_ACTIONS = new Set(['account', 'quote', 'fill_orders']);
+
+// Cross-tab cache (BroadcastChannel). When tab A fetches `account`, it
+// publishes the result; every other tab with an open fno-paper subscription
+// consumes it instead of making its own invocation. Mirrors the browser
+// layer of ZS's single-flight: one WS per browser profile, many tabs.
+const BC_NAME = 'fno-paper-share';
+const bc: BroadcastChannel | null = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(BC_NAME) : null;
+interface SharedEntry<T = unknown> { value: T; at: number }
+const sharedCache = new Map<string, SharedEntry>();
+const SHARED_TTL_MS: Record<string, number> = { account: 5_000, fill_orders: 15_000, 'quote:': 3_000 };
+
+function sharedKeyPrefix(key: string): string {
+  return key.startsWith('quote:') ? 'quote:' : key;
+}
+
+function readShared<T>(key: string): T | null {
+  const entry = sharedCache.get(key);
+  if (!entry) return null;
+  const ttl = SHARED_TTL_MS[sharedKeyPrefix(key)] ?? 0;
+  if (ttl > 0 && Date.now() - entry.at > ttl) { sharedCache.delete(key); return null; }
+  return entry.value as T;
+}
+
+function publishShared<T>(key: string, value: T) {
+  sharedCache.set(key, { value, at: Date.now() });
+  bc?.postMessage({ key, value, at: Date.now() });
+}
+
+bc?.addEventListener('message', (e) => {
+  const d = e.data as { key?: string; value?: unknown; at?: number } | null;
+  if (!d?.key || typeof d.at !== 'number') return;
+  sharedCache.set(d.key, { value: d.value, at: d.at });
+});
+
+function dedupKey(body: Record<string, unknown>): string | null {
+  const action = typeof body.action === 'string' ? body.action : '';
+  if (!READ_ACTIONS.has(action)) return null;
+  // Include symbol for quote; the rest are account-wide.
+  return action === 'quote' ? `quote:${body.symbol ?? ''}` : action;
+}
+
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
 export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await authedInvoke('fno-paper', body);
-  if (error) {
-    const context = (error as { context?: Response }).context;
-    const payload = context ? await context.json().catch(() => null) : null;
-    throw new FnoRequestError(payload?.error ?? error.message, payload?.code);
+  const key = dedupKey(body);
+  if (key) {
+    // Fast path: another tab answered this call recently.
+    const cached = readShared<T>(key);
+    if (cached !== null) return cached;
+    // Same tab, same call in flight — share the promise.
+    if (inflight.has(key)) return inflight.get(key) as Promise<T>;
   }
-  if (data?.error) throw new FnoRequestError(data.error, data.code);
-  if (data?.status === 'unavailable' && body.action !== 'quote') throw new FnoRequestError(data.message, 'unavailable');
-  return data as T;
+
+  const run = (async (): Promise<T> => {
+    let attempt = 0;
+    const maxAttempts = 4;
+    while (true) {
+      const { data, error } = await authedInvoke('fno-paper', body);
+      const status = (error as { context?: Response } | null)?.context?.status;
+      if (status === 429 && attempt < maxAttempts - 1) {
+        const retryHeader = (error as { context?: Response })?.context?.headers?.get('retry-after');
+        const retrySec = Number(retryHeader);
+        const waitMs = Number.isFinite(retrySec) && retrySec > 0
+          ? Math.min(30_000, retrySec * 1000)
+          : Math.min(30_000, 500 * Math.pow(2, attempt) + Math.random() * 400);
+        attempt += 1;
+        await sleep(waitMs);
+        continue;
+      }
+      if (error) {
+        const context = (error as { context?: Response }).context;
+        const payload = context ? await context.json().catch(() => null) : null;
+        throw new FnoRequestError(payload?.error ?? error.message, payload?.code);
+      }
+      if (data?.error) throw new FnoRequestError(data.error, data.code);
+      if (data?.status === 'unavailable' && body.action !== 'quote') throw new FnoRequestError(data.message, 'unavailable');
+      if (key) publishShared(key, data);
+      return data as T;
+    }
+  })();
+
+  if (key) {
+    inflight.set(key, run);
+    run.finally(() => { if (inflight.get(key) === run) inflight.delete(key); });
+  }
+  return run;
 }
 
 /**
@@ -83,7 +190,7 @@ export function useFnoQuote(symbol: string, enabled = true) {
   // just-upgraded pro user (where billing_cycle_end hadn't propagated yet)
   // silently stayed on the 5 s free cadence.
   const advanced = plan === 'pro' || plan === 'trader';
-  const pollSeconds = chainPollSeconds(settings, advanced);
+  const pollSeconds = chainPollSeconds(settings, advanced, isNseOpenClient());
   return useQuery({
     queryKey: ['fno-quote', symbol],
     queryFn: async (): Promise<FnoQuoteResult> => {
@@ -110,7 +217,11 @@ export function useFnoQuote(symbol: string, enabled = true) {
       const d = query.state.data;
       if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;
       if (d.status === 'unavailable') return Math.max(d.retryAfterSeconds, chainPollSeconds(settings, advanced, true, true)) * 1000;
-      return chainPollSeconds(settings, advanced, d.quote.marketOpen, query.state.error !== null) * 1000;
+      // AND server's marketOpen with local session check: if either says closed,
+      // drop to degraded cadence. Prevents a stale/incorrect server marketOpen=true
+      // from keeping the poll at the live tier through the whole evening.
+      const openNow = d.quote.marketOpen && isNseOpenClient();
+      return chainPollSeconds(settings, advanced, openNow, query.state.error !== null) * 1000;
     },
     refetchIntervalInBackground: false,
   });

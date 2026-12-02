@@ -50,6 +50,13 @@ interface CommonProps {
   /** Current MCX LTP in INR used to scale the USD-denominated Yahoo fallback so
    *  the candle axis sits at the right magnitude. */
   scaleToIndianSpot?: number | null;
+  /** Optional {symbol, kind, expiry, strike?, side?} — the server uses this
+   *  to look up Groww's canonical contract id if our constructed `symbol`
+   *  returns zero candles (SENSEX weekly D-format, MCX variants, etc.). */
+  resolveHint?: import('@/lib/stocks/growwStocks').FnoResolveHint;
+  /** Divisor applied to raw candle volume so the histogram reads in lots
+   *  (contract units) rather than shares — matches ZeroStake/Groww. */
+  volumeDivisor?: number;
 }
 
 interface ReplayProps extends CommonProps {
@@ -75,11 +82,17 @@ export interface LatestBarSummary {
   volume: number | null;
 }
 
+export type FnoChartSource = 'groww-auth' | 'groww-anon' | 'yahoo' | null;
+
 interface LiveProps extends CommonProps {
   mode: 'live';
   /** Fires when the chart loads or refreshes with the latest closed bar so the
-   *  terminal's overlay can display real OHLC + volume values. */
-  onLatestBar?: (bar: LatestBarSummary) => void;
+   *  terminal's overlay can display real OHLC + volume values. Receives null
+   *  when we switch symbols so the overlay clears stale values immediately. */
+  onLatestBar?: (bar: LatestBarSummary | null) => void;
+  /** Fires with the backend path currently serving candles so the overlay can
+   *  be honest about the data source (signed-in Groww vs Yahoo fallback). */
+  onSourceChange?: (source: FnoChartSource) => void;
 }
 
 export type FnoTerminalChartProps = ReplayProps | LiveProps;
@@ -113,6 +126,9 @@ export default function FnoTerminalChart(props: FnoTerminalChartProps) {
       yahooFallback={props.yahooFallback ?? null}
       scaleToIndianSpot={props.scaleToIndianSpot ?? null}
       onLatestBar={props.onLatestBar}
+      onSourceChange={props.onSourceChange}
+      resolveHint={props.resolveHint}
+      volumeDivisor={props.volumeDivisor}
     />
   );
 }
@@ -125,6 +141,9 @@ function LiveCandleChart({
   yahooFallback,
   scaleToIndianSpot,
   onLatestBar,
+  onSourceChange,
+  resolveHint,
+  volumeDivisor,
 }: {
   symbol: string;
   exchange: GrowwExchange | 'MCX';
@@ -132,7 +151,12 @@ function LiveCandleChart({
   liveLtp: number | null;
   yahooFallback: string | null;
   scaleToIndianSpot: number | null;
-  onLatestBar?: (bar: LatestBarSummary) => void;
+  onLatestBar?: (bar: LatestBarSummary | null) => void;
+  onSourceChange?: (source: FnoChartSource) => void;
+  resolveHint?: import('@/lib/stocks/growwStocks').FnoResolveHint;
+  /** Divisor applied to raw candle volume (Groww returns units = shares/qty,
+   *  ZeroStake/Groww UI shows lots). Usually the F&O lot size. */
+  volumeDivisor?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
@@ -146,6 +170,12 @@ function LiveCandleChart({
   // we keep the symbol path (CASH segment) the chart service expects.
   useEffect(() => {
     let cancelled = false;
+    // Drop the previous contract's candles the instant we switch symbols so
+    // the chart doesn't display the old series (and the overlay doesn't keep
+    // showing the previous LTP/volume) during the ~0.5–2 s Groww fetch.
+    setCandles([]);
+    onLatestBar?.(null);
+    onSourceChange?.(null);
 
     // Yahoo quotes commodities in USD (GC=F ≈ $2,600 per oz) but MCX prices
     // are in INR per 10 g — we don't want the chart axis to be off by 20×.
@@ -179,6 +209,7 @@ function LiveCandleChart({
           close: c.close * scale,
           volume: typeof c.volume === 'number' ? c.volume : null,
         })));
+        onSourceChange?.('yahoo');
         return true;
       } catch { return false; }
     };
@@ -192,12 +223,14 @@ function LiveCandleChart({
           startTimeInMillis: start,
           endTimeInMillis: end,
           exchange,
+          resolveHint,
         });
         if (cancelled) return;
         if (res?.candles?.length) {
           setCandles(
             res.candles.map(c => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5] ?? null })),
           );
+          onSourceChange?.(res.source === 'groww-auth' ? 'groww-auth' : 'groww-anon');
           return;
         }
         // Groww returned empty — most common on MCX where the public chart
@@ -213,7 +246,7 @@ function LiveCandleChart({
       cancelled = true;
       clearInterval(t);
     };
-  }, [symbol, exchange, intervalMinutes, yahooFallback, scaleToIndianSpot]);
+  }, [symbol, exchange, intervalMinutes, yahooFallback, scaleToIndianSpot, resolveHint?.symbol, resolveHint?.kind, resolveHint?.expiry, resolveHint?.strike, resolveHint?.side]);
 
   // Initialise chart.
   useEffect(() => {
@@ -248,8 +281,33 @@ function LiveCandleChart({
           horzLines: { color: color('--border') },
         },
         rightPriceScale: { borderColor: color('--border'), scaleMargins: { top: 0.08, bottom: 0.18 } },
-        timeScale: { timeVisible: true, secondsVisible: false, borderColor: color('--border'), barSpacing: 7, minBarSpacing: 2, rightOffset: 6 },
-        localization: { priceFormatter: (p: number) => `₹${p.toFixed(2)}` },
+        timeScale: {
+          timeVisible: true,
+          secondsVisible: false,
+          borderColor: color('--border'),
+          barSpacing: 7,
+          minBarSpacing: 2,
+          rightOffset: 6,
+          // Groww timestamps are UNIX seconds. Lightweight-charts labels in
+          // UTC by default, so a 09:15 IST NSE open rendered as "03:45".
+          // Shift the label into IST so axes match Groww tick-for-tick.
+          tickMarkFormatter: (time: number) => {
+            const d = new Date(time * 1000);
+            const hh = (d.getUTCHours() + 5 + Math.floor((d.getUTCMinutes() + 30) / 60)) % 24;
+            const mm = (d.getUTCMinutes() + 30) % 60;
+            return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+          },
+        },
+        localization: {
+          priceFormatter: (p: number) => `₹${p.toFixed(2)}`,
+          timeFormatter: (time: number) => {
+            const d = new Date(time * 1000);
+            // IST = UTC+5:30 — add directly rather than depending on client TZ.
+            const istMs = d.getTime() + 5.5 * 3600 * 1000;
+            const ist = new Date(istMs);
+            return ist.toISOString().replace('T', ' ').slice(0, 16) + ' IST';
+          },
+        },
         crosshair: { mode: 0 },
       });
       candleSeries.current = chart.addSeries(CandlestickSeries, {
@@ -292,14 +350,27 @@ function LiveCandleChart({
     candleSeries.current.setData(
       candles.map(c => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close })),
     );
+    // Groww's F&O chart response reports CUMULATIVE day volume in each bar
+    // (bar_n.volume = total session traded quantity at that bar's close time).
+    // ZeroStake plots and labels PER-BAR volume = bar_n.volume − bar_{n-1}.volume,
+    // so compute the diff. Reset the baseline whenever cum dips (new session).
+    // volumeDivisor stays available for the rare instrument that reports lots
+    // directly; default = 1 (show raw quantity, matches ZS display).
+    const vd = volumeDivisor && volumeDivisor > 0 ? volumeDivisor : 1;
+    const perBar: number[] = [];
+    for (let i = 0; i < candles.length; i++) {
+      const cur = candles[i].volume ?? 0;
+      const prev = i > 0 ? (candles[i - 1].volume ?? 0) : 0;
+      // When cum resets (next session) or the first bar — fall back to cur.
+      perBar.push(prev > 0 && cur >= prev ? cur - prev : cur);
+    }
     volumeSeries.current?.setData(
       candles
-        .filter(c => c.volume != null && c.volume > 0)
-        .map(c => ({
+        .map((c, i) => ({ c, v: perBar[i] }))
+        .filter(x => x.v > 0)
+        .map(({ c, v }) => ({
           time: c.time as Time,
-          value: c.volume as number,
-          // Lightweight-charts honours a per-point `color` on the histogram
-          // series. 40 % opacity keeps the band subtle vs the candles above.
+          value: v / vd,
           color: c.close >= c.open ? `${up}66` : `${down}66`,
         })),
     );
@@ -309,13 +380,14 @@ function LiveCandleChart({
     // reflect what's actually on the chart (not a separate stream).
     const tail = candles[candles.length - 1];
     if (onLatestBar && tail) {
+      const tailPerBar = perBar[perBar.length - 1] ?? tail.volume ?? 0;
       onLatestBar({
         time: tail.time,
         open: tail.open,
         high: tail.high,
         low: tail.low,
         close: tail.close,
-        volume: tail.volume ?? null,
+        volume: tailPerBar > 0 ? Math.round(tailPerBar / vd) : null,
       });
     }
   }, [api, candles, onLatestBar]);

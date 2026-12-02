@@ -18,6 +18,19 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { useFnoStream } from './stream';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 
+// NSE regular session: Mon-Fri 09:15-15:30 IST. Used for the INITIAL
+// cadence pre-check so a weekend page load doesn't fire at live-tier
+// intervals before the server has had a chance to say "market closed".
+function isNseOpenClient(): boolean {
+  const now = new Date();
+  let istMin = now.getUTCHours() * 60 + now.getUTCMinutes() + 330;
+  let dayShift = 0;
+  if (istMin >= 1440) { istMin -= 1440; dayShift = 1; }
+  const istDay = (now.getUTCDay() + dayShift) % 7;
+  if (istDay === 0 || istDay === 6) return false;
+  return istMin >= 9 * 60 + 15 && istMin <= 15 * 60 + 30;
+}
+
 export type LiveChainSource = 'live' | 'model' | 'unavailable';
 
 export interface LiveChainResult {
@@ -128,7 +141,13 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
   const { plan } = useSubscription();
   // Plan-string tier (see fno/api.ts for the rationale — not replay authz).
   const advanced = plan === 'pro' || plan === 'trader';
-  const basePollSeconds = chainPollSeconds(settings, advanced);
+  // Honour market state in the BASE cadence too (not just after first
+  // fetch). On a weekend / outside session hours we were still polling at
+  // 0.4 s / 5 s because the server hadn't yet told us "market closed" —
+  // that produced a 5-call-per-25-s flood on page load even with nothing
+  // open. Client clock → NSE hours is the cheap pre-check.
+  const marketOpenNow = isNseOpenClient();
+  const basePollSeconds = chainPollSeconds(settings, advanced, marketOpenNow);
 
   // Pro tier uses the WebSocket push stream. REST polling stays as the
   // fallback (and the only path for free tier) so transient WS failures
@@ -149,8 +168,16 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
     // the stream reconnects — using the degraded cadence floor (30 s).
     enabled: enabled && !!symbol && !!expiry && (!advanced || !stream),
     staleTime: Math.max(100, basePollSeconds * 1000 - 100),
-    // Paid streaming stays fast; REST is only a slow reconnect backup.
-    refetchInterval: query => liveRefreshInterval(query.state.data, advanced ? Math.max(basePollSeconds, chainPollSeconds(settings, advanced, true, true)) : basePollSeconds, chainPollSeconds(settings, advanced, true, true)),
+    refetchInterval: query => {
+      const d = query.state.data;
+      if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;
+      if (d.status === 'unavailable') {
+        return Math.max((d.retryAfterSeconds ?? 60) * 1000, chainPollSeconds(settings, advanced, true, true) * 1000);
+      }
+      // AND server's marketClosed with local session check: either saying closed → degraded cadence.
+      const openNow = !d.freshness.marketClosed && isNseOpenClient();
+      return chainPollSeconds(settings, advanced, openNow, d.status === 'degraded' || d.freshness.stale) * 1000;
+    },
     refetchIntervalInBackground: false,
     retry: 1,
   });
@@ -229,7 +256,7 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
   const settings = useFnoSettings();
   const { plan } = useSubscription();
   const advanced = plan === 'pro' || plan === 'trader';
-  const pollSeconds = chainPollSeconds(settings, advanced);
+  const pollSeconds = chainPollSeconds(settings, advanced, isNseOpenClient());
   const streamCadenceMs = Math.max(200, Math.round(pollSeconds * 1000));
   const stream = useFnoStream({
     symbol,
@@ -251,20 +278,36 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
 
   return useMemo<LiveFuturesResult>(() => {
     const data = (stream ?? query.data) as LiveResponse | null;
+    const modelBoard = (): FutureQuote[] => (!quote || !inst ? [] : futuresBoard(inst, marketInputs(quote)));
     const modelFallback = (reason?: string): LiveFuturesResult => {
-      if (!quote || !inst) return { board: [], source: 'unavailable', message: reason };
-      return { board: futuresBoard(inst, marketInputs(quote)), source: 'model', message: reason };
+      const board = modelBoard();
+      if (!board.length) return { board: [], source: 'unavailable', message: reason };
+      return { board, source: 'model', message: reason };
     };
     if (!enabled || !inst || !quote) return modelFallback();
-    if (query.isLoading) return modelFallback();
+    if (query.isLoading && !data) return modelFallback();
     if (!data) return modelFallback('Sign in required for live feed.');
     if (data.status === 'unavailable') return { ...modelFallback(data.message), status: 'unavailable' };
     const spot = data.snapshot.underlying.lastPrice ?? quote.spot;
-    const board = futuresFromContracts(data.snapshot.contracts, spot);
-    if (!board.length) return { ...modelFallback('Live feed has no futures contracts.'), status: 'degraded' };
+    const liveBoard = futuresFromContracts(data.snapshot.contracts, spot);
+    // Merge: start with model board (so UI has every monthly expiry), override
+    // each row with the live LTP + basis + oi + volume when the provider has
+    // that expiry. Guarantees the user sees real LTP for Dec Fut even if we
+    // only got partial coverage (e.g. far-month missing from the feed).
+    const base = modelBoard();
+    const merged: FutureQuote[] = base.map((m) => {
+      const live = liveBoard.find((l) => l.expiry === m.expiry);
+      if (!live || !(live.ltp > 0)) return m;
+      return { ...m, ...live };
+    });
+    // Append any live-only expiries the model didn't surface.
+    for (const l of liveBoard) if (!merged.some((row) => row.expiry === l.expiry)) merged.push(l);
+    merged.sort((a, b) => a.expiry.localeCompare(b.expiry));
+    const anyLive = liveBoard.some((l) => l.ltp > 0);
+    if (!merged.length) return { ...modelFallback('Live feed has no futures contracts.'), status: 'degraded' };
     return {
-      board,
-      source: 'live',
+      board: merged,
+      source: anyLive ? 'live' : 'model',
       status: data.status,
       ageSeconds: data.freshness.ageSeconds,
       marketClosed: data.freshness.marketClosed,

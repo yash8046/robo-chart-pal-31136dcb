@@ -60,7 +60,10 @@ export default function FnoOrderWatcher() {
       } catch { /* next tick retries */ } finally { busy.current = false; }
     };
     void checkFnoOrders();
-    const id = window.setInterval(checkFnoOrders, 30_000);
+    // Was 30 s. Since realtime.ts now invalidates on actual order changes
+    // (throttled), this polling loop is only the backup — one minute is
+    // plenty and halves fno-paper load on Lovable's shared edge pool.
+    const id = window.setInterval(checkFnoOrders, 60_000);
     const onVisible = () => { if (document.visibilityState === 'visible') void checkFnoOrders(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { stopped = true; window.clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };

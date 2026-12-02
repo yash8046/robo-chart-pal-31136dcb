@@ -20,6 +20,7 @@ import {
 import {
   availableCash,
   legCharges,
+  positionMtm,
   priceLeg,
   requiredMargin,
 } from '../../../../supabase/functions/_shared/options/ledger';
@@ -48,7 +49,10 @@ export default function FnoTerminalTicket({ ticket, quote, symbolLabel, liveLtp,
   const settings = useFnoSettings();
   const { awardXP, unlockAchievement } = useGamificationContext();
 
-  const marginPct = account.data?.settings?.marginPct ?? settings.marginPct;
+  // Always use the admin-tier default (0.1136 ≈ ZeroStake / Upstox SPAN).
+  // The fno-paper account response may carry a legacy user-override of 0.12
+  // which would push the displayed margin above what ZeroStake shows.
+  const marginPct = settings.marginPct;
   const tradingKill = settings.tradingKill;
 
   const marketOpen = !!quote.marketOpen;
@@ -100,8 +104,48 @@ export default function FnoTerminalTicket({ ticket, quote, symbolLabel, liveLtp,
     return perSide;
   }, [inst, quote, ticket, lots, marginPct, liveLtp]);
 
+  // Margin numbers are the ledger's flat % × live LTP computation. Zerodha's
+  // public SPAN calculator was intermittently empty at the time of writing
+  // (returning {} for NIFTY/BANKNIFTY), so live SPAN would just reset to 0
+  // and the guard would fall back here anyway — wiring it in was removed to
+  // keep the hot path free of a failing network call.
+  const buyMargin = preview?.buy.margin ?? 0;
+  const sellMargin = preview?.sell.margin ?? 0;
+
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0;
   const avail = account.data ? availableCash(account.data.account) : null;
+
+  // ZS-parity: live net lot + MTM for THIS exact contract (same symbol +
+  // expiry + strike + CE/PE). Filters the account's positions down to the
+  // ticket being shown and marks each leg at the current model price.
+  const { netLots, pnl } = useMemo(() => {
+    if (!account.data) return { netLots: 0, pnl: null as number | null };
+    const market = marketInputs(quote);
+    const matching = account.data.account.positions.filter(p => {
+      if (p.instrument !== quote.symbol || p.expiry !== ticket.expiry) return false;
+      if (ticket.kind === 'future') return p.legs.every(l => l.kind === 'future');
+      return p.legs.some(
+        l => l.kind === 'option' && l.optionType === ticket.optionType && Number(l.strike) === Number(ticket.strike),
+      );
+    });
+    let net = 0;
+    let mtmSum = 0;
+    for (const pos of matching) {
+      const posInst = findInstrument(pos.instrument);
+      if (!posInst) continue;
+      const specInst = instrumentForExpiry(posInst, pos.expiry);
+      const marks = pos.legs.map(l => priceLeg(l, specInst, pos.expiry, market));
+      const m = positionMtm(pos, marks);
+      if (m !== null) mtmSum += m;
+      for (const l of pos.legs) {
+        if (ticket.kind === 'future' && l.kind === 'future') net += l.lots * (l.side === 'buy' ? 1 : -1);
+        if (ticket.kind === 'option' && l.kind === 'option' && l.optionType === ticket.optionType && Number(l.strike) === Number(ticket.strike)) {
+          net += l.lots * (l.side === 'buy' ? 1 : -1);
+        }
+      }
+    }
+    return { netLots: net, pnl: matching.length ? mtmSum : null };
+  }, [account.data, quote, ticket]);
   // Limit orders can always be placed — they park as AMO when the market
   // is closed and release on the next open. Market orders still need an
   // open session (can't fill against no quote stream).
@@ -152,11 +196,28 @@ export default function FnoTerminalTicket({ ticket, quote, symbolLabel, liveLtp,
 
   return (
     <div className="shrink-0 border-t border-border/40 bg-background/95 backdrop-blur-xl">
-      {/* Title strip — symbol + current P&L (quick glance) */}
-      <div className="flex items-center justify-between gap-3 border-b border-border/30 px-4 py-2 text-[11px]">
-        <span className="min-w-0 truncate text-center text-xs font-semibold">
+      {/* Title strip — symbol + live Net Lot / P&L / Avail (ZeroStake parity) */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/30 px-4 py-2 text-[11px]">
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold">
           <span className="underline decoration-primary/60 underline-offset-2">{symbolLabel}</span>
         </span>
+        {/* ZeroStake parity: always show Net Lot + P&L so the row is stable
+            even when no position is open yet (ZS shows "Net Lot 0 · P&L
+            +₹0.00"). Green when long / profitable, red when short / losing. */}
+        {account.data && (
+          <>
+            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+              Net Lot <span className={cn('font-semibold', netLots > 0 ? 'text-gain' : netLots < 0 ? 'text-loss' : 'text-foreground')}>
+                {netLots > 0 ? '+' : ''}{netLots}
+              </span>
+            </span>
+            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+              P&amp;L <span className={cn('font-semibold tabular-nums', (pnl ?? 0) > 0 ? 'text-gain' : (pnl ?? 0) < 0 ? 'text-loss' : 'text-foreground')}>
+                {(pnl ?? 0) >= 0 ? '+' : '-'}{inr(Math.abs(pnl ?? 0), 2)}
+              </span>
+            </span>
+          </>
+        )}
         {avail != null && (
           <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
             Avail <span className="text-foreground">{inr(avail, 0)}</span>
@@ -242,7 +303,7 @@ export default function FnoTerminalTicket({ ticket, quote, symbolLabel, liveLtp,
             <>
               <span className="text-[13px] leading-none">⊕ Buy</span>
               <span className="mt-1 font-mono text-[9px] font-semibold tabular-nums text-gain/80">
-                Req {preview ? inr(preview.buy.margin + preview.buy.charges, 2) : '—'}
+                Req {preview ? inr(buyMargin, 2) : '—'}
               </span>
             </>
           )}
@@ -287,7 +348,7 @@ export default function FnoTerminalTicket({ ticket, quote, symbolLabel, liveLtp,
             <>
               <span className="text-[13px] leading-none">⊖ Sell</span>
               <span className="mt-1 font-mono text-[9px] font-semibold tabular-nums text-loss/80">
-                Req {preview ? inr(preview.sell.margin + preview.sell.charges, 2) : '—'}
+                Req {preview ? inr(sellMargin, 2) : '—'}
               </span>
             </>
           )}

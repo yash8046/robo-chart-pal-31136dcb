@@ -7,6 +7,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useUserRegion } from '@/hooks/useUserRegion';
+import { useLiveStockPrices } from '@/hooks/useLivePrice';
 
 
 type RecommendationGridStock = {
@@ -112,13 +113,40 @@ export default function RecommendedForYou() {
     return () => { active = false; };
   }, [fallbackStocks, visibleRecommendations]);
 
+  // Subscribe each visible symbol to the live-market bootstrap so the cards
+  // tick via Groww (Indian) / Yahoo (US) instead of staying frozen on the
+  // first fetch. The bootstrap loop already prefers Groww for IN symbols.
+  const liveEntries = useMemo(() => visibleRecommendations.map(stock => {
+    const isUs = US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase());
+    return {
+      key: stock.symbol.toUpperCase(),
+      meta: {
+        yahooSymbol: isUs ? stock.symbol : `${stock.symbol}.NS`,
+        region: (isUs ? 'US' : 'IN') as 'US' | 'IN',
+        refreshMs: 2_000,
+      },
+    };
+  }), [visibleRecommendations]);
+  const livePrices = useLiveStockPrices(liveEntries);
+
+  // Merge live-price overlay onto the base liveStocks array so we keep the
+  // sparkline from the initial Yahoo fetch while the card value ticks fresh.
+  const merged = useMemo(() => {
+    const base = liveStocks.length > 0 ? liveStocks : fallbackStocks;
+    return base.map(s => {
+      const live = livePrices[s.symbol.toUpperCase()];
+      if (!live || !(live.price > 0)) return s;
+      return { ...s, price: live.price, change: live.changePct ?? s.change };
+    });
+  }, [liveStocks, fallbackStocks, livePrices]);
+
   if (visibleRecommendations.length === 0) return null;
 
   return (
     <StockGridSection
       title="Stocks You May Like"
       subtitle="Based on your activity"
-      stocks={liveStocks.length > 0 ? liveStocks : fallbackStocks}
+      stocks={merged}
       onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
       onViewMore={() => navigate('/recommendations')}
     />

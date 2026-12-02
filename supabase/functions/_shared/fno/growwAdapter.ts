@@ -40,6 +40,7 @@
  */
 
 import { type SourceAdapter } from './adapter.ts';
+import { growwAuthHeaders } from './growwChartAuth.ts';
 import { SourceError, type Contract, type ContractKind, type Instrument, type Rights, type Snapshot, type Underlying } from './model.ts';
 
 export const SOURCE_ID = 'groww-api';
@@ -65,32 +66,240 @@ export const GROWW_INSTRUMENTS: GrowwInstrument[] = [
   // maps to Groww's /commodity_fo/.../derivatives/{slug} endpoint.
   { symbol: 'GOLD',        name: 'Gold (MCX)',                 slug: 'mcx_gold',                 category: 'commodity', exchange: 'MCX' },
   { symbol: 'GOLDM',       name: 'Gold Mini (MCX)',            slug: 'mcx_goldm',                category: 'commodity', exchange: 'MCX' },
-  { symbol: 'GOLDMINI',    name: 'Gold Mini (MCX)',            slug: 'mcx_goldmini',             category: 'commodity', exchange: 'MCX' },
   { symbol: 'GOLDGUINEA',  name: 'Gold Guinea (MCX)',          slug: 'mcx_goldguinea',           category: 'commodity', exchange: 'MCX' },
   { symbol: 'GOLDPETAL',   name: 'Gold Petal (MCX)',           slug: 'mcx_goldpetal',            category: 'commodity', exchange: 'MCX' },
   { symbol: 'GOLDTEN',     name: 'Gold Ten (MCX)',             slug: 'mcx_goldten',              category: 'commodity', exchange: 'MCX' },
   { symbol: 'SILVER',      name: 'Silver (MCX)',               slug: 'mcx_silver',               category: 'commodity', exchange: 'MCX' },
   { symbol: 'SILVERM',     name: 'Silver Mini (MCX)',          slug: 'mcx_silverm',              category: 'commodity', exchange: 'MCX' },
-  { symbol: 'SILVERMINI',  name: 'Silver Mini (MCX)',          slug: 'mcx_silvermini',           category: 'commodity', exchange: 'MCX' },
   { symbol: 'SILVERMIC',   name: 'Silver Micro (MCX)',         slug: 'mcx_silvermic',            category: 'commodity', exchange: 'MCX' },
   { symbol: 'COPPER',      name: 'Copper (MCX)',               slug: 'mcx_copper',               category: 'commodity', exchange: 'MCX' },
   { symbol: 'ZINC',        name: 'Zinc (MCX)',                 slug: 'mcx_zinc',                 category: 'commodity', exchange: 'MCX' },
   { symbol: 'ZINCMINI',    name: 'Zinc Mini (MCX)',            slug: 'mcx_zincmini',             category: 'commodity', exchange: 'MCX' },
-  { symbol: 'LEAD',        name: 'Lead (MCX)',                 slug: 'mcx_lead',                 category: 'commodity', exchange: 'MCX' },
-  { symbol: 'LEADMINI',    name: 'Lead Mini (MCX)',            slug: 'mcx_leadmini',             category: 'commodity', exchange: 'MCX' },
   { symbol: 'ALUMINIUM',   name: 'Aluminium (MCX)',            slug: 'mcx_aluminium',            category: 'commodity', exchange: 'MCX' },
-  { symbol: 'ALUMINI',     name: 'Aluminium Mini (MCX)',       slug: 'mcx_alumini',              category: 'commodity', exchange: 'MCX' },
   { symbol: 'NICKEL',      name: 'Nickel (MCX)',               slug: 'mcx_nickel',               category: 'commodity', exchange: 'MCX' },
   { symbol: 'CRUDEOIL',    name: 'Crude Oil (MCX)',            slug: 'mcx_crudeoil',             category: 'commodity', exchange: 'MCX' },
   { symbol: 'CRUDEOILM',   name: 'Crude Oil Mini (MCX)',       slug: 'mcx_crudeoilm',            category: 'commodity', exchange: 'MCX' },
   { symbol: 'NATURALGAS',  name: 'Natural Gas (MCX)',          slug: 'mcx_naturalgas',           category: 'commodity', exchange: 'MCX' },
   { symbol: 'NATGASMINI',  name: 'Natural Gas Mini (MCX)',     slug: 'mcx_natgasmini',           category: 'commodity', exchange: 'MCX' },
-  { symbol: 'COTTON',      name: 'Cotton (MCX)',               slug: 'mcx_cotton',               category: 'commodity', exchange: 'MCX' },
-  { symbol: 'KAPAS',       name: 'Kapas (MCX)',                slug: 'mcx_kapas',                category: 'commodity', exchange: 'MCX' },
-  { symbol: 'MENTHAOIL',   name: 'Mentha Oil (MCX)',           slug: 'mcx_menthaoil',            category: 'commodity', exchange: 'MCX' },
-  { symbol: 'CARDAMOM',    name: 'Cardamom (MCX)',             slug: 'mcx_cardamom',             category: 'commodity', exchange: 'MCX' },
-  { symbol: 'MCXBULLDEX',  name: 'MCX Bulldex',                slug: 'mcx_mcxbulldex',           category: 'index',     exchange: 'MCX' },
-  { symbol: 'MCXMETLDEX',  name: 'MCX Metldex',                slug: 'mcx_mcxmetldex',           category: 'index',     exchange: 'MCX' },
+  // ── NSE F&O stocks (218) — slug resolved via Groww search ───────────
+  { symbol: '360ONE', name: '360 One Wam', slug: 'iifl-wealth-management-ltd-1568865430949', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ABB', name: 'ABB India', slug: 'abb-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ABCAPITAL', name: 'Aditya Birla Cap', slug: 'aditya-birla-capital-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ACUTAAS', name: 'Acutaas Chemicals', slug: 'ami-organics-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ADANIENSOL', name: 'Adani Energy Solut.', slug: 'adani-transmission-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ADANIENT', name: 'Adani Enterprises', slug: 'adani-enterprises-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ADANIGREEN', name: 'Adani Green Energy', slug: 'adani-green-energy-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ADANIPORTS', name: 'Adani Ports &Special', slug: 'adani-ports-and-special-economic-zone-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ADANIPOWER', name: 'Adani Power', slug: 'adani-power-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ALKEM', name: 'Alkem Laboratories', slug: 'alkem-laboratories-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'AMBER', name: 'Amber Enterprises', slug: 'amber-enterprises-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'AMBUJACEM', name: 'Ambuja Cements', slug: 'ambuja-cements-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ANANDRATHI', name: 'Anand Rathi Weal', slug: 'anand-rathi-wealth-services-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ANGELONE', name: 'Angel One', slug: 'angel-broking-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'APARINDS', name: 'Apar Industries', slug: 'apar-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'APLAPOLLO', name: 'APL Apollo Tubes', slug: 'apl-apollo-tubes-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'APOLLOHOSP', name: 'Apollo Hospitals', slug: 'apollo-hospitals-enterprise-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ASHOKLEY', name: 'Ashok Leyland', slug: 'ashok-leyland-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ASIANPAINT', name: 'Asian Paints', slug: 'asian-paints-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ASTRAL', name: 'Astral', slug: 'astral-poly-technik-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ATHERENERG', name: 'Ather Energy', slug: 'ather-energy-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'AUBANK', name: 'AU Small Fin. Bank', slug: 'au-small-finance-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'AUROPHARMA', name: 'Aurobindo Pharma', slug: 'aurobindo-pharma-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'AXISBANK', name: 'Axis Bank', slug: 'axis-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BAJAJ-AUTO', name: 'Bajaj Auto', slug: 'bajaj-auto-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BAJAJFINSV', name: 'Bajaj Finserv', slug: 'bajaj-finserv-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BAJFINANCE', name: 'Bajaj Finance', slug: 'bajaj-finance-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BANDHANBNK', name: 'Bandhan Bank', slug: 'bandhan-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BANKBARODA', name: 'Bank of Baroda', slug: 'bank-of-baroda', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BANKINDIA', name: 'Bank Of India', slug: 'bank-of-india', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BDL', name: 'Bharat Dynamics', slug: 'bharat-dynamics-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BEL', name: 'Bharat Electronics', slug: 'bharat-electronics-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BHARATFORG', name: 'Bharat Forge', slug: 'bharat-forge-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BHARTIARTL', name: 'Bharti Airtel', slug: 'bharti-airtel-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BHEL', name: 'Bharat Heavy Elect.', slug: 'bharat-heavy-electricals-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BIOCON', name: 'Biocon', slug: 'biocon-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BLUESTARCO', name: 'Blue Star', slug: 'blue-star-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BOSCHLTD', name: 'Bosch', slug: 'bosch-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BPCL', name: 'Bharat PetroleumCorp', slug: 'bharat-petroleum-corporation-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BRITANNIA', name: 'Britannia Industries', slug: 'britannia-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'BSE', name: 'BSE', slug: 'bse-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CAMS', name: 'Computer Age Mgmnt.', slug: 'computer-age-management-services-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CANBK', name: 'Canara Bank', slug: 'canara-bank', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CDSL', name: 'Central Dep. Service', slug: 'central-depository-services-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CGPOWER', name: 'CG Power & Ind.Sol.', slug: 'cg-power-industrial-solutions-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CHOLAFIN', name: 'Cholamandalam Invest', slug: 'cholamandalam-investment-finance-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CIPLA', name: 'Cipla', slug: 'cipla-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'COALINDIA', name: 'Coal India', slug: 'coal-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'COCHINSHIP', name: 'Cochin Shipyard', slug: 'cochin-shipyard-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'COFORGE', name: 'Coforge', slug: 'niit-technologies-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'COLPAL', name: 'Colgate-Palmolive(I)', slug: 'colgatepalmolive-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CONCOR', name: 'Container Corporat.', slug: 'container-corporation-of-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'COROMANDEL', name: 'Coromandel Intl', slug: 'coromandel-international-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CROMPTON', name: 'Crompton Greaves', slug: 'crompton-greaves-consumer-electricals-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CUB', name: 'City Union Bank', slug: 'city-union-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'CUMMINSIND', name: 'Cummins India', slug: 'cummins-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'DABUR', name: 'Dabur India', slug: 'dabur-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'DATAPATTNS', name: 'Data Patterns (I)', slug: 'data-patterns-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'DELHIVERY', name: 'Delhivery', slug: 'delhivery-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'DIVISLAB', name: 'Divis Laboratories', slug: 'divis-laboratories-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'DIXON', name: 'Dixon Tech. (India)', slug: 'dixon-technologies-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'DLF', name: 'DLF', slug: 'dlf-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'DMART', name: 'Avenue Supermarts', slug: 'avenue-supermarts-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'DRREDDY', name: 'Dr. Reddys Labs.', slug: 'dr-reddys-laboratories-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'EICHERMOT', name: 'Eicher Motors', slug: 'eicher-motors-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ENRIN', name: 'Siemens Energy India', slug: 'siemens-energy-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ETERNAL', name: 'Eternal (Zomato)', slug: 'zomato-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'FEDERALBNK', name: 'The Federal Bank', slug: 'the-federal-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'FORCEMOT', name: 'Force Motors', slug: 'force-motors-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'FORTIS', name: 'Fortis Healthcare', slug: 'fortis-healthcare-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'GAIL', name: 'GAIL (India)', slug: 'gail-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'GLENMARK', name: 'Glenmark Pharma.', slug: 'glenmark-pharmaceuticals-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'GMRAIRPORT', name: 'GMR Airports', slug: 'gmr-infrastructure-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'GODFRYPHLP', name: 'Godfrey Phillips Ind', slug: 'godfrey-phillips-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'GODREJCP', name: 'Godrej Consumer', slug: 'godrej-consumer-products-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'GODREJPROP', name: 'Godrej Properties', slug: 'godrej-properties-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'GRASIM', name: 'Grasim Industries', slug: 'grasim-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'GVT&D', name: 'GE Vernova T&D India', slug: 'ge-td-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HAL', name: 'Hindustan Aeronaut.', slug: 'hindustan-aeronautics-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HAVELLS', name: 'Havells India', slug: 'havells-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HCLTECH', name: 'HCL Technologies', slug: 'hcl-technologies-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HDFCAMC', name: 'HDFC Asset Mgmt Co', slug: 'hdfc-asset-management-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HDFCBANK', name: 'HDFC Bank', slug: 'hdfc-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HDFCLIFE', name: 'HDFC Life Insurance', slug: 'hdfc-standard-life-insurance-co-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HEROMOTOCO', name: 'Hero MotoCorp', slug: 'hero-motocorp-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HINDALCO', name: 'Hindalco Industries', slug: 'hindalco-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HINDPETRO', name: 'HPCL', slug: 'hindustan-petroleum-corporation-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HINDUNILVR', name: 'Hindustan Unilever', slug: 'hindustan-unilever-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HINDZINC', name: 'Hindustan Zinc', slug: 'hindustan-zinc-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'HYUNDAI', name: 'Hyundai Motor India', slug: 'hyundai-motor-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ICICIBANK', name: 'ICICI Bank', slug: 'icici-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ICICIGI', name: 'ICICI Lombard Gen.', slug: 'icici-lombard-general-insurance-co-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ICICILIFE', name: 'ICICI Life Insurance', slug: 'icici-prudential-life-insurance-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'IDEA', name: 'Vodafone Idea', slug: 'vodafone-idea-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'IDFCFIRSTB', name: 'IDFC First Bank', slug: 'idfc-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'INDHOTEL', name: 'The Indian Hotels Co', slug: 'the-indian-hotels-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'INDIANB', name: 'Indian Bank', slug: 'indian-bank', category: 'equity', exchange: 'NSE' },
+  { symbol: 'INDIGO', name: 'Interglobe Aviation', slug: 'interglobe-aviation-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'INDUSINDBK', name: 'IndusInd Bank', slug: 'indusind-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'INDUSTOWER', name: 'Indus Towers', slug: 'bharti-infratel-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'INFY', name: 'Infosys', slug: 'infosys-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'INOXWIND', name: 'INOX Wind', slug: 'inox-wind-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'IOC', name: 'Indian Oil Corpn.', slug: 'indian-oil-corporation-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'IRFC', name: 'IRFC', slug: 'indian-railway-finance-corporation-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ITC', name: 'ITC', slug: 'itc-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'JINDALSTEL', name: 'Jindal Steel', slug: 'jindal-steel-power-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'JIOFIN', name: 'JIO Financial Serv.', slug: 'jio-financial-services-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'JSWENERGY', name: 'JSW Energy', slug: 'jsw-energy-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'JSWSTEEL', name: 'JSW Steel', slug: 'jsw-steel-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'JUBLFOOD', name: 'Jubilant Foodworks', slug: 'jubilant-foodworks-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'KALYANKJIL', name: 'Kalyan Jewellers', slug: 'kalyan-jewellers-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'KARURVYSYA', name: 'Karur Vysya Bank', slug: 'karur-vysya-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'KAYNES', name: 'Kaynes Technology', slug: 'kaynes-technology-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'KEI', name: 'KEI Industries', slug: 'kei-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'KFINTECH', name: 'KFin Technologies', slug: 'kfin-technologies-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'KOTAKBANK', name: 'Kotak Mahindra Bank', slug: 'kotak-mahindra-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'KPITTECH', name: 'KPIT Tech', slug: 'kpit-engineering-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'LAURUSLABS', name: 'Laurus Labs', slug: 'laurus-labs-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'LICHSGFIN', name: 'LIC Housing Finance', slug: 'lic-housing-finance-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'LICI', name: 'Life Insurance Corp.', slug: 'life-insurance-corporation-of-india', category: 'equity', exchange: 'NSE' },
+  { symbol: 'LODHA', name: 'Lodha Developers', slug: 'lodha-developers-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'LT', name: 'L&T', slug: 'larsen-toubro-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'LTF', name: 'L&T Finance', slug: 'lt-finance-holdings-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'LTM', name: 'LTM', slug: 'larsen-toubro-infotech-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'LUPIN', name: 'Lupin', slug: 'lupin-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'M&M', name: 'Mahindra & Mahindra', slug: 'mahindra-mahindra-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MAHABANK', name: 'Bank of Maharashtra', slug: 'bank-of-maharashtra', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MANAPPURAM', name: 'Manappuram Finance', slug: 'manappuram-finance-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MANKIND', name: 'Mankind Pharma', slug: 'mankind-pharma-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MARICO', name: 'Marico', slug: 'marico-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MARUTI', name: 'Maruti Suzuki India', slug: 'maruti-suzuki-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MAXHEALTH', name: 'Max Healthcare Inst.', slug: 'max-healthcare-institute-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MAZDOCK', name: 'Mazagon Dock Ship.', slug: 'mazagon-dock-shipbuilders-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MCX', name: 'MCX', slug: 'multi-commodity-exchange-of-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MFSL', name: 'Max Financial Serv.', slug: 'max-financial-services-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MOTHERSON', name: 'Samvardhana Motherson', slug: 'motherson-sumi-systems-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MOTILALOFS', name: 'MO Financial', slug: 'motilal-oswal-financial-services-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MPHASIS', name: 'Mphasis', slug: 'mphasis-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'MUTHOOTFIN', name: 'Muthoot Finance', slug: 'muthoot-finance-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NAM-INDIA', name: 'Nippon LifeInd.Asset', slug: 'reliance-nippon-life-asset-management-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NATIONALUM', name: 'NALCO', slug: 'national-aluminium-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NAUKRI', name: 'Info Edge (India)', slug: 'info-edge-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NAVINFLUOR', name: 'Navin Fluorine Intl.', slug: 'navin-fluorine-international-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NBCC', name: 'NBCC (India)', slug: 'nbcc-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NESTLEIND', name: 'Nestle India', slug: 'nestle-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NHPC', name: 'NHPC', slug: 'nhpc-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NMDC', name: 'NMDC', slug: 'nmdc-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NTPC', name: 'NTPC', slug: 'ntpc-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'NYKAA', name: 'FSN E-Comm. Ventur.', slug: 'fsn-ecommerce-ventures-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'OBEROIRLTY', name: 'Oberoi Realty', slug: 'oberoi-realty-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'OFSS', name: 'Oracle Finl. Service', slug: 'oracle-financial-services-software-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'OIL', name: 'Oil India', slug: 'oil-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ONGC', name: 'ONGC', slug: 'oil-natural-gas-corporation-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PAGEIND', name: 'Page Industries', slug: 'page-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PATANJALI', name: 'Patanjali Foods', slug: 'ruchi-soya-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PAYTM', name: 'Paytm', slug: 'one-communications-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PERSISTENT', name: 'Persistent Systems', slug: 'persistent-systems-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PETRONET', name: 'Petronet LNG', slug: 'petronet-lng-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PFC', name: 'Power Finance Corpn.', slug: 'power-finance-corporation-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PGEL', name: 'PG Electroplast', slug: 'pg-electroplast-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PHOENIXLTD', name: 'Phoenix Mills', slug: 'phoenix-mills-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PIDILITIND', name: 'Pidilite Industries', slug: 'pidilite-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PIIND', name: 'PI Industries', slug: 'pi-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PNB', name: 'PNB', slug: 'punjab-national-bank', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PNBHOUSING', name: 'PNB Housing Finance', slug: 'pnb-housing-finance-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'POLICYBZR', name: 'PolicyBazaar', slug: 'pb-fintech-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'POLYCAB', name: 'Polycab India', slug: 'polycab-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'POWERGRID', name: 'Power Grid Corpn.', slug: 'power-grid-corporation-of-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'POWERINDIA', name: 'Hitachi Energy', slug: 'abb-power-products-systems-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PREMIERENE', name: 'Premier Energies', slug: 'premier-energies-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'PRESTIGE', name: 'Prestige Estates', slug: 'prestige-estate-projects-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'RADICO', name: 'Radico Khaitan', slug: 'radico-khaitan-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'RBLBANK', name: 'RBL Bank', slug: 'rbl-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'RECLTD', name: 'RECL', slug: 'rec-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'RELIANCE', name: 'Reliance Industries', slug: 'reliance-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'RVNL', name: 'Rail Vikas Nigam', slug: 'rail-vikas-nigam-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SAGILITY', name: 'Sagility', slug: 'sagility-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SAIL', name: 'Steel Authority', slug: 'steel-authority-of-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SBICARD', name: 'SBI Cards & Payment', slug: 'sbi-cards-payment-services-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SBILIFE', name: 'SBI Life Insurance', slug: 'sbi-life-insurance-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SBIN', name: 'State Bank Of India', slug: 'state-bank-of-india', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SHREECEM', name: 'Shree Cement', slug: 'shree-cement-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SHRIRAMFIN', name: 'Shriram Finance', slug: 'shriram-transport-finance-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SIEMENS', name: 'Siemens', slug: 'siemens-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SOLARINDS', name: 'Solar Industries Ind', slug: 'solar-industries-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SONACOMS', name: 'Sona BLW Precision', slug: 'sona-blw-precision-forgings-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SRF', name: 'SRF', slug: 'srf-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SUNPHARMA', name: 'Sun Pharma. Inds.', slug: 'sun-pharmaceutical-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SUPREMEIND', name: 'Supreme Industries', slug: 'supreme-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SUZLON', name: 'Suzlon Energy', slug: 'suzlon-energy-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SWIGGY', name: 'Swiggy', slug: 'swiggy-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'SYRMA', name: 'Syrma SGS Technology', slug: 'syrma-sgs-technology-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TATACONSUM', name: 'Tata Consumer Prod.', slug: 'tata-global-beverages-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TATAELXSI', name: 'Tata Elxsi', slug: 'tata-elxsi-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TATAPOWER', name: 'Tata Power', slug: 'tata-power-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TATASTEEL', name: 'Tata Steel', slug: 'tata-steel-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TCS', name: 'TCS', slug: 'tata-consultancy-services-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TECHM', name: 'Tech Mahindra', slug: 'tech-mahindra-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TIINDIA', name: 'Tube Investments', slug: 'tube-investments-of-india-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TITAN', name: 'Titan Company', slug: 'titan-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TMPV', name: 'Tata Motors Passenger', slug: 'tata-motors-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TORNTPHARM', name: 'Torrent Pharma', slug: 'torrent-pharmaceuticals-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TRENT', name: 'Trent', slug: 'trent-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'TVSMOTOR', name: 'TVS Motor Company', slug: 'tvs-motor-company-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'UJJIVANSFB', name: 'Ujjivan Small Fin', slug: 'ujjivan-small-finance-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ULTRACEMCO', name: 'UltraTech Cement', slug: 'ultratech-cement-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'UNIONBANK', name: 'Union Bank of India', slug: 'union-bank-of-india', category: 'equity', exchange: 'NSE' },
+  { symbol: 'UNITDSPR', name: 'United Spirits', slug: 'united-spirits-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'UNOMINDA', name: 'UNO Minda', slug: 'minda-industries-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'UPL', name: 'UPL', slug: 'upl-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'VBL', name: 'Varun Beverages', slug: 'varun-beverages-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'VEDL', name: 'Vedanta', slug: 'vedanta-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'VMM', name: 'Vishal Mega Mart', slug: 'vishal-mega-mart-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'VOLTAS', name: 'Voltas', slug: 'voltas-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'WAAREEENER', name: 'Waaree Energies', slug: 'waaree-energies-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'WIPRO', name: 'Wipro', slug: 'wipro-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'YESBANK', name: 'Yes Bank', slug: 'yes-bank-ltd', category: 'equity', exchange: 'NSE' },
+  { symbol: 'ZYDUSLIFE', name: 'Zydus', slug: 'cadila-healthcare-ltd', category: 'equity', exchange: 'NSE' },
 ];
 
 const HEADERS: Record<string, string> = {
@@ -207,11 +416,18 @@ export async function fetchGrowwBatchPrices(
   timeoutMs = 10_000,
 ): Promise<Record<string, GrowwBatchTick>> {
   if (!contractIds.length) return {};
+  // Inject Groww session cookie + web origin headers so Groww treats us as a
+  // logged-in web client. Unauthenticated calls go to a lagged/coarser cache
+  // (~5-10 s behind the live tape), which is why ZeroStake's LTP was 15-25
+  // points ahead of ours. With the full auth stack we read the same tick.
   const payload = await fetchJson<Record<string, Record<string, unknown>>>(
     growwBatchUrl(exchange),
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...growwAuthHeaders(),
+      },
       body: JSON.stringify(contractIds),
     },
     timeoutMs,
@@ -236,7 +452,110 @@ export async function fetchGrowwBatchPrices(
       lastTradeTime: num(r.lastTradeTime),
     };
   }
+  // Freshness patch: Groww's latest_prices_batch caches the 15:30:00 tick
+  // and MISSES the closing-auction prints (15:30–15:40). When lastTradeTime
+  // is more than 90 s stale, pull the 1-min chart's last-bar close — that
+  // bar includes the auction fill which is the true final LTP (what ZS and
+  // every broker's quote page shows).
+  const nowSec = Math.floor(Date.now() / 1000);
+  const STALE_SEC = 90;
+  const staleIds = Object.entries(out)
+    .filter(([, tick]) => tick.lastTradeTime != null && nowSec - tick.lastTradeTime > STALE_SEC)
+    .map(([id]) => id);
+  if (staleIds.length) {
+    const refreshed = await Promise.all(staleIds.map((id) => fetchGrowwLastBarClose(exchange, id, timeoutMs).catch(() => null)));
+    staleIds.forEach((id, i) => {
+      const close = refreshed[i];
+      if (close != null && close > 0 && out[id]) {
+        out[id] = { ...out[id], ltp: close, close };
+      }
+    });
+  }
   return out;
+}
+
+/** Fetches the 1-minute chart's LAST candle close for a contract. Groww's
+ *  chart endpoint is updated continuously through the closing-auction window
+ *  (15:30–15:40 IST), while its latest_prices_batch caches the 15:30:00 tick.
+ *  Used by fetchGrowwBatchPrices to back-fill a true closing LTP. */
+async function fetchGrowwLastBarClose(
+  exchange: 'NSE' | 'BSE' | 'MCX',
+  contractId: string,
+  timeoutMs = 8000,
+): Promise<number | null> {
+  const now = Date.now();
+  const start = now - 2 * 86400_000; // 2 days is enough to catch today + yesterday
+  const segment = exchange === 'MCX' ? 'COMMODITY' : 'FNO';
+  const base = exchange === 'MCX'
+    ? `${BASE}/v1/api/commodity_fo/charting_service/v2/chart/exchange/MCX/segment/${segment}`
+    : `${BASE}/v1/api/stocks_fo_data/v4/charting_service/chart/exchange/${exchange}/segment/${segment}`;
+  let chartSymbol = contractId;
+  if (exchange === 'MCX') {
+    try {
+      const prod = await fetchJson<Record<string, unknown>>(
+        `${BASE}/v1/api/commodity_fo/v1/product/searchId/${encodeURIComponent(contractId.toLowerCase())}`,
+        { headers: growwAuthHeaders() },
+        timeoutMs,
+      );
+      const token = asRecord(prod.contractDetails).token;
+      if (token != null) chartSymbol = String(token);
+    } catch { return null; }
+  }
+  const url = `${base}/${encodeURIComponent(chartSymbol)}?intervalInMinutes=1&startTimeInMillis=${start}&endTimeInMillis=${now}`;
+  try {
+    const d = await fetchJson<{ candles?: Array<[number, number, number, number, number, number | null]> }>(
+      url,
+      { headers: growwAuthHeaders() },
+      timeoutMs,
+    );
+    const candles = d.candles ?? [];
+    if (!candles.length) return null;
+    const lastClose = candles[candles.length - 1]?.[4];
+    return Number.isFinite(lastClose as number) && (lastClose as number) > 0 ? (lastClose as number) : null;
+  } catch { return null; }
+}
+
+/** Previous session's close for a futures contract, derived from Groww's
+ *  daily chart. Used only on market-closed snapshots where the batch LTP
+ *  endpoint reports dayChange=0 (because its "close" field equals today's
+ *  ltp). Cached for 30 minutes per contract. */
+const prevCloseCache = new Map<string, { value: number; expiresAt: number }>();
+export async function fetchGrowwPreviousDailyClose(
+  exchange: 'NSE' | 'BSE' | 'MCX',
+  contractId: string,
+  timeoutMs = 8000,
+): Promise<number | null> {
+  const cached = prevCloseCache.get(contractId);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const now = Date.now();
+  const start = now - 7 * 86400_000;
+  const segment = exchange === 'MCX' ? 'COMMODITY' : 'FNO';
+  const base = exchange === 'MCX'
+    ? `${BASE}/v1/api/commodity_fo/charting_service/v2/chart/exchange/MCX/segment/${segment}`
+    : `${BASE}/v1/api/stocks_fo_data/v4/charting_service/chart/exchange/${exchange}/segment/${segment}`;
+  // MCX uses numeric token for chart; fetch on demand when needed.
+  let chartSymbol = contractId;
+  if (exchange === 'MCX') {
+    try {
+      const prod = await fetchJson<Record<string, unknown>>(
+        `${BASE}/v1/api/commodity_fo/v1/product/searchId/${encodeURIComponent(contractId.toLowerCase())}`,
+        undefined,
+        timeoutMs,
+      );
+      const token = (asRecord(prod.contractDetails).token);
+      if (token !== undefined && token !== null) chartSymbol = String(token);
+    } catch { return null; }
+  }
+  const url = `${base}/${encodeURIComponent(chartSymbol)}?intervalInMinutes=1440&startTimeInMillis=${start}&endTimeInMillis=${now}`;
+  try {
+    const d = await fetchJson<{ candles?: Array<[number, number, number, number, number, number | null]> }>(url, undefined, timeoutMs);
+    const candles = d.candles ?? [];
+    if (candles.length < 2) return null;
+    const prev = candles[candles.length - 2]?.[4];
+    if (!Number.isFinite(prev as number) || (prev as number) <= 0) return null;
+    prevCloseCache.set(contractId, { value: prev as number, expiresAt: Date.now() + 30 * 60_000 });
+    return prev as number;
+  } catch { return null; }
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 15000): Promise<T> {
@@ -341,6 +660,9 @@ export function createGrowwAdapter(): SourceAdapter {
     }
 
     if (!contracts.length) throw new SourceError('unavailable', `${info.symbol} chain parsed but no live legs.`);
+
+    // (Option change% enrichment removed — broke the chain response. The
+    // existing readLeg already gives change% from Groww when non-zero.)
     contracts.sort((a, b) => a.expiry.localeCompare(b.expiry) || (a.strike ?? 0) - (b.strike ?? 0));
 
     const underlying: Underlying = {
@@ -352,6 +674,9 @@ export function createGrowwAdapter(): SourceAdapter {
       marketStatus: 'unknown',
       lastSuccessfulUpdate: ingestedAt,
     };
+    const allExpiries = Array.isArray(expiryMeta.expiryDates)
+      ? (expiryMeta.expiryDates as unknown[]).filter((d): d is string => typeof d === 'string').sort()
+      : undefined;
     return {
       source: SOURCE_ID,
       kind: 'options',
@@ -361,6 +686,7 @@ export function createGrowwAdapter(): SourceAdapter {
       contracts,
       quality: contracts.every(c => c.quality === 'validated') ? 'validated' : 'partial',
       rejectedRows: 0,
+      allExpiries,
     };
   }
 
@@ -377,8 +703,69 @@ export function createGrowwAdapter(): SourceAdapter {
 
   async function fetchFutures(info: GrowwInstrument, ingestedAt: string, exchangeAt: string): Promise<Snapshot> {
     // The chain endpoint returns futures alongside options in one call.
-    const payload = await fetchJson<Record<string, unknown>>(growwChainUrl(info, null), undefined, timeoutMs);
-    const list = (payload.futures ?? payload.futureDtos ?? []) as FuturesEntry[];
+    let payload = await fetchJson<Record<string, unknown>>(growwChainUrl(info, null), undefined, timeoutMs).catch(() => ({} as Record<string, unknown>));
+    let list = (payload.futures ?? payload.futureDtos ?? []) as FuturesEntry[];
+    // Fallback: some MCX commodities (ALUMINIUM, NICKEL, SILVERMIC, the
+    // specialty gold variants) are FUTURES-ONLY — no option chain exists,
+    // so the option_chain_service returns `{}`. Hit the product endpoint
+    // and synthesise a one-entry futures list from the contractDetails.
+    if (info.exchange === 'MCX' && !list.length) {
+      try {
+        // 1. Ask Groww's search for every FUT for this underlying — many MCX
+        //    specialty contracts (ALUMINIUM, NICKEL, SILVERMIC, GOLDGUINEA,
+        //    etc.) are futures-only and have no option chain. The search
+        //    returns 2–3 expiries per underlying in one call.
+        // Groww's `/search/v3/query/global/st_query` endpoint ranks by
+        // symbol — critical for niche MCX names like ZINCMINI or
+        // GOLDGUINEA that the v3 global_v2 endpoint mis-ranks against
+        // more popular contracts.
+        const searchUrl = `${BASE}/v1/api/search/v3/query/global/st_query?query=${encodeURIComponent(info.symbol + ' fut')}&web=true`;
+        const search = await fetchJson<Record<string, unknown>>(searchUrl, undefined, timeoutMs);
+        const hits = (asRecord(search.data).content ?? []) as Array<Record<string, unknown>>;
+        const wantRe = new RegExp(`^MCX_${info.symbol}\\d{2}[A-Z]{3}\\d{2}FUT$`, 'i');
+        const candidateIds = hits
+          .map(h => String(h.id ?? ''))
+          .filter(id => wantRe.test(id));
+        if (candidateIds.length) {
+          // 2. Fetch each candidate's product details and synthesise a futures
+          //    entry per expiry. All in parallel to keep latency low.
+          const rows = await Promise.all(candidateIds.map(async id => {
+            try {
+              const prod = await fetchJson<Record<string, unknown>>(
+                `${BASE}/v1/api/commodity_fo/v1/product/searchId/${encodeURIComponent(id.toLowerCase())}`,
+                undefined,
+                timeoutMs,
+              );
+              const details = asRecord(prod.contractDetails);
+              const live = asRecord(prod.livePriceDetails);
+              if (!details.contractId || details.equityType !== 'FUTURE') return null;
+              return {
+                growwContractId: String(details.contractId),
+                expiry: String(details.expiryDate ?? details.lastTradingDate ?? ''),
+                marketLot: num(details.lotSize) ?? undefined,
+                livePrice: {
+                  ltp: num(live.ltp),
+                  open: num(live.open),
+                  high: num(live.high),
+                  low: num(live.low),
+                  close: num(live.close),
+                  volume: num(live.volume),
+                  openInterest: num(live.openInterest),
+                  prevOpenInterest: num(live.prevOpenInterest),
+                  dayChange: num(live.dayChange),
+                  dayChangePerc: num(live.dayChangePerc ?? live.dayChangePercentage),
+                  oiDayChange: num(live.oiDayChange),
+                },
+              } as unknown as FuturesEntry;
+            } catch { return null; }
+          }));
+          list = rows.filter((r): r is FuturesEntry => r !== null);
+          // Give downstream a plausible spot via the first row's close.
+          const firstLive = asRecord((list[0] ?? {} as FuturesEntry).livePrice);
+          payload = { ...payload, livePrice: { ltp: num(firstLive.ltp), close: num(firstLive.close) } };
+        }
+      } catch { /* leave list empty — unavailable propagates */ }
+    }
     const livePrice = asRecord(payload.livePrice);
     const spot = num(livePrice.value ?? livePrice.indexIndicativePrice ?? livePrice.ltp ?? livePrice.close);
     const chainLot = num(asRecord(asRecord(payload.optionChain).expiryDetailsDto).expiryLotSize);
@@ -387,26 +774,45 @@ export function createGrowwAdapter(): SourceAdapter {
     // chain endpoint returns `livePrice: null` on each futureDto (prices only
     // come through the batch endpoint), so we still want the contract in the
     // snapshot — we'll fill its LTP from the batch endpoint right after.
+    //
+    // CRITICAL: Groww's commodity chain endpoint for `mcx_gold` returns ALL
+    // GOLD variants (GOLD, GOLDGUINEA, GOLDM, GOLDPETAL, GOLDTEN) in one
+    // list. The mcx_silver chain even returns "Silver 100" (contract id
+    // `MCX_SILVER100{date}FUT`) alongside the plain `MCX_SILVER{date}FUT`.
+    // Without a strict filter the wrong variant can sort first and become
+    // the "front-month" for the requested symbol. Only keep contracts whose
+    // id matches the exact MCX grammar: {SYMBOL}{DD}{MMM}{YY}FUT.
+    const idRe = info.exchange === 'MCX'
+      ? new RegExp(`^MCX_${info.symbol}\\d{2}[A-Z]{3}\\d{2}FUT$`, 'i')
+      // NSE / BSE futures: {SYMBOL}{YY}{MMM}FUT — but BSE SENSEX weekly uses
+      // {SYMBOL}{YY}{M}{DD}FUT too; the broader `[A-Z]{3}FUT$|[A-Z]\\d{2}FUT$`
+      // covers both monthly and weekly.
+      : new RegExp(`^${info.symbol}\\d{2}(?:[A-Z]{3}|[A-Z]\\d{2})FUT$`, 'i');
     interface Pending { id: string; expiryIso: string; entry: FuturesEntry }
     const pending: Pending[] = [];
     for (const entry of list) {
       const id = entry.growwContractId ?? entry.contract ?? entry.contractId;
       const expiryRaw = entry.expiry ?? entry.expiryDate;
       if (!id || !expiryRaw) continue;
+      if (!idRe.test(String(id).toUpperCase())) continue;
       const expiryIso = parseGrowwFuturesExpiry(expiryRaw);
       if (!expiryIso) continue;
-      pending.push({ id, expiryIso, entry });
+      pending.push({ id: String(id), expiryIso, entry });
     }
 
     // MCX chain never publishes futures livePrice — batch-fetch the LTPs for
     // every pending id in one POST so GOLD/SILVER FUT don't fall back to spot.
-    const missingLtp = pending.filter(p => num(asRecord(p.entry.livePrice).ltp) === null).map(p => p.id);
+    // We ALSO batch-fetch NSE/BSE futures that DO have livePrice: fetchGrowwBatchPrices
+    // detects stale lastTradeTime (closing-auction gap) and back-fills from the
+    // chart's last-bar close — the batch result's ltp overrides the chain's ltp
+    // below. Previously this was only for MCX, leaving NIFTY/BANKNIFTY futures
+    // stuck at the 15:30:00 pre-auction tick.
     let batchFill: Record<string, GrowwBatchTick> = {};
-    if (missingLtp.length) {
+    if (pending.length) {
       try {
         batchFill = await fetchGrowwBatchPrices(
           info.exchange === 'MCX' ? 'MCX' : info.exchange,
-          missingLtp,
+          pending.map(p => p.id),
           timeoutMs,
         );
       } catch {
@@ -414,13 +820,53 @@ export function createGrowwAdapter(): SourceAdapter {
       }
     }
 
+    // Market-closed enrichment: Groww's batch reports dayChange=0 on
+    // weekends because its "close" field equals today's ltp. ZeroStake
+    // shows the PRIOR SESSION's move (Thu→Fri), so fetch 1D candles for
+    // each future and derive prevClose from the second-to-last daily bar.
+    // Runs in parallel, 8s timeout per contract, swallowed on error.
+    const needsPrev = pending.filter(p => {
+      const live = asRecord(p.entry.livePrice);
+      const bt = batchFill[p.id];
+      const dc = num(live.dayChange) ?? bt?.dayChange ?? 0;
+      const ltp = num(live.ltp) ?? bt?.ltp ?? null;
+      return ltp !== null && (dc === 0 || dc === null);
+    });
+    const prevCloseById: Record<string, number> = {};
+    if (needsPrev.length) {
+      await Promise.all(needsPrev.map(async p => {
+        try {
+          const close = await fetchGrowwPreviousDailyClose(info.exchange === 'MCX' ? 'MCX' : info.exchange, p.id, timeoutMs);
+          if (close !== null) prevCloseById[p.id] = close;
+        } catch { /* leave empty — change% stays 0 for this one */ }
+      }));
+    }
+
     const contracts: Contract[] = [];
     for (const { id, expiryIso, entry } of pending) {
       const live = asRecord(entry.livePrice);
       const bt = batchFill[id];
-      const ltp = num(live.ltp) ?? bt?.ltp ?? null;
+      // Prefer batch LTP when available — the batch helper already applied the
+      // staleness check + chart-close fallback, so bt.ltp is the actual latest
+      // tick (incl. the 15:30–15:40 closing auction print the chain misses).
+      const ltp = (bt?.ltp != null && bt.ltp > 0) ? bt.ltp : num(live.ltp) ?? null;
       const oi = num(live.openInterest ?? live.oi) ?? bt?.openInterest ?? null;
       const prevOi = num(live.prevOpenInterest ?? live.prevOI) ?? bt?.prevOpenInterest ?? null;
+
+      let prevClose = num(live.close) ?? bt?.close ?? null;
+      let change = num(live.dayChange) ?? bt?.dayChange ?? null;
+      let changePercent = num(live.dayChangePerc) ?? bt?.dayChangePerc ?? null;
+      // Override with chart-derived prev close when batch gave us zero.
+      // The "close" field in the batch returns today's ltp when market is
+      // closed, which makes change always 0 on weekends — not what the
+      // user wants to see.
+      const chartPrev = prevCloseById[id];
+      if (ltp !== null && chartPrev !== undefined && chartPrev > 0 && (change === 0 || change === null)) {
+        prevClose = chartPrev;
+        change = Number((ltp - chartPrev).toFixed(2));
+        changePercent = Number(((ltp - chartPrev) / chartPrev * 100).toFixed(4));
+      }
+
       contracts.push({
         id,
         underlying: info.symbol,
@@ -429,9 +875,9 @@ export function createGrowwAdapter(): SourceAdapter {
         strike: null,
         optionType: null,
         ltp,
-        previousClose: num(live.close) ?? bt?.close ?? null,
-        change: num(live.dayChange) ?? bt?.dayChange ?? null,
-        changePercent: num(live.dayChangePerc) ?? bt?.dayChangePerc ?? null,
+        previousClose: prevClose,
+        change,
+        changePercent,
         bid: null,
         ask: null,
         volume: num(live.volume) ?? bt?.volume ?? null,

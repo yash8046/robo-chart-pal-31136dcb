@@ -26,7 +26,7 @@ export interface FnoSettings {
 //           cadence, server-side single-flight to Groww)
 // `pollSeconds` is the absolute floor applied to both tiers so the server
 // tick can never be bypassed. Supports fractional seconds (0.1-120).
-export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 0.4, freePollSeconds: 5, proPollSeconds: 0.4, degradedPollSeconds: 30, freeReplayDates: 2, marginPct: 0.12 };
+export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 0.4, freePollSeconds: 5, proPollSeconds: 0.4, degradedPollSeconds: 30, freeReplayDates: 2, marginPct: 0.1136 };
 
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN;

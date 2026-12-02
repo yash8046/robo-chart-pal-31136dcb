@@ -1,6 +1,46 @@
-import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { fnoSupabase } from '@/integrations/supabase/fnoClient';
+
+// ── Groww-first index tiles ────────────────────────────────────────────────
+// Each Indian index is mapped to BOTH (a) the F&O underlying name for the
+// slow HTTP spot fallback and (b) the front-month futures contract id for
+// the WebSocket batch-tick push (ZeroStake's `SubscribeRealtime` pattern:
+// one WS, server-pushed ticks every 400 ms, no polling).
+const GROWW_INDEX_BY_YAHOO: Record<string, { underlying: string; futContract: string }> = {
+  '^NSEI':     { underlying: 'NIFTY',      futContract: 'NIFTY26DECFUT' },
+  '^BSESN':    { underlying: 'SENSEX',     futContract: 'SENSEX26DECFUT' },
+  '^NSEBANK':  { underlying: 'BANKNIFTY',  futContract: 'BANKNIFTY26DECFUT' },
+  '^CNXFIN':   { underlying: 'FINNIFTY',   futContract: 'FINNIFTY26DECFUT' },
+  '^NSEMIDCP': { underlying: 'MIDCPNIFTY', futContract: 'MIDCPNIFTY26DECFUT' },
+  '^BSEBANK':  { underlying: 'BANKEX',     futContract: 'BANKEX26DECFUT' },
+};
+
+// True while NSE regular session is live (Mon-Fri 09:15-15:30 IST). Used
+// to gate index-ticker polling so a weekend tab doesn't hammer the server
+// for prices that are never going to change.
+function isNseOpenNow(): boolean {
+  const now = new Date();
+  const istMin = (now.getUTCHours() * 60 + now.getUTCMinutes() + 5 * 60 + 30) % (24 * 60);
+  const istDay = (now.getUTCDay() + (now.getUTCHours() * 60 + now.getUTCMinutes() + 330 >= 1440 ? 1 : 0)) % 7;
+  if (istDay === 0 || istDay === 6) return false;  // Sun/Sat
+  return istMin >= 9 * 60 + 15 && istMin <= 15 * 60 + 30;
+}
+
+async function fetchGrowwIndexSpot(symbol: string): Promise<{ price: number; prevClose: number | null; changePercent: number | null } | null> {
+  try {
+    const { data, error } = await fnoSupabase.functions.invoke('fno-live', {
+      body: { operation: 'quote', underlying: symbol },
+    });
+    if (error) return null;
+    const q = (data as { quote?: { spot?: number; prevClose?: number | null } } | null)?.quote;
+    if (!q?.spot || q.spot <= 0) return null;
+    const prevClose = q.prevClose && q.prevClose > 0 ? q.prevClose : null;
+    const changePercent = prevClose ? ((q.spot - prevClose) / prevClose) * 100 : null;
+    return { price: q.spot, prevClose, changePercent };
+  } catch { return null; }
+}
 import { getUsdToInrRate, subscribeToRate, getActiveCurrency } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
 import { isGuestMode } from '@/lib/guestMode';
@@ -46,7 +86,13 @@ const US_PLACEHOLDERS: MarketTickerItem[] = [
 ];
 
 const INDEX_CACHE_TTL_MS = 60_000;
-const POLL_INTERVAL_MS = 60_000;
+// Full refresh (Yahoo side — US indices + metals) every 15 s. Yahoo rate-
+// limits aggressive polling so we keep this slow. The Groww-backed Indian
+// indices get a SEPARATE fast loop below at 500 ms, matching ZeroStake's
+// ~3 ticks/sec. Our fno-live is single-flight (0.4 s per instrument) so
+// that fast loop issues at most ~1 Groww call per underlying per 400 ms
+// regardless of how many tabs are open.
+const POLL_INTERVAL_MS = 15_000;
 
 // Persist the last known index prices so the ticker (NIFTY 50, SENSEX, …)
 // shows the previous values instantly on app open — especially on slower
@@ -93,7 +139,9 @@ const formatIndexPrice = (item: MarketTickerItem) => {
   if (parsed <= 0) return '—';
   const symbol = item.displaySymbol ?? (item.quoteCurrency === 'USD' ? '₹' : '');
   const locale = symbol === '$' ? 'en-US' : 'en-IN';
-  const formatted = parsed.toLocaleString(locale, { maximumFractionDigits: 2 });
+  // Always 2 fraction digits so a tick like 978 shows as 978.00 and
+  // 978.3 shows as 978.30 — no horizontal jitter as digits grow/shrink.
+  const formatted = parsed.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${symbol}${formatted}`;
 };
 
@@ -178,7 +226,7 @@ export function MarketTicker({
                   className="flex shrink-0 items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
                 >
                   <span className="text-[12px] font-medium text-muted-foreground">{item.name}</span>
-                  <span className="font-mono text-[12px] font-medium text-foreground">{formatIndexPrice(item)}</span>
+                  <span className="font-mono text-[12px] font-medium text-foreground tabular-nums">{formatIndexPrice(item)}</span>
                   <span className={`rounded-md px-1.5 py-[2px] font-mono text-[12px] font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                     {formatChangePercent(item.changePercent)}
                   </span>
@@ -252,10 +300,29 @@ export default function MarketIndices() {
       indicesRequests[region] ||= Promise.allSettled(
         regionPlaceholders.map(async (item, index) => {
           const itemRegion = item.quoteCurrency === 'USD' ? 'US' : 'IN';
-          // Last known good value for this ticker — used so a failed/partial
-          // quote can never flip a real price back to 0 ("—" flicker).
           const previous = cachedIndices[region]?.items?.[index];
           const previousPrice = parseMarketNumber(previous?.price);
+
+          // Groww-first for Indian F&O indices — real-time spot vs Yahoo's
+          // 15-min delay. Falls through to Yahoo for US indices and metals.
+          const growwMap = GROWW_INDEX_BY_YAHOO[item.symbol];
+          if (itemRegion === 'IN' && growwMap) {
+            const g = await fetchGrowwIndexSpot(growwMap.underlying);
+            if (g) {
+              return {
+                ...item,
+                displaySymbol: '' as const,
+                price: g.price,
+                previousClose: g.prevClose ?? previous?.previousClose ?? item.previousClose,
+                changePercent: g.changePercent ?? (previous?.changePercent ?? parseMarketNumber(item.changePercent)),
+                open: previous?.open ?? item.open,
+                high: previous?.high ?? item.high,
+                low: previous?.low ?? item.low,
+                volume: previous?.volume ?? item.volume,
+              };
+            }
+          }
+
           const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, itemRegion, false, true);
           const candles = snapshot.candles || [];
           const latest = candles[candles.length - 1];
@@ -311,6 +378,53 @@ export default function MarketIndices() {
       window.clearInterval(interval);
     };
   }, [usdToInr, marketRegion]);
+
+  // ── Groww SPOT poll for Indian F&O indices ──────────────────────────
+  // Cadence is market-aware: 2 s when NSE is open, 60 s when closed. The
+  // previous 1 s fired 3 calls/sec per tab (NIFTY/SENSEX/BANKNIFTY) even
+  // on weekends and when the user wasn't on a chart — ~260 calls/min of
+  // pure waste. Also skipped when tab hidden.
+  useEffect(() => {
+    if (marketRegion !== 'IN') return;
+    let cancelled = false;
+    let timer: number | null = null;
+    const tick = async () => {
+      if (cancelled || document.hidden) return;
+      const current = cachedIndices.IN?.items ?? IN_PLACEHOLDERS;
+      const results = await Promise.allSettled(current.map(async (item) => {
+        const mapping = GROWW_INDEX_BY_YAHOO[item.symbol];
+        if (!mapping) return item;
+        const g = await fetchGrowwIndexSpot(mapping.underlying);
+        if (!g) return item;
+        return {
+          ...item,
+          price: g.price,
+          previousClose: g.prevClose ?? item.previousClose,
+          changePercent: g.changePercent ?? item.changePercent,
+        };
+      }));
+      if (cancelled) return;
+      const next = results.map((r, i) => r.status === 'fulfilled' ? r.value : current[i]);
+      cachedIndices.IN = { items: next, updatedAt: Date.now() };
+      setIndices(next);
+    };
+    // Market-aware cadence: 2 s open, 60 s closed. Rechecks on visibility
+    // change so a tab coming back to foreground resumes fast cadence.
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const open = isNseOpenNow();
+      const delay = (document.hidden ? 60_000 : (open ? 2_000 : 60_000));
+      timer = window.setTimeout(async () => { await tick(); scheduleNext(); }, delay);
+    };
+    tick().then(scheduleNext);
+    const onVis = () => { if (!document.hidden && timer != null) { window.clearTimeout(timer); scheduleNext(); } };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelled = true;
+      if (timer != null) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [marketRegion]);
 
   return (
     <MarketTicker

@@ -14,6 +14,11 @@ export interface Contract {
 export interface Snapshot {
   source: string; kind: ContractKind; exchangeAt: string; ingestedAt: string;
   underlying: Underlying; contracts: Contract[]; quality: Quality; rejectedRows: number;
+  /** Every tradeable expiry for this underlying/kind. Options chain returns
+   *  bars for ONE expiry at a time; this list surfaces the full ladder so the
+   *  expiry picker can show weekly + monthly even when `contracts` only has
+   *  the current expiry's legs. */
+  allExpiries?: string[];
 }
 export interface Rights {
   evidence: string; automatedAccess: boolean; display: boolean; storage: boolean;

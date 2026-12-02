@@ -74,7 +74,23 @@ Deno.serve(async req => {
       const chainResult = await service.read(instrument, 'options');
       if (chainResult.status === 'unavailable') return respond(chainResult);
       const snap = chainResult.snapshot;
-      const expiries = [...new Set(snap.contracts.map(c => c.expiry))].sort();
+      // Options expiries: prefer the chain's full ladder (expiryDetailsDto
+      // .expiryDates has every weekly + monthly); fall back to the contract
+      // list if the adapter didn't surface it.
+      const expiries = snap.allExpiries?.length
+        ? [...snap.allExpiries].sort()
+        : [...new Set(snap.contracts.map(c => c.expiry))].sort();
+      // Futures expiries: fetch separately — they're ALWAYS monthly while
+      // index options have weekly too, so a NIFTY futures picker shouldn't
+      // show "2 Dec weekly". Degrade silently if the futures call fails.
+      let futuresExpiries = expiries;
+      try {
+        const futResult = await service.read(instrument, 'futures');
+        if (futResult.status !== 'unavailable') {
+          const futs = [...new Set(futResult.snapshot.contracts.map(c => c.expiry))].sort();
+          if (futs.length) futuresExpiries = futs;
+        }
+      } catch { /* leave futuresExpiries == options list */ }
       const lotByExpiry: Record<string, number> = {};
       for (const c of snap.contracts) {
         const lot = Number(c.lotSize);
@@ -97,7 +113,7 @@ Deno.serve(async req => {
           pricedAt: Date.now(),
           marketOpen: marketOpen(Date.now()),
           expiries,
-          futuresExpiries: expiries,
+          futuresExpiries,
           lotSize: defaultLot ?? 0,
           strikeStep,
           lotSizesByExpiry: lotByExpiry,
@@ -111,7 +127,13 @@ Deno.serve(async req => {
     if (result.status === 'unavailable') return respond(result);
     const filtered = filterContracts(result.snapshot, input.expiry, Date.now(), input.operation === 'replay');
     if (input.expiry && filtered.code) return respond({ status: 'unavailable', code: filtered.code, message: 'The requested expiry has no available contracts.', retryAfterSeconds: policy.refreshSeconds });
-    const expiries = [...new Set(filtered.contracts.map(row => row.expiry))];
+    // Options: prefer the chain's full expiry ladder (Groww returns one
+    // expiry's strikes at a time, but expiryDetailsDto.expiryDates has them
+    // all — weekly + monthly). Futures already have one bar per expiry so
+    // the contract-derived list is correct.
+    const expiries = result.snapshot.kind === 'options' && result.snapshot.allExpiries?.length
+      ? [...result.snapshot.allExpiries]
+      : [...new Set(filtered.contracts.map(row => row.expiry))];
     if (input.operation === 'expiries') return respond({ status: result.status, expiries, exchangeAt: result.snapshot.exchangeAt, ingestedAt: result.snapshot.ingestedAt, freshness: result.freshness });
     // Page by strike so CE and PE cannot split across pages; never fetch per strike.
     const keys = [...new Set(filtered.contracts.map(row => result.snapshot.kind === 'options' ? String(row.strike) : row.id))];

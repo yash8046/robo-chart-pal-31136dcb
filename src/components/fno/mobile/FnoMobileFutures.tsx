@@ -18,7 +18,7 @@ const compact = (v: number | null | undefined) =>
     : Math.abs(v) >= 1e5
     ? `${(v / 1e5).toFixed(2)}L`
     : Math.abs(v) >= 1000
-    ? `${(v / 1000).toFixed(1)}K`
+    ? `${(v / 1000).toFixed(2)}K`
     : `${v}`;
 
 export default function FnoMobileFutures({ quote, board, source, sourceMessage, onTrade }: Props) {

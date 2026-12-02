@@ -33,7 +33,7 @@ import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 import { useSubscription } from '@/hooks/useSubscription';
-import FnoTerminalChart, { type LatestBarSummary } from './FnoTerminalChart';
+import FnoTerminalChart, { type FnoChartSource, type LatestBarSummary } from './FnoTerminalChart';
 import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverlay';
 import FnoTerminalTicket from './FnoTerminalTicket';
 import { type FnoTerminalTicket as FnoTerminalTicketType } from './FnoTerminalOrderTicket';
@@ -123,6 +123,7 @@ export default function FnoTerminalLayout({
   // candle the user is actually looking at, especially off-hours when the
   // stream has no fresh ticks but the historical bars are valid.
   const [latestBar, setLatestBar] = useState<LatestBarSummary | null>(null);
+  const [chartSource, setChartSource] = useState<FnoChartSource>(null);
   useEffect(() => {
     setLatestBar(null);
   }, [symbol, timeframe]);
@@ -225,11 +226,16 @@ export default function FnoTerminalLayout({
     return null;
   }, [kind, futuresExpiry, expiry, strike, ticketSide, symbol, inst.kind]);
 
+  // Single-contract tick WebSocket — ZeroStake-style sub-second price feel.
+  // Previously gated to pro/trader; ungated because one focused contract per
+  // open terminal is bounded load (server dedups across clients, and each
+  // socket still obeys the 10-opens/min rate limit). Free-tier users now get
+  // the same freshness as ZS without waiting for the next REST poll.
   const batchTicks = useFnoBatchTicks({
     contractIds: focusedContractId ? [focusedContractId] : [],
     exchange: inst.kind === 'commodity' ? 'MCX' : 'NSE',
     cadenceMs: 400,
-    enabled: mode === 'live' && advanced && !!focusedContractId,
+    enabled: mode === 'live' && !!focusedContractId,
   });
   const liveTick = focusedContractId ? batchTicks?.[focusedContractId] : undefined;
 
@@ -251,7 +257,12 @@ export default function FnoTerminalLayout({
   }, [liveTick, kind, futuresContract, optionQuote, quote]);
 
   const contractChangePct = useMemo(() => {
-    if (liveTick?.dayChangePerc != null) return liveTick.dayChangePerc;
+    // Groww's batch-tick endpoint returns dayChangePerc=0 on weekends
+    // (its "close" field == today's ltp when market is shut), so a zero
+    // means "no fresh move" not "flat day". Prefer the server-enriched
+    // futuresContract.changePct which is computed against the actual
+    // previous session's close via the daily chart.
+    if (liveTick?.dayChangePerc != null && liveTick.dayChangePerc !== 0) return liveTick.dayChangePerc;
     if (kind === 'futures') return futuresContract?.changePct ?? change;
     return optionQuote?.changePct ?? null;
   }, [liveTick, kind, futuresContract, optionQuote, change]);
@@ -359,19 +370,48 @@ export default function FnoTerminalLayout({
               </div>
             ) : quote ? (
               <>
+                {/* Chart ALWAYS uses the focused F&O contract id when the
+                 *  user is looking at a specific future/option — so NIFTY
+                 *  futures show NIFTY26DECFUT bars (not NIFTY index), stock
+                 *  futures show the FUT contract (not the cash stock), and
+                 *  options show the strike's own candles (not the underlying).
+                 *  Falls back to the bare symbol only if no contract id can
+                 *  be reconstructed (missing expiry/strike). */}
                 <FnoTerminalChart
                   mode="live"
-                  symbol={inst.kind === 'commodity' && focusedContractId ? focusedContractId : symbol}
-                  exchange={inst.kind === 'commodity' ? 'MCX' : 'NSE'}
+                  symbol={focusedContractId ?? symbol}
+                  exchange={inst.exchange === 'BSE' ? 'BSE' : inst.kind === 'commodity' ? 'MCX' : 'NSE'}
                   intervalMinutes={timeframe as never}
-                  liveLtp={contractLtp ?? quote.spot}
+                  liveLtp={contractLtp ?? null}
                   yahooFallback={inst.kind === 'commodity' ? inst.underlyingYahoo : null}
                   scaleToIndianSpot={inst.kind === 'commodity' ? (contractLtp ?? quote.spot) : null}
                   onLatestBar={setLatestBar}
+                  onSourceChange={setChartSource}
+                  // Hand the server {symbol, kind, expiry, strike?, side?} so
+                  // it can ask Groww's own search for the canonical contract
+                  // id when the client's guess returns 0 candles. Handles
+                  // SENSEX weekly (D-format), BANKEX, MCX variants, and any
+                  // new grammar Groww introduces — client stays dumb.
+                  resolveHint={
+                    kind === 'futures' && (futuresExpiry ?? expiry)
+                      ? { symbol, kind: 'futures', expiry: futuresExpiry ?? expiry }
+                      : kind === 'options' && expiry && strike != null
+                        ? { symbol, kind: 'options', expiry, strike, side: ticketSide }
+                        : undefined
+                  }
+                  /* No volumeDivisor — show raw per-bar quantity, matching
+                   * ZeroStake's display (the overlay reads "46.87K", not
+                   * "721 lots", even though that's 721 × 65 shares). */
                 />
                 <FnoTerminalOverlay
                   symbolLabel={symbolLabel}
                   timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
+                  // Overlay shows the SAME value the chart's rightmost bar
+                  // shows. The chart extends its tail candle to `liveLtp`
+                  // (which is `contractLtp`) via candleSeries.update, so
+                  // reading `contractLtp` here keeps overlay and chart in
+                  // lockstep. Fallback to the chart's reported latest bar
+                  // close only if the live tick hasn't arrived yet.
                   ltp={contractLtp ?? latestBar?.close ?? quote.spot ?? null}
                   changePct={contractChangePct ?? change ?? null}
                   changeAbs={
@@ -379,11 +419,11 @@ export default function FnoTerminalLayout({
                       ? ((contractLtp ?? latestBar?.close ?? quote.spot) * contractChangePct) / 100
                       : null
                   }
-                  // Prefer the chart's own latest-bar volume — matches the
-                  // last visible bar the user sees. Only fall back to the
-                  // batch stream (session day total) when the chart has no
-                  // bar yet.
-                  volume={latestBar?.volume ?? liveTick?.volume ?? null}
+                  // Overlay shows the last 5m BAR's traded volume (quantity),
+                  // not day-cumulative — matches ZeroStake's chart. The chart
+                  // already computed per-bar from Groww's cumulative series.
+                  volume={latestBar?.volume ?? null}
+                  source={chartSource}
                   onPickTimeframe={() => setInstSheet(true)}
                 />
               </>
@@ -398,59 +438,67 @@ export default function FnoTerminalLayout({
           <FnoTerminalChartToolbar
             clock={clockLabel}
             marketOpen={!!quote?.marketOpen}
+            kind={kind}
+            onKindChange={setKind}
             onPositions={onOpenPositions}
             onSearch={() => setInstSheet(true)}
-            onLayout={() => setKind(kind === 'futures' ? 'options' : 'futures')}
           />
 
-          {/* Compact Options row — only shown when the user flipped to Options
-              mode. Futures mode skips this entirely so the chart fills the
-              screen, matching the ZeroStake reference. */}
-          {kind === 'options' && (
-            <div className="shrink-0 border-b border-border/30 px-3 pb-2 pt-2">
-              <div className="grid grid-cols-[1fr_auto_1fr] gap-2">
-                <button
-                  type="button"
-                  onClick={() => setExpirySheet(true)}
-                  className="flex min-h-10 items-center justify-between gap-1 rounded-xl bg-card/60 px-3 text-xs font-semibold active:scale-[0.98]"
-                >
-                  <span className="text-[9px] uppercase text-muted-foreground">Expiry</span>
-                  <span className="font-mono">
-                    {expiry ? fmtExpiry(expiry) : '—'}
-                  </span>
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                </button>
-                <div className="flex rounded-xl bg-card/60">
-                  {(['CE', 'PE'] as const).map(s => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setTicketSide(s)}
-                      className={cn(
-                        'min-h-10 min-w-11 rounded-xl text-xs font-bold transition-colors',
-                        ticketSide === s
-                          ? s === 'CE'
-                            ? 'bg-gain/15 text-gain'
-                            : 'bg-loss/15 text-loss'
-                          : 'text-muted-foreground',
-                      )}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setStrikeSheet(true)}
-                  className="flex min-h-10 items-center justify-between gap-1 rounded-xl bg-card/60 px-3 text-xs font-semibold active:scale-[0.98]"
-                >
-                  <span className="text-[9px] uppercase text-muted-foreground">Strike</span>
-                  <span className="font-mono">{strike ?? '—'}</span>
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                </button>
-              </div>
+          {/* Compact row above the ticket: Expiry always shows so users can
+              pick a different-dated contract in BOTH futures and options mode
+              (previously only options had it, so futures was stuck on the
+              chain's weekly expiry — that was the "can't change expiry on
+              mobile" bug). In futures mode, the CE/PE + Strike controls hide
+              because they don't apply; the expiry pill spans full width. */}
+          <div className="shrink-0 border-b border-border/30 px-3 pb-2 pt-2">
+            <div className={cn('grid gap-2', kind === 'options' ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-1')}>
+              <button
+                type="button"
+                onClick={() => setExpirySheet(true)}
+                className="flex min-h-10 items-center justify-between gap-1 rounded-xl bg-card/60 px-3 text-xs font-semibold active:scale-[0.98]"
+              >
+                <span className="text-[9px] uppercase text-muted-foreground">Expiry</span>
+                <span className="font-mono">
+                  {(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)
+                    ? fmtExpiry(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)
+                    : '—'}
+                </span>
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              </button>
+              {kind === 'options' && (
+                <>
+                  <div className="flex rounded-xl bg-card/60">
+                    {(['CE', 'PE'] as const).map(s => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setTicketSide(s)}
+                        className={cn(
+                          'min-h-10 min-w-11 rounded-xl text-xs font-bold transition-colors',
+                          ticketSide === s
+                            ? s === 'CE'
+                              ? 'bg-gain/15 text-gain'
+                              : 'bg-loss/15 text-loss'
+                            : 'text-muted-foreground',
+                        )}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStrikeSheet(true)}
+                    className="flex min-h-10 items-center justify-between gap-1 rounded-xl bg-card/60 px-3 text-xs font-semibold active:scale-[0.98]"
+                  >
+                    <span className="text-[9px] uppercase text-muted-foreground">Strike</span>
+                    <span className="font-mono">{strike ?? '—'}</span>
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  </button>
+                </>
+              )}
             </div>
-          )}
+          </div>
 
           {/* ZeroStake-style trading ticket: Market/Limit + Intraday/Till
               Expiry + per-side Buy/Sell with required margin on each button. */}
@@ -557,41 +605,77 @@ export default function FnoTerminalLayout({
         </SheetContent>
       </Sheet>
 
-      {/* Expiry picker */}
+      {/* Expiry + contract-kind picker — one sheet exposes BOTH futures and
+          options expiries (ZeroStake's ContractPicker pattern). Tap an entry
+          and the terminal switches kind + expiry atomically, so the chart,
+          ticket and focused contract id all follow. Expiry lists come from
+          Groww's live chain / futures board so a ZINCMINI only ever shows
+          its own expiries and a NIFTY shows 4 weeklies + 3 monthlies. */}
       <Sheet open={expirySheet} onOpenChange={setExpirySheet}>
         <SheetContent side="bottom" className="z-[200] rounded-t-3xl border-t border-border/40 px-0">
           <SheetHeader className="px-5 pb-2">
-            <SheetTitle>Select Expiry</SheetTitle>
+            <SheetTitle>Select Contract</SheetTitle>
           </SheetHeader>
-          <div className="max-h-[55dvh] overflow-y-auto px-3 pb-6">
-            {quote?.expiries.map(e => {
-              const selected = e === expiry;
-              const monthly = isMonthlyExpiry(inst, e);
-              return (
-                <button
-                  key={e}
-                  type="button"
-                  onClick={() => {
-                    onExpiryChange(e);
-                    setExpirySheet(false);
-                  }}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3.5 text-left active:scale-[0.99]',
-                    selected ? 'bg-primary/15 text-primary' : 'hover:bg-card/60',
-                  )}
-                >
-                  <span className="font-mono text-sm font-semibold">{fmtExpiry(e)}</span>
-                  <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
-                      monthly ? 'bg-primary/15 text-primary' : 'bg-muted/40 text-muted-foreground',
-                    )}
-                  >
-                    {monthly ? 'Monthly' : 'Weekly'}
-                  </span>
-                </button>
+          <div className="max-h-[70dvh] overflow-y-auto px-3 pb-6">
+            {(() => {
+              // Futures ladder — live board from the server.
+              const futExpiries = Array.from(new Set((liveFutures.board ?? []).map(f => f.expiry))).sort();
+              // Options ladder — Groww's expiryDetailsDto.expiryDates (full
+              // weekly + monthly set, surfaced via fno-live's quote op).
+              const chainOptExpiries = (quote?.expiries ?? []).slice().sort();
+              const activeExp = kind === 'futures' ? (futuresExpiry ?? expiry) : expiry;
+
+              const Section = ({ label, items, active }: { label: string; items: string[]; active: 'futures' | 'options' }) => (
+                items.length ? (
+                  <div className="mb-4">
+                    <div className="px-3 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {label}
+                    </div>
+                    {items.map(e => {
+                      const selected = active === kind && e === activeExp;
+                      const monthly = isMonthlyExpiry(inst, e);
+                      return (
+                        <button
+                          key={`${active}-${e}`}
+                          type="button"
+                          onClick={() => {
+                            // Switch kind first so the chart's focusedContractId
+                            // reflects the picked segment (FUT vs CE/PE).
+                            if (active !== kind) setKind(active);
+                            onExpiryChange(e);
+                            setExpirySheet(false);
+                          }}
+                          className={cn(
+                            'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3.5 text-left active:scale-[0.99]',
+                            selected ? 'bg-primary/15 text-primary' : 'hover:bg-card/60',
+                          )}
+                        >
+                          <span className="font-mono text-sm font-semibold">{fmtExpiry(e)}</span>
+                          <span
+                            className={cn(
+                              'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
+                              monthly ? 'bg-primary/15 text-primary' : 'bg-muted/40 text-muted-foreground',
+                            )}
+                          >
+                            {monthly ? 'Monthly' : 'Weekly'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null
               );
-            })}
+
+              if (!futExpiries.length && !chainOptExpiries.length) {
+                return <p className="px-3 py-6 text-center text-sm text-muted-foreground">No contracts available yet.</p>;
+              }
+              return (
+                <>
+                  <Section label="Futures" items={futExpiries} active="futures" />
+                  <Section label="Options" items={chainOptExpiries} active="options" />
+                </>
+              );
+            })()}
           </div>
         </SheetContent>
       </Sheet>
