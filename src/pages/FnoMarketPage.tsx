@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import DesktopLayout from '@/components/DesktopLayout';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -20,6 +19,9 @@ import OptionStrategyBuilder from '@/components/fno/OptionStrategyBuilder';
 import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
 import FnoMobileLayout from '@/components/fno/mobile/FnoMobileLayout';
 import FnoTerminalLayout from '@/components/fno/terminal/FnoTerminalLayout';
+import FnoOverview from '@/components/fno/shell/FnoOverview';
+import { FNO_SECTIONS, isFnoSection, type FnoSection } from '@/components/fno/shell/sections';
+import { FnoStatus } from '@/components/fno/shell/FnoUi';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
 import { fmtExpiry, inr, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useFnoRealtime } from '@/lib/fno/realtime';
@@ -29,9 +31,7 @@ import { FnoExplainButton } from '@/components/fno/FnoAiInsight';
 import FnoDisabled from '@/components/fno/FnoDisabled';
 import ReplayPanel from '@/components/replay/ReplayPanel';
 
-/** One F&O screen: live practice tabs plus Replay (past sessions) as a mode, not a separate silo. */
-const TABS = ['chain', 'futures', 'positions', 'orders', 'strategy', 'replay'] as const;
-type Tab = typeof TABS[number];
+/** F&O hub: an overview landing plus one dedicated screen per workflow, addressed by ?tab= (old deep links keep working). */
 const RANGES = [5, 10, 15] as const;
 const IV_LABEL: Record<string, string> = { india_vix: 'IV · India VIX', historical_realized: 'IV · realized vol', fallback: 'IV · fallback' };
 
@@ -66,7 +66,11 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
     ?? instruments.find(i => i.symbol === defaultSymbol)?.symbol
     ?? instruments[0]?.symbol
     ?? (marketFilter === 'commodity' ? 'GOLD' : 'NIFTY');
-  const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? params.get('tab') as Tab : 'chain';
+  const rawTab = params.get('tab');
+  const section: FnoSection = isFnoSection(rawTab) ? rawTab : 'overview';
+  // Desktop has no separate Trade screen: the chain is its trading surface.
+  const tab = section === 'trade' && !isMobile ? 'chain' : section;
+  const open = (s: FnoSection) => setParams(p => { const n = new URLSearchParams(p); n.delete('view'); if (s === 'overview') n.delete('tab'); else n.set('tab', s); return n; });
   const set = (patch: Record<string, string>) => setParams(p => { const n = new URLSearchParams(p); Object.entries(patch).forEach(([k, v]) => n.set(k, v)); return n; }, { replace: true });
   const inst = findInstrument(symbol);
   const replay = tab === 'replay';
@@ -90,11 +94,20 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   if (!settings.enabled) return <FnoDisabled />;
   if (!inst) return <DesktopLayout><p className="p-4 text-muted-foreground">No instruments available.</p></DesktopLayout>;
 
-  // Mobile viewport gets the F&O Trading Terminal — unified LIVE + REPLAY shell
-  // with a big candle chart up top and an inline order ticket. The older
-  // tabbed mobile layout is still available at ?view=tabs for anyone who
-  // prefers the chain-first density.
-  const wantsTabs = params.get('view') === 'tabs';
+  // Mobile: overview hub by default; Trade/Replay open the chart terminal; other tools are dedicated screens.
+  if (isMobile && tab === 'overview') {
+    return (
+      <main className="fno-mobile flex min-h-[100dvh] w-full flex-col bg-background safe-area-top" style={{ paddingBottom: 'calc(var(--app-safe-area-inset-bottom) + 80px)' }}>
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/95 px-3 py-2 backdrop-blur-xl">
+          <h1 className="text-lg font-bold">F&amp;O</h1>
+          <div className="ml-auto w-40"><AppSelect compact searchable placeholder={pickerLabel ?? 'F&O instrument'} value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0" aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
+        </header>
+        <FnoOverview layout="mobile" inst={inst} quote={quote} isLoading={isLoading} unavailableMessage={data?.status === 'unavailable' ? data.message : undefined} change={change} expiry={expiry} onExpiryChange={setExpiry} liveChain={{ ...liveChain, rows }} liveFutures={liveFutures} onOpen={open} />
+      </main>
+    );
+  }
+  const wantsTabs = params.get('view') === 'tabs' || ['chain', 'futures', 'positions', 'orders', 'strategy'].includes(tab);
   if (isMobile && !wantsTabs) {
     const mode: 'live' | 'replay' = replay ? 'replay' : 'live';
     return (
@@ -111,7 +124,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           onRefresh={() => refetch()}
           change={change}
           mode={mode}
-          onModeChange={m => set({ tab: m === 'replay' ? 'replay' : 'chain' })}
+          onModeChange={m => set({ tab: m === 'replay' ? 'replay' : 'trade' })}
           replayChildren={
             <ReplayPanel
               symbol={symbol}
@@ -122,8 +135,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           }
           expiry={expiry}
           onExpiryChange={setExpiry}
-          onOpenPositions={() => set({ tab: 'positions', view: 'tabs' })}
-          onOpenOrders={() => set({ tab: 'orders', view: 'tabs' })}
+          onOpenPositions={() => open('positions')}
+          onOpenOrders={() => open('orders')}
         />
       </>
     );
@@ -132,8 +145,9 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
     return (
       <>
         <FnoMobileLayout
-          tab={tab}
+          tab={tab as 'chain' | 'futures' | 'positions' | 'orders' | 'strategy' | 'replay'}
           onTabChange={v => set({ tab: v })}
+          onBack={() => open('overview')}
           symbol={symbol}
           onSymbolChange={v => { setExpiry(''); set({ symbol: v }); }}
           instruments={instruments}
@@ -168,81 +182,89 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
     );
   }
 
+  const sectionMeta = FNO_SECTIONS.find(x => x.id === tab);
+  const showExpiries = (tab === 'chain' || tab === 'strategy') && quote;
+  const quickAdd = (type: 'CE' | 'PE', strike: number, side: 'buy' | 'sell', ltp: number) => {
+    const r = addQuickLeg({ symbol, expiry, kind: 'option', optionType: type, strike, side, snapPrice: ltp });
+    if (!r.ok) toast.error(r.reason ?? 'Could not add to basket');
+    else toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} ${strike} ${type} added`);
+  };
+
   return (
     <DesktopLayout>
       <main className="fno-workspace replay-workspace flex h-[100dvh] min-w-0 flex-col bg-background safe-area-top pb-[calc(var(--app-safe-area-inset-bottom)+88px)] md:pb-0">
-        {/* Sticky header: instrument, spot LTP + day change, status badges, refresh. */}
-        {!replay && <header className="replay-glass shrink-0 border-b border-border px-3 py-2">
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 w-32 sm:w-56"><AppSelect compact searchable placeholder={pickerLabel ?? 'F&O instrument'} value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
-            {quote && <div className="min-w-0 leading-tight">
-              <AnimatedNumber value={quote.spot} cacheKey={`fno-spot-${symbol}`} format={v => inr(v)} className="block truncate font-mono text-sm font-semibold tabular-nums" />
-              {change !== null && <span className={cn('font-mono text-[11px] tabular-nums', change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-muted-foreground')}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</span>}
+        {/* Global F&O bar: instrument, underlying price, market state. Shared by every section. */}
+        <header className="shrink-0 border-b border-border/60 px-5 py-3">
+          <div className="flex items-center gap-4">
+            <h1 className="text-lg font-bold tracking-tight">F&amp;O</h1>
+            <div className="w-56"><AppSelect compact searchable placeholder={pickerLabel ?? 'F&O instrument'} value={symbol} onChange={v => { setExpiry(''); set({ symbol: v }); }} options={fnoInstrumentOptions(instruments)} /></div>
+            {quote && !replay && <div className="flex items-baseline gap-2">
+              <AnimatedNumber value={quote.spot} cacheKey={`fno-spot-${symbol}`} format={v => inr(v)} className="font-mono text-base font-semibold tabular-nums" />
+              {change !== null && <span className={cn('font-mono text-xs tabular-nums', change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-muted-foreground')}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</span>}
             </div>}
-            {quote && <span className={cn('ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', quote.marketOpen ? 'bg-gain/15 text-gain' : 'bg-warning/15 text-warning')}>{quote.marketOpen ? 'Open' : 'Closed'}</span>}
-            {!marketFilter && <Button asChild variant="ghost" size="sm" className="min-h-11 shrink-0 px-2 text-[11px] font-semibold"><Link to="/mcx" aria-label="Open MCX commodities">MCX</Link></Button>}
-            <Button variant="ghost" size="icon" className={cn('min-h-11 min-w-11 shrink-0', !quote && 'ml-auto')} aria-label="Refresh" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
+            <div className="ml-auto flex items-center gap-2">
+              {!replay && <FnoStatus tone={liveChain.source === 'live' ? 'gain' : liveChain.source === 'unavailable' ? 'warning' : 'muted'}>{liveChain.source === 'live' ? `Live · ${liveChain.providerName ?? 'feed'}` : liveChain.source === 'unavailable' ? 'Feed offline' : 'Model prices'}</FnoStatus>}
+              {quote && !replay && <FnoStatus tone={quote.marketOpen ? 'gain' : 'warning'}>{quote.marketOpen ? 'Market open' : 'Market closed'}</FnoStatus>}
+              {quote && !replay && <span className="text-[11px] text-muted-foreground">{IV_LABEL[quote.ivSource] ?? 'IV'} · {quote.asOf > 0 ? new Date(quote.asOf).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST' : 'time unavailable'}</span>}
+              {settings.tradingKill && <FnoStatus tone="warning">Orders paused</FnoStatus>}
+              {inst.reviewDue && <FnoStatus tone="warning">Review due</FnoStatus>}
+              {!marketFilter && <Button asChild variant="ghost" size="sm" className="min-h-10 px-3 text-xs font-semibold"><Link to="/mcx" aria-label="Open MCX commodities">MCX</Link></Button>}
+              <Button variant="ghost" size="icon" className="min-h-10 min-w-10" aria-label="Refresh" onClick={() => refetch()} disabled={isFetching || replay}><RefreshCw className={cn(isFetching && 'animate-spin')} /></Button>
+            </div>
           </div>
-          <div className="mt-1.5 flex gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Instrument details">
-            <span className={cn('pill-chip shrink-0 text-[10px]', liveChain.source === 'live' && 'bg-gain/15 text-gain')}>
-              {liveChain.source === 'live' ? `Live · ${liveChain.providerName ?? 'feed'}` : liveChain.source === 'unavailable' ? 'Feed offline' : 'Model prices'}
-            </span>
-            {quote && <span className="pill-chip shrink-0 text-[10px]">Spot · {quote.asOf > 0 ? new Date(quote.asOf).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST' : 'time unavailable'}</span>}
-            <span className="pill-chip shrink-0 text-[10px]">Lot {quote?.lotSize ?? inst.lotSize}</span>
-            {expiry && <span className="pill-chip shrink-0 text-[10px]">Exp {fmtExpiry(expiry)}</span>}
-            {quote && <span className="pill-chip shrink-0 text-[10px]">{IV_LABEL[quote.ivSource] ?? 'IV'}</span>}
-            {settings.tradingKill && <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] text-warning">Orders paused</span>}
-            {inst.reviewDue && <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] text-warning">Review due</span>}
-          </div>
-        </header>}
-        <Tabs value={tab} onValueChange={v => set({ tab: v })} className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 border-b border-border px-3 py-1.5">
-            <TabsList className="grid h-auto w-full grid-cols-6 gap-0 rounded-lg bg-muted/40 p-0.5">
-              {([['chain', 'Chain'], ['futures', 'Futures'], ['positions', 'Positions'], ['orders', 'Orders'], ['strategy', 'Strategy'], ['replay', 'Replay']] as const).map(([v, label]) => <TabsTrigger key={v} value={v} className="min-h-11 min-w-0 rounded-md px-0 text-[10px] sm:text-xs data-[state=active]:bg-primary/15 data-[state=active]:text-primary">{label}</TabsTrigger>)}
-            </TabsList>
-            {(tab === 'chain' || tab === 'strategy') && quote && <div className="mt-1.5 flex gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Expiry">
-              {quote.expiries.map(e => <Button variant="ghost" key={e} type="button" aria-pressed={e === expiry} onClick={() => setExpiry(e)} className={cn('min-h-11 shrink-0 rounded-full border px-3 text-xs', e === expiry ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}>{fmtExpiry(e)}{isMonthlyExpiry(inst, e) ? ' · M' : ' · W'}</Button>)}
-              {tab === 'chain' && <div className="ml-auto flex shrink-0 gap-1">{RANGES.map(r => <Button variant="ghost" key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)} className={cn('min-h-11 rounded-full px-2.5 text-xs', r === range ? 'bg-muted text-foreground' : 'text-muted-foreground')}>±{r}</Button>)}</div>}
+        </header>
+        <div className="flex min-h-0 flex-1">
+          {/* Section rail: one destination per workflow instead of six crammed tabs. */}
+          <nav aria-label="F&O sections" className="w-56 shrink-0 space-y-0.5 border-r border-border/60 p-3">
+            {FNO_SECTIONS.filter(x => !x.mobileOnly).map(x => {
+              const active = x.id === tab;
+              return <button key={x.id} type="button" aria-current={active ? 'page' : undefined} onClick={() => open(x.id)} className={cn('flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors', active ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground')}>
+                <x.icon className="h-4 w-4 shrink-0" />{x.label}
+              </button>;
+            })}
+            <p className="px-3 pt-4 text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Not SEBI/SEC registered; nothing here is investment advice.</p>
+          </nav>
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+            {tab === 'overview' && <FnoOverview layout="desktop" inst={inst} quote={quote} isLoading={isLoading} unavailableMessage={data?.status === 'unavailable' ? `${data.message} Retrying in ${data.retryAfterSeconds}s.` : undefined} change={change} expiry={expiry} onExpiryChange={setExpiry} liveChain={{ ...liveChain, rows }} liveFutures={liveFutures} onOpen={open} />}
+            {tab !== 'overview' && tab !== 'replay' && <div className="mx-auto w-full max-w-7xl px-5 py-4">
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <div className="mr-auto"><h2 className="text-base font-semibold">{sectionMeta?.label}</h2><p className="text-xs text-muted-foreground">{sectionMeta?.hint}{quote ? ` · Lot ${quote.lotSize ?? inst.lotSize}` : ''}</p></div>
+                {tab === 'chain' && settings.aiEnabled && expiry && <FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} />}
+              </div>
+              {showExpiries && <div className="mb-3 flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Expiry">
+                  {quote.expiries.map(e => <button key={e} type="button" aria-pressed={e === expiry} onClick={() => setExpiry(e)} className={cn('min-h-10 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors', e === expiry ? 'border-primary/60 bg-primary/10 text-primary' : 'border-border/60 text-muted-foreground hover:text-foreground')}>{fmtExpiry(e)}<span className="ml-1 opacity-60">{isMonthlyExpiry(inst, e) ? 'M' : 'W'}</span></button>)}
+                </div>
+                {tab === 'chain' && <div className="flex shrink-0 rounded-full bg-muted/40 p-0.5" role="group" aria-label="Strikes around ATM">{RANGES.map(r => <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)} className={cn('min-h-9 rounded-full px-3 text-xs font-medium', r === range ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>±{r}</button>)}</div>}
+              </div>}
+              {isLoading && <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol}…</p>}
+              {data?.status === 'unavailable' && (tab === 'chain' || tab === 'futures' || tab === 'strategy') && <p className="py-4 text-sm text-warning">{data.message} Retrying in {data.retryAfterSeconds}s.</p>}
+              <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
+                {quote && tab === 'chain' && <OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} onQuickAdd={quickAdd} />}
+                {quote && tab === 'futures' && <FuturesPanel quote={quote} board={liveFutures.board} source={liveFutures.source} sourceMessage={liveFutures.message} onTrade={setTicket} />}
+                {quote && tab === 'strategy' && expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}
+                {tab === 'positions' && <FnoPositions marketOpen={!!quote?.marketOpen} />}
+                {tab === 'orders' && <FnoOrdersTab marketOpen={!!quote?.marketOpen} />}
+              </div>
+              {(tab === 'chain' || tab === 'futures') && <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
+                {liveChain.source === 'live'
+                  ? `Live option chain via ${liveChain.providerName ?? 'provider'}. Greeks are Black-Scholes using the live IV. Fills remain at the server's model price.`
+                  : `Premiums are Black-Scholes model prices, not exchange quotes. Index volatility uses India VIX; stock volatility uses completed historical closes. ${liveChain.source === 'unavailable' && liveChain.message ? liveChain.message : 'Underlying prices may be delayed.'}`}
+              </p>}
             </div>}
+            {replay && <ReplayPanel symbol={symbol} onSymbolChange={v => set({ symbol: v })} initialKind={params.get('kind') === 'options' ? 'options' : 'futures'} initialSessionId={params.get('session')} />}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {!replay && isLoading && <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol}…</p>}
-            {!replay && data?.status === 'unavailable' && <p className="p-4 text-sm text-warning">{data.message} Retrying in {data.retryAfterSeconds}s.</p>}
-            {quote && <>
-              <TabsContent value="chain" className="mt-0">{settings.aiEnabled && expiry && <div className="px-3 pt-3"><FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} /></div>}<OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} onQuickAdd={(type, strike, side, ltp) => {
-                const r = addQuickLeg({ symbol, expiry, kind: 'option', optionType: type, strike, side, snapPrice: ltp });
-                if (!r.ok) toast.error(r.reason ?? 'Could not add to basket');
-                else toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} ${strike} ${type} added`);
-              }} /></TabsContent>
-              <TabsContent value="futures" className="mt-0"><FuturesPanel quote={quote} board={liveFutures.board} source={liveFutures.source} sourceMessage={liveFutures.message} onTrade={setTicket} /></TabsContent>
-              <TabsContent value="strategy" className="mt-0">{expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}</TabsContent>
-            </>}
-            <TabsContent value="positions" className="mt-0"><FnoPositions marketOpen={!!quote?.marketOpen} /></TabsContent>
-            <TabsContent value="orders" className="mt-0"><FnoOrdersTab marketOpen={!!quote?.marketOpen} /></TabsContent>
-            <TabsContent value="replay" className="mt-0">{replay && <ReplayPanel symbol={symbol} onSymbolChange={v => set({ symbol: v })} initialKind={params.get('kind') === 'options' ? 'options' : 'futures'} initialSessionId={params.get('session')} />}</TabsContent>
-            {!replay && <footer className="space-y-1 px-3 py-3 text-[11px] leading-snug text-muted-foreground">
-              {liveChain.source === 'live'
-                ? <p>Live option chain via {liveChain.providerName ?? 'provider'}. Greeks are Black-Scholes using the live IV. Fills remain at the server's model price.</p>
-                : <p>Premiums are Black-Scholes model prices, not exchange quotes. Index volatility uses India VIX; stock volatility uses completed historical closes. {liveChain.source === 'unavailable' && liveChain.message ? liveChain.message : 'Underlying prices may be delayed.'}</p>}
-              <p>Practice with virtual money only. Not SEBI/SEC registered; nothing here is investment advice.</p>
-            </footer>}
-          </div>
-        </Tabs>
+        </div>
         <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
-        {/* Floating basket FAB — appears once legs are staged. ZeroStake has
-            it in the header; we float it so it stays visible across tabs. */}
         {basketCount > 0 && (
           <button
             type="button"
             onClick={() => setBasketOpen(true)}
             aria-label={`Open basket (${basketCount} legs)`}
-            className="fixed bottom-20 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-gain text-white shadow-lg shadow-gain/40 active:scale-95"
-            style={{ bottom: 'calc(var(--app-safe-area-inset-bottom, 0px) + 80px)' }}
+            className="fixed bottom-6 right-6 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 active:scale-95"
           >
             <ShoppingBasket className="h-6 w-6" />
-            <span className="absolute -top-1 -right-1 grid h-5 min-w-[1.25rem] place-items-center rounded-full bg-background px-1 text-[10px] font-bold text-foreground">
-              {basketCount}
-            </span>
+            <span className="absolute -top-1 -right-1 grid h-5 min-w-[1.25rem] place-items-center rounded-full bg-background px-1 text-[10px] font-bold text-foreground">{basketCount}</span>
           </button>
         )}
         <QuickBasketSheet open={basketOpen} onOpenChange={setBasketOpen} />

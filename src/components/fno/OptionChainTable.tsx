@@ -2,6 +2,7 @@ import { Fragment, memo, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { chainAnalytics } from '@/lib/fno/chainAnalytics';
 import type { ChainRow, OptionQuote } from '../../../supabase/functions/_shared/options/chain';
 import type { OptionType } from '../../../supabase/functions/_shared/options/math';
 
@@ -263,32 +264,8 @@ function OptionChainTable({ rows, spot, onPick, change = null, iv = null, source
   const views: { id: ChainView; label: string }[] = [{ id: 'calls', label: 'Calls' }, { id: 'both', label: 'Both' }, { id: 'puts', label: 'Puts' }];
   const live = source === 'live';
 
-  // ── Chain analytics (OI, PCR, Max Pain) from the loaded rows ──
-  // When the feed carries OI (live path), compute the ZeroStake header strip:
-  // CE/PE OI totals, PCR, and Max Pain (strike with the minimum writer loss).
-  const analytics = useMemo(() => {
-    let ceOi = 0, peOi = 0;
-    for (const r of rows) { ceOi += r.ce.oi ?? 0; peOi += r.pe.oi ?? 0; }
-    const hasOi = ceOi > 0 || peOi > 0;
-    const pcr = hasOi && ceOi > 0 ? peOi / ceOi : null;
-    // Max Pain — classic simplification: strike that minimises total writer pain
-    // = sum over strikes of (max(S*-Kᵢ,0)·CE_oi(Kᵢ) + max(Kᵢ-S*,0)·PE_oi(Kᵢ))
-    let maxPain: number | null = null;
-    if (hasOi) {
-      let best = Infinity;
-      for (const candidate of rows) {
-        let pain = 0;
-        for (const k of rows) {
-          const ceOi = k.ce.oi ?? 0;
-          const peOi = k.pe.oi ?? 0;
-          pain += Math.max(0, candidate.strike - k.strike) * ceOi;
-          pain += Math.max(0, k.strike - candidate.strike) * peOi;
-        }
-        if (pain < best) { best = pain; maxPain = candidate.strike; }
-      }
-    }
-    return { ceOi, peOi, pcr, maxPain, hasOi };
-  }, [rows]);
+  // Chain analytics (OI, PCR, Max Pain) shared with the F&O overview.
+  const analytics = useMemo(() => chainAnalytics(rows), [rows]);
 
   return (
     <div className="space-y-2 px-2 pt-2">
