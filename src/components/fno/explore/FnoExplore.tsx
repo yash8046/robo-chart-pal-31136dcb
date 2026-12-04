@@ -11,6 +11,7 @@ import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import { chainAnalytics } from '@/lib/fno/chainAnalytics';
 import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
+import { requestLiveFno } from '@/lib/fno/liveRequest';
 import {
   absChange, contractKey, contractName, daysToExpiry, isWatched, popularContracts, readRecent, readWatch,
   recordRecent, toggleWatch, topMovers, withLive, type FnoContractItem, type SavedContract,
@@ -36,6 +37,49 @@ const isNseOpen = () => {
   const m = d.getUTCHours() * 60 + d.getUTCMinutes();
   return d.getUTCDay() > 0 && d.getUTCDay() < 6 && m >= 555 && m <= 930;
 };
+
+const MCX_MARKETS = [
+  { symbol: 'GOLD', label: 'Gold' },
+  { symbol: 'SILVER', label: 'Silver' },
+  { symbol: 'CRUDEOIL', label: 'Crude Oil' },
+  { symbol: 'NATURALGAS', label: 'Natural Gas' },
+] as const;
+
+interface McxFuturePrice { symbol: string; ltp: number | null; changePct: number | null }
+interface McxFuturesResponse {
+  snapshot?: {
+    underlying?: { lastPrice?: number | null };
+    contracts?: Array<{ expiry: string; ltp: number | null; changePercent: number | null }>;
+  };
+}
+
+/** One restrained refresh per minute for the four discovery cards; absent prices stay absent. */
+function useMcxFuturePrices(markets: readonly { symbol: string; label: string }[]) {
+  return useQuery({
+    queryKey: ['fno-explore-mcx-prices', markets.map(m => m.symbol)],
+    queryFn: async (): Promise<McxFuturePrice[]> => Promise.all(markets.map(async market => {
+      try {
+        const data = await requestLiveFno<McxFuturesResponse>({ operation: 'futures', underlying: market.symbol, offset: 0, limit: 50 });
+        const snapshot = data && 'snapshot' in data ? data.snapshot : undefined;
+        const contracts = snapshot?.contracts ?? [];
+        const front = [...contracts].sort((a, b) => a.expiry.localeCompare(b.expiry)).find(c => c.ltp != null && c.ltp > 0);
+        const underlying = snapshot?.underlying?.lastPrice;
+        return {
+          symbol: market.symbol,
+          ltp: front?.ltp ?? (underlying != null && underlying > 0 ? underlying : null),
+          changePct: typeof front?.changePercent === 'number' && Number.isFinite(front.changePercent) ? front.changePercent : null,
+        };
+      } catch {
+        return { symbol: market.symbol, ltp: null, changePct: null };
+      }
+    })),
+    enabled: markets.length > 0,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+}
 
 async function yahooSpot(symbol: string): Promise<{ price: number; changePercent: number | null } | null> {
   const yahoo = findInstrument(symbol)?.underlyingYahoo;
@@ -160,6 +204,9 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const symbol = inst.symbol;
+  const mcxMarkets = useMemo(() => MCX_MARKETS.filter(m => instruments.some(i => i.symbol === m.symbol && i.kind === 'commodity')), [instruments]);
+  const mcxPricesQuery = useMcxFuturePrices(mcxMarkets);
+  const mcxPrices = useMemo(() => new Map((mcxPricesQuery.data ?? []).map(p => [p.symbol, p])), [mcxPricesQuery.data]);
   const rows = liveChain.rows;
   const board = liveFutures.board ?? [];
   const a = useMemo(() => chainAnalytics(rows), [rows]);
@@ -280,11 +327,21 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
             <Link to="/mcx" className="flex min-h-9 items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-primary">Open MCX<ChevronRight className="h-3.5 w-3.5" /></Link>
           </div>
           <div className="grid grid-cols-2 gap-1.5 p-2">
-            {[
-              ['GOLD', 'Gold'], ['SILVER', 'Silver'], ['CRUDEOIL', 'Crude Oil'], ['NATURALGAS', 'Natural Gas'],
-            ].filter(([s]) => instruments.some(i => i.symbol === s && i.kind === 'commodity')).map(([s, label]) => (
-              <button key={s} type="button" onClick={() => openUnderlying(s)} className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-background/40 px-3 text-left active:scale-[0.98]"><span><span className="block text-xs font-semibold text-foreground">{label}</span><span className="block text-[9px] text-muted-foreground">{s}</span></span><ChevronRight className="h-3.5 w-3.5 text-muted-foreground" /></button>
-            ))}
+            {mcxMarkets.map(m => {
+              const price = mcxPrices.get(m.symbol);
+              return (
+                <button key={m.symbol} type="button" aria-label={`Open ${m.label} MCX`} onClick={() => openUnderlying(m.symbol)} className="flex min-h-[64px] items-center justify-between gap-2 rounded-xl bg-background/40 px-3 py-2 text-left active:scale-[0.98]">
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-0.5 text-xs font-semibold text-foreground"><span className="truncate">{m.label}</span><ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" /></span>
+                    <span className="block truncate text-[9px] text-muted-foreground">{m.symbol}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-mono text-[12px] font-semibold tabular-nums text-foreground">{price?.ltp ? inr(price.ltp) : mcxPricesQuery.isLoading ? '…' : '—'}</span>
+                    <span className={cn('block font-mono text-[10px] tabular-nums', tone(price?.changePct ?? null))}>{pctText(price?.changePct ?? null)}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </section>
 
