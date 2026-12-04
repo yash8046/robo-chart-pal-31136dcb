@@ -41,7 +41,7 @@ function ToolGrid({ title, tools }: { title: string; tools: Tool[] }) {
 export default function ToolsPage() {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  return <ToolLayout title={t('nav.tools', 'Tools')}>
+  return <ToolLayout title={t('nav.tools', 'Tools')} showTitleHeader={false}>
     <ToolGrid title="General" tools={general} />
     <ToolGrid title="F&O tools" tools={fno.filter(x => isMobile || !x.mobileOnly)} />
   </ToolLayout>;
