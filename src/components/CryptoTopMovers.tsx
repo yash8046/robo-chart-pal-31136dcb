@@ -8,6 +8,8 @@ import { fetchKlines } from '@/lib/binanceApi';
 import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
+import WatchlistStar from '@/components/home/WatchlistStar';
+import { Button } from '@/components/ui/button';
 import Sparkline from './Sparkline';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 
@@ -116,15 +118,12 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
     const spark = sparks[t.symbol];
 
     return (
-      <button
-        onClick={() => handleClick(t.symbol)}
-        className={`rounded-3xl p-4 min-h-[110px] text-left active:scale-95 transition-all duration-150 glass-surface ${
-          t.changePercent >= 0
-            ? 'hover:shadow-[0_0_12px_hsl(142_71%_45%/0.08)]'
-            : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
-        }`}
-      >
-        <div className="flex items-center gap-2">
+      <div className="relative min-w-0">
+        <WatchlistStar symbol={t.symbol} name={t.label} crypto />
+        <Button variant="ghost" onClick={() => handleClick(t.symbol)}
+          className="block h-auto min-h-[110px] w-full whitespace-normal rounded-3xl p-4 text-left glass-surface hover:bg-card">
+
+        <div className="flex items-center gap-2 pr-7">
           <CryptoLogo baseAsset={t.label} size={26} />
           <div className="min-w-0">
             <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{t.label}</div>
@@ -133,10 +132,10 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
         </div>
         <div className="mt-2 flex items-end justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="font-mono text-[16px] font-bold text-foreground">
+            <div className="truncate font-mono text-[16px] font-bold text-foreground">
               {formatMoneyINR(t.price, { decimals: 1 })}
             </div>
-            <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+            <div className={`truncate font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
               {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
               {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
                 <span className="ml-1 text-[10px] font-bold opacity-80">
@@ -149,7 +148,8 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
             <Sparkline data={spark} positive={t.changePercent >= 0} width={56} height={24} className="hidden md:block shrink-0 opacity-90" />
           )}
         </div>
-      </button>
+        </Button>
+      </div>
     );
   };
 

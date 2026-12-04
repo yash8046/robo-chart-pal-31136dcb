@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CryptoLogo from '@/components/CryptoLogo';
+import WatchlistStar from '@/components/home/WatchlistStar';
+import { Button } from '@/components/ui/button';
 import Sparkline from '@/components/Sparkline';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
 import { fetchKlines } from '@/lib/binanceApi';
@@ -40,12 +42,11 @@ function CryptoCard({ crypto, spark, onClick }: { crypto: CryptoCardItem; spark?
   const changeAmount = getChangeAmount(crypto.price, crypto.changePercent);
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="min-h-[110px] rounded-3xl glass-surface p-4 text-left shadow-sm transition-all duration-200 hover:scale-[1.02] hover:shadow-md active:scale-[0.98]"
-    >
-      <div className="mb-2 flex items-start gap-2.5">
+    <div className="relative min-w-0">
+      <WatchlistStar symbol={crypto.symbol} name={crypto.baseAsset} crypto />
+      <Button variant="ghost" type="button" onClick={onClick}
+        className="block h-auto min-h-[110px] w-full whitespace-normal rounded-3xl glass-surface p-4 text-left shadow-sm hover:bg-card active:scale-[0.98]">
+      <div className="mb-2 flex items-start gap-2.5 pr-7">
         <CryptoLogo baseAsset={crypto.baseAsset} size={28} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[12px] font-bold text-foreground">{crypto.baseAsset}</p>
@@ -68,7 +69,8 @@ function CryptoCard({ crypto, spark, onClick }: { crypto: CryptoCardItem; spark?
           <Sparkline data={spark} positive={crypto.changePercent >= 0} width={56} height={24} className="hidden md:block shrink-0 opacity-90" />
         )}
       </div>
-    </button>
+      </Button>
+    </div>
   );
 }
 

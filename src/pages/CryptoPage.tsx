@@ -8,7 +8,7 @@ import { useLiveMarketStore } from '@/stores/liveMarketStore';
 import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate } from 'react-router-dom';
 import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin, BarChart3, ChevronRight } from 'lucide-react';
-import { motion } from 'framer-motion';
+import MarketViewTabs from '@/components/home/MarketViewTabs';
 import CryptoPositions from '@/components/CryptoPositions';
 import UpcomingSips from '@/components/UpcomingSips';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
@@ -45,14 +45,6 @@ const TABS = [
   { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
-
-const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
-
-const getCryptoTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ease-out z-10 active:scale-[0.98] ${
-  isActive
-    ? 'text-primary'
-    : 'text-muted-foreground hover:text-foreground'
-}`;
 
 type TabKey = typeof TABS[number]['key'];
 
@@ -399,29 +391,7 @@ export default function CryptoPage() {
 
             {/* Sliding pill tabs */}
             <div className="mt-3 pb-0.5">
-              <div className="relative inline-flex p-1 rounded-full glass-surface border border-border/40">
-                {TABS.map(tab => {
-                  const isActive = activeTab === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      onClick={() => setActiveTab(tab.key)}
-                      className={getCryptoTabClass(isActive, 'mobile')}
-                    >
-                      {isActive && (
-                        <motion.div
-                          layoutId="crypto-tab-pill"
-                          transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-                          style={{ willChange: 'transform' }}
-                          className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
-                        />
-                      )}
-                      <tab.icon className="w-3.5 h-3.5" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <MarketViewTabs tabs={TABS} value={activeTab} onChange={setActiveTab} label="Crypto views" />
             </div>
           </div>
         </div>
@@ -549,26 +519,7 @@ export default function CryptoPage() {
 
         {/* ── Tabs (centered, below header — matches stock page) ── */}
         <div className="flex-shrink-0 px-8 pt-3 pb-1 flex justify-center">
-          <div className="inline-flex w-fit max-w-full p-1 rounded-full glass-surface border border-border/40">
-            {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
-              const isActive = activeTab === tab.key;
-              return (
-                <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-                  className={getCryptoTabClass(isActive, 'desktop')}>
-                  {isActive && (
-                    <motion.div
-                      layoutId="crypto-desktop-tab-pill"
-                      transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-                      style={{ willChange: 'transform' }}
-                      className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
-                    />
-                  )}
-                  <tab.icon className="w-4 h-4" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <MarketViewTabs tabs={TABS} value={activeTab} onChange={setActiveTab} label="Crypto views" />
         </div>
 
 
@@ -608,12 +559,12 @@ export default function CryptoPage() {
               <CryptoTradeHistory />
             </div>
           )}
-          {isCompactDesktop && activeTab === 'watchlist' && (
+          {activeTab === 'watchlist' && (
             <div className="flex-1 overflow-y-auto scrollbar-thin">
               <CryptoWatchlist onSelect={goToDetail} />
             </div>
           )}
-          <div className="hidden xl:block w-[300px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out">
+          <div className={`${activeTab === 'watchlist' ? 'hidden' : 'hidden xl:block'} w-[300px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out`}>
             <div className="w-[300px] overflow-y-auto scrollbar-thin">
               <CryptoWatchlist onSelect={goToDetail} />
             </div>
