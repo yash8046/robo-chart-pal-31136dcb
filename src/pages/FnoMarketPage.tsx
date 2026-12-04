@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, RefreshCw, ShoppingBasket } from 'lucide-react';
 import QuickBasketSheet from '@/components/fno/QuickBasketSheet';
@@ -17,12 +17,14 @@ import FnoPositions from '@/components/fno/FnoPositions';
 import FnoOpenOrders from '@/components/fno/FnoOpenOrders';
 import OptionStrategyBuilder from '@/components/fno/OptionStrategyBuilder';
 import FnoTradeSheet, { type FnoTicket } from '@/components/fno/FnoTradeSheet';
+import FnoContractSheet from '@/components/fno/FnoContractSheet';
 import FnoMobileLayout from '@/components/fno/mobile/FnoMobileLayout';
 import FnoTerminalLayout from '@/components/fno/terminal/FnoTerminalLayout';
 import FnoExplore from '@/components/fno/explore/FnoExplore';
 import HomeHeaderBar from '@/components/home/HomeHeaderBar';
 import { FNO_SECTIONS, isFnoSection, type FnoSection } from '@/components/fno/shell/sections';
 import { FnoStatus } from '@/components/fno/shell/FnoUi';
+import { contractKey, liveContract, recordRecent, type FnoContractItem } from '@/lib/fno/explore';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
 import { fmtExpiry, inr, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useFnoRealtime } from '@/lib/fno/realtime';
@@ -83,6 +85,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const expiry = quote?.expiries.includes(expiryChoice) ? expiryChoice : quote?.expiries[0] ?? '';
   const [range, setRange] = useState<number>(10);
   const [ticket, setTicket] = useState<FnoTicket | null>(null);
+  const [quickContract, setQuickContract] = useState<FnoContractItem | null>(null);
+  const [pendingQuickTrade, setPendingQuickTrade] = useState<{ symbol: string; ticket: FnoTicket } | null>(null);
   const [basketOpen, setBasketOpen] = useState(false);
   const basketCount = useFnoBasket((s) => s.legs.length);
 
@@ -92,6 +96,72 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const rows = useMemo(() => liveChain.rows, [liveChain.rows, version]);
   const change = quote?.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
+  const hydratedQuick = quickContract?.symbol === symbol
+    ? liveContract(quickContract, quickContract.expiry ?? expiry, rows, liveFutures.board) ?? quickContract
+    : quickContract;
+
+  // A watchlist action can target another underlying. Wait for that symbol's
+  // authoritative quote before mounting the existing server-priced order ticket.
+  useEffect(() => {
+    if (!pendingQuickTrade) return;
+    if (data?.status === 'unavailable' && symbol === pendingQuickTrade.symbol) {
+      setPendingQuickTrade(null);
+      toast.error(data.message);
+      return;
+    }
+    if (!quote || quote.symbol !== pendingQuickTrade.symbol) return;
+    const validExpiry = quote.expiries.includes(pendingQuickTrade.ticket.expiry) || quote.futuresExpiries.includes(pendingQuickTrade.ticket.expiry);
+    if (!validExpiry) {
+      setPendingQuickTrade(null);
+      toast.error('This saved contract expiry is no longer available. Refresh the contract list and try again.');
+      return;
+    }
+    setTicket(pendingQuickTrade.ticket);
+    setPendingQuickTrade(null);
+  }, [pendingQuickTrade, quote, data, symbol]);
+
+  const inspect = (contract: FnoContractItem) => {
+    recordRecent(contract);
+    setQuickContract(contract);
+  };
+  const inspectOption = (type: 'CE' | 'PE', strike: number) => {
+    const seed: FnoContractItem = { key: contractKey(symbol, type, expiry, strike), symbol, type, strike, expiry, ltp: 0, changePct: null };
+    const contract = liveContract(seed, expiry, rows, liveFutures.board);
+    if (contract) inspect(contract);
+  };
+  const quickTrade = (quickTicket: FnoTicket) => {
+    if (!quickContract) return;
+    const targetSymbol = quickContract.symbol;
+    if (targetSymbol !== symbol) pickSymbol(targetSymbol);
+    setExpiry(quickTicket.expiry);
+    setPendingQuickTrade({ symbol: targetSymbol, ticket: quickTicket });
+  };
+  const quickNavigate = (destination: 'chain' | 'trade') => {
+    if (!quickContract) return;
+    const target = quickContract;
+    if (target.symbol !== symbol) pickSymbol(target.symbol);
+    if (target.expiry) setExpiry(target.expiry);
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.set('symbol', target.symbol);
+      next.set('tab', destination);
+      next.set('kind', target.type === 'FUT' ? 'futures' : 'options');
+      next.delete('view');
+      return next;
+    });
+  };
+
+  const contractSheet = (
+    <FnoContractSheet
+      contract={hydratedQuick}
+      source={quickContract?.symbol === symbol ? (quickContract.type === 'FUT' ? liveFutures.source : liveChain.source) : undefined}
+      sourceMessage={quickContract?.symbol === symbol ? (quickContract.type === 'FUT' ? liveFutures.message : liveChain.message) : undefined}
+      onClose={() => setQuickContract(null)}
+      onTrade={quickTrade}
+      onOpenChain={() => quickNavigate('chain')}
+      onViewChart={() => quickNavigate('trade')}
+    />
+  );
 
   if (!settings.enabled) return <FnoDisabled />;
   if (!inst) return <DesktopLayout><p className="p-4 text-muted-foreground">No instruments available.</p></DesktopLayout>;
@@ -100,7 +170,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const pickSymbol = (v: string) => { setExpiry(''); set({ symbol: v }); };
   const exploreProps = {
     inst, instruments, onSymbolChange: pickSymbol, quote, isLoading, change, expiry, onExpiryChange: setExpiry,
-    liveChain: { ...liveChain, rows }, liveFutures, onOpen: open, onTrade: setTicket,
+    liveChain: { ...liveChain, rows }, liveFutures, onOpen: open, onInspect: inspect, onTrade: setTicket,
   };
   // Mobile Explore mirrors Stocks Explore: shared app header, index ticker, search, segments. Tools live in the Tools tab.
   if (isMobile && tab === 'overview') {
@@ -108,6 +178,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
       <>
         <FnoExplore layout="mobile" {...exploreProps} unavailableMessage={data?.status === 'unavailable' ? data.message : undefined} header={<HomeHeaderBar />} />
         <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+        {contractSheet}
       </>
     );
   }
@@ -118,6 +189,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           <FnoExplore layout="desktop" {...exploreProps} unavailableMessage={data?.status === 'unavailable' ? `${data.message} Retrying in ${data.retryAfterSeconds}s.` : undefined} />
         </main>
         <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+        {contractSheet}
       </DesktopLayout>
     );
   }
@@ -151,6 +223,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           onExpiryChange={setExpiry}
           onOpenPositions={() => open('positions')}
           onOpenOrders={() => open('orders')}
+          initialKind={params.get('kind') === 'options' ? 'options' : 'futures'}
         />
       </>
     );
@@ -185,6 +258,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
               initialSessionId={params.get('session')}
             />
           ) : null}
+          onInspect={inspect}
+          onInspectOption={inspectOption}
           onTrade={setTicket}
           tradingKill={settings.tradingKill}
           aiEnabled={settings.aiEnabled}
@@ -192,6 +267,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           change={change}
         />
         <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+        {contractSheet}
       </>
     );
   }
@@ -254,8 +330,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
               {isLoading && <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol}…</p>}
               {data?.status === 'unavailable' && (tab === 'chain' || tab === 'futures' || tab === 'strategy') && <p className="py-4 text-sm text-warning">{data.message} Retrying in {data.retryAfterSeconds}s.</p>}
               <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-                {quote && tab === 'chain' && <OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={(type, strike) => setTicket({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })} onQuickAdd={quickAdd} />}
-                {quote && tab === 'futures' && <FuturesPanel quote={quote} board={liveFutures.board} source={liveFutures.source} sourceMessage={liveFutures.message} onTrade={setTicket} />}
+                {quote && tab === 'chain' && <OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={inspectOption} onQuickAdd={quickAdd} />}
+                {quote && tab === 'futures' && <FuturesPanel quote={quote} board={liveFutures.board} source={liveFutures.source} sourceMessage={liveFutures.message} onInspect={inspect} onTrade={setTicket} />}
                 {quote && tab === 'strategy' && expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}
                 {tab === 'positions' && <FnoPositions marketOpen={!!quote?.marketOpen} />}
                 {tab === 'orders' && <FnoOrdersTab marketOpen={!!quote?.marketOpen} />}
@@ -270,6 +346,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           </div>
         </div>
         <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+        {contractSheet}
         {basketCount > 0 && (
           <button
             type="button"

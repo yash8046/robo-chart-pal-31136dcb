@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Compass, Loader2, Search, Star, Wallet, X, ChevronRight } from 'lucide-react';
+import { Compass, Gem, Loader2, Search, Star, TrendingDown, TrendingUp, Wallet, X, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MarketTicker, fetchGrowwIndexSpot, type MarketTickerItem } from '@/components/MarketIndices';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
@@ -84,7 +84,7 @@ function ContractCard({ c, onOpen }: { c: FnoContractItem; onOpen: (c: FnoContra
   const [watched, setWatched] = useState(() => isWatched(c.key));
   return (
     <div className="relative">
-      <button type="button" onClick={() => onOpen(c)} className="flex min-h-[92px] w-full flex-col justify-between rounded-xl bg-card p-3 text-left transition-transform duration-100 active:scale-[0.98]">
+      <button type="button" onClick={() => onOpen(c)} aria-label={`Open ${contractName(c)} quick actions`} className="flex min-h-[92px] w-full flex-col justify-between rounded-xl border border-border/30 bg-card/80 p-3 text-left shadow-sm transition-transform duration-100 active:scale-[0.98]">
         <div className="flex items-center gap-2 pr-7">
           <TypeBadge type={c.type} />
           <div className="min-w-0">
@@ -102,6 +102,21 @@ function ContractCard({ c, onOpen }: { c: FnoContractItem; onOpen: (c: FnoContra
         <Star className={cn('h-3.5 w-3.5', watched && 'fill-primary text-primary')} />
       </button>}
     </div>
+  );
+}
+
+function MoversCard({ title, items, loading, onOpen, desktop }: { title: string; items: FnoContractItem[]; loading: boolean; onOpen: (c: FnoContractItem) => void; desktop: boolean }) {
+  const gaining = title === 'Top Gainers';
+  return (
+    <section className="rounded-2xl border border-border/40 bg-card/45 p-2.5 shadow-sm">
+      <div className="mb-2 flex items-center gap-2 px-0.5 pt-0.5">
+        <span className={cn('grid h-7 w-7 place-items-center rounded-lg', gaining ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss')}>{gaining ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}</span>
+        <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+        <span className="ml-auto text-[9px] uppercase tracking-wider text-muted-foreground">By known change</span>
+      </div>
+      {items.length ? <div className={cn('grid gap-2', desktop ? 'grid-cols-2' : 'grid-cols-2')}>{items.map(c => <ContractCard key={c.key} c={c} onOpen={onOpen} />)}</div>
+        : !loading && <p className="px-1 py-3 text-xs text-muted-foreground">No {gaining ? 'gainers' : 'losers'} with a known previous-close change yet.</p>}
+    </section>
   );
 }
 
@@ -130,26 +145,27 @@ interface Props {
   liveChain: LiveChainResult;
   liveFutures: LiveFuturesResult;
   onOpen: (s: FnoSection) => void;
+  onInspect: (c: FnoContractItem) => void;
   onTrade: (t: FnoTicket) => void;
   /** Rendered above the ticker on mobile (shared app header). */
   header?: ReactNode;
 }
 
 /** F&O Explore: market discovery only (ticker, search, recents, contracts, snapshot, expiries, movers). Tools live in the Tools tab. */
-export default function FnoExplore({ layout, inst, instruments, onSymbolChange, quote, isLoading, unavailableMessage, change, expiry, onExpiryChange, liveChain, liveFutures, onOpen, onTrade, header }: Props) {
+export default function FnoExplore({ layout, inst, instruments, onSymbolChange, quote, isLoading, unavailableMessage, change, expiry, onExpiryChange, liveChain, liveFutures, onOpen, onInspect, header }: Props) {
   const desktop = layout === 'desktop';
   const [params, setParams] = useSearchParams();
   const pane: Pane = (PANES.find(p => p.key === params.get('pane'))?.key) ?? 'explore';
   const setPane = (p: Pane) => setParams(n => { const x = new URLSearchParams(n); if (p === 'explore') x.delete('pane'); else x.set('pane', p); return x; }, { replace: true });
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
-  const [moverDir, setMoverDir] = useState<'gainers' | 'losers'>('gainers');
   const symbol = inst.symbol;
   const rows = liveChain.rows;
   const board = liveFutures.board ?? [];
   const a = useMemo(() => chainAnalytics(rows), [rows]);
   const popular = useMemo(() => popularContracts(symbol, expiry, rows, board, a.atm), [symbol, expiry, rows, board, a.atm]);
-  const movers = useMemo(() => topMovers(symbol, expiry, rows, board, moverDir), [symbol, expiry, rows, board, moverDir]);
+  const gainers = useMemo(() => topMovers(symbol, expiry, rows, board, 'gainers', 4), [symbol, expiry, rows, board]);
+  const losers = useMemo(() => topMovers(symbol, expiry, rows, board, 'losers', 4), [symbol, expiry, rows, board]);
   const liveMap = useMemo(() => {
     const m = new Map<string, FnoContractItem>();
     for (const c of [...topMovers(symbol, expiry, rows, board, 'gainers', 999), ...topMovers(symbol, expiry, rows, board, 'losers', 999), ...popular]) m.set(c.key, c);
@@ -166,9 +182,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
   const openContract = (c: FnoContractItem) => {
     recordRecent(c);
     if (c.type === 'IDX') { pickSymbol(c.symbol); return; }
-    if (c.symbol !== symbol || !quote) { pickSymbol(c.symbol); return; }
-    if (c.type === 'FUT') onTrade({ kind: 'future', expiry: c.expiry!, side: 'buy' });
-    else { if (c.expiry && c.expiry !== expiry && quote.expiries.includes(c.expiry)) onExpiryChange(c.expiry); onTrade({ kind: 'option', optionType: c.type, strike: c.strike, expiry: c.expiry!, side: 'buy' }); }
+    onInspect(c);
   };
   const openUnderlying = (s: string) => {
     pickSymbol(s);
@@ -255,17 +269,25 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
             </div>}
         </section>
 
-        <section className="space-y-2">
-          <Heading title="Top Movers" action={
-            <div className="inline-flex rounded-full bg-muted/40 p-0.5" role="group" aria-label="Movers direction">
-              {(['gainers', 'losers'] as const).map(d => <button key={d} type="button" aria-pressed={moverDir === d} onClick={() => setMoverDir(d)} className={cn('min-h-8 rounded-full px-3 text-[11px] font-semibold capitalize', moverDir === d ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>{d}</button>)}
-            </div>} />
-          {movers.length ? <div className={cn('grid gap-2', desktop ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2')}>{movers.map(c => <ContractCard key={c.key} c={c} onOpen={openContract} />)}</div>
-            : !isLoading && <p className="px-1 text-xs text-muted-foreground">No {moverDir} with a known change from the previous close yet.</p>}
-        </section>
+        <MoversCard title="Top Gainers" items={gainers} loading={isLoading} onOpen={openContract} desktop={desktop} />
+        <MoversCard title="Top Losers" items={losers} loading={isLoading} onOpen={openContract} desktop={desktop} />
       </div>
 
       <div className="min-w-0 space-y-6">
+        <section className="overflow-hidden rounded-2xl border border-border/40 bg-card/60 shadow-sm">
+          <div className="flex items-center justify-between border-b border-border/30 px-3 py-3">
+            <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-warning/10 text-warning"><Gem className="h-4 w-4" /></span><div><h2 className="text-[13px] font-semibold text-foreground">MCX Commodities</h2><p className="text-[10px] text-muted-foreground">Commodity futures &amp; options</p></div></div>
+            <Link to="/mcx" className="flex min-h-9 items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-primary">Open MCX<ChevronRight className="h-3.5 w-3.5" /></Link>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 p-2">
+            {[
+              ['GOLD', 'Gold'], ['SILVER', 'Silver'], ['CRUDEOIL', 'Crude Oil'], ['NATURALGAS', 'Natural Gas'],
+            ].filter(([s]) => instruments.some(i => i.symbol === s && i.kind === 'commodity')).map(([s, label]) => (
+              <button key={s} type="button" onClick={() => openUnderlying(s)} className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-background/40 px-3 text-left active:scale-[0.98]"><span><span className="block text-xs font-semibold text-foreground">{label}</span><span className="block text-[9px] text-muted-foreground">{s}</span></span><ChevronRight className="h-3.5 w-3.5 text-muted-foreground" /></button>
+            ))}
+          </div>
+        </section>
+
         {metrics.length > 0 && <section className="space-y-2">
           <Heading title="Market Snapshot" />
           <div className="grid grid-cols-2 gap-2">

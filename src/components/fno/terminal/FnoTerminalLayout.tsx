@@ -76,6 +76,7 @@ export interface FnoTerminalLayoutProps {
   // Click-through to the full positions / orders screens (uses existing tabs).
   onOpenPositions: () => void;
   onOpenOrders: () => void;
+  initialKind?: TerminalKind;
 }
 
 export default function FnoTerminalLayout({
@@ -96,8 +97,9 @@ export default function FnoTerminalLayout({
   onExpiryChange,
   onOpenPositions,
   onOpenOrders,
+  initialKind = 'futures',
 }: FnoTerminalLayoutProps) {
-  const [kind, setKind] = useState<TerminalKind>('futures');
+  const [kind, setKind] = useState<TerminalKind>(initialKind);
   const [timeframe, setTimeframe] = useState<TimeframeMinutes>(5);
   const [instSheet, setInstSheet] = useState(false);
   const [instSearch, setInstSearch] = useState('');

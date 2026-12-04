@@ -9,6 +9,18 @@ export interface FnoContractItem {
   expiry?: string;
   ltp: number;
   changePct: number | null;
+  bid?: number | null;
+  ask?: number | null;
+  bidQuantity?: number | null;
+  askQuantity?: number | null;
+  oi?: number | null;
+  volume?: number | null;
+  lotSize?: number | null;
+  iv?: number | null;
+  delta?: number | null;
+  theta?: number | null;
+  moneyness?: string | null;
+  basis?: number | null;
 }
 
 export const contractKey = (symbol: string, type: FnoContractItem['type'], expiry?: string, strike?: number) =>
@@ -27,18 +39,36 @@ function optionItem(symbol: string, expiry: string, r: ChainRow, side: 'ce' | 'p
   const q = r[side];
   if (!(q.ltp > 0)) return null;
   const type = side === 'ce' ? 'CE' : 'PE';
-  return { key: contractKey(symbol, type, expiry, r.strike), symbol, type, strike: r.strike, expiry, ltp: q.ltp, changePct: q.changePct };
+  return {
+    key: contractKey(symbol, type, expiry, r.strike), symbol, type, strike: r.strike, expiry, ltp: q.ltp, changePct: q.changePct,
+    bid: q.bid, ask: q.ask, oi: q.oi, volume: q.volume, iv: q.iv, delta: q.delta, theta: q.theta, moneyness: q.moneyness,
+  };
 }
 
-function futureItem(symbol: string, f: FutureQuote): FnoContractItem | null {
+export function futureContract(symbol: string, f: FutureQuote): FnoContractItem | null {
   if (!(f.ltp > 0)) return null;
-  return { key: contractKey(symbol, 'FUT', f.expiry), symbol, type: 'FUT', expiry: f.expiry, ltp: f.ltp, changePct: f.changePct };
+  return {
+    key: contractKey(symbol, 'FUT', f.expiry), symbol, type: 'FUT', expiry: f.expiry, ltp: f.ltp, changePct: f.changePct,
+    bid: f.bid, ask: f.ask, bidQuantity: f.bidQuantity, askQuantity: f.askQuantity,
+    oi: f.oi, volume: f.volume, lotSize: f.lotSize, basis: f.basis,
+  };
+}
+
+/** Rehydrate a selected card/row from the newest shared chain or futures snapshot. */
+export function liveContract(selected: FnoContractItem, expiry: string, rows: ChainRow[], board: FutureQuote[]): FnoContractItem | null {
+  if (selected.type === 'FUT') {
+    const match = board.find(f => f.expiry === selected.expiry);
+    return match ? futureContract(selected.symbol, match) : null;
+  }
+  if (selected.type === 'IDX') return selected;
+  const row = rows.find(r => r.strike === selected.strike);
+  return row ? optionItem(selected.symbol, expiry, row, selected.type === 'CE' ? 'ce' : 'pe') : null;
 }
 
 /** Most-traded style contracts: near future, ATM CE/PE, then the nearest OTM call and put. Only priced contracts. */
 export function popularContracts(symbol: string, expiry: string, rows: ChainRow[], board: FutureQuote[], atm: number | null, limit = 5): FnoContractItem[] {
   const out: (FnoContractItem | null)[] = [];
-  if (board[0]) out.push(futureItem(symbol, board[0]));
+  if (board[0]) out.push(futureContract(symbol, board[0]));
   const i = atm == null ? -1 : rows.findIndex(r => r.strike === atm);
   if (i >= 0) {
     out.push(optionItem(symbol, expiry, rows[i], 'ce'), optionItem(symbol, expiry, rows[i], 'pe'));
@@ -52,7 +82,7 @@ export function popularContracts(symbol: string, expiry: string, rows: ChainRow[
 export function topMovers(symbol: string, expiry: string, rows: ChainRow[], board: FutureQuote[], dir: 'gainers' | 'losers', limit = 6): FnoContractItem[] {
   const all: FnoContractItem[] = [];
   for (const r of rows) for (const s of ['ce', 'pe'] as const) { const it = optionItem(symbol, expiry, r, s); if (it) all.push(it); }
-  for (const f of board) { const it = futureItem(symbol, f); if (it) all.push(it); }
+  for (const f of board) { const it = futureContract(symbol, f); if (it) all.push(it); }
   return all
     .filter(c => c.changePct != null && Number.isFinite(c.changePct) && (dir === 'gainers' ? c.changePct > 0 : c.changePct < 0))
     .sort((a, b) => dir === 'gainers' ? b.changePct! - a.changePct! : a.changePct! - b.changePct!)
@@ -92,5 +122,28 @@ export function toggleWatch(item: FnoContractItem) {
 
 /** Overlay live prices onto saved items whose contract is in the current live set. */
 export function withLive(saved: SavedContract[], live: Map<string, FnoContractItem>): (SavedContract & { live: boolean })[] {
-  return saved.map(s => { const l = live.get(s.key); return l ? { ...s, ltp: l.ltp, changePct: l.changePct, live: true } : { ...s, live: false }; });
+  return saved.map(s => { const l = live.get(s.key); return l ? { ...s, ...l, live: true } : { ...s, live: false }; });
+}
+
+// ── Device-local private contract notes (no cloud sync). ──
+const NOTE_KEY = 'fno:contract-notes:v1';
+export function updateContractNote(notes: Record<string, string>, key: string, value: string): Record<string, string> {
+  const next = { ...notes };
+  const note = value.trim().slice(0, 400);
+  if (note) next[key] = note;
+  else delete next[key];
+  return next;
+}
+function readNotes(): Record<string, string> {
+  try {
+    const value = JSON.parse(localStorage.getItem(NOTE_KEY) ?? '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+}
+export const readContractNote = (key: string) => {
+  const notes = readNotes();
+  return typeof notes[key] === 'string' ? notes[key] : '';
+};
+export function writeContractNote(key: string, value: string) {
+  try { localStorage.setItem(NOTE_KEY, JSON.stringify(updateContractNote(readNotes(), key, value))); } catch { /* storage full */ }
 }

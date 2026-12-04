@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import type { FutureQuote } from '../../../supabase/functions/_shared/options/chain';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import type { FnoTicket } from './FnoTradeSheet';
+import { futureContract, type FnoContractItem } from '@/lib/fno/explore';
 
 interface Props {
   quote: FnoQuote;
@@ -10,11 +11,12 @@ interface Props {
   source: 'live' | 'model' | 'unavailable';
   sourceMessage?: string;
   onTrade: (t: FnoTicket) => void;
+  onInspect: (c: FnoContractItem) => void;
 }
 
 const compact = (v: number | null | undefined) => v === null || v === undefined ? null : Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(2)}L` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(2)}K` : `${v}`;
 
-export default function FuturesPanel({ quote, board, source, sourceMessage, onTrade }: Props) {
+export default function FuturesPanel({ quote, board, source, sourceMessage, onTrade, onInspect }: Props) {
   const change = quote.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
   const live = source === 'live';
   return (
@@ -34,7 +36,8 @@ export default function FuturesPanel({ quote, board, source, sourceMessage, onTr
         const oiLabel = compact(f.oi);
         const volLabel = compact(f.volume);
         return (
-          <div key={f.expiry} className="glass-card flex flex-wrap items-center gap-3 rounded-2xl p-3">
+          <div key={f.expiry} className="glass-card rounded-2xl p-3">
+            <button type="button" onClick={() => { const item = futureContract(quote.symbol, f); if (item) onInspect(item); }} className="flex w-full flex-wrap items-center gap-3 text-left active:scale-[0.99]" aria-label={`Open ${quote.symbol} ${fmtExpiry(f.expiry)} future quick actions`}>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{quote.symbol} {fmtExpiry(f.expiry)} FUT</p>
               <p className="text-xs text-muted-foreground">
@@ -48,7 +51,8 @@ export default function FuturesPanel({ quote, board, source, sourceMessage, onTr
               <p className="font-semibold tabular-nums">{inr(f.ltp)}</p>
               {f.changePct !== null && <p className={`text-xs ${f.changePct >= 0 ? 'text-gain' : 'text-loss'}`}>{f.changePct >= 0 ? '+' : ''}{f.changePct.toFixed(2)}%</p>}
             </div>
-            <div className="flex w-full gap-2 sm:w-auto">
+            </button>
+            <div className="mt-3 flex w-full gap-2 sm:w-auto">
               <Button variant="outline" className="replay-buy min-h-11 flex-1 rounded-full sm:w-20" onClick={() => onTrade({ kind: 'future', expiry: f.expiry, side: 'buy' })}>Buy</Button>
               <Button variant="outline" className="replay-sell min-h-11 flex-1 rounded-full sm:w-20" onClick={() => onTrade({ kind: 'future', expiry: f.expiry, side: 'sell' })}>Sell</Button>
             </div>

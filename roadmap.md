@@ -1,5 +1,11 @@
 # Roadmap
 
+## F&O contract quick actions and discovery
+- [x] Preserve and restyle draggable contract quick-action sheet across Explore, Watchlist, chain and futures
+- [x] Keep watchlist, notes, chart, option-chain and server-priced Buy/Sell actions working
+- [x] Add separate Top Gainers, Top Losers and MCX Commodities cards using real available data only
+- [x] Run focused tests and verify mobile/desktop interactions
+
 ## iOS onboarding privacy
 - [x] Remove iOS personal-information prompts; use Apple-provided name locally
 - [x] Keep iOS appearance/region/avatar preferences local; disable optional analytics collection and ATT prompt

@@ -27,6 +27,7 @@ import FnoMobilePositions from './FnoMobilePositions';
 import FnoMobileOrders from './FnoMobileOrders';
 import FnoMobileStrategy from './FnoMobileStrategy';
 import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
+import type { FnoContractItem } from '@/lib/fno/explore';
 
 const RANGES = [5, 10, 15] as const;
 const IV_LABEL: Record<string, string> = {
@@ -56,7 +57,9 @@ export interface FnoMobileLayoutProps {
   liveFutures: LiveFuturesResult;
   // Replay panel (rendered here).
   replayChildren?: React.ReactNode;
-  // Opens the trade sheet.
+  // Opens the contract quick-action sheet and the existing trade ticket.
+  onInspect: (c: FnoContractItem) => void;
+  onInspectOption: (type: 'CE' | 'PE', strike: number) => void;
   onTrade: (t: FnoTicket) => void;
   // Trading settings pills.
   tradingKill: boolean;
@@ -73,7 +76,7 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
     tab, onTabChange, symbol, onSymbolChange, instruments, pickerLabel,
     inst, quote, isLoading, isFetching, onRefresh,
     expiry, onExpiryChange, range, onRangeChange,
-    liveChain, liveFutures, replayChildren, onTrade,
+    liveChain, liveFutures, replayChildren, onInspect, onInspectOption, onTrade,
     tradingKill, showMcxLink = true, change, onBack,
   } = props;
 
@@ -229,6 +232,7 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
                   sourceMessage={liveChain.message}
                   expiry={expiry}
                   symbol={symbol}
+                  onInspect={onInspectOption}
                   onPick={(type, strike) =>
                     onTrade({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })
                   }
@@ -241,6 +245,7 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
                   board={liveFutures.board}
                   source={liveFutures.source}
                   sourceMessage={liveFutures.message}
+                  onInspect={onInspect}
                   onTrade={onTrade}
                 />
               </TabsContent>
