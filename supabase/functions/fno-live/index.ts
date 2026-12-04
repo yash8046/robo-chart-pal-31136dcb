@@ -65,7 +65,12 @@ Deno.serve(async req => {
     if (input.operation === 'underlyings') return respond({ status: source.id === 'unconfigured' ? 'unavailable' : 'available', instruments, requestedCoverage: ['NIFTY','HDFCBANK'], message: source.id === 'unconfigured' ? 'An authorized F&O data source is not configured.' : undefined });
     if (source.id === 'unconfigured') return respond({ status: 'unavailable', code: 'not_configured', message: 'An authorized F&O data source is not configured.', retryAfterSeconds: policy.refreshSeconds } satisfies DataResult);
     const instrument = instruments.find(row => row.symbol === input.underlying);
-    if (!instrument) return respond({ error: 'Instrument not supported by the approved source.' }, 400);
+    // Unknown symbol on the approved source is market-data unavailability, not a
+    // validation failure (AGENTS.md: typed unavailable state, no HTTP error).
+    // A stale installed-app build or a symbol dropped from the Groww catalog
+    // between releases used to fire a 400 here and surface as has_blank_screen
+    // in the client's runtime-error telemetry.
+    if (!instrument) return respond({ status: 'unavailable', code: 'not_configured', message: `Instrument ${input.underlying} is not available on the approved source.`, retryAfterSeconds: policy.refreshSeconds } satisfies DataResult);
 
     // Quote operation: minimal underlying+expiries payload shaped like FnoQuote so
     // the UI's useFnoQuote can treat this project as a quote source for MCX/indices
