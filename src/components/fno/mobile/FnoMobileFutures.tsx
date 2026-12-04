@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import type { FutureQuote } from '../../../../supabase/functions/_shared/options/chain';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
+import { futureContract, type FnoContractItem } from '@/lib/fno/explore';
 
 interface Props {
   quote: FnoQuote;
@@ -10,6 +11,7 @@ interface Props {
   source: 'live' | 'model' | 'unavailable';
   sourceMessage?: string;
   onTrade: (t: FnoTicket) => void;
+  onInspect: (c: FnoContractItem) => void;
 }
 
 const compact = (v: number | null | undefined) =>
@@ -21,7 +23,7 @@ const compact = (v: number | null | undefined) =>
     ? `${(v / 1000).toFixed(2)}K`
     : `${v}`;
 
-export default function FnoMobileFutures({ quote, board, source, sourceMessage, onTrade }: Props) {
+export default function FnoMobileFutures({ quote, board, source, sourceMessage, onTrade, onInspect }: Props) {
   const change = quote.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
   const live = source === 'live';
   return (
@@ -60,7 +62,7 @@ export default function FnoMobileFutures({ quote, board, source, sourceMessage, 
         const volLabel = compact(f.volume);
         return (
           <article key={f.expiry} className="overflow-hidden rounded-2xl border border-border/40 bg-card/40">
-            <div className="flex items-start justify-between gap-3 p-3">
+            <button type="button" onClick={() => { const item = futureContract(quote.symbol, f); if (item) onInspect(item); }} className="flex w-full items-start justify-between gap-3 p-3 text-left active:bg-primary/5" aria-label={`Open ${quote.symbol} ${fmtExpiry(f.expiry)} future quick actions`}>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">
                   {quote.symbol}{' '}
@@ -88,7 +90,7 @@ export default function FnoMobileFutures({ quote, board, source, sourceMessage, 
                   </p>
                 )}
               </div>
-            </div>
+            </button>
             <div className="grid grid-cols-2 gap-1 border-t border-border/30 bg-muted/10 p-1">
               <button
                 type="button"

@@ -22,6 +22,7 @@ interface Props {
   expiry: string;
   symbol: string;
   onPick: (type: OptionType, strike: number) => void;
+  onInspect: (type: OptionType, strike: number) => void;
 }
 
 const pct = (v: number | null) => (v === null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`);
@@ -35,7 +36,7 @@ const compact = (v: number | null | undefined) =>
     ? `${(v / 1000).toFixed(2)}K`
     : `${v}`;
 
-function FnoMobileChain({ rows, spot, change, iv, source, sourceMessage, expiry, symbol, onPick }: Props) {
+function FnoMobileChain({ rows, spot, change, iv, source, sourceMessage, expiry, symbol, onPick, onInspect }: Props) {
   const [view, setView] = useState<ChainView>('both');
   const [detail, setDetail] = useState<{ row: ChainRow; side: OptionType } | null>(null);
   const atm = rows.find(r => r.ce.moneyness === 'ATM')?.strike ?? null;
@@ -136,8 +137,8 @@ function FnoMobileChain({ rows, spot, change, iv, source, sourceMessage, expiry,
                 row={row}
                 spot={spot}
                 isSpotBoundary={i === spotIndex}
-                onPickCall={() => onPick('CE', row.strike)}
-                onPickPut={() => onPick('PE', row.strike)}
+                onPickCall={() => onInspect('CE', row.strike)}
+                onPickPut={() => onInspect('PE', row.strike)}
                 onDetailCall={() => setDetail({ row, side: 'CE' })}
                 onDetailPut={() => setDetail({ row, side: 'PE' })}
               />
@@ -151,7 +152,7 @@ function FnoMobileChain({ rows, spot, change, iv, source, sourceMessage, expiry,
                 row={row}
                 side={view === 'calls' ? 'CE' : 'PE'}
                 isSpotBoundary={i === spotIndex}
-                onPick={() => onPick(view === 'calls' ? 'CE' : 'PE', row.strike)}
+                onPick={() => onInspect(view === 'calls' ? 'CE' : 'PE', row.strike)}
                 onDetail={() => setDetail({ row, side: view === 'calls' ? 'CE' : 'PE' })}
               />
             ))}
@@ -167,7 +168,7 @@ function FnoMobileChain({ rows, spot, change, iv, source, sourceMessage, expiry,
           : 'Premiums are Black-Scholes model values. OI and PCR need a licensed feed.'}
       </p>
 
-      {/* Detail sheet */}
+      {/* Detailed Greeks remain available from the strike; price taps open quick actions. */}
       <Sheet open={!!detail} onOpenChange={o => !o && setDetail(null)}>
         <SheetContent side="bottom" className="z-[200] rounded-t-3xl border-t border-border/40 px-0">
           {detail && (
@@ -222,6 +223,7 @@ function BothRow({
         <button
           type="button"
           onClick={onPickCall}
+          aria-label={`Open ${row.strike} CE quick actions`}
           onContextMenu={e => {
             e.preventDefault();
             onDetailCall();
@@ -259,6 +261,7 @@ function BothRow({
         <button
           type="button"
           onClick={onPickPut}
+          aria-label={`Open ${row.strike} PE quick actions`}
           onContextMenu={e => {
             e.preventDefault();
             onDetailPut();
