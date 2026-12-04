@@ -9,9 +9,11 @@ export async function requestLiveFno<T>(body: Record<string, unknown>): Promise<
   let scope = 'anonymous';
   if (!FNO_ON_SEPARATE_PROJECT) {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return null;
-    scope = session.user.id;
-    headers.Authorization = `Bearer ${session.access_token}`;
+    // Signed-out visitors read the public feed with the anon key (same as the market ticker).
+    if (session) {
+      scope = session.user.id;
+      headers.Authorization = `Bearer ${session.access_token}`;
+    }
   }
   const waiting = cooldown.remaining(scope);
   if (waiting) return waiting;
