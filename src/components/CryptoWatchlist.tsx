@@ -6,6 +6,7 @@ import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { formatINR } from '@/lib/exchangeRate';
 import CryptoLogo from './CryptoLogo';
+import { CRYPTO_WATCHLIST_EVENT, loadFavorites, saveFavorites } from '@/lib/cryptoWatchlist';
 
 interface PairTicker {
   symbol: string;
@@ -14,20 +15,6 @@ interface PairTicker {
   price: number;
   change: number;
   changePercent: number;
-}
-
-const STORAGE_KEY = 'crypto-watchlist-favorites';
-
-function loadFavorites(): string[] {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) return JSON.parse(stored);
-  } catch {}
-  return ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT'];
-}
-
-function saveFavorites(list: string[]) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {}
 }
 
 // CryptoLogo is imported from './CryptoLogo' (real CDN images + initials fallback)
@@ -128,6 +115,12 @@ function CryptoCard({ ticker, onSelect, onRemove }: { ticker: PairTicker; onSele
 export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore(useShallow((s) => ({ setSelectedPair: s.setSelectedPair, usdToInr: s.usdToInr })));
   const [favorites, setFavorites] = useState<string[]>(loadFavorites);
+  useEffect(() => {
+    const refresh = () => setFavorites(loadFavorites());
+    window.addEventListener(CRYPTO_WATCHLIST_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => { window.removeEventListener(CRYPTO_WATCHLIST_EVENT, refresh); window.removeEventListener('storage', refresh); };
+  }, []);
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState('');
 

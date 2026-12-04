@@ -6,7 +6,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X, BarChart3 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import MarketViewTabs from '@/components/home/MarketViewTabs';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
@@ -66,11 +66,6 @@ const MOBILE_TABS = [
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
 
-const DESKTOP_TABS = [
-  { key: 'explore', label: 'Explore', icon: Compass },
-  { key: 'holdings', label: 'Holdings', icon: Briefcase },
-] as const;
-
 const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
 // Offline fallback only — the live list comes from the remote catalog
@@ -84,12 +79,6 @@ const COMMODITY_FALLBACK_ROWS: SearchableStock[] = [
 ];
 
 
-
-const getHomeTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ease-out z-10 active:scale-[0.98] ${
-  isActive
-    ? 'text-primary'
-    : 'text-muted-foreground hover:text-foreground'
-}`;
 
 type TabKey = typeof MOBILE_TABS[number]['key'];
 
@@ -181,14 +170,6 @@ const Index = () => {
     // A 60s polling loop here was duplicating both channels.
     loadFromDB();
   }, [loadFromDB]);
-
-  useEffect(() => {
-    // Watchlist tab is mobile-only; on desktop/iPad it lives in the sticky sidebar.
-    if (!isMobile && activeTab === 'watchlist') {
-      setActiveTab('explore');
-    }
-  }, [isMobile, activeTab]);
-
 
   // Lazy-load full master catalog (NSE + US + commodities) on first focus so
   // newly added assets are searchable without shipping an app update.
@@ -360,29 +341,7 @@ const Index = () => {
 
           {/* ── Tabs (below NIFTY 50 header, like mobile) ── */}
           <div className="flex-shrink-0 px-8 pt-3 pb-1 flex justify-center">
-            <div data-tour="home-tabs" className="inline-flex w-fit max-w-full p-1 rounded-full glass-surface border border-border/40">
-              {DESKTOP_TABS.map(tab => {
-                const isActive = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={getHomeTabClass(isActive, 'desktop')}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="desktop-tab-pill"
-                        transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-                        style={{ willChange: 'transform' }}
-                        className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
-                      />
-                    )}
-                    <tab.icon className="w-4 h-4" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <div data-tour="home-tabs" className="w-full max-w-lg"><MarketViewTabs tabs={MOBILE_TABS} value={activeTab} onChange={setActiveTab} label="Stocks views" /></div>
           </div>
 
           {/* ── Body: 2-column ── */}
@@ -418,7 +377,7 @@ const Index = () => {
             </div>
 
             {/* Right: Watchlist sticky panel */}
-            <div className="hidden xl:block w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out">
+            <div className={`${activeTab === 'watchlist' ? 'hidden' : 'hidden xl:block'} w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out`}>
               <div className="sticky top-0 h-full">
                 <div className="w-[320px] 2xl:w-[360px] overflow-y-auto scrollbar-thin">
                   <div data-tour="watchlist"><Watchlist /></div>
@@ -534,29 +493,7 @@ const Index = () => {
           </div>
 
           <div className="mt-3 pb-0.5">
-            <div data-tour="home-tabs" className="relative inline-flex p-1 rounded-full glass-surface border border-border/40">
-              {MOBILE_TABS.map(tab => {
-                const isActive = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={getHomeTabClass(isActive, 'mobile')}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="home-tab-pill"
-                        transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-                        style={{ willChange: 'transform' }}
-                        className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
-                      />
-                    )}
-                    <tab.icon className="w-3.5 h-3.5" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <div data-tour="home-tabs"><MarketViewTabs tabs={MOBILE_TABS} value={activeTab} onChange={setActiveTab} label="Stocks views" /></div>
           </div>
         </div>
       </div>

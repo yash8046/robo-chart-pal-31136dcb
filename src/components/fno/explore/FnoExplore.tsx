@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import MarketViewTabs from '@/components/home/MarketViewTabs';
+import { Button } from '@/components/ui/button';
 import { Compass, Gem, Loader2, Search, Star, TrendingDown, TrendingUp, Wallet, X, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MarketTicker, fetchGrowwIndexSpot, type MarketTickerItem } from '@/components/MarketIndices';
@@ -257,7 +258,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
         <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground/40" />
         <input type="text" aria-label="Search F&O" placeholder="Search NIFTY, BANKNIFTY, options, futures..." value={query}
           onChange={e => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 200)}
-          className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/30" />
+          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/30" />
         {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="p-0.5"><X className="h-3.5 w-3.5 text-muted-foreground/40" /></button>}
       </div>
       {focused && query && (
@@ -273,20 +274,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
     </div>
   );
 
-  const segments = (
-    <div className="relative inline-flex rounded-full border border-border/40 p-1 glass-surface" role="tablist" aria-label="F&O views">
-      {PANES.map(p => {
-        const active = pane === p.key;
-        return (
-          <button key={p.key} type="button" role="tab" aria-selected={active} onClick={() => setPane(p.key)}
-            className={cn('relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors duration-200 active:scale-[0.98]', desktop ? 'px-5 py-2 text-[13px]' : 'px-4 py-1.5 text-[12px]', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>
-            {active && <motion.div layoutId="fno-pane-pill" transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }} className="absolute inset-0 -z-10 rounded-full bg-primary/15 ring-1 ring-primary/25" />}
-            <p.icon className="h-3.5 w-3.5" />{p.label}
-          </button>
-        );
-      })}
-    </div>
-  );
+  const segments = <MarketViewTabs tabs={PANES} value={pane} onChange={setPane} label="F&O views" />;
 
   const ivMetric = quote ? (quote.ivSource === 'india_vix' ? { label: 'India VIX', value: (quote.iv * 100).toFixed(2) } : { label: 'ATM IV', value: `${(quote.iv * 100).toFixed(1)}%` }) : null;
   const totalOi = a.hasOi ? rows.reduce((s, r) => s + (r.ce.oi ?? 0) + (r.pe.oi ?? 0), 0) : null;
@@ -370,16 +358,31 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
     </div>
   );
 
-  const watchPane = watch.length ? (
-    <div className={cn('grid gap-2', desktop ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2')}>{watch.map(c => <ContractCard key={c.key} c={c} onOpen={openContract} />)}</div>
-  ) : <p className="rounded-xl bg-card p-4 text-center text-sm text-muted-foreground">Tap the star on any contract to add it here. Your watchlist stays on this device.</p>;
+  const watchPane = (
+    <section aria-label="Watched contracts" className="mx-auto w-full max-w-4xl space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><h2 className="text-base font-semibold text-foreground">Watchlist</h2><span className="text-xs tabular-nums text-muted-foreground">{watch.length}</span></div>
+        <span className="text-[11px] text-muted-foreground">On this device</span>
+      </div>
+      {watch.length ? <div className="divide-y divide-border/50">
+        {watch.map(c => <div key={c.key} className="flex min-w-0 items-center gap-1 py-1">
+          <Button variant="ghost" onClick={() => openContract(c)} aria-label={`Open ${contractName(c)} quick actions`} className="h-auto min-h-[76px] min-w-0 flex-1 justify-start gap-3 whitespace-normal rounded-lg px-2 text-left">
+            <TypeBadge type={c.type} />
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-foreground">{c.symbol}{c.strike != null ? ` ${c.strike}` : ''} {c.type === 'FUT' ? 'Future' : c.type === 'CE' ? 'Call' : 'Put'}</span><span className="block text-[11px] text-muted-foreground">{c.expiry ? fmtExpiry(c.expiry) : 'Index'}{!c.live ? ' · Last saved' : ''}</span></span>
+            <span className="shrink-0 text-right"><span className="block font-mono text-[13px] font-semibold tabular-nums text-foreground">{c.ltp > 0 ? inr(c.ltp) : '—'}</span><span className={cn('block font-mono text-[11px] tabular-nums', tone(c.changePct))}>{pctText(c.changePct)}</span></span>
+          </Button>
+          <Button variant="ghost" size="icon" aria-label={`Remove ${contractName(c)} from watchlist`} title="Remove from watchlist" aria-pressed className="h-11 w-11 shrink-0 rounded-lg text-primary" onClick={() => toggleWatch(c)}><Star className="fill-primary/20" /></Button>
+        </div>)}
+      </div> : <div className="flex flex-col items-center py-12 text-center"><span className="mb-4 grid h-14 w-14 place-items-center rounded-full bg-muted/60"><Star className="h-6 w-6 text-muted-foreground" /></span><h3 className="text-sm font-semibold text-foreground">No saved contracts yet</h3><Button variant="outline" className="mt-5 min-h-11 rounded-lg" onClick={() => setPane('explore')}>Explore contracts<ChevronRight /></Button></div>}
+    </section>
+  );
 
-  const body = pane === 'explore' ? explore : pane === 'watchlist' ? watchPane : <div className="overflow-hidden rounded-xl bg-card"><FnoPositions marketOpen={!!quote?.marketOpen} /></div>;
+  const body = pane === 'explore' ? explore : pane === 'watchlist' ? watchPane : <div className="mx-auto w-full max-w-4xl"><FnoPositions marketOpen={!!quote?.marketOpen} /></div>;
 
   if (desktop) return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-5 py-4">
       <FnoIndexTicker onSelect={openUnderlying} />
-      <div className="flex flex-wrap items-center gap-3"><div className="min-w-[280px] flex-1">{searchBar}</div>{segments}</div>
+      <div className="flex flex-wrap items-center gap-3"><div className="min-w-[280px] flex-1">{searchBar}</div><div className="w-full max-w-md">{segments}</div></div>
       {body}
     </div>
   );

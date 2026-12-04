@@ -1,5 +1,11 @@
 # Roadmap
 
+## Market Watchlist and Positions polish
+- [x] Simplify F&O saved-contract rows and position cards without changing trading
+- [x] Share minimal professional tabs across F&O, Stocks and Crypto
+- [x] Add functional stock/crypto watchlist stars and verify signed-in mobile/desktop flows; 16 focused tests pass
+- Existing broader F&O order/options tests have five margin/config expectation failures; no trading engine changes in this UI task.
+
 ## F&O contract quick actions and discovery
 - [x] Preserve and restyle draggable contract quick-action sheet across Explore, Watchlist, chain and futures
 - [x] Keep watchlist, notes, chart, option-chain and server-priced Buy/Sell actions working

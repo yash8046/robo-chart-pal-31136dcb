@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Stocks, Crypto and F&O view selectors share MarketViewTabs; asset stars reuse the existing stock membership flow and the existing device crypto-favorites key/event, so presentation stays consistent without a parallel watchlist.
+
 - Tools reuse the existing backtest engine with explicit underlying-only F&O history; owned closed-trade projections drive journals, and shared lease-cached breadth counts only timestamped provider quotes to prevent fabricated prices or coverage.
 - Custom-margin settings are entitlement/flag-gated server values; orders and positions snapshot settings, all equity/crypto fills share authoritative cash/loan accounting, and replay stays isolated to prevent mutable leverage or cross-ledger money moves.
 - Journal AI reviews use server-derived owned trade facts and streamed structured gateway output with the shared model policy and post-success credits, keeping notes untrusted and recommendations excluded.
