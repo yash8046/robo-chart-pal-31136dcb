@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Admin chrome and presentation are centralized in AdminLayout and its scoped stylesheet; shared Card exposes a data-slot for consistent surfaces without changing page queries, permissions or app-wide card styling.
+
 - Stocks, Crypto and F&O view selectors share MarketViewTabs; asset stars reuse the existing stock membership flow and the existing device crypto-favorites key/event, so presentation stays consistent without a parallel watchlist.
 
 - Tools reuse the existing backtest engine with explicit underlying-only F&O history; owned closed-trade projections drive journals, and shared lease-cached breadth counts only timestamped provider quotes to prevent fabricated prices or coverage.

@@ -70,6 +70,11 @@
     --sidebar-accent-foreground: var(--text-primary);
     --sidebar-border: var(--border-color);
     --sidebar-ring: var(--primary);
+    --admin-glass: linear-gradient(145deg, hsl(var(--card) / 0.92), hsl(var(--card) / 0.68));
+    --admin-chrome: hsl(var(--card) / 0.82);
+    --admin-edge: hsl(var(--foreground) / 0.09);
+    --admin-shadow: 0 6px 24px hsl(var(--foreground) / 0.035), inset 0 1px 0 hsl(var(--card) / 0.8);
+    --admin-scrim: hsl(var(--foreground) / 0.4);
   }
 
   .dark {
@@ -132,6 +137,11 @@
     --sidebar-accent-foreground: var(--text-primary);
     --sidebar-border: var(--border-color);
     --sidebar-ring: var(--primary);
+    --admin-glass: linear-gradient(145deg, hsl(var(--foreground) / 0.065), hsl(var(--card) / 0.82));
+    --admin-chrome: hsl(var(--card) / 0.9);
+    --admin-edge: hsl(var(--foreground) / 0.1);
+    --admin-shadow: 0 8px 28px hsl(var(--background) / 0.25), inset 0 1px 0 hsl(var(--foreground) / 0.045);
+    --admin-scrim: hsl(var(--background) / 0.7);
   }
 }
 

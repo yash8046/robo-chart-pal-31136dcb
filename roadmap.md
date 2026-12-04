@@ -1,5 +1,11 @@
 # Roadmap
 
+## Restore market tabs and refresh all admin pages
+- [x] Restore the previous pill tabs on Stocks, Crypto and F&O without removing stars or changing views; Watchlist selection verified on all three
+- [x] Apply a shared glass admin shell, navigation, cards, forms and safe mobile layouts to every admin route
+- [x] Verify 23 signed-in admin routes at 320px in both themes and desktop; no horizontal page overflow or runtime errors; menu search and live user-detail drawer verified; 8 watchlist regressions pass
+- Verification isolated the unrelated compulsory daily-reward overlay with browser-only CSS (no claim or account writes); admin settings mutations and installed-device behavior were not tested.
+
 ## Market Watchlist and Positions polish
 - [x] Simplify F&O saved-contract rows and position cards without changing trading
 - [x] Share minimal professional tabs across F&O, Stocks and Crypto
