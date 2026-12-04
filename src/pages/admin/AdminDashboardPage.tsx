@@ -45,11 +45,11 @@ export default function AdminDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Control Center</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Realtime operational overview · auto-refresh 30s</p>
+          <p className="mt-1 text-sm text-muted-foreground">Users, revenue and platform activity</p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="gap-1.5 border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Live
+          <Badge variant="outline" className="gap-1.5 border-gain/30 bg-gain/10 text-gain">
+            <span className="h-1.5 w-1.5 rounded-full bg-gain" /> Live
           </Badge>
           <Button onClick={load} variant="outline" size="sm" disabled={loading}>
             <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} /> Refresh
@@ -63,10 +63,10 @@ export default function AdminDashboardPage() {
 
       {/* Hero KPIs */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi icon={Users} label="Total Users" value={u.total} delta={`+${u.new_24h ?? 0} today`} accent="from-blue-500/20 to-blue-500/0" />
-        <Kpi icon={Activity} label="Active 24h (real usage)" value={u.active_24h} delta={`${u.active_7d ?? 0} weekly · ${u.traded_24h ?? 0} traded`} accent="from-emerald-500/20 to-emerald-500/0" />
-        <Kpi icon={TrendingUp} label="Trades 24h" value={t.trades_24h} delta={`${t.total_trades ?? 0} all-time`} accent="from-violet-500/20 to-violet-500/0" />
-        <Kpi icon={IndianRupee} label="Revenue 30d" value={`₹${Number(r.revenue_inr_30d || 0).toLocaleString('en-IN')}`} delta={`₹${Number(r.revenue_inr_total || 0).toLocaleString('en-IN')} total`} accent="from-amber-500/20 to-amber-500/0" />
+        <Kpi icon={Users} label="Total Users" value={u.total} delta={`+${u.new_24h ?? 0} today`} accent="text-primary" />
+        <Kpi icon={Activity} label="Active 24h (real usage)" value={u.active_24h} delta={`${u.active_7d ?? 0} weekly · ${u.traded_24h ?? 0} traded`} accent="text-gain" />
+        <Kpi icon={TrendingUp} label="Trades 24h" value={t.trades_24h} delta={`${t.total_trades ?? 0} all-time`} accent="text-foreground" />
+        <Kpi icon={IndianRupee} label="Revenue 30d" value={`₹${Number(r.revenue_inr_30d || 0).toLocaleString('en-IN')}`} delta={`₹${Number(r.revenue_inr_total || 0).toLocaleString('en-IN')} total`} accent="text-warning" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -122,7 +122,7 @@ export default function AdminDashboardPage() {
         </Section>
       </div>
 
-      <Card className="border-border/50 bg-gradient-to-br from-primary/10 via-transparent to-transparent p-5">
+      <Card className="border-border/50 p-5">
         <div className="flex items-start gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/20"><Sparkles className="h-5 w-5 text-primary" /></div>
           <div className="flex-1">
@@ -228,15 +228,15 @@ function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
 
 function Kpi({ icon: Icon, label, value, delta, accent }: any) {
   return (
-    <Card className={cn('relative overflow-hidden border-border/50 bg-muted/30 p-4')}>
-      <div className={cn('pointer-events-none absolute inset-0 bg-gradient-to-br', accent)} />
+    <Card className="relative overflow-hidden border-border/50 p-4">
       <div className="relative space-y-2">
         <div className="flex items-center justify-between">
-          <Icon className="h-4 w-4 text-muted-foreground" />
+          <Icon className={cn('h-4 w-4', accent)} />
           <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/50" />
         </div>
-        <div className="text-2xl font-semibold tracking-tight">{value ?? '—'}</div>
-        <div className="text-xs text-muted-foreground">{label} · <span className="text-foreground/70">{delta}</span></div>
+        <div className="text-xl font-semibold tabular-nums sm:text-2xl">{value ?? '—'}</div>
+        <div className="text-xs font-medium text-muted-foreground">{label}</div>
+        <div className="text-[11px] text-muted-foreground">{delta}</div>
       </div>
     </Card>
   );

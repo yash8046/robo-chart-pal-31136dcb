@@ -1,22 +1,26 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { preloadAdminChunks } from '@/App';
 import { useTheme } from 'next-themes';
 import {
   LayoutDashboard, Users, Flag, GitBranch, Brain, CreditCard, BarChart3, FlaskConical,
-  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon, Megaphone, KeyRound, Clock, Cpu, PieChart, ArrowUpCircle, Trash2,
+  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, Sun, Moon, Megaphone,
+  KeyRound, Clock, Cpu, PieChart, ArrowUpCircle, Trash2, ChevronRight,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import './admin.css';
 
-const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?: AppRole | AppRole[] }> = [
+const NAV: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean; require?: AppRole | AppRole[] }> = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/analytics', label: 'Product Analytics', icon: BarChart3, require: ['admin', 'analyst'] },
   { to: '/admin/statistics', label: 'Statistics', icon: PieChart, require: ['admin', 'analyst'] },
   { to: '/admin/users', label: 'Users', icon: Users, require: ['admin', 'moderator', 'support'] },
-  
   { to: '/admin/flags', label: 'Feature Flags', icon: Flag, require: 'admin' },
   { to: '/admin/fno', label: 'F&O Controls', icon: GitBranch, require: 'admin' },
   { to: '/admin/ai', label: 'AI Control', icon: Brain, require: ['admin', 'analyst'] },
@@ -36,155 +40,107 @@ const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?
   { to: '/admin/updates', label: 'App Updates', icon: ArrowUpCircle, require: 'admin' },
   { to: '/admin/diagnostics', label: 'Order Diagnostics', icon: Settings, require: ['admin', 'support'] },
 ];
+const GROUPS = [
+  { label: 'Overview', paths: ['/admin', '/admin/analytics', '/admin/statistics', '/admin/users'] },
+  { label: 'Product', paths: ['/admin/flags', '/admin/fno', '/admin/ai', '/admin/ai-models', '/admin/experiments', '/admin/updates'] },
+  { label: 'Revenue', paths: ['/admin/revenue', '/admin/credits', '/admin/pricing', '/admin/ads', '/admin/promos'] },
+  { label: 'Operations', paths: ['/admin/notifications', '/admin/notification-schedules', '/admin/security', '/admin/deletions', '/admin/health', '/admin/api-keys', '/admin/diagnostics'] },
+];
 
 export default function AdminLayout() {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const { roles, has } = useAdminRole();
-  const visibleNav = NAV.filter((item) => !item.require || has(item.require));
+  const visibleNav = NAV.filter(item => (!item.require || has(item.require)) && item.label.toLowerCase().includes(search.trim().toLowerCase()));
   const location = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+  const currentPage = NAV.find(item => item.to === location.pathname)?.label ?? 'Users';
 
   useEffect(() => { preloadAdminChunks(); }, []);
   useEffect(() => { setOpen(false); }, [location.pathname]);
-
-  // Escape closes drawer. Body scroll lock is NOT needed because `<main>` is
-  // the only scroller — document/body never scroll inside the admin shell.
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+    const root = document.querySelector('.admin-shell');
+    if (!root) return;
+    // Mobile rows retain the actual column names, even on older pages
+    // that do not explicitly provide labels. Observe asynchronously loaded rows.
+    const labelTables = () => {
+      root.querySelectorAll('table').forEach(table => {
+        const headings = Array.from(table.querySelectorAll('thead tr:last-child th')).map(cell => cell.textContent?.trim() || 'Actions');
+        if (!headings.length) return;
+        table.querySelectorAll('tbody tr').forEach(row => {
+          Array.from(row.children).forEach((cell, index) => {
+            if (cell.tagName !== 'TD' || cell.hasAttribute('colspan') || cell.hasAttribute('data-label')) return;
+            cell.setAttribute('data-label', headings[index] ?? '');
+          });
+        });
+      });
+    };
+    labelTables();
+    const observer = new MutationObserver(labelTables);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [location.pathname]);
+  useEffect(() => {
+    document.body.setAttribute('data-admin-active', '');
+    return () => { document.body.removeAttribute('data-admin-active'); };
+  }, []);
 
-  const SidebarInner = (
-    <>
-      <div
-        className="flex shrink-0 items-center justify-between border-b border-border px-4"
-        style={{ paddingTop: 'env(safe-area-inset-top)', height: 'calc(3.5rem + env(safe-area-inset-top))' }}
-      >
-        <Link to="/admin" className="flex items-center gap-2">
-          <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary/40 text-xs font-bold text-primary-foreground">A</div>
-          <span className="text-sm font-semibold tracking-tight">Algo Admin</span>
-        </Link>
-        <div className="flex items-center gap-1">
-          <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className="hidden h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:grid" aria-label="Toggle theme">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
-          <button onClick={() => setOpen(false)} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:hidden"><X className="h-4 w-4" /></button>
-        </div>
-      </div>
-
-      <div
-        className="flex-1 overflow-y-auto overscroll-contain"
-        style={{ WebkitOverflowScrolling: 'touch' }}
-      >
-        <div className="px-3 py-3">
-          <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            <Search className="h-3.5 w-3.5" /> <span>Search…</span>
-            <kbd className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px]">⌘K</kbd>
-          </div>
-        </div>
-
-        <nav className="space-y-0.5 px-2 pb-4">
-          {visibleNav.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end as any}
-              onClick={() => setOpen(false)}
-              className={({ isActive }) => cn(
-                'flex min-h-[44px] items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" /> <span className="truncate">{label}</span>
-            </NavLink>
-          ))}
-        </nav>
-      </div>
-
-      <div
-        className="shrink-0 border-t border-border p-3"
-        style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
-      >
-        <div className="flex items-center gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs">
-          <div className="grid h-7 w-7 place-items-center rounded-full bg-primary/20 text-[10px] font-semibold text-primary">SA</div>
-          <div className="flex-1 truncate">
-            <div className="truncate text-foreground">Admin</div>
-            <div className="flex flex-wrap gap-1 pt-0.5">
-              {roles.slice(0, 2).map((r) => (
-                <Badge key={r} variant="outline" className="h-4 px-1 py-0 text-[9px] uppercase tracking-wide">{r.replace('_', ' ')}</Badge>
-              ))}
-            </div>
-          </div>
-          <Link to="/" className="grid h-7 w-7 place-items-center rounded text-muted-foreground hover:bg-foreground/5 hover:text-foreground"><LogOut className="h-3.5 w-3.5" /></Link>
-        </div>
-      </div>
-    </>
-  );
-
-  return (
-    // Root: viewport-sized flex column, NEVER scrolls. Scrolling lives inside <main>.
-    <div className="fixed inset-0 flex flex-col bg-background text-foreground overflow-hidden">
-      {/* Mobile top bar */}
-      <header
-        className="flex shrink-0 items-center justify-between border-b border-border bg-background px-3 md:hidden"
-        style={{ paddingTop: 'env(safe-area-inset-top)', height: 'calc(3.5rem + env(safe-area-inset-top))' }}
-      >
-        <div className="flex items-center gap-2">
-          <button onClick={() => setOpen(true)} aria-label="Open menu" className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><Menu className="h-5 w-5" /></button>
-          <Link to="/admin" className="font-semibold tracking-tight">Algo Admin</Link>
-        </div>
-        <div className="flex items-center gap-1">
-          <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5">{isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
-          <Link to="/" className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><ArrowLeft className="h-5 w-5" /></Link>
-        </div>
-      </header>
-
-      <div className="flex min-h-0 flex-1">
-        {/* Desktop sidebar — inline, static column, no transforms */}
-        <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-background">
-          {SidebarInner}
-        </aside>
-
-        {/* Main scroller — the ONLY scroll container in the admin shell */}
-        <main
-          className="relative flex-1 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain"
-          style={{ WebkitOverflowScrolling: 'touch' }}
-        >
-          <div className="admin-shell mx-auto w-full max-w-7xl px-4 py-4 md:px-6 md:py-6" key={location.pathname}>
-            <Outlet />
-          </div>
-        </main>
-      </div>
-
-      {/* Mobile drawer + overlay — rendered via portal at <body> root so no
-          transformed/blurred/scrolling ancestor can break fixed positioning
-          or composite layering in Android WebView. */}
-      {createPortal(
-        <>
-          <div
-            onClick={() => setOpen(false)}
-            className={cn(
-              'fixed inset-0 z-[100] bg-black/60 md:hidden transition-opacity duration-200',
-              open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
-            )}
-            style={{ touchAction: 'none', overscrollBehavior: 'contain' }}
-            aria-hidden={!open}
-          />
-          <aside
-            className={cn(
-              'fixed inset-y-0 left-0 z-[101] flex w-[82%] max-w-[20rem] flex-col border-r border-border bg-background shadow-2xl md:hidden',
-              'transition-transform duration-200 ease-out will-change-transform',
-              open ? 'translate-x-0' : '-translate-x-full',
-            )}
-            style={{ height: '100dvh', overscrollBehavior: 'contain', touchAction: 'pan-y' }}
-            aria-hidden={!open}
-          >
-            {SidebarInner}
-          </aside>
-        </>,
-        document.body,
-      )}
+  const sidebar = <>
+    <div className="flex min-h-20 shrink-0 items-center justify-between gap-2 border-b border-border/50 px-5 pt-[env(safe-area-inset-top)]">
+      <Link to="/admin" className="flex min-h-11 items-center gap-3" aria-label="Algo Insight admin dashboard">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/10 text-primary"><Shield className="h-4 w-4" /></div>
+        <div><div className="text-sm font-semibold">Algo Insight</div><div className="mt-0.5 text-[11px] text-muted-foreground">Admin workspace</div></div>
+      </Link>
+      <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close menu" className="h-11 w-11 shrink-0 md:hidden"><X /></Button>
     </div>
-  );
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">
+      <div className="relative mb-5 px-1">
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a page" aria-label="Find an admin page" className="h-11 border-border/50 bg-background/40 pl-10 text-xs" />
+      </div>
+      <nav aria-label="Admin navigation" className="space-y-5">
+        {GROUPS.map(group => {
+          const items = visibleNav.filter(item => group.paths.includes(item.to));
+          if (!items.length) return null;
+          return <div key={group.label}>
+            <div className="mb-1.5 px-3 text-[10px] font-medium uppercase text-muted-foreground">{group.label}</div>
+            <div className="space-y-1">{items.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} onClick={() => { setOpen(false); setSearch(''); }}
+              className={({ isActive }) => cn('admin-nav-link flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-colors', isActive ? 'text-primary' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground')}>
+              <Icon className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1">{label}</span>
+            </NavLink>)}</div>
+          </div>;
+        })}
+        {!visibleNav.length && <p className="px-3 py-6 text-center text-xs text-muted-foreground">No pages found</p>}
+      </nav>
+    </div>
+    <div className="shrink-0 space-y-3 border-t border-border/50 px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="flex flex-wrap gap-1.5">{roles.map(role => <Badge key={role} variant="outline" className="border-border/60 text-[10px] font-normal text-muted-foreground">{role.replace('_', ' ')}</Badge>)}</div>
+      <Button asChild variant="ghost" className="w-full justify-start text-xs text-muted-foreground"><Link to="/"><ArrowLeft />Back to app</Link></Button>
+    </div>
+  </>;
+
+  return <div className="admin-workspace fixed inset-0 flex overflow-hidden bg-background text-foreground">
+    <aside className="admin-chrome hidden w-64 shrink-0 flex-col border-r md:flex">{sidebar}</aside>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <header className="admin-chrome z-10 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b px-4 pt-[env(safe-area-inset-top)] md:px-8">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button variant="ghost" size="icon" aria-label="Open menu" className="h-11 w-11 shrink-0 md:hidden" onClick={() => setOpen(true)}><Menu /></Button>
+          <div className="hidden items-center gap-2 text-xs text-muted-foreground md:flex"><Shield className="h-3.5 w-3.5" /><span>Workspace</span><ChevronRight className="h-3.5 w-3.5" /></div>
+          <span className="truncate text-sm font-medium">{currentPage}</span>
+        </div>
+        <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 text-muted-foreground" onClick={() => setTheme(isDark ? 'light' : 'dark')} aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'} title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>{isDark ? <Sun /> : <Moon />}</Button>
+      </header>
+      <main aria-label="Admin page" className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <div className="admin-shell mx-auto w-full max-w-7xl px-5 py-6 md:px-8 md:py-8" key={location.pathname}><Outlet /></div>
+      </main>
+    </div>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetContent side="left" className="admin-drawer w-[88vw] max-w-80 border-border/50" aria-describedby="admin-menu-description">
+        <SheetTitle className="sr-only">Admin navigation</SheetTitle>
+        <SheetDescription id="admin-menu-description" className="sr-only">Choose an admin page</SheetDescription>
+        {sidebar}
+      </SheetContent>
+    </Sheet>
+  </div>;
 }

@@ -250,7 +250,7 @@ export default function AdminUsersPage() {
         </div>
       </Card>
 
-      <Card className="overflow-hidden border-border/50 bg-muted/30">
+      <Card className="admin-record-list overflow-hidden border-border/50 bg-muted/30">
         {/* Mobile: premium card stack */}
         <div className="block md:hidden p-3 space-y-3">
           {loading && pagedUsers.length === 0 ? (
@@ -260,10 +260,11 @@ export default function AdminUsersPage() {
           ) : pagedUsers.map((u) => {
             const exp = ['starter_plus','trader','pro'].includes(normalizePlan(u.plan)) ? formatExpiry(u.plan_expires_at) : null;
             return (
-              <button
+              <Button
+                variant="ghost"
                 key={u.id}
                 onClick={() => setSelected(u)}
-                className="w-full text-left rounded-2xl border border-border/50 bg-[hsl(var(--card))]/60 p-3.5 active:scale-[0.99] transition-transform"
+                className="block h-auto w-full rounded-lg border-b border-border/50 p-3 text-left last:border-b-0 hover:bg-muted/30"
               >
                 {/* Header row */}
                 <div className="flex items-center gap-3">
@@ -284,16 +285,15 @@ export default function AdminUsersPage() {
                 </div>
 
                 {/* Stats grid */}
-                <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="mt-3 grid grid-cols-3 gap-2">
                   <MobileStat label="Credits" value={u.total_credits} />
                   <MobileStat label="Trades" value={u.trade_count} />
                   <MobileStat label="Positions" value={u.open_positions} />
-                  <MobileStat label="Joined" value={new Date(u.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} small />
                 </div>
 
                 {/* Status row */}
                 <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5">
-                  <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Status</span>
+                  <span className="text-[11px] text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                   <div className="flex items-center gap-2">
                     {exp && <span className={cn('text-[10px] tabular-nums', exp.tone === 'expired' && 'text-destructive', exp.tone === 'soon' && 'text-amber-400', exp.tone === 'ok' && 'text-muted-foreground')}>{exp.label}</span>}
                     {u.is_banned ? (
@@ -303,7 +303,7 @@ export default function AdminUsersPage() {
                     )}
                   </div>
                 </div>
-              </button>
+              </Button>
             );
           })}
         </div>

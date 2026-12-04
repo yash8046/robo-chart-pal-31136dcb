@@ -12,7 +12,7 @@ export default function MarketViewTabs<K extends string>({ tabs, value, onChange
   const id = useId();
   const reducedMotion = useReducedMotion();
   return (
-    <div role="tablist" aria-label={label} className="relative isolate flex w-full max-w-lg items-center gap-1 rounded-xl border border-border/50 bg-muted/40 p-1">
+    <div role="tablist" aria-label={label} className="relative isolate inline-flex w-fit max-w-full items-center rounded-full glass-surface border border-border/40 p-1">
       {tabs.map((tab, index) => {
         const active = value === tab.key;
         return <Button key={tab.key} variant="ghost" role="tab" aria-selected={active} tabIndex={active ? 0 : -1}
@@ -28,9 +28,9 @@ export default function MarketViewTabs<K extends string>({ tabs, value, onChange
             const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]');
             buttons?.[next]?.focus();
           }}
-          className={cn('relative min-h-11 min-w-0 flex-1 gap-1 rounded-lg px-1 text-[11px] hover:bg-transparent sm:gap-1.5 sm:px-2 sm:text-xs md:px-5 md:text-[13px]', active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
-          {active && <motion.span layoutId={`market-view-${id}`} transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.32, 0.72, 0, 1] }} className="pointer-events-none absolute inset-0 z-0 rounded-lg border border-border/70 bg-card shadow-sm" />}
-          <tab.icon className={cn('relative z-10 h-4 w-4', active && 'text-primary', active && tab.key === 'watchlist' && 'fill-primary/20')} />
+          className={cn('relative min-h-11 min-w-0 gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors hover:bg-transparent active:scale-[0.98] sm:px-4 md:gap-2 md:px-5 md:text-[13px]', active ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>
+          {active && <motion.span layoutId={`market-view-${id}`} transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.32, 0.72, 0, 1] }} className="pointer-events-none absolute inset-0 z-0 rounded-full bg-primary/15 ring-1 ring-primary/25" />}
+          <tab.icon className="relative z-10 h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" />
           <span className="relative z-10 truncate">{tab.label}</span>
         </Button>;
       })}

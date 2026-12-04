@@ -1,0 +1,143 @@
+/* Shared admin presentation; no selectors leak into market or website pages. */
+.admin-workspace { isolation: isolate; }
+.admin-chrome {
+  background: var(--admin-chrome);
+  border-color: var(--admin-edge);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.admin-shell { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
+.admin-shell > div { min-width: 0; }
+.admin-shell :is(h1, h2, h3) { letter-spacing: 0; }
+.admin-shell h1 { font-size: 1.5rem; font-weight: 600; line-height: 1.35; }
+.admin-shell > div > :first-child:has(h1) {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--admin-edge);
+}
+.admin-shell :is([data-slot="card"], section.rounded-lg.border) {
+  background: var(--admin-glass);
+  border-color: var(--admin-edge);
+  box-shadow: var(--admin-shadow);
+  border-radius: 8px;
+  background-image: var(--admin-glass);
+}
+.admin-shell [data-slot="card"] [data-slot="card"] {
+  box-shadow: none;
+  background: hsl(var(--muted) / 0.35);
+}
+.admin-shell [data-slot="card"][class*="border-destructive"] {
+  border-color: hsl(var(--destructive) / 0.35);
+  background: hsl(var(--destructive) / 0.08);
+}
+.admin-shell :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  background: hsl(var(--background) / 0.55);
+  border-color: var(--admin-edge);
+  border-radius: 6px;
+}
+.admin-shell input:focus-visible, .admin-shell textarea:focus-visible { border-color: hsl(var(--primary) / 0.6); }
+.admin-shell [role="tablist"] {
+  max-width: 100%;
+  height: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: hsl(var(--muted) / 0.55);
+  border: 1px solid var(--admin-edge);
+  padding: 4px;
+  border-radius: 8px;
+}
+.admin-shell [role="tab"] { flex: 1 1 auto; white-space: normal; }
+.admin-shell pre { max-width: 100%; overflow-x: auto; }
+.admin-shell th {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 0.35);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.admin-shell tbody tr { transition: background-color 140ms ease; }
+.admin-shell tbody tr:hover { background: hsl(var(--primary) / 0.035); }
+.admin-shell td { vertical-align: middle; }
+.admin-shell .admin-record-list { border: 0; background: none; box-shadow: none; }
+.admin-shell .admin-record-list > .block { padding: 0; }
+/* Bridge legacy status utilities to semantic roles, preserving both themes. */
+.admin-shell :is(.text-emerald-400, .text-emerald-500, .text-green-400, .text-green-500) { color: hsl(var(--gain)); }
+.admin-shell :is(.text-rose-400, .text-red-400, .text-red-500) { color: hsl(var(--loss)); }
+.admin-shell :is(.text-amber-400, .text-yellow-400, .text-orange-400) { color: hsl(var(--warning)); }
+.admin-shell :is(.text-blue-400, .text-violet-400, .text-cyan-400) { color: hsl(var(--primary)); }
+.admin-workspace button:not([role="switch"]), .admin-drawer button { min-height: 44px; }
+.admin-workspace [role="switch"] { min-height: 24px; flex-shrink: 0; margin-block: 10px; }
+.admin-nav-link { min-height: 44px; border: 1px solid transparent; }
+.admin-nav-link[aria-current="page"] {
+  border-color: hsl(var(--primary) / 0.2);
+  background: hsl(var(--primary) / 0.1);
+  color: hsl(var(--primary));
+}
+body[data-admin-active] :is([role="dialog"], [role="alertdialog"]) {
+  border-color: var(--admin-edge);
+  background: var(--admin-chrome);
+  box-shadow: var(--admin-shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  max-height: calc(92dvh - env(safe-area-inset-top));
+  overflow-y: auto;
+}
+body[data-admin-active] :is([role="dialog"], [role="alertdialog"]) button { min-height: 44px; }
+body[data-admin-active] .admin-drawer {
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.admin-drawer > button:last-child { display: none; }
+@media (max-width: 767px) {
+  .admin-shell { padding: 20px 16px calc(2rem + env(safe-area-inset-bottom)) !important; }
+  .admin-shell > div > :first-child:has(h1) { padding-bottom: 16px; }
+  .admin-shell > div > .flex:first-child:has(h1) { flex-wrap: wrap; gap: 12px; }
+  .admin-shell > div > .flex:first-child:has(h1) > :first-child:not(button):not(a) { flex: 1 1 100%; width: 100%; }
+  .admin-shell > div > .flex:first-child:has(h1) > :last-child:not(:first-child) { flex-shrink: 0; }
+  .admin-shell button:not([role="switch"]) { overflow-wrap: normal; word-break: normal; }
+  .admin-shell h1 { font-size: 1.25rem !important; }
+  .admin-shell h2 { font-size: 1rem !important; }
+  /* Only actual KPI grids have multiple columns; editor/form grids stay stacked. */
+  .admin-shell .grid[class*="lg:grid-cols-3"],
+  .admin-shell .grid[class*="md:grid-cols-3"],
+  .admin-shell .grid[class*="md:grid-cols-4"],
+  .admin-shell .grid[class*="lg:grid-cols-4"] { grid-template-columns: minmax(0, 1fr); }
+  .admin-shell .grid.grid-cols-2,
+  .admin-shell .grid[class*="sm:grid-cols-2"][class*="lg:grid-cols-4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-shell .grid > :is(.rounded-lg, .rounded-xl) { padding: 14px !important; }
+  .admin-shell table tr {
+    border-radius: 8px;
+    border-color: var(--admin-edge);
+    padding: 12px;
+    background: hsl(var(--background) / 0.3);
+    box-shadow: none;
+  }
+  .admin-shell table:not(:has(tbody td:not([data-label]):not([colspan]))) { min-width: 0; }
+  .admin-shell table:not(:has(tbody td:not([data-label]):not([colspan]))) td { width: auto; }
+  /* Without cell labels, keep the table headings and use a local scroll area. */
+  .admin-shell table:has(tbody td:not([data-label]):not([colspan])) { display: table; min-width: 560px; }
+  .admin-shell table:has(tbody td:not([data-label]):not([colspan])) thead { display: table-header-group; }
+  .admin-shell table:has(tbody td:not([data-label]):not([colspan])) tbody { display: table-row-group; }
+  .admin-shell table:has(tbody td:not([data-label]):not([colspan])) tr { display: table-row; }
+  .admin-shell table:has(tbody td:not([data-label]):not([colspan])) :is(th, td) {
+    display: table-cell;
+    padding: 10px 12px !important;
+    text-align: left !important;
+    border-bottom: 1px solid var(--admin-edge) !important;
+  }
+  .admin-shell .overflow-x-auto:has(table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .admin-shell button:is(.h-4, .h-5, .h-6, .h-7) { min-height: 44px !important; }
+  .admin-shell [role="switch"] { height: 24px !important; min-height: 24px; width: 44px; flex-wrap: nowrap; margin-block: 10px; }
+  .admin-shell .grid.grid-cols-7 > button { padding-inline: 0; font-size: 10px; white-space: nowrap; text-overflow: clip; }
+  body[data-admin-active] :is([role="dialog"], [role="alertdialog"]):not(.admin-drawer) {
+    max-width: calc(100vw - 24px);
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-workspace *, .admin-drawer * { animation: none !important; transition: none !important; }
+}
