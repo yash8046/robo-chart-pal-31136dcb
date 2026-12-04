@@ -23,7 +23,9 @@ export const snapshotStore: Store = {
     return data ? { restricted: data.restricted, nextAttemptAt: Date.parse(data.next_attempt_at), lastError: data.last_error } : null;
   },
   async claim(key, owner) {
-    const { data, error } = await db().rpc('fno_claim_ingestion', { p_key: key, p_owner: owner, p_lease_seconds: 45 });
+    // MCX futures may need chain, batch and prior-close chart requests in one
+    // ingestion. Keep ownership through that bounded sequence; the DB caps at 120s.
+    const { data, error } = await db().rpc('fno_claim_ingestion', { p_key: key, p_owner: owner, p_lease_seconds: 120 });
     if (error) throw new Error('Ingestion lease unavailable.'); return data === true;
   },
   async finish(input) {
@@ -31,10 +33,15 @@ export const snapshotStore: Store = {
       p_key: input.key, p_owner: input.owner, p_snapshot: input.value?.snapshot ?? null,
       p_fingerprint: input.value?.fingerprint ?? '', p_evidence: input.evidence,
       p_release_at: new Date(input.value?.releaseAt ?? Date.now()).toISOString(), p_retention_seconds: input.retentionSeconds,
-      p_interval_seconds: input.intervalSeconds, p_requests: input.requests, p_duration: input.durationMs,
+      // The RPC/schema use integer seconds and already enforce a 30s floor.
+      // Sending the 0.4s in-memory cadence directly makes PostgREST reject the commit.
+      p_interval_seconds: Math.max(30, Math.round(input.intervalSeconds)), p_requests: input.requests, p_duration: Math.round(input.durationMs),
       p_error: input.error, p_restricted: input.restricted,
     });
-    if (error) throw new Error('Snapshot commit failed.'); return data === true;
+    if (error) {
+      console.error('fno-live snapshot commit failed', error.message);
+      throw new Error('Snapshot commit failed.');
+    } return data === true;
   },
 };
 let catalogue: { until: number; source: string; items: Instrument[] } | null = null;

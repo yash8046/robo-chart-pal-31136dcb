@@ -25,14 +25,15 @@ const logger = createLogger('fno-live');
 const marketOpenEffective = STORELESS ? (() => true) : marketOpen;
 const service = new IngestionService(source, store, policy, Date.now, marketOpenEffective, false, data => logger.info('ingestion', data));
 
-// Storeless mode (FNO_STORELESS=true): the function is deployed to a Supabase
-// without the fno_instruments catalog table, so discovery comes from the adapter
-// directly. Cache per instance for the policy refresh window.
+// Storeless mode has no catalogue table. A normal deployment can also have an
+// empty catalogue after provisioning; in both cases discover from the already
+// approved adapter instead of rejecting every otherwise-supported instrument.
+// Cache empty and populated discoveries for at least a minute to avoid proxy storms.
 let discoveryCache: { at: number; items: Instrument[] } | null = null;
 async function listInstruments(): Promise<Instrument[]> {
-  if (!STORELESS) return readInstruments(source.id);
-  if (discoveryCache && Date.now() - discoveryCache.at < policy.refreshSeconds * 1000) return discoveryCache.items;
-  const items = await source.discover();
+  if (discoveryCache && Date.now() - discoveryCache.at < Math.max(60_000, policy.refreshSeconds * 1000)) return discoveryCache.items;
+  const stored = STORELESS ? [] : await readInstruments(source.id);
+  const items = stored.length ? stored : (await source.discover()).filter(item => item.enabled);
   discoveryCache = { at: Date.now(), items };
   return items;
 }
@@ -145,8 +146,8 @@ Deno.serve(async req => {
     const page = new Set(keys.slice(input.offset, input.offset + input.limit));
     return respond({ ...result, snapshot: { ...result.snapshot, contracts: filtered.contracts.filter(row => page.has(result.snapshot.kind === 'options' ? String(row.strike) : row.id)) }, expiries,
       pagination: { total: keys.length, offset: input.offset, limit: input.limit, nextOffset: input.offset + input.limit < keys.length ? input.offset + input.limit : null } });
-  } catch {
-    console.error('[fno-live] Request processing failed');
+  } catch (error) {
+    console.error('[fno-live] Request processing failed', error instanceof Error ? error.message : String(error));
     return respond({ error: 'Could not process this request. Please retry.' }, 500);
   }
 });
