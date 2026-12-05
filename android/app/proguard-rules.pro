@@ -40,6 +40,13 @@
 -keep @interface com.getcapacitor.annotation.**
 -keep @interface com.getcapacitor.PluginMethod
 
+# WorkManager opens its Room database through a generated implementation whose
+# name and constructor are resolved reflectively at startup. Keep the database
+# contract and generated implementation intact in R8 full mode; otherwise the
+# app can crash in AndroidX Startup before MainActivity is created.
+-keep class androidx.work.impl.WorkDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+
 # WebView <-> JS bridge entry points.
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

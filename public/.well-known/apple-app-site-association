@@ -1,0 +1,38 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": [
+          "A2PT25XN6Y.com.algo.insight"
+        ],
+        "components": [
+          { "/": "/stock/*",   "comment": "deep link to stock detail" },
+          { "/": "/crypto/*",  "comment": "deep link to crypto pair detail" },
+          { "/": "/fno*",      "comment": "F&O screens" },
+          { "/": "/charts*",   "comment": "charts screen" },
+          { "/": "/portfolio*","comment": "portfolio" },
+          { "/": "/r/*",       "comment": "shared-link redirect pages open the app" },
+          {
+            "/": "/privacy",
+            "exclude": true,
+            "comment": "Keep privacy policy opening in Safari, not the app"
+          },
+          {
+            "/": "/terms",
+            "exclude": true
+          },
+          {
+            "/": "/.well-known/*",
+            "exclude": true
+          }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "A2PT25XN6Y.com.algo.insight"
+    ]
+  }
+}

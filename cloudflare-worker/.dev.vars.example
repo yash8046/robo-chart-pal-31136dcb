@@ -1,0 +1,4 @@
+# Copy to `.dev.vars` (gitignored) for local `wrangler dev` runs.
+SUPABASE_FUNCTIONS_BASE=https://oeizvgtxbhpjleqisiee.supabase.co/functions/v1
+SUPABASE_ANON_KEY=
+ALLOWED_ORIGIN=*

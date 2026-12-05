@@ -1,0 +1,31 @@
+# Cloudflare Worker that proxies the app's market-data calls so neither the
+# upstream provider nor the Supabase project URL appears in the mobile app.
+#
+# Deploy:
+#   1. `npm i -g wrangler`  (or `npx wrangler ...` ad-hoc)
+#   2. `wrangler login`     (browser OAuth once) OR set CLOUDFLARE_API_TOKEN
+#   3. From this folder: `wrangler deploy`
+#
+# After first deploy, bind a custom hostname (api.<your-domain>) in the
+# Cloudflare dashboard → Workers → your-worker → Custom Domains.
+# Then set VITE_MARKET_API_BASE="https://api.<your-domain>" in the app's env.
+
+name = "market-data-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Point this at the user's Supabase project. Set via `wrangler secret put` so
+# the real URL never appears in the source or the dashboard config:
+#   wrangler secret put SUPABASE_FUNCTIONS_BASE
+#     => https://<project-ref>.supabase.co/functions/v1
+#   wrangler secret put SUPABASE_ANON_KEY
+#     => <anon jwt>
+# Values are not committed. Local dev: copy .dev.vars.example → .dev.vars.
+
+[vars]
+# Non-secret vars go here. Leave empty — the secrets above cover it.
+
+# Uncomment and edit after binding the custom hostname:
+# [[routes]]
+# pattern = "api.your-domain.com/*"
+# zone_name = "your-domain.com"
