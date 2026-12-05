@@ -45,6 +45,14 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
+# ----- WorkManager Room database (release startup reflection) -----
+# Room resolves WorkDatabase_Impl from the original WorkDatabase class name.
+# Keep both names and the generated implementation's no-arg constructor even
+# with -repackageclasses/full mode. Do not disable WorkManager initialization:
+# notification/background work still needs its database.
+-keep,allowoptimization class androidx.work.impl.WorkDatabase { *; }
+-keep,allowoptimization class androidx.work.impl.WorkDatabase_Impl { *; }
+
 # ----- Facebook auth provider is NOT used (google.com + apple.com only) -----
 # The dependency has been removed; @capacitor-firebase/authentication still
 # references the classes, so silence the R8 missing-class warnings.

@@ -31,6 +31,7 @@
 
 - Android uses AGP 9 with a checksum-pinned Gradle 9.1 wrapper and root buildscript AGP alignment so Capacitor sync cannot restore an older effective plugin; retain release shrinking/signing and transitional builtInKotlin/newDsl opt-outs until installed plugins migrate, and require actual release/device validation before claiming compatibility or optimization improvements.
 - Install/sync runs guarded AdMob/Apple optimized-default and version/hash-pinned Capacitor R8 patches. Capacitor retains third-party members and app non-private/annotated runtime surfaces; only audited unannotated private app internals may shrink/rename. Measure comparable releases and verify bridge identifiers before widening permissions; never rely on manual dependency edits.
+- Android R8 retains WorkDatabase and WorkDatabase_Impl names/members; Room resolves the generated implementation reflectively during WorkManager startup, before the activity opens.
 
 - Read subdirectory AGENTS.md before edits (src/ and supabase/functions/).
 - Public website education stays on retained routes; offline editorial checks flag evidence gaps and similarity without certifying facts or authorship, so content repair cannot silently restore retired bulk pages or enter native bundles.
