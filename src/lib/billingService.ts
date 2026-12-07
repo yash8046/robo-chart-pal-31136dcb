@@ -236,11 +236,25 @@ function isBackendAdFreeCached(): boolean {
     // Require a scoped userId and verify it matches the current session to prevent
     // a pro user's cached ad-free status leaking to another account/device login.
     if (!userId) return false;
-    const sessionStr = localStorage.getItem('sb-wfqgedgfwyfnqporblww-auth-token');
+    // Find the Supabase auth token for whichever project the app is wired to.
+    // Hard-coding the old Lovable project ref (sb-wfqgedgfwyfnqporblww-…) made
+    // this check always fail after the migration to the user's own Supabase,
+    // which in turn kept Pro-tier accounts showing ads. Scanning for any
+    // sb-<ref>-auth-token survives future project migrations too.
+    let sessionStr: string | null = null;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && /^sb-[a-z0-9]{10,}-auth-token$/.test(key)) {
+          sessionStr = localStorage.getItem(key);
+          if (sessionStr) break;
+        }
+      }
+    } catch {}
     if (!sessionStr) return false;
     try {
       const session = JSON.parse(sessionStr);
-      const currentUserId = session?.user?.id;
+      const currentUserId = session?.user?.id ?? session?.currentSession?.user?.id;
       return Boolean(currentUserId && currentUserId === userId);
     } catch {
       return false;

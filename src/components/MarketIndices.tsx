@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent 
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { fnoSupabase } from '@/integrations/supabase/fnoClient';
+import { useLiveCadence } from '@/hooks/useLiveCadence';
 
 // ── Groww-first index tiles ────────────────────────────────────────────────
 // Each Indian index is mapped to BOTH (a) the F&O underlying name for the
@@ -380,10 +381,12 @@ export default function MarketIndices() {
   }, [usdToInr, marketRegion]);
 
   // ── Groww SPOT poll for Indian F&O indices ──────────────────────────
-  // Cadence is market-aware: 2 s when NSE is open, 60 s when closed. The
-  // previous 1 s fired 3 calls/sec per tab (NIFTY/SENSEX/BANKNIFTY) even
-  // on weekends and when the user wasn't on a chart — ~260 calls/min of
-  // pure waste. Also skipped when tab hidden.
+  // Plan-aware cadence: Free users on the `list` tier default (30 s), Pro
+  // (trader ₹299 / pro ₹499) get sub-second ticks (1 s). Market closed or
+  // tab hidden collapses to 60 s regardless. The previous constant 2 s
+  // ignored the subscription tier, which is why Pro users saw the same
+  // slow ticker the free tier gets.
+  const cadence = useLiveCadence();
   useEffect(() => {
     if (marketRegion !== 'IN') return;
     let cancelled = false;
@@ -408,12 +411,14 @@ export default function MarketIndices() {
       cachedIndices.IN = { items: next, updatedAt: Date.now() };
       setIndices(next);
     };
-    // Market-aware cadence: 2 s open, 60 s closed. Rechecks on visibility
-    // change so a tab coming back to foreground resumes fast cadence.
     const scheduleNext = () => {
       if (cancelled) return;
       const open = isNseOpenNow();
-      const delay = (document.hidden ? 60_000 : (open ? 2_000 : 60_000));
+      // Market closed or tab hidden → 60 s; market open → cadence.tile (1 s
+      // for Pro, 5 s for Free). cadence.list (2 s / 30 s) would be the
+      // "list view" tier but the header ticker is the single most visible
+      // live element in the app, so it matches the fastest tier.
+      const delay = (document.hidden || !open) ? 60_000 : cadence.tile;
       timer = window.setTimeout(async () => { await tick(); scheduleNext(); }, delay);
     };
     tick().then(scheduleNext);
@@ -424,7 +429,7 @@ export default function MarketIndices() {
       if (timer != null) window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [marketRegion]);
+  }, [marketRegion, cadence.tile]);
 
   return (
     <MarketTicker
