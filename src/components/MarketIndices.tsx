@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { fnoSupabase } from '@/integrations/supabase/fnoClient';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
+import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 
 // ── Groww-first index tiles ────────────────────────────────────────────────
 // Each Indian index is mapped to BOTH (a) the F&O underlying name for the
@@ -380,13 +381,50 @@ export default function MarketIndices() {
     };
   }, [usdToInr, marketRegion]);
 
-  // ── Groww SPOT poll for Indian F&O indices ──────────────────────────
-  // Plan-aware cadence: Free users on the `list` tier default (30 s), Pro
-  // (trader ₹299 / pro ₹499) get sub-second ticks (1 s). Market closed or
-  // tab hidden collapses to 60 s regardless. The previous constant 2 s
-  // ignored the subscription tier, which is why Pro users saw the same
-  // slow ticker the free tier gets.
+  // ── Live tick pipeline for Indian F&O indices ───────────────────────
+  // Pro (trader ₹299 / pro ₹499) subscribes to the `fno-stream` WebSocket
+  // and receives server-pushed ticks every ~400 ms (matches ZeroStake's
+  // SubscribeRealtime cadence — no client polling involved). Free users
+  // get a 5 s HTTP poll. Both collapse to 60 s off-hours / hidden tab.
   const cadence = useLiveCadence();
+  const futContractIds = useMemo(() => (
+    marketRegion === 'IN'
+      ? IN_PLACEHOLDERS
+          .map(i => GROWW_INDEX_BY_YAHOO[i.symbol]?.futContract)
+          .filter((x): x is string => !!x)
+      : []
+  ), [marketRegion]);
+  const wsEnabled = marketRegion === 'IN' && cadence.advanced && isNseOpenNow();
+  const wsTicks = useFnoBatchTicks({
+    contractIds: futContractIds,
+    exchange: 'NSE',
+    cadenceMs: 400,
+    enabled: wsEnabled,
+  });
+
+  // Merge incoming WS ticks into the rendered rows. The WS stream carries
+  // futures contracts, so we map each tick back to its Yahoo symbol.
+  useEffect(() => {
+    if (!wsTicks || marketRegion !== 'IN') return;
+    const current = cachedIndices.IN?.items ?? IN_PLACEHOLDERS;
+    let changed = false;
+    const next = current.map(item => {
+      const fut = GROWW_INDEX_BY_YAHOO[item.symbol]?.futContract;
+      const t = fut ? wsTicks[fut] : undefined;
+      if (!t || t.ltp == null) return item;
+      const prevClose = t.close ?? item.previousClose;
+      const changePct = t.dayChangePerc != null
+        ? t.dayChangePerc
+        : (prevClose ? ((t.ltp - prevClose) / prevClose) * 100 : item.changePercent);
+      if (item.price === t.ltp && item.changePercent === changePct) return item;
+      changed = true;
+      return { ...item, price: t.ltp, previousClose: prevClose, changePercent: changePct };
+    });
+    if (changed) {
+      cachedIndices.IN = { items: next, updatedAt: Date.now() };
+      setIndices(next);
+    }
+  }, [wsTicks, marketRegion]);
   useEffect(() => {
     if (marketRegion !== 'IN') return;
     let cancelled = false;
@@ -414,11 +452,13 @@ export default function MarketIndices() {
     const scheduleNext = () => {
       if (cancelled) return;
       const open = isNseOpenNow();
-      // Market closed or tab hidden → 60 s; market open → cadence.tile (1 s
-      // for Pro, 5 s for Free). cadence.list (2 s / 30 s) would be the
-      // "list view" tier but the header ticker is the single most visible
-      // live element in the app, so it matches the fastest tier.
-      const delay = (document.hidden || !open) ? 60_000 : cadence.tile;
+      // Three cases:
+      //   1. tab hidden or market closed → 60 s heartbeat
+      //   2. Pro user + market open      → 30 s safety-net (WS handles ticks)
+      //   3. Free user + market open     → cadence.tile (5 s)
+      const delay = (document.hidden || !open)
+        ? 60_000
+        : (wsEnabled ? 30_000 : cadence.tile);
       timer = window.setTimeout(async () => { await tick(); scheduleNext(); }, delay);
     };
     tick().then(scheduleNext);
@@ -429,7 +469,7 @@ export default function MarketIndices() {
       if (timer != null) window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [marketRegion, cadence.tile]);
+  }, [marketRegion, cadence.tile, wsEnabled]);
 
   return (
     <MarketTicker
