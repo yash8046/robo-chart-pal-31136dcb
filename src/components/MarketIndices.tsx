@@ -307,8 +307,14 @@ export default function MarketIndices() {
 
           // Groww-first for Indian F&O indices — real-time spot vs Yahoo's
           // 15-min delay. Falls through to Yahoo for US indices and metals.
+          // When the WS batch feed is active for this contract (Pro users
+          // during market hours), SKIP the HTTP spot call so the 15 s poll
+          // cannot overwrite WS-fresh ticks with slightly-stale values.
           const growwMap = GROWW_INDEX_BY_YAHOO[item.symbol];
           if (itemRegion === 'IN' && growwMap) {
+            if (wsCoveredRef.current && previous && previousPrice > 0) {
+              return previous; // WS feed owns this symbol — keep latest WS value
+            }
             const g = await fetchGrowwIndexSpot(growwMap.underlying);
             if (g) {
               return {
@@ -401,6 +407,10 @@ export default function MarketIndices() {
     cadenceMs: 400,
     enabled: wsEnabled,
   });
+  // Mutable mirror so the 15 s HTTP loop can read "is WS live?" without
+  // re-running on every tick (which would reset its timer).
+  const wsCoveredRef = useRef(false);
+  useEffect(() => { wsCoveredRef.current = wsEnabled && !!wsTicks && Object.keys(wsTicks).length > 0; }, [wsEnabled, wsTicks]);
 
   // Merge incoming WS ticks into the rendered rows. The WS stream carries
   // futures contracts, so we map each tick back to its Yahoo symbol.
