@@ -13,6 +13,14 @@
 name = "market-data-proxy"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
+workers_dev = false
+
+# Custom hostname: api.algoinsight.in
+# Cloudflare automatically creates the proxied AAAA/CNAME record for this
+# route when the Worker is deployed with a matching zone.
+routes = [
+  { pattern = "api.algoinsight.in/*", zone_name = "algoinsight.in" }
+]
 
 # Point this at the user's Supabase project. Set via `wrangler secret put` so
 # the real URL never appears in the source or the dashboard config:
