@@ -7,6 +7,7 @@ import { Compass, Gem, Loader2, Search, Star, TrendingDown, TrendingUp, Wallet, 
 import { cn } from '@/lib/utils';
 import { MarketTicker, fetchGrowwIndexSpot, type MarketTickerItem } from '@/components/MarketIndices';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 import FnoPositions from '@/components/fno/FnoPositions';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
@@ -20,11 +21,14 @@ import {
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import type { FnoSection } from '../shell/sections';
 
+// Each ticker row needs the Groww spot symbol (NIFTY) AND the front-month
+// futures contract id so the WebSocket batch stream can push live ticks.
+// The futures map is updated every expiry rollover; see fno-stream.
 const TICKER = [
-  { name: 'NIFTY 50', symbol: 'NIFTY' },
-  { name: 'BANK NIFTY', symbol: 'BANKNIFTY' },
-  { name: 'SENSEX', symbol: 'SENSEX' },
-  { name: 'FINNIFTY', symbol: 'FINNIFTY' },
+  { name: 'NIFTY 50',  symbol: 'NIFTY',     fut: 'NIFTY26DECFUT' },
+  { name: 'BANK NIFTY', symbol: 'BANKNIFTY', fut: 'BANKNIFTY26DECFUT' },
+  { name: 'SENSEX',    symbol: 'SENSEX',    fut: 'SENSEX26DECFUT' },
+  { name: 'FINNIFTY',  symbol: 'FINNIFTY',  fut: 'FINNIFTY26DECFUT' },
 ];
 const PANES = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -93,17 +97,43 @@ async function yahooSpot(symbol: string): Promise<{ price: number; changePercent
   } catch { return null; }
 }
 
-/** Index ticker for F&O Explore: same MarketTicker as Stocks, live spot from the F&O quote feed. */
+/** Index ticker for F&O Explore: same MarketTicker as Stocks, live spot from
+ *  the F&O quote feed. The HTTP query is kept as a slow safety-net / seed
+ *  while the fno-stream WebSocket pushes 400 ms ticks for the same contracts.
+ *  WS tick values override the HTTP snapshot whenever both are present. */
 export function FnoIndexTicker({ onSelect }: { onSelect: (symbol: string) => void }) {
+  // Slow HTTP seed so the ticker shows SOMETHING before the WS connects (and
+  // during the ~0.5 s handshake). Dropped from 15 s to 60 s because the WS
+  // is now the primary feed; the old 15 s fire was what you saw as the pulse.
   const q = useQuery({
     queryKey: ['fno-explore-ticker'],
     queryFn: async () => Promise.all(TICKER.map(async t => ({ ...t, spot: await fetchGrowwIndexSpot(t.symbol) ?? await yahooSpot(t.symbol) }))),
     staleTime: 10_000,
-    refetchInterval: () => (isNseOpen() ? 15_000 : 60_000),
+    refetchInterval: () => (isNseOpen() ? 60_000 : 300_000),
   });
-  // Unpriced indices are left out rather than shown as zero.
-  const items: MarketTickerItem[] = (q.data ?? []).filter(t => t.spot && t.spot.price > 0).map(t => ({ name: t.name, symbol: t.symbol, price: t.spot!.price, changePercent: t.spot!.changePercent ?? 0, displaySymbol: '' }));
-  return <MarketTicker items={items} loading={q.isLoading} onSelect={i => onSelect(i.symbol)} />;
+
+  // WebSocket live push (ZeroStake's SubscribeRealtime pattern). Only active
+  // during market hours; off-hours the HTTP seed holds the last close.
+  const wsEnabled = isNseOpen();
+  const wsTicks = useFnoBatchTicks({
+    contractIds: TICKER.map(t => t.fut),
+    exchange: 'NSE',
+    cadenceMs: 400,
+    enabled: wsEnabled,
+  });
+
+  const items: MarketTickerItem[] = TICKER.map(t => {
+    const ws = wsTicks?.[t.fut];
+    const seed = q.data?.find(s => s.symbol === t.symbol)?.spot;
+    const price = ws?.ltp ?? seed?.price ?? 0;
+    // WS carries dayChangePerc directly; fall back to deriving from the WS
+    // prev close, then the HTTP seed's change.
+    const changePercent = ws?.dayChangePerc
+      ?? (ws?.close && ws?.ltp ? ((ws.ltp - ws.close) / ws.close) * 100 : seed?.changePercent ?? 0);
+    return { name: t.name, symbol: t.symbol, price, changePercent, displaySymbol: '' as const };
+  }).filter(i => i.price > 0);
+
+  return <MarketTicker items={items} loading={q.isLoading && items.length === 0} onSelect={i => onSelect(i.symbol)} />;
 }
 
 function useSaved(read: () => SavedContract[]) {
