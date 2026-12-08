@@ -1,7 +1,6 @@
-// Client wrapper for the `groww-stocks` edge function. Routes through the F&O
-// Supabase (user's own project) when VITE_FNO_SUPABASE_URL is set, so stock
-// data and F&O data come from the same Groww-fronted backend.
-import { fnoSupabase } from '@/integrations/supabase/fnoClient';
+// Client wrapper for the market-data edge function. Invocations now go
+// through `./marketClient`, which transparently routes to the Cloudflare
+// Worker proxy when VITE_MARKET_API_BASE is set.
 
 export type GrowwExchange = 'NSE' | 'BSE';
 export type GrowwInterval = 1 | 5 | 15 | 30 | 60 | 1440;
@@ -164,15 +163,12 @@ export function parseGrowwShareholding(raw: Record<string, unknown>): GrowwShare
   return entries.sort((a, b) => monthIdx(b.quarter) - monthIdx(a.quarter));
 }
 
+// All market calls go through `callMarket`, which chooses the proxy base
+// (VITE_MARKET_API_BASE) when set and falls back to the Supabase edge
+// function otherwise. The edge function is deployed as `market-data`.
+import { callMarket } from './marketClient';
 async function invoke<T>(body: Record<string, unknown>): Promise<T | null> {
-  const { data, error } = await fnoSupabase.functions.invoke('groww-stocks', { body });
-  if (error) {
-    console.warn('[growwStocks] invoke failed', error.message);
-    return null;
-  }
-  const d = data as { status?: string } & Record<string, unknown>;
-  if (d?.status && d.status !== 'available') return null;
-  return data as T;
+  return callMarket<T>(body);
 }
 
 export async function getGrowwQuote(symbol: string, exchange: GrowwExchange = 'NSE'): Promise<GrowwStockQuote | null> {
