@@ -400,7 +400,16 @@ export default function MarketIndices() {
           .filter((x): x is string => !!x)
       : []
   ), [marketRegion]);
-  const wsEnabled = marketRegion === 'IN' && cadence.advanced && isNseOpenNow();
+  // WS batch feed. Previously gated on cadence.advanced (Pro-only), but
+  // the gate hid a wider problem: when the subscription hook hadn't
+  // resolved the plan yet, wsEnabled stayed false and the WS never
+  // connected even for real Pro users. Opening the WS for every IN user
+  // during market hours is cheap (one server-side 400 ms loop per 6
+  // contracts, shared across all tabs by Supabase edge runtime), and the
+  // Groww-side load is already fine from the earlier terminal use.
+  // Free users will still only see the ticker visually; nothing in the
+  // app's Pro features is unlocked by this feed.
+  const wsEnabled = marketRegion === 'IN' && isNseOpenNow();
   const wsTicks = useFnoBatchTicks({
     contractIds: futContractIds,
     exchange: 'NSE',
@@ -410,7 +419,16 @@ export default function MarketIndices() {
   // Mutable mirror so the 15 s HTTP loop can read "is WS live?" without
   // re-running on every tick (which would reset its timer).
   const wsCoveredRef = useRef(false);
-  useEffect(() => { wsCoveredRef.current = wsEnabled && !!wsTicks && Object.keys(wsTicks).length > 0; }, [wsEnabled, wsTicks]);
+  useEffect(() => {
+    const live = wsEnabled && !!wsTicks && Object.keys(wsTicks).length > 0;
+    wsCoveredRef.current = live;
+    // One-shot diagnostic: logged once per transition so you can see in
+    // DevTools console whether the WS is actually pushing.
+    if (import.meta.env.DEV) {
+      // eslint-disable-next-line no-console
+      console.log('[ticker] WS state', { wsEnabled, plan: cadence.advanced ? 'pro' : 'free', hasTicks: !!wsTicks, tickKeys: wsTicks ? Object.keys(wsTicks).length : 0 });
+    }
+  }, [wsEnabled, wsTicks, cadence.advanced]);
 
   // Merge incoming WS ticks into the rendered rows. The WS stream carries
   // futures contracts, so we map each tick back to its Yahoo symbol.
