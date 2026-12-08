@@ -152,3 +152,26 @@ export function computeTotalDebit(notional: number, charges: number) {
 export function computeNetCredit(notional: number, charges: number) {
   return round2(notional - charges);
 }
+
+// Contract-note style breakdown with individual Indian-broker charge lines.
+// Used by ChargesBreakdown.tsx to render a collapsible charge table.
+export interface DetailedChargeBreakdown {
+  side: 'buy' | 'sell';
+  brokerage: number;
+  stt: number;
+  exchange: number;
+  sebi: number;
+  gst: number;
+  stamp: number;
+  total: number;
+  net: number; // notional +/- total (debit for buy, credit for sell)
+}
+
+export const CHARGE_LABELS: Array<{ key: keyof Omit<DetailedChargeBreakdown, 'side' | 'total' | 'net'>; label: string; hint: string }> = [
+  { key: 'brokerage', label: 'Brokerage',           hint: '0.03% of turnover (min ₹1)' },
+  { key: 'stt',       label: 'STT/CTT',              hint: 'Securities Transaction Tax on sell side (0.1% delivery, 0.025% intraday)' },
+  { key: 'exchange',  label: 'Exchange charges',     hint: '0.00325% NSE / 0.00275% BSE on turnover' },
+  { key: 'sebi',      label: 'SEBI turnover fee',    hint: '₹10 per crore of turnover' },
+  { key: 'gst',       label: 'GST',                  hint: '18% on brokerage + exchange charges' },
+  { key: 'stamp',     label: 'Stamp duty',           hint: '0.015% on buy side (capped at ₹1,500 per order)' },
+];

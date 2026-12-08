@@ -218,3 +218,13 @@ export async function getGrowwCompany(opts: { searchId?: string; ticker?: string
   const d = await invoke<{ company: GrowwCompany }>({ action: 'company', ...opts });
   return d?.company ?? null;
 }
+
+export interface GrowwMarketDepth {
+  totalBuyQty: number;
+  totalSellQty: number;
+}
+
+export async function getGrowwDepth(symbol: string, exchange: GrowwExchange = 'NSE'): Promise<GrowwMarketDepth | null> {
+  const d = await invoke<{ depth: GrowwMarketDepth }>({ action: 'depth', symbol, exchange });
+  return d?.depth ?? null;
+}

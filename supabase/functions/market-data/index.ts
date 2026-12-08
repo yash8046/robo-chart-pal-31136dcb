@@ -48,7 +48,7 @@ Deno.serve(async req => {
   const auth = await authenticateOptional(req, corsHeaders);
   if (auth.error) return auth.error;
   const rateKey = auth.userId ?? anonRateKey(req);
-  const limit = await rateLimitCheck({ scope: 'groww-stocks', key: rateKey, max: 60, windowSeconds: 60 });
+  const limit = await rateLimitCheck({ scope: 'groww-stocks', key: rateKey, max: 300, windowSeconds: 60 });
   if (!limit.allowed) return respond({ error: 'Too many stock requests. Wait a moment.' }, 429);
 
   let body: Record<string, unknown>;

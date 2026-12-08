@@ -5,3 +5,4 @@ export const STORE_LINKS = {
 } as const;
 
 export const WEB_APP_URL = '/?app=1#/';
+export const GOOGLE_PLAY_URL = STORE_LINKS.google;
