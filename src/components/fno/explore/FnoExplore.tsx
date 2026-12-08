@@ -3,9 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import MarketViewTabs from '@/components/home/MarketViewTabs';
 import { Button } from '@/components/ui/button';
-import { Compass, Gem, Loader2, Search, Star, TrendingDown, TrendingUp, Wallet, X, ChevronRight } from 'lucide-react';
+import { Compass, Gem, Search, Star, TrendingDown, TrendingUp, Wallet, X, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MarketIndicesBar } from '@/components/MarketIndices';
+import { Skeleton } from '@/components/ui/skeleton';
 import FnoPositions from '@/components/fno/FnoPositions';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
@@ -120,11 +121,28 @@ function MoversCard({ title, items, loading, onOpen, desktop }: { title: string;
       <div className="mb-2 flex items-center gap-2 px-0.5 pt-0.5">
         <span className={cn('grid h-7 w-7 place-items-center rounded-lg', gaining ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss')}>{gaining ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}</span>
         <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
-        <span className="ml-auto text-[9px] uppercase tracking-wider text-muted-foreground">By known change</span>
       </div>
-      {items.length ? <div className={cn('grid gap-2', desktop ? 'grid-cols-2' : 'grid-cols-2')}>{items.map(c => <ContractCard key={c.key} c={c} onOpen={onOpen} />)}</div>
-        : !loading && <p className="px-1 py-3 text-xs text-muted-foreground">No {gaining ? 'gainers' : 'losers'} with a known previous-close change yet.</p>}
+      {loading && items.length === 0
+        ? <ContractGridSkeleton count={4} desktop={desktop} />
+        : items.length > 0
+          ? <div className={cn('grid gap-2', desktop ? 'grid-cols-2' : 'grid-cols-2')}>{items.map(c => <ContractCard key={c.key} c={c} onOpen={onOpen} />)}</div>
+          : null}
     </section>
+  );
+}
+
+/** Four-tile skeleton placeholder used while F&O discovery loads. */
+function ContractGridSkeleton({ count, desktop }: { count: number; desktop: boolean }) {
+  return (
+    <div className={cn('grid gap-2', desktop ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2')}>
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="min-h-[92px] rounded-xl bg-card/60 p-2.5">
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="mt-2 h-4 w-20" />
+          <Skeleton className="mt-3 h-3 w-16" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -258,9 +276,9 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
 
         <section className="space-y-2">
           <Heading title={`Popular Contracts · ${symbol}`} action={quote && <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{inr(quote.spot)} <span className={tone(change)}>{pctText(change)}</span></span>} />
-          {isLoading ? <p className="flex items-center gap-2 px-1 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading {symbol}…</p>
+          {isLoading && popular.length === 0 ? <ContractGridSkeleton count={desktop ? 6 : 4} desktop={desktop} />
             : unavailableMessage ? <p className="px-1 text-xs text-warning">{unavailableMessage}</p>
-            : popular.length === 0 ? <p className="px-1 text-xs text-muted-foreground">Contract prices aren't available right now.</p>
+            : popular.length === 0 ? null
             : <div className={cn('grid gap-2', desktop ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2')}>
               {popular.map(c => <ContractCard key={c.key} c={c} onOpen={openContract} />)}
               <button type="button" onClick={() => onOpen('chain')} className="flex min-h-[92px] items-center justify-center gap-1 rounded-xl border border-dashed border-border/60 bg-card/40 text-[12px] font-semibold text-primary active:scale-[0.98]">View more <ChevronRight className="h-4 w-4" /></button>
@@ -274,7 +292,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
       <div className="min-w-0 space-y-6">
         <section className="overflow-hidden rounded-2xl border border-border/40 bg-card/60 shadow-sm">
           <div className="flex items-center justify-between border-b border-border/30 px-3 py-3">
-            <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-warning/10 text-warning"><Gem className="h-4 w-4" /></span><div><h2 className="text-[13px] font-semibold text-foreground">MCX Commodities</h2><p className="text-[10px] text-muted-foreground">Commodity futures &amp; options</p></div></div>
+            <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-warning/10 text-warning"><Gem className="h-4 w-4" /></span><h2 className="text-[13px] font-semibold text-foreground">MCX Commodities</h2></div>
             <Link to="/mcx" className="flex min-h-9 items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-primary">Open MCX<ChevronRight className="h-3.5 w-3.5" /></Link>
           </div>
           <div className="grid grid-cols-2 gap-1.5 p-2">
@@ -325,7 +343,6 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
     <section aria-label="Watched contracts" className="mx-auto w-full max-w-4xl space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2"><h2 className="text-base font-semibold text-foreground">Watchlist</h2><span className="text-xs tabular-nums text-muted-foreground">{watch.length}</span></div>
-        <span className="text-[11px] text-muted-foreground">On this device</span>
       </div>
       {watch.length ? <div className="divide-y divide-border/50">
         {watch.map(c => <div key={c.key} className="flex min-w-0 items-center gap-1 py-1">
