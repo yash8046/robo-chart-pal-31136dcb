@@ -14,7 +14,7 @@
 //   const ltp = ticks?.NIFTY26DECFUT?.ltp;
 
 import { useEffect, useRef, useState } from 'react';
-import { FNO_ON_SEPARATE_PROJECT } from '@/integrations/supabase/fnoClient';
+import { fnoStreamUrl } from './liveClient';
 
 export interface GrowwBatchTick {
   contractId: string;
@@ -42,14 +42,7 @@ interface Options {
   enabled: boolean;
 }
 
-function wsUrl(): string | null {
-  const base = import.meta.env.VITE_FNO_SUPABASE_URL || (FNO_ON_SEPARATE_PROJECT ? null : import.meta.env.VITE_SUPABASE_URL);
-  if (!base) return null;
-  const u = new URL(String(base));
-  u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
-  u.pathname = '/functions/v1/fno-stream';
-  return u.toString();
-}
+const wsUrl = fnoStreamUrl;
 
 export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, enabled }: Options): BatchTicks | null {
   const [ticks, setTicks] = useState<BatchTicks | null>(null);

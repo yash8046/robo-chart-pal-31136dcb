@@ -6,7 +6,7 @@
 // bounded regardless of how many pro clients connect to the same instrument.
 
 import { useEffect, useRef, useState } from 'react';
-import { FNO_ON_SEPARATE_PROJECT } from '@/integrations/supabase/fnoClient';
+import { fnoStreamUrl } from './liveClient';
 import type { Contract } from '../../../supabase/functions/_shared/fno/model';
 
 export interface StreamSnapshot {
@@ -33,18 +33,7 @@ export interface StreamUnavailable {
 
 export type StreamResult = StreamSnapshot | StreamUnavailable | null;
 
-function wsUrlFromHttp(httpUrl: string, path: string): string {
-  const u = new URL(httpUrl);
-  u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
-  u.pathname = path;
-  return u.toString();
-}
-
-function streamEndpoint(): string | null {
-  const base = import.meta.env.VITE_FNO_SUPABASE_URL || (FNO_ON_SEPARATE_PROJECT ? null : import.meta.env.VITE_SUPABASE_URL);
-  if (!base) return null;
-  return wsUrlFromHttp(String(base), '/functions/v1/fno-stream');
-}
+const streamEndpoint = fnoStreamUrl;
 
 interface Options {
   symbol: string;

@@ -1,40 +1,43 @@
-import { supabase } from '@/integrations/supabase/client';
-import { FNO_ON_SEPARATE_PROJECT, fnoSupabase } from '@/integrations/supabase/fnoClient';
 import { RefreshCooldown, refreshLimited, type RefreshUnavailable } from '../../../supabase/functions/_shared/fno/refresh';
+import { invokeFnoLive, isLiveInvokeError } from './liveClient';
+import { supabase } from '@/integrations/supabase/client';
+import { FNO_ON_SEPARATE_PROJECT } from '@/integrations/supabase/fnoClient';
 
 const cooldown = new RefreshCooldown();
 
-export async function requestLiveFno<T>(body: Record<string, unknown>): Promise<T | RefreshUnavailable | null> {
-  const headers: Record<string, string> = {};
-  let scope = 'anonymous';
-  if (!FNO_ON_SEPARATE_PROJECT) {
+async function scopeFromSession(): Promise<string> {
+  if (FNO_ON_SEPARATE_PROJECT) return 'anonymous';
+  try {
     const { data: { session } } = await supabase.auth.getSession();
-    // Signed-out visitors read the public feed with the anon key (same as the market ticker).
-    if (session) {
-      scope = session.user.id;
-      headers.Authorization = `Bearer ${session.access_token}`;
-    }
-  }
+    return session ? session.user.id : 'anonymous';
+  } catch { return 'anonymous'; }
+}
+
+export async function requestLiveFno<T>(body: Record<string, unknown>): Promise<T | RefreshUnavailable | null> {
+  const scope = await scopeFromSession();
   const waiting = cooldown.remaining(scope);
   if (waiting) return waiting;
-  const { data, error } = await fnoSupabase.functions.invoke('fno-live', { body, headers });
-  if (error) {
-    const context = (error as { context?: Response }).context;
-    if (context?.status === 429) {
-      const payload = await context.clone().json().catch(() => null);
-      const limited = refreshLimited(Number(payload?.retryAfterSeconds ?? context.headers.get('Retry-After') ?? 60));
+
+  const result = await invokeFnoLive<T | { status?: string; code?: string; retryAfterSeconds?: number }>(body);
+  if (isLiveInvokeError(result)) {
+    const { status, retryAfterSeconds } = result.__error;
+    if (status === 429) {
+      const limited = refreshLimited(retryAfterSeconds ?? 60);
       cooldown.pause(scope, limited.retryAfterSeconds);
       return limited;
     }
-    if (context?.status === 404 || context?.status === 400) {
+    if (status === 404 || status === 400) {
       return { status: 'unavailable', code: 'not_configured', message: 'Live feed is not available for this instrument.', retryAfterSeconds: 300 };
     }
-    throw error;
+    // 5xx / network — treat as transient unavailable so callers can degrade.
+    return { status: 'unavailable', code: 'provider_error', message: 'Live feed is temporarily unavailable.', retryAfterSeconds: 30 };
   }
-  if (data?.status === 'unavailable' && data.code === 'rate_limited') {
-    const limited = refreshLimited(data.retryAfterSeconds);
+  // Server-signalled rate limit (payload-level, not HTTP-level).
+  const payload = result as { status?: string; code?: string; retryAfterSeconds?: number } | null;
+  if (payload?.status === 'unavailable' && payload.code === 'rate_limited') {
+    const limited = refreshLimited(payload.retryAfterSeconds ?? 60);
     cooldown.pause(scope, limited.retryAfterSeconds);
     return limited;
   }
-  return data as T | null;
+  return result as T | null;
 }

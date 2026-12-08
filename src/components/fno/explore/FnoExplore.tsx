@@ -5,9 +5,7 @@ import MarketViewTabs from '@/components/home/MarketViewTabs';
 import { Button } from '@/components/ui/button';
 import { Compass, Gem, Loader2, Search, Star, TrendingDown, TrendingUp, Wallet, X, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { MarketTicker, fetchGrowwIndexSpot, type MarketTickerItem } from '@/components/MarketIndices';
-import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { useLiveCadence } from '@/hooks/useLiveCadence';
+import { MarketIndicesBar } from '@/components/MarketIndices';
 import FnoPositions from '@/components/fno/FnoPositions';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
@@ -21,24 +19,12 @@ import {
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import type { FnoSection } from '../shell/sections';
 
-const TICKER = [
-  { name: 'NIFTY 50', symbol: 'NIFTY' },
-  { name: 'BANK NIFTY', symbol: 'BANKNIFTY' },
-  { name: 'SENSEX', symbol: 'SENSEX' },
-  { name: 'FINNIFTY', symbol: 'FINNIFTY' },
-];
 const PANES = [
   { key: 'explore', label: 'Explore', icon: Compass },
   { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'positions', label: 'Positions', icon: Wallet },
 ] as const;
 type Pane = typeof PANES[number]['key'];
-
-const isNseOpen = () => {
-  const d = new Date(Date.now() + 330 * 60_000);
-  const m = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return d.getUTCDay() > 0 && d.getUTCDay() < 6 && m >= 555 && m <= 930;
-};
 
 const MCX_MARKETS = [
   { symbol: 'GOLD', label: 'Gold' },
@@ -81,36 +67,6 @@ function useMcxFuturePrices(markets: readonly { symbol: string; label: string }[
     refetchIntervalInBackground: false,
     retry: false,
   });
-}
-
-async function yahooSpot(symbol: string): Promise<{ price: number; changePercent: number | null } | null> {
-  const yahoo = findInstrument(symbol)?.underlyingYahoo;
-  if (!yahoo) return null;
-  try {
-    const snap = await fetchYahooFinanceData(yahoo, 'SD_1D', false, 'IN', false, true);
-    const price = Number(snap.regularMarketPrice || snap.candles?.[snap.candles.length - 1]?.close || 0);
-    const prev = Number(snap.previousClose || 0);
-    return price > 0 ? { price, changePercent: prev > 0 ? ((price - prev) / prev) * 100 : null } : null;
-  } catch { return null; }
-}
-
-/** Index ticker for F&O Explore. Shows true NSE/BSE index SPOT (not futures,
- *  which runs ~100 pts of basis premium over spot). Polls fast for Pro
- *  (cadence.tile = 1 s) and slower for Free (5 s) via useLiveCadence; off-
- *  hours drops to 60 s. The earlier futures-WS wiring was correct about
- *  realtime feel but wrong about price — the user wants the index value. */
-export function FnoIndexTicker({ onSelect }: { onSelect: (symbol: string) => void }) {
-  const cadence = useLiveCadence();
-  const q = useQuery({
-    queryKey: ['fno-explore-ticker'],
-    queryFn: async () => Promise.all(TICKER.map(async t => ({ ...t, spot: await fetchGrowwIndexSpot(t.symbol) ?? await yahooSpot(t.symbol) }))),
-    staleTime: 500,
-    refetchInterval: () => (isNseOpen() ? cadence.tile : 60_000),
-  });
-  const items: MarketTickerItem[] = (q.data ?? [])
-    .filter(t => t.spot && t.spot.price > 0)
-    .map(t => ({ name: t.name, symbol: t.symbol, price: t.spot!.price, changePercent: t.spot!.changePercent ?? 0, displaySymbol: '' as const }));
-  return <MarketTicker items={items} loading={q.isLoading} onSelect={i => onSelect(i.symbol)} />;
 }
 
 function useSaved(read: () => SavedContract[]) {
@@ -388,7 +344,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
 
   if (desktop) return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-5 py-4">
-      <FnoIndexTicker onSelect={openUnderlying} />
+      <MarketIndicesBar forceRegion="IN" />
       <div className="flex flex-wrap items-center gap-3"><div className="min-w-[280px] flex-1">{searchBar}</div><div className="w-full max-w-md">{segments}</div></div>
       {body}
     </div>
@@ -398,7 +354,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
       <div className="sticky top-0 z-30 flex-shrink-0 border-0 border-b border-border/10 glass-card-strong pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="px-4 pb-2 pt-1">
           {header}
-          <FnoIndexTicker onSelect={openUnderlying} />
+          <MarketIndicesBar forceRegion="IN" />
           {searchBar}
           <div className="mt-3 pb-0.5">{segments}</div>
         </div>

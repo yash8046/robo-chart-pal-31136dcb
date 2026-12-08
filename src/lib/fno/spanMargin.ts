@@ -11,6 +11,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { fnoSupabase } from '@/integrations/supabase/fnoClient';
 
+const PROXY_BASE = (import.meta.env.VITE_MARKET_API_BASE as string | undefined)?.replace(/\/$/, '');
+
 export interface SpanLeg {
   exchange: 'NFO' | 'BFO' | 'MCX' | 'CDS';
   product: 'OPT' | 'FUT';
@@ -65,6 +67,15 @@ export function useSpanMargin(legs: SpanLeg[] | null) {
     refetchIntervalInBackground: false,
     queryFn: async (): Promise<SpanMarginResult | null> => {
       if (!legs || !legs.length) return null;
+      if (PROXY_BASE) {
+        const res = await fetch(`${PROXY_BASE}/span-margin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ legs }),
+        });
+        if (!res.ok) throw new Error(`SPAN margin ${res.status}`);
+        return await res.json() as SpanMarginResult;
+      }
       const { data, error } = await fnoSupabase.functions.invoke('fno-span-margin', {
         body: { legs },
       });

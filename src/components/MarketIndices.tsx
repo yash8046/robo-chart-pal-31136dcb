@@ -1,22 +1,24 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { fnoSupabase } from '@/integrations/supabase/fnoClient';
+import { invokeFnoLive, isLiveInvokeError } from '@/lib/fno/liveClient';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
-import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 
-// ── Groww-first index tiles ────────────────────────────────────────────────
-// Each Indian index is mapped to BOTH (a) the F&O underlying name for the
-// slow HTTP spot fallback and (b) the front-month futures contract id for
-// the WebSocket batch-tick push (ZeroStake's `SubscribeRealtime` pattern:
-// one WS, server-pushed ticks every 400 ms, no polling).
-const GROWW_INDEX_BY_YAHOO: Record<string, { underlying: string; futContract: string }> = {
-  '^NSEI':     { underlying: 'NIFTY',      futContract: 'NIFTY26DECFUT' },
-  '^BSESN':    { underlying: 'SENSEX',     futContract: 'SENSEX26DECFUT' },
-  '^NSEBANK':  { underlying: 'BANKNIFTY',  futContract: 'BANKNIFTY26DECFUT' },
-  '^CNXFIN':   { underlying: 'FINNIFTY',   futContract: 'FINNIFTY26DECFUT' },
-  '^NSEMIDCP': { underlying: 'MIDCPNIFTY', futContract: 'MIDCPNIFTY26DECFUT' },
-  '^BSEBANK':  { underlying: 'BANKEX',     futContract: 'BANKEX26DECFUT' },
+// ── Index tile mapping ─────────────────────────────────────────────────────
+// Each Indian index maps to its F&O underlying name. `fetchGrowwIndexSpot`
+// returns the real NSE/BSE index SPOT value — NOT the front-month futures
+// LTP, which runs ~80-150 pts premium over spot (basis). The earlier
+// futures-WebSocket wiring produced visibly-wrong NIFTY (showed ~25,877
+// futures LTP while actual NIFTY spot was 25,777), so the stream merge is
+// gone. HTTP polling at the plan's tile cadence is accurate; a WebSocket
+// push of raw spot would need fno-stream to publish spot directly.
+const GROWW_INDEX_BY_YAHOO: Record<string, { underlying: string }> = {
+  '^NSEI':     { underlying: 'NIFTY' },
+  '^BSESN':    { underlying: 'SENSEX' },
+  '^NSEBANK':  { underlying: 'BANKNIFTY' },
+  '^CNXFIN':   { underlying: 'FINNIFTY' },
+  '^NSEMIDCP': { underlying: 'MIDCPNIFTY' },
+  '^BSEBANK':  { underlying: 'BANKEX' },
 };
 
 // True while NSE regular session is live (Mon-Fri 09:15-15:30 IST). Used
@@ -32,11 +34,9 @@ function isNseOpenNow(): boolean {
 
 export async function fetchGrowwIndexSpot(symbol: string): Promise<{ price: number; prevClose: number | null; changePercent: number | null } | null> {
   try {
-    const { data, error } = await fnoSupabase.functions.invoke('fno-live', {
-      body: { operation: 'quote', underlying: symbol },
-    });
-    if (error) return null;
-    const q = (data as { quote?: { spot?: number; prevClose?: number | null } } | null)?.quote;
+    const data = await invokeFnoLive<{ quote?: { spot?: number; prevClose?: number | null } }>({ operation: 'quote', underlying: symbol });
+    if (!data || isLiveInvokeError(data)) return null;
+    const q = data.quote;
     if (!q?.spot || q.spot <= 0) return null;
     const prevClose = q.prevClose && q.prevClose > 0 ? q.prevClose : null;
     const changePercent = prevClose ? ((q.spot - prevClose) / prevClose) * 100 : null;
@@ -90,10 +90,9 @@ const US_PLACEHOLDERS: MarketTickerItem[] = [
 const INDEX_CACHE_TTL_MS = 60_000;
 // Full refresh (Yahoo side — US indices + metals) every 15 s. Yahoo rate-
 // limits aggressive polling so we keep this slow. The Groww-backed Indian
-// indices get a SEPARATE fast loop below at 500 ms, matching ZeroStake's
-// ~3 ticks/sec. Our fno-live is single-flight (0.4 s per instrument) so
-// that fast loop issues at most ~1 Groww call per underlying per 400 ms
-// regardless of how many tabs are open.
+// indices get a SEPARATE fast loop below at the plan's tile cadence
+// (1 s Pro / 5 s Free). Our fno-live is single-flight (0.4 s per instrument)
+// so many tabs still fan out to one Groww call per underlying per tile tick.
 const POLL_INTERVAL_MS = 15_000;
 
 // Persist the last known index prices so the ticker (NIFTY 50, SENSEX, …)
@@ -258,10 +257,22 @@ function resolveHomeRegion(storeRegion: 'IN' | 'US'): 'IN' | 'US' {
   return storeRegion;
 }
 
-export default function MarketIndices() {
+interface MarketIndicesProps {
+  /** When set, overrides the home-region heuristic. F&O uses 'IN'. */
+  forceRegion?: 'IN' | 'US';
+}
+
+/**
+ * The shared index ticker — used by the Stocks home page (region follows
+ * the user's locale) and by the F&O Explore page (forced to 'IN'). One
+ * component means one source of truth: index SPOT via `fetchGrowwIndexSpot`
+ * (fno-live quote), polled at the plan's tile cadence while the NSE
+ * session is live, with Yahoo for US indices and metals.
+ */
+export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
   const navigate = useNavigate();
   const storeRegion = useTradingStore((s) => s.marketRegion);
-  const marketRegion = resolveHomeRegion(storeRegion);
+  const marketRegion = forceRegion ?? resolveHomeRegion(storeRegion);
   const placeholders = marketRegion === 'US' ? US_PLACEHOLDERS : IN_PLACEHOLDERS;
   const [indices, setIndices] = useState<MarketTickerItem[]>(cachedIndices[marketRegion]?.items || placeholders);
   const [loading, setLoading] = useState(!cachedIndices[marketRegion]);
@@ -305,16 +316,11 @@ export default function MarketIndices() {
           const previous = cachedIndices[region]?.items?.[index];
           const previousPrice = parseMarketNumber(previous?.price);
 
-          // Groww-first for Indian F&O indices — real-time spot vs Yahoo's
-          // 15-min delay. Falls through to Yahoo for US indices and metals.
-          // When the WS batch feed is active for this contract (Pro users
-          // during market hours), SKIP the HTTP spot call so the 15 s poll
-          // cannot overwrite WS-fresh ticks with slightly-stale values.
+          // Groww-first for Indian F&O indices — real-time index SPOT via
+          // fno-live (not futures LTP: those run ~100 pts of basis premium).
+          // Falls through to Yahoo for US indices and metals.
           const growwMap = GROWW_INDEX_BY_YAHOO[item.symbol];
           if (itemRegion === 'IN' && growwMap) {
-            if (wsCoveredRef.current && previous && previousPrice > 0) {
-              return previous; // WS feed owns this symbol — keep latest WS value
-            }
             const g = await fetchGrowwIndexSpot(growwMap.underlying);
             if (g) {
               return {
@@ -388,71 +394,15 @@ export default function MarketIndices() {
   }, [usdToInr, marketRegion]);
 
   // ── Live tick pipeline for Indian F&O indices ───────────────────────
-  // Pro (trader ₹299 / pro ₹499) subscribes to the `fno-stream` WebSocket
-  // and receives server-pushed ticks every ~400 ms (matches ZeroStake's
-  // SubscribeRealtime cadence — no client polling involved). Free users
-  // get a 5 s HTTP poll. Both collapse to 60 s off-hours / hidden tab.
+  // Single HTTP loop against fno-live (spot). The plan's tile cadence
+  // decides the rate: Pro ≈ 1 s, Free ≈ 5 s. Off-hours and hidden tab
+  // collapse to 60 s. No WebSocket merge — the futures-WS variant pushed
+  // the FRONT-MONTH FUTURES LTP, which runs ~100 pts of basis premium
+  // over the NSE index spot and visibly diverged (NIFTY displayed ~25,877
+  // while the real value was 25,777). fno-live's quote path returns
+  // underlying.lastPrice = exchange spot, matching what Groww and NSE
+  // show on their own pages.
   const cadence = useLiveCadence();
-  const futContractIds = useMemo(() => (
-    marketRegion === 'IN'
-      ? IN_PLACEHOLDERS
-          .map(i => GROWW_INDEX_BY_YAHOO[i.symbol]?.futContract)
-          .filter((x): x is string => !!x)
-      : []
-  ), [marketRegion]);
-  // WS batch feed. Previously gated on cadence.advanced (Pro-only), but
-  // the gate hid a wider problem: when the subscription hook hadn't
-  // resolved the plan yet, wsEnabled stayed false and the WS never
-  // connected even for real Pro users. Opening the WS for every IN user
-  // during market hours is cheap (one server-side 400 ms loop per 6
-  // contracts, shared across all tabs by Supabase edge runtime), and the
-  // Groww-side load is already fine from the earlier terminal use.
-  // Free users will still only see the ticker visually; nothing in the
-  // app's Pro features is unlocked by this feed.
-  const wsEnabled = marketRegion === 'IN' && isNseOpenNow();
-  const wsTicks = useFnoBatchTicks({
-    contractIds: futContractIds,
-    exchange: 'NSE',
-    cadenceMs: 400,
-    enabled: wsEnabled,
-  });
-  // Mutable mirror so the 15 s HTTP loop can read "is WS live?" without
-  // re-running on every tick (which would reset its timer).
-  const wsCoveredRef = useRef(false);
-  useEffect(() => {
-    const live = wsEnabled && !!wsTicks && Object.keys(wsTicks).length > 0;
-    wsCoveredRef.current = live;
-    // One-shot diagnostic: logged once per transition so you can see in
-    // DevTools console whether the WS is actually pushing.
-    if (import.meta.env.DEV) {
-      // eslint-disable-next-line no-console
-      console.log('[ticker] WS state', { wsEnabled, plan: cadence.advanced ? 'pro' : 'free', hasTicks: !!wsTicks, tickKeys: wsTicks ? Object.keys(wsTicks).length : 0 });
-    }
-  }, [wsEnabled, wsTicks, cadence.advanced]);
-
-  // Merge incoming WS ticks into the rendered rows. The WS stream carries
-  // futures contracts, so we map each tick back to its Yahoo symbol.
-  useEffect(() => {
-    if (!wsTicks || marketRegion !== 'IN') return;
-    const current = cachedIndices.IN?.items ?? IN_PLACEHOLDERS;
-    let changed = false;
-    const next = current.map(item => {
-      const fut = GROWW_INDEX_BY_YAHOO[item.symbol]?.futContract;
-      const t = fut ? wsTicks[fut] : undefined;
-      if (!t || t.ltp == null) return item;
-      const prevClose = t.close ?? item.previousClose;
-      const changePct = t.dayChangePerc != null
-        ? t.dayChangePerc
-        : (prevClose ? ((t.ltp - prevClose) / prevClose) * 100 : item.changePercent);
-      if (item.price === t.ltp && item.changePercent === changePct) return item;
-      changed = true;
-      return { ...item, price: t.ltp, previousClose: prevClose, changePercent: changePct };
-    });
-    if (changed) {
-      cachedIndices.IN = { items: next, updatedAt: Date.now() };
-      setIndices(next);
-    }
-  }, [wsTicks, marketRegion]);
   useEffect(() => {
     if (marketRegion !== 'IN') return;
     let cancelled = false;
@@ -480,13 +430,7 @@ export default function MarketIndices() {
     const scheduleNext = () => {
       if (cancelled) return;
       const open = isNseOpenNow();
-      // Three cases:
-      //   1. tab hidden or market closed → 60 s heartbeat
-      //   2. Pro user + market open      → 30 s safety-net (WS handles ticks)
-      //   3. Free user + market open     → cadence.tile (5 s)
-      const delay = (document.hidden || !open)
-        ? 60_000
-        : (wsEnabled ? 30_000 : cadence.tile);
+      const delay = (document.hidden || !open) ? 60_000 : cadence.tile;
       timer = window.setTimeout(async () => { await tick(); scheduleNext(); }, delay);
     };
     tick().then(scheduleNext);
@@ -497,7 +441,7 @@ export default function MarketIndices() {
       if (timer != null) window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [marketRegion, cadence.tile, wsEnabled]);
+  }, [marketRegion, cadence.tile]);
 
   return (
     <MarketTicker
@@ -509,4 +453,9 @@ export default function MarketIndices() {
       }}
     />
   );
+}
+
+/** Default export preserved for existing Stocks home page imports. */
+export default function MarketIndices() {
+  return <MarketIndicesBar />;
 }

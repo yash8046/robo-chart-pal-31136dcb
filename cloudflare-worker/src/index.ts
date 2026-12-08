@@ -11,8 +11,11 @@
 //   POST /market/company   → `market-data` (action company)
 //   POST /market/search    → `market-data` (action search)
 //   POST /market/quotes    → `market-data` (action quotes)
-//   POST /chain            → `fno-live`
-//   POST /stream           → `fno-stream`
+//   POST /live             → `fno-live` (operation quote/option-chain/futures/expiries/underlyings)
+//   POST /chain            → `fno-live` (alias; back-compat)
+//   POST /margin           → `fno-margin`
+//   POST /span-margin      → `fno-span-margin`
+//   GET  /stream (Upgrade: websocket) → wss `fno-stream`
 //   OPTIONS /*             → CORS preflight
 //
 // Anything else returns 404. Supabase subdomain and anon key never travel to
@@ -37,7 +40,7 @@ function corsHeaders(env: Env): Record<string, string> {
 
 interface Route {
   // The Supabase edge function to invoke.
-  fn: 'market-data' | 'fno-live' | 'fno-stream' | 'fno-margin' | 'fno-span-margin';
+  fn: 'market-data' | 'fno-live' | 'fno-margin' | 'fno-span-margin';
   // When the client path is a short verb, we inject `action` into the body.
   action?: string;
 }
@@ -49,8 +52,8 @@ const ROUTES: Record<string, Route> = {
   '/market/chart':   { fn: 'market-data', action: 'chart' },
   '/market/company': { fn: 'market-data', action: 'company' },
   '/market/search':  { fn: 'market-data', action: 'search' },
+  '/live':           { fn: 'fno-live' },
   '/chain':          { fn: 'fno-live' },
-  '/stream':         { fn: 'fno-stream' },
   '/margin':         { fn: 'fno-margin' },
   '/span-margin':    { fn: 'fno-span-margin' },
 };
@@ -61,6 +64,24 @@ export default {
     const cors = corsHeaders(env);
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    // WebSocket upgrade for `/stream` → Supabase `fno-stream`. Cloudflare
+    // Workers proxy WS by calling fetch() with the original Request and an
+    // https:// upstream URL; the runtime negotiates the socket pair. The
+    // anon key rides as a query parameter because browsers can't set custom
+    // request headers on `new WebSocket()`, and Supabase Edge Functions
+    // accept `apikey` via URL.
+    if (url.pathname === '/stream') {
+      if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+        return new Response(JSON.stringify({ error: 'Expected WebSocket upgrade.' }), { status: 400, headers: { ...cors, ...JSON_HEADERS } });
+      }
+      if (!env.SUPABASE_FUNCTIONS_BASE || !env.SUPABASE_ANON_KEY) {
+        return new Response(JSON.stringify({ error: 'Proxy not configured.' }), { status: 500, headers: { ...cors, ...JSON_HEADERS } });
+      }
+      const httpsBase = env.SUPABASE_FUNCTIONS_BASE.replace(/\/$/, '');
+      const upstreamUrl = `${httpsBase}/fno-stream?apikey=${encodeURIComponent(env.SUPABASE_ANON_KEY)}`;
+      return fetch(upstreamUrl, req);
+    }
 
     const route = ROUTES[url.pathname];
     if (!route) return new Response(JSON.stringify({ error: 'Not found.' }), { status: 404, headers: { ...cors, ...JSON_HEADERS } });

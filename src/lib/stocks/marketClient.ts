@@ -8,6 +8,22 @@
 //
 // When the env var is unset, calls fall back to the existing fno-pointed
 // Supabase client (handy for local dev and preview builds).
+//
+// ── Rate-limit mitigation (ZeroStake-style single-flight + backoff) ──
+// Supabase's edge-function pool enforces a per-IP cap (300 req/min today
+// via market-data), and a single stock-detail page opening a dozen tiles at
+// once used to blow past it, surfacing a 429 "Too many stock requests."
+// toast. ZS avoids this by routing through its own queue proxy; we cheaply
+// mimic the browser half:
+//   1. Same-action+payload concurrent reads share one in-flight promise
+//      (inflight map). Only the first call hits the network.
+//   2. Cross-tab sharing via BroadcastChannel so a quote fetched in tab A
+//      is available to tab B for the TTL window.
+//   3. On 429, honour Retry-After with exponential backoff capped at 30 s
+//      (max 3 retries). While waiting, every caller for the same key joins
+//      the same promise — no retry storm.
+//   4. Per-action cooldown: after a 429, further calls for that action
+//      short-circuit to null until the Retry-After window elapses.
 import { fnoSupabase } from '@/integrations/supabase/fnoClient';
 
 const PROXY_BASE = (import.meta.env.VITE_MARKET_API_BASE as string | undefined)?.replace(/\/$/, '');
@@ -23,18 +39,86 @@ const PROXY_PATHS: Record<string, string> = {
   search:  '/market/search',
 };
 
-export async function callMarket<T>(body: Record<string, unknown>): Promise<T | null> {
-  const action = typeof body.action === 'string' ? body.action : '';
+// Cross-tab shared result cache. Short TTLs keep ticks moving while still
+// collapsing a page-load burst of identical quote/depth/search calls.
+const SHARED_TTL_MS: Record<string, number> = {
+  quote:   2_000,
+  quotes:  2_000,
+  depth:   2_000,
+  chart:   10_000,
+  company: 60_000,
+  search:  30_000,
+};
 
-  // Direct proxy path (Cloudflare Worker). Supabase URL never enters the bundle.
-  if (PROXY_BASE && action in PROXY_PATHS) {
+interface SharedEntry<T = unknown> { value: T; at: number }
+const sharedCache = new Map<string, SharedEntry>();
+const BC_NAME = 'market-data-share';
+const bc: BroadcastChannel | null = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(BC_NAME) : null;
+bc?.addEventListener('message', (e) => {
+  const d = e.data as { key?: string; value?: unknown; at?: number } | null;
+  if (!d?.key || typeof d.at !== 'number') return;
+  sharedCache.set(d.key, { value: d.value, at: d.at });
+});
+
+function readShared<T>(action: string, key: string): T | null {
+  const entry = sharedCache.get(key);
+  if (!entry) return null;
+  const ttl = SHARED_TTL_MS[action] ?? 0;
+  if (ttl > 0 && Date.now() - entry.at > ttl) { sharedCache.delete(key); return null; }
+  return entry.value as T;
+}
+
+function publishShared<T>(key: string, value: T) {
+  const entry = { value, at: Date.now() };
+  sharedCache.set(key, entry);
+  bc?.postMessage({ key, value, at: entry.at });
+}
+
+const inflight = new Map<string, Promise<unknown>>();
+const cooldownUntil = new Map<string, number>();
+
+function cacheKey(body: Record<string, unknown>): string {
+  // Stable JSON key for the inflight + shared caches. Sort keys so that
+  // `{a:1,b:2}` and `{b:2,a:1}` collapse to one entry.
+  const sorted: Record<string, unknown> = {};
+  for (const k of Object.keys(body).sort()) sorted[k] = body[k];
+  return JSON.stringify(sorted);
+}
+
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+async function fetchProxy<T>(action: string, body: Record<string, unknown>): Promise<T | null> {
+  const path = PROXY_PATHS[action];
+  if (!path) return null;
+  let attempt = 0;
+  const maxAttempts = 4;
+  while (true) {
     try {
-      const res = await fetch(`${PROXY_BASE}${PROXY_PATHS[action]}`, {
+      const res = await fetch(`${PROXY_BASE}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!res.ok) { console.warn('[market] proxy', res.status); return null; }
+      if (res.status === 429 && attempt < maxAttempts - 1) {
+        const retryHeader = res.headers.get('Retry-After');
+        const retrySec = Number(retryHeader);
+        const waitMs = Number.isFinite(retrySec) && retrySec > 0
+          ? Math.min(30_000, retrySec * 1000)
+          : Math.min(30_000, 500 * Math.pow(2, attempt) + Math.random() * 400);
+        cooldownUntil.set(action, Date.now() + waitMs);
+        attempt += 1;
+        await sleep(waitMs);
+        continue;
+      }
+      if (!res.ok) {
+        if (res.status === 429) {
+          // Final 429 after retries — set a longer cooldown so follow-up
+          // calls don't keep hammering until the window is clearly over.
+          cooldownUntil.set(action, Date.now() + 15_000);
+        }
+        console.warn('[market] proxy', res.status);
+        return null;
+      }
       const data = await res.json();
       if (data?.status && data.status !== 'available') return null;
       return data as T;
@@ -42,6 +126,35 @@ export async function callMarket<T>(body: Record<string, unknown>): Promise<T | 
       console.warn('[market] proxy failed', e);
       return null;
     }
+  }
+}
+
+export async function callMarket<T>(body: Record<string, unknown>): Promise<T | null> {
+  const action = typeof body.action === 'string' ? body.action : '';
+
+  // Direct proxy path (Cloudflare Worker). Supabase URL never enters the bundle.
+  if (PROXY_BASE && action in PROXY_PATHS) {
+    const key = `${action}:${cacheKey(body)}`;
+
+    // Fresh shared result from another tab or earlier call?
+    const cached = readShared<T>(action, key);
+    if (cached !== null) return cached;
+
+    // Same-tab call already in flight for this exact payload?
+    const pending = inflight.get(key) as Promise<T | null> | undefined;
+    if (pending) return pending;
+
+    // Cooldown active after a prior 429?
+    const until = cooldownUntil.get(action) ?? 0;
+    if (until > Date.now()) return null;
+
+    const run = fetchProxy<T>(action, body).then(data => {
+      if (data !== null) publishShared(key, data);
+      return data;
+    });
+    inflight.set(key, run);
+    try { return await run; }
+    finally { if (inflight.get(key) === run) inflight.delete(key); }
   }
 
   // Fallback: Supabase edge function via the shared client (keeps HMR and
