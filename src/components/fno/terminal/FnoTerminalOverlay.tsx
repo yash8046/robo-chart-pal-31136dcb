@@ -140,22 +140,26 @@ export function FnoTerminalChartToolbar({
   onSearch: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 border-y border-border/30 bg-background/90 px-3 py-2">
+    <div className="flex items-center gap-3 border-y border-border/60 bg-background px-3 py-1.5">
       <span
         className={cn(
-          'flex min-h-9 items-center gap-1.5 rounded-full px-3 font-mono text-[11px] font-semibold tabular-nums',
-          marketOpen ? 'bg-gain/10 text-gain ring-1 ring-gain/30' : 'bg-warning/10 text-warning ring-1 ring-warning/30',
+          'flex items-center gap-1.5 font-mono text-[11px] font-semibold tabular-nums',
+          marketOpen ? 'text-gain' : 'text-muted-foreground',
         )}
         aria-live="polite"
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+        <span
+          className={cn(
+            'h-1.5 w-1.5 rounded-full',
+            marketOpen ? 'bg-gain' : 'bg-muted-foreground',
+          )}
+          aria-hidden
+        />
         {clock}
       </span>
-      {/* Futures / Options segment toggle — the primary way to switch
-          contract kind. The expiry sheet also auto-switches when the user
-          picks across sections, but having a visible toggle makes the
-          current segment legible at all times. */}
-      <div className="flex min-h-9 rounded-full border border-border/50 bg-card/40 p-0.5" role="tablist" aria-label="Contract kind">
+      {/* Futures / Options — hidden on md+; the rail ticket has its own
+          toggle, so keeping it here would be redundant chrome. */}
+      <div className="flex rounded-md border border-border/60 bg-card p-0.5 md:hidden" role="tablist" aria-label="Contract kind">
         {(['futures', 'options'] as const).map(k => (
           <button
             key={k}
@@ -164,25 +168,25 @@ export function FnoTerminalChartToolbar({
             aria-selected={kind === k}
             onClick={() => onKindChange(k)}
             className={cn(
-              'min-h-8 rounded-full px-3 text-[11px] font-semibold transition-colors',
+              'min-h-7 rounded-sm px-2.5 text-[10px] font-bold uppercase tracking-wider transition-colors',
               kind === k ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
             )}
           >
-            {k === 'futures' ? 'Fut' : 'Opt'}
+            {k === 'futures' ? 'FUT' : 'OPT'}
           </button>
         ))}
       </div>
       <button
         type="button"
         onClick={onPositions}
-        className="flex min-h-9 items-center gap-1.5 rounded-full border border-border/50 bg-card/40 px-3 text-[11px] font-semibold active:scale-[0.97] transition-transform"
+        className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
       >
         <PositionsGlyph /> Positions
       </button>
       <button
         type="button"
         onClick={onSearch}
-        className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full border border-border/50 bg-card/40 px-3 text-[11px] font-semibold active:scale-[0.97] transition-transform"
+        className="ml-auto flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
       >
         <SearchGlyph /> Search
       </button>

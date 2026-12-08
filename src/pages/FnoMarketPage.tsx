@@ -73,7 +73,10 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const rawTab = params.get('tab');
   const section: FnoSection = isFnoSection(rawTab) ? rawTab : 'overview';
   // Desktop has no separate Trade screen: the chain is its trading surface.
-  const tab = section === 'trade' && !isMobile ? 'chain' : section;
+  // Desktop now has a proper trade terminal (chart-dominant with a right-rail
+  // ticket); `trade` and `replay` keep their meaning there. The chain stays
+  // reachable from the section rail.
+  const tab = section;
   const open = (s: FnoSection) => setParams(p => { const n = new URLSearchParams(p); n.delete('view'); if (s === 'overview') n.delete('tab'); else n.set('tab', s); return n; });
   const set = (patch: Record<string, string>) => setParams(p => { const n = new URLSearchParams(p); Object.entries(patch).forEach(([k, v]) => n.set(k, v)); return n; }, { replace: true });
   const inst = findInstrument(symbol);
@@ -194,11 +197,10 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
     );
   }
   const wantsTabs = params.get('view') === 'tabs' || ['chain', 'futures', 'positions', 'orders', 'strategy'].includes(tab);
-  if (isMobile && !wantsTabs) {
+  if (!wantsTabs && (tab === 'trade' || tab === 'replay')) {
     const mode: 'live' | 'replay' = replay ? 'replay' : 'live';
-    return (
-      <>
-        <FnoTerminalLayout
+    const terminal = (
+      <FnoTerminalLayout
           symbol={symbol}
           onSymbolChange={v => { setExpiry(''); set({ symbol: v }); }}
           instruments={instruments}
@@ -225,8 +227,10 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           onOpenOrders={() => open('orders')}
           initialKind={params.get('kind') === 'options' ? 'options' : 'futures'}
         />
-      </>
     );
+    // Mobile renders bare; desktop wraps in DesktopLayout so the sidebar/
+    // nav chrome still appears around it.
+    return isMobile ? terminal : <DesktopLayout>{terminal}</DesktopLayout>;
   }
   if (isMobile && wantsTabs) {
     return (
