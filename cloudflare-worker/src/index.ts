@@ -32,8 +32,11 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 function corsHeaders(env: Env): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey',
+    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+    // x-app-* headers go to version-check; x-cron-secret is service-only but
+    // listed for completeness. Keep this list wide so the Worker never
+    // narrows the device's CORS envelope below what Supabase itself allows.
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey, x-app-version, x-app-build, x-app-platform, x-app-env, x-client-info, prefer, range',
     'Access-Control-Max-Age': '86400',
   };
 }
@@ -81,6 +84,43 @@ export default {
       const httpsBase = env.SUPABASE_FUNCTIONS_BASE.replace(/\/$/, '');
       const upstreamUrl = `${httpsBase}/fno-stream?apikey=${encodeURIComponent(env.SUPABASE_ANON_KEY)}`;
       return fetch(upstreamUrl, req);
+    }
+
+    // Universal /fn/<name> catch-all: any Supabase Edge Function in the
+    // project can be reached as POST https://api.algoinsight.in/fn/<name>.
+    // This replaces every direct oeizvgtxbhpjleqisiee.supabase.co/functions/v1
+    // call from the frontend's fetch interceptor, so the Supabase subdomain
+    // never appears in the installed bundle. The device's Authorization
+    // header (user JWT, where present) is forwarded verbatim; apikey comes
+    // from the Worker's own secret.
+    const fnMatch = /^\/fn\/([a-z0-9][a-z0-9_-]{0,63})$/i.exec(url.pathname);
+    if (fnMatch) {
+      if (!env.SUPABASE_FUNCTIONS_BASE || !env.SUPABASE_ANON_KEY) {
+        return new Response(JSON.stringify({ error: 'Proxy not configured.' }), { status: 500, headers: { ...cors, ...JSON_HEADERS } });
+      }
+      if (req.method !== 'POST') return new Response(JSON.stringify({ error: 'Method not allowed.' }), { status: 405, headers: { ...cors, ...JSON_HEADERS } });
+      const upstream = `${env.SUPABASE_FUNCTIONS_BASE.replace(/\/$/, '')}/${fnMatch[1]}`;
+      const headers = new Headers();
+      headers.set('Content-Type', req.headers.get('Content-Type') ?? 'application/json');
+      headers.set('apikey', env.SUPABASE_ANON_KEY);
+      const incomingAuth = req.headers.get('Authorization');
+      headers.set('Authorization', incomingAuth ?? `Bearer ${env.SUPABASE_ANON_KEY}`);
+      // Forward version headers so the server can still rev-gate.
+      for (const h of ['x-app-version', 'x-app-build', 'x-app-platform', 'x-app-env', 'x-client-info']) {
+        const v = req.headers.get(h);
+        if (v) headers.set(h, v);
+      }
+      const bodyText = await req.text();
+      const fwd = await fetch(upstream, { method: 'POST', headers, body: bodyText || undefined });
+      const text = await fwd.text();
+      const outHeaders: Record<string, string> = {
+        ...cors,
+        'Content-Type': fwd.headers.get('content-type') ?? 'application/json',
+        'Cache-Control': 'no-store',
+      };
+      const retryAfter = fwd.headers.get('retry-after');
+      if (retryAfter) outHeaders['Retry-After'] = retryAfter;
+      return new Response(text, { status: fwd.status, headers: outHeaders });
     }
 
     const route = ROUTES[url.pathname];

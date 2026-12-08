@@ -75,8 +75,20 @@ export function useFnoStream({ symbol, expiry, kind, cadenceMs, enabled }: Optio
       }
       wsRef.current = ws;
 
+      // Sequence-counter lag detector. The server stamps every frame with a
+      // monotonic `seq`; a gap means we lost a WebSocket frame. After the
+      // first missed-update we log; after MAX_MISSED consecutive gaps we
+      // force a reconnect so the client reconciles instead of showing stale
+      // ticks. Mirrors ZS's `_handlePriceUpdates` / `Too many missed updates`
+      // path.
+      let lastSeq = 0;
+      let missed = 0;
+      const MAX_MISSED = 3;
+
       ws.onopen = () => {
         retryRef.current.attempt = 0;
+        lastSeq = 0;
+        missed = 0;
         ws.send(JSON.stringify({ op: 'subscribe', symbol, expiry, kind, cadenceMs }));
       };
 
@@ -84,6 +96,18 @@ export function useFnoStream({ symbol, expiry, kind, cadenceMs, enabled }: Optio
         if (cancelled) return;
         try {
           const msg = JSON.parse(String(ev.data));
+          const seq = typeof msg?.seq === 'number' ? msg.seq : 0;
+          if (seq && lastSeq && seq > lastSeq + 1) {
+            missed += 1;
+            if (missed >= MAX_MISSED) {
+              console.warn('[fno-stream] too many missed updates, reconnecting');
+              try { ws.close(); } catch {}
+              return;
+            }
+          } else if (seq) {
+            missed = 0;
+          }
+          if (seq) lastSeq = seq;
           if (msg?.type === 'snapshot' || msg?.type === 'unavailable') {
             if (msg.type === 'snapshot') {
               setSnapshot({ status: msg.status, snapshot: msg.snapshot, freshness: msg.freshness, expiries: msg.expiries, message: msg.message });

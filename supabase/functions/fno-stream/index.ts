@@ -76,15 +76,54 @@ function send(ws: WebSocket, payload: unknown) {
   } catch { /* socket closed between readyState check and send */ }
 }
 
+// Per-connection state carried on the WebSocket object. ZeroStake mirrors:
+// every outbound frame has a monotonic `seq` so the client can detect gaps
+// (`Missed update`), and frames are only sent when the signature changes
+// (saves bytes when upstream is quiet) with a `HEARTBEAT_MS` floor so the
+// socket stays visibly alive.
+interface ConnState { seq: number; lastSig: string; lastSentAt: number }
+const states = new WeakMap<WebSocket, ConnState>();
+const HEARTBEAT_MS = 5_000;
+function nextSeq(ws: WebSocket): number {
+  const s = states.get(ws) ?? { seq: 0, lastSig: '', lastSentAt: 0 };
+  s.seq += 1;
+  states.set(ws, s);
+  return s.seq;
+}
+function shouldSendFrame(ws: WebSocket, sig: string): boolean {
+  const s = states.get(ws) ?? { seq: 0, lastSig: '', lastSentAt: 0 };
+  const now = Date.now();
+  if (s.lastSig !== sig || now - s.lastSentAt >= HEARTBEAT_MS) {
+    s.lastSig = sig;
+    s.lastSentAt = now;
+    states.set(ws, s);
+    return true;
+  }
+  return false;
+}
+
+// Build a cheap signature over the price-sensitive fields so a frame is only
+// sent when something the client cares about actually changed. Avoids
+// serializing the whole snapshot twice on hot paths.
+function snapshotSignature(contracts: Array<{ id?: string; ltp?: number | null; changePercent?: number | null; oi?: number | null; volume?: number | null }>, underlyingSpot: number | null): string {
+  let h = `${underlyingSpot ?? 'n'}`;
+  for (const c of contracts) {
+    h += `|${c.id ?? ''}:${c.ltp ?? ''}:${c.oi ?? ''}:${c.volume ?? ''}`;
+  }
+  return h;
+}
+
 async function tick(ws: WebSocket, sub: Subscription, instrument: Instrument) {
   try {
     const result = await service.read(instrument, sub.kind);
     if (result.status === 'unavailable') {
-      send(ws, { type: 'unavailable', code: result.code, message: result.message, retryAfterSeconds: result.retryAfterSeconds });
+      send(ws, { type: 'unavailable', code: result.code, message: result.message, retryAfterSeconds: result.retryAfterSeconds, seq: nextSeq(ws) });
       return;
     }
     const filtered = filterContracts(result.snapshot, sub.expiry, Date.now(), false);
     const expiries = [...new Set(filtered.contracts.map(r => r.expiry))];
+    const sig = snapshotSignature(filtered.contracts as Array<{ id?: string; ltp?: number | null; oi?: number | null; volume?: number | null }>, result.snapshot.underlying?.lastPrice ?? null);
+    if (!shouldSendFrame(ws, sig)) return;
     send(ws, {
       type: 'snapshot',
       status: result.status,
@@ -92,6 +131,7 @@ async function tick(ws: WebSocket, sub: Subscription, instrument: Instrument) {
       expiries,
       freshness: result.freshness,
       message: result.message,
+      seq: nextSeq(ws),
     });
   } catch (e) {
     send(ws, { type: 'error', message: e instanceof Error ? e.message : 'tick failed' });
@@ -105,11 +145,21 @@ async function tick(ws: WebSocket, sub: Subscription, instrument: Instrument) {
 async function batchTick(ws: WebSocket, sub: BatchSubscription) {
   try {
     const ticks = await fetchGrowwBatchPrices(sub.exchange, sub.contractIds, 8_000);
+    // Signature over just LTP + OI per contract — the only fields the terminal
+    // renders tick-by-tick. Skips a frame when nothing moved AND we're inside
+    // the heartbeat window.
+    let sig = '';
+    for (const id of Object.keys(ticks).sort()) {
+      const t = ticks[id] as { ltp?: number | null; openInterest?: number | null } | undefined;
+      sig += `${id}:${t?.ltp ?? ''}:${t?.openInterest ?? ''}|`;
+    }
+    if (!shouldSendFrame(ws, sig)) return;
     send(ws, {
       type: 'batch',
       exchange: sub.exchange,
       ticks,
       at: Date.now(),
+      seq: nextSeq(ws),
     });
   } catch (e) {
     send(ws, { type: 'error', message: e instanceof Error ? e.message : 'batch tick failed' });
@@ -150,7 +200,7 @@ Deno.serve(async req => {
   };
 
   socket.onopen = () => {
-    send(socket, { type: 'hello', minCadenceMs: MIN_CADENCE_MS, defaultCadenceMs: DEFAULT_CADENCE_MS });
+    send(socket, { type: 'hello', minCadenceMs: MIN_CADENCE_MS, defaultCadenceMs: DEFAULT_CADENCE_MS, heartbeatMs: HEARTBEAT_MS, seq: nextSeq(socket) });
   };
 
   socket.onmessage = async ev => {

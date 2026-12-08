@@ -68,8 +68,15 @@ export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, ena
       let ws: WebSocket;
       try { ws = new WebSocket(endpoint); } catch { scheduleRetry(); return; }
       wsRef.current = ws;
+      // Same lag detector as useFnoStream — server stamps batch frames with
+      // a monotonic seq; after MAX_MISSED gaps we force a reconnect.
+      let lastSeq = 0;
+      let missed = 0;
+      const MAX_MISSED = 3;
       ws.onopen = () => {
         retryRef.current.attempt = 0;
+        lastSeq = 0;
+        missed = 0;
         ws.send(JSON.stringify({
           op: 'subscribe-batch',
           contractIds: idsKey.split(','),
@@ -81,6 +88,16 @@ export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, ena
         if (cancelled) return;
         try {
           const m = JSON.parse(String(ev.data));
+          const seq = typeof m?.seq === 'number' ? m.seq : 0;
+          if (seq && lastSeq && seq > lastSeq + 1) {
+            missed += 1;
+            if (missed >= MAX_MISSED) {
+              console.warn('[fno-batch] too many missed updates, reconnecting');
+              try { ws.close(); } catch {}
+              return;
+            }
+          } else if (seq) { missed = 0; }
+          if (seq) lastSeq = seq;
           if (m?.type === 'batch' && m.ticks) {
             setTicks(prev => ({ ...prev, ...m.ticks }));
           }

@@ -13,6 +13,25 @@ import { appVersionHeaders } from '@/lib/appVersion';
 import { useUpdateStore } from '@/stores/updateStore';
 import { trackUpdateEvent } from '@/lib/updateAnalytics';
 
+const PROXY_BASE = (import.meta.env.VITE_MARKET_API_BASE as string | undefined)?.replace(/\/$/, '');
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '');
+
+// Rewrites any direct Supabase Edge Function call to go through the Cloudflare
+// Worker at api.algoinsight.in. Keeps the installed bundle from ever naming the
+// oeizvgtxbhpjleqisiee subdomain on the wire. Only touches `/functions/v1/*` —
+// auth, realtime, PostgREST and storage endpoints stay on Supabase because
+// they need the project subdomain for session routing, websocket channels and
+// RLS. Returns the original URL when rewriting isn't applicable.
+function rewriteToWorker(url: string): string {
+  if (!PROXY_BASE || !SUPABASE_URL) return url;
+  const functionsPrefix = `${SUPABASE_URL}/functions/v1/`;
+  if (url.startsWith(functionsPrefix)) {
+    const rest = url.slice(functionsPrefix.length); // "seed-logo?foo=1" or "seed-logo"
+    return `${PROXY_BASE}/fn/${rest}`;
+  }
+  return url;
+}
+
 let installed = false;
 
 export function installFetchInterceptor() {
@@ -40,19 +59,37 @@ export function installFetchInterceptor() {
     // version-check is configured to accept these headers. Server-side
     // enforcement still works: version-check returns 426 → UpdateGate
     // blocks the entire UI.
-    const isVersionCheck = url.includes('/functions/v1/version-check');
+    const isVersionCheck = url.includes('/functions/v1/version-check') || url.includes('/fn/version-check');
+
+    // Route every /functions/v1/<name> call through api.algoinsight.in/fn/<name>
+    // so the Supabase subdomain never shows up on the wire. The Worker allows
+    // our wider CORS envelope (x-app-* included) so adding version headers to
+    // version-check no longer breaks preflight.
+    const rewrittenUrl = rewriteToWorker(url);
+    const didRewrite = rewrittenUrl !== url;
 
     let nextInit = init;
+    let nextInput: RequestInfo | URL = input;
+    if (didRewrite) {
+      // For Request objects, construct a new one at the rewritten URL carrying
+      // the same body/headers/method; string/URL inputs just swap in-place.
+      if (typeof input === 'string' || input instanceof URL) {
+        nextInput = rewrittenUrl;
+      } else {
+        try { nextInput = new Request(rewrittenUrl, input as Request); }
+        catch { nextInput = rewrittenUrl; nextInit = { ...init, method: (input as Request).method }; }
+      }
+    }
     if (isVersionCheck) {
       const baseHeaders = appVersionHeaders();
-      const headers = new Headers(init.headers || (typeof input !== 'string' && !(input instanceof URL) ? (input as Request).headers : undefined));
+      const headers = new Headers(nextInit.headers || (typeof nextInput !== 'string' && !(nextInput instanceof URL) ? (nextInput as Request).headers : undefined));
       for (const [k, v] of Object.entries(baseHeaders)) headers.set(k, v);
-      nextInit = { ...init, headers };
+      nextInit = { ...nextInit, headers };
     }
 
     let response: Response;
     try {
-      response = await originalFetch(input as any, nextInit);
+      response = await originalFetch(nextInput as any, nextInit);
     } catch (err) {
       throw err;
     }
