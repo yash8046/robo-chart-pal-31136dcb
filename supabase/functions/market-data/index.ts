@@ -5,6 +5,7 @@
 // Routes:
 //   { action: 'quote',   symbol, exchange? }
 //   { action: 'quotes',  symbols: string[], exchange? }   // up to 50 at a time
+//   { action: 'indices', symbols: string[], exchange? }   // single batched Groww call
 //   { action: 'chart',   symbol, intervalInMinutes, startTimeInMillis, endTimeInMillis, exchange? }
 //   { action: 'company', searchId? , ticker? }             // one of the two
 //   { action: 'search',  query, limit? }
@@ -13,6 +14,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
 import {
   fetchGrowwCompanyDetails,
+  fetchGrowwIndices,
   fetchGrowwMarketDepth,
   fetchGrowwStockChart,
   fetchGrowwStockQuote,
@@ -80,6 +82,20 @@ Deno.serve(async req => {
       const out: Record<string, unknown> = {};
       for (const [k, v] of quotes) out[k] = v;
       return respond({ status: 'available', quotes: out, missing: list.map(s => s.toUpperCase()).filter(s => !quotes.has(s)) });
+    }
+
+    if (action === 'indices') {
+      // ZeroStake's `nse_indices` / `bse_indices` routes map to a single
+      // batched Groww call: /accord_points/.../latest_indices_ohlc/COMMA,LIST.
+      // One request returns NIFTY + SENSEX + BANKNIFTY + … in one payload,
+      // so the top ticker no longer fans out N request per tick.
+      const list = Array.isArray(body.symbols) ? body.symbols.filter(s => typeof s === 'string') as string[] : [];
+      if (!list.length || list.length > 20) return respond({ error: 'symbols must be 1–20 strings.' }, 400);
+      const exchange: GrowwExchange = isExchange(body.exchange) ? body.exchange : 'NSE';
+      const quotes = await fetchGrowwIndices(list, exchange);
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of quotes) out[k] = v;
+      return respond({ status: 'available', indices: out, missing: list.map(s => s.toUpperCase()).filter(s => !quotes.has(s)) });
     }
 
     if (action === 'chart') {
@@ -287,7 +303,7 @@ Deno.serve(async req => {
       return respond({ status: 'available', hits: await searchGroww(query, lim) });
     }
 
-    return respond({ error: `Unknown action "${action}". Use quote | quotes | chart | company | search.` }, 400);
+    return respond({ error: `Unknown action "${action}". Use quote | quotes | indices | chart | company | search.` }, 400);
   } catch (e) {
     console.error('[groww-stocks] failed', e instanceof Error ? e.message : e);
     return errFor(e);

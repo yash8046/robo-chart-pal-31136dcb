@@ -23,6 +23,7 @@ import { createLogger } from '../_shared/telemetry/logger.ts';
 import { readInstruments } from '../fno-live/store.ts';
 import { policy, source, STORELESS, store } from '../fno-live/config.ts';
 import { fetchGrowwBatchPrices, findGrowwInstrument } from '../_shared/fno/growwAdapter.ts';
+import { fetchGrowwIndices } from '../_shared/groww/stocks.ts';
 
 const nseOpen = (now: number) => {
   const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
@@ -66,6 +67,14 @@ interface BatchSubscription {
   type: 'batch';
   contractIds: string[];
   exchange: 'NSE' | 'BSE' | 'MCX';
+  cadenceMs: number;
+  timer: number | null;
+}
+
+interface IndicesSubscription {
+  type: 'indices';
+  nseSymbols: string[];
+  bseSymbols: string[];
   cadenceMs: number;
   timer: number | null;
 }
@@ -166,6 +175,28 @@ async function batchTick(ws: WebSocket, sub: BatchSubscription) {
   }
 }
 
+/** ZeroStake-style INDEX_LIVE_PRICE push — one batched Groww call per tick
+ *  covering NSE and BSE indices, emitted as `{ type: 'indices', values, at }`.
+ *  Pushes only on signature change (LTP per symbol) outside the 5 s heartbeat,
+ *  so a quiet market sits near-silent on the wire. */
+async function indicesTick(ws: WebSocket, sub: IndicesSubscription) {
+  try {
+    const [nse, bse] = await Promise.all([
+      sub.nseSymbols.length ? fetchGrowwIndices(sub.nseSymbols, 'NSE').catch(() => new Map()) : Promise.resolve(new Map()),
+      sub.bseSymbols.length ? fetchGrowwIndices(sub.bseSymbols, 'BSE').catch(() => new Map()) : Promise.resolve(new Map()),
+    ]);
+    const values: Record<string, { ltp: number | null; close: number | null; dayChange: number | null; dayChangePerc: number | null; open: number | null; high: number | null; low: number | null; exchange: 'NSE' | 'BSE' }> = {};
+    for (const [sym, q] of nse) values[sym] = { ltp: q.ltp, close: q.close, dayChange: q.dayChange, dayChangePerc: q.dayChangePerc, open: q.open, high: q.high, low: q.low, exchange: 'NSE' };
+    for (const [sym, q] of bse) values[sym] = { ltp: q.ltp, close: q.close, dayChange: q.dayChange, dayChangePerc: q.dayChangePerc, open: q.open, high: q.high, low: q.low, exchange: 'BSE' };
+    let sig = '';
+    for (const k of Object.keys(values).sort()) sig += `${k}:${values[k].ltp ?? ''}|`;
+    if (!shouldSendFrame(ws, sig)) return;
+    send(ws, { type: 'indices', values, at: Date.now(), seq: nextSeq(ws) });
+  } catch (e) {
+    send(ws, { type: 'error', message: e instanceof Error ? e.message : 'indices tick failed' });
+  }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
@@ -191,12 +222,15 @@ Deno.serve(async req => {
   const { socket, response } = Deno.upgradeWebSocket(req);
   let sub: Subscription | null = null;
   let batch: BatchSubscription | null = null;
+  let indices: IndicesSubscription | null = null;
 
   const stop = () => {
     if (sub?.timer != null) { clearInterval(sub.timer); sub.timer = null; }
     if (batch?.timer != null) { clearInterval(batch.timer); batch.timer = null; }
+    if (indices?.timer != null) { clearInterval(indices.timer); indices.timer = null; }
     sub = null;
     batch = null;
+    indices = null;
   };
 
   socket.onopen = () => {
@@ -210,6 +244,33 @@ Deno.serve(async req => {
     if (op === 'ping') { send(socket, { type: 'pong', ts: Date.now() }); return; }
 
     if (op === 'unsubscribe') { stop(); send(socket, { type: 'unsubscribed' }); return; }
+
+    if (op === 'subscribe-indices') {
+      // ZeroStake INDEX_LIVE_PRICE equivalent. Payload:
+      //   { op: 'subscribe-indices', nse: ['NIFTY', 'BANKNIFTY', ...], bse: ['SENSEX'], cadenceMs }
+      // Capped at 16 symbols total per connection — plenty for a top ticker
+      // and keeps upstream Groww bounded if a bad actor opens many sockets.
+      const normalize = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).filter(s => typeof s === 'string').map(s => String(s).trim().toUpperCase()) : []);
+      let nseSymbols = [...new Set(normalize(msg.nse))];
+      let bseSymbols = [...new Set(normalize(msg.bse))];
+      const total = nseSymbols.length + bseSymbols.length;
+      if (!total) { send(socket, { type: 'error', message: 'nse and/or bse symbols required.' }); return; }
+      if (total > 16) {
+        // Trim, NSE first then BSE, so the common top-ticker payload fits.
+        if (nseSymbols.length > 16) nseSymbols = nseSymbols.slice(0, 16);
+        if (nseSymbols.length + bseSymbols.length > 16) bseSymbols = bseSymbols.slice(0, 16 - nseSymbols.length);
+      }
+      const requestedCadence = Number(msg.cadenceMs);
+      const cadenceMs = Number.isFinite(requestedCadence)
+        ? Math.max(MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
+        : DEFAULT_CADENCE_MS;
+      stop();
+      indices = { type: 'indices', nseSymbols, bseSymbols, cadenceMs, timer: null };
+      send(socket, { type: 'subscribed-indices', nse: nseSymbols, bse: bseSymbols, cadenceMs });
+      void indicesTick(socket, indices);
+      indices.timer = setInterval(() => { if (indices) void indicesTick(socket, indices); }, cadenceMs) as unknown as number;
+      return;
+    }
 
     if (op === 'subscribe-batch') {
       // Hot-path for the terminal: POST a specific contract-ID array at the
@@ -254,7 +315,7 @@ Deno.serve(async req => {
       return;
     }
 
-    send(socket, { type: 'error', message: `Unknown op "${op}". Use subscribe | unsubscribe | ping.` });
+    send(socket, { type: 'error', message: `Unknown op "${op}". Use subscribe | subscribe-batch | subscribe-indices | unsubscribe | ping.` });
   };
 
   socket.onclose = () => { stop(); };

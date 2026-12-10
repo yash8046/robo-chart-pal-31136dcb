@@ -11,6 +11,7 @@
 //   POST /market/company   → `market-data` (action company)
 //   POST /market/search    → `market-data` (action search)
 //   POST /market/quotes    → `market-data` (action quotes)
+//   POST /market/indices   → `market-data` (action indices — ZeroStake-style batch)
 //   POST /live             → `fno-live` (operation quote/option-chain/futures/expiries/underlyings)
 //   POST /chain            → `fno-live` (alias; back-compat)
 //   POST /margin           → `fno-margin`
@@ -51,6 +52,7 @@ interface Route {
 const ROUTES: Record<string, Route> = {
   '/market/quote':   { fn: 'market-data', action: 'quote' },
   '/market/quotes':  { fn: 'market-data', action: 'quotes' },
+  '/market/indices': { fn: 'market-data', action: 'indices' },
   '/market/depth':   { fn: 'market-data', action: 'depth' },
   '/market/chart':   { fn: 'market-data', action: 'chart' },
   '/market/company': { fn: 'market-data', action: 'company' },
