@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getUsdToInrRate, formatPrice as formatActivePrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical } from 'lucide-react';
+import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical, ChevronDown, ExternalLink } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useTransform } from 'framer-motion';
 import StockLogo from '@/components/StockLogo';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { WatchlistExpandedCard } from '@/components/WatchlistExpandedCard';
 
 
 interface MasterStock {
@@ -46,6 +47,7 @@ export default function Watchlist() {
   const [region, setRegion] = useState<RegionFilter>('ALL');
   const [orderedSymbols, setOrderedSymbols] = useState<string[]>([]);
   const [reorderMode, setReorderMode] = useState(false);
+  const [expandedSymbol, setExpandedSymbol] = useState<string | null>(null);
 
   useEffect(() => {
     setUserSymbols(new Set(watchlist.map(w => w.symbol)));
@@ -267,6 +269,8 @@ export default function Watchlist() {
                 key={item.symbol}
                 item={item}
                 reorderMode={reorderMode}
+                expanded={expandedSymbol === item.symbol}
+                onToggleExpand={() => setExpandedSymbol(prev => prev === item.symbol ? null : item.symbol)}
                 onOpen={() => navigate(`/stock/${item.symbol}`)}
                 onRemove={() => handleRemove(item.symbol)}
                 formatPrice={formatPrice}
@@ -349,12 +353,14 @@ interface RowProps {
     yahooSymbol?: string;
   };
   reorderMode: boolean;
+  expanded: boolean;
+  onToggleExpand: () => void;
   onOpen: () => void;
   onRemove: () => void;
   formatPrice: (item: any) => string;
 }
 
-function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowProps) {
+function WatchlistRow({ item, reorderMode, expanded, onToggleExpand, onOpen, onRemove, formatPrice }: RowProps) {
   const dragControls = useDragControls();
   const isUS = !isIndianSymbol(item.yahooSymbol);
   const flag = isUS ? '🇺🇸' : '🇮🇳';
@@ -429,7 +435,7 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
               e.stopPropagation();
               return;
             }
-            if (!reorderMode) onOpen();
+            if (!reorderMode) onToggleExpand();
           }}
           whileTap={{ scale: reorderMode ? 1 : 0.985 }}
           className="relative flex items-center gap-3 px-3 py-3 rounded-2xl cursor-pointer select-none hover:border-primary/30 transition-colors"
@@ -485,7 +491,44 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
               </>
             )}
           </div>
+
+          {/* Expansion chevron + jump-to-detail button (visible when not reordering). */}
+          {!reorderMode && (
+            <div className="flex items-center gap-1 ml-1">
+              <button
+                type="button"
+                aria-label={expanded ? 'Collapse' : 'Expand'}
+                onClick={(e) => { e.stopPropagation(); onToggleExpand(); }}
+                className="p-1 rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted/40"
+              >
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+              </button>
+              <button
+                type="button"
+                aria-label="Open stock detail"
+                onClick={(e) => { e.stopPropagation(); onOpen(); }}
+                className="p-1 rounded-md text-muted-foreground/60 hover:text-primary hover:bg-primary/10"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </motion.div>
+
+        <AnimatePresence initial={false}>
+          {expanded && !reorderMode && (
+            <motion.div
+              key="expanded"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="overflow-hidden px-2"
+            >
+              <WatchlistExpandedCard symbol={item.symbol} isIndex={INDIAN_INDICES.includes(item.yahooSymbol ?? '') || item.symbol.startsWith('^')} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </Reorder.Item>
   );
