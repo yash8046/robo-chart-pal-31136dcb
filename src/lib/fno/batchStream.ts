@@ -1,4 +1,4 @@
-// ZeroStake-style batch tick stream — subscribes to specific Groww contract
+// ZeroStake-style batch tick stream — subscribes to specific the upstream contract
 // IDs over the fno-stream WebSocket and pushes each `ticks[id].ltp` to the
 // consumer. Payload per tick is ~500 bytes for a 3-contract subscription,
 // vs ~50-200 KB for the full option chain; this is what powers true sub-
@@ -16,7 +16,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fnoStreamUrl } from './liveClient';
 
-export interface GrowwBatchTick {
+export interface BatchTick {
   contractId: string;
   ltp: number | null;
   open: number | null;
@@ -33,7 +33,7 @@ export interface GrowwBatchTick {
   lastTradeTime: number | null;
 }
 
-export type BatchTicks = Record<string, GrowwBatchTick>;
+export type BatchTicks = Record<string, BatchTick>;
 
 interface Options {
   contractIds: string[];

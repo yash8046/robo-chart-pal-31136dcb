@@ -56,7 +56,7 @@ export default function ChargesBreakdown({ charges, defaultOpen = false }: { cha
             </span>
           </div>
           <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground/70">
-            Paper-trade charges modelled on live discount-broker rates (Zerodha/Groww published fee tables, Dec 2026).
+            Paper-trade charges modelled on live discount-broker rates (Zerodha/the upstream published fee tables, Dec 2026).
             Actual broker fees may differ by plan.
           </p>
         </div>

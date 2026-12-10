@@ -153,7 +153,7 @@ export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
 
 /**
  * Fetch a FnoQuote-compatible payload from THIS project's fno-live, backed by
- * Groww. Used when fno-paper on Lovable doesn't know the symbol (MCX commodities
+ * the upstream. Used when fno-paper on Lovable doesn't know the symbol (MCX commodities
  * are the common case) and as a safety net when fno-paper returns 'unavailable'.
  */
 async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
@@ -198,7 +198,7 @@ export function useFnoQuote(symbol: string, enabled = true) {
         const res = await fnoRequest<FnoQuoteResult>({ action: 'quote', symbol });
         if (res.status === 'available') return res;
         // fno-paper said unavailable (unknown instrument on Lovable, e.g. MCX) —
-        // fall back to this project's Groww-backed quote.
+        // fall back to this project's the upstream-backed quote.
         const live = await fetchLiveQuote(symbol);
         return live;
       } catch (e) {

@@ -2,7 +2,7 @@
 // persistent connection per chart and receive snapshot pushes at the chosen
 // cadence; free-tier users continue to go through useFnoLiveChain's REST poll.
 //
-// The server-side single-flight + memory cache keeps upstream Groww calls
+// The server-side single-flight + memory cache keeps upstream the upstream calls
 // bounded regardless of how many pro clients connect to the same instrument.
 
 import { useEffect, useRef, useState } from 'react';

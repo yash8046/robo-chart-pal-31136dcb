@@ -64,7 +64,7 @@ export default function ReplaySettingsSheet({ open, onOpenChange, value, onChang
               <span className="text-xs text-muted-foreground">per order</span>
             </div>
             <p className="text-[11px] leading-snug text-muted-foreground">
-              Use ₹20 for discount brokers (Zerodha / Groww), ₹0 for free-brokerage challenges,
+              Use ₹20 for discount brokers (Zerodha / the upstream), ₹0 for free-brokerage challenges,
               or your actual broker's rate to practise realistic P&L.
             </p>
           </section>

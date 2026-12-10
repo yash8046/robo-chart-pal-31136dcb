@@ -2,12 +2,12 @@
 // through `./marketClient`, which transparently routes to the Cloudflare
 // Worker proxy when VITE_MARKET_API_BASE is set.
 
-export type GrowwExchange = 'NSE' | 'BSE';
-export type GrowwInterval = 1 | 5 | 15 | 30 | 60 | 1440;
+export type NseExchange = 'NSE' | 'BSE';
+export type ChartInterval = 1 | 5 | 15 | 30 | 60 | 1440;
 
-export interface GrowwStockQuote {
+export interface StockQuote {
   symbol: string;
-  exchange: GrowwExchange;
+  exchange: NseExchange;
   ltp: number | null;
   open: number | null;
   high: number | null;
@@ -21,31 +21,31 @@ export interface GrowwStockQuote {
   lowPriceRange: number | null;
 }
 
-export interface GrowwCandles {
+export interface ChartCandles {
   candles: Array<[number, number, number, number, number, number | null]>;
   startTimeEpochInMillis?: number;
   changeValue?: number | null;
   changePerc?: number | null;
   closingPrice?: number | null;
-  /** Which backend path served this response. 'groww-auth' = signed-in cookie
-   *  on the Supabase project (matches a Groww tab); 'groww-anon' = anon Groww
+  /** Which backend path served this response. 'upstream-auth' = signed-in cookie
+   *  on the Supabase project (matches a the upstream tab); 'upstream-anon' = anon the upstream
    *  endpoint (NSE/BSE cash only — MCX returns empty here). */
-  source?: 'groww-auth' | 'groww-anon';
+  source?: 'upstream-auth' | 'upstream-anon';
   via?: 'cookie' | 'bearer' | 'api-key' | 'none';
 }
 
-export interface GrowwChartAuthProbe {
+export interface ChartAuthProbeResult {
   hasCredential: boolean;
   via: 'cookie' | 'bearer' | 'api-key' | 'none';
   note: string;
 }
 
-export interface GrowwCompanyHeader {
+export interface CompanyHeader {
   searchId: string;
   isin: string | null;
   displayName: string;
   shortName: string | null;
-  growwCompanyId: string | null;
+  upstreamCompanyId: string | null;
   industryName: string | null;
   industryId: string | null;
   type: string | null;
@@ -59,13 +59,13 @@ export interface GrowwCompanyHeader {
   sessionSchedule: string | null;
 }
 
-export interface GrowwCompany {
-  header: GrowwCompanyHeader;
+export interface CompanyProfile {
+  header: CompanyHeader;
   raw: Record<string, unknown>;
 }
 
-// Parsed view over the raw company payload — the shapes Groww's web returns.
-export interface GrowwCompanyDetails {
+// Parsed view over the raw company payload — the shapes the upstream web returns.
+export interface CompanyDetails {
   fullName: string | null;
   parentCompany: string | null;
   headquarters: string | null;
@@ -76,11 +76,11 @@ export interface GrowwCompanyDetails {
   businessSummary: string | null;
 }
 
-export interface GrowwFundamentalRow { name: string; shortName: string; value: string }
+export interface FundamentalRow { name: string; shortName: string; value: string }
 
-export interface GrowwPriceData { yearHighPrice: number | null; yearLowPrice: number | null }
+export interface PriceRangeData { yearHighPrice: number | null; yearLowPrice: number | null }
 
-export interface GrowwShareholdingQuarter {
+export interface ShareholdingQuarter {
   quarter: string;           // e.g. "Sep '26"
   promoters: number;         // percentages, 0..100
   fii: number;
@@ -89,7 +89,7 @@ export interface GrowwShareholdingQuarter {
   others: number;
 }
 
-export function parseGrowwDetails(raw: Record<string, unknown>): GrowwCompanyDetails {
+export function parseCompanyDetails(raw: Record<string, unknown>): CompanyDetails {
   const d = (raw.details ?? {}) as Record<string, unknown>;
   const s = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
   const n = (v: unknown): number | null => {
@@ -109,9 +109,9 @@ export function parseGrowwDetails(raw: Record<string, unknown>): GrowwCompanyDet
   };
 }
 
-export function parseGrowwFundamentals(raw: Record<string, unknown>): GrowwFundamentalRow[] {
+export function parseStockFundamentals(raw: Record<string, unknown>): FundamentalRow[] {
   const arr = Array.isArray(raw.fundamentals) ? (raw.fundamentals as Array<Record<string, unknown>>) : [];
-  const out: GrowwFundamentalRow[] = [];
+  const out: FundamentalRow[] = [];
   for (const row of arr) {
     const name = typeof row.name === 'string' ? row.name : '';
     const shortName = typeof row.shortName === 'string' ? row.shortName : name;
@@ -121,7 +121,7 @@ export function parseGrowwFundamentals(raw: Record<string, unknown>): GrowwFunda
   return out;
 }
 
-export function parseGrowwPriceData(raw: Record<string, unknown>, exchange: GrowwExchange = 'NSE'): GrowwPriceData {
+export function parseStockPriceData(raw: Record<string, unknown>, exchange: NseExchange = 'NSE'): PriceRangeData {
   const pd = (raw.priceData ?? {}) as Record<string, Record<string, unknown>> | undefined;
   const bucket = pd?.[exchange.toLowerCase()] ?? pd?.nse ?? pd?.bse ?? {};
   const n = (v: unknown): number | null => {
@@ -132,13 +132,13 @@ export function parseGrowwPriceData(raw: Record<string, unknown>, exchange: Grow
 
 // shareholdingPatternV2.data is an object keyed by quarter → { promoters, fii, dii, others, public }.
 // Returns quarters newest-first with numeric percentages (0..100).
-export function parseGrowwShareholding(raw: Record<string, unknown>): GrowwShareholdingQuarter[] {
+export function parseStockShareholding(raw: Record<string, unknown>): ShareholdingQuarter[] {
   const v2 = (raw.shareholdingPatternV2 ?? {}) as Record<string, unknown>;
   const data = (v2.data ?? {}) as Record<string, unknown>;
   const n = (x: unknown): number => {
     const v = Number(x); return Number.isFinite(v) ? v : 0;
   };
-  const entries: GrowwShareholdingQuarter[] = [];
+  const entries: ShareholdingQuarter[] = [];
   for (const [quarter, raw] of Object.entries(data)) {
     const row = (raw ?? {}) as Record<string, unknown>;
     entries.push({
@@ -150,7 +150,7 @@ export function parseGrowwShareholding(raw: Record<string, unknown>): GrowwShare
       others: n(row.others),
     });
   }
-  // Groww returns quarters in reverse-chronological order already, but be defensive:
+  // the upstream returns quarters in reverse-chronological order already, but be defensive:
   // sort by a parsed month index (Sep > Jun > Mar > Dec of prior year, …).
   const monthIdx = (q: string): number => {
     const m = /^([A-Za-z]{3})\s*'?(\d{2})/.exec(q);
@@ -171,17 +171,17 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T | null> {
   return callMarket<T>(body);
 }
 
-export async function getGrowwQuote(symbol: string, exchange: GrowwExchange = 'NSE'): Promise<GrowwStockQuote | null> {
-  const d = await invoke<{ quote: GrowwStockQuote }>({ action: 'quote', symbol, exchange });
+export async function getStockQuote(symbol: string, exchange: NseExchange = 'NSE'): Promise<StockQuote | null> {
+  const d = await invoke<{ quote: StockQuote }>({ action: 'quote', symbol, exchange });
   return d?.quote ?? null;
 }
 
-export async function getGrowwQuotes(symbols: string[], exchange: GrowwExchange = 'NSE'): Promise<Map<string, GrowwStockQuote>> {
-  const out = new Map<string, GrowwStockQuote>();
+export async function getStockQuotes(symbols: string[], exchange: NseExchange = 'NSE'): Promise<Map<string, StockQuote>> {
+  const out = new Map<string, StockQuote>();
   if (!symbols.length) return out;
-  const d = await invoke<{ quotes: Record<string, GrowwStockQuote> }>({ action: 'quotes', symbols, exchange });
+  const d = await invoke<{ quotes: Record<string, StockQuote> }>({ action: 'quotes', symbols, exchange });
   if (!d) return out;
-  for (const [k, v] of Object.entries(d.quotes ?? {})) out.set(k, v as GrowwStockQuote);
+  for (const [k, v] of Object.entries(d.quotes ?? {})) out.set(k, v as StockQuote);
   return out;
 }
 
@@ -193,38 +193,38 @@ export interface FnoResolveHint {
   side?: 'CE' | 'PE';
 }
 
-export async function getGrowwChart(
+export async function getChartHistory(
   symbol: string,
   params: {
-    intervalInMinutes: GrowwInterval;
+    intervalInMinutes: ChartInterval;
     startTimeInMillis: number;
     endTimeInMillis: number;
-    exchange?: GrowwExchange | 'MCX';
-    // Optional — server uses Groww's own search to resolve the canonical
+    exchange?: NseExchange | 'MCX';
+    // Optional — server uses the upstream's own search to resolve the canonical
     // contract id when our constructed id returns 0 candles (handles
     // SENSEX weekly D-format, BANKEX, MCX, and any new contract shape).
     resolveHint?: FnoResolveHint;
   },
-): Promise<GrowwCandles | null> {
-  return invoke<GrowwCandles>({ action: 'chart', symbol, ...params });
+): Promise<ChartCandles | null> {
+  return invoke<ChartCandles>({ action: 'chart', symbol, ...params });
 }
 
-export async function probeGrowwChartAuth(): Promise<GrowwChartAuthProbe | null> {
-  const d = await invoke<{ probe: GrowwChartAuthProbe }>({ action: 'chart-auth-probe' });
+export async function probeChartAuth(): Promise<ChartAuthProbeResult | null> {
+  const d = await invoke<{ probe: ChartAuthProbeResult }>({ action: 'chart-auth-probe' });
   return d?.probe ?? null;
 }
 
-export async function getGrowwCompany(opts: { searchId?: string; ticker?: string }): Promise<GrowwCompany | null> {
-  const d = await invoke<{ company: GrowwCompany }>({ action: 'company', ...opts });
+export async function getCompanyProfile(opts: { searchId?: string; ticker?: string }): Promise<CompanyProfile | null> {
+  const d = await invoke<{ company: CompanyProfile }>({ action: 'company', ...opts });
   return d?.company ?? null;
 }
 
-export interface GrowwMarketDepth {
+export interface MarketDepth {
   totalBuyQty: number;
   totalSellQty: number;
 }
 
-export async function getGrowwDepth(symbol: string, exchange: GrowwExchange = 'NSE'): Promise<GrowwMarketDepth | null> {
-  const d = await invoke<{ depth: GrowwMarketDepth }>({ action: 'depth', symbol, exchange });
+export async function getMarketDepth(symbol: string, exchange: NseExchange = 'NSE'): Promise<MarketDepth | null> {
+  const d = await invoke<{ depth: MarketDepth }>({ action: 'depth', symbol, exchange });
   return d?.depth ?? null;
 }

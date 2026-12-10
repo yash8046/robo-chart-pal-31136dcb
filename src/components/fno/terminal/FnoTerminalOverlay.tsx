@@ -17,18 +17,18 @@ const compact = (v: number | null | undefined): string =>
 const fmt2 = (v: number | null | undefined): string =>
   v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export type ChartSourceBadge = 'groww-auth' | 'groww-anon' | 'yahoo' | null;
+export type ChartSourceBadge = 'upstream-auth' | 'upstream-anon' | 'yahoo' | null;
 
 const SOURCE_PILL: Record<Exclude<ChartSourceBadge, null>, { label: string; tone: string; title: string }> = {
-  'groww-auth': {
-    label: 'Groww live',
+  'upstream-auth': {
+    label: 'the upstream live',
     tone: 'bg-gain/10 text-gain ring-gain/30',
-    title: 'Chart served by signed-in Groww session — matches a Groww tab.',
+    title: 'Chart served by signed-in the upstream session — matches a the upstream tab.',
   },
-  'groww-anon': {
-    label: 'Groww anon',
+  'upstream-anon': {
+    label: 'the upstream anon',
     tone: 'bg-primary/10 text-primary ring-primary/30',
-    title: 'Chart served by Groww anon chart endpoint (NSE/BSE cash only).',
+    title: 'Chart served by the upstream anon chart endpoint (NSE/BSE cash only).',
   },
   yahoo: {
     label: 'Yahoo continuous',
@@ -90,7 +90,7 @@ export default function FnoTerminalOverlay({
         <div className={cn('font-mono text-[12px] font-bold tabular-nums', positive ? 'text-gain' : 'text-loss')}>
           {fmt2(ltp)}
           {/* Suppress the change block when both the % and absolute are 0:
-            * Groww's chain / batch-tick endpoints publish 0/0 on weekends and
+            * the upstream chain / batch-tick endpoints publish 0/0 on weekends and
             * pre-open when they have no previous-close reference, and showing
             * "(+0.00%)" on the chart hero looks like a stale/broken number. */}
           {changePct != null && !(changePct === 0 && (changeAbs == null || changeAbs === 0)) && (

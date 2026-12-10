@@ -87,7 +87,7 @@ export default function Portfolio() {
   const cryptoPnl = cryptoCurrent - cryptoInvested;
 
   const realizedPnl = [...trades, ...cryptoTrades].reduce((s, t) => s + (t.pnl || 0), 0);
-  // SIP holdings are tracked separately so they get included in total portfolio (Groww-style).
+  // SIP holdings are tracked separately so they get included in total portfolio (the upstream-style).
   const sipCurrentValue = sipTotals.currentValue;
   const sipPnl = sipTotals.pnl;
   const totalInvested = stockInvested + cryptoInvested + sipTotals.invested;

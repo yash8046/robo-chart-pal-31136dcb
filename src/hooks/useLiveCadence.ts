@@ -1,4 +1,4 @@
-// Plan-aware live-price cadence for the Groww / Yahoo / Binance pipelines.
+// Plan-aware live-price cadence for the the upstream / Yahoo / Binance pipelines.
 //
 // Free users pay ~5 s on focused pages and ~30 s on list views; pro /
 // trader users get sub-second focus and ~2 s lists — the single source of
@@ -31,8 +31,8 @@ export const FREE_CADENCE: LiveCadenceMs = {
 
 export const PRO_CADENCE: LiveCadenceMs = {
   // 1 s focus matches the pro F&O chain cadence we ship; crypto WS already
-  // beats this, and Yahoo / Groww happily serve at 1 req/s per symbol via
-  // our existing in-store dedup + fetchGrowwQuote cache.
+  // beats this, and Yahoo / the upstream happily serve at 1 req/s per symbol via
+  // our existing in-store dedup + fetchStockQuote cache.
   detail: 1_000,
   list: 2_000,
   tile: 1_000,

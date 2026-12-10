@@ -1,15 +1,15 @@
 // Market Depth + OHLC tile for the stock detail page.
 // Shows aggregate buy/sell pressure (totals + bar) and a small OHLC candle,
 // matching the layout ZeroStake renders on its stock sheet. Data source is
-// Groww's `tr_live_book` CASH endpoint, proxied through the `groww-stocks`
+// the upstream `tr_live_book` CASH endpoint, proxied through the `market-data`
 // edge function. Polls every 5s while the market is open.
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BarChart3 } from 'lucide-react';
-import { getGrowwDepth, type GrowwExchange, type GrowwMarketDepth } from '@/lib/stocks/growwStocks';
+import { getMarketDepth, type NseExchange, type MarketDepth } from '@/lib/stocks/stocksApi';
 
 interface Props {
   symbol: string;
-  exchange?: GrowwExchange;
+  exchange?: NseExchange;
   ohlc?: { open: number | null; high: number | null; low: number | null; close: number | null };
 }
 
@@ -25,7 +25,7 @@ const fmtPrice = (n: number | null | undefined): string =>
   n == null || !Number.isFinite(n) ? '—' : `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function StockMarketDepth({ symbol, exchange = 'NSE', ohlc }: Props) {
-  const [depth, setDepth] = useState<GrowwMarketDepth | null>(null);
+  const [depth, setDepth] = useState<MarketDepth | null>(null);
   const [loading, setLoading] = useState(true);
   const aliveRef = useRef(true);
 
@@ -34,7 +34,7 @@ export function StockMarketDepth({ symbol, exchange = 'NSE', ohlc }: Props) {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tick = async () => {
       try {
-        const d = await getGrowwDepth(symbol, exchange);
+        const d = await getMarketDepth(symbol, exchange);
         if (aliveRef.current) { setDepth(d); setLoading(false); }
       } catch {
         if (aliveRef.current) setLoading(false);
