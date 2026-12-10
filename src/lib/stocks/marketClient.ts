@@ -33,6 +33,7 @@ const PROXY_BASE = (import.meta.env.VITE_MARKET_API_BASE as string | undefined)?
 const PROXY_PATHS: Record<string, string> = {
   quote:   '/market/quote',
   quotes:  '/market/quotes',
+  indices: '/market/indices',
   depth:   '/market/depth',
   chart:   '/market/chart',
   company: '/market/company',
@@ -44,6 +45,7 @@ const PROXY_PATHS: Record<string, string> = {
 const SHARED_TTL_MS: Record<string, number> = {
   quote:   2_000,
   quotes:  2_000,
+  indices: 1_000,   // top ticker runs sub-second on pro; allow one tab's tick to serve others
   depth:   2_000,
   chart:   10_000,
   company: 60_000,
@@ -127,6 +129,36 @@ async function fetchProxy<T>(action: string, body: Record<string, unknown>): Pro
       return null;
     }
   }
+}
+
+export interface IndexQuote {
+  symbol: string;
+  exchange: 'NSE' | 'BSE';
+  ltp: number | null;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number | null;           // previous close (name kept to mirror Groww's payload)
+  dayChange: number | null;
+  dayChangePerc: number | null;
+  volume: number | null;
+  lastTradeTime: number | null;   // epoch seconds
+}
+
+/** Single batched call for the top-ticker indices (ZeroStake-style).
+ *
+ *  Mirrors Groww's `/accord_points/.../latest_indices_ohlc/SYM1,SYM2,…` endpoint
+ *  — one network round-trip for NIFTY + SENSEX + BANKNIFTY + …, with the usual
+ *  single-flight + cross-tab share so a page with the Stocks and F&O tabs open
+ *  doesn't pay twice. Missing symbols are returned in `missing`; the caller
+ *  keeps the previous value for those. */
+export async function getIndicesBatch(symbols: string[], exchange: 'NSE' | 'BSE' = 'NSE'): Promise<{ indices: Record<string, IndexQuote>; missing: string[] }> {
+  const empty = { indices: {} as Record<string, IndexQuote>, missing: symbols.map(s => s.toUpperCase()) };
+  const list = symbols.map(s => String(s || '').trim().toUpperCase()).filter(Boolean);
+  if (!list.length) return empty;
+  const data = await callMarket<{ status?: string; indices?: Record<string, IndexQuote>; missing?: string[] }>({ action: 'indices', symbols: list, exchange });
+  if (!data) return empty;
+  return { indices: data.indices ?? {}, missing: data.missing ?? [] };
 }
 
 export async function callMarket<T>(body: Record<string, unknown>): Promise<T | null> {

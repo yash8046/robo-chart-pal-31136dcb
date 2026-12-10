@@ -99,6 +99,108 @@ export async function fetchGrowwStockQuote(symbol: string, exchange: GrowwExchan
   };
 }
 
+/** Market depth / live order book — Groww's `tr_live_book` endpoint, same
+ *  one ZeroStake's APK uses on its stock-detail bottom sheet. Returns totals
+ *  plus per-level bids and asks. Shape is normalised so the client renders
+ *  the "Buy Orders / Sell Orders" bar regardless of schema drift. */
+export interface GrowwMarketDepth {
+  symbol: string;
+  exchange: GrowwExchange;
+  totalBuyQty: number;
+  totalSellQty: number;
+  bids: Array<{ price: number; quantity: number; orders?: number }>;
+  asks: Array<{ price: number; quantity: number; orders?: number }>;
+}
+
+export async function fetchGrowwMarketDepth(symbol: string, exchange: GrowwExchange = 'NSE'): Promise<GrowwMarketDepth> {
+  const empty: GrowwMarketDepth = { symbol: symbol.toUpperCase(), exchange, totalBuyQty: 0, totalSellQty: 0, bids: [], asks: [] };
+  const url = `${BASE}/v1/api/stocks_data/v1/tr_live_book/exchange/${exchange}/segment/CASH/${encodeURIComponent(symbol)}`;
+  try {
+    const d = await fetchJson<Record<string, unknown>>(url);
+    const nNum = (v: unknown): number => {
+      if (v === null || v === undefined) return 0;
+      const x = typeof v === 'number' ? v : Number(v);
+      return Number.isFinite(x) ? x : 0;
+    };
+    const asLevels = (raw: unknown): Array<{ price: number; quantity: number; orders?: number }> => {
+      if (!Array.isArray(raw)) return [];
+      const out: Array<{ price: number; quantity: number; orders?: number }> = [];
+      for (const r of raw) {
+        if (!r || typeof r !== 'object') continue;
+        const row = r as Record<string, unknown>;
+        const price = nNum(row.price ?? row.rate);
+        const quantity = nNum(row.quantity ?? row.qty ?? row.totalQuantity);
+        const orders = nNum(row.orders ?? row.orderCount);
+        if (price > 0 || quantity > 0) out.push({ price, quantity, orders: orders > 0 ? orders : undefined });
+      }
+      return out;
+    };
+    const buys = asLevels(d.buy ?? d.bids ?? d.buyMarketDepth);
+    const sells = asLevels(d.sell ?? d.asks ?? d.sellMarketDepth);
+    return {
+      symbol: symbol.toUpperCase(),
+      exchange,
+      totalBuyQty: nNum(d.totalBuyQty ?? d.totalBuyQuantity ?? buys.reduce((s, r) => s + r.quantity, 0)),
+      totalSellQty: nNum(d.totalSellQty ?? d.totalSellQuantity ?? sells.reduce((s, r) => s + r.quantity, 0)),
+      bids: buys,
+      asks: sells,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+/** Per-index snapshot — the same endpoint ZeroStake's APK calls N times in
+ *  parallel for its top ticker (NIFTY 50, SENSEX, BANK NIFTY, …). Groww's
+ *  `latest_indices_ohlc/{SYM}` path is a singleton, not a batch — we fan out
+ *  with a small concurrency cap and aggregate into the common Map shape so
+ *  the frontend formatter (`close` as previous close, `dayChangePerc` as %
+ *  change) just works. The response schema differs slightly from the stock
+ *  quote endpoint: live price is `value` or `indexIndicativePrice`, there is
+ *  no `ltp` field, and `symbol` comes back as the Groww underlying name. */
+export async function fetchGrowwIndex(symbol: string, exchange: GrowwExchange = 'NSE'): Promise<GrowwStockQuote> {
+  const url = `${BASE}/v1/api/stocks_data/v1/accord_points/exchange/${exchange}/segment/CASH/latest_indices_ohlc/${encodeURIComponent(symbol)}`;
+  const d = await fetchJson<Record<string, unknown>>(url);
+  const n = (v: unknown): number | null => {
+    if (v === null || v === undefined) return null;
+    const x = typeof v === 'number' ? v : Number(v);
+    return Number.isFinite(x) ? x : null;
+  };
+  return {
+    symbol: symbol.toUpperCase(),
+    exchange,
+    // Indices expose live spot as `value` (and `indexIndicativePrice` as a
+    // fallback during pre-open). The regular stock `ltp` field is absent.
+    ltp: n(d.value ?? d.indexIndicativePrice ?? d.ltp),
+    open: n(d.open),
+    high: n(d.high),
+    low: n(d.low),
+    close: n(d.close),
+    dayChange: n(d.dayChange),
+    dayChangePerc: n(d.dayChangePerc),
+    volume: n(d.volume),
+    lastTradeTime: n(d.tsInMillis != null ? Math.floor(Number(d.tsInMillis) / 1000) : d.lastTradeTime),
+    highPriceRange: n(d.yearHighPrice ?? d.highPriceRange),
+    lowPriceRange: n(d.yearLowPrice ?? d.lowPriceRange),
+  };
+}
+
+export async function fetchGrowwIndices(symbols: string[], exchange: GrowwExchange = 'NSE', concurrency = 6): Promise<Map<string, GrowwStockQuote>> {
+  const out = new Map<string, GrowwStockQuote>();
+  const uniq = [...new Set(symbols.map(s => s.trim().toUpperCase()).filter(Boolean))];
+  if (!uniq.length) return out;
+  let next = 0;
+  const worker = async () => {
+    while (next < uniq.length) {
+      const sym = uniq[next++];
+      try { out.set(sym, await fetchGrowwIndex(sym, exchange)); }
+      catch { /* missing stays absent — caller inspects the map keys */ }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, uniq.length) }, worker));
+  return out;
+}
+
 /** Concurrent per-symbol fetches — Groww has no public batch endpoint for cash quotes. */
 export async function fetchGrowwStockQuotes(symbols: string[], exchange: GrowwExchange = 'NSE', concurrency = 6): Promise<Map<string, GrowwStockQuote>> {
   const out = new Map<string, GrowwStockQuote>();

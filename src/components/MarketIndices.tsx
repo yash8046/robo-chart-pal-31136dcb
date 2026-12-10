@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { invokeFnoLive, isLiveInvokeError } from '@/lib/fno/liveClient';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
+import { getIndicesBatch } from '@/lib/stocks/marketClient';
+import { openIndicesStream, exchangeForIndex, type IndicesStreamHandle } from '@/lib/stocks/indicesStream';
 
 // ── Index tile mapping ─────────────────────────────────────────────────────
-// Each Indian index maps to its F&O underlying name. `fetchGrowwIndexSpot`
-// returns the real NSE/BSE index SPOT value — NOT the front-month futures
-// LTP, which runs ~80-150 pts premium over spot (basis). The earlier
-// futures-WebSocket wiring produced visibly-wrong NIFTY (showed ~25,877
-// futures LTP while actual NIFTY spot was 25,777), so the stream merge is
-// gone. HTTP polling at the plan's tile cadence is accurate; a WebSocket
-// push of raw spot would need fno-stream to publish spot directly.
+// Each Indian index's Yahoo code maps to its Groww underlying name. The
+// batched `/market/indices` endpoint hits Groww's `latest_indices_ohlc/`
+// in ONE call per exchange (matches the ZeroStake APK's `nse_indices` /
+// `bse_indices` routes). Front-month futures LTP is NOT used — futures carry
+// ~80-150 pts of basis premium over spot, which previously made NIFTY
+// display ~25,877 while the real index was ~25,777.
 const GROWW_INDEX_BY_YAHOO: Record<string, { underlying: string }> = {
   '^NSEI':     { underlying: 'NIFTY' },
   '^BSESN':    { underlying: 'SENSEX' },
@@ -20,6 +20,11 @@ const GROWW_INDEX_BY_YAHOO: Record<string, { underlying: string }> = {
   '^NSEMIDCP': { underlying: 'MIDCPNIFTY' },
   '^BSEBANK':  { underlying: 'BANKEX' },
 };
+
+// Reverse lookup for the WS push path (Groww underlying → the tile's Yahoo key).
+const YAHOO_BY_UNDERLYING: Record<string, string> = Object.fromEntries(
+  Object.entries(GROWW_INDEX_BY_YAHOO).map(([yahoo, { underlying }]) => [underlying, yahoo]),
+);
 
 // True while NSE regular session is live (Mon-Fri 09:15-15:30 IST). Used
 // to gate index-ticker polling so a weekend tab doesn't hammer the server
@@ -32,17 +37,6 @@ function isNseOpenNow(): boolean {
   return istMin >= 9 * 60 + 15 && istMin <= 15 * 60 + 30;
 }
 
-export async function fetchGrowwIndexSpot(symbol: string): Promise<{ price: number; prevClose: number | null; changePercent: number | null } | null> {
-  try {
-    const data = await invokeFnoLive<{ quote?: { spot?: number; prevClose?: number | null } }>({ operation: 'quote', underlying: symbol });
-    if (!data || isLiveInvokeError(data)) return null;
-    const q = data.quote;
-    if (!q?.spot || q.spot <= 0) return null;
-    const prevClose = q.prevClose && q.prevClose > 0 ? q.prevClose : null;
-    const changePercent = prevClose ? ((q.spot - prevClose) / prevClose) * 100 : null;
-    return { price: q.spot, prevClose, changePercent };
-  } catch { return null; }
-}
 import { getUsdToInrRate, subscribeToRate, getActiveCurrency } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
 import { isGuestMode } from '@/lib/guestMode';
@@ -88,12 +82,18 @@ const US_PLACEHOLDERS: MarketTickerItem[] = [
 ];
 
 const INDEX_CACHE_TTL_MS = 60_000;
-// Full refresh (Yahoo side — US indices + metals) every 15 s. Yahoo rate-
-// limits aggressive polling so we keep this slow. The Groww-backed Indian
-// indices get a SEPARATE fast loop below at the plan's tile cadence
-// (1 s Pro / 5 s Free). Our fno-live is single-flight (0.4 s per instrument)
-// so many tabs still fan out to one Groww call per underlying per tile tick.
-const POLL_INTERVAL_MS = 15_000;
+// Yahoo-side refresh for US indices + metals. The Indian ticker no longer
+// polls here — it runs off the WS push + batched HTTP fallback below. Yahoo
+// rate-limits aggressive polling so we keep this on the slow side.
+const YAHOO_POLL_INTERVAL_MS = 15_000;
+// Fallback cadence for the batched /market/indices endpoint when the WS
+// stream isn't available (anonymous session, blocked wss, etc.). Pro-cadence
+// is applied at the subscription cadence inside openIndicesStream.
+const HTTP_FALLBACK_POLL_MS = 1_500;
+// Floor for the WS cadence on Free (server clamps at 200 ms so Pro's 1 s
+// goes through unchanged; Free gets a 2 s push cadence).
+const FREE_WS_CADENCE_MS = 2_000;
+const PRO_WS_CADENCE_MS = 1_000;
 
 // Persist the last known index prices so the ticker (NIFTY 50, SENSEX, …)
 // shows the previous values instantly on app open — especially on slower
@@ -265,9 +265,9 @@ interface MarketIndicesProps {
 /**
  * The shared index ticker — used by the Stocks home page (region follows
  * the user's locale) and by the F&O Explore page (forced to 'IN'). One
- * component means one source of truth: index SPOT via `fetchGrowwIndexSpot`
- * (fno-live quote), polled at the plan's tile cadence while the NSE
- * session is live, with Yahoo for US indices and metals.
+ * component means one source of truth: index SPOT via the fno-stream WS
+ * (batched `subscribe-indices` → `latest_indices_ohlc/`), with a batched
+ * HTTP fallback on `/market/indices`. Yahoo stays for US indices + metals.
  */
 export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
   const navigate = useNavigate();
@@ -284,6 +284,10 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
     return unsub;
   }, []);
 
+  // ── Yahoo-side loop: US indices + metals only ───────────────────────
+  // The Indian tiles no longer go through here — they're driven by the WS
+  // push / batched HTTP pipeline below. This loop only touches entries
+  // whose placeholder quoteCurrency is USD.
   useEffect(() => {
     let cancelled = false;
     const region = marketRegion;
@@ -300,43 +304,17 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
       setLoading(true);
     }
 
-    async function loadIndices() {
-      const cached = cachedIndices[region];
-      if (cached && Date.now() - cached.updatedAt < INDEX_CACHE_TTL_MS) {
-        if (!cancelled) {
-          setIndices(cached.items);
-          setLoading(false);
-        }
-        return;
-      }
+    async function loadYahooSide() {
+      // On IN, only touch USD tiles (metals). On US, touch everything.
+      const current = cachedIndices[region]?.items ?? regionPlaceholders;
+      const results = await Promise.allSettled(
+        current.map(async (item, index) => {
+          const isYahooTarget = region === 'US' || item.quoteCurrency === 'USD';
+          if (!isYahooTarget) return item;
 
-      indicesRequests[region] ||= Promise.allSettled(
-        regionPlaceholders.map(async (item, index) => {
-          const itemRegion = item.quoteCurrency === 'USD' ? 'US' : 'IN';
-          const previous = cachedIndices[region]?.items?.[index];
+          const previous = current[index];
           const previousPrice = parseMarketNumber(previous?.price);
-
-          // Groww-first for Indian F&O indices — real-time index SPOT via
-          // fno-live (not futures LTP: those run ~100 pts of basis premium).
-          // Falls through to Yahoo for US indices and metals.
-          const growwMap = GROWW_INDEX_BY_YAHOO[item.symbol];
-          if (itemRegion === 'IN' && growwMap) {
-            const g = await fetchGrowwIndexSpot(growwMap.underlying);
-            if (g) {
-              return {
-                ...item,
-                displaySymbol: '' as const,
-                price: g.price,
-                previousClose: g.prevClose ?? previous?.previousClose ?? item.previousClose,
-                changePercent: g.changePercent ?? (previous?.changePercent ?? parseMarketNumber(item.changePercent)),
-                open: previous?.open ?? item.open,
-                high: previous?.high ?? item.high,
-                low: previous?.low ?? item.low,
-                volume: previous?.volume ?? item.volume,
-              };
-            }
-          }
-
+          const itemRegion = item.quoteCurrency === 'USD' ? 'US' : 'IN';
           const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, itemRegion, false, true);
           const candles = snapshot.candles || [];
           const latest = candles[candles.length - 1];
@@ -346,15 +324,12 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
           let price = parseMarketNumber(snapshot.regularMarketPrice || latest?.close || item.price);
           let previousClose = parseMarketNumber(snapshot.previousClose || item.previousClose || item.price);
 
-          // In IN region, USD-quoted metals are converted to INR (per gram).
-          // In US region, leave USD prices as-is so users see native $ values.
           if (item.quoteCurrency === 'USD' && region === 'IN') {
             const factor = item.perGram ? usdToInr / OUNCE_TO_GRAM : usdToInr;
             price = price * factor;
             previousClose = previousClose * factor;
           }
 
-          // Empty/failed quote → keep the last known good value instead of 0.
           if (!(price > 0) && previousPrice > 0 && previous) return previous;
 
           return {
@@ -369,79 +344,140 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
             volume: volumes.length ? volumes[volumes.length - 1] : item.volume,
           };
         }),
-      ).then((results) => {
-        const baseItems = cachedIndices[region]?.items || regionPlaceholders;
-        return results.map((result, index) => result.status === 'fulfilled' ? result.value : baseItems[index]);
-      }).finally(() => {
-        indicesRequests[region] = null;
-      });
-
-      const nextItems = await indicesRequests[region]!;
-
+      );
       if (cancelled) return;
+      const baseItems = cachedIndices[region]?.items || regionPlaceholders;
+      const nextItems = results.map((result, index) => result.status === 'fulfilled' ? result.value : baseItems[index]);
       cachedIndices[region] = { items: nextItems, updatedAt: Date.now() };
       storeIndices(region, cachedIndices[region]!);
       setIndices(nextItems);
       setLoading(false);
     }
 
-    loadIndices();
-    const interval = window.setInterval(loadIndices, POLL_INTERVAL_MS);
+    loadYahooSide();
+    const interval = window.setInterval(loadYahooSide, YAHOO_POLL_INTERVAL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
     };
   }, [usdToInr, marketRegion]);
 
-  // ── Live tick pipeline for Indian F&O indices ───────────────────────
-  // Single HTTP loop against fno-live (spot). The plan's tile cadence
-  // decides the rate: Pro ≈ 1 s, Free ≈ 5 s. Off-hours and hidden tab
-  // collapse to 60 s. No WebSocket merge — the futures-WS variant pushed
-  // the FRONT-MONTH FUTURES LTP, which runs ~100 pts of basis premium
-  // over the NSE index spot and visibly diverged (NIFTY displayed ~25,877
-  // while the real value was 25,777). fno-live's quote path returns
-  // underlying.lastPrice = exchange spot, matching what Groww and NSE
-  // show on their own pages.
+  // ── Realtime Indian-index pipeline (ZeroStake INDEX_LIVE_PRICE) ──
+  // Opens ONE WebSocket to fno-stream that pushes every NIFTY/SENSEX/
+  // BANKNIFTY/... tick in a single batched frame. The server uses Groww's
+  // `latest_indices_ohlc/` endpoint — one upstream call per push, N indices
+  // in the payload — so the top ticker feels truly realtime on pro and
+  // doesn't fan out N HTTP requests per tick.
+  //
+  // Fallback: batched POST /market/indices at HTTP_FALLBACK_POLL_MS when
+  // the WS can't open (anon session, blocked wss, first paint).
   const cadence = useLiveCadence();
   useEffect(() => {
     if (marketRegion !== 'IN') return;
     let cancelled = false;
-    let timer: number | null = null;
-    const tick = async () => {
-      if (cancelled || document.hidden) return;
+    let httpTimer: number | null = null;
+    let stream: IndicesStreamHandle | null = null;
+
+    const indianItems = IN_PLACEHOLDERS.filter(item => GROWW_INDEX_BY_YAHOO[item.symbol]);
+    const nseList = indianItems
+      .map(item => GROWW_INDEX_BY_YAHOO[item.symbol]!.underlying)
+      .filter(sym => exchangeForIndex(sym) === 'NSE');
+    const bseList = indianItems
+      .map(item => GROWW_INDEX_BY_YAHOO[item.symbol]!.underlying)
+      .filter(sym => exchangeForIndex(sym) === 'BSE');
+
+    const mergeTick = (values: Record<string, { ltp: number | null; close: number | null; dayChangePerc: number | null; open: number | null; high: number | null; low: number | null }>) => {
+      if (cancelled) return;
       const current = cachedIndices.IN?.items ?? IN_PLACEHOLDERS;
-      const results = await Promise.allSettled(current.map(async (item) => {
+      const next = current.map((item) => {
         const mapping = GROWW_INDEX_BY_YAHOO[item.symbol];
         if (!mapping) return item;
-        const g = await fetchGrowwIndexSpot(mapping.underlying);
-        if (!g) return item;
+        const row = values[mapping.underlying];
+        if (!row || row.ltp == null || row.ltp <= 0) return item;
+        const prevClose = row.close && row.close > 0 ? row.close : (item.previousClose ?? null);
+        const changePct = row.dayChangePerc != null
+          ? row.dayChangePerc
+          : (prevClose ? ((row.ltp - prevClose) / prevClose) * 100 : parseMarketNumber(item.changePercent));
         return {
           ...item,
-          price: g.price,
-          previousClose: g.prevClose ?? item.previousClose,
-          changePercent: g.changePercent ?? item.changePercent,
+          displaySymbol: '' as const,
+          price: row.ltp,
+          previousClose: prevClose ?? item.previousClose,
+          changePercent: changePct,
+          open: row.open ?? item.open,
+          high: row.high ?? item.high,
+          low: row.low ?? item.low,
         };
-      }));
-      if (cancelled) return;
-      const next = results.map((r, i) => r.status === 'fulfilled' ? r.value : current[i]);
+      });
       cachedIndices.IN = { items: next, updatedAt: Date.now() };
+      storeIndices('IN', cachedIndices.IN);
       setIndices(next);
+      setLoading(false);
     };
-    const scheduleNext = () => {
-      if (cancelled) return;
-      const open = isNseOpenNow();
-      const delay = (document.hidden || !open) ? 60_000 : cadence.tile;
-      timer = window.setTimeout(async () => { await tick(); scheduleNext(); }, delay);
+
+    const httpPollOnce = async () => {
+      if (cancelled || document.hidden) return;
+      const tasks: Array<Promise<{ indices: Record<string, { ltp: number | null; close: number | null; dayChangePerc: number | null; open: number | null; high: number | null; low: number | null }> }>> = [];
+      if (nseList.length) tasks.push(getIndicesBatch(nseList, 'NSE'));
+      if (bseList.length) tasks.push(getIndicesBatch(bseList, 'BSE'));
+      const results = await Promise.allSettled(tasks);
+      const merged: Record<string, { ltp: number | null; close: number | null; dayChangePerc: number | null; open: number | null; high: number | null; low: number | null }> = {};
+      for (const r of results) {
+        if (r.status !== 'fulfilled') continue;
+        for (const [sym, row] of Object.entries(r.value.indices)) merged[sym] = row;
+      }
+      if (Object.keys(merged).length) mergeTick(merged);
     };
-    tick().then(scheduleNext);
-    const onVis = () => { if (!document.hidden && timer != null) { window.clearTimeout(timer); scheduleNext(); } };
+
+    const startHttpFallback = () => {
+      if (httpTimer != null) return;
+      void httpPollOnce();
+      const schedule = () => {
+        if (cancelled) return;
+        const open = isNseOpenNow();
+        const delay = (document.hidden || !open) ? 60_000 : HTTP_FALLBACK_POLL_MS;
+        httpTimer = window.setTimeout(async () => {
+          httpTimer = null;
+          await httpPollOnce();
+          schedule();
+        }, delay);
+      };
+      schedule();
+    };
+
+    const stopHttpFallback = () => {
+      if (httpTimer != null) { window.clearTimeout(httpTimer); httpTimer = null; }
+    };
+
+    // Try the WebSocket first; if it never readies, keep the HTTP loop running.
+    const cadenceMs = cadence.advanced ? PRO_WS_CADENCE_MS : FREE_WS_CADENCE_MS;
+    stream = openIndicesStream({
+      nse: nseList,
+      bse: bseList,
+      cadenceMs,
+      onTick: ({ values }) => { stopHttpFallback(); mergeTick(values); },
+      onFallback: () => { startHttpFallback(); },
+    });
+
+    // Prime once immediately via HTTP so the tiles never render stale `—`.
+    void httpPollOnce();
+
+    const onVis = () => {
+      if (document.hidden) { stopHttpFallback(); return; }
+      // On resume, fetch once right away then let the WS resume its push.
+      void httpPollOnce();
+      if (!stream?.ready()) startHttpFallback();
+    };
     document.addEventListener('visibilitychange', onVis);
+
     return () => {
       cancelled = true;
-      if (timer != null) window.clearTimeout(timer);
+      stopHttpFallback();
+      stream?.close();
+      stream = null;
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [marketRegion, cadence.tile]);
+  }, [marketRegion, cadence.advanced]);
 
   return (
     <MarketTicker
