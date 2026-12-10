@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FlaskConical, Layers, BookOpen, SlidersHorizontal, Activity, ArrowUpRight, CandlestickChart, BarChart3, History, ClipboardList, LineChart, Gem, type LucideIcon } from 'lucide-react';
+import { FlaskConical, Layers, BookOpen, SlidersHorizontal, Activity, ArrowUpRight, CandlestickChart, BarChart3, History, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ToolLayout from '@/components/tools/ToolLayout';
 import { Button } from '@/components/ui/button';
@@ -17,13 +17,9 @@ const general: Tool[] = [
 ];
 // F&O tools open their existing /fno?tab= screens; Explore no longer links to them.
 const fno: Tool[] = [
-  { key: 'fno-trade', to: '/fno?tab=trade&from=tools', name: 'F&O Trade', hint: 'Chart and order ticket', icon: LineChart, mobileOnly: true },
   { key: 'fno-chain', to: '/fno?tab=chain&from=tools', name: 'Option Chain', hint: 'Calls and puts by strike', icon: Layers },
-  { key: 'fno-futures', to: '/fno?tab=futures&from=tools', name: 'Futures Trading', hint: 'Contracts by expiry', icon: Activity },
   { key: 'fno-strategy', to: '/fno?tab=strategy&from=tools', name: 'Strategy Builder', hint: 'Multi-leg payoff', icon: BarChart3 },
   { key: 'fno-replay', to: '/fno?tab=replay&from=tools', name: 'Market Replay', hint: 'Practice past sessions', icon: History },
-  { key: 'fno-orders', to: '/fno?tab=orders&from=tools', name: 'F&O Orders', hint: 'Pending order book', icon: ClipboardList },
-  { key: 'mcx', to: '/mcx', name: 'MCX Commodities', hint: 'Commodity F&O', icon: Gem },
 ];
 
 function ToolGrid({ title, tools }: { title: string; tools: Tool[] }) {

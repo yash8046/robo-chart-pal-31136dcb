@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck, Maximize2, Share2 } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck, Maximize2, Share2, LineChart, Landmark, PieChart as PieChartIcon } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { shareAsset } from '@/lib/shareAsset';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -80,6 +81,8 @@ interface StockFundamentals {
   beta?: number;
   dayHigh?: number;
   dayLow?: number;
+  dayOpen?: number;
+  dayPrevClose?: number;
   // Enriched company info (populated from Groww for Indian stocks; Yahoo for US).
   about?: string;
   ceo?: string;
@@ -1174,71 +1177,96 @@ export default function StockDetailPage() {
         {/* Native ad ~30% into Overview content (after sector/industry, before fundamentals) */}
         <div className="px-4 pb-4"><NativeAdSlot placement="stock_overview" /></div>
 
-        {/* Company Fundamentals */}
-        {fundItems.length > 0 && (
-          <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
-            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Fundamentals</p>
-            <div className="grid grid-cols-2 gap-2.5">
-              {fundItems.map((item) => (
-                <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} infoTerm={item.infoTerm} />
-              ))}
-            </div>
-            {data.dataSource === 'groww' && (
-              <p className="text-[9px] text-muted-foreground/40 mt-2 px-1">Source: Groww</p>
+        {/* ZeroStake-style collapsible info sections. Each expands to the same
+            content the flat layout used to show; nothing is lost, just folded
+            for scan-ability. */}
+        <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20 space-y-2.5">
+          <Accordion type="multiple" className="space-y-2.5">
+            {/* Company Overview — About + CEO/Founded/HQ/Parent/ISIN/Website */}
+            {(data.about || data.ceo || data.managingDirector || data.foundedYear || data.headquarters || data.website || data.isin || data.parentCompany) && (
+              <SectionAccordionItem value="overview" icon={Building2} label="Company Overview">
+                {data.about && (
+                  <div className="rounded-xl bg-background/40 p-3">
+                    <AboutParagraph text={data.about} />
+                  </div>
+                )}
+                {(data.ceo || data.managingDirector || data.foundedYear || data.headquarters || data.website || data.isin || data.parentCompany) && (
+                  <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
+                    {data.ceo && <InfoRow label="CEO" value={data.ceo} />}
+                    {data.managingDirector && data.managingDirector !== data.ceo && <InfoRow label="Managing Director" value={data.managingDirector} />}
+                    {data.foundedYear && <InfoRow label="Founded" value={String(data.foundedYear)} />}
+                    {data.headquarters && <InfoRow label="Headquarters" value={data.headquarters} />}
+                    {data.parentCompany && <InfoRow label="Parent" value={data.parentCompany} />}
+                    {data.isin && <InfoRow label="ISIN" value={data.isin} mono />}
+                    {data.website && (
+                      <div className="flex justify-between items-center gap-3">
+                        <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Website</span>
+                        <a
+                          href={data.website.startsWith('http') ? data.website : `https://${data.website}`}
+                          target="_blank" rel="noopener noreferrer"
+                          className="text-xs font-semibold text-primary truncate max-w-[60%]"
+                        >
+                          {data.website.replace(/^https?:\/\//, '')}
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </SectionAccordionItem>
             )}
-          </div>
-        )}
 
-        {/* About the Company */}
-        {data.about && (
-          <div className="px-4 pb-5">
-            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">About {data.name}</p>
-            <div className="rounded-2xl bg-card/40 p-4">
-              <AboutParagraph text={data.about} />
-            </div>
-          </div>
-        )}
-
-        {/* Company Info — CEO, Founded, HQ, Website, ISIN, Parent */}
-        {(data.ceo || data.managingDirector || data.foundedYear || data.headquarters || data.website || data.isin || data.parentCompany) && (
-          <div className="px-4 pb-5">
-            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Company Info</p>
-            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
-              {data.ceo && <InfoRow label="CEO" value={data.ceo} />}
-              {data.managingDirector && data.managingDirector !== data.ceo && <InfoRow label="Managing Director" value={data.managingDirector} />}
-              {data.foundedYear && <InfoRow label="Founded" value={String(data.foundedYear)} />}
-              {data.headquarters && <InfoRow label="Headquarters" value={data.headquarters} />}
-              {data.parentCompany && <InfoRow label="Parent" value={data.parentCompany} />}
-              {data.isin && <InfoRow label="ISIN" value={data.isin} mono />}
-              {data.website && (
-                <div className="flex justify-between items-center gap-3">
-                  <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Website</span>
-                  <a
-                    href={data.website.startsWith('http') ? data.website : `https://${data.website}`}
-                    target="_blank" rel="noopener noreferrer"
-                    className="text-xs font-semibold text-primary truncate max-w-[60%]"
-                  >
-                    {data.website.replace(/^https?:\/\//, '')}
-                  </a>
+            {/* Fundamentals grid */}
+            {fundItems.length > 0 && (
+              <SectionAccordionItem value="fundamentals" icon={BarChart3} label="Fundamentals">
+                <div className="grid grid-cols-2 gap-2.5">
+                  {fundItems.map((item) => (
+                    <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} infoTerm={item.infoTerm} />
+                  ))}
                 </div>
-              )}
-            </div>
-          </div>
-        )}
+              </SectionAccordionItem>
+            )}
 
-        {/* Shareholding Pattern — last 5 quarters, newest first */}
-        {data.shareholding && data.shareholding.length > 0 && (
-          <div className="px-4 pb-5">
-            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Shareholding Pattern</p>
-            <div className="rounded-2xl bg-card/40 p-4 space-y-4">
-              <ShareholdingLegend />
-              {data.shareholding.slice(0, 5).map((row) => (
-                <ShareholdingBar key={row.quarter} row={row} />
-              ))}
-              <p className="text-[9px] text-muted-foreground/40">Source: Groww (updated quarterly)</p>
-            </div>
-          </div>
-        )}
+            {/* Price Data — day OHLC + 52W range */}
+            {(data.dayOpen != null || data.dayHigh != null || data.dayLow != null || data.dayPrevClose != null || data.high52w != null) && (
+              <SectionAccordionItem value="price-data" icon={LineChart} label="Price Data">
+                <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
+                  {data.dayOpen != null && <InfoRow label="Open" value={formatMoneyINR(data.dayOpen)} />}
+                  {data.dayHigh != null && <InfoRow label="Day High" value={formatMoneyINR(data.dayHigh)} />}
+                  {data.dayLow != null && <InfoRow label="Day Low" value={formatMoneyINR(data.dayLow)} />}
+                  {data.dayPrevClose != null && <InfoRow label="Prev Close" value={formatMoneyINR(data.dayPrevClose)} />}
+                  {data.high52w != null && <InfoRow label="52W High" value={formatMoneyINR(data.high52w)} />}
+                  {data.low52w != null && <InfoRow label="52W Low" value={formatMoneyINR(data.low52w)} />}
+                  {data.volume != null && <InfoRow label="Volume" value={data.volume.toLocaleString('en-IN')} />}
+                </div>
+              </SectionAccordionItem>
+            )}
+
+            {/* Financials */}
+            {(data.peRatio != null || data.eps != null || data.marketCap != null || data.revenue != null || data.dividendYield != null) && (
+              <SectionAccordionItem value="financials" icon={Landmark} label="Financials">
+                <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
+                  {data.marketCap != null && <InfoRow label="Market Cap" value={formatMoneyINR(data.marketCap)} />}
+                  {data.peRatio != null && <InfoRow label="P/E Ratio" value={data.peRatio.toFixed(2)} />}
+                  {data.eps != null && <InfoRow label="EPS (TTM)" value={formatMoneyINR(data.eps)} />}
+                  {data.revenue != null && <InfoRow label="Revenue" value={formatMoneyINR(data.revenue)} />}
+                  {data.dividendYield != null && <InfoRow label="Dividend Yield" value={`${(data.dividendYield * 100).toFixed(2)}%`} />}
+                </div>
+              </SectionAccordionItem>
+            )}
+
+            {/* Shareholding Pattern */}
+            {data.shareholding && data.shareholding.length > 0 && (
+              <SectionAccordionItem value="shareholding" icon={PieChartIcon} label="Shareholding Pattern">
+                <div className="rounded-xl bg-background/40 p-3 space-y-4">
+                  <ShareholdingLegend />
+                  {data.shareholding.slice(0, 5).map((row) => (
+                    <ShareholdingBar key={row.quarter} row={row} />
+                  ))}
+                </div>
+              </SectionAccordionItem>
+            )}
+          </Accordion>
+        </div>
 
         {niftyConstituents.length > 0 && (
           <div className="px-4 pb-5">
@@ -1440,6 +1468,32 @@ function InfoRow({ label, value, mono = false }: { label: string; value: string;
       <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider shrink-0 pt-0.5">{label}</span>
       <span className={`text-xs font-semibold text-foreground/80 text-right ${mono ? 'font-mono' : ''}`}>{value}</span>
     </div>
+  );
+}
+
+function SectionAccordionItem({
+  value,
+  icon: Icon,
+  label,
+  children,
+}: {
+  value: string;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <AccordionItem value={value} className="border-0 rounded-2xl bg-card/40 overflow-hidden">
+      <AccordionTrigger className="px-4 py-3.5 hover:no-underline hover:bg-card/60 transition-colors [&[data-state=open]]:border-b [&[data-state=open]]:border-border/30">
+        <div className="flex items-center gap-2.5">
+          <Icon className="w-4 h-4 text-foreground/70" />
+          <span className="text-sm font-semibold text-foreground">{label}</span>
+        </div>
+      </AccordionTrigger>
+      <AccordionContent className="px-3 pt-3 pb-3 space-y-3">
+        {children}
+      </AccordionContent>
+    </AccordionItem>
   );
 }
 
