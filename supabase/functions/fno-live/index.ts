@@ -20,7 +20,7 @@ const marketOpen = (now: number) => nseOpen(now) || mcxOpen(now);
 const logger = createLogger('fno-live');
 // Storeless mode has an empty in-memory cache on cold start; if we respect the
 // "market closed" gate the function returns `no_released_snapshot` forever outside
-// 09:15–15:30 IST because it never runs the first fetch. Groww actually serves the
+// 09:15–15:30 IST because it never runs the first fetch. upstream actually serves the
 // last-traded snapshot 24/7, so when storeless we force the gate open.
 const marketOpenEffective = STORELESS ? (() => true) : marketOpen;
 const service = new IngestionService(source, store, policy, Date.now, marketOpenEffective, false, data => logger.info('ingestion', data));
@@ -41,7 +41,7 @@ const respond = (body: unknown, status = 200) => new Response(JSON.stringify(bod
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return respond({ error: 'Method not allowed.' }, 405);
-  // fno-live is a data-relay (Groww → UI) with no per-user state, so anonymous
+  // fno-live is a data-relay (upstream → UI) with no per-user state, so anonymous
   // callers are allowed — this project may be deployed to a Supabase that is
   // DIFFERENT from where the user signed in. Rate-limit by user id when present,
   // by client IP otherwise.
@@ -56,7 +56,7 @@ Deno.serve(async req => {
     // instrument comfortably fits, three in parallel still fit under the ceiling.
     // The server's single-flight memory cache (memorySeconds=2) deduplicates
     // concurrent requests for the same instrument so raising this ceiling does
-    // NOT raise upstream Groww load — upstream is capped by GROWW_MIN_INTERVAL.
+    // NOT raise upstream upstream load — upstream is capped by UPSTREAM_MIN_INTERVAL.
     const limit = await rateLimitCheck({ scope: 'fno-live', key: rateKey, max: 120, windowSeconds: 60 });
     // Expected feed throttling is an unavailable data state, not a runtime error.
     // Keep the same protective limit and tell every client when it can retry.
@@ -68,7 +68,7 @@ Deno.serve(async req => {
     const instrument = instruments.find(row => row.symbol === input.underlying);
     // Unknown symbol on the approved source is market-data unavailability, not a
     // validation failure (AGENTS.md: typed unavailable state, no HTTP error).
-    // A stale installed-app build or a symbol dropped from the Groww catalog
+    // A stale installed-app build or a symbol dropped from the upstream catalog
     // between releases used to fire a 400 here and surface as has_blank_screen
     // in the client's runtime-error telemetry.
     if (!instrument) return respond({ status: 'unavailable', code: 'not_configured', message: `Instrument ${input.underlying} is not available on the approved source.`, retryAfterSeconds: policy.refreshSeconds } satisfies DataResult);
@@ -133,7 +133,7 @@ Deno.serve(async req => {
     if (result.status === 'unavailable') return respond(result);
     const filtered = filterContracts(result.snapshot, input.expiry, Date.now(), input.operation === 'replay');
     if (input.expiry && filtered.code) return respond({ status: 'unavailable', code: filtered.code, message: 'The requested expiry has no available contracts.', retryAfterSeconds: policy.refreshSeconds });
-    // Options: prefer the chain's full expiry ladder (Groww returns one
+    // Options: prefer the chain's full expiry ladder (upstream returns one
     // expiry's strikes at a time, but expiryDetailsDto.expiryDates has them
     // all — weekly + monthly). Futures already have one bar per expiry so
     // the contract-derived list is correct.

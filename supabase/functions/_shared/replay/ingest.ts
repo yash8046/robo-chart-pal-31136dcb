@@ -1,7 +1,7 @@
 // Real historical replay ingestion: completed intraday candles for the underlying.
-// Prefers Groww's charting_service (same endpoint the ZeroStake APK uses) because it
+// Prefers Upstream charting_service (same endpoint the ZeroStake APK uses) because it
 // covers NSE/BSE indices AND MCX commodities with ~1 year of 5-minute history; falls
-// back to Yahoo for anything Groww cannot serve. Plus prior-session volatility inputs
+// back to Yahoo for anything the upstream cannot serve. Plus prior-session volatility inputs
 // (no look-ahead). Stored once per (underlying, trading date) in replay_datasets;
 // derivative bars are derived at load time by historical.ts with live contract specs.
 import { fetchChart } from '../market/yahoo.ts';
@@ -10,8 +10,8 @@ import { stockTicks, realizedVolatility } from '../options/volatility.ts';
 import { istDate, type FnoInstrument } from '../options/instruments.ts';
 import { normalizeSessionBars, replayIntervalFor, type RawCandles } from './calendar.ts';
 import { historicalDatasetId, REPLAY_PAYLOAD_FORMAT, type ReplayUnderlyingPayload } from './historical.ts';
-import { fetchGrowwChart, GrowwHistoricalError, type GrowwChartSegment, type GrowwChartExchange } from '../fno/growwHistorical.ts';
-import { findGrowwInstrument } from '../fno/growwAdapter.ts';
+import { fetchChartCandles, HistoricalDataError, type MarketSegment, type AnyExchange } from '../fno/historicalChart.ts';
+import { findUpstreamInstrument } from '../fno/stocksAdapter.ts';
 
 type Admin = ReturnType<typeof adminClient>;
 
@@ -48,18 +48,18 @@ async function priorSessionInputs(inst: FnoInstrument, date: string): Promise<Pi
 }
 
 /**
- * Groww charting_service covers the F&O underlyings this app offers (NSE/BSE indices
+ * the upstream charting_service covers the F&O underlyings this app offers (NSE/BSE indices
  * + MCX commodities) with intraday history. Returns raw candles in the shape
- * normalizeSessionBars expects, or null when Groww has nothing for the day (weekend,
+ * normalizeSessionBars expects, or null when the upstream has nothing for the day (weekend,
  * holiday, outside its ~1-year retention, or MCX contract rollover gap).
  */
-async function fetchGrowwUnderlyingCandles(inst: FnoInstrument, date: string, intervalMinutes: 1 | 5): Promise<{ raw: RawCandles; sourceLabel: string } | null> {
-  const info = findGrowwInstrument(inst.symbol);
+async function fetchUnderlyingCandles(inst: FnoInstrument, date: string, intervalMinutes: 1 | 5): Promise<{ raw: RawCandles; sourceLabel: string } | null> {
+  const info = findUpstreamInstrument(inst.symbol);
   if (!info) return null;
   const sessionOpen = Date.parse(`${date}T09:15:00+05:30`);
   const sessionCloseBuffer = sessionOpen + (6.25 * 3600_000 + 60_000);
-  let exchange: GrowwChartExchange;
-  let segment: GrowwChartSegment;
+  let exchange: AnyExchange;
+  let segment: MarketSegment;
   let symbol: string;
   if (info.exchange === 'MCX') {
     // MCX has no spot — the APK replays off the near-month commodity future contract.
@@ -73,7 +73,7 @@ async function fetchGrowwUnderlyingCandles(inst: FnoInstrument, date: string, in
     symbol = info.symbol;
   }
   try {
-    const response = await fetchGrowwChart({
+    const response = await fetchChartCandles({
       exchange, segment, symbol,
       intervalInMinutes: intervalMinutes,
       startTimeInMillis: sessionOpen,
@@ -89,9 +89,9 @@ async function fetchGrowwUnderlyingCandles(inst: FnoInstrument, date: string, in
       close: response.candles.map(c => c[4]),
       volume: response.candles.map(c => (typeof c[5] === 'number' ? c[5] : null)),
     };
-    return { raw, sourceLabel: `Groww charting_service ${intervalMinutes}-minute ${info.exchange} ${inst.symbol} candles` };
+    return { raw, sourceLabel: `the upstream charting_service ${intervalMinutes}-minute ${info.exchange} ${inst.symbol} candles` };
   } catch (e) {
-    if (e instanceof GrowwHistoricalError && e.kind === 'rate_limited') throw e;
+    if (e instanceof HistoricalDataError && e.kind === 'rate_limited') throw e;
     return null; // fall back to Yahoo
   }
 }
@@ -103,13 +103,13 @@ export async function fetchUnderlyingDay(inst: FnoInstrument, date: string, nowM
   const intervalMinutes = interval === 60 ? 1 : 5;
   const open = Date.parse(`${date}T09:15:00+05:30`) / 1000;
 
-  // Try Groww first (same endpoint the APK uses); fall back to Yahoo for coverage gaps.
+  // Try the upstream first (same endpoint the APK uses); fall back to Yahoo for coverage gaps.
   let raw: RawCandles;
   let sourceLabel: string;
-  const groww = await fetchGrowwUnderlyingCandles(inst, date, intervalMinutes);
-  if (groww) {
-    raw = groww.raw;
-    sourceLabel = groww.sourceLabel;
+  const upstream = await fetchUnderlyingCandles(inst, date, intervalMinutes);
+  if (upstream) {
+    raw = upstream.raw;
+    sourceLabel = upstream.sourceLabel;
   } else {
     const chart = await fetchChart({ symbol: inst.underlyingYahoo, interval: interval === 60 ? '1m' : '5m', period1: open, period2: open + 6.25 * 3600 + 60, timeoutMs: 10_000 });
     raw = { timestamps: chart.timestamps, ...chart.quote };
@@ -121,7 +121,7 @@ export async function fetchUnderlyingDay(inst: FnoInstrument, date: string, nowM
     format: REPLAY_PAYLOAD_FORMAT, id: historicalDatasetId(inst.symbol, date), symbol: inst.symbol, date, intervalSeconds: interval, bars,
     ...inputs, synthetic: false, missingIntervals,
     source: sourceLabel,
-    permission: 'Real underlying candles sourced from the same charting API the ZeroStake APK uses (Groww charting_service), with Yahoo Finance as a fallback. Futures and option prices are Algo Insight Black-Scholes model prices on those candles (prior-session volatility), the same model as live F&O practice; not exchange trade records.',
+    permission: 'Real underlying candles sourced from the same charting API the ZeroStake APK uses (the upstream charting_service), with Yahoo Finance as a fallback. Futures and option prices are Algo Insight Black-Scholes model prices on those candles (prior-session volatility), the same model as live F&O practice; not exchange trade records.',
     validatedAt: new Date(nowMs).toISOString(),
   };
 }

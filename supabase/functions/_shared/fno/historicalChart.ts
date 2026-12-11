@@ -1,5 +1,5 @@
 /**
- * Groww historical-candle fetcher for F&O replay.
+ * the upstream historical-candle fetcher for F&O replay.
  *
  * Mirrors the exact endpoints libapp.so uses to render the APK's own chart /
  * replay screens:
@@ -9,7 +9,7 @@
  *         ?intervalInMinutes=<1|5|15|30|60>&startTimeInMillis=<ms>&endTimeInMillis=<ms>
  *
  *   F&O contract (futures or option):
- *     GET /v1/api/stocks_fo_data/v4/charting_service/chart/exchange/{NSE|BSE}/segment/FNO/{growwContractId}
+ *     GET /v1/api/stocks_fo_data/v4/charting_service/chart/exchange/{NSE|BSE}/segment/FNO/{upstreamContractId}
  *         ?intervalInMinutes=…&startTimeInMillis=…&endTimeInMillis=…
  *
  *   MCX commodity:
@@ -25,24 +25,16 @@
  */
 
 import type { ReplayBar } from '../replay/types.ts';
+import { upstreamBase, upstreamHeaders } from '../upstream/config.ts';
 
-const BASE = 'https://groww.in';
-const HEADERS: Record<string, string> = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-  'Accept': 'application/json, text/plain, */*',
-  'Accept-Language': 'en-US,en;q=0.9',
-  'x-app-id': 'growwWeb',
-  'Origin': 'https://groww.in',
-  'Referer': 'https://groww.in/',
-};
 
-export type GrowwChartSegment = 'CASH' | 'FNO' | 'COMMODITY';
-export type GrowwChartExchange = 'NSE' | 'BSE' | 'MCX';
+export type MarketSegment = 'CASH' | 'FNO' | 'COMMODITY';
+export type AnyExchange = 'NSE' | 'BSE' | 'MCX';
 
-export interface GrowwChartRequest {
-  exchange: GrowwChartExchange;
-  segment: GrowwChartSegment;
-  /** CASH: symbol (NIFTY). FNO: growwContractId (NIFTY26DECFUT). MCX: commodity contract id. */
+export interface ChartRequest {
+  exchange: AnyExchange;
+  segment: MarketSegment;
+  /** CASH: symbol (NIFTY). FNO: upstreamContractId (NIFTY26DECFUT). MCX: commodity contract id. */
   symbol: string;
   intervalInMinutes: 1 | 5 | 15 | 30 | 60;
   startTimeInMillis: number;
@@ -50,7 +42,7 @@ export interface GrowwChartRequest {
   timeoutMs?: number;
 }
 
-export interface GrowwChartResponse {
+export interface ChartResponse {
   candles: Array<[number, number, number, number, number, number | null]>;
   startTimeEpochInMillis?: number;
   changeValue?: number | null;
@@ -58,13 +50,13 @@ export interface GrowwChartResponse {
   closingPrice?: number | null;
 }
 
-export class GrowwHistoricalError extends Error {
+export class HistoricalDataError extends Error {
   constructor(message: string, public kind: 'unavailable' | 'rate_limited' | 'schema_changed' | 'restricted') {
     super(message);
   }
 }
 
-function chartUrl(req: GrowwChartRequest): string {
+function chartUrl(req: ChartRequest): string {
   const path = req.segment === 'CASH'
     ? `/v1/api/charting_service/v4/chart/exchange/${req.exchange}/segment/CASH/${encodeURIComponent(req.symbol)}`
     : req.segment === 'FNO'
@@ -75,42 +67,42 @@ function chartUrl(req: GrowwChartRequest): string {
     startTimeInMillis: String(req.startTimeInMillis),
     endTimeInMillis: String(req.endTimeInMillis),
   });
-  return `${BASE}${path}?${qs}`;
+  return `${upstreamBase()}${path}?${qs}`;
 }
 
-export async function fetchGrowwChart(req: GrowwChartRequest): Promise<GrowwChartResponse> {
+export async function fetchChartCandles(req: ChartRequest): Promise<ChartResponse> {
   const timeoutMs = req.timeoutMs ?? 15000;
   let res: Response;
   try {
-    res = await fetch(chartUrl(req), { headers: HEADERS, signal: AbortSignal.timeout(timeoutMs) });
+    res = await fetch(chartUrl(req), { headers: upstreamHeaders(), signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
-    throw new GrowwHistoricalError(`Groww chart request failed: ${error instanceof Error ? error.message : 'network error'}`, 'unavailable');
+    throw new HistoricalDataError(`the upstream chart request failed: ${error instanceof Error ? error.message : 'network error'}`, 'unavailable');
   }
-  if (res.status === 429) throw new GrowwHistoricalError('Groww chart rate limit reached.', 'rate_limited');
-  if (res.status === 401 || res.status === 403) throw new GrowwHistoricalError('Groww chart access restricted.', 'restricted');
+  if (res.status === 429) throw new HistoricalDataError('the upstream chart rate limit reached.', 'rate_limited');
+  if (res.status === 401 || res.status === 403) throw new HistoricalDataError('the upstream chart access restricted.', 'restricted');
   if (res.status === 500) {
-    // Groww returns 500 with {"error":"Invalid Request"} when the segment/contract shape is wrong.
+    // the upstream returns 500 with {"error":"Invalid Request"} when the segment/contract shape is wrong.
     const body = await res.text();
-    throw new GrowwHistoricalError(`Groww chart rejected request: ${body.slice(0, 200)}`, 'schema_changed');
+    throw new HistoricalDataError(`the upstream chart rejected request: ${body.slice(0, 200)}`, 'schema_changed');
   }
-  if (res.status >= 500) throw new GrowwHistoricalError('Groww chart server error.', 'unavailable');
-  if (res.status !== 200) throw new GrowwHistoricalError(`Unexpected Groww chart status ${res.status}.`, 'schema_changed');
+  if (res.status >= 500) throw new HistoricalDataError('the upstream chart server error.', 'unavailable');
+  if (res.status !== 200) throw new HistoricalDataError(`Unexpected the upstream chart status ${res.status}.`, 'schema_changed');
   const text = await res.text();
   try {
-    const parsed = JSON.parse(text) as GrowwChartResponse;
+    const parsed = JSON.parse(text) as ChartResponse;
     if (!Array.isArray(parsed.candles)) throw new Error('missing candles');
     return parsed;
   } catch {
-    throw new GrowwHistoricalError('Groww chart returned non-JSON.', 'schema_changed');
+    throw new HistoricalDataError('the upstream chart returned non-JSON.', 'schema_changed');
   }
 }
 
 /**
- * Converts Groww candle rows (bar-start timestamps in seconds, volume may be null)
+ * Converts the upstream candle rows (bar-start timestamps in seconds, volume may be null)
  * into ReplayBar shape (bar-completion timestamps, volume only when positive).
  * Drops inconsistent rows rather than inventing data, matching the Yahoo path.
  */
-export function candlesToReplayBars(response: GrowwChartResponse, intervalSeconds: number): ReplayBar[] {
+export function candlesToReplayBars(response: ChartResponse, intervalSeconds: number): ReplayBar[] {
   const out: ReplayBar[] = [];
   const seen = new Set<number>();
   for (const row of response.candles) {

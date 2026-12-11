@@ -8,7 +8,7 @@ export function requireRights(adapter: SourceAdapter, policy: Policy, test = fal
   const rights = adapter.rights;
   if (adapter.testOnly && !test) throw new SourceError('not_configured', 'Synthetic sources are disabled in production.');
   if (!rights.evidence || !rights.automatedAccess || !rights.display || !rights.storage) throw new SourceError('not_configured', 'An authorized F&O data source is not configured.');
-  // Sub-second min interval is allowed for licensed / public Groww REST — pro
+  // Sub-second min interval is allowed for licensed / public the upstream REST — pro
   // tier targets 400 ms. 100 ms floor is a safety stop to prevent misconfig
   // from turning this into an abusive hot loop.
   if (!Number.isFinite(rights.minIntervalSeconds) || rights.minIntervalSeconds < 0.1) throw new SourceError('not_configured', 'Source frequency permission is missing.');

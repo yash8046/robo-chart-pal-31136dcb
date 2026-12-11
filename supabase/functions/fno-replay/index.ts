@@ -135,7 +135,7 @@ Deno.serve(async req => {
     const admin = adminClient();
 
     // Anonymous path: historical catalog + dataset, driven entirely from the
-    // trading-day calendar + Groww charting_service. No DB tables required, so
+    // trading-day calendar + the upstream charting_service. No DB tables required, so
     // this works on a fresh Supabase (storeless). Session persistence still
     // needs a verified user from THIS project; checkpoint/resume/delete 401.
     if (!userId) {
@@ -152,7 +152,7 @@ Deno.serve(async req => {
           interval: replayIntervalFor(date, nowMs),
           stored: false,
           synthetic: false,
-          source: 'Groww charting_service',
+          source: 'the upstream charting_service',
           min_plan: 'free',
         }));
         const samples = hasSampleReplay(inst.symbol)

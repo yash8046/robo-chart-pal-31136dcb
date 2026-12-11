@@ -21,9 +21,9 @@ export interface FnoSettings {
 // ZeroStake-mirrored defaults.
 //   free  = 5.0 s REST polling  (shared gateway, /fno-live)
 //   pro   = 0.4 s WebSocket push (super.zerostake.in uses uWebSockets + a
-//           Groww-backed ticker; we front-end this with `fno-stream` which
+//           the upstream-backed ticker; we front-end this with `fno-stream` which
 //           pushes snapshots to every subscribed client at `proPollSeconds`
-//           cadence, server-side single-flight to Groww)
+//           cadence, server-side single-flight to the upstream)
 // `pollSeconds` is the absolute floor applied to both tiers so the server
 // tick can never be bypassed. Supports fractional seconds (0.1-120).
 export const DEFAULT_FNO_SETTINGS: FnoSettings = { enabled: true, tradingKill: false, aiEnabled: true, pollSeconds: 0.4, freePollSeconds: 5, proPollSeconds: 0.4, degradedPollSeconds: 30, freeReplayDates: 2, marginPct: 0.1136 };
@@ -34,7 +34,7 @@ const num = (v: unknown): number | null => {
 };
 
 /** 0.1-120 s. Fractional values (e.g. 0.4) are preserved; the server's
- * single-flight cache (memorySeconds + pending dedup) keeps upstream Groww
+ * single-flight cache (memorySeconds + pending dedup) keeps upstream the upstream
  * calls bounded to one per instrument per tick regardless of client count. */
 export function clampPollSeconds(v: unknown): number {
   const n = num(v);

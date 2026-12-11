@@ -27,6 +27,7 @@ import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
 import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
+import { WatchlistExpandedCard } from '@/components/WatchlistExpandedCard';
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { DiscoverMoreStocks } from '@/components/DiscoverMore';
@@ -46,14 +47,14 @@ import { isFreshDetailSnapshot } from '@/lib/detailCachePolicy';
 import DetailPriceChart from '@/components/DetailPriceChart';
 import { detailChangeReference, intradaySeconds } from '@/lib/detailTimeframes';
 import {
-  getGrowwCompany,
-  getGrowwQuote,
-  parseGrowwDetails,
-  parseGrowwFundamentals,
-  parseGrowwPriceData,
-  parseGrowwShareholding,
-  type GrowwShareholdingQuarter,
-} from '@/lib/stocks/growwStocks';
+  getCompanyProfile,
+  getStockQuote,
+  parseCompanyDetails,
+  parseStockFundamentals,
+  parseStockPriceData,
+  parseStockShareholding,
+  type ShareholdingQuarter,
+} from '@/lib/stocks/stocksApi';
 
 
 interface StockFundamentals {
@@ -83,7 +84,7 @@ interface StockFundamentals {
   dayLow?: number;
   dayOpen?: number;
   dayPrevClose?: number;
-  // Enriched company info (populated from Groww for Indian stocks; Yahoo for US).
+  // Enriched company info (populated from the upstream for Indian stocks; Yahoo for US).
   about?: string;
   ceo?: string;
   managingDirector?: string;
@@ -92,9 +93,9 @@ interface StockFundamentals {
   website?: string;
   isin?: string;
   parentCompany?: string;
-  shareholding?: GrowwShareholdingQuarter[];
+  shareholding?: ShareholdingQuarter[];
   companyLogoUrl?: string;
-  dataSource?: 'groww' | 'yahoo';
+  dataSource?: 'upstream' | 'yahoo';
 }
 
 interface NiftyConstituent {
@@ -719,15 +720,15 @@ export default function StockDetailPage() {
       setChartLoading(false);
       hasLoadedRef.current = true;
 
-      // Groww overlay for Indian cash-segment stocks: the APK uses Groww for the
-      // live LTP + company header, so swap them in whenever Groww can serve it.
-      // Non-blocking; Yahoo stays the fallback if Groww returns null.
+      // the upstream overlay for Indian cash-segment stocks: the APK uses the upstream for the
+      // live LTP + company header, so swap them in whenever the upstream can serve it.
+      // Non-blocking; Yahoo stays the fallback if the upstream returns null.
       if (isIndian && !isMetal && !normalizedSymbol.startsWith('^')) {
-        const growwSymbol = normalizedSymbol.replace(/\.(NS|BO)$/i, '').toUpperCase();
+        const apiSymbol = normalizedSymbol.replace(/\.(NS|BO)$/i, '').toUpperCase();
         void (async () => {
           const [quote, company] = await Promise.all([
-            getGrowwQuote(growwSymbol, 'NSE').catch(() => null),
-            getGrowwCompany({ ticker: growwSymbol }).catch(() => null),
+            getStockQuote(apiSymbol, 'NSE').catch(() => null),
+            getCompanyProfile({ ticker: apiSymbol }).catch(() => null),
           ]);
           if (revision !== fetchRevision.current) return;
           if (!quote && !company) return;
@@ -745,7 +746,7 @@ export default function StockDetailPage() {
               if (quote.high != null && quote.high > 0) next.dayHigh = quote.high;
               if (quote.low != null && quote.low > 0) next.dayLow = quote.low;
               if (quote.volume != null && quote.volume > 0) next.volume = quote.volume;
-              next.dataSource = 'groww';
+              next.dataSource = 'upstream';
             }
             if (company?.header) {
               next.name = company.header.displayName || prev.name;
@@ -758,7 +759,7 @@ export default function StockDetailPage() {
               if (company.header.logoUrl) next.companyLogoUrl = company.header.logoUrl;
 
               const raw = company.raw as Record<string, unknown>;
-              const funds = parseGrowwFundamentals(raw);
+              const funds = parseStockFundamentals(raw);
               const byShort: Record<string, string> = {};
               for (const f of funds) byShort[f.shortName] = f.value;
               const parseNum = (s?: string | null): number | null => {
@@ -772,17 +773,17 @@ export default function StockDetailPage() {
               const mcap = parseNum(byShort['Mkt Cap']);        if (mcap) next.marketCap = mcap;
               const pe   = parseNum(byShort['P/E Ratio(TTM)']); if (pe && pe > 0) next.peRatio = pe;
               const eps  = parseNum(byShort['EPS(TTM)']);       if (eps && eps > 0) next.eps = eps;
-              // Groww gives "0.44%" (percent); the app's display convention is the
+              // the upstream gives "0.44%" (percent); the app's display convention is the
               // fraction form (Yahoo's 0.0044), so divide by 100 to stay consistent.
               const dy   = parseNum(byShort['Div Yield']);      if (dy !== null && dy >= 0) next.dividendYield = dy / 100;
 
-              // 52-week range from Groww's typed priceData.
-              const pd = parseGrowwPriceData(raw, company.header.isNseTradable ? 'NSE' : 'BSE');
+              // 52-week range from the upstream typed priceData.
+              const pd = parseStockPriceData(raw, company.header.isNseTradable ? 'NSE' : 'BSE');
               if (pd.yearHighPrice) next.high52w = pd.yearHighPrice;
               if (pd.yearLowPrice)  next.low52w  = pd.yearLowPrice;
 
               // Company details — About / CEO / HQ / Founded / Website.
-              const det = parseGrowwDetails(raw);
+              const det = parseCompanyDetails(raw);
               if (det.businessSummary) next.about = det.businessSummary;
               if (det.ceo) next.ceo = det.ceo;
               if (det.managingDirector) next.managingDirector = det.managingDirector;
@@ -792,10 +793,10 @@ export default function StockDetailPage() {
               if (det.parentCompany) next.parentCompany = det.parentCompany;
 
               // Shareholding history (newest-first).
-              const sh = parseGrowwShareholding(raw);
+              const sh = parseStockShareholding(raw);
               if (sh.length) next.shareholding = sh;
 
-              next.dataSource = 'groww';
+              next.dataSource = 'upstream';
             }
             return next;
           });
@@ -813,8 +814,8 @@ export default function StockDetailPage() {
 
 
       // 3) Enrich with fundamentals in the background (non-blocking).
-      //    When Groww already supplied the values for an Indian stock we keep
-      //    Groww's — Yahoo stays a fallback for US stocks and for fields Groww
+      //    When the upstream already supplied the values for an Indian stock we keep
+      //    the upstream — Yahoo stays a fallback for US stocks and for fields the upstream
       //    does not expose (beta, revenue, avgVolume).
       if (tf === '1D') supabase.functions
         .invoke('yahoo-finance-fundamentals', { body: { symbol: yahooSym } })
@@ -822,9 +823,9 @@ export default function StockDetailPage() {
           if (!fundData || fundData.error) return;
           setData(prev => {
             if (!prev || prev.yahooSymbol !== yahooSym) return prev;
-            const keepGroww = prev.dataSource === 'groww';
-            const pick = <T,>(growwValue: T | undefined, yahooValue: T | undefined): T | undefined =>
-              keepGroww && growwValue != null ? growwValue : (yahooValue ?? growwValue);
+            const keepUpstream = prev.dataSource === 'upstream';
+            const pick = <T,>(upstreamValue: T | undefined, yahooValue: T | undefined): T | undefined =>
+              keepUpstream && upstreamValue != null ? upstreamValue : (yahooValue ?? upstreamValue);
             const enriched = {
               ...prev,
               marketCap: pick(prev.marketCap, fundData.marketCap != null ? fundData.marketCap * convRate : undefined),
@@ -839,7 +840,7 @@ export default function StockDetailPage() {
               avgVolume: fundData.avgVolume ?? prev.avgVolume,
               dividendYield: pick(prev.dividendYield, fundData.dividendYield ?? undefined),
               beta: fundData.beta ?? prev.beta,
-              // Company-level info from Yahoo's assetProfile — keep Groww values when present.
+              // Company-level info from Yahoo's assetProfile — keep the upstream values when present.
               about: pick(prev.about, typeof fundData.about === 'string' ? fundData.about : undefined),
               ceo: pick(prev.ceo, typeof fundData.ceo === 'string' ? fundData.ceo : undefined),
               headquarters: pick(prev.headquarters, typeof fundData.headquarters === 'string' ? fundData.headquarters : undefined),
@@ -1086,7 +1087,7 @@ export default function StockDetailPage() {
           marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
         />
 
-        {/* Sticky Groww-style tab bar */}
+        {/* Sticky the upstream-style tab bar */}
         <StockDetailTabBar
           tabs={[
             { id: 'ai', label: 'AI Insights' },
@@ -1099,60 +1100,70 @@ export default function StockDetailPage() {
 
         <div className="pt-3 animate-fade-in" key={activeTab}>
         {activeTab === 'overview' && (<>
-        {/* Today's Range Bar */}
-        {data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow && (
+        {/* Price Range — Today + 52-Week bars, collapsible so the overview opens
+            on a shorter, calmer surface. Expand to see where the current price
+            sits inside each range. */}
+        {((data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow) || (data.high52w != null && data.low52w != null)) && (
           <div className="px-4 pb-3">
-            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Today's Range</p>
-                <span className="text-[10px] font-mono text-muted-foreground/60">
-                  {(((data.dayHigh - data.dayLow) / data.dayLow) * 100).toFixed(2)}%
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[10px] font-mono">
-                  <span className="text-loss">{formatMoneyINR(data.dayLow)}</span>
-                  <span className="text-gain">{formatMoneyINR(data.dayHigh)}</span>
-                </div>
-                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
-                  <div
-                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                    style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
-                  />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                    style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            </div>
+            <Accordion type="single" collapsible>
+              <SectionAccordionItem value="price-range" icon={Activity} label="Price Range">
+                {data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow && (
+                  <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Today's Range</p>
+                      <span className="text-[10px] font-mono text-muted-foreground/60">
+                        {(((data.dayHigh - data.dayLow) / data.dayLow) * 100).toFixed(2)}%
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[10px] font-mono">
+                        <span className="text-loss">{formatMoneyINR(data.dayLow)}</span>
+                        <span className="text-gain">{formatMoneyINR(data.dayHigh)}</span>
+                      </div>
+                      <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                        <div
+                          className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                          style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
+                        />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                          style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {data.high52w != null && data.low52w != null && (
+                  <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
+                    <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
+                        <span>{formatMoneyINR(data.low52w)}</span>
+                        <span>{formatMoneyINR(data.high52w)}</span>
+                      </div>
+                      <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                        <div
+                          className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                          style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
+                        />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                          style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </SectionAccordionItem>
+            </Accordion>
           </div>
         )}
 
-        {/* 52-Week Range Bar */}
-        {data.high52w != null && data.low52w != null && (
-          <div className="px-4 pb-4">
-            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
-              <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
-                  <span>{formatMoneyINR(data.low52w)}</span>
-                  <span>{formatMoneyINR(data.high52w)}</span>
-                </div>
-                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
-                  <div
-                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                    style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
-                  />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                    style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Market Depth + OHLC tile + per-stock note (ZeroStake sheet parity).
+            Shared with the Watchlist row expansion so the UX stays consistent. */}
+        <div className="px-4 pb-4">
+          <WatchlistExpandedCard symbol={data.yahooSymbol || data.symbol} isIndex={(data.yahooSymbol || '').startsWith('^')} />
+        </div>
 
         {/* Sector / Industry */}
         {(data.sector || data.industry) && (
@@ -1517,7 +1528,7 @@ function AboutParagraph({ text }: { text: string }) {
   );
 }
 
-const SHAREHOLDING_COLORS: Record<keyof GrowwShareholdingQuarter, string> = {
+const SHAREHOLDING_COLORS: Record<keyof ShareholdingQuarter, string> = {
   quarter: '',
   promoters: 'bg-blue-500',
   fii: 'bg-emerald-500',
@@ -1525,7 +1536,7 @@ const SHAREHOLDING_COLORS: Record<keyof GrowwShareholdingQuarter, string> = {
   publicHolders: 'bg-purple-500',
   others: 'bg-rose-400',
 };
-const SHAREHOLDING_LABELS: Array<{ key: Exclude<keyof GrowwShareholdingQuarter, 'quarter'>; label: string }> = [
+const SHAREHOLDING_LABELS: Array<{ key: Exclude<keyof ShareholdingQuarter, 'quarter'>; label: string }> = [
   { key: 'promoters', label: 'Promoters' },
   { key: 'fii', label: 'FII' },
   { key: 'dii', label: 'DII' },
@@ -1546,7 +1557,7 @@ function ShareholdingLegend() {
   );
 }
 
-function ShareholdingBar({ row }: { row: GrowwShareholdingQuarter }) {
+function ShareholdingBar({ row }: { row: ShareholdingQuarter }) {
   const total = Math.max(
     0.01,
     row.promoters + row.fii + row.dii + row.publicHolders + row.others,

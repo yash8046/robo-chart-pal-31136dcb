@@ -272,7 +272,7 @@ serve(async (req) => {
       const profile = result.assetProfile || {};
 
       // Yahoo's assetProfile — surface company-level info so US stocks get
-      // About / CEO / HQ / Website on the detail page, mirroring Groww for Indian.
+      // About / CEO / HQ / Website on the detail page, mirroring the upstream for Indian.
       const officers = Array.isArray(profile.companyOfficers) ? profile.companyOfficers : [];
       const findOfficer = (titleRe: RegExp) =>
         officers.find((o: any) => typeof o?.title === "string" && titleRe.test(o.title))?.name || null;

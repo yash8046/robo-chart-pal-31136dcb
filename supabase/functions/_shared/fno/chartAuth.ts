@@ -1,31 +1,33 @@
-// Authenticated Groww chart proxy — the exact mechanism ZeroStake's APK uses
+// Authenticated upstream chart proxy — the exact mechanism ZeroStake's APK uses
 // to get accurate MCX / F&O historical candles.
 //
 // Discovered via REA on libapp.so (v1.0.123):
 //   1. ZeroStake issues Bearer tokens via fx.zerostake.in/tkn (anon-ok).
 //   2. Their super.zerostake.in/v1/history endpoint accepts the Bearer and
-//      PROXIES to Groww's authenticated chart API with a Groww session
+//      PROXIES to the upstream authenticated chart API with a upstream session
 //      cookie their server holds.
-//   3. Groww's public commodity_fo chart endpoint returns `candles: []` for
+//   3. the upstream public commodity_fo chart endpoint returns `candles: []` for
 //      unauthenticated callers; with the session cookie it returns the full
 //      intraday / daily history the APK renders.
 //
 // We replicate the same pattern. Any of the following env vars, if set on
-// the Supabase project, let this helper call Groww as a signed-in user:
+// the Supabase project, let this helper call upstream as a signed-in user:
 //
-//   GROWW_SESSION_COOKIE   The full `document.cookie` string from a signed-in
-//                          groww.in tab. The most important sub-keys are
-//                          `__cf_bm`, `__stripe_mid`, and the Groww-specific
+//   UPSTREAM_SESSION_COOKIE   The full `document.cookie` string from a signed-in
+//                          the upstream tab. The most important sub-keys are
+//                          `__cf_bm`, `__stripe_mid`, and the upstream-specific
 //                          auth cookies (`access_token`, `g_id`, etc.) —
 //                          paste the whole string, we send it verbatim.
-//   GROWW_AUTH_BEARER      Optional: a long-lived Groww API Bearer token if
+//   UPSTREAM_AUTH_BEARER      Optional: a long-lived upstream API Bearer token if
 //                          the user has one via a broker-connect integration.
-//   GROWW_X_API_KEY        Optional: Groww's partner API key if arranged.
+//   UPSTREAM_X_API_KEY        Optional: the upstream partner API key if arranged.
 //
 // Without any credential set, callers fall back to our Yahoo-based pipeline
 // (unchanged behaviour).
 
-export interface GrowwAuthChartRequest {
+import { upstreamBase, upstreamCredential, upstreamHeaders } from '../upstream/config.ts';
+
+export interface AuthChartRequest {
   /** 'NSE' | 'BSE' for cash / FNO equities, 'MCX' for commodities. */
   exchange: 'NSE' | 'BSE' | 'MCX';
   /** CASH for equities/indices, FNO for stock futures/options, COMMODITY for MCX. */
@@ -38,7 +40,7 @@ export interface GrowwAuthChartRequest {
   timeoutMs?: number;
 }
 
-export interface GrowwAuthChartResponse {
+export interface AuthChartResponse {
   candles: Array<[number, number, number, number, number, number | null]>;
   startTimeEpochInMillis?: number;
   changeValue?: number | null;
@@ -46,52 +48,40 @@ export interface GrowwAuthChartResponse {
   closingPrice?: number | null;
 }
 
-export interface GrowwAuthProbe {
+export interface ChartAuthProbe {
   hasCredential: boolean;
   via: 'cookie' | 'bearer' | 'api-key' | 'none';
   note: string;
 }
 
-const BASE = 'https://groww.in';
-const ORIGIN_HEADERS: Record<string, string> = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-  Accept: 'application/json, text/plain, */*',
-  'Accept-Language': 'en-US,en;q=0.9',
-  'x-app-id': 'growwWeb',
-  Origin: 'https://groww.in',
-  Referer: 'https://groww.in/',
-};
 
-export function probeGrowwAuth(): GrowwAuthProbe {
-  const cookie = Deno.env.get('GROWW_SESSION_COOKIE')?.trim();
-  if (cookie) return { hasCredential: true, via: 'cookie', note: 'Using GROWW_SESSION_COOKIE' };
-  const bearer = Deno.env.get('GROWW_AUTH_BEARER')?.trim();
-  if (bearer) return { hasCredential: true, via: 'bearer', note: 'Using GROWW_AUTH_BEARER' };
-  const apiKey = Deno.env.get('GROWW_X_API_KEY')?.trim();
-  if (apiKey) return { hasCredential: true, via: 'api-key', note: 'Using GROWW_X_API_KEY' };
+export function probeChartAuth(): ChartAuthProbe {
+  if (upstreamCredential('SESSION_COOKIE')) return { hasCredential: true, via: 'cookie', note: 'Using UPSTREAM_SESSION_COOKIE' };
+  if (upstreamCredential('AUTH_BEARER')) return { hasCredential: true, via: 'bearer', note: 'Using UPSTREAM_AUTH_BEARER' };
+  if (upstreamCredential('X_API_KEY')) return { hasCredential: true, via: 'api-key', note: 'Using UPSTREAM_X_API_KEY' };
   return {
     hasCredential: false,
     via: 'none',
-    note: 'No Groww credential set — MCX/FNO charts will fall back to Yahoo continuous futures.',
+    note: 'No upstream credential set — MCX/FNO charts will fall back to Yahoo continuous futures.',
   };
 }
 
-export function growwAuthHeaders(): Record<string, string> {
+export function chartAuthHeaders(): Record<string, string> {
   return authHeaders();
 }
 
 function authHeaders(): Record<string, string> {
-  const h: Record<string, string> = { ...ORIGIN_HEADERS };
-  const cookie = Deno.env.get('GROWW_SESSION_COOKIE')?.trim();
+  const h: Record<string, string> = { ...upstreamHeaders() };
+  const cookie = upstreamCredential('SESSION_COOKIE');
   if (cookie) h.Cookie = cookie;
-  const bearer = Deno.env.get('GROWW_AUTH_BEARER')?.trim();
+  const bearer = upstreamCredential('AUTH_BEARER');
   if (bearer) h.Authorization = `Bearer ${bearer}`;
-  const apiKey = Deno.env.get('GROWW_X_API_KEY')?.trim();
+  const apiKey = upstreamCredential('X_API_KEY');
   if (apiKey) h['x-api-key'] = apiKey;
-  // x-checksum-id is a per-session UUID Groww's web issues on login and
+  // x-checksum-id is a per-session UUID the upstream web issues on login and
   // echoes on every private call. The commodity chart endpoint ignores
-  // calls without it. Set GROWW_CHECKSUM_ID to the value DevTools shows.
-  const checksumId = Deno.env.get('GROWW_CHECKSUM_ID')?.trim();
+  // calls without it. Set UPSTREAM_CHECKSUM_ID to the value DevTools shows.
+  const checksumId = upstreamCredential('CHECKSUM_ID');
   if (checksumId) h['x-checksum-id'] = checksumId;
   return h;
 }
@@ -103,13 +93,13 @@ function chartPath(symbol: string, exchange: 'NSE' | 'BSE' | 'MCX', segment: 'CA
   if (segment === 'FNO') {
     return `/v1/api/stocks_fo_data/v4/charting_service/chart/exchange/${exchange}/segment/FNO/${encodeURIComponent(symbol)}`;
   }
-  // COMMODITY — Groww's chart endpoint keys on the numeric token (e.g. 495213
+  // COMMODITY — Upstream chart endpoint keys on the numeric token (e.g. 495213
   // for MCX_GOLD04DEC26FUT), NOT on the contract id. Pass the pre-resolved
   // token here; the caller handles the lookup.
   return `/v1/api/commodity_fo/charting_service/v2/chart/exchange/MCX/segment/COMMODITY/${encodeURIComponent(symbol)}`;
 }
 
-// MCX-only: look up the numeric token Groww's chart endpoint needs from the
+// MCX-only: look up the numeric token Upstream chart endpoint needs from the
 // contract id (MCX_GOLD04DEC26FUT → 495213). This hits the public
 // /commodity_fo/v1/product/searchId/{searchId} endpoint which works anon,
 // so no credential is burned on the lookup. Cached per-token for the
@@ -121,9 +111,9 @@ async function resolveCommodityToken(contractId: string, timeoutMs = 8000): Prom
   const cached = tokenCache.get(key);
   if (cached) return cached;
   const searchId = key.toLowerCase();
-  const url = `${BASE}/v1/api/commodity_fo/v1/product/searchId/${encodeURIComponent(searchId)}`;
+  const url = `${upstreamBase()}/v1/api/commodity_fo/v1/product/searchId/${encodeURIComponent(searchId)}`;
   try {
-    const res = await fetch(url, { headers: ORIGIN_HEADERS, signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(url, { headers: upstreamHeaders(), signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return null;
     const body = await res.json() as { contractDetails?: { token?: number | string } };
     const token = body?.contractDetails?.token;
@@ -136,7 +126,7 @@ async function resolveCommodityToken(contractId: string, timeoutMs = 8000): Prom
   }
 }
 
-/** Generic contract-id resolver — asks Groww's own search API for the
+/** Generic contract-id resolver — asks the upstream's own search API for the
  *  canonical id of the given {symbol, kind, expiry, strike?, side?}.
  *  Handles the many format variants (NSE monthly FUT, BSE SENSEX weekly
  *  D03-style, MCX contract ids, option strikes, etc.) without the client
@@ -156,7 +146,7 @@ export async function resolveContractIdViaSearch(opts: {
   const cached = searchIdCache.get(key);
   if (cached) return cached;
 
-  // Build a search query Groww's own search understands — e.g. "GOLD 04 Dec Fut",
+  // Build a search query the upstream's own search understands — e.g. "GOLD 04 Dec Fut",
   // "SENSEX 03 Dec 84000 CE", "NIFTY 29 Dec Fut".
   const [y, m, d] = opts.expiry.split('-');
   const mmm = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m) - 1];
@@ -165,9 +155,9 @@ export async function resolveContractIdViaSearch(opts: {
     ? `${opts.symbol} ${dayLabel} Fut`
     : `${opts.symbol} ${dayLabel} ${opts.strike} ${opts.side === 'CE' ? 'Call' : 'Put'}`;
 
-  const url = `${BASE}/v1/api/search/v3/query/global_v2/st_query_global_v3?from=0&is_us_stocks=0&query=${encodeURIComponent(query)}`;
+  const url = `${upstreamBase()}/v1/api/search/v3/query/global_v2/st_query_global_v3?from=0&is_us_stocks=0&query=${encodeURIComponent(query)}`;
   try {
-    const res = await fetch(url, { headers: ORIGIN_HEADERS, signal: AbortSignal.timeout(opts.timeoutMs ?? 8000) });
+    const res = await fetch(url, { headers: upstreamHeaders(), signal: AbortSignal.timeout(opts.timeoutMs ?? 8000) });
     if (!res.ok) return null;
     const body = await res.json() as { data?: { content?: Array<{ id?: string; title?: string; exchange?: string; entity_type?: string }> } };
     const hits = body?.data?.content ?? [];
@@ -190,8 +180,8 @@ export async function resolveContractIdViaSearch(opts: {
       (!strikeRe || strikeRe.test(h.id.toUpperCase()))
     );
     // Among matches, prefer the one whose title mentions the exact day we
-    // asked for (Groww's monthly expiry day is unpredictable, so we accept
-    // whatever Groww returns when day match fails).
+    // asked for (the upstream monthly expiry day is unpredictable, so we accept
+    // whatever upstream returns when day match fails).
     const dayRe = new RegExp(`\\b${Number(d)}\\s+${mmm}\\b`, 'i');
     const exact = matches.find(h => dayRe.test(h.title ?? ''));
     const best = exact ?? matches[0];
@@ -205,16 +195,16 @@ export async function resolveContractIdViaSearch(opts: {
 }
 
 /**
- * Calls Groww's chart service with whatever credential is configured on the
- * Supabase project. Returns the raw candle payload Groww sends — the caller
+ * Calls Upstream chart service with whatever credential is configured on the
+ * Supabase project. Returns the raw candle payload upstream sends — the caller
  * decides whether to normalise or fall back when candles is empty.
  *
  * Returns `null` when the server refuses or returns a non-200: the caller
- * should then fall back to Yahoo. Groww returning `candles: []` with a 200
+ * should then fall back to Yahoo. upstream returning `candles: []` with a 200
  * is also treated as "no data" by the caller, because that's what it means
  * when the cookie isn't valid for the requested range.
  */
-export interface GrowwAuthRawResult {
+export interface AuthChartRawResult {
   url: string;
   status: number | null;
   ok: boolean;
@@ -223,11 +213,11 @@ export interface GrowwAuthRawResult {
   candleCount?: number;
 }
 
-/** Diagnostic: calls Groww with the configured credential and returns the raw
- *  status/body preview so we can see exactly what Groww is saying — much more
+/** Diagnostic: calls upstream with the configured credential and returns the raw
+ *  status/body preview so we can see exactly what upstream is saying — much more
  *  useful than the silent `null` return when tracing why auth is "set but no
  *  candles". Keeps cookie/bearer out of the response. */
-export async function diagnoseAuthenticatedGrowwChart(req: GrowwAuthChartRequest): Promise<GrowwAuthRawResult> {
+export async function diagnoseAuthenticatedChart(req: AuthChartRequest): Promise<AuthChartRawResult> {
   const qs = new URLSearchParams({
     intervalInMinutes: String(req.intervalInMinutes),
     startTimeInMillis: String(req.startTimeInMillis),
@@ -239,7 +229,7 @@ export async function diagnoseAuthenticatedGrowwChart(req: GrowwAuthChartRequest
     const token = await resolveCommodityToken(req.symbol);
     if (token) chartSymbol = token;
   }
-  const url = `${BASE}${chartPath(chartSymbol, req.exchange, req.segment)}?${qs}`;
+  const url = `${upstreamBase()}${chartPath(chartSymbol, req.exchange, req.segment)}?${qs}`;
   const timeoutMs = req.timeoutMs ?? 15000;
   let res: Response;
   try {
@@ -257,7 +247,7 @@ export async function diagnoseAuthenticatedGrowwChart(req: GrowwAuthChartRequest
   return { url, status: res.status, ok: res.ok, bodyPreview: preview, candleCount: count };
 }
 
-export async function fetchAuthenticatedGrowwChart(req: GrowwAuthChartRequest): Promise<GrowwAuthChartResponse | null> {
+export async function fetchAuthenticatedChart(req: AuthChartRequest): Promise<AuthChartResponse | null> {
   const qs = new URLSearchParams({
     intervalInMinutes: String(req.intervalInMinutes),
     startTimeInMillis: String(req.startTimeInMillis),
@@ -268,24 +258,24 @@ export async function fetchAuthenticatedGrowwChart(req: GrowwAuthChartRequest): 
     const token = await resolveCommodityToken(req.symbol);
     if (token) chartSymbol = token;
   }
-  const url = `${BASE}${chartPath(chartSymbol, req.exchange, req.segment)}?${qs}`;
+  const url = `${upstreamBase()}${chartPath(chartSymbol, req.exchange, req.segment)}?${qs}`;
   const timeoutMs = req.timeoutMs ?? 15000;
   let res: Response;
   try {
     res = await fetch(url, { headers: authHeaders(), signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
-    console.error('[growwChartAuth] fetch threw:', e instanceof Error ? e.message : e);
+    console.error('[chartAuth] fetch threw:', e instanceof Error ? e.message : e);
     return null;
   }
   if (!res.ok) {
-    console.warn('[growwChartAuth] non-200', res.status, 'for', req.symbol);
+    console.warn('[chartAuth] non-200', res.status, 'for', req.symbol);
     return null;
   }
   const text = await res.text();
   try {
-    return JSON.parse(text) as GrowwAuthChartResponse;
+    return JSON.parse(text) as AuthChartResponse;
   } catch {
-    console.warn('[growwChartAuth] non-JSON body');
+    console.warn('[chartAuth] non-JSON body');
     return null;
   }
 }

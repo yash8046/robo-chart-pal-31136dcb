@@ -7,7 +7,7 @@ export interface StockDetailTab {
 }
 
 /**
- * Groww-style sticky horizontal tab bar with an animated underline.
+ * the upstream-style sticky horizontal tab bar with an animated underline.
  * - Horizontally scrollable when tabs overflow
  * - Underline slides between tabs (250ms ease)
  * - Auto-scrolls the active tab into view

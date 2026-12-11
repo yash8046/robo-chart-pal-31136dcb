@@ -1,6 +1,6 @@
 /**
  * Gamification Engine — Levels, XP, Achievements, Tags
- * Premium fintech progression system (Groww + Duolingo hybrid)
+ * Premium fintech progression system (the upstream + Duolingo hybrid)
  */
 
 // ─── XP Rewards per Action ───

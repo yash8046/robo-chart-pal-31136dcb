@@ -3,8 +3,8 @@
 // Mirrors ZeroStake's super.zerostake.in architecture: one persistent
 // connection per client, server-driven ticker, snapshots broadcast at
 // `priceCadenceMs`. Server-side single-flight: the shared IngestionService
-// deduplicates upstream Groww calls across every connected client, so N
-// pro users subscribed to NIFTY cost one Groww fetch per ~400 ms, not N.
+// deduplicates upstream the upstream calls across every connected client, so N
+// pro users subscribed to NIFTY cost one the upstream fetch per ~400 ms, not N.
 //
 // Protocol:
 //   Client opens  wss://<project>.supabase.co/functions/v1/fno-stream
@@ -22,8 +22,8 @@ import { isTradingDay } from '../_shared/tradingCalendar.ts';
 import { createLogger } from '../_shared/telemetry/logger.ts';
 import { readInstruments } from '../fno-live/store.ts';
 import { policy, source, STORELESS, store } from '../fno-live/config.ts';
-import { fetchGrowwBatchPrices, findGrowwInstrument } from '../_shared/fno/growwAdapter.ts';
-import { fetchGrowwIndices } from '../_shared/groww/stocks.ts';
+import { fetchBatchPrices, findUpstreamInstrument } from '../_shared/fno/stocksAdapter.ts';
+import { fetchIndicesList } from '../_shared/stocksData/stocks.ts';
 
 const nseOpen = (now: number) => {
   const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
@@ -50,7 +50,7 @@ async function listInstruments(): Promise<Instrument[]> {
 
 // Server-side cadence floor. Pro tier can go as low as 200 ms; the server's
 // IngestionService still deduplicates upstream fetches via memorySeconds +
-// pending-promise dedup, so Groww load stays bounded regardless of cadence.
+// pending-promise dedup, so the upstream load stays bounded regardless of cadence.
 const MIN_CADENCE_MS = 200;
 const MAX_CADENCE_MS = 60_000;
 const DEFAULT_CADENCE_MS = 400;
@@ -147,13 +147,13 @@ async function tick(ws: WebSocket, sub: Subscription, instrument: Instrument) {
   }
 }
 
-/** ZeroStake-style batch tick — POST a tiny array of Groww contract IDs and
+/** ZeroStake-style batch tick — POST a tiny array of the upstream contract IDs and
  *  push the exact-contract LTP/OHLC/OI/volume straight to the client. Payload
  *  is ~200-500 bytes vs ~50-200 KB for the full chain, so this is what powers
  *  real sub-second price feel in the terminal. */
 async function batchTick(ws: WebSocket, sub: BatchSubscription) {
   try {
-    const ticks = await fetchGrowwBatchPrices(sub.exchange, sub.contractIds, 8_000);
+    const ticks = await fetchBatchPrices(sub.exchange, sub.contractIds, 8_000);
     // Signature over just LTP + OI per contract — the only fields the terminal
     // renders tick-by-tick. Skips a frame when nothing moved AND we're inside
     // the heartbeat window.
@@ -175,15 +175,15 @@ async function batchTick(ws: WebSocket, sub: BatchSubscription) {
   }
 }
 
-/** ZeroStake-style INDEX_LIVE_PRICE push — one batched Groww call per tick
+/** ZeroStake-style INDEX_LIVE_PRICE push — one batched the upstream call per tick
  *  covering NSE and BSE indices, emitted as `{ type: 'indices', values, at }`.
  *  Pushes only on signature change (LTP per symbol) outside the 5 s heartbeat,
  *  so a quiet market sits near-silent on the wire. */
 async function indicesTick(ws: WebSocket, sub: IndicesSubscription) {
   try {
     const [nse, bse] = await Promise.all([
-      sub.nseSymbols.length ? fetchGrowwIndices(sub.nseSymbols, 'NSE').catch(() => new Map()) : Promise.resolve(new Map()),
-      sub.bseSymbols.length ? fetchGrowwIndices(sub.bseSymbols, 'BSE').catch(() => new Map()) : Promise.resolve(new Map()),
+      sub.nseSymbols.length ? fetchIndicesList(sub.nseSymbols, 'NSE').catch(() => new Map()) : Promise.resolve(new Map()),
+      sub.bseSymbols.length ? fetchIndicesList(sub.bseSymbols, 'BSE').catch(() => new Map()) : Promise.resolve(new Map()),
     ]);
     const values: Record<string, { ltp: number | null; close: number | null; dayChange: number | null; dayChangePerc: number | null; open: number | null; high: number | null; low: number | null; exchange: 'NSE' | 'BSE' }> = {};
     for (const [sym, q] of nse) values[sym] = { ltp: q.ltp, close: q.close, dayChange: q.dayChange, dayChangePerc: q.dayChangePerc, open: q.open, high: q.high, low: q.low, exchange: 'NSE' };
@@ -249,7 +249,7 @@ Deno.serve(async req => {
       // ZeroStake INDEX_LIVE_PRICE equivalent. Payload:
       //   { op: 'subscribe-indices', nse: ['NIFTY', 'BANKNIFTY', ...], bse: ['SENSEX'], cadenceMs }
       // Capped at 16 symbols total per connection — plenty for a top ticker
-      // and keeps upstream Groww bounded if a bad actor opens many sockets.
+      // and keeps upstream the upstream bounded if a bad actor opens many sockets.
       const normalize = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).filter(s => typeof s === 'string').map(s => String(s).trim().toUpperCase()) : []);
       let nseSymbols = [...new Set(normalize(msg.nse))];
       let bseSymbols = [...new Set(normalize(msg.bse))];
@@ -275,7 +275,7 @@ Deno.serve(async req => {
     if (op === 'subscribe-batch') {
       // Hot-path for the terminal: POST a specific contract-ID array at the
       // chosen cadence. Capped to 12 IDs per subscription so a single client
-      // cannot DoS Groww through us.
+      // cannot DoS the upstream through us.
       const ids = Array.isArray(msg.contractIds) ? (msg.contractIds as unknown[]).filter(id => typeof id === 'string').map(String) : [];
       const unique = [...new Set(ids)].slice(0, 12);
       if (!unique.length) { send(socket, { type: 'error', message: 'contractIds required (array, 1-12 strings).' }); return; }

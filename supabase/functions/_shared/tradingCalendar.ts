@@ -1,6 +1,6 @@
 // Trading-calendar helpers for SIP scheduling.
 // Used by sip-cron to roll target dates forward across weekends + exchange holidays
-// while preserving the user's original monthly anchor (Groww/Zerodha-style SIPs).
+// while preserving the user's original monthly anchor (the upstream/Zerodha-style SIPs).
 //
 // Sources:
 //  - NSE/BSE 2025–2026 trading holidays (official NSE calendar)

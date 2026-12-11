@@ -114,8 +114,8 @@ export default function RecommendedForYou() {
   }, [fallbackStocks, visibleRecommendations]);
 
   // Subscribe each visible symbol to the live-market bootstrap so the cards
-  // tick via Groww (Indian) / Yahoo (US) instead of staying frozen on the
-  // first fetch. The bootstrap loop already prefers Groww for IN symbols.
+  // tick via the upstream (Indian) / Yahoo (US) instead of staying frozen on the
+  // first fetch. The bootstrap loop already prefers the upstream for IN symbols.
   const liveEntries = useMemo(() => visibleRecommendations.map(stock => {
     const isUs = US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase());
     return {

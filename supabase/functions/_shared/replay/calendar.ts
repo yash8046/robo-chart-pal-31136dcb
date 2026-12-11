@@ -8,7 +8,7 @@ const DAY_MS = 86_400_000;
 const SESSION_OPEN_MIN = 9 * 60 + 15;
 const SESSION_CLOSE_MIN = 15 * 60 + 30;
 /**
- * Provider intraday retention. Updated when the primary source became Groww's
+ * Provider intraday retention. Updated when the primary source became the upstream
  * charting_service (same endpoint the ZeroStake APK uses), which serves ~30
  * days of 1-minute bars and ~1 year of 5-minute bars — the Yahoo-era 57-day
  * cap was cutting off anything before early October.

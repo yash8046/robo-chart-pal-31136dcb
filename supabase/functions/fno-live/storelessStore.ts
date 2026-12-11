@@ -5,7 +5,7 @@
 // Every per-instance state lives in process memory: snapshots cache for the
 // policy's refreshSeconds, claims for lease duration, no history replay. This
 // is the right mode when you deploy fno-live to its own Supabase project to
-// proxy Groww data without running migrations.
+// proxy the upstream data without running migrations.
 
 import type { State, Store, Stored } from '../_shared/fno/pipeline.ts';
 

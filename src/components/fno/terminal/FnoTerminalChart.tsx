@@ -1,7 +1,7 @@
 // Unified candle + volume chart for the F&O terminal.
 //
 // Works in two modes:
-//   mode='live'    → pulls Groww intraday candles for the symbol and updates on tick.
+//   mode='live'    → pulls the upstream intraday candles for the symbol and updates on tick.
 //   mode='replay'  → delegates to the existing ReplayChart which already handles
 //                    the dataset bar stream, playback cursor, markers and indicators.
 //
@@ -28,34 +28,34 @@ import type {
   ReplayContract,
   ReplayDataset,
 } from '../../../../supabase/functions/_shared/replay/types';
-import { getGrowwChart, type GrowwExchange, type GrowwInterval } from '@/lib/stocks/growwStocks';
+import { getChartHistory, type NseExchange, type ChartInterval } from '@/lib/stocks/stocksApi';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 
 type Mode = 'live' | 'replay';
 
 interface CommonProps {
   mode: Mode;
-  /** Symbol for LIVE mode's Groww fetch (NIFTY / BANKNIFTY / GOLD …). */
+  /** Symbol for LIVE mode's the upstream fetch (NIFTY / BANKNIFTY / GOLD …). */
   symbol: string;
   /** Exchange for LIVE mode. Default NSE; MCX commodities use MCX. */
-  exchange?: GrowwExchange | 'MCX';
+  exchange?: NseExchange | 'MCX';
   /** Interval in minutes. */
-  intervalMinutes: GrowwInterval;
+  intervalMinutes: ChartInterval;
   /** Live LTP that comes in from fno-stream — pushed to the last candle so the bar grows in real time. */
   liveLtp?: number | null;
   /** Yahoo fallback symbol when the primary feed has no candles (used for MCX
-   *  commodities since Groww's commodity_fo chart endpoint is unauthenticated-
+   *  commodities since the upstream commodity_fo chart endpoint is unauthenticated-
    *  empty — Yahoo's GC=F / SI=F / CL=F / NG=F / HG=F cover the same series). */
   yahooFallback?: string | null;
   /** Current MCX LTP in INR used to scale the USD-denominated Yahoo fallback so
    *  the candle axis sits at the right magnitude. */
   scaleToIndianSpot?: number | null;
   /** Optional {symbol, kind, expiry, strike?, side?} — the server uses this
-   *  to look up Groww's canonical contract id if our constructed `symbol`
+   *  to look up the upstream canonical contract id if our constructed `symbol`
    *  returns zero candles (SENSEX weekly D-format, MCX variants, etc.). */
-  resolveHint?: import('@/lib/stocks/growwStocks').FnoResolveHint;
+  resolveHint?: import('@/lib/stocks/stocksApi').FnoResolveHint;
   /** Divisor applied to raw candle volume so the histogram reads in lots
-   *  (contract units) rather than shares — matches ZeroStake/Groww. */
+   *  (contract units) rather than shares — matches ZeroStake/the upstream. */
   volumeDivisor?: number;
 }
 
@@ -82,7 +82,7 @@ export interface LatestBarSummary {
   volume: number | null;
 }
 
-export type FnoChartSource = 'groww-auth' | 'groww-anon' | 'yahoo' | null;
+export type FnoChartSource = 'upstream-auth' | 'upstream-anon' | 'yahoo' | null;
 
 interface LiveProps extends CommonProps {
   mode: 'live';
@@ -91,7 +91,7 @@ interface LiveProps extends CommonProps {
    *  when we switch symbols so the overlay clears stale values immediately. */
   onLatestBar?: (bar: LatestBarSummary | null) => void;
   /** Fires with the backend path currently serving candles so the overlay can
-   *  be honest about the data source (signed-in Groww vs Yahoo fallback). */
+   *  be honest about the data source (signed-in the upstream vs Yahoo fallback). */
   onSourceChange?: (source: FnoChartSource) => void;
 }
 
@@ -146,16 +146,16 @@ function LiveCandleChart({
   volumeDivisor,
 }: {
   symbol: string;
-  exchange: GrowwExchange | 'MCX';
-  intervalMinutes: GrowwInterval;
+  exchange: NseExchange | 'MCX';
+  intervalMinutes: ChartInterval;
   liveLtp: number | null;
   yahooFallback: string | null;
   scaleToIndianSpot: number | null;
   onLatestBar?: (bar: LatestBarSummary | null) => void;
   onSourceChange?: (source: FnoChartSource) => void;
-  resolveHint?: import('@/lib/stocks/growwStocks').FnoResolveHint;
-  /** Divisor applied to raw candle volume (Groww returns units = shares/qty,
-   *  ZeroStake/Groww UI shows lots). Usually the F&O lot size. */
+  resolveHint?: import('@/lib/stocks/stocksApi').FnoResolveHint;
+  /** Divisor applied to raw candle volume (the upstream returns units = shares/qty,
+   *  ZeroStake/the upstream UI shows lots). Usually the F&O lot size. */
   volumeDivisor?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -165,14 +165,14 @@ function LiveCandleChart({
   const [candles, setCandles] = useState<Array<{ time: number; open: number; high: number; low: number; close: number; volume?: number | null }>>([]);
 
   // Initial fetch + 30-second refresh for intraday. For MCX commodities we
-  // pass the contract id (e.g. MCX_GOLD04DEC26FUT) — Groww's commodity_fo
+  // pass the contract id (e.g. MCX_GOLD04DEC26FUT) — the upstream commodity_fo
   // chart endpoint keys on contract id, not on the cash symbol. For NSE/BSE
   // we keep the symbol path (CASH segment) the chart service expects.
   useEffect(() => {
     let cancelled = false;
     // Drop the previous contract's candles the instant we switch symbols so
     // the chart doesn't display the old series (and the overlay doesn't keep
-    // showing the previous LTP/volume) during the ~0.5–2 s Groww fetch.
+    // showing the previous LTP/volume) during the ~0.5–2 s the upstream fetch.
     setCandles([]);
     onLatestBar?.(null);
     onSourceChange?.(null);
@@ -218,7 +218,7 @@ function LiveCandleChart({
       const end = Date.now();
       const start = end - (intervalMinutes <= 5 ? 7 : intervalMinutes <= 60 ? 30 : 365) * 86400_000;
       try {
-        const res = await getGrowwChart(symbol, {
+        const res = await getChartHistory(symbol, {
           intervalInMinutes: intervalMinutes,
           startTimeInMillis: start,
           endTimeInMillis: end,
@@ -230,10 +230,10 @@ function LiveCandleChart({
           setCandles(
             res.candles.map(c => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5] ?? null })),
           );
-          onSourceChange?.(res.source === 'groww-auth' ? 'groww-auth' : 'groww-anon');
+          onSourceChange?.(res.source === 'upstream-auth' ? 'upstream-auth' : 'upstream-anon');
           return;
         }
-        // Groww returned empty — most common on MCX where the public chart
+        // the upstream returned empty — most common on MCX where the public chart
         // endpoint doesn't serve unauthenticated requests. Fall back to Yahoo.
         await loadYahooFallback();
       } catch {
@@ -288,9 +288,9 @@ function LiveCandleChart({
           barSpacing: 7,
           minBarSpacing: 2,
           rightOffset: 6,
-          // Groww timestamps are UNIX seconds. Lightweight-charts labels in
+          // the upstream timestamps are UNIX seconds. Lightweight-charts labels in
           // UTC by default, so a 09:15 IST NSE open rendered as "03:45".
-          // Shift the label into IST so axes match Groww tick-for-tick.
+          // Shift the label into IST so axes match the upstream tick-for-tick.
           tickMarkFormatter: (time: number) => {
             const d = new Date(time * 1000);
             const hh = (d.getUTCHours() + 5 + Math.floor((d.getUTCMinutes() + 30) / 60)) % 24;
@@ -350,7 +350,7 @@ function LiveCandleChart({
     candleSeries.current.setData(
       candles.map(c => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close })),
     );
-    // Groww's F&O chart response reports CUMULATIVE day volume in each bar
+    // the upstream F&O chart response reports CUMULATIVE day volume in each bar
     // (bar_n.volume = total session traded quantity at that bar's close time).
     // ZeroStake plots and labels PER-BAR volume = bar_n.volume − bar_{n-1}.volume,
     // so compute the diff. Reset the baseline whenever cum dips (new session).

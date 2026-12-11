@@ -138,7 +138,7 @@ export interface IndexQuote {
   open: number | null;
   high: number | null;
   low: number | null;
-  close: number | null;           // previous close (name kept to mirror Groww's payload)
+  close: number | null;           // previous close (name kept to mirror the upstream payload)
   dayChange: number | null;
   dayChangePerc: number | null;
   volume: number | null;
@@ -147,7 +147,7 @@ export interface IndexQuote {
 
 /** Single batched call for the top-ticker indices (ZeroStake-style).
  *
- *  Mirrors Groww's `/accord_points/.../latest_indices_ohlc/SYM1,SYM2,…` endpoint
+ *  Mirrors the upstream `/accord_points/.../latest_indices_ohlc/SYM1,SYM2,…` endpoint
  *  — one network round-trip for NIFTY + SENSEX + BANKNIFTY + …, with the usual
  *  single-flight + cross-tab share so a page with the Stocks and F&O tabs open
  *  doesn't pay twice. Missing symbols are returned in `missing`; the caller

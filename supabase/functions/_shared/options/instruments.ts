@@ -31,12 +31,12 @@ export const FNO_INSTRUMENTS: readonly FnoInstrument[] = [
   { symbol: 'MIDCPNIFTY', name: 'Nifty Midcap Select', kind: 'index', underlyingYahoo: 'NIFTY_MID_SELECT.NS', lotSize: 120, tickSize: 0.05, strikeStep: 25, exchange: 'NSE', expiry: { weekday: 2, weekly: false }, ivFactor: 1.25, fallbackIv: 0.18 },
   { symbol: 'SENSEX', name: 'BSE Sensex', kind: 'index', underlyingYahoo: '^BSESN', lotSize: 20, tickSize: 0.05, strikeStep: 100, exchange: 'BSE', expiry: { weekday: 4, weekly: true }, ivFactor: 1, fallbackIv: 0.14 },
   { symbol: 'BANKEX', name: 'BSE Bankex', kind: 'index', underlyingYahoo: '^BSEBANK', lotSize: 15, tickSize: 0.05, strikeStep: 100, exchange: 'BSE', expiry: { weekday: 4, weekly: false }, ivFactor: 1.15, fallbackIv: 0.16 },
-  // MCX commodity catalog — only the contracts Groww actually trades. Each
-  // entry was verified against Groww's search endpoint; symbols Groww does
+  // MCX commodity catalog — only the contracts the upstream actually trades. Each
+  // entry was verified against the upstream search endpoint; symbols the upstream does
   // not list (LEAD, COTTON, MENTHAOIL, CARDAMOM, KAPAS, MCXBULLDEX,
   // MCXMETLDEX) were dropped so users can't pick a chartless instrument.
   // Dups removed: GOLDMINI (==GOLDM), SILVERMINI (==SILVERMIC), ALUMINI
-  // (==ALUMINIUM), LEADMINI (lead doesn't trade on Groww).
+  // (==ALUMINIUM), LEADMINI (lead doesn't trade on the upstream).
   { symbol: 'GOLD', name: 'Gold (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 100, tickSize: 1, strikeStep: 500, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
   { symbol: 'GOLDM', name: 'Gold Mini (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 10, tickSize: 1, strikeStep: 500, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
   { symbol: 'GOLDGUINEA', name: 'Gold Guinea (MCX)', kind: 'commodity', underlyingYahoo: 'GC=F', lotSize: 1, tickSize: 1, strikeStep: 100, exchange: 'MCX', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.14 },
@@ -57,7 +57,7 @@ export const FNO_INSTRUMENTS: readonly FnoInstrument[] = [
   // ── NSE F&O stocks ─────────────────────────────────────────────────────
   // Full 218-stock SEBI F&O list, extracted from ZeroStake's publicly
   // published catalog (lots.zerostake.in/v1/catalog/fno.json) and
-  // cross-checked against Groww's own derivatives endpoint. Lot sizes
+  // cross-checked against the upstream's own derivatives endpoint. Lot sizes
   // and strike steps come straight from the same source.
   { symbol: '360ONE', name: '360 One Wam', kind: 'stock', underlyingYahoo: '360ONE.NS', lotSize: 500, tickSize: 0.05, strikeStep: 40, exchange: 'NSE', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.28 },
   { symbol: 'ABB', name: 'ABB India', kind: 'stock', underlyingYahoo: 'ABB.NS', lotSize: 125, tickSize: 0.05, strikeStep: 200, exchange: 'NSE', expiry: { weekday: 4, weekly: false }, ivFactor: 1, fallbackIv: 0.28 },

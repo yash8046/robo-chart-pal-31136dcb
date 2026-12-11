@@ -136,7 +136,7 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
   //   pro   → WebSocket push via fno-stream at proPollSeconds (0.4 s default)
   //   closed/degraded → degradedPollSeconds (30 s default)
   // The server is single-flight per instrument, so many clients subscribed at
-  // 0.4 s still fan out to one Groww call per `refreshSeconds` tick.
+  // 0.4 s still fan out to one the upstream call per `refreshSeconds` tick.
   const settings = useFnoSettings();
   const { plan } = useSubscription();
   // Plan-string tier (see fno/api.ts for the rationale — not replay authz).

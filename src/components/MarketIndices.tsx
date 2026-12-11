@@ -6,13 +6,13 @@ import { getIndicesBatch } from '@/lib/stocks/marketClient';
 import { openIndicesStream, exchangeForIndex, type IndicesStreamHandle } from '@/lib/stocks/indicesStream';
 
 // ── Index tile mapping ─────────────────────────────────────────────────────
-// Each Indian index's Yahoo code maps to its Groww underlying name. The
-// batched `/market/indices` endpoint hits Groww's `latest_indices_ohlc/`
+// Each Indian index's Yahoo code maps to its the upstream underlying name. The
+// batched `/market/indices` endpoint hits the upstream `latest_indices_ohlc/`
 // in ONE call per exchange (matches the ZeroStake APK's `nse_indices` /
 // `bse_indices` routes). Front-month futures LTP is NOT used — futures carry
 // ~80-150 pts of basis premium over spot, which previously made NIFTY
 // display ~25,877 while the real index was ~25,777.
-const GROWW_INDEX_BY_YAHOO: Record<string, { underlying: string }> = {
+const INDEX_UPSTREAM_BY_YAHOO: Record<string, { underlying: string }> = {
   '^NSEI':     { underlying: 'NIFTY' },
   '^BSESN':    { underlying: 'SENSEX' },
   '^NSEBANK':  { underlying: 'BANKNIFTY' },
@@ -21,9 +21,9 @@ const GROWW_INDEX_BY_YAHOO: Record<string, { underlying: string }> = {
   '^BSEBANK':  { underlying: 'BANKEX' },
 };
 
-// Reverse lookup for the WS push path (Groww underlying → the tile's Yahoo key).
+// Reverse lookup for the WS push path (the upstream underlying → the tile's Yahoo key).
 const YAHOO_BY_UNDERLYING: Record<string, string> = Object.fromEntries(
-  Object.entries(GROWW_INDEX_BY_YAHOO).map(([yahoo, { underlying }]) => [underlying, yahoo]),
+  Object.entries(INDEX_UPSTREAM_BY_YAHOO).map(([yahoo, { underlying }]) => [underlying, yahoo]),
 );
 
 // True while NSE regular session is live (Mon-Fri 09:15-15:30 IST). Used
@@ -364,7 +364,7 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
 
   // ── Realtime Indian-index pipeline (ZeroStake INDEX_LIVE_PRICE) ──
   // Opens ONE WebSocket to fno-stream that pushes every NIFTY/SENSEX/
-  // BANKNIFTY/... tick in a single batched frame. The server uses Groww's
+  // BANKNIFTY/... tick in a single batched frame. The server uses the upstream
   // `latest_indices_ohlc/` endpoint — one upstream call per push, N indices
   // in the payload — so the top ticker feels truly realtime on pro and
   // doesn't fan out N HTTP requests per tick.
@@ -378,19 +378,19 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
     let httpTimer: number | null = null;
     let stream: IndicesStreamHandle | null = null;
 
-    const indianItems = IN_PLACEHOLDERS.filter(item => GROWW_INDEX_BY_YAHOO[item.symbol]);
+    const indianItems = IN_PLACEHOLDERS.filter(item => INDEX_UPSTREAM_BY_YAHOO[item.symbol]);
     const nseList = indianItems
-      .map(item => GROWW_INDEX_BY_YAHOO[item.symbol]!.underlying)
+      .map(item => INDEX_UPSTREAM_BY_YAHOO[item.symbol]!.underlying)
       .filter(sym => exchangeForIndex(sym) === 'NSE');
     const bseList = indianItems
-      .map(item => GROWW_INDEX_BY_YAHOO[item.symbol]!.underlying)
+      .map(item => INDEX_UPSTREAM_BY_YAHOO[item.symbol]!.underlying)
       .filter(sym => exchangeForIndex(sym) === 'BSE');
 
     const mergeTick = (values: Record<string, { ltp: number | null; close: number | null; dayChangePerc: number | null; open: number | null; high: number | null; low: number | null }>) => {
       if (cancelled) return;
       const current = cachedIndices.IN?.items ?? IN_PLACEHOLDERS;
       const next = current.map((item) => {
-        const mapping = GROWW_INDEX_BY_YAHOO[item.symbol];
+        const mapping = INDEX_UPSTREAM_BY_YAHOO[item.symbol];
         if (!mapping) return item;
         const row = values[mapping.underlying];
         if (!row || row.ltp == null || row.ltp <= 0) return item;
