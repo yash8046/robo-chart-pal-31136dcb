@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
+  LayoutGrid,
   Loader2,
   Maximize2,
   RefreshCw,
@@ -34,7 +35,16 @@ import FnoPositions from '../FnoPositions';
 import FnoTerminalChart, { type FnoChartSource, type LatestBarSummary } from './FnoTerminalChart';
 import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverlay';
 import FnoTerminalTicket from './FnoTerminalTicket';
+import FnoChartLayoutSheet, { isChartLayoutMode, type ChartLayoutMode } from './FnoChartLayoutSheet';
 import { type FnoTerminalTicket as FnoTerminalTicketType } from './FnoTerminalOrderTicket';
+
+const CHART_LAYOUT_STORAGE_KEY = 'fno_chart_layout_mode:v1';
+const loadStoredLayout = (): ChartLayoutMode | null => {
+  try {
+    const v = localStorage.getItem(CHART_LAYOUT_STORAGE_KEY);
+    return isChartLayoutMode(v) ? v : null;
+  } catch { return null; }
+};
 
 export type TerminalMode = 'live' | 'replay';
 export type TerminalKind = 'futures' | 'options';
@@ -125,6 +135,14 @@ export default function FnoTerminalLayout({
   const [strikeSheet, setStrikeSheet] = useState(false);
   const [positionsSheet, setPositionsSheet] = useState(false);
   const [strike, setStrike] = useState<number | null>(null);
+  const [layoutSheet, setLayoutSheet] = useState(false);
+  // Device-local per src/AGENTS.md ("chart UI stays device-local"). Default to
+  // 'index' (single underlying chart) to match the historical single-pane
+  // layout for users who haven't picked a mode yet.
+  const [chartLayoutMode, setChartLayoutMode] = useState<ChartLayoutMode>(() => loadStoredLayout() ?? 'index');
+  useEffect(() => {
+    try { localStorage.setItem(CHART_LAYOUT_STORAGE_KEY, chartLayoutMode); } catch {}
+  }, [chartLayoutMode]);
 
   // Live IST clock for the chart toolbar.
   const [clockLabel, setClockLabel] = useState(() =>
@@ -245,6 +263,40 @@ export default function FnoTerminalLayout({
       ? `${symbol} ${fmtExpiry(ticket.expiry)} ${ticket.strike} ${ticket.optionType}`
       : symbol;
 
+  // The opposite option contract id (CE ↔ PE) for the current expiry/strike.
+  // Only used by the 'option-option' chart layout.
+  const otherSide: 'CE' | 'PE' = ticketSide === 'CE' ? 'PE' : 'CE';
+  const otherSideContractId = useMemo(() => {
+    if (kind !== 'options' || !expiry || strike == null) return null;
+    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry)) return null;
+    const [y, m] = expiry.split('-');
+    return `${symbol}${y.slice(2)}${months[Number(m) - 1]}${strike}${otherSide}`;
+  }, [kind, expiry, strike, symbol, otherSide]);
+
+  // Short labels shown on the chart-layout sheet cards.
+  const indexCardLabel = symbol;
+  const optionCardLabel = kind === 'options' && strike != null
+    ? `${strike} ${ticketSide}`
+    : null;
+  const otherOptionCardLabel = kind === 'options' && strike != null
+    ? `${strike} ${otherSide}`
+    : null;
+
+  // Effective layout mode. If the user previously picked an option mode but
+  // switched to futures / hasn't picked a strike yet, fall back to 'index'
+  // so the pane is never empty.
+  const effectiveLayoutMode: ChartLayoutMode = (() => {
+    if (chartLayoutMode === 'index') return 'index';
+    if (kind !== 'options' || strike == null) return 'index';
+    if (chartLayoutMode === 'option-option' && !otherSideContractId) return 'option';
+    return chartLayoutMode;
+  })();
+  const showIndexPanel = effectiveLayoutMode === 'index' || effectiveLayoutMode === 'index-option';
+  const showOptionPanel = effectiveLayoutMode === 'option' || effectiveLayoutMode === 'index-option' || effectiveLayoutMode === 'option-option';
+  const showPairPanel = effectiveLayoutMode === 'option-option';
+  const dualLayout = effectiveLayoutMode === 'index-option' || effectiveLayoutMode === 'option-option';
+
   const strikesForPicker = useMemo(() => {
     if (!quote) return [] as number[];
     const base = findInstrument(quote.symbol);
@@ -285,6 +337,9 @@ export default function FnoTerminalLayout({
           </button>
         ))}
         <div className="ml-auto flex items-center gap-0 pr-1">
+          <IconBtn label="Chart layout" onClick={() => setLayoutSheet(true)}>
+            <LayoutGrid className="h-3.5 w-3.5" />
+          </IconBtn>
           <IconBtn label="Refresh" onClick={onRefresh} disabled={isFetching}>
             <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
           </IconBtn>
@@ -302,40 +357,94 @@ export default function FnoTerminalLayout({
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
         ) : quote ? (
-          <>
-            <FnoTerminalChart
-              mode="live"
-              symbol={focusedContractId ?? symbol}
-              exchange={inst.exchange === 'BSE' ? 'BSE' : inst.kind === 'commodity' ? 'MCX' : 'NSE'}
-              intervalMinutes={timeframe as never}
-              liveLtp={contractLtp ?? null}
-              yahooFallback={inst.kind === 'commodity' ? inst.underlyingYahoo : null}
-              scaleToIndianSpot={inst.kind === 'commodity' ? (contractLtp ?? quote.spot) : null}
-              onLatestBar={setLatestBar}
-              onSourceChange={setChartSource}
-              resolveHint={
-                kind === 'futures' && (futuresExpiry ?? expiry)
-                  ? { symbol, kind: 'futures', expiry: futuresExpiry ?? expiry }
-                  : kind === 'options' && expiry && strike != null
-                    ? { symbol, kind: 'options', expiry, strike, side: ticketSide }
-                    : undefined
-              }
-            />
-            <FnoTerminalOverlay
-              symbolLabel={symbolLabel}
-              timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
-              ltp={contractLtp ?? latestBar?.close ?? quote.spot ?? null}
-              changePct={contractChangePct ?? change ?? null}
-              changeAbs={
-                contractChangePct != null && quote
-                  ? ((contractLtp ?? latestBar?.close ?? quote.spot) * contractChangePct) / 100
-                  : null
-              }
-              volume={latestBar?.volume ?? null}
-              source={chartSource}
-              onPickTimeframe={() => setInstSheet(true)}
-            />
-          </>
+          <div className={cn('absolute inset-0 flex', dualLayout ? 'flex-col divide-y divide-border/50' : '')}>
+            {/* Index / underlying panel */}
+            {showIndexPanel && (
+              <div className="relative min-h-0 flex-1 bg-background">
+                <FnoTerminalChart
+                  mode="live"
+                  // Underlying chart: just the index/futures symbol, no contract id.
+                  symbol={kind === 'futures' ? (focusedContractId ?? symbol) : symbol}
+                  exchange={inst.exchange === 'BSE' ? 'BSE' : inst.kind === 'commodity' ? 'MCX' : 'NSE'}
+                  intervalMinutes={timeframe as never}
+                  liveLtp={kind === 'futures' ? (contractLtp ?? null) : (quote.spot ?? null)}
+                  yahooFallback={inst.kind === 'commodity' ? inst.underlyingYahoo : null}
+                  scaleToIndianSpot={inst.kind === 'commodity' ? (contractLtp ?? quote.spot) : null}
+                  onLatestBar={setLatestBar}
+                  onSourceChange={setChartSource}
+                  resolveHint={
+                    kind === 'futures' && (futuresExpiry ?? expiry)
+                      ? { symbol, kind: 'futures', expiry: futuresExpiry ?? expiry }
+                      : undefined
+                  }
+                />
+                <FnoTerminalOverlay
+                  symbolLabel={kind === 'futures' ? symbolLabel : `${symbol} Spot`}
+                  timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
+                  ltp={kind === 'futures' ? (contractLtp ?? latestBar?.close ?? null) : (quote.spot ?? null)}
+                  changePct={kind === 'futures' ? (contractChangePct ?? change ?? null) : (change ?? null)}
+                  changeAbs={
+                    kind === 'futures' && contractChangePct != null && contractLtp != null
+                      ? (contractLtp * contractChangePct) / 100
+                      : null
+                  }
+                  volume={latestBar?.volume ?? null}
+                  source={chartSource}
+                  onPickTimeframe={() => setInstSheet(true)}
+                />
+              </div>
+            )}
+
+            {/* Option panel — current CE or PE. */}
+            {showOptionPanel && focusedContractId && expiry && strike != null && (
+              <div className="relative min-h-0 flex-1 bg-background">
+                <FnoTerminalChart
+                  mode="live"
+                  symbol={focusedContractId}
+                  exchange={inst.exchange === 'BSE' ? 'BSE' : inst.kind === 'commodity' ? 'MCX' : 'NSE'}
+                  intervalMinutes={timeframe as never}
+                  liveLtp={contractLtp ?? null}
+                  yahooFallback={null}
+                  scaleToIndianSpot={null}
+                  resolveHint={{ symbol, kind: 'options', expiry, strike, side: ticketSide }}
+                />
+                <FnoTerminalOverlay
+                  symbolLabel={symbolLabel}
+                  timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
+                  ltp={contractLtp ?? null}
+                  changePct={contractChangePct ?? null}
+                  changeAbs={null}
+                  volume={null}
+                  source={null}
+                />
+              </div>
+            )}
+
+            {/* Paired option — the opposite side (CE↔PE) at the same strike/expiry. */}
+            {showPairPanel && otherSideContractId && expiry && strike != null && (
+              <div className="relative min-h-0 flex-1 bg-background">
+                <FnoTerminalChart
+                  mode="live"
+                  symbol={otherSideContractId}
+                  exchange={inst.exchange === 'BSE' ? 'BSE' : inst.kind === 'commodity' ? 'MCX' : 'NSE'}
+                  intervalMinutes={timeframe as never}
+                  liveLtp={null}
+                  yahooFallback={null}
+                  scaleToIndianSpot={null}
+                  resolveHint={{ symbol, kind: 'options', expiry, strike, side: otherSide }}
+                />
+                <FnoTerminalOverlay
+                  symbolLabel={`${symbol} ${fmtExpiry(expiry)} ${strike} ${otherSide}`}
+                  timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
+                  ltp={null}
+                  changePct={null}
+                  changeAbs={null}
+                  volume={null}
+                  source={null}
+                />
+              </div>
+            )}
+          </div>
         ) : (
           <div className="flex h-full items-center justify-center p-4 text-center text-sm text-muted-foreground">
             Live feed not ready yet.
@@ -656,6 +765,19 @@ export default function FnoTerminalLayout({
           </div>
         </SheetContent>
       </Sheet>
+
+      {/* Chart layout picker — ZeroStake-equivalent sheet with 4 modes.
+          Picking a mode dismisses the sheet; selection is persisted to
+          localStorage per the device-local chart-UI rule. */}
+      <FnoChartLayoutSheet
+        open={layoutSheet}
+        onOpenChange={setLayoutSheet}
+        mode={chartLayoutMode}
+        onModeChange={setChartLayoutMode}
+        indexLabel={indexCardLabel}
+        optionLabel={optionCardLabel}
+        otherOptionLabel={otherOptionCardLabel}
+      />
     </main>
   );
 }
