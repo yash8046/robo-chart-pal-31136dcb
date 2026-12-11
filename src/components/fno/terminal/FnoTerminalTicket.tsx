@@ -25,6 +25,7 @@ import {
 import {
   availableCash,
   legCharges,
+  marginPctFor,
   positionMtm,
   priceLeg,
   requiredMargin,
@@ -81,7 +82,14 @@ export default function FnoTerminalTicket({
   const settings = useFnoSettings();
   const { awardXP, unlockAchievement } = useGamificationContext();
 
-  const marginPct = settings.marginPct;
+  // Per-asset-class margin tuning (index 10.2 %, equity 18 %, commodity
+  // 10 %). The flat 11.36 % used previously made NIFTY previews land at
+  // ₹2.03 L vs Groww's ₹1.93 L and ZeroStake's ₹1.91 L; this per-kind
+  // default closes that gap. The admin `fno_margin_pct` flag is ignored
+  // when F&O is on a separate project (per FNO_SPLIT_IGNORED_FLAGS), so
+  // we don't honour the settings override here either.
+  const baseInstForPct = findInstrument(quote.symbol);
+  const marginPct = marginPctFor(baseInstForPct);
   const tradingKill = settings.tradingKill;
 
   const marketOpen = !!quote.marketOpen;
