@@ -219,9 +219,19 @@ export async function getCompanyProfile(opts: { searchId?: string; ticker?: stri
   return d?.company ?? null;
 }
 
+export interface DepthLevel {
+  price: number;
+  quantity: number;
+  orders?: number;
+}
+
 export interface MarketDepth {
   totalBuyQty: number;
   totalSellQty: number;
+  /** Top bid levels (best price first). Empty while the market is closed. */
+  bids: DepthLevel[];
+  /** Top ask levels (best price first). Empty while the market is closed. */
+  asks: DepthLevel[];
 }
 
 export async function getMarketDepth(symbol: string, exchange: NseExchange = 'NSE'): Promise<MarketDepth | null> {

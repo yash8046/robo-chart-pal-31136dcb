@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NotebookPen, Check } from 'lucide-react';
 import { getStockQuote, type StockQuote } from '@/lib/stocks/stocksApi';
-import { StockMarketDepth } from '@/components/stocks/StockMarketDepth';
+import { OrderBookDepth } from '@/components/stocks/OrderBookDepth';
 
 const NOTE_KEY = (symbol: string) => `watchlistNote:v1:${symbol}`;
 
@@ -44,9 +44,11 @@ export function WatchlistExpandedCard({ symbol, isIndex }: { symbol: string; isI
   return (
     <div className="mt-2 space-y-3 pb-3">
       <NoteEditor symbol={symbol} />
-      {/* Market Depth is a cash-segment endpoint; indices don't have an order book. */}
-      {!isIndex && <StockMarketDepth symbol={apiSymbol} exchange="NSE" ohlc={ohlc} />}
-      {isIndex && ohlc && <OhlcOnlyBlock ohlc={ohlc} />}
+      {/* Full 5-level order book — ZeroStake-style bid/ask columns with
+          proportional fill bars and a Buy-vs-Sell totals strip. Indices have
+          no cash-segment order book so they skip straight to OHLC. */}
+      {!isIndex && <OrderBookDepth symbol={apiSymbol} exchange="NSE" />}
+      {ohlc && <OhlcOnlyBlock ohlc={ohlc} />}
       <p className="px-2 text-center text-[11px] italic text-muted-foreground/55">
         Data can sometimes be outdated/incorrect — always do your own research.
       </p>

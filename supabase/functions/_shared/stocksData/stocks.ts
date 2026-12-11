@@ -115,21 +115,42 @@ export async function fetchMarketDepth(symbol: string, exchange: NseExchange = '
       const x = typeof v === 'number' ? v : Number(v);
       return Number.isFinite(x) ? x : 0;
     };
-    const asLevels = (raw: unknown): Array<{ price: number; quantity: number; orders?: number }> => {
+    // Upstream `tr_live_book` returns either a nested { buy: [...], sell: [...] }
+    // object with per-row price/quantity, OR parallel arrays of primitives in
+    // `bidPrice[]/bidQty[]` + `askPrice[]/askQty[]` (the shape the ZeroStake
+    // APK consumes — bidPrice/bidQty/askPrice/askQty literals show up in its
+    // Dart AOT string pool). Normalise both into {price, quantity, orders?}.
+    const asRowLevels = (raw: unknown): Array<{ price: number; quantity: number; orders?: number }> => {
       if (!Array.isArray(raw)) return [];
       const out: Array<{ price: number; quantity: number; orders?: number }> = [];
       for (const r of raw) {
         if (!r || typeof r !== 'object') continue;
         const row = r as Record<string, unknown>;
-        const price = nNum(row.price ?? row.rate);
-        const quantity = nNum(row.quantity ?? row.qty ?? row.totalQuantity);
-        const orders = nNum(row.orders ?? row.orderCount);
+        const price = nNum(row.price ?? row.rate ?? row.bidPrice ?? row.askPrice);
+        const quantity = nNum(row.quantity ?? row.qty ?? row.totalQuantity ?? row.bidQty ?? row.askQty);
+        const orders = nNum(row.orders ?? row.orderCount ?? row.bidOrder ?? row.askOrder);
         if (price > 0 || quantity > 0) out.push({ price, quantity, orders: orders > 0 ? orders : undefined });
       }
       return out;
     };
-    const buys = asLevels(d.buy ?? d.bids ?? d.buyMarketDepth);
-    const sells = asLevels(d.sell ?? d.asks ?? d.sellMarketDepth);
+    const asParallelLevels = (prices: unknown, qtys: unknown, orders?: unknown): Array<{ price: number; quantity: number; orders?: number }> => {
+      if (!Array.isArray(prices) || !Array.isArray(qtys)) return [];
+      const out: Array<{ price: number; quantity: number; orders?: number }> = [];
+      const n = Math.min(prices.length, qtys.length);
+      for (let i = 0; i < n; i++) {
+        const price = nNum(prices[i]);
+        const quantity = nNum(qtys[i]);
+        const order = Array.isArray(orders) ? nNum(orders[i]) : 0;
+        if (price > 0 || quantity > 0) out.push({ price, quantity, orders: order > 0 ? order : undefined });
+      }
+      return out;
+    };
+    const buys = asRowLevels(d.buy ?? d.bids ?? d.buyMarketDepth)
+      .concat(asRowLevels(d.bidPriceDepth));
+    const sells = asRowLevels(d.sell ?? d.asks ?? d.sellMarketDepth)
+      .concat(asRowLevels(d.askPriceDepth));
+    if (!buys.length) buys.push(...asParallelLevels(d.bidPrice, d.bidQty, d.bidOrder));
+    if (!sells.length) sells.push(...asParallelLevels(d.askPrice, d.askQty, d.askOrder));
     return {
       symbol: symbol.toUpperCase(),
       exchange,
