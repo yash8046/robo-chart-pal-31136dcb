@@ -34,6 +34,7 @@ import { roundToTick } from '../../../../supabase/functions/_shared/options/orde
 import type { LegSpec } from '../../../../supabase/functions/_shared/options/strategy';
 import { inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
+import { useSpanMargin, zerodhaExchange, zerodhaScrip, type SpanLeg } from '@/lib/fno/spanMargin';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import type { FnoTerminalTicket as TicketPayload } from './FnoTerminalOrderTicket';
 
@@ -135,8 +136,50 @@ export default function FnoTerminalTicket({
     return perSide;
   }, [inst, quote, ticket, lots, marginPct, liveLtp]);
 
-  const buyMargin = preview?.buy.margin ?? 0;
-  const sellMargin = preview?.sell.margin ?? 0;
+  // Live Upstox SPAN per side — same source ZeroStake displays. Each side
+  // is its own basket (buy and sell of the same future would delta-hedge
+  // and the calculator would return ~0). React Query caches each side 60 s;
+  // the server caches 10 min, so repeat quotes are free.
+  const marketKind = baseInst?.kind as 'index' | 'stock' | 'commodity' | 'currency' | undefined;
+  const buySpanLeg = useMemo<SpanLeg | null>(() => {
+    if (!inst || !preview) return null;
+    // Option BUY: the premium IS the cash — SPAN returns 0, skip the call.
+    if (ticket.kind === 'option') return null;
+    return {
+      exchange: zerodhaExchange(quote.symbol, marketKind),
+      product: 'FUT',
+      scrip: zerodhaScrip(quote.symbol, ticket.expiry),
+      qty: lots * inst.lotSize,
+      trade: 'buy',
+      symbol: quote.symbol,
+      expiry: ticket.expiry,
+    };
+  }, [inst, preview, ticket, lots, quote.symbol, marketKind]);
+  const sellSpanLeg = useMemo<SpanLeg | null>(() => {
+    if (!inst || !preview) return null;
+    return {
+      exchange: zerodhaExchange(quote.symbol, marketKind),
+      product: ticket.kind === 'future' ? 'FUT' : 'OPT',
+      scrip: zerodhaScrip(quote.symbol, ticket.expiry),
+      option_type: ticket.kind === 'option' ? ticket.optionType : undefined,
+      strike_price: ticket.kind === 'option' ? ticket.strike : undefined,
+      qty: lots * inst.lotSize,
+      trade: 'sell',
+      symbol: quote.symbol,
+      expiry: ticket.expiry,
+    };
+  }, [inst, preview, ticket, lots, quote.symbol, marketKind]);
+  const buySpan = useSpanMargin(buySpanLeg ? [buySpanLeg] : null);
+  const sellSpan = useSpanMargin(sellSpanLeg ? [sellSpanLeg] : null);
+
+  // Prefer live Upstox SPAN (already includes the broker cash-margin
+  // buffer applied server-side in spanMargin.ts) when available; fall
+  // back to the ledger's flat-% heuristic (handles mid-flight queries
+  // + outages) so the ticket never shows a blank Margin value.
+  const buySpanTotal = buySpan.data?.total.total ?? 0;
+  const sellSpanTotal = sellSpan.data?.total.total ?? 0;
+  const buyMargin = buySpanTotal > 0 ? buySpanTotal : (preview?.buy.margin ?? 0);
+  const sellMargin = sellSpanTotal > 0 ? sellSpanTotal : (preview?.sell.margin ?? 0);
 
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0;
   const avail = account.data ? availableCash(account.data.account) : null;

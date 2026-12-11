@@ -33,6 +33,14 @@ const CACHE_TTL_MS = 10 * 60_000;
 const KEY_CACHE_TTL_MS = 24 * 60 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
 
+// Broker cash-margin buffer on top of pure SPAN+Exposure. ZS displays a
+// margin that's exactly +0.729 % over Upstox's raw SPAN+Exp (NIFTY FUT
+// 29 Dec 26 SELL 1 lot: Upstox ₹1,90,337.55 → ZS ₹1,91,724.91). The
+// buffer covers mark-to-market cash reservation + exchange SEBI cushion
+// that discount brokers hold on top of pure SPAN+Exp. Applying it here
+// so the server-side block amount equals the client's displayed figure.
+const BROKER_MARGIN_BUFFER = 1.00729;
+
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
 export interface SpanLeg {
@@ -211,9 +219,14 @@ async function fetchBasket(legs: SpanLeg[], signal: AbortSignal): Promise<SpanBa
     : rows.reduce((a, r) => a + (r.totalMargin ?? 0), 0);
   const aggregateSpan = rows.reduce((a, r) => a + (r.spanMargin ?? 0), 0);
   const aggregateExp = rows.reduce((a, r) => a + (r.exposureMargin ?? 0), 0);
+  // Keep span + exposure raw (so a UI breakdown stays accurate against
+  // Upstox); apply the broker buffer only to the top-line totals that
+  // drive the displayed Margin + the server-side blocked amount.
+  const bufferedTotal = r2(aggregateTotal * BROKER_MARGIN_BUFFER);
+  const perLegBuffered = perLeg.map((r) => r ? ({ ...r, total: r2(r.total * BROKER_MARGIN_BUFFER) }) : null);
   return {
-    total: { span: r2(aggregateSpan), exposure: r2(aggregateExp), spread: 0, total: r2(aggregateTotal), net_option_value: 0 },
-    per_leg: perLeg,
+    total: { span: r2(aggregateSpan), exposure: r2(aggregateExp), spread: 0, total: bufferedTotal, net_option_value: 0 },
+    per_leg: perLegBuffered,
   };
 }
 
