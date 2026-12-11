@@ -337,9 +337,15 @@ export default function FnoTerminalLayout({
           </button>
         ))}
         <div className="ml-auto flex items-center gap-0 pr-1">
-          <IconBtn label="Chart layout" onClick={() => setLayoutSheet(true)}>
-            <LayoutGrid className="h-3.5 w-3.5" />
-          </IconBtn>
+          {/* Only show the layout picker when an option is available — in
+              futures-only mode the only possible layout is the index chart,
+              so a picker would just show one active card and three disabled
+              placeholders. */}
+          {kind === 'options' && strike != null && (
+            <IconBtn label="Chart layout" onClick={() => setLayoutSheet(true)}>
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </IconBtn>
+          )}
           <IconBtn label="Refresh" onClick={onRefresh} disabled={isFetching}>
             <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
           </IconBtn>

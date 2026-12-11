@@ -168,14 +168,22 @@ function LiveCandleChart({
   // pass the contract id (e.g. MCX_GOLD04DEC26FUT) — the upstream commodity_fo
   // chart endpoint keys on contract id, not on the cash symbol. For NSE/BSE
   // we keep the symbol path (CASH segment) the chart service expects.
+  const previousDepsRef = useRef<{ symbol: string; exchange: string }>({ symbol, exchange });
   useEffect(() => {
     let cancelled = false;
-    // Drop the previous contract's candles the instant we switch symbols so
-    // the chart doesn't display the old series (and the overlay doesn't keep
-    // showing the previous LTP/volume) during the ~0.5–2 s the upstream fetch.
-    setCandles([]);
-    onLatestBar?.(null);
-    onSourceChange?.(null);
+    // Only clear the chart when the underlying CONTRACT changes (new symbol or
+    // exchange) — those series are logically incompatible. On a timeframe
+    // change alone (e.g. 1m → 5m), keep the existing bars visible so the chart
+    // doesn't flash blank for the ~0.5–2 s the upstream fetch takes. Matches
+    // the ZeroStake behaviour of refreshing the series in place.
+    const prev = previousDepsRef.current;
+    const contractChanged = prev.symbol !== symbol || prev.exchange !== exchange;
+    previousDepsRef.current = { symbol, exchange };
+    if (contractChanged) {
+      setCandles([]);
+      onLatestBar?.(null);
+      onSourceChange?.(null);
+    }
 
     // Yahoo quotes commodities in USD (GC=F ≈ $2,600 per oz) but MCX prices
     // are in INR per 10 g — we don't want the chart axis to be off by 20×.
