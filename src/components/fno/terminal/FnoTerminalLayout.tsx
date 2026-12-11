@@ -265,6 +265,35 @@ export default function FnoTerminalLayout({
 
   const chartPane = (
     <>
+      {/* Thin timeframe strip. Active state is a subtle underline + color
+          shift — not a filled pill — so the chrome stays out of the way. */}
+      <div className="flex shrink-0 items-center gap-0 overflow-x-auto scrollbar-none border-b border-border/60 bg-background">
+        {TIMEFRAMES.map(t => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTimeframe(t.key)}
+            className={cn(
+              'relative min-h-9 shrink-0 px-3 font-mono text-[11px] font-semibold uppercase tabular-nums transition-colors',
+              timeframe === t.key
+                ? 'text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+            aria-pressed={timeframe === t.key}
+          >
+            {t.label}
+          </button>
+        ))}
+        <div className="ml-auto flex items-center gap-0 pr-1">
+          <IconBtn label="Refresh" onClick={onRefresh} disabled={isFetching}>
+            <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
+          </IconBtn>
+          <IconBtn label="Fullscreen">
+            <Maximize2 className="h-3.5 w-3.5" />
+          </IconBtn>
+        </div>
+      </div>
+
       {/* Chart — hero element. `min-h-0 flex-1` lets it absorb all free
           vertical space in the column. */}
       <div className="relative min-h-0 flex-1 bg-background">
@@ -314,19 +343,54 @@ export default function FnoTerminalLayout({
         )}
       </div>
 
-      {/* Chart toolbar — single line: 8 timeframes left, refresh + fullscreen
-          right. Timeframe active state is a 2-px accent underline, not a pill.
-          Clock / FUT-OPT / Positions / Search are gone from here: the clock
-          adds no information once the user is trading, FUT/OPT lives in the
-          header contract picker, Positions and Search have their own entries
-          below and in the header. */}
+      {/* Chart toolbar: clock + Fut/Opt + Positions + Search. One thin row
+          with minimal chrome — no pills, no icons bigger than 14 px. */}
       <FnoTerminalChartToolbar
-        timeframes={TIMEFRAMES}
-        timeframe={timeframe}
-        onTimeframeChange={(tf) => setTimeframe(tf as TimeframeMinutes)}
-        onRefresh={onRefresh}
-        refreshing={isFetching}
+        clock={clockLabel}
+        marketOpen={!!quote?.marketOpen}
+        kind={kind}
+        onKindChange={setKind}
+        onPositions={() => setPositionsSheet(true)}
+        onSearch={() => setInstSheet(true)}
       />
+
+      {/* Expiry (always) + CE/PE + Strike (options only). Compact strip
+          above the ticket on mobile; on desktop this sits in the right
+          rail header — so hide this strip on md+. */}
+      <div className={cn('shrink-0 border-b border-border/60 px-3 pb-2 pt-2', !isMobile && 'md:hidden')}>
+        <div className={cn('grid gap-2', kind === 'options' ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-1')}>
+          <PickerPill label="Expiry" onClick={() => setExpirySheet(true)}>
+            {(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)
+              ? fmtExpiry(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)
+              : '—'}
+          </PickerPill>
+          {kind === 'options' && (
+            <>
+              <div className="flex rounded-md border border-border/60 bg-card">
+                {(['CE', 'PE'] as const).map(s => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setTicketSide(s)}
+                    className={cn(
+                      'min-h-10 min-w-11 rounded-md text-xs font-bold tabular-nums transition-colors',
+                      ticketSide === s
+                        ? s === 'CE' ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'
+                        : 'text-muted-foreground',
+                    )}
+                    aria-pressed={ticketSide === s}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <PickerPill label="Strike" onClick={() => setStrikeSheet(true)}>
+                <span className="font-mono tabular-nums">{strike ?? '—'}</span>
+              </PickerPill>
+            </>
+          )}
+        </div>
+      </div>
     </>
   );
 
@@ -361,63 +425,39 @@ export default function FnoTerminalLayout({
       className="fno-terminal relative flex min-h-[100dvh] w-full max-w-full flex-col bg-background text-foreground safe-area-top"
       style={rootStyle}
     >
-      {/* Top strip — single row. Instrument picker (left) + LTP · change
-          (right). LIVE/REPLAY pill sits above the border in a tiny micro-row
-          so the main header reads as pure trading information, not chrome.
-          The LTP shown is contract LTP when available (futures or option),
-          otherwise the underlying spot — same price the user is sizing
-          against. */}
-      {(() => {
-        const headerLtp = contractLtp ?? latestBar?.close ?? quote?.spot ?? null;
-        const headerChange = contractChangePct ?? change ?? null;
-        const changePositive = (headerChange ?? 0) >= 0;
-        return (
-          <header className="sticky top-0 z-30 shrink-0 border-b border-border/60 bg-background/95 backdrop-blur-xl">
-            {/* Mode micro-row — kept subtle; only visible if not 'live'. */}
-            {mode !== 'live' && (
-              <div className="flex items-center justify-end border-b border-border/40 px-3 py-1">
-                <ModePill mode={mode} onChange={onModeChange} />
-              </div>
-            )}
-            <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-3 py-2">
-              <button
-                type="button"
-                onClick={() => setInstSheet(true)}
-                aria-label={`Change instrument (currently ${symbolLabel})`}
-                className="flex min-h-9 min-w-0 flex-1 items-center gap-1 text-left"
-              >
-                <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">
-                  {symbolLabel}
+      {/* Top strip — instrument picker + LIVE/REPLAY. Thin, no shadow. */}
+      <header className="sticky top-0 z-30 shrink-0 border-b border-border/60 bg-background/95 px-3 py-1.5 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1600px] items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setInstSheet(true)}
+            aria-label={`Change instrument (currently ${symbol})`}
+            className="flex min-h-10 min-w-0 items-center gap-1.5 rounded-md border border-border/50 bg-card px-3 text-left active:bg-card/80"
+          >
+            <span className="min-w-0 truncate text-sm font-semibold">
+              {kind === 'futures'
+                ? `${symbol} ${fmtExpiry(futuresExpiry ?? expiry)} FUT`
+                : symbol}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          </button>
+          {/* Underlying spot — small, muted, right of the picker. */}
+          {quote && mode === 'live' && (
+            <span className="hidden min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground md:flex">
+              <span className="truncate">Spot</span>
+              <span className="font-mono tabular-nums text-foreground">{quote.spot.toFixed(2)}</span>
+              {change != null && (
+                <span className={cn('font-mono tabular-nums', change >= 0 ? 'text-gain' : 'text-loss')}>
+                  {change >= 0 ? '+' : ''}{change.toFixed(2)}%
                 </span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              </button>
-              {quote && (
-                <div className="flex shrink-0 items-baseline gap-2 font-mono tabular-nums">
-                  <span className={cn('text-[18px] font-semibold leading-none', changePositive ? 'text-gain' : 'text-loss')}>
-                    {headerLtp != null ? headerLtp.toFixed(2) : '—'}
-                  </span>
-                  {headerChange != null && (
-                    <span className={cn('text-[11px] font-medium', changePositive ? 'text-gain' : 'text-loss')}>
-                      {changePositive ? '+' : ''}{headerChange.toFixed(2)}%
-                    </span>
-                  )}
-                </div>
               )}
-              {mode === 'live' && (
-                <button
-                  type="button"
-                  onClick={onRefresh}
-                  disabled={isFetching}
-                  aria-label="Refresh quote"
-                  className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-40"
-                >
-                  <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
-                </button>
-              )}
-            </div>
-          </header>
-        );
-      })()}
+            </span>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            <ModePill mode={mode} onChange={onModeChange} />
+          </div>
+        </div>
+      </header>
 
       {mode === 'replay' ? (
         <div className="min-h-0 flex-1">{replayChildren}</div>
@@ -436,19 +476,6 @@ export default function FnoTerminalLayout({
                 that fills the full viewport height of the terminal. */}
             <aside className="flex min-h-0 flex-col bg-background md:overflow-y-auto">
               {ticketPane}
-              {/* Positions strip — mobile only, between the ticket and the
-                  bottom nav. Tap opens the Positions bottom sheet (same sheet
-                  used by onFilled). Intentionally thin — the ticket itself
-                  stays the primary surface. */}
-              <button
-                type="button"
-                onClick={() => setPositionsSheet(true)}
-                aria-label="Open positions"
-                className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-t border-border/60 px-4 text-left active:bg-card/40 md:hidden"
-              >
-                <span className="text-[13px] font-medium text-foreground">Positions</span>
-                <ChevronDown className="h-3.5 w-3.5 rotate-180 text-muted-foreground" />
-              </button>
             </aside>
           </div>
         </div>

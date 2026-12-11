@@ -1,167 +1,230 @@
-// Chart chrome for the F&O terminal.
-//
-// Two exports:
-//   • FnoTerminalOverlay — tiny corner HUD on the candle surface. Shows just
-//     the volume compact value. LTP / symbol / change live in the top header
-//     strip, so the chart surface itself stays uncluttered.
-//   • FnoTerminalChartToolbar — single-line strip under the chart carrying
-//     the 8 timeframes, refresh, and fullscreen. Timeframes use the "active
-//     underline" pattern (no pill backgrounds, no coloured tints).
+// Chart overlay — the small widget pinned to the top-left of the candle
+// surface, matching ZeroStake's "SYMBOL Tf · 5m / OHLC / Volume / ^1 indicators"
+// strip. Pure presentational; data comes from the terminal layout.
 
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const compact = (v: number | null | undefined): string =>
   v == null
-    ? ''
+    ? '—'
     : Math.abs(v) >= 1e5
     ? `${(v / 1e5).toFixed(2)}L`
     : Math.abs(v) >= 1000
     ? `${(v / 1000).toFixed(2)}K`
     : String(v);
 
+const fmt2 = (v: number | null | undefined): string =>
+  v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export type ChartSourceBadge = 'upstream-auth' | 'upstream-anon' | 'yahoo' | null;
 
-/** Tiny chart HUD — volume only. Kept so the terminal still surfaces the
- *  most-recent bar volume at a glance without the previous card chrome. */
+const SOURCE_PILL: Record<Exclude<ChartSourceBadge, null>, { label: string; tone: string; title: string }> = {
+  'upstream-auth': {
+    label: 'the upstream live',
+    tone: 'bg-gain/10 text-gain ring-gain/30',
+    title: 'Chart served by signed-in the upstream session — matches a the upstream tab.',
+  },
+  'upstream-anon': {
+    label: 'the upstream anon',
+    tone: 'bg-primary/10 text-primary ring-primary/30',
+    title: 'Chart served by the upstream anon chart endpoint (NSE/BSE cash only).',
+  },
+  yahoo: {
+    label: 'Yahoo continuous',
+    tone: 'bg-warning/10 text-warning ring-warning/30',
+    title: 'MCX chart endpoint is unauthenticated — displayed series is Yahoo continuous futures, rescaled to the current MCX LTP. Shape is correct, individual bars may differ from exchange ticks.',
+  },
+};
+
 export default function FnoTerminalOverlay({
+  symbolLabel,
+  timeframe,
+  ltp,
+  changePct,
+  changeAbs,
   volume,
+  indicatorCount = 0,
+  onPickTimeframe,
   source = null,
 }: {
-  // Props the layout already passes are accepted but ignored except for `volume`
-  // and `source`. Kept for prop compatibility with the existing call site.
-  symbolLabel?: string;
-  timeframe?: string;
-  ltp?: number | null;
-  changePct?: number | null;
-  changeAbs?: number | null;
+  symbolLabel: string;
+  timeframe: string;
+  ltp: number | null;
+  changePct: number | null;
+  changeAbs: number | null;
   volume: number | null;
   indicatorCount?: number;
   onPickTimeframe?: () => void;
   source?: ChartSourceBadge;
 }) {
-  if (volume == null) {
-    return source ? (
-      <span className="sr-only" data-chart-source={source}>chart source: {source}</span>
-    ) : null;
-  }
+  const positive = (changePct ?? 0) >= 0;
   return (
     <div
-      className="pointer-events-none absolute left-3 top-2 z-10 font-mono text-[10px] tabular-nums text-muted-foreground"
-      aria-label="Last bar volume"
+      className="pointer-events-none absolute left-2 top-2 z-10 max-w-[70%] space-y-0.5 text-[10px] leading-tight"
+      aria-label="Chart summary"
     >
-      Vol <span className="text-foreground/80">{compact(volume)}</span>
-      {source && <span className="sr-only" data-chart-source={source}>chart source: {source}</span>}
+      <div className="flex items-baseline gap-1.5 text-foreground">
+        <button
+          type="button"
+          onClick={onPickTimeframe}
+          className="pointer-events-auto font-mono text-[12px] font-semibold underline decoration-primary/60 underline-offset-2"
+        >
+          {symbolLabel}
+        </button>
+        <span className="text-[10px] text-muted-foreground">· {timeframe}</span>
+        {/* Source display intentionally hidden — the chart is the chart; no
+         *  provider-identity chrome on the overlay. The tooltip stays available
+         *  for debug by reading the underlying source attribute. */}
+        {source && (
+          <span
+            className="pointer-events-auto sr-only"
+            data-chart-source={source}
+            title={SOURCE_PILL[source].title}
+          >
+            {SOURCE_PILL[source].label}
+          </span>
+        )}
+      </div>
+      {ltp != null && (
+        <div className={cn('font-mono text-[12px] font-bold tabular-nums', positive ? 'text-gain' : 'text-loss')}>
+          {fmt2(ltp)}
+          {/* Suppress the change block when both the % and absolute are 0:
+            * the upstream chain / batch-tick endpoints publish 0/0 on weekends and
+            * pre-open when they have no previous-close reference, and showing
+            * "(+0.00%)" on the chart hero looks like a stale/broken number. */}
+          {changePct != null && !(changePct === 0 && (changeAbs == null || changeAbs === 0)) && (
+            <span className="ml-1.5 text-[10px] font-semibold">
+              {changeAbs != null && changeAbs !== 0 && (
+                <>
+                  {changeAbs >= 0 ? '+' : '-'}
+                  {fmt2(Math.abs(changeAbs))}{' '}
+                </>
+              )}
+              ({changePct >= 0 ? '+' : ''}
+              {changePct.toFixed(2)}%)
+            </span>
+          )}
+        </div>
+      )}
+      {volume != null && (
+        <div className="font-mono text-[10px] text-muted-foreground">
+          Vol <span className="text-foreground">{compact(volume)}</span>
+        </div>
+      )}
+      {indicatorCount > 0 && (
+        <div className="font-mono text-[10px] text-muted-foreground">
+          <ChevronDown className="mr-0.5 inline h-2.5 w-2.5" aria-hidden /> {indicatorCount}
+        </div>
+      )}
     </div>
   );
 }
 
-/** Chart toolbar — one thin row beneath the chart: 8 timeframes left,
- *  refresh + fullscreen right. The active timeframe gets a 2-px accent
- *  underline; everything else is text in `fg-dim`. No pill backgrounds,
- *  no coloured tints, no labels. */
-export interface TimeframeOption {
-  key: number;
-  label: string;
-}
-
+/** Tiny toolbar row below the chart — clock, positions, search, layout.
+ *  Each item is a pill with an icon + label so the touch target reads at a
+ *  glance on mobile. */
 export function FnoTerminalChartToolbar({
-  timeframes,
-  timeframe,
-  onTimeframeChange,
-  onRefresh,
-  onFullscreen,
-  refreshing = false,
+  clock,
+  marketOpen,
+  kind,
+  onKindChange,
+  onPositions,
+  onSearch,
 }: {
-  timeframes: readonly TimeframeOption[];
-  timeframe: number;
-  onTimeframeChange: (tf: number) => void;
-  onRefresh?: () => void;
-  onFullscreen?: () => void;
-  refreshing?: boolean;
+  clock: string;
+  marketOpen: boolean;
+  kind: 'futures' | 'options';
+  onKindChange: (k: 'futures' | 'options') => void;
+  onPositions: () => void;
+  onSearch: () => void;
 }) {
   return (
-    <div className="flex items-center gap-0 border-t border-border/50 bg-background px-2 py-1.5">
-      <div
-        className="flex min-w-0 flex-1 items-center gap-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        role="tablist"
-        aria-label="Timeframe"
+    <div className="flex items-center gap-3 border-y border-border/60 bg-background px-3 py-1.5">
+      <span
+        className={cn(
+          'flex items-center gap-1.5 font-mono text-[11px] font-semibold tabular-nums',
+          marketOpen ? 'text-gain' : 'text-muted-foreground',
+        )}
+        aria-live="polite"
       >
-        {timeframes.map(tf => {
-          const active = tf.key === timeframe;
-          return (
-            <button
-              key={tf.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onTimeframeChange(tf.key)}
-              className={cn(
-                'relative min-h-7 shrink-0 px-2.5 text-[11px] font-medium tabular-nums transition-colors',
-                active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {tf.label}
-              {active && (
-                <span
-                  className="pointer-events-none absolute inset-x-1 -bottom-1.5 h-px bg-[color:hsl(var(--primary))]"
-                  aria-hidden
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex shrink-0 items-center gap-0 pl-1">
-        {onRefresh && (
+        <span
+          className={cn(
+            'h-1.5 w-1.5 rounded-full',
+            marketOpen ? 'bg-gain' : 'bg-muted-foreground',
+          )}
+          aria-hidden
+        />
+        {clock}
+      </span>
+      {/* Futures / Options — hidden on md+; the rail ticket has its own
+          toggle, so keeping it here would be redundant chrome. */}
+      <div className="flex rounded-md border border-border/60 bg-card p-0.5 md:hidden" role="tablist" aria-label="Contract kind">
+        {(['futures', 'options'] as const).map(k => (
           <button
+            key={k}
             type="button"
-            onClick={onRefresh}
-            aria-label="Refresh chart"
-            className="flex min-h-7 min-w-7 items-center justify-center text-muted-foreground hover:text-foreground"
+            role="tab"
+            aria-selected={kind === k}
+            onClick={() => onKindChange(k)}
+            className={cn(
+              'min-h-7 rounded-sm px-2.5 text-[10px] font-bold uppercase tracking-wider transition-colors',
+              kind === k ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+            )}
           >
-            <RefreshGlyph spinning={refreshing} />
+            {k === 'futures' ? 'FUT' : 'OPT'}
           </button>
-        )}
-        {onFullscreen && (
-          <button
-            type="button"
-            onClick={onFullscreen}
-            aria-label="Open full chart"
-            className="flex min-h-7 min-w-7 items-center justify-center text-muted-foreground hover:text-foreground"
-          >
-            <FullscreenGlyph />
-          </button>
-        )}
+        ))}
       </div>
+      <button
+        type="button"
+        onClick={onPositions}
+        className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+      >
+        <PositionsGlyph /> Positions
+      </button>
+      <button
+        type="button"
+        onClick={onSearch}
+        className="ml-auto flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+      >
+        <SearchGlyph /> Search
+      </button>
     </div>
   );
 }
 
-// ── tiny SVG glyphs ──────────────────────────────────────────────────────
-const stroke = {
-  fill: 'none' as const,
-  stroke: 'currentColor',
-  strokeWidth: 1.4,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-};
+/** Tiny SVG glyphs — keep the toolbar lightweight and style-consistent (no icon
+ *  font / raster deps). Stroke width + size are tuned to Phosphor's 1.5px grid
+ *  used elsewhere in the app. */
+function stroke() {
+  return { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+}
 
-function RefreshGlyph({ spinning = false }: { spinning?: boolean }) {
+function PositionsGlyph() {
   return (
-    <svg viewBox="0 0 16 16" width="13" height="13" className={spinning ? 'animate-spin' : undefined} {...stroke} aria-hidden>
-      <path d="M13.5 8a5.5 5.5 0 1 1-1.9-4.15" />
-      <path d="M13.5 2.5v3.3h-3.3" />
+    <svg viewBox="0 0 16 16" width="14" height="14" {...stroke()} aria-hidden>
+      <rect x="2" y="3" width="12" height="10" rx="1.5" />
+      <path d="M2 7h12" />
+      <path d="M6 10.5h4" />
     </svg>
   );
 }
 
-function FullscreenGlyph() {
+function SearchGlyph() {
   return (
-    <svg viewBox="0 0 16 16" width="13" height="13" {...stroke} aria-hidden>
-      <path d="M3 6V3h3" />
-      <path d="M13 6V3h-3" />
-      <path d="M3 10v3h3" />
-      <path d="M13 10v3h-3" />
+    <svg viewBox="0 0 16 16" width="14" height="14" {...stroke()} aria-hidden>
+      <circle cx="7" cy="7" r="4.25" />
+      <path d="m10.5 10.5 3 3" />
+    </svg>
+  );
+}
+
+function LayoutGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" {...stroke()} aria-hidden>
+      <rect x="2" y="2" width="12" height="12" rx="1.5" />
+      <path d="M2 8h12M8 2v12" />
     </svg>
   );
 }
