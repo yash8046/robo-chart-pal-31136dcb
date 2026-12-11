@@ -27,6 +27,7 @@ import SipSellInlineButton from '@/components/SipSellInlineButton';
 import AISignals from '@/components/AISignals';
 import { StockDetailTabBar, type StockDetailTab } from '@/components/StockDetailTabBar';
 import { StockDetailTechnicals } from '@/components/StockDetailTechnicals';
+import { WatchlistExpandedCard } from '@/components/WatchlistExpandedCard';
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { DiscoverMoreStocks } from '@/components/DiscoverMore';
@@ -1099,60 +1100,70 @@ export default function StockDetailPage() {
 
         <div className="pt-3 animate-fade-in" key={activeTab}>
         {activeTab === 'overview' && (<>
-        {/* Today's Range Bar */}
-        {data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow && (
+        {/* Price Range — Today + 52-Week bars, collapsible so the overview opens
+            on a shorter, calmer surface. Expand to see where the current price
+            sits inside each range. */}
+        {((data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow) || (data.high52w != null && data.low52w != null)) && (
           <div className="px-4 pb-3">
-            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Today's Range</p>
-                <span className="text-[10px] font-mono text-muted-foreground/60">
-                  {(((data.dayHigh - data.dayLow) / data.dayLow) * 100).toFixed(2)}%
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[10px] font-mono">
-                  <span className="text-loss">{formatMoneyINR(data.dayLow)}</span>
-                  <span className="text-gain">{formatMoneyINR(data.dayHigh)}</span>
-                </div>
-                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
-                  <div
-                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                    style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
-                  />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                    style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            </div>
+            <Accordion type="single" collapsible>
+              <SectionAccordionItem value="price-range" icon={Activity} label="Price Range">
+                {data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow && (
+                  <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Today's Range</p>
+                      <span className="text-[10px] font-mono text-muted-foreground/60">
+                        {(((data.dayHigh - data.dayLow) / data.dayLow) * 100).toFixed(2)}%
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[10px] font-mono">
+                        <span className="text-loss">{formatMoneyINR(data.dayLow)}</span>
+                        <span className="text-gain">{formatMoneyINR(data.dayHigh)}</span>
+                      </div>
+                      <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                        <div
+                          className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                          style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
+                        />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                          style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {data.high52w != null && data.low52w != null && (
+                  <div className="rounded-xl bg-background/40 p-3 space-y-2.5">
+                    <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
+                        <span>{formatMoneyINR(data.low52w)}</span>
+                        <span>{formatMoneyINR(data.high52w)}</span>
+                      </div>
+                      <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                        <div
+                          className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                          style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
+                        />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                          style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </SectionAccordionItem>
+            </Accordion>
           </div>
         )}
 
-        {/* 52-Week Range Bar */}
-        {data.high52w != null && data.low52w != null && (
-          <div className="px-4 pb-4">
-            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
-              <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
-                  <span>{formatMoneyINR(data.low52w)}</span>
-                  <span>{formatMoneyINR(data.high52w)}</span>
-                </div>
-                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
-                  <div
-                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                    style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
-                  />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                    style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Market Depth + OHLC tile + per-stock note (ZeroStake sheet parity).
+            Shared with the Watchlist row expansion so the UX stays consistent. */}
+        <div className="px-4 pb-4">
+          <WatchlistExpandedCard symbol={data.yahooSymbol || data.symbol} isIndex={(data.yahooSymbol || '').startsWith('^')} />
+        </div>
 
         {/* Sector / Industry */}
         {(data.sector || data.industry) && (
