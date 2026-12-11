@@ -107,7 +107,12 @@ export interface MarketDepth {
 
 export async function fetchMarketDepth(symbol: string, exchange: NseExchange = 'NSE'): Promise<MarketDepth> {
   const empty: MarketDepth = { symbol: symbol.toUpperCase(), exchange, totalBuyQty: 0, totalSellQty: 0, bids: [], asks: [] };
-  const url = `${upstreamBase()}/v1/api/stocks_data/v1/tr_live_book/exchange/${exchange}/segment/CASH/${encodeURIComponent(symbol)}`;
+  // Verified live (2026-12-11, market open) by capturing HDFCBANK depth off
+  // the upstream web page. Exact URL pattern:
+  //   GET /v1/api/stocks_data/v1/tr_live_book/exchange/{NSE|BSE}/segment/CASH/{SYMBOL}/latest
+  // Response: { buyBook: { "1": {price, qty, orderCount}, "2": {...}, … },
+  //             sellBook: { "1": {...}, … }, symbol, tsInMillis, type: "MARKET_DEPTH" }
+  const url = `${upstreamBase()}/v1/api/stocks_data/v1/tr_live_book/exchange/${exchange}/segment/CASH/${encodeURIComponent(symbol)}/latest`;
   try {
     const d = await fetchJson<Record<string, unknown>>(url);
     const nNum = (v: unknown): number => {
@@ -115,11 +120,26 @@ export async function fetchMarketDepth(symbol: string, exchange: NseExchange = '
       const x = typeof v === 'number' ? v : Number(v);
       return Number.isFinite(x) ? x : 0;
     };
-    // Upstream `tr_live_book` returns either a nested { buy: [...], sell: [...] }
-    // object with per-row price/quantity, OR parallel arrays of primitives in
-    // `bidPrice[]/bidQty[]` + `askPrice[]/askQty[]` (the shape the ZeroStake
-    // APK consumes — bidPrice/bidQty/askPrice/askQty literals show up in its
-    // Dart AOT string pool). Normalise both into {price, quantity, orders?}.
+    // Primary shape: { buyBook: { "1": {price, qty, orderCount}, …}, sellBook: {…} }.
+    // Keys "1".."5" are the 5 levels in priority order. Falls through to the
+    // row-array and parallel-primitive shapes other product endpoints use
+    // (F&O / commodity tr_live_book carry a different envelope).
+    const fromPositionMap = (raw: unknown): Array<{ price: number; quantity: number; orders?: number }> => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+      const rows = raw as Record<string, unknown>;
+      const keys = Object.keys(rows).sort((a, b) => Number(a) - Number(b));
+      const out: Array<{ price: number; quantity: number; orders?: number }> = [];
+      for (const k of keys) {
+        const r = rows[k];
+        if (!r || typeof r !== 'object') continue;
+        const row = r as Record<string, unknown>;
+        const price = nNum(row.price ?? row.rate ?? row.bidPrice ?? row.askPrice);
+        const quantity = nNum(row.qty ?? row.quantity ?? row.totalQuantity ?? row.bidQty ?? row.askQty);
+        const orders = nNum(row.orderCount ?? row.orders ?? row.bidOrder ?? row.askOrder);
+        if (price > 0 || quantity > 0) out.push({ price, quantity, orders: orders > 0 ? orders : undefined });
+      }
+      return out;
+    };
     const asRowLevels = (raw: unknown): Array<{ price: number; quantity: number; orders?: number }> => {
       if (!Array.isArray(raw)) return [];
       const out: Array<{ price: number; quantity: number; orders?: number }> = [];
@@ -145,10 +165,10 @@ export async function fetchMarketDepth(symbol: string, exchange: NseExchange = '
       }
       return out;
     };
-    const buys = asRowLevels(d.buy ?? d.bids ?? d.buyMarketDepth)
-      .concat(asRowLevels(d.bidPriceDepth));
-    const sells = asRowLevels(d.sell ?? d.asks ?? d.sellMarketDepth)
-      .concat(asRowLevels(d.askPriceDepth));
+    const buys = fromPositionMap(d.buyBook)
+      .concat(asRowLevels(d.buy ?? d.bids ?? d.buyMarketDepth ?? d.bidPriceDepth));
+    const sells = fromPositionMap(d.sellBook)
+      .concat(asRowLevels(d.sell ?? d.asks ?? d.sellMarketDepth ?? d.askPriceDepth));
     if (!buys.length) buys.push(...asParallelLevels(d.bidPrice, d.bidQty, d.bidOrder));
     if (!sells.length) sells.push(...asParallelLevels(d.askPrice, d.askQty, d.askOrder));
     return {
