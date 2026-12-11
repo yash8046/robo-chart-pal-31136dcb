@@ -362,6 +362,12 @@ export default function FnoTerminalLayout({
             {showIndexPanel && (
               <div className="relative min-h-0 flex-1 bg-background">
                 <FnoTerminalChart
+                  // Key by effective layout + symbol so the chart library is
+                  // torn down and re-created cleanly whenever the user flips
+                  // between modes. Without this the lightweight-charts instance
+                  // held over from a prior mode keeps a stale container ref
+                  // and the chart renders blank after a mode transition.
+                  key={`index-${effectiveLayoutMode}-${kind === 'futures' ? (focusedContractId ?? symbol) : symbol}`}
                   mode="live"
                   // Underlying chart: just the index/futures symbol, no contract id.
                   symbol={kind === 'futures' ? (focusedContractId ?? symbol) : symbol}
@@ -399,6 +405,7 @@ export default function FnoTerminalLayout({
             {showOptionPanel && focusedContractId && expiry && strike != null && (
               <div className="relative min-h-0 flex-1 bg-background">
                 <FnoTerminalChart
+                  key={`option-${effectiveLayoutMode}-${focusedContractId}`}
                   mode="live"
                   symbol={focusedContractId}
                   exchange={inst.exchange === 'BSE' ? 'BSE' : inst.kind === 'commodity' ? 'MCX' : 'NSE'}
@@ -424,6 +431,7 @@ export default function FnoTerminalLayout({
             {showPairPanel && otherSideContractId && expiry && strike != null && (
               <div className="relative min-h-0 flex-1 bg-background">
                 <FnoTerminalChart
+                  key={`pair-${effectiveLayoutMode}-${otherSideContractId}`}
                   mode="live"
                   symbol={otherSideContractId}
                   exchange={inst.exchange === 'BSE' ? 'BSE' : inst.kind === 'commodity' ? 'MCX' : 'NSE'}
