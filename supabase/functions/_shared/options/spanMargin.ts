@@ -6,36 +6,54 @@
 //                        when opening a position, so the server-side lock
 //                        matches the ticket's displayed margin)
 //
-// Proxies Zerodha's public /margin-calculator/SPAN with an in-process cache.
-// Methodology matches NSE SPAN — numbers are within rupees of what Upstox
-// (what ZeroStake displays) returns.
+// Upstream: Upstox's public SPAN calculator. Two-step:
+//   1. Resolve each leg's Upstox instrumentKey (NSE_FO|<token>) via the
+//      /search/open/v1 endpoint, cached for 24 h — tokens are stable per
+//      contract until expiry.
+//   2. POST the basket to /jspan-margin-calculator-pub/v1/open/calculate-margin-basket
+//      and read back `{ spanMargin, exposureMargin, totalMargin }` per leg
+//      plus `requiredMargin`/`finalMargin` at the aggregate.
+//
+// Why Upstox and not Zerodha: live cross-check against the Upstox span
+// calculator on 2026-12-12 returned ₹1,90,337.55 for NIFTY FUT 29 Dec 26
+// SELL 1 lot — ZeroStake's ₹1,91,000 display is within ₹700, Groww's
+// ₹1,93,000 within ₹2,700. Zerodha's public calc ran ₹2,20,303 for the
+// same leg (wider exposure band), which is why our earlier display drifted
+// ~₹28 k over ZS.
 //
 // Keep this module network-light: callers hit it on the hot path (every
-// open_position). The cache absorbs repeat calls for the same instrument.
+// open_position). Both caches absorb repeat calls.
 
 import type { FnoInstrument } from './instruments.ts';
 import type { PricedLeg } from './strategy.ts';
 
-const UPSTREAM = 'https://zerodha.com/margin-calculator/SPAN';
+const SEARCH_URL = 'https://service.upstox.com/search/open/v1';
+const MARGIN_URL = 'https://service.upstox.com/jspan-margin-calculator-pub/v1/open/calculate-margin-basket';
 const CACHE_TTL_MS = 10 * 60_000;
+const KEY_CACHE_TTL_MS = 24 * 60 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
+
+const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
 export interface SpanLeg {
   exchange: 'NFO' | 'BFO' | 'MCX' | 'CDS';
   product: 'OPT' | 'FUT';
-  scrip: string;
+  scrip: string;                 // legacy Zerodha-style encoding (unused by Upstox path, kept for API compat)
   option_type?: 'CE' | 'PE';
   strike_price?: number;
-  qty: number;
+  qty: number;                   // shares (lots × lotSize)
   trade: 'buy' | 'sell';
+  // Added for Upstox lookup. Optional so legacy callers (none in-tree) still compile.
+  symbol?: string;               // e.g. "NIFTY"
+  expiry?: string;               // ISO yyyy-mm-dd, e.g. "2026-12-29"
 }
 
 export interface SpanLegResult {
   span: number;
   exposure: number;
-  spread: number;
+  spread: number;                // Upstox doesn't split spread out; kept at 0 for API compat.
   total: number;
-  net_option_value: number;
+  net_option_value: number;      // Upstox doesn't return NOV; kept at 0.
 }
 
 export interface SpanBasketResult {
@@ -44,24 +62,26 @@ export interface SpanBasketResult {
 }
 interface CacheEntry { result: SpanBasketResult; at: number }
 const cache = new Map<string, CacheEntry>();
+interface KeyCacheEntry { key: string; at: number }
+const keyCache = new Map<string, KeyCacheEntry>();
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const legKey = (leg: SpanLeg) =>
-  [leg.exchange, leg.product, leg.scrip, leg.option_type ?? '', leg.strike_price ?? '', leg.qty, leg.trade].join('|');
+  [leg.exchange, leg.product, leg.symbol ?? leg.scrip, leg.expiry ?? '', leg.option_type ?? '', leg.strike_price ?? '', leg.qty, leg.trade].join('|');
 const basketKey = (legs: SpanLeg[]) => legs.map(legKey).sort().join('||');
 
 /** 2-digit year + 3-letter month, uppercase. "2026-12-29" → "26DEC". */
 export function scripDate(expiry: string): string {
   const [y, m] = expiry.split('-').map((n) => parseInt(n, 10));
-  const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-  return `${String(y).slice(-2)}${months[m - 1]}`;
+  return `${String(y).slice(-2)}${MONTHS[m - 1]}`;
 }
 
 export function scripFor(symbol: string, expiry: string): string {
   return `${symbol.toUpperCase()}${scripDate(expiry)}`;
 }
 
-/** Decide Zerodha exchange code from instrument.kind + symbol. */
+/** Upstox exchange code. Our instruments only go to NFO/BFO/MCX/CDS and
+ *  Upstox labels the segment the same. SENSEX/BANKEX remain BFO. */
 export function exchangeFor(inst: FnoInstrument): SpanLeg['exchange'] {
   if (inst.kind === 'commodity') return 'MCX';
   if (inst.kind === 'currency') return 'CDS';
@@ -69,58 +89,132 @@ export function exchangeFor(inst: FnoInstrument): SpanLeg['exchange'] {
   return 'NFO';
 }
 
-/** POST all legs in one request so Zerodha's calculator applies spread
- *  benefit for defined-risk structures (bear-call, iron condor, etc.).
- *  Returns per-leg `last`-shape rows + aggregate `total`. */
-async function fetchBasket(legs: SpanLeg[], signal: AbortSignal): Promise<SpanBasketResult | null> {
-  const params = new URLSearchParams();
-  params.append('action', 'calculate');
-  for (const leg of legs) {
-    params.append('exchange[]', leg.exchange);
-    params.append('product[]', leg.product);
-    params.append('scrip[]', leg.scrip);
-    params.append('option_type[]', leg.option_type ?? 'CE');
-    params.append('strike_price[]', leg.strike_price != null ? String(leg.strike_price) : '');
-    params.append('qty[]', String(leg.qty));
-    params.append('trade[]', leg.trade);
+/** Upstox tradingSymbol format mirrored from the live search response:
+ *    FUT  → "NIFTY FUT 29 DEC 26"
+ *    OPT  → "NIFTY 25900 CE 11 DEC 25"   (strike stripped of trailing ".0")
+ */
+function tradingSymbolFor(leg: SpanLeg): string {
+  const sym = (leg.symbol ?? '').toUpperCase();
+  const [y, m, d] = (leg.expiry ?? '').split('-').map((n) => parseInt(n, 10));
+  if (!sym || !y || !m || !d) return '';
+  const dateStr = `${String(d).padStart(2, '0')} ${MONTHS[m - 1]} ${String(y).slice(-2)}`;
+  if (leg.product === 'FUT') return `${sym} FUT ${dateStr}`;
+  const strike = Number.isInteger(leg.strike_price ?? 0) ? String(leg.strike_price) : String(leg.strike_price);
+  return `${sym} ${strike} ${leg.option_type ?? 'CE'} ${dateStr}`;
+}
+
+interface UpstoxSearchHit {
+  type: string;
+  attributes: {
+    instrumentKey: string;
+    tradingSymbol: string;
+    segment: string;
+    instrumentType: string;
+    exchange: string;
+    expiry?: string;
+  };
+}
+
+/** Resolve one leg to its Upstox instrumentKey ("NSE_FO|58875") with 24h
+ *  cache. Query is just the symbol (search is loose); we then pick the
+ *  hit whose tradingSymbol matches exactly. */
+async function resolveInstrumentKey(leg: SpanLeg, signal: AbortSignal): Promise<string | null> {
+  const wantTs = tradingSymbolFor(leg);
+  if (!wantTs) return null;
+  const cacheKey = `${leg.exchange}|${wantTs}`;
+  const now = Date.now();
+  const hit = keyCache.get(cacheKey);
+  if (hit && now - hit.at < KEY_CACHE_TTL_MS) return hit.key;
+  const query = leg.symbol ?? '';
+  const url = `${SEARCH_URL}?query=${encodeURIComponent(query)}`;
+  const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+  if (!res.ok) return hit?.key ?? null;
+  const json = await res.json().catch(() => null) as { data?: { searchList?: UpstoxSearchHit[] }; success?: boolean } | null;
+  const list = json?.data?.searchList ?? [];
+  const match = list.find((it) => it.attributes?.tradingSymbol?.toUpperCase() === wantTs.toUpperCase())
+    ?? list.find((it) => it.attributes?.tradingSymbol?.toUpperCase().startsWith(wantTs.toUpperCase().slice(0, -3))); // tolerate YY drift
+  const key = match?.attributes?.instrumentKey;
+  if (key) {
+    keyCache.set(cacheKey, { key, at: now });
+    if (keyCache.size > 2000) {
+      const cutoff = now - KEY_CACHE_TTL_MS;
+      for (const [k, v] of keyCache) if (v.at < cutoff) keyCache.delete(k);
+    }
+    return key;
   }
-  const res = await fetch(UPSTREAM, {
+  return null;
+}
+
+interface UpstoxMarginRow {
+  spanMargin?: number;
+  exposureMargin?: number;
+  totalMargin?: number;
+  additionalMargin?: number;
+  netOptionValue?: number;
+}
+interface UpstoxMarginResponse {
+  success?: boolean;
+  data?: {
+    requiredMargin?: number;
+    finalMargin?: number;
+    margins?: UpstoxMarginRow[];
+  };
+}
+
+/** POST all legs in one request so Upstox applies spread benefit for
+ *  defined-risk structures (bear-call, iron condor, etc.). Returns per-leg
+ *  rows + aggregate. */
+async function fetchBasket(legs: SpanLeg[], signal: AbortSignal): Promise<SpanBasketResult | null> {
+  const instruments: Array<{ instrumentKey: string; side: 'B' | 'S'; quantity: number; product: 'D' }> = [];
+  for (const leg of legs) {
+    const key = await resolveInstrumentKey(leg, signal);
+    if (!key) return null;
+    instruments.push({
+      instrumentKey: key,
+      side: leg.trade === 'buy' ? 'B' : 'S',
+      quantity: leg.qty,
+      product: 'D',
+    });
+  }
+  const body = JSON.stringify({ isMtfMarginRequired: false, instruments });
+  const res = await fetch(MARGIN_URL, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Origin: 'https://upstox.com',
+      Referer: 'https://upstox.com/calculator/span-calculator/',
       'User-Agent': 'Mozilla/5.0 (compatible; AlgoInsightMarginProxy/1.0)',
-      Accept: 'application/json, text/plain, */*',
     },
-    body: params.toString(),
+    body,
     signal,
   });
   if (!res.ok) return null;
-  // Zerodha returns { total: {...}, last: {...} } for a single-leg POST
-  // (where `total` == `last`), but a multi-leg POST returns an ARRAY of
-  // per-leg shapes and the aggregate in `total`. Normalise both shapes.
-  const data = await res.json().catch(() => null) as
-    | { total?: { span?: number; exposure?: number; spread?: number; total?: number; netoptionvalue?: number }; last?: unknown }
-    | null;
-  const t = data?.total;
-  if (!t || typeof t.total !== 'number') return null;
-  const normLeg = (r: { span?: number; exposure?: number; spread?: number; total?: number; netoptionvalue?: number } | null | undefined): SpanLegResult | null => {
-    if (!r || typeof r.total !== 'number') return null;
+  const json = await res.json().catch(() => null) as UpstoxMarginResponse | null;
+  if (!json?.success || !json.data) return null;
+  const rows = json.data.margins ?? [];
+  const toLeg = (r: UpstoxMarginRow | null | undefined): SpanLegResult | null => {
+    if (!r) return null;
     return {
-      span: r2(r.span ?? 0),
-      exposure: r2(r.exposure ?? 0),
-      spread: r2(r.spread ?? 0),
-      total: r2(r.total ?? 0),
-      net_option_value: r2(r.netoptionvalue ?? 0),
+      span: r2(r.spanMargin ?? 0),
+      exposure: r2(r.exposureMargin ?? 0),
+      spread: 0,
+      total: r2(r.totalMargin ?? 0),
+      net_option_value: r2(r.netOptionValue ?? 0),
     };
   };
-  // For a single-leg call Zerodha only returns one `last` object. For a
-  // multi-leg call we don't currently parse the per-leg table (not shipped
-  // in the public endpoint's JSON for all shapes). Each leg row falls back
-  // to null so callers rely on the aggregate; UI shows the basket total.
-  const perLeg: Array<SpanLegResult | null> = legs.length === 1
-    ? [normLeg(data?.last as never)]
-    : legs.map(() => null);
-  return { total: normLeg(t) ?? { span: 0, exposure: 0, spread: 0, total: 0, net_option_value: 0 }, per_leg: perLeg };
+  const perLeg: Array<SpanLegResult | null> = legs.map((_, i) => toLeg(rows[i] ?? null));
+  // Prefer the server-side aggregate (`requiredMargin`) over summing per-leg
+  // rows — on spreads it already includes the benefit. Fall back to sum.
+  const aggregateTotal = typeof json.data.requiredMargin === 'number'
+    ? json.data.requiredMargin
+    : rows.reduce((a, r) => a + (r.totalMargin ?? 0), 0);
+  const aggregateSpan = rows.reduce((a, r) => a + (r.spanMargin ?? 0), 0);
+  const aggregateExp = rows.reduce((a, r) => a + (r.exposureMargin ?? 0), 0);
+  return {
+    total: { span: r2(aggregateSpan), exposure: r2(aggregateExp), spread: 0, total: r2(aggregateTotal), net_option_value: 0 },
+    per_leg: perLeg,
+  };
 }
 
 /** Basket margin with 10-min cache. Single-leg calls remain fast because
@@ -173,6 +267,8 @@ export function toSpanLegs(legs: PricedLeg[], inst: FnoInstrument, expiry: strin
     strike_price: l.kind === 'option' ? l.strike : undefined,
     qty: l.lots * inst.lotSize,
     trade: l.side,
+    symbol: inst.symbol,
+    expiry,
   }));
 }
 
@@ -182,7 +278,7 @@ export function toSpanLegs(legs: PricedLeg[], inst: FnoInstrument, expiry: strin
  *
  *  All legs — including option BUYs — are sent to the calculator so that
  *  spread structures (bear-call, iron condor, etc.) get the correct
- *  spread-benefit reduction. Zerodha returns 0 total for a pure option BUY
+ *  spread-benefit reduction. Upstox returns 0 total for a pure option BUY
  *  single-leg basket (the premium itself is already debited as cash by the
  *  ledger), so this is additive, not double-counted.
  *

@@ -15,6 +15,11 @@ const LegSchema = z.object({
   strike_price: z.number().positive().max(1_000_000).optional(),
   qty: z.number().int().positive().max(1_000_000),
   trade: z.enum(['buy', 'sell']),
+  // Upstox lookup needs the full ISO expiry (day resolution). Legacy
+  // scrip encoding only has YY+MON. Optional so pre-redeploy clients
+  // still hit cache paths; new clients supply both.
+  symbol: z.string().min(1).max(32).optional(),
+  expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 const BodySchema = z.object({ legs: z.array(LegSchema).min(1).max(8) });
 
@@ -38,7 +43,7 @@ Deno.serve(async (req) => {
     per_leg: basket.result?.per_leg ?? body.legs.map(() => null),
     stale: basket.stale,
     as_of: basket.at,
-    source: 'zerodha_span',
-    _v: 'basket-v3',
+    source: 'upstox_span',
+    _v: 'basket-v4',
   });
 });

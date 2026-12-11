@@ -46,6 +46,8 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
         strike_price: l.kind === 'option' ? l.strike : undefined,
         qty: l.lots * perExpiry.lotSize,
         trade: l.side,
+        symbol: l.symbol,
+        expiry: l.expiry,
       });
     }
     return out;
