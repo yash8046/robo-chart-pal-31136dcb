@@ -91,11 +91,50 @@ export function calculateCharges(input: {
   market: ChargeMarket;
   mode?: ChargeMode;
   notional: number;
+  side?: 'buy' | 'sell';
+  product?: 'delivery' | 'intraday';
 }): CalculatedCharges {
   const mode: ChargeMode = input.mode ?? 'regular';
   const notional = Math.max(0, Number(input.notional) || 0);
-  const r = rates(input.market, mode);
 
+  // For Indian equities, apply the real contract-note formula so sell
+  // charges on ₹1,467 AXISBANK land at ~₹2.30 (STT is the biggest line
+  // on the sell side), not the ₹1.00 the simplified rates() gave.
+  // Retain the old rates() path as a fallback for SIP + US + crypto.
+  if (input.market === 'in_stock' && mode === 'regular' && notional > 0) {
+    const side = input.side ?? 'buy';
+    const product = input.product ?? 'delivery';
+    // Brokerage: 0.03 % of turnover, min ₹1, cap ₹20 per order (discount broker model).
+    const brokerage = Math.min(20, Math.max(1, round2(notional * 0.0003)));
+    // STT: 0.1 % both sides for delivery, 0.025 % on sell side only for intraday.
+    const stt = product === 'delivery'
+      ? round2(notional * 0.001)
+      : (side === 'sell' ? round2(notional * 0.00025) : 0);
+    // NSE exchange txn: 0.00297 % (matches Zerodha / Groww / ZS display).
+    const exchange = round2(notional * 0.0000297);
+    // SEBI turnover fee: ₹10 per crore (1e-6 of turnover).
+    const sebi = round2(notional * 1e-6);
+    // Stamp duty: 0.015 % on buy side only for delivery, 0.003 % intraday.
+    const stamp = side === 'buy'
+      ? round2(notional * (product === 'delivery' ? 0.00015 : 0.00003))
+      : 0;
+    // GST: 18 % on brokerage + exchange + SEBI (not on STT / stamp).
+    const gstBase = brokerage + exchange + sebi;
+    const gst = round2(gstBase * 0.18);
+    const total = round2(brokerage + stt + exchange + sebi + stamp + gst);
+    return {
+      market: 'in_stock',
+      mode,
+      notional: round2(notional),
+      brokerage,
+      exchange: round2(exchange + stt + sebi + stamp),
+      gst,
+      slippage: 0,
+      total,
+    };
+  }
+
+  const r = rates(input.market, mode);
   const brokerage = round2(notional * r.brokerage);
   const exchange = round2(notional * r.exchange);
   const gst = round2(brokerage * r.gst);

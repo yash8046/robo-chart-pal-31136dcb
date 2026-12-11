@@ -358,8 +358,8 @@ export default function FnoTerminalTicket({
       <div className="flex rounded-md border border-border/60 bg-card p-0.5" role="group" aria-label="Product type">
         {(
           [
-            ['intraday', 'MIS'],
-            ['delivery', 'NRML'],
+            ['intraday', 'Intraday'],
+            ['delivery', 'Till expiry'],
           ] as const
         ).map(([v, label]) => (
           <button

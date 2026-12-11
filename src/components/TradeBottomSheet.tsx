@@ -659,6 +659,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
               market: isUS ? 'us_stock' : 'in_stock',
               notional,
               mode: 'regular',
+              side: isBuy ? 'buy' : 'sell',
+              product: 'delivery',
             });
             const totalDebit = isBuy || orderType === 'bracket' ? notional + charges.total : notional - charges.total;
             return (
