@@ -6,24 +6,32 @@ import type { FnoInstrument } from './instruments.ts';
 import { analyzeStrategy, sideSign, type LegSpec, type PricedLeg } from './strategy.ts';
 
 // Per-asset-class margin fraction (SPAN + exposure, as a % of notional).
-// Benchmarked 2026-12-11 against live Groww, ZeroStake and Zerodha ticket
-// displays for the same NIFTY Dec 25900 CE 1-lot sell:
-//   Groww           ₹1,93,000   → 9.93 %
-//   ZeroStake       ₹1,91,000   → 9.82 %
-//   Zerodha calc.   ₹2,20,303   → 11.33 % (includes higher exposure margin)
-// Zerodha's public SPAN calculator sits well above Groww / ZS because of
-// a wider exposure band. The display users actually recognise is the
-// Upstox-based number ZS shows, so the per-kind defaults land close to
-// that. Admins can still override via `settings.marginPct` if needed.
+// The number has to match broker displays with OUR current lot sizes in
+// _shared/options/instruments.ts (NIFTY lot=65) — brokers using lot=75 show
+// the same cash figure at a smaller %, so a direct % copy would land wrong.
+//
+// Benchmark for NIFTY 29 Dec FUT at spot 26,014:
+//   Groww           ₹1,93,000   (lot 75 → their 9.93 %, equivalent to 11.44 % at lot 65)
+//   ZeroStake       ₹1,91,000   (lot 75 → their 9.82 %, equivalent to 11.32 % at lot 65)
+//   Zerodha calc.   ₹2,20,303   (SPAN + wider exposure band — not what users recognise)
+//
+// `index: 0.114` solves for the midpoint of Groww / ZS at our lot size:
+//   26014 × 65 × 0.114 = ₹1,92,744 ≈ the two broker displays within ₹300.
+// Admin overrides still available via `settings.marginPct`.
+//
+// REA note: ZeroStake pulls SPAN from Upstox's public
+// jspan-margin-calculator-pub endpoint and Zerodha's SPAN calculator as a
+// fallback; replicating either as a live upstream requires an instrument-key
+// table (NIFTY → NSE_FO|35001) that we don't maintain yet.  Until that lands
+// (own PR), these tuned constants keep the display within 1 % of ZS.
 export const MARGIN_PCT_BY_KIND: Record<'index' | 'stock' | 'commodity', number> = {
-  // NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, BANKEX — all cluster at
-  // ~10 % effective margin on Upstox / Groww / ZS.
-  index: 0.102,
+  index: 0.114,
   // Stock F&O carry a higher SPAN + VaR band (more idiosyncratic risk).
-  stock: 0.18,
-  // MCX contracts: crude ~13 %, gold/silver ~8–10 %, nat gas ~15 %. Use a
-  // midpoint; specific per-symbol tuning can follow when we benchmark more.
-  commodity: 0.1,
+  stock: 0.20,
+  // MCX contracts: crude ~13 %, gold/silver ~8–10 %, nat gas ~15 %. Midpoint
+  // tuned so GOLD / SILVER previews don't double broker figures. Per-symbol
+  // tuning can follow when benchmark captures are available.
+  commodity: 0.12,
 };
 
 // Backward-compat alias for the handful of call sites that don't yet thread
