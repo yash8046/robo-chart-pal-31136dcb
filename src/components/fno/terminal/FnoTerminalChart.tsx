@@ -84,6 +84,17 @@ export interface LatestBarSummary {
 
 export type FnoChartSource = 'upstream-auth' | 'upstream-anon' | 'yahoo' | null;
 
+// Per-(symbol, exchange, interval) in-memory bar cache so switching back
+// to a previously-loaded timeframe shows the old bars instantly while the
+// fresh fetch (~0.5–2 s for upstream) runs in the background. 30 s TTL
+// matches the live-chart refresh interval below.
+interface ChartCacheEntry {
+  bars: Array<{ time: number; open: number; high: number; low: number; close: number; volume?: number | null }>;
+  source: FnoChartSource;
+  at: number;
+}
+const chartCache = new Map<string, ChartCacheEntry>();
+
 interface LiveProps extends CommonProps {
   mode: 'live';
   /** Fires when the chart loads or refreshes with the latest closed bar so the
@@ -168,14 +179,22 @@ function LiveCandleChart({
   // pass the contract id (e.g. MCX_GOLD04DEC26FUT) — the upstream commodity_fo
   // chart endpoint keys on contract id, not on the cash symbol. For NSE/BSE
   // we keep the symbol path (CASH segment) the chart service expects.
+  const previousDepsRef = useRef<{ symbol: string; exchange: string }>({ symbol, exchange });
   useEffect(() => {
     let cancelled = false;
-    // Drop the previous contract's candles the instant we switch symbols so
-    // the chart doesn't display the old series (and the overlay doesn't keep
-    // showing the previous LTP/volume) during the ~0.5–2 s the upstream fetch.
-    setCandles([]);
-    onLatestBar?.(null);
-    onSourceChange?.(null);
+    // Only clear the chart when the underlying CONTRACT changes (new symbol or
+    // exchange) — those series are logically incompatible. On a timeframe
+    // change alone (e.g. 1m → 5m), keep the existing bars visible so the chart
+    // doesn't flash blank for the ~0.5–2 s the upstream fetch takes. Matches
+    // the ZeroStake behaviour of refreshing the series in place.
+    const prev = previousDepsRef.current;
+    const contractChanged = prev.symbol !== symbol || prev.exchange !== exchange;
+    previousDepsRef.current = { symbol, exchange };
+    if (contractChanged) {
+      setCandles([]);
+      onLatestBar?.(null);
+      onSourceChange?.(null);
+    }
 
     // Yahoo quotes commodities in USD (GC=F ≈ $2,600 per oz) but MCX prices
     // are in INR per 10 g — we don't want the chart axis to be off by 20×.
@@ -214,6 +233,15 @@ function LiveCandleChart({
       } catch { return false; }
     };
 
+    // In-memory per-(symbol, exchange, interval) cache. Switching back to a
+    // previously-loaded timeframe is instant; the fresh fetch still runs
+    // in the background to refresh bars.
+    const cacheKey = `${symbol}|${exchange}|${intervalMinutes}`;
+    const cached = chartCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < 30_000) {
+      setCandles(cached.bars);
+      onSourceChange?.(cached.source);
+    }
     const load = async () => {
       const end = Date.now();
       const start = end - (intervalMinutes <= 5 ? 7 : intervalMinutes <= 60 ? 30 : 365) * 86400_000;
@@ -227,10 +255,11 @@ function LiveCandleChart({
         });
         if (cancelled) return;
         if (res?.candles?.length) {
-          setCandles(
-            res.candles.map(c => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5] ?? null })),
-          );
-          onSourceChange?.(res.source === 'upstream-auth' ? 'upstream-auth' : 'upstream-anon');
+          const bars = res.candles.map(c => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5] ?? null }));
+          const source = res.source === 'upstream-auth' ? 'upstream-auth' : 'upstream-anon';
+          setCandles(bars);
+          onSourceChange?.(source as FnoChartSource);
+          chartCache.set(cacheKey, { bars, source: source as FnoChartSource, at: Date.now() });
           return;
         }
         // the upstream returned empty — most common on MCX where the public chart

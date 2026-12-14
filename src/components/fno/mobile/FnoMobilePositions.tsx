@@ -17,6 +17,7 @@ import {
 import { netGreeks } from '../../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { ExitAllSwipe } from '../ExitAllSwipe';
 
 const legLabel = (l: FnoPosition['legs'][number]) =>
   `${l.side === 'buy' ? 'B' : 'S'} ${l.lots}× ${l.kind === 'future' ? 'FUT' : `${l.strike} ${l.optionType}`}`;
@@ -69,7 +70,17 @@ function PositionCard({
   const isGain = (mtm ?? 0) > 0;
   const isLoss = (mtm ?? 0) < 0;
   return (
-    <article className="overflow-hidden rounded-2xl border border-border/40 bg-card/40">
+    <article className={cn(
+      'glass-card relative overflow-hidden rounded-2xl',
+      isGain && 'border-gain/25',
+      isLoss && 'border-loss/25',
+    )}>
+      {(isGain || isLoss) && (
+        <span aria-hidden className={cn(
+          'pointer-events-none absolute inset-y-0 left-0 w-0.5',
+          isGain ? 'bg-gain/70' : 'bg-loss/70',
+        )} />
+      )}
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
@@ -134,6 +145,7 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
   const account = useFnoAccount();
   const { awardXP, unlockAchievement, trackFeatureUse } = useGamificationContext();
   const [closingId, setClosingId] = useState<string | null>(null);
+  const [exitingAll, setExitingAll] = useState(false);
   const [filter, setFilter] = useState<'open' | 'closed'>('open');
 
   if (account.isLoading)
@@ -174,11 +186,25 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
     exportCsv(a.history);
     trackFeatureUse('export_uses').catch(() => {});
   };
+  // Sequential close — the account's version CAS rejects parallel writes.
+  const closeAll = async () => {
+    if (exitingAll || !marketOpen || a.positions.length === 0) return;
+    setExitingAll(true);
+    const ids = a.positions.map(p => p.id);
+    let closed = 0, failed = 0;
+    for (const id of ids) {
+      try { await account.close.mutateAsync(id); closed += 1; }
+      catch { failed += 1; }
+    }
+    setExitingAll(false);
+    if (failed === 0) toast.success(`Exited ${closed} position${closed === 1 ? '' : 's'}`);
+    else toast.warning(`Exited ${closed}, ${failed} failed`);
+  };
 
   return (
     <div className="space-y-3 px-3 pt-3">
       {/* Summary card */}
-      <div className="rounded-2xl border border-border/40 bg-card/50 p-4">
+      <div className="glass-card rounded-2xl p-4">
         <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Realized P&L</p>
         <p className={cn('mt-0.5 font-mono text-2xl font-bold tabular-nums', pnlCls(realized))}>
           {realized >= 0 ? '+' : ''}
@@ -192,7 +218,7 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
       </div>
 
       {/* Open/Closed filter */}
-      <div className="flex rounded-full bg-card/40 p-1">
+      <div className="glass-pill flex rounded-full p-1">
         <button
           type="button"
           onClick={() => setFilter('open')}
@@ -227,11 +253,19 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
                 <PositionCard
                   key={p.id}
                   position={p}
-                  closing={closingId === p.id}
+                  closing={closingId === p.id || exitingAll}
                   marketOpen={marketOpen}
                   onClose={() => close(p.id)}
                 />
               ))}
+              {a.positions.length > 1 && (
+                <ExitAllSwipe
+                  count={a.positions.length}
+                  busy={exitingAll}
+                  marketOpen={marketOpen}
+                  onConfirm={closeAll}
+                />
+              )}
             </div>
           )}
           {!marketOpen && a.positions.length > 0 && (

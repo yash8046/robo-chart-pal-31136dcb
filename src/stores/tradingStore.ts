@@ -307,7 +307,7 @@ interface TradingState {
   setSelectedSymbol: (symbol: string) => void;
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US', opts?: { convertBalance?: boolean }) => void;
-  executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number, yahooSymbol?: string) => Promise<boolean>;
+  executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number, yahooSymbol?: string, product?: 'intraday' | 'delivery') => Promise<boolean>;
   placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null; timeoutAtOverride?: string | null }) => Promise<boolean>;
   placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null; timeoutAtOverride?: string | null }) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
@@ -663,7 +663,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     set(updates);
   },
 
-  executeTrade: async (symbol, side, price, quantity, yahooSymbol) => {
+  executeTrade: async (symbol, side, price, quantity, yahooSymbol, product = 'delivery') => {
     // Reset outcome tracker so UI can read the result of THIS attempt.
     set({ lastTradeOutcome: null });
     if (!requireAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.')) return false;
@@ -716,13 +716,21 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     // The server fetches the live price, re-checks market hours and available
     // cash (excluding cash reserved for pending orders) and records the trade.
+    // Intraday sells may exceed held quantity (short-sell via pt_market_sell
+    // which opens a short at 25% margin); delivery sells still block on
+    // insufficient holdings client-side so the user gets instant feedback.
     const pos = side === 'sell' ? state.positions.find(p => p.symbol === symbol) : undefined;
-    if (side === 'sell' && (!pos || quantity > pos.quantity)) return false;
+    if (side === 'sell' && product === 'delivery' && (!pos || quantity > pos.quantity)) return false;
+    // Short-sell path: no position_id so the server opens a new short row
+    // (pt_market_sell requires a symbol + null position_id for the short
+    // branch). A partial sell of held + short is handled server-side.
+    const willShort = side === 'sell' && product === 'intraday' && (!pos || quantity > pos.quantity);
     let res;
     try {
       res = await paperTrade({
         action: 'stock_market', side, symbol, yahoo_symbol: fetchSymbol || null, quantity,
-        position_id: pos?.id ?? null, trade_id: crypto.randomUUID(),
+        position_id: willShort ? null : (pos?.id ?? null), trade_id: crypto.randomUUID(),
+        product,
       });
     } catch (e) {
       if (e instanceof PaperTradeError && (e.code === 'insufficient_balance' || e.code === 'insufficient_quantity')) return false;

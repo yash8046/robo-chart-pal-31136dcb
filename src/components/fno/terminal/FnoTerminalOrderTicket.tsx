@@ -110,6 +110,10 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
       strike_price: ticket.kind === 'option' ? ticket.strike : undefined,
       qty: preview.units,
       trade: side,
+      // Upstox instrumentKey resolver on the server needs the native symbol
+      // and ISO expiry (day resolution — scrip encoding only has YY+MON).
+      symbol: quote.symbol,
+      expiry: ticket.expiry,
     };
   }, [inst, preview, ticket, side, quote.symbol]);
   const span = useSpanMargin(spanLeg ? [spanLeg] : null);

@@ -211,8 +211,13 @@ Deno.serve(async req => {
   const auth = await authenticateOptional(req, corsHeaders);
   if (auth.error) return auth.error;
   const rateKey = auth.userId ?? anonRateKey(req);
-  // Cap concurrent connections per key via the rate limiter: 10 opens/min.
-  const limit = await rateLimitCheck({ scope: 'fno-stream-open', key: rateKey, max: 10, windowSeconds: 60 });
+  // Cap concurrent connections per key via the rate limiter. The F&O terminal
+  // opens two WS per mount (one for the full chain via useFnoStream, one for
+  // the focused contract via useFnoBatchTicks), plus the top-indices stream;
+  // a page reload or HMR cycle used to bump against the old 10/min cap and
+  // the client's native "WebSocket connection failed" console warning would
+  // fire. 30/min keeps the noisy-case guard without blocking normal use.
+  const limit = await rateLimitCheck({ scope: 'fno-stream-open', key: rateKey, max: 30, windowSeconds: 60 });
   if (!limit.allowed) {
     return new Response(JSON.stringify({ error: 'Too many stream openings.' }), {
       status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },

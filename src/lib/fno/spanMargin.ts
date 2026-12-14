@@ -1,9 +1,11 @@
 // Client hook for the fno-span-margin edge function.
 //
-// Server-side (supabase/functions/fno-span-margin) proxies Zerodha's public
-// SPAN+exposure calculator. This hook sends the current ticket's legs and
-// returns the real margin number so the ticket shows "Req ₹1,08,594" that
-// matches ZeroStake's display, not the flat 11.36% approximation.
+// Server-side (supabase/functions/fno-span-margin) proxies Upstox's public
+// SPAN+exposure calculator — same source ZeroStake displays. This hook
+// sends the current ticket's legs (with native symbol + ISO expiry so the
+// server can resolve Upstox instrumentKeys) and returns the real margin
+// number so the ticket shows "Req ₹1,90,337.55" that matches Upstox's
+// display, not the flat 11.4 % approximation.
 //
 // Falls back silently to null when the upstream is unreachable — the caller
 // should use the ledger's own `requiredMargin()` in that case.
@@ -21,6 +23,11 @@ export interface SpanLeg {
   strike_price?: number;
   qty: number;
   trade: 'buy' | 'sell';
+  // Upstox lookup needs the full ISO expiry (day resolution) and native
+  // symbol — scrip encoding only carries YY+MON. Optional so old code paths
+  // still compile; new callers (FnoTerminalTicket) always set both.
+  symbol?: string;
+  expiry?: string;
 }
 
 export interface SpanMarginResult {
@@ -28,7 +35,7 @@ export interface SpanMarginResult {
   per_leg: Array<{ span: number; exposure: number; spread: number; total: number; net_option_value?: number } | null>;
   stale: boolean;
   as_of: number;
-  source: 'zerodha_span';
+  source: 'upstox_span';
 }
 
 /** Format an ISO expiry "2026-12-29" as Zerodha's scrip date tail "26DEC"

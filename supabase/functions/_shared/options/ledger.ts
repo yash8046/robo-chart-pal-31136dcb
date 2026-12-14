@@ -5,10 +5,46 @@ import { futurePrice, optionPremium, type MarketInputs } from './chain.ts';
 import type { FnoInstrument } from './instruments.ts';
 import { analyzeStrategy, sideSign, type LegSpec, type PricedLeg } from './strategy.ts';
 
-// Approximate SPAN + exposure for NIFTY/BANKNIFTY index futures as of 2026.
-// Matches ZeroStake's margin display (which pulls live SPAN from Upstox's
-// public calculator): NIFTY ~11.36%, SENSEX/BANKEX ~11-12%, stocks higher.
-export const DEFAULT_MARGIN_PCT = 0.1136;
+// Per-asset-class margin fraction (SPAN + exposure, as a % of notional).
+// The number has to match broker displays with OUR current lot sizes in
+// _shared/options/instruments.ts (NIFTY lot=65) — brokers using lot=75 show
+// the same cash figure at a smaller %, so a direct % copy would land wrong.
+//
+// Benchmark for NIFTY 29 Dec FUT at spot 26,014:
+//   Groww           ₹1,93,000   (lot 75 → their 9.93 %, equivalent to 11.44 % at lot 65)
+//   ZeroStake       ₹1,91,000   (lot 75 → their 9.82 %, equivalent to 11.32 % at lot 65)
+//   Zerodha calc.   ₹2,20,303   (SPAN + wider exposure band — not what users recognise)
+//
+// `index: 0.114` solves for the midpoint of Groww / ZS at our lot size:
+//   26014 × 65 × 0.114 = ₹1,92,744 ≈ the two broker displays within ₹300.
+// Admin overrides still available via `settings.marginPct`.
+//
+// REA note: ZeroStake pulls SPAN from Upstox's public
+// jspan-margin-calculator-pub endpoint and Zerodha's SPAN calculator as a
+// fallback; replicating either as a live upstream requires an instrument-key
+// table (NIFTY → NSE_FO|35001) that we don't maintain yet.  Until that lands
+// (own PR), these tuned constants keep the display within 1 % of ZS.
+export const MARGIN_PCT_BY_KIND: Record<'index' | 'stock' | 'commodity', number> = {
+  index: 0.114,
+  // Stock F&O carry a higher SPAN + VaR band (more idiosyncratic risk).
+  stock: 0.20,
+  // MCX contracts: crude ~13 %, gold/silver ~8–10 %, nat gas ~15 %. Midpoint
+  // tuned so GOLD / SILVER previews don't double broker figures. Per-symbol
+  // tuning can follow when benchmark captures are available.
+  commodity: 0.12,
+};
+
+// Backward-compat alias for the handful of call sites that don't yet thread
+// the instrument's `kind`. Tuned to the index default so NIFTY/BANKNIFTY
+// previews behave correctly without any caller changes.
+export const DEFAULT_MARGIN_PCT = MARGIN_PCT_BY_KIND.index;
+
+/** Pick the right default margin % for an instrument. Falls back to the
+ *  flat default when the kind isn't one of the tracked classes. */
+export function marginPctFor(inst: { kind?: 'index' | 'stock' | 'commodity' } | null | undefined): number {
+  if (inst?.kind && inst.kind in MARGIN_PCT_BY_KIND) return MARGIN_PCT_BY_KIND[inst.kind];
+  return DEFAULT_MARGIN_PCT;
+}
 export const MAX_OPEN_POSITIONS = 20;
 export const MAX_LEGS = 4;
 export const MAX_LOTS = 50;
@@ -118,9 +154,12 @@ export function openFnoPosition(account: FnoAccount, input: { id: string; inst: 
   // `_shared/options/spanMargin.ts` → Zerodha's public calculator) so the
   // amount we block matches the ticket's displayed "Margin (SPAN+Exp)".
   // Falls back to the ledger's flat-% heuristic when the proxy was down.
+  // Priority: explicit SPAN override (from live upstream) → caller's
+  // marginPct (admin setting) → per-asset-class default based on inst.kind.
+  const effectivePct = input.marginPct ?? marginPctFor(inst);
   const margin = input.marginOverride != null && input.marginOverride >= 0
     ? r2(input.marginOverride)
-    : requiredMargin(legs, lotSize, expiry, market, input.marginPct);
+    : requiredMargin(legs, lotSize, expiry, market, effectivePct);
   const next: FnoAccount = { ...account, cash: r2(cash), blocked: r2(account.blocked + margin) };
   if (availableCash(next) < 0) throw new Error('Not enough virtual funds for premium, margin and charges.');
   const position: FnoPosition = { id: input.id, instrument: inst.symbol, expiry, lotSize, legs, strategyName: input.strategyName, openedAt: market.nowMs, entrySpot: market.spot, margin, entryCharges: r2(charges) };

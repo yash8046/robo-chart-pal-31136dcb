@@ -25,6 +25,7 @@ import {
 import {
   availableCash,
   legCharges,
+  marginPctFor,
   positionMtm,
   priceLeg,
   requiredMargin,
@@ -33,6 +34,7 @@ import { roundToTick } from '../../../../supabase/functions/_shared/options/orde
 import type { LegSpec } from '../../../../supabase/functions/_shared/options/strategy';
 import { inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
+import { useSpanMargin, zerodhaExchange, zerodhaScrip, type SpanLeg } from '@/lib/fno/spanMargin';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import type { FnoTerminalTicket as TicketPayload } from './FnoTerminalOrderTicket';
 
@@ -81,7 +83,14 @@ export default function FnoTerminalTicket({
   const settings = useFnoSettings();
   const { awardXP, unlockAchievement } = useGamificationContext();
 
-  const marginPct = settings.marginPct;
+  // Per-asset-class margin tuning (index 10.2 %, equity 18 %, commodity
+  // 10 %). The flat 11.36 % used previously made NIFTY previews land at
+  // ₹2.03 L vs Groww's ₹1.93 L and ZeroStake's ₹1.91 L; this per-kind
+  // default closes that gap. The admin `fno_margin_pct` flag is ignored
+  // when F&O is on a separate project (per FNO_SPLIT_IGNORED_FLAGS), so
+  // we don't honour the settings override here either.
+  const baseInstForPct = findInstrument(quote.symbol);
+  const marginPct = marginPctFor(baseInstForPct);
   const tradingKill = settings.tradingKill;
 
   const marketOpen = !!quote.marketOpen;
@@ -127,8 +136,50 @@ export default function FnoTerminalTicket({
     return perSide;
   }, [inst, quote, ticket, lots, marginPct, liveLtp]);
 
-  const buyMargin = preview?.buy.margin ?? 0;
-  const sellMargin = preview?.sell.margin ?? 0;
+  // Live Upstox SPAN per side — same source ZeroStake displays. Each side
+  // is its own basket (buy and sell of the same future would delta-hedge
+  // and the calculator would return ~0). React Query caches each side 60 s;
+  // the server caches 10 min, so repeat quotes are free.
+  const marketKind = baseInst?.kind as 'index' | 'stock' | 'commodity' | 'currency' | undefined;
+  const buySpanLeg = useMemo<SpanLeg | null>(() => {
+    if (!inst || !preview) return null;
+    // Option BUY: the premium IS the cash — SPAN returns 0, skip the call.
+    if (ticket.kind === 'option') return null;
+    return {
+      exchange: zerodhaExchange(quote.symbol, marketKind),
+      product: 'FUT',
+      scrip: zerodhaScrip(quote.symbol, ticket.expiry),
+      qty: lots * inst.lotSize,
+      trade: 'buy',
+      symbol: quote.symbol,
+      expiry: ticket.expiry,
+    };
+  }, [inst, preview, ticket, lots, quote.symbol, marketKind]);
+  const sellSpanLeg = useMemo<SpanLeg | null>(() => {
+    if (!inst || !preview) return null;
+    return {
+      exchange: zerodhaExchange(quote.symbol, marketKind),
+      product: ticket.kind === 'future' ? 'FUT' : 'OPT',
+      scrip: zerodhaScrip(quote.symbol, ticket.expiry),
+      option_type: ticket.kind === 'option' ? ticket.optionType : undefined,
+      strike_price: ticket.kind === 'option' ? ticket.strike : undefined,
+      qty: lots * inst.lotSize,
+      trade: 'sell',
+      symbol: quote.symbol,
+      expiry: ticket.expiry,
+    };
+  }, [inst, preview, ticket, lots, quote.symbol, marketKind]);
+  const buySpan = useSpanMargin(buySpanLeg ? [buySpanLeg] : null);
+  const sellSpan = useSpanMargin(sellSpanLeg ? [sellSpanLeg] : null);
+
+  // Prefer live Upstox SPAN (already includes the broker cash-margin
+  // buffer applied server-side in spanMargin.ts) when available; fall
+  // back to the ledger's flat-% heuristic (handles mid-flight queries
+  // + outages) so the ticket never shows a blank Margin value.
+  const buySpanTotal = buySpan.data?.total.total ?? 0;
+  const sellSpanTotal = sellSpan.data?.total.total ?? 0;
+  const buyMargin = buySpanTotal > 0 ? buySpanTotal : (preview?.buy.margin ?? 0);
+  const sellMargin = sellSpanTotal > 0 ? sellSpanTotal : (preview?.sell.margin ?? 0);
 
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0;
   const avail = account.data ? availableCash(account.data.account) : null;
@@ -210,135 +261,181 @@ export default function FnoTerminalTicket({
     );
   };
 
-  // Buy / Sell row. Solid green / red, nothing else inside — the required
-  // margin and estimated order value live on a single line above this block,
-  // so the CTA stays pure. The quantity stepper is its own row above.
+  // Shared row: Buy − Qty − Sell. Restrained green/red (no gradient, no
+  // glow); solid tinted surface with full-weight label.
   const buySellRow = (
-    <div className="grid grid-cols-2 gap-2">
+    <div
+      className="grid items-stretch gap-2"
+      style={{ gridTemplateColumns: '1fr auto 1fr' }}
+    >
       <button
         type="button"
         disabled={!canSubmit}
         onClick={() => submit('buy')}
         aria-label={`Buy ${symbolLabel}${preview ? ` with margin ${inr(preview.buy.margin, 0)}` : ''}`}
         className={cn(
-          'flex min-h-12 items-center justify-center rounded-md bg-gain text-[14px] font-semibold tracking-wide text-white transition-colors active:bg-gain/90',
-          !canSubmit && 'opacity-40',
+          'relative flex min-h-14 flex-col items-center justify-center gap-0 rounded-md bg-gain text-white transition-colors active:bg-gain/90',
+          !canSubmit && 'opacity-50',
         )}
       >
-        {pending === 'buy' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buy'}
+        {pending === 'buy' ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <>
+            <span className="text-[13px] font-bold leading-none tracking-wide">BUY</span>
+            <span className="mt-1 font-mono text-[10px] font-semibold tabular-nums text-white/85">
+              {preview ? inr(buyMargin, 0) : '—'}
+            </span>
+          </>
+        )}
       </button>
+
+      <div className="flex min-w-[108px] items-center rounded-md border border-border/60 bg-card">
+        <button
+          type="button"
+          aria-label="Decrease lots"
+          onClick={() => setLots(l => Math.max(1, l - 1))}
+          className="min-h-14 min-w-10 rounded-l-md text-muted-foreground hover:text-foreground"
+        >
+          <Minus className="mx-auto h-4 w-4" />
+        </button>
+        <div className="flex min-w-[56px] flex-col items-center justify-center px-1 font-mono tabular-nums">
+          <span className="text-base font-bold leading-none">{lots * (inst?.lotSize ?? 0)}</span>
+          <span className="mt-0.5 text-[9px] font-normal text-muted-foreground">{lots} lot{lots > 1 ? 's' : ''}</span>
+        </div>
+        <button
+          type="button"
+          aria-label="Increase lots"
+          onClick={() => setLots(l => Math.min(200, l + 1))}
+          className="min-h-14 min-w-10 rounded-r-md text-muted-foreground hover:text-foreground"
+        >
+          <Plus className="mx-auto h-4 w-4" />
+        </button>
+      </div>
+
       <button
         type="button"
         disabled={!canSubmit}
         onClick={() => submit('sell')}
         aria-label={`Sell ${symbolLabel}${preview ? ` with margin ${inr(preview.sell.margin, 0)}` : ''}`}
         className={cn(
-          'flex min-h-12 items-center justify-center rounded-md bg-loss text-[14px] font-semibold tracking-wide text-white transition-colors active:bg-loss/90',
-          !canSubmit && 'opacity-40',
+          'relative flex min-h-14 flex-col items-center justify-center gap-0 rounded-md bg-loss text-white transition-colors active:bg-loss/90',
+          !canSubmit && 'opacity-50',
         )}
       >
-        {pending === 'sell' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Sell'}
-      </button>
-    </div>
-  );
-
-  // Quantity stepper — own row, full width, tap targets 44×44. The number is
-  // the contract-unit count (lots × lotSize); "N lot(s)" is a hint, not a
-  // separate row.
-  const qtyRow = (
-    <div className="flex items-center justify-between gap-2">
-      <button
-        type="button"
-        aria-label="Decrease lots"
-        onClick={() => setLots(l => Math.max(1, l - 1))}
-        className="flex min-h-11 min-w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <Minus className="h-4 w-4" />
-      </button>
-      <div className="flex flex-col items-center font-mono tabular-nums leading-none">
-        <span className="text-[17px] font-semibold text-foreground">{lots * (inst?.lotSize ?? 0)}</span>
-        <span className="mt-1 text-[10px] font-normal text-muted-foreground">
-          {lots} lot{lots > 1 ? 's' : ''}
-        </span>
-      </div>
-      <button
-        type="button"
-        aria-label="Increase lots"
-        onClick={() => setLots(l => Math.min(200, l + 1))}
-        className="flex min-h-11 min-w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <Plus className="h-4 w-4" />
+        {pending === 'sell' ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <>
+            <span className="text-[13px] font-bold leading-none tracking-wide">SELL</span>
+            <span className="mt-1 font-mono text-[10px] font-semibold tabular-nums text-white/85">
+              {preview ? inr(sellMargin, 0) : '—'}
+            </span>
+          </>
+        )}
       </button>
     </div>
   );
 
   const typeTogglePair = (
     <>
-      <div className="flex border-b border-border/50" role="group" aria-label="Order type">
-        <SegItem active={orderType === 'market'} onClick={() => setOrderType('market')}>Market</SegItem>
-        <SegItem active={orderType === 'limit'} onClick={() => setOrderType('limit')}>Limit</SegItem>
+      <div className="flex rounded-md border border-border/60 bg-card p-0.5" role="group" aria-label="Order type">
+        {(['market', 'limit'] as const).map(t => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setOrderType(t)}
+            aria-pressed={orderType === t}
+            className={cn(
+              'min-h-9 flex-1 rounded-sm text-[11px] font-bold capitalize transition-colors',
+              orderType === t ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+            )}
+          >
+            {t}
+          </button>
+        ))}
       </div>
-      <div className="flex border-b border-border/50" role="group" aria-label="Product type">
-        <SegItem active={product === 'intraday'} onClick={() => setProduct('intraday')} ariaLabel="Intraday">Intraday</SegItem>
-        <SegItem active={product === 'delivery'} onClick={() => setProduct('delivery')} ariaLabel="Till expiry">Till expiry</SegItem>
+      <div className="flex rounded-md border border-border/60 bg-card p-0.5" role="group" aria-label="Product type">
+        {(
+          [
+            ['intraday', 'Intraday'],
+            ['delivery', 'Till expiry'],
+          ] as const
+        ).map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setProduct(v)}
+            aria-pressed={product === v}
+            className={cn(
+              'min-h-9 flex-1 rounded-sm text-[11px] font-bold transition-colors',
+              product === v ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </>
   );
 
   const limitRow = orderType === 'limit' ? (
-    <label className="flex items-center gap-3">
-      <span className="text-[11px] font-medium text-muted-foreground">Limit</span>
+    <label className="block">
+      <span className="text-[9px] uppercase tracking-wider text-muted-foreground">Limit price</span>
       <input
         inputMode="decimal"
         value={limit}
         onChange={e => setLimit(e.target.value)}
         placeholder={preview?.buy.price.toFixed(2)}
-        className="min-h-10 flex-1 border-b border-border/60 bg-transparent text-right font-mono text-[15px] font-semibold tabular-nums outline-none focus:border-[color:hsl(var(--primary))]"
+        className="mt-1 min-h-10 w-full rounded-md border border-border/60 bg-card px-3 text-right font-mono text-sm font-semibold tabular-nums outline-none focus:border-primary/40"
       />
     </label>
   ) : null;
 
   // ── BOTTOM (mobile) layout ──────────────────────────────────────────────
-  // One continuous surface, hairline rules between rows (not boxed cards).
-  // Order of information: order type → product → [limit price if Limit] →
-  // quantity → one-line req summary → Buy / Sell. The symbol + LTP live in
-  // the top header, so nothing is repeated here.
   if (layout === 'bottom') {
     return (
       <div className="shrink-0 border-t border-border/60 bg-background">
-        <div className="grid grid-cols-2 gap-x-3 px-3" role="group" aria-label="Order settings">
-          {typeTogglePair}
-        </div>
-
-        {/* Limit price — shown only for Limit orders. Kept out of DOM when
-         *  Market is active so the qty row sits right under the segmented
-         *  controls; the few px of layout shift on toggle is intentional and
-         *  gives a visible confirmation that Limit was selected. */}
-        {orderType === 'limit' && <div className="px-3 pt-2">{limitRow}</div>}
-
-        <div className="px-3 pt-2">{qtyRow}</div>
-
-        {/* Req. margin (both sides) + estimated value — single compact line. */}
-        <div className="flex items-baseline justify-between gap-3 border-t border-border/40 px-3 pt-2 text-[11px] text-muted-foreground">
-          <span className="flex items-baseline gap-2">
-            <span>Req</span>
-            <span className="font-mono tabular-nums text-foreground">
-              {preview ? inr(buyMargin, 0) : '—'}
-            </span>
-            <span className="opacity-60">/</span>
-            <span className="font-mono tabular-nums text-foreground">
-              {preview ? inr(sellMargin, 0) : '—'}
-            </span>
+        {/* Thin status strip — symbol + net lot + P&L + avail. One row. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/60 px-4 py-1.5 text-[11px]">
+          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-foreground">
+            {symbolLabel}
           </span>
-          {orderValue != null && (
-            <span className="flex items-baseline gap-2">
-              <span>Value</span>
-              <span className="font-mono tabular-nums text-foreground">{inr(orderValue, 0)}</span>
+          {account.data && (
+            <>
+              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                Net <span className={cn('font-semibold', netLots > 0 ? 'text-gain' : netLots < 0 ? 'text-loss' : 'text-foreground')}>
+                  {netLots > 0 ? '+' : ''}{netLots}
+                </span>
+              </span>
+              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                P&amp;L <span className={cn('font-semibold tabular-nums', (pnl ?? 0) > 0 ? 'text-gain' : (pnl ?? 0) < 0 ? 'text-loss' : 'text-foreground')}>
+                  {(pnl ?? 0) >= 0 ? '+' : '-'}{inr(Math.abs(pnl ?? 0), 2)}
+                </span>
+              </span>
+            </>
+          )}
+          {avail != null && (
+            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+              {inr(avail, 0)}
             </span>
           )}
         </div>
 
-        <div className="px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-2">
+        <div className="grid grid-cols-2 gap-2 px-3 pt-2.5">
+          {typeTogglePair}
+        </div>
+        {orderType === 'limit' && <div className="px-3 pt-2">{limitRow}</div>}
+
+        {orderValue != null && (
+          <p className="px-3 pt-1.5 text-right text-[10px] text-muted-foreground tabular-nums">
+            Value <span className="font-mono text-foreground">{inr(orderValue, 0)}</span>
+          </p>
+        )}
+
+        <div
+          className="px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-2"
+        >
           {buySellRow}
         </div>
 
@@ -480,7 +577,6 @@ export default function FnoTerminalTicket({
 
       {/* Push Buy/Sell to the bottom of the rail so there's never empty space. */}
       <div className="mt-auto space-y-2 pt-2">
-        {qtyRow}
         {buySellRow}
         {!marketOpen && (
           <p className="text-center text-[10px] text-warning" role="status">
@@ -494,34 +590,6 @@ export default function FnoTerminalTicket({
         )}
       </div>
     </div>
-  );
-}
-
-// Flat segmented item — no fill tint on active, 2-px accent underline on
-// the active item, muted text on the inactive. Hoisted to module scope so
-// React keeps the DOM node across the parent's quote-tick re-renders
-// (defining it inline would create a new component type every render and
-// remount every button).
-function SegItem({ active, onClick, children, ariaLabel }: { active: boolean; onClick: () => void; children: React.ReactNode; ariaLabel?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      aria-label={ariaLabel}
-      className={cn(
-        'relative min-h-9 flex-1 text-[12px] font-medium transition-colors',
-        active ? 'text-foreground' : 'text-muted-foreground',
-      )}
-    >
-      {children}
-      {active && (
-        <span
-          className="pointer-events-none absolute inset-x-3 -bottom-px h-px bg-[color:hsl(var(--primary))]"
-          aria-hidden
-        />
-      )}
-    </button>
   );
 }
 

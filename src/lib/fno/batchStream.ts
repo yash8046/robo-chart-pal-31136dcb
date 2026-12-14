@@ -68,6 +68,18 @@ export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, ena
       let ws: WebSocket;
       try { ws = new WebSocket(endpoint); } catch { scheduleRetry(); return; }
       wsRef.current = ws;
+      // If the open stalls — Supabase cold-start of ~1 s, the browser's own
+      // "WS connection failed" log would fire from a stuck handshake — pull
+      // the plug so our scheduleRetry runs on a predictable cadence instead
+      // of waiting on the browser's internal timeout.
+      const stall = setTimeout(() => {
+        if (ws.readyState === WebSocket.CONNECTING) {
+          try { ws.close(); } catch {}
+        }
+      }, 6000);
+      const clearStall = () => clearTimeout(stall);
+      ws.addEventListener('open', clearStall, { once: true });
+      ws.addEventListener('close', clearStall, { once: true });
       // Same lag detector as useFnoStream — server stamps batch frames with
       // a monotonic seq; after MAX_MISSED gaps we force a reconnect.
       let lastSeq = 0;
@@ -112,9 +124,14 @@ export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, ena
       const delay = Math.min(10_000, 400 * Math.pow(2, retryRef.current.attempt - 1));
       retryRef.current.timer = setTimeout(connect, delay) as unknown as number;
     };
-    connect();
+    // Stagger the batch open behind the chain WS so a cold-start on
+    // fno-stream wakes once (serving the chain subscribe) before the batch
+    // connect lands — otherwise the two parallel opens race and one of them
+    // surfaces as "WebSocket connection failed" in the console.
+    const openTimer = setTimeout(connect, 300);
     return () => {
       cancelled = true;
+      clearTimeout(openTimer);
       if (retryRef.current.timer != null) {
         clearTimeout(retryRef.current.timer);
         retryRef.current.timer = null;
