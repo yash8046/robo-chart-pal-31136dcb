@@ -16,8 +16,6 @@ import {
   ACHIEVEMENTS,
 } from '@/lib/gamificationEngine';
 import { useStreak } from '@/hooks/useStreak';
-import { useDailyMissions } from '@/hooks/useDailyMissions';
-import { useDailyXPCap } from '@/hooks/useDailyXPCap';
 import { useSubscription } from '@/hooks/useSubscription';
 import { addDeviceAchievement, readDeviceAchievements, removeDeviceAchievements, syncsAchievements } from '@/lib/deviceAchievements';
 
@@ -83,8 +81,6 @@ export function useGamification() {
   }, []);
 
   const { streak, streakXPEarned } = useStreak();
-  const { missions, trackAction: trackMissionAction, refetch: refetchMissions, bonusAwarded } = useDailyMissions();
-  const { checkAndIncrement } = useDailyXPCap();
   const { plan, loading: planLoading } = useSubscription();
   const isPaid = !planLoading && syncsAchievements(plan);
   const isPaidRef = useRef(isPaid);
@@ -426,30 +422,11 @@ export function useGamification() {
       trackFeatureUse(trackingKey).catch(() => {});
     }
 
-    const allowed = await checkAndIncrement(action);
-    if (allowed) {
-      const reward = XP_REWARDS[action];
-      await addXPDirect(reward);
-    }
-
-    const result = await trackMissionAction(action);
-    if (result.completedMission) {
-      trackFeatureUse('missions_completed').catch(() => {});
-      await addXPDirect(result.xp);
-      setCelebration(prev => {
-        const next = {
-          type: 'mission_complete',
-          missionTitle: result.completedMission.title,
-          xpGained: result.xp,
-        } as CelebrationEvent;
-        if (prev) {
-          celebrationQueueRef.current.push(next);
-          return prev;
-        }
-        return next;
-      });
-    }
-  }, [user, checkAndIncrement, addXPDirect, trackMissionAction, trackFeatureUse]);
+    // Daily XP cap / mission bonus logic removed with the daily-rewards sunset.
+    // Every tracked action now awards its full XP once; no daily ceiling.
+    const reward = XP_REWARDS[action];
+    await addXPDirect(reward);
+  }, [user, addXPDirect, trackFeatureUse]);
 
   const dismissCelebration = useCallback(() => {
     setCelebration(celebrationQueueRef.current.shift() ?? null);
@@ -463,14 +440,11 @@ export function useGamification() {
     celebration,
     xpGainEvent,
     streak,
-    missions,
-    bonusAwarded,
     awardXP,
     trackFeatureUse,
     unlockAchievement,
     dismissCelebration,
     dismissXPGain,
     allAchievements: ACHIEVEMENTS,
-    refetchMissions,
   };
 }

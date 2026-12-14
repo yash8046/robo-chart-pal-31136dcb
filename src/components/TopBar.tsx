@@ -10,7 +10,6 @@ import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import AchievementIcon from '@/components/AchievementIcon';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
-import DailyMissionsButton from '@/components/DailyMissionsButton';
 import BrandLogo from '@/components/BrandLogo';
 import BrandWordmark from '@/components/BrandWordmark';
 
@@ -74,9 +73,6 @@ export default function TopBar() {
               <span className="font-mono">Live</span>
             </div>
           )}
-
-          {/* Daily Missions button */}
-          <DailyMissionsButton />
 
           {/* Credit pill */}
           <Link to="/credits" className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all duration-200 ${

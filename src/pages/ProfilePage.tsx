@@ -25,7 +25,6 @@ import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
-import { useRewardState } from '@/hooks/useRewardState';
 import BrandWordmark from '@/components/BrandWordmark';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
@@ -42,8 +41,9 @@ export default function ProfilePage() {
     xp, level, tag, progress, xpToNext, xpInLevel,
     unlockedAchievements, streak, trackFeatureUse, trackingVersion,
   } = useGamificationContext();
-  // Single source of truth for user-visible streak (see useRewardState).
-  const { streak: rewardStreak } = useRewardState();
+  // User-visible streak = login streak from useStreak (via GamificationContext).
+  // The old daily-reward streak sunset with the daily-rewards removal.
+  const rewardStreak = streak.currentStreak;
   const { trades, positions, watchlist } = useTradingStore(useShallow((s) => ({ trades: s.trades, positions: s.positions, watchlist: s.watchlist })));
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore(useShallow((s) => ({ trades: s.trades, positions: s.positions })));
   const { data: sipTransactions = [] } = useSipTransactions();

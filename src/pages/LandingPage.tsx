@@ -32,7 +32,7 @@ const METRICS = [
 ];
 
 const CAPABILITIES = [
-  { t: 'Levels & achievements', d: 'Earn XP from daily missions across 100 levels and 20 achievements.' },
+  { t: 'Levels & achievements', d: 'Earn XP as you trade across 100 levels and 20 achievements.' },
   { t: 'Built‑in education', d: 'Progressive tooltips, an "Explain Chart" action and a guided first‑run tour.' },
   { t: 'Market movers', d: 'Top gainers, losers and most active across India, US and crypto.' },
   { t: 'Smart alerts', d: 'Above/below thresholds on any asset, delivered as push notifications.' },

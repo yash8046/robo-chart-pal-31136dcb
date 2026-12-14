@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { Zap } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
-import DailyMissionsButton from '@/components/DailyMissionsButton';
 import NotificationCenter from '@/components/NotificationCenter';
 import AchievementIcon from '@/components/AchievementIcon';
 import ProfileSidebar from '@/components/ProfileSidebar';
@@ -39,7 +38,6 @@ export default function HomeHeaderBar() {
             <Zap className="w-3 h-3" />
             <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
           </Link>
-          <DailyMissionsButton />
           <NotificationCenter />
           <button
             type="button"

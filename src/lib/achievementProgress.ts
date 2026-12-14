@@ -49,7 +49,6 @@ export interface AchievementStats {
   fullscreenUses: number;
   explainChartUses: number;
   stocksViewed: number;
-  missionsCompleted: number;
   // ─── New tracking fields ───
   level: number;
   fundamentalsViews: number;
@@ -184,9 +183,6 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
   explain_chart:    s => mk(s.explainChartUses, 1),
   viewed_50_stocks: s => mk(s.stocksViewed, 50),
   viewed_100_stocks: s => mk(s.stocksViewed, 100),
-  mission_complete_10: s => mk(s.missionsCompleted, 10),
-  mission_complete_25: s => mk(s.missionsCompleted, 25),
-  mission_complete_50: s => mk(s.missionsCompleted, 50),
   profile_visit:    s => mk(s.profileVisits, 1),
   avatar_changed:   s => mk(s.avatarChanged, 1),
   notifications_opened: s => mk(s.notificationsOpened, 1),

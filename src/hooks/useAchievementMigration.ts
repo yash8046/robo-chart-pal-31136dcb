@@ -130,7 +130,6 @@ export function useAchievementMigration({
       fullscreenUses: gc('fullscreen_uses'),
       explainChartUses: gc('explain_chart_uses'),
       stocksViewed: gc('stocks_viewed_count'),
-      missionsCompleted: gc('missions_completed'),
       level, // gates level_5/10/25/50/100 achievements
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
