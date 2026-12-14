@@ -8,7 +8,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@3.23.8";
 import { authenticateRequest, fetchWithTimeout } from "../_shared/edgeGuard.ts";
 import { corsHeaders } from "../_shared/http/cors.ts";
-import { calculateCharges, type ChargeMarket } from "../_shared/tradingCharges.ts";
+import { calculateCharges, setExitChargeUsdInr, type ChargeMarket } from "../_shared/tradingCharges.ts";
 import { fetchChart } from "../_shared/market/yahoo.ts";
 import { decodeSymbol, isQualifiedSymbol, providerRegion, resolveStockSymbols } from "../_shared/market/symbols.ts";
 import { getMarketStatus } from "../_shared/tradingCalendar.ts";
@@ -120,8 +120,9 @@ function cryptoAccountPrice(usdPrice: number, currency: "INR" | "USD", fx: numbe
   return currency === "USD" ? usdPrice * VIRTUAL_USD_INR_RATE : usdPrice * fx;
 }
 
-function charges(market: ChargeMarket, notional: number, fx: number) {
-  const c = calculateCharges({ market, notional, mode: "regular", usdInr: fx });
+function charges(market: ChargeMarket, notional: number, fx: number, opts?: { side?: "buy" | "sell"; product?: "intraday" | "delivery" }) {
+  if (fx && fx > 0) setExitChargeUsdInr(fx);
+  const c = calculateCharges({ market, notional, mode: "regular", side: opts?.side, product: opts?.product });
   return { total: c.total, breakdown: { brokerage: c.brokerage, exchange: c.exchange, gst: c.gst, slippage: c.slippage } };
 }
 
@@ -153,7 +154,7 @@ const uuid = z.string().uuid();
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("stock_market"), side: z.enum(["buy", "sell"]), symbol: z.string().min(1).max(40),
     yahoo_symbol: z.string().max(40).optional().nullable(), quantity: qty, position_id: uuid.optional().nullable(),
-    trade_id: uuid.optional() }),
+    trade_id: uuid.optional(), product: z.enum(["intraday", "delivery"]).optional() }),
   z.object({ action: z.literal("stock_close"), position_id: uuid, trade_id: uuid.optional() }),
   z.object({ action: z.literal("stock_fill_order"), order_id: uuid }),
   z.object({ action: z.literal("stock_bracket"), symbol: z.string().min(1).max(40), yahoo_symbol: z.string().max(40).optional().nullable(),
@@ -185,13 +186,22 @@ async function stockMarket(userId: string, b: z.infer<typeof Body> & { action: "
   const yahoo = await canonicalYahoo(symbol, b.yahoo_symbol);
   const px = await liveStockPrice(yahoo);
   const notional = px.inr * b.quantity;
-  const fee = charges(px.usd ? "us_stock" : "in_stock", notional, px.fx);
+  // Pass side + product so calculateCharges applies the real contract-note
+  // formula (STT both sides for delivery vs sell-only for intraday, stamp
+  // buy-only, SEBI turnover, GST). pre-product callers (bracket / fill)
+  // default to 'delivery' which matches the previous behaviour.
+  const product = b.product ?? "delivery";
+  const fee = charges(px.usd ? "us_stock" : "in_stock", notional, px.fx, { side: b.side, product });
+  // _v2 wrappers set app.tools_order_margin = {stock_leverage:5} for
+  // intraday so pt_market_buy blocks 20% notional, and pass through to
+  // pt_market_sell (which already handles short-sell when qty > held and
+  // no position_id is supplied — intraday short is just qty > held + symbol).
   const res = b.side === "buy"
-    ? await rpc("pt_market_buy", { _user_id: userId, _market: "stock", _symbol: symbol, _price: px.inr, _quantity: b.quantity,
+    ? await rpc("pt_market_buy_v2", { _user_id: userId, _market: "stock", _symbol: symbol, _price: px.inr, _quantity: b.quantity,
         _charges: fee.total, _breakdown: fee.breakdown, _currency: "INR", _trade_id: tradeId, _position_id: crypto.randomUUID(),
-        _release_order_amount: 0 })
-    : await rpc("pt_market_sell", { _user_id: userId, _market: "stock", _symbol: symbol, _position_id: b.position_id ?? null,
-        _price: px.inr, _quantity: b.quantity, _charges: fee.total, _breakdown: fee.breakdown, _trade_id: tradeId });
+        _release_order_amount: 0, _product: product })
+    : await rpc("pt_market_sell_v2", { _user_id: userId, _market: "stock", _symbol: symbol, _position_id: b.position_id ?? null,
+        _price: px.inr, _quantity: b.quantity, _charges: fee.total, _breakdown: fee.breakdown, _trade_id: tradeId, _product: product });
   return { ...ensureSuccess(res), yahoo_symbol: yahoo };
 }
 
