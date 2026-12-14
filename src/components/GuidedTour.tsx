@@ -61,7 +61,7 @@ const STEPS: Step[] = [
     route: '/credits',
     selector: '[data-tour="watch-ads"]',
     title: 'Watch an ad, earn a credit',
-    body: 'Out of credits? Tap "Watch Ads & Earn Credits" to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
+    body: 'Out of credits? Tap "Watch Ads & Earn Credits" to get +1 credit per short ad — no daily limit. You also get achievements and local-currency top-up packs, or upgrade to Pro/Elite for monthly credits.',
     placement: 'top',
     navDelay: 400,
     nativeOnly: true,

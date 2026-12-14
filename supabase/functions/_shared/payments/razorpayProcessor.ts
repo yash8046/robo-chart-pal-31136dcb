@@ -30,16 +30,20 @@ import { notifyPaymentEvent, type PaymentEvent } from "../notify-payment.ts";
 
 type Admin = ReturnType<typeof createClient>;
 
+// Daily top-ups retired with the daily-rewards sunset (PR 1 of the
+// monetization rewrite). See google-play-payments.ts PRODUCT_TO_PLAN
+// for the matching rationale; keeping `daily: 0` so the shared RPC
+// signatures (_daily_credits) continue to compile.
 export const RAZORPAY_PLAN_BY_ENV: Record<
   string,
   { product: string; plan: string; monthly: number; daily: number }
 > = {
-  RAZORPAY_PLAN_99:         { product: "algo_99",         plan: "starter_plus", monthly: 20,  daily: 5 },
-  RAZORPAY_PLAN_299:        { product: "algo_299",        plan: "trader",       monthly: 100, daily: 5 },
-  RAZORPAY_PLAN_499:        { product: "algo_499",        plan: "pro",          monthly: 250, daily: 5 },
-  RAZORPAY_PLAN_99_YEARLY:  { product: "algo_99_yearly",  plan: "starter_plus", monthly: 20,  daily: 5 },
-  RAZORPAY_PLAN_299_YEARLY: { product: "algo_299_yearly", plan: "trader",       monthly: 100, daily: 5 },
-  RAZORPAY_PLAN_499_YEARLY: { product: "algo_499_yearly", plan: "pro",          monthly: 250, daily: 5 },
+  RAZORPAY_PLAN_99:         { product: "algo_99",         plan: "starter_plus", monthly: 20,  daily: 0 },
+  RAZORPAY_PLAN_299:        { product: "algo_299",        plan: "trader",       monthly: 100, daily: 0 },
+  RAZORPAY_PLAN_499:        { product: "algo_499",        plan: "pro",          monthly: 250, daily: 0 },
+  RAZORPAY_PLAN_99_YEARLY:  { product: "algo_99_yearly",  plan: "starter_plus", monthly: 20,  daily: 0 },
+  RAZORPAY_PLAN_299_YEARLY: { product: "algo_299_yearly", plan: "trader",       monthly: 100, daily: 0 },
+  RAZORPAY_PLAN_499_YEARLY: { product: "algo_499_yearly", plan: "pro",          monthly: 250, daily: 0 },
 };
 
 export function planForRazorpayPlanId(razorpayPlanId: string | null | undefined) {

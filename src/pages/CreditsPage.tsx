@@ -32,7 +32,6 @@ type PlanFeature = { label: string; ok?: boolean };
 const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', PlanFeature[]> = {
   starter_plus: [
     { label: '20 Monthly Credits' },
-    { label: '5 Daily Credits' },
     { label: 'Basic AI Reports' },
     { label: 'Trade History' },
     { label: '10 SIP Limit' },
@@ -41,7 +40,6 @@ const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', PlanFeature[]>
   ],
   trader: [
     { label: '100 Monthly Credits' },
-    { label: '5 Daily Credits' },
     { label: 'Advance AI Analysis' },
     { label: 'Priority Analysis' },
     { label: 'Unlimited SIPs' },
@@ -49,7 +47,6 @@ const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', PlanFeature[]>
   ],
   pro: [
     { label: '250 Monthly Credits' },
-    { label: '5 Daily Credits' },
     { label: 'Advance AI Analysis' },
     { label: 'Priority Analysis' },
     { label: 'Unlimited SIPs' },
@@ -81,7 +78,6 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     credits: 20,
     core: [
       { label: '20 Monthly Credits' },
-      { label: '5 Daily Credits', sub: 'Refreshed every day' },
       { label: 'Basic AI Reports' },
       { label: 'Trade History', sub: 'Full history (Free shows last 7 days)' },
       { label: '10 SIP Limit', sub: 'Up to 10 active SIPs' },
@@ -102,7 +98,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     credits: 100,
     creditDelta: '+80 vs Basic',
     core: [
-      { label: '5 Daily Credits', sub: 'Refreshed every day' },
+      { label: '100 Monthly Credits', sub: 'Refills on each billing cycle' },
       { label: 'Advance AI Analysis', sub: 'Deeper analysis than Basic AI Reports' },
       { label: 'Trade History' },
       { label: 'Priority Analysis', sub: 'Priority access to analysis processing' },
@@ -130,7 +126,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     credits: 250,
     creditDelta: '+150 vs Pro',
     core: [
-      { label: '5 Daily Credits', sub: 'Refreshed every day' },
+      { label: '250 Monthly Credits', sub: 'Refills on each billing cycle' },
       { label: 'Advance AI Analysis' },
       { label: 'Trade History' },
       { label: 'Priority Analysis' },

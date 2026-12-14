@@ -76,16 +76,22 @@ export const corsHeaders = {
 
 const PACKAGE_NAME = "com.algo.insight";
 
+// Daily top-ups retired with the daily-rewards sunset (PR 1 of the
+// monetization rewrite). Plan specs keep the `daily` field at 0 so the
+// _daily_credits RPC argument continues to compile and old process_*
+// RPCs that write user_subscriptions.daily_credits silently store 0.
+// The daily_credits column itself is dropped in a follow-up migration
+// after a bake period. Monthly grants are unchanged.
 export const PRODUCT_TO_PLAN: Record<string, { plan: string; monthly: number; daily: number }> = {
-  algo_99: { plan: "starter_plus", monthly: 20, daily: 5 },
-  algo_299: { plan: "trader", monthly: 100, daily: 5 },
-  algo_499: { plan: "pro", monthly: 250, daily: 5 },
-  algo_99_yearly: { plan: "starter_plus", monthly: 20, daily: 5 },
-  algo_299_yearly: { plan: "trader", monthly: 100, daily: 5 },
-  algo_499_yearly: { plan: "pro", monthly: 250, daily: 5 },
-  base_yearly: { plan: "starter_plus", monthly: 20, daily: 5 },
-  pro_yearly: { plan: "trader", monthly: 100, daily: 5 },
-  elite_yearly: { plan: "pro", monthly: 250, daily: 5 },
+  algo_99: { plan: "starter_plus", monthly: 20, daily: 0 },
+  algo_299: { plan: "trader", monthly: 100, daily: 0 },
+  algo_499: { plan: "pro", monthly: 250, daily: 0 },
+  algo_99_yearly: { plan: "starter_plus", monthly: 20, daily: 0 },
+  algo_299_yearly: { plan: "trader", monthly: 100, daily: 0 },
+  algo_499_yearly: { plan: "pro", monthly: 250, daily: 0 },
+  base_yearly: { plan: "starter_plus", monthly: 20, daily: 0 },
+  pro_yearly: { plan: "trader", monthly: 100, daily: 0 },
+  elite_yearly: { plan: "pro", monthly: 250, daily: 0 },
 };
 
 /** Fallback expiry for subscription products when Google verification is unavailable. */

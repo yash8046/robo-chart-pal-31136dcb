@@ -22,7 +22,7 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
   const gateWithAd = useCallback(async (callback: () => void | boolean | string | Promise<void | boolean | string>) => {
     if (pendingRef.current) return;
     // Guests must sign in before consuming credits (AI insight, backtests, etc.).
-    if (!requireAuth(featureName, 'Sign in to use this feature and earn daily credits.')) return;
+    if (!requireAuth(featureName, 'Sign in to use this feature and earn credits.')) return;
 
     if (!hasEnoughCredits(creditCost)) {
       pendingCallbackRef.current = callback;
