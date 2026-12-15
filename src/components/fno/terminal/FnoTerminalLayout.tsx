@@ -30,6 +30,7 @@ import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../..
 import { fmtExpiry, type FnoQuote } from '@/lib/fno/api';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
+import { useCadencePolicy } from '@/lib/useCadencePolicy';
 import { useSubscription } from '@/hooks/useSubscription';
 import FnoPositions from '../FnoPositions';
 import FnoTerminalChart, { type FnoChartSource, type LatestBarSummary } from './FnoTerminalChart';
@@ -231,10 +232,15 @@ export default function FnoTerminalLayout({
     return null;
   }, [kind, futuresExpiry, expiry, strike, ticketSide, symbol, inst.kind]);
 
+  // Cadence driven by the server-authoritative user-cadence-policy:
+  // guest / free → 5000 ms HTTP poll (no WS), pro / elite → 400 ms with
+  // streaming allowed. The fno-stream server enforces the same floor,
+  // so a tampered client can't bypass it by sending a smaller cadenceMs.
+  const cadencePolicy = useCadencePolicy();
   const batchTicks = useFnoBatchTicks({
     contractIds: focusedContractId ? [focusedContractId] : [],
     exchange: inst.kind === 'commodity' ? 'MCX' : 'NSE',
-    cadenceMs: 400,
+    cadenceMs: cadencePolicy.quoteIntervalMs,
     enabled: mode === 'live' && !!focusedContractId,
   });
   const liveTick = focusedContractId ? batchTicks?.[focusedContractId] : undefined;

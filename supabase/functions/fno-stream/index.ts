@@ -16,6 +16,7 @@
 
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
+import { resolveUserPolicy } from '../user-cadence-policy/index.ts';
 import { filterContracts, IngestionService } from '../_shared/fno/pipeline.ts';
 import type { ContractKind, Instrument } from '../_shared/fno/model.ts';
 import { isTradingDay } from '../_shared/tradingCalendar.ts';
@@ -224,6 +225,13 @@ Deno.serve(async req => {
     });
   }
 
+  // Per-user cadence policy resolved once at connection time. Guests +
+  // free get a 5000 ms floor; pro/elite get 400 ms. If a client requests
+  // a cadence below the floor, the subscribe handlers clamp to it rather
+  // than rejecting — same source of truth as user-cadence-policy.
+  const cadencePolicy = await resolveUserPolicy(auth.userId ?? null);
+  const USER_MIN_CADENCE_MS = Math.max(MIN_CADENCE_MS, cadencePolicy.quoteIntervalMs);
+
   const { socket, response } = Deno.upgradeWebSocket(req);
   let sub: Subscription | null = null;
   let batch: BatchSubscription | null = null;
@@ -239,7 +247,15 @@ Deno.serve(async req => {
   };
 
   socket.onopen = () => {
-    send(socket, { type: 'hello', minCadenceMs: MIN_CADENCE_MS, defaultCadenceMs: DEFAULT_CADENCE_MS, heartbeatMs: HEARTBEAT_MS, seq: nextSeq(socket) });
+    send(socket, {
+      type: 'hello',
+      minCadenceMs: USER_MIN_CADENCE_MS,
+      defaultCadenceMs: Math.max(DEFAULT_CADENCE_MS, USER_MIN_CADENCE_MS),
+      heartbeatMs: HEARTBEAT_MS,
+      tier: cadencePolicy.tier,
+      streamingAllowed: cadencePolicy.streamingAllowed,
+      seq: nextSeq(socket),
+    });
   };
 
   socket.onmessage = async ev => {
@@ -267,8 +283,8 @@ Deno.serve(async req => {
       }
       const requestedCadence = Number(msg.cadenceMs);
       const cadenceMs = Number.isFinite(requestedCadence)
-        ? Math.max(MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
-        : DEFAULT_CADENCE_MS;
+        ? Math.max(USER_MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
+        : Math.max(DEFAULT_CADENCE_MS, USER_MIN_CADENCE_MS);
       stop();
       indices = { type: 'indices', nseSymbols, bseSymbols, cadenceMs, timer: null };
       send(socket, { type: 'subscribed-indices', nse: nseSymbols, bse: bseSymbols, cadenceMs });
@@ -287,8 +303,8 @@ Deno.serve(async req => {
       const exchange: 'NSE' | 'BSE' | 'MCX' = msg.exchange === 'BSE' ? 'BSE' : msg.exchange === 'MCX' ? 'MCX' : 'NSE';
       const requestedCadence = Number(msg.cadenceMs);
       const cadenceMs = Number.isFinite(requestedCadence)
-        ? Math.max(MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
-        : DEFAULT_CADENCE_MS;
+        ? Math.max(USER_MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
+        : Math.max(DEFAULT_CADENCE_MS, USER_MIN_CADENCE_MS);
       stop();
       batch = { type: 'batch', contractIds: unique, exchange, cadenceMs, timer: null };
       send(socket, { type: 'subscribed-batch', contractIds: unique, exchange, cadenceMs });
@@ -304,8 +320,8 @@ Deno.serve(async req => {
       const expiry = typeof msg.expiry === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(msg.expiry) ? msg.expiry : undefined;
       const requestedCadence = Number(msg.cadenceMs);
       const cadenceMs = Number.isFinite(requestedCadence)
-        ? Math.max(MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
-        : DEFAULT_CADENCE_MS;
+        ? Math.max(USER_MIN_CADENCE_MS, Math.min(MAX_CADENCE_MS, Math.round(requestedCadence)))
+        : Math.max(DEFAULT_CADENCE_MS, USER_MIN_CADENCE_MS);
 
       const instruments = await listInstruments();
       const instrument = instruments.find(i => i.symbol === symbol);
