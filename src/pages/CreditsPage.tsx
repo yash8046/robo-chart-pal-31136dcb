@@ -86,7 +86,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     ],
     missingTitle: "You're missing",
     missing: [
-      { label: 'Realtime market data', sub: 'Free + Basic get 5 s refresh; Pro/Elite stream at 0.4 s' },
+      { label: 'Realtime market data', sub: 'Free + Basic get a slower refresh; Pro/Elite stream up to 12× faster' },
       { label: 'Limit / AMO / bracket orders', sub: 'Need the server scheduler — Pro only' },
       { label: 'Unlimited SIPs', sub: 'Basic is limited to 10 SIPs' },
       { label: 'Ad-Free', sub: 'Ads remain enabled on Basic' },
@@ -101,7 +101,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     creditDelta: '+80 vs Basic',
     core: [
       { label: '100 Monthly Credits', sub: 'Refills on each billing cycle' },
-      { label: 'Realtime market data · up to 12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
+      { label: 'Realtime market data · up to 12× faster', sub: 'WebSocket push, up to 12× faster than the Free HTTP poll' },
       { label: 'Limit, AMO & bracket orders', sub: 'Server-executed order types' },
       { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
       { label: 'Cloud sync across devices' },
@@ -130,7 +130,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     creditDelta: '+150 vs Pro',
     core: [
       { label: '250 Monthly Credits', sub: 'Refills on each billing cycle' },
-      { label: 'Realtime market data · up to 12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
+      { label: 'Realtime market data · up to 12× faster', sub: 'WebSocket push, up to 12× faster than the Free HTTP poll' },
       { label: 'Limit, AMO & bracket orders' },
       { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
       { label: 'Cloud sync across devices' },

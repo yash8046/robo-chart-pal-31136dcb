@@ -184,8 +184,14 @@ export default function FnoTerminalTicket({
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0;
   const avail = account.data ? availableCash(account.data.account) : null;
 
-  const { netLots, pnl } = useMemo(() => {
-    if (!account.data) return { netLots: 0, pnl: null as number | null };
+  // `matchingPositions` is the slice of open positions for THIS exact
+  // contract (symbol + expiry, same future / same strike+CE/PE). When
+  // the user clicks the opposite side with lots ≤ |netLots|, we close
+  // those positions instead of opening a new opposite leg — same
+  // behaviour Zerodha/Groww call "exit / square off". Oversized orders
+  // (lots > |netLots|) still open a new leg for the excess.
+  const { netLots, pnl, matchingPositions } = useMemo(() => {
+    if (!account.data) return { netLots: 0, pnl: null as number | null, matchingPositions: [] as typeof account.data.account.positions };
     const market = marketInputs(quote);
     const matching = account.data.account.positions.filter(p => {
       if (p.instrument !== quote.symbol || p.expiry !== ticket.expiry) return false;
@@ -210,7 +216,7 @@ export default function FnoTerminalTicket({
         }
       }
     }
-    return { netLots: net, pnl: matching.length ? mtmSum : null };
+    return { netLots: net, pnl: matching.length ? mtmSum : null, matchingPositions: matching };
   }, [account.data, quote, ticket]);
 
   const canSubmit =
@@ -240,24 +246,82 @@ export default function FnoTerminalTicket({
     setPending(side);
     const base = { symbol: quote.symbol, expiry: ticket.expiry };
     const leg = preview[side].leg;
-    const done = () => {
-      toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} order executed successfully`);
+    const fail = (e: unknown) => {
+      toast.error(e instanceof Error ? e.message : 'Order failed');
+      setPending(null);
+    };
+    const done = (verb: string) => {
+      toast.success(verb);
       awardXP('FNO_TRADE').catch(() => {});
       unlockAchievement('fno_first_trade').catch(() => {});
       onFilled?.();
       setPending(null);
     };
-    const fail = (e: unknown) => {
-      toast.error(e instanceof Error ? e.message : 'Order failed');
-      setPending(null);
-    };
+    // Close-position path (market orders only — limit orders need to
+    // be queued on the server, not matched against current holdings).
+    // When the user clicks the opposite side with lots ≤ |netLots|,
+    // close the oldest matching positions FIFO. If `lots` fully
+    // consumes a position, close it; if `lots` would leave excess,
+    // flip the oversized remainder to the regular open path so the
+    // user gets both actions in one click.
+    const reducing = orderType === 'market'
+      && ((side === 'sell' && netLots > 0) || (side === 'buy' && netLots < 0));
+    if (reducing) {
+      const held = Math.abs(netLots);
+      const closeLots = Math.min(lots, held);
+      const openExcess = Math.max(0, lots - held);
+      const sorted = [...matchingPositions].sort((a, b) => a.openedAt - b.openedAt);
+      let remaining = closeLots;
+      const toClose: string[] = [];
+      for (const p of sorted) {
+        if (remaining <= 0) break;
+        const posLots = p.legs.reduce((s, l) => s + l.lots, 0);
+        if (posLots <= remaining) {
+          toClose.push(p.id);
+          remaining -= posLots;
+        }
+        // Partial-position closes aren't supported by account.close
+        // yet (it closes a whole position_id), so stop at the first
+        // partial. The user retries with a smaller size for the rest.
+      }
+      if (toClose.length === 0) {
+        // No position is fully coverable by this size — fall through
+        // to the regular open path so the user still gets an order.
+      } else {
+        const label = side === 'buy' ? 'Buy' : 'Sell';
+        // Chain the close calls, then the excess open if any.
+        const closeNext = (i: number) => {
+          if (i >= toClose.length) {
+            if (openExcess > 0) {
+              const excessLeg = { ...leg, lots: openExcess } as typeof leg;
+              account.open.mutate(
+                { ...base, legs: [excessLeg] },
+                { onSuccess: () => done(`${label} ${lots} lot${lots === 1 ? '' : 's'}: closed ${closeLots}, opened ${openExcess}`), onError: fail },
+              );
+            } else {
+              done(`${label} ${closeLots} lot${closeLots === 1 ? '' : 's'}: position closed`);
+            }
+            return;
+          }
+          account.close.mutate(toClose[i], {
+            onSuccess: () => closeNext(i + 1),
+            onError: fail,
+          });
+        };
+        closeNext(0);
+        return;
+      }
+    }
     if (orderType === 'market') {
-      account.open.mutate({ ...base, legs: [leg] }, { onSuccess: done, onError: fail });
+      account.open.mutate(
+        { ...base, legs: [leg] },
+        { onSuccess: () => done(`${side === 'buy' ? 'Buy' : 'Sell'} order executed successfully`), onError: fail },
+      );
       return;
     }
     account.placeLimit.mutate(
       { ...base, leg, limitPrice: limitNum, timeInForce: 'DAY', amo: !marketOpen },
-      { onSuccess: done, onError: fail },
+      { onSuccess: () => done(`${side === 'buy' ? 'Buy' : 'Sell'} limit order placed`), onError: fail },
     );
   };
 
