@@ -15,6 +15,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { fnoStreamUrl } from './liveClient';
+import { useSupabaseAccessToken } from '@/hooks/useSupabaseAccessToken';
 
 export interface BatchTick {
   contractId: string;
@@ -42,12 +43,11 @@ interface Options {
   enabled: boolean;
 }
 
-const wsUrl = fnoStreamUrl;
-
 export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, enabled }: Options): BatchTicks | null {
   const [ticks, setTicks] = useState<BatchTicks | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const retryRef = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
+  const accessToken = useSupabaseAccessToken();
 
   // Stable key so a reorder of the same ids does not reconnect.
   const idsKey = contractIds.slice().sort().join(',');
@@ -57,7 +57,7 @@ export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, ena
       setTicks(null);
       return;
     }
-    const endpoint = wsUrl();
+    const endpoint = fnoStreamUrl(accessToken);
     if (!endpoint) {
       setTicks(null);
       return;
@@ -143,7 +143,7 @@ export function useFnoBatchTicks({ contractIds, exchange = 'NSE', cadenceMs, ena
       try { ws?.close(); } catch {}
       wsRef.current = null;
     };
-  }, [idsKey, exchange, cadenceMs, enabled]);
+  }, [idsKey, exchange, cadenceMs, enabled, accessToken]);
 
   return ticks;
 }

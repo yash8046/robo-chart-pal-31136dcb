@@ -4,6 +4,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
 import { getIndicesBatch } from '@/lib/stocks/marketClient';
 import { openIndicesStream, exchangeForIndex, type IndicesStreamHandle } from '@/lib/stocks/indicesStream';
+import { useSupabaseAccessToken } from '@/hooks/useSupabaseAccessToken';
 
 // ── Index tile mapping ─────────────────────────────────────────────────────
 // Each Indian index's Yahoo code maps to its the upstream underlying name. The
@@ -372,6 +373,12 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
   // Fallback: batched POST /market/indices at HTTP_FALLBACK_POLL_MS when
   // the WS can't open (anon session, blocked wss, first paint).
   const cadence = useLiveCadence();
+  // Pro users need their auth token in the WS URL — browsers can't set
+  // Authorization on the handshake, so without this the server sees
+  // every ticker as a guest and clamps the cadence to the 5 s floor
+  // (fno-stream's per-user quoteIntervalMs). Was the recurring "ticker
+  // doesn't update in realtime until refresh" bug.
+  const accessToken = useSupabaseAccessToken();
   useEffect(() => {
     if (marketRegion !== 'IN') return;
     let cancelled = false;
@@ -455,6 +462,7 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
       nse: nseList,
       bse: bseList,
       cadenceMs,
+      accessToken,
       onTick: ({ values }) => { stopHttpFallback(); mergeTick(values); },
       onFallback: () => { startHttpFallback(); },
     });
@@ -477,7 +485,7 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
       stream = null;
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [marketRegion, cadence.advanced]);
+  }, [marketRegion, cadence.advanced, accessToken]);
 
   return (
     <MarketTicker

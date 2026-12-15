@@ -31,7 +31,6 @@ import { WatchlistExpandedCard } from '@/components/WatchlistExpandedCard';
 import NativeAdSlot from '@/components/ads/NativeAdSlot';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { DiscoverMoreStocks } from '@/components/DiscoverMore';
-import AssetResearchNotes from '@/components/AssetResearchNotes';
 import { setActiveAiContext, clearActiveAiContext } from '@/lib/localAiNotifications';
 import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -1375,28 +1374,6 @@ export default function StockDetailPage() {
             <NativeAdSlot placement="ai_insight_stock" />
           </div>
         )}
-
-        <AssetResearchNotes
-          asset={{
-            name: data.name,
-            symbol: displayStockSymbol(data.yahooSymbol, data.symbol),
-            kind: 'stock',
-            sector: data.sector,
-            region: isIndianSymbol(data.yahooSymbol) ? 'india' : 'us',
-            exchange: data.exchange,
-            price: data.price,
-            currency: getActiveCurrency(),
-            changePct: data.changePercent,
-            dayHigh: data.dayHigh,
-            dayLow: data.dayLow,
-            weekHigh52: data.high52w,
-            weekLow52: data.low52w,
-            volume: data.volume,
-            marketCap: data.marketCap,
-            peRatio: data.peRatio,
-            dividendYield: data.dividendYield != null ? data.dividendYield * 100 : undefined,
-          }}
-        />
 
         <DiscoverMoreStocks currentSymbol={data.yahooSymbol} currentSector={data.sector} />
         </div>

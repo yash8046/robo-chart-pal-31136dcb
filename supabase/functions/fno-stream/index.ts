@@ -16,7 +16,7 @@
 
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
-import { resolveUserPolicy } from '../user-cadence-policy/index.ts';
+import { resolveUserPolicy } from '../_shared/cadencePolicy.ts';
 import { filterContracts, IngestionService } from '../_shared/fno/pipeline.ts';
 import type { ContractKind, Instrument } from '../_shared/fno/model.ts';
 import { isTradingDay } from '../_shared/tradingCalendar.ts';

@@ -33,6 +33,10 @@ export interface IndicesStreamOptions {
   nse: string[];
   bse: string[];
   cadenceMs: number;
+  /** User's Supabase access token so the server resolves tier from the
+   *  signed-in user, not from the anon-key fallback. Without this the
+   *  server sees tier="guest" and clamps the cadence to 5000 ms. */
+  accessToken?: string | null;
   onTick: (tick: IndicesTick) => void;
   /** Called on WS unavailable / error — caller can fall back to HTTP polling. */
   onFallback?: (reason: 'no-url' | 'open-failed' | 'server-error' | 'closed') => void;
@@ -42,7 +46,7 @@ const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
 
 export function openIndicesStream(opts: IndicesStreamOptions): IndicesStreamHandle {
-  const url = fnoStreamUrl();
+  const url = fnoStreamUrl(opts.accessToken ?? null);
   if (!url) {
     opts.onFallback?.('no-url');
     return { close() {}, ready: () => false };
