@@ -24,6 +24,7 @@ import BackButtonExitGuard from "@/components/BackButtonExitGuard";
 import GuidedTour from "@/components/GuidedTour";
 import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
 import FnoOrderWatcher from "@/components/fno/FnoOrderWatcher";
+import UpgradeSyncWatcher from "@/components/UpgradeSyncWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
 import RateUsPopup from "./components/RateUsPopup";
@@ -534,6 +535,7 @@ const App = () => {
         <LimitOrderWatcher />
         <CryptoLimitOrderWatcher />
         <FnoOrderWatcher />
+        <UpgradeSyncWatcher />
         {!standaloneRoute && <GlobalPullToRefresh />}
         
         
