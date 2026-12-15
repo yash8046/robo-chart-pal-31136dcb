@@ -210,11 +210,24 @@ serve(async (req) => {
     const ttl = isFreshRequest ? 5_000 : ttlFor(intv);
     const now = Date.now();
 
+    // Edge-cache TTL for Cloudflare Worker + browser, derived from the
+    // same in-process TTL we already compute. Lets the Worker collapse
+    // many identical requests into one Supabase hit — biggest single
+    // throughput win for yahoo-finance at scale.
+    // `stale-while-revalidate` lets the edge serve an old copy for an
+    // extra window while the Worker refreshes in the background, so
+    // bursty traffic never queues up on a cold cache miss.
+    const edgeMaxAge = Math.max(1, Math.round(ttl / 1000));
+    const edgeSwr = Math.max(5, Math.min(60, edgeMaxAge));
+    const edgeCacheHeaders = isFreshRequest
+      ? { "Cache-Control": "no-store" }
+      : { "Cache-Control": `public, max-age=${edgeMaxAge}, s-maxage=${edgeMaxAge}, stale-while-revalidate=${edgeSwr}` };
+
     // 1) L1 — in-memory cache (instant, per-worker).
     const hit = responseCache.get(cacheKey);
     if (hit && hit.expires > now) {
       return new Response(hit.payload, {
-        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L1-HIT" },
+        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L1-HIT", ...edgeCacheHeaders },
       });
     }
 
@@ -223,7 +236,7 @@ serve(async (req) => {
     if (inflightHit) {
       const payload = await inflightHit;
       return new Response(payload, {
-        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "COALESCED" },
+        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "COALESCED", ...edgeCacheHeaders },
       });
     }
 
@@ -238,7 +251,7 @@ serve(async (req) => {
         // don't hit the DB again while the L2 row is still valid.
         responseCache.set(cacheKey, { payload: dbHit, expires: now + Math.min(ttl, 300_000) });
         return new Response(dbHit, {
-          headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L2-HIT" },
+          headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L2-HIT", ...edgeCacheHeaders },
         });
       }
     }
@@ -361,7 +374,7 @@ serve(async (req) => {
       try { if (JSON.parse(payload).error) status = 200; } catch {}
       return new Response(payload, {
         status,
-        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "MISS" },
+        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "MISS", ...edgeCacheHeaders },
       });
     } finally {
       inflight.delete(cacheKey);
