@@ -29,7 +29,6 @@ export const PLAN_LIMITS = {
     label: 'Free',
     price: '₹0',
     priceNum: 0,
-    dailyCredits: 0,
     monthlyCredits: 0,
     bonusCredits: 10,
     maxDailyInsights: 3,
@@ -50,7 +49,6 @@ export const PLAN_LIMITS = {
     label: 'Basic',
     price: '₹99/mo',
     priceNum: 99,
-    dailyCredits: 5,
     monthlyCredits: 20,
     bonusCredits: 0,
     maxDailyInsights: 5,
@@ -71,7 +69,6 @@ export const PLAN_LIMITS = {
     label: 'Pro',
     price: '₹299/mo',
     priceNum: 299,
-    dailyCredits: 5,
     monthlyCredits: 100,
     bonusCredits: 0,
     maxDailyInsights: Infinity,
@@ -92,7 +89,6 @@ export const PLAN_LIMITS = {
     label: 'Elite',
     price: '₹499/mo',
     priceNum: 499,
-    dailyCredits: 5,
     monthlyCredits: 250,
     bonusCredits: 0,
     maxDailyInsights: Infinity,
@@ -285,37 +281,23 @@ export function useSubscription() {
   const plan = (subscription?.plan || 'starter') as PlanType;
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.starter;
 
-  const dailyCreditsRemaining = Math.max(0, subscription?.daily_credits ?? 0);
   const monthlyCreditsRemaining = Math.max(0, subscription?.monthly_credits ?? 0);
   const purchasedCredits = subscription?.purchased_credits ?? 0;
   const bonusCreditsRemaining = subscription?.bonus_credits_expiry
     ? new Date(subscription.bonus_credits_expiry) > new Date() ? (subscription?.bonus_credits ?? 0) : 0
     : (subscription?.bonus_credits ?? 0);
 
-  const totalCreditsAvailable = dailyCreditsRemaining + monthlyCreditsRemaining + bonusCreditsRemaining + purchasedCredits;
-
-  // Hours until next midnight IST (00:00 IST daily reset).
-  const _istNowMs = Date.now() + 5.5 * 60 * 60 * 1000;
-  const _nextIstMidnightUtc = (Math.floor(_istNowMs / 86400000) + 1) * 86400000 - 5.5 * 60 * 60 * 1000;
-  const hoursUntilReset = Math.max(0, (_nextIstMidnightUtc - Date.now()) / (1000 * 60 * 60));
-
-
-  const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const lastDailyClaim = subscription?.last_daily_claim as string | null | undefined;
-  const canClaimDaily = !lastDailyClaim || lastDailyClaim < today;
+  const totalCreditsAvailable = monthlyCreditsRemaining + bonusCreditsRemaining + purchasedCredits;
 
   return {
     subscription,
     plan,
     limits,
     loading,
-    dailyCreditsRemaining,
     monthlyCreditsRemaining,
     bonusCreditsRemaining,
     purchasedCredits,
     totalCreditsAvailable,
-    hoursUntilReset,
-    canClaimDaily,
     refetch,
   };
 }

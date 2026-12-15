@@ -24,6 +24,7 @@ import BackButtonExitGuard from "@/components/BackButtonExitGuard";
 import GuidedTour from "@/components/GuidedTour";
 import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
 import FnoOrderWatcher from "@/components/fno/FnoOrderWatcher";
+import UpgradeSyncWatcher from "@/components/UpgradeSyncWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
 import RateUsPopup from "./components/RateUsPopup";
@@ -31,7 +32,6 @@ import GuestRegionPicker from "./components/GuestRegionPicker";
 import PromoPopup from "./components/PromoPopup";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
 import { startLiveMarket } from "@/lib/liveMarketBootstrap";
-import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 import AuthGatePrompt from "@/components/AuthGatePrompt";
 
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
@@ -535,7 +535,7 @@ const App = () => {
         <LimitOrderWatcher />
         <CryptoLimitOrderWatcher />
         <FnoOrderWatcher />
-        {!standaloneRoute && <DailyRewardPopup />}
+        <UpgradeSyncWatcher />
         {!standaloneRoute && <GlobalPullToRefresh />}
         
         

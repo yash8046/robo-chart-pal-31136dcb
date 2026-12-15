@@ -284,8 +284,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     return heldQty > 0 && qty <= heldQty;
   })();
 
+  // Market orders are allowed for guests (on-device); only the
+  // server-only order types (limit, bracket) still prompt sign-in.
+  const isServerOnlyOrder = orderType === 'limit' || orderType === 'bracket';
   const errorMsg = qty > 0 ? (
-    isGuestMode() ? 'Please sign in to place orders'
+    isGuestMode() && isServerOnlyOrder ? 'Sign in to place this order'
       : !tradingEnabled ? 'Paper trading is temporarily disabled'
       : orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
@@ -325,9 +328,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   if (!open) return null;
 
   const handleConfirm = async () => {
-    if (isGuestMode()) {
-      toast.error('Please sign in to place orders');
-      promptAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.');
+    // Guests can place market orders locally; only limit + bracket
+    // require sign-in (server-only features).
+    if (isGuestMode() && isServerOnlyOrder) {
+      toast.error('Sign in to place this order');
+      promptAuth('Paper Trading', 'Sign in to place limit or bracket orders — market orders work for guests.');
       return;
     }
     if (!tradingEnabled) {

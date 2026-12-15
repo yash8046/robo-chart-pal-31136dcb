@@ -35,7 +35,6 @@ import { promptAuth } from '@/lib/guestMode';
 // RegionOnboarding removed — region selection now lives inside OnboardingFlow.
 import { useUserRegion } from '@/hooks/useUserRegion';
 import NotificationCenter from '@/components/NotificationCenter';
-import DailyMissionsButton from '@/components/DailyMissionsButton';
 import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
@@ -320,7 +319,6 @@ const Index = () => {
                   <Zap className="w-3.5 h-3.5" />
                   <span className="text-xs font-mono font-bold">{credits === null ? '…' : credits}</span>
                 </Link>
-                <DailyMissionsButton />
                 <NotificationCenter />
                 <button
                   type="button"

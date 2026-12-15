@@ -11,7 +11,17 @@ import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKn
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { calculateCharges, calculateRealizedPnL, setExitChargeUsdInr, type ChargeMarket } from '@/lib/tradingCharges';
-import { requireAuth } from '@/lib/guestMode';
+import { isGuestMode, requireAuth } from '@/lib/guestMode';
+import { isLocalOnlyPlan } from '@/lib/localDb/storeAdapter';
+import {
+  ensureLocalBalance,
+  listLocalPositions,
+  listLocalTrades,
+  placeLocalMarketBuy,
+  placeLocalMarketSell,
+  currentUserId as localUserId,
+} from '@/lib/localDb/tradingRepo';
+import { GUEST_USER_ID } from '@/lib/localDb/schema';
 
 // Notifications/toasts: format amounts in the user's account currency
 // (₹ for India accounts, $ for global accounts) instead of always ₹.
@@ -443,7 +453,56 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
   loadFromDB: async () => {
     try {
-      const userId = await getUserId();
+      const { data: authData } = await supabase.auth.getUser();
+      const authedUid = authData.user?.id ?? null;
+      let planForBranch: string | null = null;
+      if (authedUid) {
+        try {
+          const { data: subData } = await supabase.from('user_subscriptions').select('plan').eq('user_id', authedUid).maybeSingle();
+          planForBranch = (subData?.plan as string | null) ?? null;
+        } catch {}
+      }
+      const localMode = !authedUid || isGuestMode() || isLocalOnlyPlan(planForBranch);
+      if (localMode) {
+        const localUid = authedUid ?? GUEST_USER_ID;
+        const [bal, positions, trades] = await Promise.all([
+          ensureLocalBalance(localUid),
+          listLocalPositions(localUid, 'stock'),
+          listLocalTrades(localUid, 'stock'),
+        ]);
+        set({
+          balance: bal.balance,
+          lockedBalance: bal.locked_balance,
+          initialBalance: bal.initial_balance,
+          positions: positions.map(p => ({
+            id: p.id,
+            symbol: p.symbol,
+            yahooSymbol: p.yahoo_symbol ?? undefined,
+            side: p.side,
+            entryPrice: p.entry_price,
+            quantity: p.quantity,
+            currentPrice: p.current_price > 0 ? p.current_price : p.entry_price,
+            timestamp: new Date(p.created_at).getTime(),
+            totalBuyCharges: p.total_buy_charges,
+          })),
+          trades: trades.map(t => ({
+            id: t.id,
+            symbol: t.symbol,
+            side: t.side,
+            price: t.price,
+            quantity: t.quantity,
+            total: t.total,
+            timestamp: new Date(t.executed_at).getTime(),
+            pnl: t.pnl ?? undefined,
+            charges: t.charges,
+            netAmount: t.net_amount,
+            mode: t.mode,
+          })),
+        });
+        return;
+      }
+
+      const userId = authedUid;
       if (!userId) return;
 
       const { data: balData } = await supabase
@@ -666,9 +725,72 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   executeTrade: async (symbol, side, price, quantity, yahooSymbol, product = 'delivery') => {
     // Reset outcome tracker so UI can read the result of THIS attempt.
     set({ lastTradeOutcome: null });
-    if (!requireAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.')) return false;
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
-    const userId = await getUserId();
+
+    // Guest + free paths run entirely on-device via the Dexie repo.
+    // Paid plans continue to use the Supabase paper-trade edge function
+    // for cloud-synced state. Plan check uses the cached subscription
+    // row via usePaperTradingPlan() mirror (isLocalOnlyPlan accepts
+    // null and treats it as free).
+    const { data: authData } = await supabase.auth.getUser();
+    const authedUid = authData.user?.id ?? null;
+    // Resolve plan once per call; the sync-guard is intentionally
+    // optimistic — a stale 'free' verdict routes to local (safe to
+    // migrate up on next upgrade sync), a stale 'paid' verdict routes
+    // to server (safe, worst case the user re-trades after an outage).
+    let planForBranch: string | null = null;
+    if (authedUid) {
+      try {
+        const { data: subData } = await supabase.from('user_subscriptions').select('plan').eq('user_id', authedUid).maybeSingle();
+        planForBranch = (subData?.plan as string | null) ?? null;
+      } catch { planForBranch = null; }
+    }
+    const localMode = !authedUid || isGuestMode() || isLocalOnlyPlan(planForBranch);
+
+    if (localMode) {
+      // On-device path: skip auth gate, run live price through Yahoo
+      // (public endpoint), apply math via placeLocalMarketBuy/Sell,
+      // hydrate the store from the local repo.
+      const localUid = authedUid ?? GUEST_USER_ID;
+      const state0 = get();
+      const asset0 = state0.watchlist.find((item) => item.symbol === symbol);
+      const inferredYahoo0 = yahooSymbol || inferYahooSymbol(symbol, state0);
+      const fetchSymbol0 = asset0?.yahooSymbol || inferredYahoo0;
+      const isYahoo0 = !!fetchSymbol0 && (fetchSymbol0.includes('.') || fetchSymbol0.startsWith('^') || state0.marketRegion === 'US');
+      const quote0 = await fetchYahooFinanceData(fetchSymbol0, 'SD_1D', false, isIndianYahooSymbol(fetchSymbol0) ? 'IN' : 'US', true, isYahoo0);
+      const livePrice = lastKnownStockPrice(quote0);
+      if (!livePrice) throw new Error('Last price unavailable. Please refresh and try again.');
+      const priceInr = isIndianYahooSymbol(fetchSymbol0) ? livePrice.price : livePrice.price * latestUsdToInr;
+      try {
+        const common = {
+          user_id: localUid,
+          market: 'stock' as const,
+          symbol,
+          yahoo_symbol: fetchSymbol0 || null,
+          stock_name: asset0?.name || null,
+          price: priceInr,
+          quantity,
+          currency: 'INR' as const,
+          product,
+          trade_id: crypto.randomUUID(),
+        };
+        if (side === 'buy') {
+          await placeLocalMarketBuy({ ...common, position_id: crypto.randomUUID() });
+        } else {
+          await placeLocalMarketSell({ ...common, position_id: null });
+        }
+      } catch (e: any) {
+        if (e?.code === 'insufficient_balance' || e?.code === 'insufficient_quantity') return false;
+        throw e;
+      }
+      logTradePrice({ market: 'stock', symbol, side, price: priceInr, timestamp: Date.now(), source: 'live-api' });
+      await get().loadFromDB();
+      set({ lastTradeOutcome: { ok: true, queued: false } });
+      return true;
+    }
+
+    if (!requireAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.')) return false;
+    const userId = authedUid;
     if (!userId) return false;
 
     const state = get();

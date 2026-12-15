@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSecondTick } from '@/hooks/useSecondTick';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Loader2, Check, X, AlertTriangle, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw, Timer, Gift, Flame, CalendarCheck } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Loader2, Check, X, AlertTriangle, Sparkles, CheckCircle2, Wallet, TrendingUp, History, RefreshCw, Coins } from 'lucide-react';
+import AnimatedNumber from '@/components/AnimatedNumber';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -14,9 +14,6 @@ import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { CreditsHeaderTotal, RewardCountdownPill, RewardStreakCards, WeeklyProgressTimeline } from '@/components/DailyRewardSystem';
-import { useRewardState, DAILY_REWARD_AMOUNTS } from '@/hooks/useRewardState';
-
 import GlassPopup from '@/components/ui/glass-popup';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { haptics } from '@/lib/haptics';
@@ -35,27 +32,26 @@ type PlanFeature = { label: string; ok?: boolean };
 const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', PlanFeature[]> = {
   starter_plus: [
     { label: '20 Monthly Credits' },
-    { label: '5 Daily Credits' },
     { label: 'Basic AI Reports' },
-    { label: 'Trade History' },
+    { label: 'Cloud sync' },
     { label: '10 SIP Limit' },
-    { label: 'Advance AI Analysis', ok: false },
-    { label: 'Ads Free', ok: false },
+    { label: 'Realtime market data', ok: false },
+    { label: 'Limit / AMO orders', ok: false },
   ],
   trader: [
     { label: '100 Monthly Credits' },
-    { label: '5 Daily Credits' },
-    { label: 'Advance AI Analysis' },
-    { label: 'Priority Analysis' },
-    { label: 'Unlimited SIPs' },
+    { label: 'Realtime data · up to 12× faster' },
+    { label: 'Limit, AMO & bracket orders' },
+    { label: 'SIP (scheduled investing)' },
+    { label: 'Cloud sync across devices' },
     { label: 'Ad-Free' },
   ],
   pro: [
     { label: '250 Monthly Credits' },
-    { label: '5 Daily Credits' },
-    { label: 'Advance AI Analysis' },
-    { label: 'Priority Analysis' },
-    { label: 'Unlimited SIPs' },
+    { label: 'Realtime data · up to 12× faster' },
+    { label: 'Limit, AMO & bracket orders' },
+    { label: 'SIP (scheduled investing)' },
+    { label: 'Cloud sync across devices' },
     { label: 'Ad-Free' },
   ],
 };
@@ -83,19 +79,18 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     tagline: 'For casual users',
     credits: 20,
     core: [
-      { label: '20 Monthly Credits' },
-      { label: '5 Daily Credits', sub: 'Refreshed every day' },
+      { label: '20 Monthly Credits', sub: 'Refills on each billing cycle' },
       { label: 'Basic AI Reports' },
-      { label: 'Trade History', sub: 'Full history (Free shows last 7 days)' },
+      { label: 'Cloud sync across devices', sub: 'Free trades stay on-device; Basic uploads to cloud' },
       { label: '10 SIP Limit', sub: 'Up to 10 active SIPs' },
     ],
     missingTitle: "You're missing",
     missing: [
-      { label: 'Advance AI Analysis', sub: 'Basic includes Basic AI Reports only' },
-      { label: 'Priority Analysis', sub: 'Analysis runs in the standard queue' },
+      { label: 'Realtime market data', sub: 'Free + Basic get 5 s refresh; Pro/Elite stream at 0.4 s' },
+      { label: 'Limit / AMO / bracket orders', sub: 'Need the server scheduler — Pro only' },
       { label: 'Unlimited SIPs', sub: 'Basic is limited to 10 SIPs' },
       { label: 'Ad-Free', sub: 'Ads remain enabled on Basic' },
-      { label: '80 monthly credits vs Pro', sub: 'Pro gives 100 monthly credits' },
+      { label: '80 more monthly credits vs Pro', sub: 'Pro gives 100 monthly credits' },
     ],
     nextHint: 'Upgrade to Pro →',
   },
@@ -105,19 +100,20 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     credits: 100,
     creditDelta: '+80 vs Basic',
     core: [
-      { label: '5 Daily Credits', sub: 'Refreshed every day' },
+      { label: '100 Monthly Credits', sub: 'Refills on each billing cycle' },
+      { label: 'Realtime market data · ~12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
+      { label: 'Limit, AMO & bracket orders', sub: 'Server-executed order types' },
+      { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
+      { label: 'Cloud sync across devices' },
       { label: 'Advance AI Analysis', sub: 'Deeper analysis than Basic AI Reports' },
-      { label: 'Trade History' },
-      { label: 'Priority Analysis', sub: 'Priority access to analysis processing' },
-      { label: 'Unlimited SIPs', sub: 'No 10-SIP limit' },
       { label: 'Ad-Free', sub: 'Use the app without advertisements' },
     ],
     upgradeTitle: 'Everything in Basic, plus',
     upgrade: [
       '80 additional monthly credits',
-      'Advance AI Analysis',
-      'Priority Analysis',
-      'Unlimited SIPs',
+      'Realtime data at 0.4 s (12× faster)',
+      'Limit, AMO & bracket orders',
+      'SIP + unlimited active plans',
       'Ad-Free experience',
     ],
     missingTitle: 'Compared with Elite',
@@ -133,11 +129,12 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     credits: 250,
     creditDelta: '+150 vs Pro',
     core: [
-      { label: '5 Daily Credits', sub: 'Refreshed every day' },
+      { label: '250 Monthly Credits', sub: 'Refills on each billing cycle' },
+      { label: 'Realtime market data · ~12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
+      { label: 'Limit, AMO & bracket orders' },
+      { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
+      { label: 'Cloud sync across devices' },
       { label: 'Advance AI Analysis' },
-      { label: 'Trade History' },
-      { label: 'Priority Analysis' },
-      { label: 'Unlimited SIPs' },
       { label: 'Ad-Free' },
     ],
     upgradeTitle: 'Everything in Pro, plus',
@@ -185,7 +182,6 @@ const CREDIT_PACK_DEFS = [
 ];
 
 const segmentStyles = {
-  daily: 'hsl(var(--warning))',
   monthly: 'hsl(var(--primary))',
   bonus: 'hsl(var(--gain))',
   purchased: 'hsl(var(--accent-foreground))',
@@ -227,7 +223,6 @@ function PurchaseCelebrationPopup({
   subtitle,
   creditsAdded,
   monthlyCreditsAdded,
-  dailyCreditsAdded,
   topupCreditsAdded,
 }: {
   open: boolean;
@@ -236,13 +231,11 @@ function PurchaseCelebrationPopup({
   subtitle: string;
   creditsAdded?: number;
   monthlyCreditsAdded?: number;
-  dailyCreditsAdded?: number;
   topupCreditsAdded?: number;
 }) {
   const monthly = Math.max(0, monthlyCreditsAdded ?? 0);
-  const daily = Math.max(0, dailyCreditsAdded ?? 0);
   const topup = Math.max(0, topupCreditsAdded ?? 0);
-  const hasBreakdown = monthly + daily + topup > 0;
+  const hasBreakdown = monthly + topup > 0;
   const totalFallback = Math.max(0, creditsAdded ?? 0);
   return (
     <GlassPopup
@@ -273,14 +266,6 @@ function PurchaseCelebrationPopup({
                   <Zap className="h-4 w-4 text-primary" /> Monthly Credits
                 </span>
                 <span className="font-mono text-base font-black text-foreground">+{monthly}</span>
-              </div>
-            )}
-            {daily > 0 && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5" style={{ background: 'hsl(var(--gain) / 0.10)', borderColor: 'hsl(var(--gain) / 0.22)' }}>
-                <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                  <Sparkles className="h-4 w-4 text-gain" /> Daily Credits
-                </span>
-                <span className="font-mono text-base font-black text-foreground">+{daily}/day</span>
               </div>
             )}
             {topup > 0 && (
@@ -317,7 +302,6 @@ export default function CreditsPage() {
   const {
     plan,
     subscription,
-    canClaimDaily,
     loading: subLoading,
     refetch,
   } = useSubscription();
@@ -325,12 +309,10 @@ export default function CreditsPage() {
   const [adLoading, setAdLoading] = useState(false);
   const [cashAdLoading, setCashAdLoading] = useState(false);
   const [cashConfirmOpen, setCashConfirmOpen] = useState(false);
-  const [claiming, setClaiming] = useState(false);
-  const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [forceUpdate, setForceUpdate] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number; monthlyCreditsAdded?: number; dailyCreditsAdded?: number; topupCreditsAdded?: number } | null>(null);
+  const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number; monthlyCreditsAdded?: number; topupCreditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const { payload: pricingPayload, priceOf: priceOfPlan, creditPackOf } = usePricing();
   const { user_region } = useUserRegion();
@@ -494,30 +476,6 @@ export default function CreditsPage() {
   const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
   const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
 
-  // Single reward view model — identical to Profile, Sidebar, and Popup.
-  const reward = useRewardState();
-  const streakDay = reward.dayIndex;
-  const displayStreak = reward.streak;
-
-  const tickNow = useSecondTick();
-  const [countdown, setCountdown] = useState('');
-  useEffect(() => {
-    const tick = () => {
-      const now = new Date();
-      const istNow = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
-      const tomorrow = new Date(istNow);
-      tomorrow.setUTCHours(0, 0, 0, 0);
-      tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-      const diff = tomorrow.getTime() - istNow.getTime();
-      const h = Math.floor(diff / 3600000);
-      const m = Math.floor((diff % 3600000) / 60000);
-      const s = Math.floor((diff % 60000) / 1000);
-      const pad = (n: number) => String(n).padStart(2, '0');
-      setCountdown(`${pad(h)}:${pad(m)}:${pad(s)}`);
-    };
-    tick();
-  }, [tickNow]);
-
   useEffect(() => {
     recoverPendingPurchases()
       .then((changed) => {
@@ -531,32 +489,6 @@ export default function CreditsPage() {
     haptics.success();
     // Do not auto-dismiss — user must tap "Done" to close the success popup.
   }, [purchaseCelebration]);
-
-  const handleClaimDaily = async () => {
-    if (claiming || !canClaimDaily) return;
-    setClaiming(true);
-    // Optimistic UI — mark today claimed immediately, refetch in background.
-    setClaimedDay(streakDay);
-    try {
-      const { data, error } = await supabase.functions.invoke('claim-daily-credits');
-      if (data?.claimed || error?.context?.status === 429) {
-        toast.info('Already claimed today. Come back tomorrow.');
-      } else if (error || data?.error) {
-        // Roll back optimistic state on real failure
-        setClaimedDay(null);
-        toast.error(data?.error || 'Could not claim credits. Try again later.');
-      } else {
-        toast.success(`Claimed ${data.added} credits!`);
-      }
-      // Fire-and-forget refresh; don't block the spinner on it.
-      Promise.all([fetchCredits(), refetch()]).catch(() => {});
-    } catch {
-      setClaimedDay(null);
-      toast.error('Something went wrong.');
-    } finally {
-      setClaiming(false);
-    }
-  };
 
   const handleWatchAd = async () => {
     if (adLoading || loading) return;
@@ -690,9 +622,8 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-        const dailyAdded = Number((verified as any)?.dailyCreditsAdded ?? 0);
         const monthlyAdded = Number((verified as any)?.monthlyCreditsAdded ?? creditedAmount);
-        if (creditedAmount > 0 || dailyAdded > 0) {
+        if (creditedAmount > 0) {
           toast.success('Subscription activated.');
           setPurchaseCelebration({
             title: 'Subscription Activated',
@@ -848,10 +779,8 @@ export default function CreditsPage() {
     }
   };
 
-  const dailyMax = Math.max(planLimits.dailyCredits, 0);
   const monthlyMax = Math.max(planLimits.monthlyCredits, 0);
   const totalCredits = Math.max(0, balance?.total ?? credits ?? 0);
-  const dailyCreditsRemaining = balance?.daily ?? 0;
   const monthlyCreditsRemaining = balance?.monthly ?? 0;
   const purchasedCredits = balance?.purchased ?? 0;
   const bonusCreditsRemaining = balance?.bonus ?? 0;
@@ -868,10 +797,6 @@ export default function CreditsPage() {
       {
         label: l.monthlyCredits > 0 ? `${l.monthlyCredits} Monthly Credits` : 'No Monthly Credits',
         ok: l.monthlyCredits > 0,
-      },
-      {
-        label: l.dailyCredits > 0 ? `${l.dailyCredits} Daily Credits` : 'No Daily Credits',
-        ok: l.dailyCredits > 0,
       },
       {
         label: l.noAds ? 'Ad-Free Experience' : 'No Ad-Free Experience',
@@ -908,7 +833,6 @@ export default function CreditsPage() {
     : null;
 
   const segments = [
-    { key: 'daily', label: 'Daily', value: dailyCreditsRemaining, max: dailyMax, text: `${dailyCreditsRemaining}/${dailyMax}` },
     { key: 'monthly', label: 'Monthly', value: monthlyCreditsRemaining, max: monthlyMax, text: monthlyMax > 0 ? `${monthlyCreditsRemaining}/${monthlyMax}` : `${monthlyCreditsRemaining}` },
     { key: 'bonus', label: 'Extra', value: bonusCreditsRemaining, max: Math.max(planLimits.bonusCredits, bonusCreditsRemaining), text: `${bonusCreditsRemaining}` },
     { key: 'purchased', label: 'Top up', value: purchasedCredits, max: Math.max(purchasedCredits, 1), text: `${purchasedCredits}` },
@@ -923,7 +847,6 @@ export default function CreditsPage() {
         subtitle={purchaseCelebration?.subtitle ?? ''}
         creditsAdded={purchaseCelebration?.creditsAdded}
         monthlyCreditsAdded={purchaseCelebration?.monthlyCreditsAdded}
-        dailyCreditsAdded={purchaseCelebration?.dailyCreditsAdded}
         topupCreditsAdded={purchaseCelebration?.topupCreditsAdded}
       />
       <ConfirmDialog
@@ -962,10 +885,39 @@ export default function CreditsPage() {
 
             <div key={String(forceUpdate)} className="credits-page space-y-5 overflow-x-hidden">
             <div className="relative">
-              <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel}>
+              {/* Total credits header — inlined after the daily-rewards sunset.
+                  Monthly grant + top-up packs + extras (ad rewards) make up the
+                  balance; no daily segment. */}
+              <div
+                className="relative overflow-hidden rounded-[28px] border p-5"
+                style={{
+                  background: 'linear-gradient(145deg, hsl(var(--primary) / 0.18), hsl(var(--gain) / 0.13), hsl(190 90% 72% / 0.18), hsl(var(--card) / 0.78))',
+                  borderColor: 'hsl(var(--primary) / 0.24)',
+                }}
+              >
+                <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.36)' }} />
+                <div className="relative z-10 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-primary" style={{ background: 'hsl(var(--card) / 0.58)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
+                      <Sparkles className="h-3 w-3" />
+                      {currentPlanLabel}
+                    </div>
+                    <div className="flex items-end gap-2">
+                      <span className="text-6xl font-black leading-none tracking-normal text-foreground">
+                        {(credits === null || subLoading) ? '—' : <AnimatedNumber value={totalCredits} duration={650} format={(v) => String(Math.round(v))} />}
+                      </span>
+                      <Zap className="mb-2 h-8 w-8 text-primary" />
+                    </div>
+                    <p className="mt-2 text-sm font-black text-muted-foreground">Total Credits</p>
+                  </div>
+                  <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[22px]" style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))' }}>
+                    <Coins className="h-8 w-8 text-primary-foreground" />
+                  </span>
+                </div>
+                <div className="relative z-10">
                 <div className="mt-4 mb-2 flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Credit Usage</span>
-                  <span className="truncate text-[10px] text-muted-foreground/80">Daily → Monthly → Purchased → Extra</span>
+                  <span className="truncate text-[10px] text-muted-foreground/80">Monthly → Purchased → Extra</span>
                 </div>
               <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
                   {segments.map((segment) => (
@@ -989,7 +941,8 @@ export default function CreditsPage() {
                     </div>
                   ))}
                 </div>
-                </CreditsHeaderTotal>
+                </div>
+              </div>
 
               {planExpiryInfo && (
                 <div
@@ -1043,37 +996,34 @@ export default function CreditsPage() {
             </div>
 
 
-            {/* Daily reward claim */}
-            <GlassSection>
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-foreground">Daily Reward</h2>
-                  <p className="text-[10px] text-muted-foreground">
-                    {displayStreak > 0 ? `${displayStreak} day streak · ` : ''}Claim free credits every day
-                  </p>
-                </div>
-                <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily && claimedDay === null} />
+            {/* Current-tier banner — explicit "what you have right now"
+                so the upgrade pitch below reads as a comparison, not a
+                blind feature dump. Guest + free users get the device-
+                only label; paid plans get cloud. */}
+            <div
+              className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3"
+              style={{
+                background: isPaidPlan
+                  ? 'linear-gradient(135deg, hsl(var(--primary) / 0.12), hsl(var(--gain) / 0.08))'
+                  : 'hsl(var(--card) / 0.55)',
+                borderColor: isPaidPlan ? 'hsl(var(--primary) / 0.28)' : 'hsl(var(--border) / 0.55)',
+              }}
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Your plan</p>
+                <p className="mt-0.5 text-sm font-black text-foreground">
+                  {isPaidPlan ? `${planLimits.label} · cloud-synced` : 'Free · on-device'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {isPaidPlan
+                    ? 'Trades sync across devices · realtime market data · monthly credits'
+                    : 'Trades saved in this browser · 5 s market data refresh · AI needs credits'}
+                </p>
               </div>
-              <RewardStreakCards
-                currentDayIndex={streakDay}
-                canClaimDaily={canClaimDaily}
-                claimedDay={claimedDay}
-                layout="popup"
-                onClaim={handleClaimDaily}
-                claiming={claiming}
-              />
-              <button
-                type="button"
-                onClick={handleClaimDaily}
-                disabled={!canClaimDaily || claiming || claimedDay !== null}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-3 py-3 text-[13px] font-bold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-50"
-              >
-                {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-                {canClaimDaily && claimedDay === null
-                  ? `Claim ${DAILY_REWARD_AMOUNTS[streakDay]} credit${DAILY_REWARD_AMOUNTS[streakDay] === 1 ? '' : 's'}`
-                  : 'Claimed today · come back tomorrow'}
-              </button>
-            </GlassSection>
+              {!isPaidPlan && (
+                <Sparkles className="h-5 w-5 shrink-0 text-primary/60" />
+              )}
+            </div>
 
             {/* Section 1 — Credit Packs (one-time purchases, shown first) */}
             <section aria-labelledby="credit-packs-title">

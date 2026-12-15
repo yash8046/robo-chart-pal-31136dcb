@@ -6,7 +6,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useNavigate } from 'react-router-dom';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut, Settings,
-  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Crown, Share2
+  ChevronRight, TrendingUp, TrendingDown, BarChart3, Crown, Share2
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
@@ -22,21 +22,6 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useCredits } from '@/hooks/useCredits';
 import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
-import { useRewardState } from '@/hooks/useRewardState';
-
-function RewardStreakBadge() {
-  const { streak } = useRewardState();
-  if (streak <= 0) return null;
-  return (
-    <>
-      <span className="text-[8px] text-muted-foreground/40">•</span>
-      <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-[8px] font-bold">
-        <Flame className="w-2.5 h-2.5" fill="currentColor" />
-        {streak}d
-      </span>
-    </>
-  );
-}
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { countAllTrades } from '@/lib/tradeCounting';
@@ -182,8 +167,6 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                   </span>
                   <span className="text-[8px] text-muted-foreground/40">•</span>
                   <span className="text-[8px] text-muted-foreground/50 font-semibold">{tag}</span>
-                  <RewardStreakBadge />
-
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/40 transition-colors" />
