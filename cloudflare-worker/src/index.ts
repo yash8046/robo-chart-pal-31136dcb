@@ -154,12 +154,19 @@ export default {
     // same symbol basket is requested by many users at once, so one
     // Worker PoP can collapse N requests into 1 Supabase hit.
     //
+    // Cached for EVERY caller — the listed actions return the same
+    // payload regardless of who asks (quotes + indices are plain
+    // market data, not personalised). An earlier version of this file
+    // bypassed the cache when an Authorization header was present,
+    // but the Supabase JS client always sends `Authorization: Bearer
+    // <anon_key>` on every request so the check hit on 99 % of real
+    // traffic and the cache never did anything in prod. Fixed.
+    //
     // Non-cached actions (anything that writes, or anything per-user
-    // like `resolve-contract`) stay on the uncached path.
+    // like `resolve-contract`) stay on the uncached path below.
     const CACHEABLE_MARKET_ACTIONS = new Set(['quote', 'quotes', 'indices', 'company', 'search']);
     const isCacheable = route.fn === 'market-data'
-      && CACHEABLE_MARKET_ACTIONS.has(String(body.action ?? ''))
-      && !req.headers.get('Authorization')?.startsWith('Bearer ey'); // signed-in users skip edge cache so AI/personalised paths stay fresh
+      && CACHEABLE_MARKET_ACTIONS.has(String(body.action ?? ''));
     let cacheKeyReq: Request | null = null;
     if (isCacheable) {
       // Workers cache only on GET; synthesize a cache-key URL that
