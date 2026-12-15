@@ -64,7 +64,7 @@ const ROUTES: Record<string, Route> = {
 };
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const cors = corsHeaders(env);
 
@@ -149,6 +149,36 @@ export default {
     }
     if (route.action && !body.action) body.action = route.action;
 
+    // Edge-cache idempotent market reads. These are the hot endpoints
+    // the ticker + watchlist + detail pages hit on every refresh; the
+    // same symbol basket is requested by many users at once, so one
+    // Worker PoP can collapse N requests into 1 Supabase hit.
+    //
+    // Non-cached actions (anything that writes, or anything per-user
+    // like `resolve-contract`) stay on the uncached path.
+    const CACHEABLE_MARKET_ACTIONS = new Set(['quote', 'quotes', 'indices', 'company', 'search']);
+    const isCacheable = route.fn === 'market-data'
+      && CACHEABLE_MARKET_ACTIONS.has(String(body.action ?? ''))
+      && !req.headers.get('Authorization')?.startsWith('Bearer ey'); // signed-in users skip edge cache so AI/personalised paths stay fresh
+    let cacheKeyReq: Request | null = null;
+    if (isCacheable) {
+      // Workers cache only on GET; synthesize a cache-key URL that
+      // encodes the POST body hash so identical calls match.
+      const bodyKey = await sha256Hex(JSON.stringify(body));
+      const keyUrl = new URL(url);
+      keyUrl.pathname = `${url.pathname}/__cache`;
+      keyUrl.search = `k=${bodyKey}`;
+      cacheKeyReq = new Request(keyUrl.toString(), { method: 'GET' });
+      const hit = await caches.default.match(cacheKeyReq);
+      if (hit) {
+        // Clone so subsequent hits aren't invalidated by body consumption.
+        const h = new Headers(hit.headers);
+        for (const [k, v] of Object.entries(cors)) h.set(k, v);
+        h.set('X-Edge-Cache', 'HIT');
+        return new Response(hit.body, { status: hit.status, headers: h });
+      }
+    }
+
     // Forward to Supabase. Strip the incoming Authorization and use our own
     // service-level anon key so the device never needs to know the key.
     const upstream = `${env.SUPABASE_FUNCTIONS_BASE.replace(/\/$/, '')}/${route.fn}`;
@@ -165,13 +195,45 @@ export default {
     // Copy status + body; drop any hop-by-hop headers so the response looks
     // native to the Worker, not a proxied Supabase one.
     const text = await fwd.text();
-    return new Response(text, {
-      status: fwd.status,
-      headers: {
-        ...cors,
-        'Content-Type': fwd.headers.get('content-type') ?? 'application/json',
-        'Cache-Control': 'no-store',
-      },
-    });
+    const outHeaders: Record<string, string> = {
+      ...cors,
+      'Content-Type': fwd.headers.get('content-type') ?? 'application/json',
+    };
+    if (isCacheable && fwd.status === 200 && cacheKeyReq) {
+      // Short TTL that matches how fast the underlying market quote
+      // can move. 5 s during market hours, 60 s off-hours — the
+      // ticker still feels live while 1 Worker PoP absorbs the burst.
+      const marketOpen = isLikelyMarketOpenNow();
+      const maxAge = marketOpen ? 5 : 60;
+      outHeaders['Cache-Control'] = `public, max-age=${maxAge}, s-maxage=${maxAge}`;
+      outHeaders['X-Edge-Cache'] = 'MISS';
+      const toCache = new Response(text, {
+        status: fwd.status,
+        headers: { ...outHeaders, 'Cache-Control': `public, max-age=${maxAge}, s-maxage=${maxAge}` },
+      });
+      // Fire-and-forget put; don't block the response on cache write.
+      ctx.waitUntil(caches.default.put(cacheKeyReq, toCache.clone()));
+      return new Response(text, { status: fwd.status, headers: outHeaders });
+    }
+    outHeaders['Cache-Control'] = 'no-store';
+    return new Response(text, { status: fwd.status, headers: outHeaders });
   },
 };
+
+async function sha256Hex(s: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Cheap client-side check: NSE open ≈ 09:15–15:30 IST, Mon–Fri. The
+ *  Worker only uses this for TTL sizing, not for any trading decision,
+ *  so holidays + half-days don't matter — a stale 60 s cached quote on
+ *  a half-day costs nothing. */
+function isLikelyMarketOpenNow(): boolean {
+  const now = new Date();
+  const ist = new Date(now.getTime() + (330 - now.getTimezoneOffset()) * 60_000);
+  const dow = ist.getUTCDay();
+  if (dow === 0 || dow === 6) return false;
+  const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  return mins >= (9 * 60 + 15) && mins <= (15 * 60 + 30);
+}
