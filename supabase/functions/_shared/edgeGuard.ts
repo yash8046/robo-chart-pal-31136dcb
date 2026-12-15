@@ -104,12 +104,26 @@ export async function authenticateRequest(
  * JWT came from THIS project and was explicitly invalid or the user is banned.
  */
 export async function authenticateOptional(req: Request, corsHeaders: Record<string, string>): Promise<AuthResult> {
+  // Prefer Authorization header; fall back to ?access_token= query param so
+  // browser WebSocket clients (which cannot set custom headers on the
+  // handshake) can still authenticate the signed-in user. Matches what
+  // Supabase Realtime does for its own WS auth.
+  let token: string | null = null;
   const authHeader = req.headers.get("Authorization");
-  if (!authHeader?.startsWith("Bearer ")) return { userId: null, error: null };
+  if (authHeader?.startsWith("Bearer ")) {
+    token = authHeader.slice(7);
+  } else {
+    try {
+      const url = new URL(req.url);
+      const q = url.searchParams.get("access_token");
+      if (q && q.length > 20) token = q;
+    } catch { /* malformed URL — stay anonymous */ }
+  }
+  if (!token) return { userId: null, error: null };
   // Try to verify against our project; on failure treat as anonymous, don't 401.
   try {
     const c = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
+      global: { headers: { Authorization: `Bearer ${token}` } },
     });
     const { data } = await c.auth.getUser();
     if (!data?.user?.id) return { userId: null, error: null };

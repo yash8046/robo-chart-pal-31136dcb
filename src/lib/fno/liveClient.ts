@@ -70,15 +70,29 @@ export function isLiveInvokeError<T>(v: T | { __error: LiveInvokeError } | null)
 }
 
 /** Resolve the fno-stream WebSocket URL. Prefers the Worker proxy when
- *  VITE_MARKET_API_BASE is set; otherwise builds the Supabase function URL. */
-export function fnoStreamUrl(): string | null {
+ *  VITE_MARKET_API_BASE is set; otherwise builds the Supabase function URL.
+ *
+ *  When `accessToken` is passed the user's Supabase JWT rides as the
+ *  `?access_token=` query param so the server can verify them. Browsers
+ *  cannot set custom headers on `new WebSocket()`, so the URL is the
+ *  only auth channel available — without this a signed-in pro user
+ *  would be seen as a guest by fno-stream and clamped to the 5 s free
+ *  cadence (the recurring "ticker not realtime" bug). */
+export function fnoStreamUrl(accessToken?: string | null): string | null {
+  let base: string;
   if (PROXY_BASE) {
-    return PROXY_BASE.replace(/^http/, 'ws') + '/stream';
+    base = PROXY_BASE.replace(/^http/, 'ws') + '/stream';
+  } else {
+    const sbBase = import.meta.env.VITE_FNO_SUPABASE_URL || (FNO_ON_SEPARATE_PROJECT ? null : import.meta.env.VITE_SUPABASE_URL);
+    if (!sbBase) return null;
+    const u = new URL(String(sbBase));
+    u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+    u.pathname = '/functions/v1/fno-stream';
+    base = u.toString();
   }
-  const base = import.meta.env.VITE_FNO_SUPABASE_URL || (FNO_ON_SEPARATE_PROJECT ? null : import.meta.env.VITE_SUPABASE_URL);
-  if (!base) return null;
-  const u = new URL(String(base));
-  u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
-  u.pathname = '/functions/v1/fno-stream';
-  return u.toString();
+  if (accessToken && accessToken.length > 20) {
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}access_token=${encodeURIComponent(accessToken)}`;
+  }
+  return base;
 }

@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { fnoStreamUrl } from './liveClient';
+import { useSupabaseAccessToken } from '@/hooks/useSupabaseAccessToken';
 import type { Contract } from '../../../supabase/functions/_shared/fno/model';
 
 export interface StreamSnapshot {
@@ -53,13 +54,14 @@ export function useFnoStream({ symbol, expiry, kind, cadenceMs, enabled }: Optio
   const [snapshot, setSnapshot] = useState<StreamResult>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const retryRef = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
+  const accessToken = useSupabaseAccessToken();
 
   useEffect(() => {
     if (!enabled || !symbol) {
       setSnapshot(null);
       return;
     }
-    const endpoint = streamEndpoint();
+    const endpoint = fnoStreamUrl(accessToken);
     if (!endpoint) {
       setSnapshot(null);
       return;
@@ -148,7 +150,7 @@ export function useFnoStream({ symbol, expiry, kind, cadenceMs, enabled }: Optio
       try { ws?.close(); } catch {}
       wsRef.current = null;
     };
-  }, [symbol, expiry, kind, cadenceMs, enabled]);
+  }, [symbol, expiry, kind, cadenceMs, enabled, accessToken]);
 
   return snapshot;
 }

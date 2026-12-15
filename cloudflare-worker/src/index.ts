@@ -84,7 +84,14 @@ export default {
         return new Response(JSON.stringify({ error: 'Proxy not configured.' }), { status: 500, headers: { ...cors, ...JSON_HEADERS } });
       }
       const httpsBase = env.SUPABASE_FUNCTIONS_BASE.replace(/\/$/, '');
-      const upstreamUrl = `${httpsBase}/fno-stream?apikey=${encodeURIComponent(env.SUPABASE_ANON_KEY)}`;
+      // Forward the user's ?access_token= through to Supabase so the edge
+      // function can resolve their plan (browser WebSocket API can't set
+      // custom headers on the handshake, so auth has to ride in the URL).
+      const accessToken = url.searchParams.get('access_token');
+      const query = new URLSearchParams();
+      query.set('apikey', env.SUPABASE_ANON_KEY);
+      if (accessToken && accessToken.length > 20) query.set('access_token', accessToken);
+      const upstreamUrl = `${httpsBase}/fno-stream?${query.toString()}`;
       return fetch(upstreamUrl, req);
     }
 

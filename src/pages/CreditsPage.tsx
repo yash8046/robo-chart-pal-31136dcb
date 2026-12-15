@@ -101,7 +101,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     creditDelta: '+80 vs Basic',
     core: [
       { label: '100 Monthly Credits', sub: 'Refills on each billing cycle' },
-      { label: 'Realtime market data · ~12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
+      { label: 'Realtime market data · up to 12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
       { label: 'Limit, AMO & bracket orders', sub: 'Server-executed order types' },
       { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
       { label: 'Cloud sync across devices' },
@@ -111,7 +111,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     upgradeTitle: 'Everything in Basic, plus',
     upgrade: [
       '80 additional monthly credits',
-      'Realtime data at 0.4 s (12× faster)',
+      'Realtime data · up to 12× faster',
       'Limit, AMO & bracket orders',
       'SIP + unlimited active plans',
       'Ad-Free experience',
@@ -130,7 +130,7 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     creditDelta: '+150 vs Pro',
     core: [
       { label: '250 Monthly Credits', sub: 'Refills on each billing cycle' },
-      { label: 'Realtime market data · ~12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
+      { label: 'Realtime market data · up to 12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
       { label: 'Limit, AMO & bracket orders' },
       { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
       { label: 'Cloud sync across devices' },
@@ -183,7 +183,6 @@ const CREDIT_PACK_DEFS = [
 
 const segmentStyles = {
   monthly: 'hsl(var(--primary))',
-  bonus: 'hsl(var(--gain))',
   purchased: 'hsl(var(--accent-foreground))',
 };
 
@@ -832,10 +831,12 @@ export default function CreditsPage() {
       })()
     : null;
 
+  // Credit Usage breakdown shows only Monthly + Purchased — the Extra
+  // (bonus) bar is a free-signup grant that wasn't meaningful after
+  // the daily-rewards sunset and just added noise.
   const segments = [
     { key: 'monthly', label: 'Monthly', value: monthlyCreditsRemaining, max: monthlyMax, text: monthlyMax > 0 ? `${monthlyCreditsRemaining}/${monthlyMax}` : `${monthlyCreditsRemaining}` },
-    { key: 'bonus', label: 'Extra', value: bonusCreditsRemaining, max: Math.max(planLimits.bonusCredits, bonusCreditsRemaining), text: `${bonusCreditsRemaining}` },
-    { key: 'purchased', label: 'Top up', value: purchasedCredits, max: Math.max(purchasedCredits, 1), text: `${purchasedCredits}` },
+    { key: 'purchased', label: 'Purchased', value: purchasedCredits, max: Math.max(purchasedCredits, 1), text: `${purchasedCredits}` },
   ] as const;
 
   return (
@@ -917,9 +918,9 @@ export default function CreditsPage() {
                 <div className="relative z-10">
                 <div className="mt-4 mb-2 flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Credit Usage</span>
-                  <span className="truncate text-[10px] text-muted-foreground/80">Monthly → Purchased → Extra</span>
+                  <span className="truncate text-[10px] text-muted-foreground/80">Monthly → Purchased</span>
                 </div>
-              <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 text-[10px]">
                   {segments.map((segment) => (
                     <div key={segment.key} className="min-w-0 rounded-2xl border px-2.5 py-2.5" style={{ background: 'hsl(var(--background) / 0.36)', borderColor: 'hsl(var(--border) / 0.45)' }}>
                       <div className="mb-2 flex items-center justify-between gap-2">
