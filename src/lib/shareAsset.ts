@@ -4,8 +4,22 @@ import { toast } from 'sonner';
 
 export const PLAY_STORE_URL =
   'https://play.google.com/store/apps/details?id=com.algo.insight';
+export const APP_STORE_URL =
+  'https://apps.apple.com/us/app/algoinsight-ai-stock-crypto/id6808922826';
 export const WEB_BASE = 'https://algoinsight.in';
 export const APP_SCHEME = 'com.algo.insight';
+
+/** Pick the right store URL for the current platform. iOS native routes
+ *  to App Store, Android native + web to Play Store. Called from the
+ *  share-redirect "Get the app" button and anywhere else that needs
+ *  the platform-correct install link — Apple's Guideline 2.3.10 flags
+ *  any Google Play reference in the iOS binary. */
+export function storeUrlForCurrentPlatform(): string {
+  try {
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') return APP_STORE_URL;
+  } catch { /* SSR / no Capacitor */ }
+  return PLAY_STORE_URL;
+}
 
 export type ShareKind = 'stock' | 'crypto';
 

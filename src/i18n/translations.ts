@@ -79,7 +79,7 @@ const en: Dict = {
   'auth.required_title': 'Sign in required',
 
   'share.open_in_app': 'Open in App',
-  'share.get_app': 'Get the App on Google Play',
+  'share.get_app': 'Get the App',
   'share.continue_web': 'Continue on Web',
   'share.invalid': 'Invalid share link.',
   'share.opening': 'Trying to open this in the Algo Insight app…',
@@ -121,7 +121,7 @@ const hi: Dict = {
   'auth.required_title': 'साइन इन आवश्यक',
 
   'share.open_in_app': 'ऐप में खोलें',
-  'share.get_app': 'Google Play से ऐप डाउनलोड करें',
+  'share.get_app': 'ऐप डाउनलोड करें',
   'share.continue_web': 'वेब पर जारी रखें',
   'share.invalid': 'अमान्य शेयर लिंक।',
   'share.opening': 'इसे Algo Insight ऐप में खोलने का प्रयास कर रहे हैं…',
@@ -163,7 +163,7 @@ const ta: Dict = {
   'auth.required_title': 'உள்நுழைவு தேவை',
 
   'share.open_in_app': 'பயன்பாட்டில் திற',
-  'share.get_app': 'Google Play-இல் பெறுக',
+  'share.get_app': 'ஆப்பைப் பெறுக',
   'share.continue_web': 'வலையில் தொடரவும்',
   'share.invalid': 'தவறான பகிர்வு இணைப்பு.',
   'share.opening': 'Algo Insight பயன்பாட்டில் திறக்க முயற்சிக்கிறது…',
@@ -205,7 +205,7 @@ const te: Dict = {
   'auth.required_title': 'సైన్ ఇన్ అవసరం',
 
   'share.open_in_app': 'యాప్‌లో తెరువు',
-  'share.get_app': 'Google Play నుండి యాప్‌ను పొందండి',
+  'share.get_app': 'యాప్‌ను పొందండి',
   'share.continue_web': 'వెబ్‌లో కొనసాగించు',
   'share.invalid': 'చెల్లని షేర్ లింక్.',
   'share.opening': 'Algo Insight యాప్‌లో తెరవడానికి ప్రయత్నిస్తోంది…',
@@ -247,7 +247,7 @@ const mr: Dict = {
   'auth.required_title': 'साइन इन आवश्यक',
 
   'share.open_in_app': 'ॲपमध्ये उघडा',
-  'share.get_app': 'Google Play वरून ॲप डाउनलोड करा',
+  'share.get_app': 'ॲप डाउनलोड करा',
   'share.continue_web': 'वेबवर सुरू ठेवा',
   'share.invalid': 'अवैध शेअर लिंक.',
   'share.opening': 'Algo Insight ॲपमध्ये उघडण्याचा प्रयत्न करत आहे…',
@@ -289,7 +289,7 @@ const bn: Dict = {
   'auth.required_title': 'সাইন ইন প্রয়োজন',
 
   'share.open_in_app': 'অ্যাপে খুলুন',
-  'share.get_app': 'Google Play থেকে অ্যাপ ডাউনলোড করুন',
+  'share.get_app': 'অ্যাপ ডাউনলোড করুন',
   'share.continue_web': 'ওয়েবে চালিয়ে যান',
   'share.invalid': 'অবৈধ শেয়ার লিঙ্ক।',
   'share.opening': 'Algo Insight অ্যাপে খুলতে চেষ্টা করছে…',
@@ -331,7 +331,7 @@ const gu: Dict = {
   'auth.required_title': 'સાઇન ઇન જરૂરી',
 
   'share.open_in_app': 'ઍપમાં ખોલો',
-  'share.get_app': 'Google Play પરથી ઍપ મેળવો',
+  'share.get_app': 'ઍપ મેળવો',
   'share.continue_web': 'વેબ પર ચાલુ રાખો',
   'share.invalid': 'અમાન્ય શેર લિંક.',
   'share.opening': 'Algo Insight ઍપમાં ખોલવાનો પ્રયાસ કરી રહ્યું છે…',
@@ -373,7 +373,7 @@ const kn: Dict = {
   'auth.required_title': 'ಸೈನ್ ಇನ್ ಅಗತ್ಯವಿದೆ',
 
   'share.open_in_app': 'ಆ್ಯಪ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ',
-  'share.get_app': 'Google Play ನಿಂದ ಆ್ಯಪ್ ಪಡೆಯಿರಿ',
+  'share.get_app': 'ಆ್ಯಪ್ ಪಡೆಯಿರಿ',
   'share.continue_web': 'ವೆಬ್‌ನಲ್ಲಿ ಮುಂದುವರಿಸಿ',
   'share.invalid': 'ಅಮಾನ್ಯ ಶೇರ್ ಲಿಂಕ್.',
   'share.opening': 'Algo Insight ಆ್ಯಪ್‌ನಲ್ಲಿ ತೆರೆಯಲು ಪ್ರಯತ್ನಿಸುತ್ತಿದೆ…',
@@ -415,7 +415,7 @@ const ml: Dict = {
   'auth.required_title': 'സൈൻ ഇൻ ആവശ്യമാണ്',
 
   'share.open_in_app': 'ആപ്പിൽ തുറക്കുക',
-  'share.get_app': 'Google Play-ൽ നിന്ന് ആപ്പ് നേടുക',
+  'share.get_app': 'ആപ്പ് നേടുക',
   'share.continue_web': 'വെബിൽ തുടരുക',
   'share.invalid': 'അസാധുവായ ഷെയർ ലിങ്ക്.',
   'share.opening': 'Algo Insight ആപ്പിൽ തുറക്കാൻ ശ്രമിക്കുന്നു…',
@@ -457,7 +457,7 @@ const pa: Dict = {
   'auth.required_title': 'ਸਾਈਨ ਇਨ ਦੀ ਲੋੜ ਹੈ',
 
   'share.open_in_app': 'ਐਪ ਵਿੱਚ ਖੋਲ੍ਹੋ',
-  'share.get_app': 'Google Play ਤੋਂ ਐਪ ਪ੍ਰਾਪਤ ਕਰੋ',
+  'share.get_app': 'ਐਪ ਪ੍ਰਾਪਤ ਕਰੋ',
   'share.continue_web': 'ਵੈੱਬ ਉੱਤੇ ਜਾਰੀ ਰੱਖੋ',
   'share.invalid': 'ਅਵੈਧ ਸਾਂਝਾ ਲਿੰਕ।',
   'share.opening': 'Algo Insight ਐਪ ਵਿੱਚ ਖੋਲ੍ਹਣ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰ ਰਿਹਾ ਹੈ…',
@@ -499,7 +499,7 @@ const de: Dict = {
   'auth.required_title': 'Anmeldung erforderlich',
 
   'share.open_in_app': 'In der App öffnen',
-  'share.get_app': 'App bei Google Play laden',
+  'share.get_app': 'App herunterladen',
   'share.continue_web': 'Im Browser fortfahren',
   'share.invalid': 'Ungültiger Freigabelink.',
   'share.opening': 'Versuche, dies in der Algo Insight App zu öffnen…',
@@ -541,7 +541,7 @@ const es: Dict = {
   'auth.required_title': 'Inicio de sesión requerido',
 
   'share.open_in_app': 'Abrir en la app',
-  'share.get_app': 'Descargar en Google Play',
+  'share.get_app': 'Descargar la app',
   'share.continue_web': 'Continuar en el navegador',
   'share.invalid': 'Enlace de compartir no válido.',
   'share.opening': 'Intentando abrir esto en la app Algo Insight…',
@@ -583,7 +583,7 @@ const pt: Dict = {
   'auth.required_title': 'Início de sessão necessário',
 
   'share.open_in_app': 'Abrir na app',
-  'share.get_app': 'Obter a app na Google Play',
+  'share.get_app': 'Obter a app',
   'share.continue_web': 'Continuar na web',
   'share.invalid': 'Link de partilha inválido.',
   'share.opening': 'A tentar abrir isto na app Algo Insight…',

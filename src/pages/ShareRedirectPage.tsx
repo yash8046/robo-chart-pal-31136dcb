@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
 import { Smartphone, Download, ExternalLink, ArrowRight } from 'lucide-react';
-import { APP_SCHEME, PLAY_STORE_URL } from '@/lib/shareAsset';
+import { APP_SCHEME, storeUrlForCurrentPlatform } from '@/lib/shareAsset';
 import BrandWordmark from '@/components/BrandWordmark';
 
 /**
@@ -84,7 +84,7 @@ export default function ShareRedirectPage() {
         )}
 
         <a
-          href={PLAY_STORE_URL}
+          href={storeUrlForCurrentPlatform()}
           target="_blank"
           rel="noreferrer"
           className="h-12 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform shadow-lg shadow-emerald-500/20"
