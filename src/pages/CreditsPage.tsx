@@ -33,23 +33,25 @@ const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', PlanFeature[]>
   starter_plus: [
     { label: '20 Monthly Credits' },
     { label: 'Basic AI Reports' },
-    { label: 'Trade History' },
+    { label: 'Cloud sync' },
     { label: '10 SIP Limit' },
-    { label: 'Advance AI Analysis', ok: false },
-    { label: 'Ads Free', ok: false },
+    { label: 'Realtime market data', ok: false },
+    { label: 'Limit / AMO orders', ok: false },
   ],
   trader: [
     { label: '100 Monthly Credits' },
-    { label: 'Advance AI Analysis' },
-    { label: 'Priority Analysis' },
-    { label: 'Unlimited SIPs' },
+    { label: 'Realtime data · up to 12× faster' },
+    { label: 'Limit, AMO & bracket orders' },
+    { label: 'SIP (scheduled investing)' },
+    { label: 'Cloud sync across devices' },
     { label: 'Ad-Free' },
   ],
   pro: [
     { label: '250 Monthly Credits' },
-    { label: 'Advance AI Analysis' },
-    { label: 'Priority Analysis' },
-    { label: 'Unlimited SIPs' },
+    { label: 'Realtime data · up to 12× faster' },
+    { label: 'Limit, AMO & bracket orders' },
+    { label: 'SIP (scheduled investing)' },
+    { label: 'Cloud sync across devices' },
     { label: 'Ad-Free' },
   ],
 };
@@ -77,18 +79,18 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     tagline: 'For casual users',
     credits: 20,
     core: [
-      { label: '20 Monthly Credits' },
+      { label: '20 Monthly Credits', sub: 'Refills on each billing cycle' },
       { label: 'Basic AI Reports' },
-      { label: 'Trade History', sub: 'Full history (Free shows last 7 days)' },
+      { label: 'Cloud sync across devices', sub: 'Free trades stay on-device; Basic uploads to cloud' },
       { label: '10 SIP Limit', sub: 'Up to 10 active SIPs' },
     ],
     missingTitle: "You're missing",
     missing: [
-      { label: 'Advance AI Analysis', sub: 'Basic includes Basic AI Reports only' },
-      { label: 'Priority Analysis', sub: 'Analysis runs in the standard queue' },
+      { label: 'Realtime market data', sub: 'Free + Basic get 5 s refresh; Pro/Elite stream at 0.4 s' },
+      { label: 'Limit / AMO / bracket orders', sub: 'Need the server scheduler — Pro only' },
       { label: 'Unlimited SIPs', sub: 'Basic is limited to 10 SIPs' },
       { label: 'Ad-Free', sub: 'Ads remain enabled on Basic' },
-      { label: '80 monthly credits vs Pro', sub: 'Pro gives 100 monthly credits' },
+      { label: '80 more monthly credits vs Pro', sub: 'Pro gives 100 monthly credits' },
     ],
     nextHint: 'Upgrade to Pro →',
   },
@@ -99,18 +101,19 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     creditDelta: '+80 vs Basic',
     core: [
       { label: '100 Monthly Credits', sub: 'Refills on each billing cycle' },
+      { label: 'Realtime market data · ~12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
+      { label: 'Limit, AMO & bracket orders', sub: 'Server-executed order types' },
+      { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
+      { label: 'Cloud sync across devices' },
       { label: 'Advance AI Analysis', sub: 'Deeper analysis than Basic AI Reports' },
-      { label: 'Trade History' },
-      { label: 'Priority Analysis', sub: 'Priority access to analysis processing' },
-      { label: 'Unlimited SIPs', sub: 'No 10-SIP limit' },
       { label: 'Ad-Free', sub: 'Use the app without advertisements' },
     ],
     upgradeTitle: 'Everything in Basic, plus',
     upgrade: [
       '80 additional monthly credits',
-      'Advance AI Analysis',
-      'Priority Analysis',
-      'Unlimited SIPs',
+      'Realtime data at 0.4 s (12× faster)',
+      'Limit, AMO & bracket orders',
+      'SIP + unlimited active plans',
       'Ad-Free experience',
     ],
     missingTitle: 'Compared with Elite',
@@ -127,10 +130,11 @@ const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
     creditDelta: '+150 vs Pro',
     core: [
       { label: '250 Monthly Credits', sub: 'Refills on each billing cycle' },
+      { label: 'Realtime market data · ~12× faster', sub: '0.4 s stream · WebSocket push vs 5 s HTTP poll' },
+      { label: 'Limit, AMO & bracket orders' },
+      { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
+      { label: 'Cloud sync across devices' },
       { label: 'Advance AI Analysis' },
-      { label: 'Trade History' },
-      { label: 'Priority Analysis' },
-      { label: 'Unlimited SIPs' },
       { label: 'Ad-Free' },
     ],
     upgradeTitle: 'Everything in Pro, plus',
@@ -991,6 +995,35 @@ export default function CreditsPage() {
               )}
             </div>
 
+
+            {/* Current-tier banner — explicit "what you have right now"
+                so the upgrade pitch below reads as a comparison, not a
+                blind feature dump. Guest + free users get the device-
+                only label; paid plans get cloud. */}
+            <div
+              className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3"
+              style={{
+                background: isPaidPlan
+                  ? 'linear-gradient(135deg, hsl(var(--primary) / 0.12), hsl(var(--gain) / 0.08))'
+                  : 'hsl(var(--card) / 0.55)',
+                borderColor: isPaidPlan ? 'hsl(var(--primary) / 0.28)' : 'hsl(var(--border) / 0.55)',
+              }}
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Your plan</p>
+                <p className="mt-0.5 text-sm font-black text-foreground">
+                  {isPaidPlan ? `${planLimits.label} · cloud-synced` : 'Free · on-device'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {isPaidPlan
+                    ? 'Trades sync across devices · realtime market data · monthly credits'
+                    : 'Trades saved in this browser · 5 s market data refresh · AI needs credits'}
+                </p>
+              </div>
+              {!isPaidPlan && (
+                <Sparkles className="h-5 w-5 shrink-0 text-primary/60" />
+              )}
+            </div>
 
             {/* Section 1 — Credit Packs (one-time purchases, shown first) */}
             <section aria-labelledby="credit-packs-title">
