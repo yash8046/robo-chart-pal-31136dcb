@@ -86,7 +86,7 @@ const en: Dict = {
   'share.view_on_stock': 'View this stock on Algo Insight.',
   'share.view_on_crypto': 'View this crypto pair on Algo Insight.',
   'share.tagline': 'AI-powered paper trading & market insights',
-  'share.ios_soon': 'iOS app coming soon. Paper trading only — Algo Insight does not provide investment advice.',
+  'share.ios_soon': 'Paper trading only — Algo Insight does not provide investment advice.',
 
   'settings.title': 'Settings',
 };
@@ -128,7 +128,7 @@ const hi: Dict = {
   'share.view_on_stock': 'इस स्टॉक को Algo Insight पर देखें।',
   'share.view_on_crypto': 'इस क्रिप्टो पेयर को Algo Insight पर देखें।',
   'share.tagline': 'AI-संचालित पेपर ट्रेडिंग और बाज़ार विश्लेषण',
-  'share.ios_soon': 'iOS ऐप जल्द आ रहा है। केवल पेपर ट्रेडिंग — Algo Insight निवेश सलाह नहीं देता।',
+  'share.ios_soon': 'केवल पेपर ट्रेडिंग — Algo Insight निवेश सलाह नहीं देता।',
 
   'settings.title': 'सेटिंग्स',
 };
@@ -170,7 +170,7 @@ const ta: Dict = {
   'share.view_on_stock': 'இந்த பங்கை Algo Insight-இல் பார்க்கவும்.',
   'share.view_on_crypto': 'இந்த கிரிப்டோ ஜோடியை Algo Insight-இல் பார்க்கவும்.',
   'share.tagline': 'AI-இயங்கும் பேப்பர் வர்த்தகம் மற்றும் சந்தை நுண்ணறிவு',
-  'share.ios_soon': 'iOS பயன்பாடு விரைவில். பேப்பர் வர்த்தகம் மட்டுமே — Algo Insight முதலீட்டு ஆலோசனை வழங்காது.',
+  'share.ios_soon': 'பேப்பர் வர்த்தகம் மட்டுமே — Algo Insight முதலீட்டு ஆலோசனை வழங்காது.',
 
   'settings.title': 'அமைப்புகள்',
 };
@@ -212,7 +212,7 @@ const te: Dict = {
   'share.view_on_stock': 'ఈ స్టాక్‌ను Algo Insightలో చూడండి.',
   'share.view_on_crypto': 'ఈ క్రిప్టో జంటను Algo Insightలో చూడండి.',
   'share.tagline': 'AI ఆధారిత పేపర్ ట్రేడింగ్ & మార్కెట్ అంతర్దృష్టులు',
-  'share.ios_soon': 'iOS యాప్ త్వరలో. పేపర్ ట్రేడింగ్ మాత్రమే — Algo Insight పెట్టుబడి సలహా ఇవ్వదు.',
+  'share.ios_soon': 'పేపర్ ట్రేడింగ్ మాత్రమే — Algo Insight పెట్టుబడి సలహా ఇవ్వదు.',
 
   'settings.title': 'సెట్టింగ్‌లు',
 };
@@ -254,7 +254,7 @@ const mr: Dict = {
   'share.view_on_stock': 'हा स्टॉक Algo Insight वर पहा.',
   'share.view_on_crypto': 'ही क्रिप्टो जोडी Algo Insight वर पहा.',
   'share.tagline': 'AI-संचालित पेपर ट्रेडिंग आणि बाजार अंतर्दृष्टी',
-  'share.ios_soon': 'iOS ॲप लवकरच. फक्त पेपर ट्रेडिंग — Algo Insight गुंतवणूक सल्ला देत नाही.',
+  'share.ios_soon': 'फक्त पेपर ट्रेडिंग — Algo Insight गुंतवणूक सल्ला देत नाही.',
 
   'settings.title': 'सेटिंग्ज',
 };
@@ -296,7 +296,7 @@ const bn: Dict = {
   'share.view_on_stock': 'এই স্টকটি Algo Insight-এ দেখুন।',
   'share.view_on_crypto': 'এই ক্রিপ্টো জোড়াটি Algo Insight-এ দেখুন।',
   'share.tagline': 'AI-চালিত পেপার ট্রেডিং এবং বাজার বিশ্লেষণ',
-  'share.ios_soon': 'iOS অ্যাপ শীঘ্রই আসছে। শুধুমাত্র পেপার ট্রেডিং — Algo Insight বিনিয়োগ পরামর্শ দেয় না।',
+  'share.ios_soon': 'শুধুমাত্র পেপার ট্রেডিং — Algo Insight বিনিয়োগ পরামর্শ দেয় না।',
 
   'settings.title': 'সেটিংস',
 };
@@ -338,7 +338,7 @@ const gu: Dict = {
   'share.view_on_stock': 'આ સ્ટોકને Algo Insight પર જુઓ.',
   'share.view_on_crypto': 'આ ક્રિપ્ટો જોડીને Algo Insight પર જુઓ.',
   'share.tagline': 'AI-સંચાલિત પેપર ટ્રેડિંગ અને માર્કેટ આંતરદૃષ્ટિ',
-  'share.ios_soon': 'iOS ઍપ ટૂંક સમયમાં. ફક્ત પેપર ટ્રેડિંગ — Algo Insight રોકાણ સલાહ આપતું નથી.',
+  'share.ios_soon': 'ફક્ત પેપર ટ્રેડિંગ — Algo Insight રોકાણ સલાહ આપતું નથી.',
 
   'settings.title': 'સેટિંગ્સ',
 };
@@ -380,7 +380,7 @@ const kn: Dict = {
   'share.view_on_stock': 'ಈ ಸ್ಟಾಕ್ ಅನ್ನು Algo Insight ನಲ್ಲಿ ನೋಡಿ.',
   'share.view_on_crypto': 'ಈ ಕ್ರಿಪ್ಟೋ ಜೋಡಿಯನ್ನು Algo Insight ನಲ್ಲಿ ನೋಡಿ.',
   'share.tagline': 'AI-ಚಾಲಿತ ಪೇಪರ್ ಟ್ರೇಡಿಂಗ್ ಮತ್ತು ಮಾರುಕಟ್ಟೆ ಒಳನೋಟಗಳು',
-  'share.ios_soon': 'iOS ಆ್ಯಪ್ ಶೀಘ್ರದಲ್ಲೇ. ಕೇವಲ ಪೇಪರ್ ಟ್ರೇಡಿಂಗ್ — Algo Insight ಹೂಡಿಕೆ ಸಲಹೆ ನೀಡುವುದಿಲ್ಲ.',
+  'share.ios_soon': 'ಕೇವಲ ಪೇಪರ್ ಟ್ರೇಡಿಂಗ್ — Algo Insight ಹೂಡಿಕೆ ಸಲಹೆ ನೀಡುವುದಿಲ್ಲ.',
 
   'settings.title': 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
 };
@@ -422,7 +422,7 @@ const ml: Dict = {
   'share.view_on_stock': 'ഈ സ്റ്റോക്ക് Algo Insight-ൽ കാണുക.',
   'share.view_on_crypto': 'ഈ ക്രിപ്റ്റോ ജോഡി Algo Insight-ൽ കാണുക.',
   'share.tagline': 'AI-പവർഡ് പേപ്പർ ട്രേഡിംഗും മാർക്കറ്റ് ഉൾക്കാഴ്ചകളും',
-  'share.ios_soon': 'iOS ആപ്പ് ഉടൻ വരുന്നു. പേപ്പർ ട്രേഡിംഗ് മാത്രം — Algo Insight നിക്ഷേപ ഉപദേശം നൽകുന്നില്ല.',
+  'share.ios_soon': 'പേപ്പർ ട്രേഡിംഗ് മാത്രം — Algo Insight നിക്ഷേപ ഉപദേശം നൽകുന്നില്ല.',
 
   'settings.title': 'സെറ്റിംഗ്‌സ്',
 };
@@ -464,7 +464,7 @@ const pa: Dict = {
   'share.view_on_stock': 'ਇਸ ਸਟਾਕ ਨੂੰ Algo Insight ਉੱਤੇ ਵੇਖੋ।',
   'share.view_on_crypto': 'ਇਸ ਕ੍ਰਿਪਟੋ ਜੋੜੀ ਨੂੰ Algo Insight ਉੱਤੇ ਵੇਖੋ।',
   'share.tagline': 'AI-ਸੰਚਾਲਿਤ ਪੇਪਰ ਟਰੇਡਿੰਗ ਅਤੇ ਮਾਰਕੀਟ ਜਾਣਕਾਰੀ',
-  'share.ios_soon': 'iOS ਐਪ ਜਲਦੀ ਆ ਰਹੀ ਹੈ। ਸਿਰਫ਼ ਪੇਪਰ ਟਰੇਡਿੰਗ — Algo Insight ਨਿਵੇਸ਼ ਸਲਾਹ ਨਹੀਂ ਦਿੰਦਾ।',
+  'share.ios_soon': 'ਸਿਰਫ਼ ਪੇਪਰ ਟਰੇਡਿੰਗ — Algo Insight ਨਿਵੇਸ਼ ਸਲਾਹ ਨਹੀਂ ਦਿੰਦਾ।',
 
   'settings.title': 'ਸੈਟਿੰਗਾਂ',
 };
@@ -506,7 +506,7 @@ const de: Dict = {
   'share.view_on_stock': 'Diese Aktie in Algo Insight ansehen.',
   'share.view_on_crypto': 'Dieses Krypto-Paar in Algo Insight ansehen.',
   'share.tagline': 'KI-gestütztes Paper-Trading & Marktanalysen',
-  'share.ios_soon': 'iOS App kommt bald. Nur Paper-Trading — Algo Insight gibt keine Anlageberatung.',
+  'share.ios_soon': 'Nur Paper-Trading — Algo Insight gibt keine Anlageberatung.',
 
   'settings.title': 'Einstellungen',
 };
@@ -548,7 +548,7 @@ const es: Dict = {
   'share.view_on_stock': 'Ver esta acción en Algo Insight.',
   'share.view_on_crypto': 'Ver este par cripto en Algo Insight.',
   'share.tagline': 'Trading en papel y análisis de mercado con IA',
-  'share.ios_soon': 'App iOS próximamente. Solo trading en papel — Algo Insight no ofrece asesoramiento de inversión.',
+  'share.ios_soon': 'Solo trading en papel — Algo Insight no ofrece asesoramiento de inversión.',
 
   'settings.title': 'Ajustes',
 };
@@ -590,7 +590,7 @@ const pt: Dict = {
   'share.view_on_stock': 'Ver esta ação em Algo Insight.',
   'share.view_on_crypto': 'Ver este par cripto em Algo Insight.',
   'share.tagline': 'Paper trading e análises de mercado com IA',
-  'share.ios_soon': 'App iOS em breve. Apenas paper trading — Algo Insight não fornece aconselhamento de investimento.',
+  'share.ios_soon': 'Apenas paper trading — Algo Insight não fornece aconselhamento de investimento.',
 
   'settings.title': 'Definições',
 };

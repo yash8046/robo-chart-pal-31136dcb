@@ -377,7 +377,7 @@ export default function LandingPage() {
               className="lp-hero-line mt-5 text-[11px] leading-relaxed text-muted-foreground/70"
               style={{ ['--lp-delay' as string]: '480ms' }}
             >
-              Paper trading only · Not financial advice · Android app available now, iOS coming soon
+              Paper trading only · Not financial advice · Available on Android and iOS
             </p>
           </div>
 
@@ -582,7 +582,7 @@ export default function LandingPage() {
                 <PlayIcon /> Download on Play Store
               </a>
             </div>
-            <p className="mt-4 text-[11px] text-muted-foreground/70">iOS app coming soon</p>
+            <p className="mt-4 text-[11px] text-muted-foreground/70">Available on Android and iOS</p>
           </Reveal>
         </section>
       </main>
