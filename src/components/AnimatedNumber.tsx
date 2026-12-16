@@ -46,7 +46,6 @@ export default function AnimatedNumber({
   const [display, setDisplay] = useState(seed);
   const prevRef = useRef(seed);
   const rafRef = useRef<number>(0);
-  const [flash, setFlash] = useState<'up' | 'down' | null>(null);
 
   useEffect(() => {
     // Ignore "empty" updates entirely — keep showing the previous/cached value
@@ -57,10 +56,6 @@ export default function AnimatedNumber({
     if (prev === value) return;
 
     if (cacheKey) setLastPrice(cacheKey, value);
-
-    const direction = value > prev ? 'up' : 'down';
-    setFlash(direction);
-    const flashTimer = setTimeout(() => setFlash(null), 600);
 
     const start = performance.now();
     const from = prev;
@@ -85,15 +80,10 @@ export default function AnimatedNumber({
 
     return () => {
       cancelAnimationFrame(rafRef.current);
-      clearTimeout(flashTimer);
     };
   }, [value, duration, cacheKey]);
 
   const formatted = format ? format(display) : display.toFixed(2);
 
-  return (
-    <span className={`${className} ${flash === 'up' ? 'price-flash-up' : flash === 'down' ? 'price-flash-down' : ''}`}>
-      {formatted}
-    </span>
-  );
+  return <span className={className}>{formatted}</span>;
 }
