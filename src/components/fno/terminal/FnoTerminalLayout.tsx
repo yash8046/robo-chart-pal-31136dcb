@@ -28,6 +28,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { atmStrike } from '../../../../supabase/functions/_shared/options/chain';
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import { fmtExpiry, type FnoQuote } from '@/lib/fno/api';
+import { futureContract as futureContractHelper } from '@/lib/fno/explore';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 import { useCadencePolicy } from '@/lib/useCadencePolicy';
@@ -91,6 +92,11 @@ export interface FnoTerminalLayoutProps {
    *  the chain with strike 25700 and side CE already picked. */
   initialStrike?: number | null;
   initialSide?: 'CE' | 'PE';
+  /** Open the FnoContractSheet for a specific contract. Wired from the
+   *  parent (FnoMarketPage.inspect). When a plain-symbol search result
+   *  is tapped, the terminal composes a nearest-expiry FUT contract and
+   *  calls this to open the popup instead of redirecting. */
+  onInspect?: (contract: import('@/lib/fno/explore').FnoContractItem) => void;
 }
 
 // Scoped palette — applied as CSS variables on the terminal root so existing
@@ -138,6 +144,7 @@ export default function FnoTerminalLayout({
   initialKind = 'futures',
   initialStrike = null,
   initialSide = 'CE',
+  onInspect,
 }: FnoTerminalLayoutProps) {
   const isMobile = useIsMobile();
   const [kind, setKind] = useState<TerminalKind>(initialKind);
@@ -292,14 +299,15 @@ export default function FnoTerminalLayout({
     return `${symbol}${y.slice(2)}${months[Number(m) - 1]}${strike}${otherSide}`;
   }, [kind, expiry, strike, symbol, otherSide]);
 
-  // Short labels shown on the chart-layout sheet cards.
+  // Short labels shown on the chart-layout sheet cards. We expose the
+  // option labels whenever a strike is available (it's auto-seeded to
+  // ATM by the effect above), so the Layout picker offers Index+Option
+  // and Option+Option in futures mode too. ZS always surfaces these
+  // layouts; we previously gated them on kind === 'options', which
+  // made the picker effectively useless in futures view.
   const indexCardLabel = symbol;
-  const optionCardLabel = kind === 'options' && strike != null
-    ? `${strike} ${ticketSide}`
-    : null;
-  const otherOptionCardLabel = kind === 'options' && strike != null
-    ? `${strike} ${otherSide}`
-    : null;
+  const optionCardLabel = strike != null ? `${strike} ${ticketSide}` : null;
+  const otherOptionCardLabel = strike != null ? `${strike} ${otherSide}` : null;
 
   // Effective layout mode. If the user previously picked an option mode but
   // switched to futures / hasn't picked a strike yet, fall back to 'index'
@@ -774,13 +782,32 @@ export default function FnoTerminalLayout({
                   </p>
                 );
               }
+              // When the user picks a bare underlying (NIFTY, GOLD …)
+              // and the instrument shares the current symbol's quote,
+              // open the contract sheet for its nearest-expiry FUT so
+              // the user sees Buy/Sell/Depth/View Chart right away —
+              // matching the user's expectation from the Explore hub.
+              // If it's a cross-symbol pick we still have to navigate
+              // (we don't have the other symbol's quote loaded).
+              const pickFromSearch = (i: typeof filtered[number]) => {
+                setInstSheet(false);
+                setInstSearch('');
+                if (onInspect && quote && i.symbol === symbol && quote.futuresExpiries?.length) {
+                  const nearest = liveFutures.board?.[0] ?? null;
+                  if (nearest) {
+                    const contract = futureContractHelper(symbol, nearest);
+                    if (contract) { onInspect(contract); return; }
+                  }
+                }
+                onSymbolChange(i.symbol);
+              };
               results.push(...filtered.map(i => {
                 const active = i.symbol === symbol;
                 return (
                   <button
                     key={i.symbol}
                     type="button"
-                    onClick={() => { onSymbolChange(i.symbol); setInstSheet(false); setInstSearch(''); }}
+                    onClick={() => pickFromSearch(i)}
                     className={cn(
                       'flex w-full items-center justify-between gap-3 rounded-md px-3 py-3 text-left',
                       active ? 'bg-primary/10 text-primary' : 'hover:bg-card',
