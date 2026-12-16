@@ -6,18 +6,12 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 
 type Platform = 'android' | 'ios' | 'web';
 
-const DAILY_REWARD_EVENT = 'algo:open-daily-reward';
-
 import { normalizeDeepLink } from './deepLink';
 
 function navigateToDeepLink(link: string) {
   if (!link) return;
   try {
     const path = normalizeDeepLink(link);
-    if (/dailyReward=1|daily_reward|claimDaily/i.test(path)) {
-      sessionStorage.setItem('daily_reward_open_requested', '1');
-      window.dispatchEvent(new CustomEvent(DAILY_REWARD_EVENT));
-    }
     window.location.hash = '#' + path;
   } catch (e) {
     console.warn('[fcm] deep link nav failed', e);

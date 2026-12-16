@@ -14,8 +14,6 @@ export type PlanType = 'starter' | 'starter_plus' | 'trader' | 'pro';
 export interface Subscription {
   plan: PlanType;
   billing_cycle_end: string | null;
-  last_daily_claim: string | null;
-  daily_reward_streak: number;
   /** Remaining credits, mirrored from the canonical ledger. */
   daily_credits: number;
   monthly_credits: number;
@@ -189,7 +187,7 @@ async function fetchSubscriptionFor(userId: string) {
 
       const { data, error } = await supabase
         .from('user_subscriptions')
-        .select('plan, billing_cycle_end, last_daily_claim, daily_reward_streak')
+        .select('plan, billing_cycle_end')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -199,7 +197,7 @@ async function fetchSubscriptionFor(userId: string) {
         const { data: created, error: insertError } = await supabase
           .from('user_subscriptions')
           .insert({ user_id: userId, plan: 'starter' })
-          .select('plan, billing_cycle_end, last_daily_claim, daily_reward_streak')
+          .select('plan, billing_cycle_end')
           .single();
         if (insertError) await recoverBadSession(insertError);
         planRow = created ?? null;
@@ -215,7 +213,7 @@ async function fetchSubscriptionFor(userId: string) {
             .from('user_subscriptions')
             .update({ plan: 'starter' })
             .eq('user_id', userId)
-            .select('plan, billing_cycle_end, last_daily_claim, daily_reward_streak')
+            .select('plan, billing_cycle_end')
             .single();
           planRow = downgraded ?? { ...planRow, plan: 'starter' };
         }
