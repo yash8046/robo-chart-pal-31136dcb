@@ -345,10 +345,13 @@ export default function FnoTerminalLayout({
         ))}
         <div className="ml-auto flex items-center gap-0 pr-1">
           {/* AI Insight — opens the chain-structure bias + observations
-              inline. Credit-gated like the Explore sheet. Hidden when
-              no expiry is picked (nothing for the model to read). */}
-          {mode === 'live' && expiry && (
-            <FnoChartAiInsight symbol={symbol} expiry={expiry} />
+              inline. Credit-gated like the Explore sheet. Falls back to
+              the futures expiry when a futures-only view is open (the
+              options `expiry` prop is empty in that case, which used to
+              hide the pill entirely — visible in the user's NIFTY 29 Dec
+              FUT screenshot). */}
+          {mode === 'live' && (expiry || futuresExpiry) && (
+            <FnoChartAiInsight symbol={symbol} expiry={(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)!} />
           )}
           {/* Only show the layout picker when an option is available — in
               futures-only mode the only possible layout is the index chart,

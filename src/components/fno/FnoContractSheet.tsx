@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { BarChart3, BellRing, Check, ChevronRight, FileText, Layers, ListOrdered, Star, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { BarChart3, BellRing, Check, ChevronDown, ChevronRight, FileText, Layers, ListOrdered, Star, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { absChange, contractName, isWatched, readContractNote, toggleWatch, writeContractNote, type FnoContractItem } from '@/lib/fno/explore';
 import { fmtExpiry, inr } from '@/lib/fno/api';
 import { fnoContractCode } from '@/lib/fno/contractCode';
-import FnoDepthDialog from './FnoDepthDialog';
+import FnoDepthInline from './FnoDepthInline';
 import type { FnoTicket } from './FnoTradeSheet';
 
 interface Props {
@@ -186,10 +186,25 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
             {contract.type !== 'FUT' && <ActionButton icon={ListOrdered} label="Option Chain" onClick={() => { onClose(); onOpenChain(); }} />}
             <ActionButton icon={BarChart3} label="View Chart" onClick={() => { onClose(); onViewChart(); }} />
             {contract.type !== 'IDX' && contract.expiry && (
-              <ActionButton icon={Layers} label="Depth" onClick={() => setDepthOpen(true)} />
+              <button
+                type="button"
+                onClick={() => setDepthOpen(o => !o)}
+                aria-expanded={depthOpen}
+                aria-controls="fno-depth-section"
+                className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-border/40 bg-background/35 px-3 text-left text-xs font-semibold text-foreground transition-colors active:scale-[0.98]"
+              >
+                <Layers className="h-4 w-4 text-primary" />Depth
+                <ChevronDown className={cn('ml-auto h-3.5 w-3.5 text-muted-foreground transition-transform', depthOpen && 'rotate-180')} />
+              </button>
             )}
             <ActionButton icon={FileText} label={note ? 'Edit Note' : 'Add Note'} onClick={() => { setDraft(note); setEditingNote(true); }} />
           </div>
+
+          {depthOpen && contract.type !== 'IDX' && contract.expiry && (
+            <div id="fno-depth-section" className="mt-3 rounded-2xl border border-border/40 bg-background/35 p-3">
+              <FnoDepthInline contractId={depthContractId} exchange="NSE" />
+            </div>
+          )}
 
           {editingNote && (
             <div className="mt-3 rounded-2xl border border-primary/20 bg-primary/5 p-3">
@@ -219,14 +234,6 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
         )}
       </SheetContent>
     </Sheet>
-    <FnoDepthDialog
-      open={depthOpen}
-      onOpenChange={setDepthOpen}
-      contractId={depthContractId}
-      exchange="NSE"
-      title={title}
-      subtitle={contract.ltp > 0 ? `LTP ${inr(contract.ltp)}` : undefined}
-    />
     </>
   );
 }
