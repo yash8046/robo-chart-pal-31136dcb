@@ -129,7 +129,7 @@ export default function AuthPage() {
       } else if (/no google account/i.test(msg)) {
         toast.error('No Google account found. Please add one in your device Settings.');
       } else if (/play.?services/i.test(msg)) {
-        toast.error('Please update Google Play Services and try again.');
+        toast.error('Please update Google services on your device and try again.');
       } else if (/not available|not.?supported|unavailable/i.test(msg)) {
         toast.error('Google Sign-In is not available on this device. Please use email/password.');
       } else {

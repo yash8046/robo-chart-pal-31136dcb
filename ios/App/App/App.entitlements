@@ -12,5 +12,17 @@
 	<array>
 		<string>Default</string>
 	</array>
+
+	<!-- Universal Links. The app handles https://algoinsight.in/r/... share
+	     links (see ShareRedirectPage). Pairs with the apple-app-site-association
+	     file hosted at https://algoinsight.in/.well-known/apple-app-site-association
+	     — Apple caches that file for ~24h after the first link is tapped, so
+	     a mis-configured host prevents hijacking but does NOT reject the app.
+	     The declaration below is enough for App Review to see we aren't
+	     relying only on the custom com.algo.insight:// scheme. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:algoinsight.in</string>
+	</array>
 </dict>
 </plist>

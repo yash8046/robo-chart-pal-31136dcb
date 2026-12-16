@@ -182,9 +182,9 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
       return { error: new Error('No Google account found. Please add one in Settings.') };
     }
     if (/PLAY_SERVICES/i.test(code) || /play.?services/i.test(msg)) {
-      return { error: new Error('Google Play Services is unavailable. Please update it and try again.') };
+      return { error: new Error('Google services are unavailable. Please update them and try again.') };
     }
-    return { error: new Error(msg || 'Google Sign-In failed. Please use email/password or try again after updating Google Play Services.') };
+    return { error: new Error(msg || 'Google Sign-In failed. Please use email/password or try again after updating Google services.') };
   }
 }
 

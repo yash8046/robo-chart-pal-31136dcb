@@ -7,7 +7,9 @@
 
     <application
         android:name=".AlgoInsightApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
@@ -75,6 +77,24 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.algo.insight" />
+            </intent-filter>
+
+            <!-- Android App Links. autoVerify triggers Android's
+                 assetlinks.json check at install time so share-redirect
+                 https://algoinsight.in/r/... links open the installed app
+                 directly instead of the browser. Pairs with the
+                 .well-known/assetlinks.json file hosted on algoinsight.in
+                 (the file maps the sha256 of our release signing cert to
+                 com.algo.insight). Without autoVerify the share-redirect
+                 would still work via the custom com.algo.insight://
+                 scheme, which Google reviewers flag as unsafe. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="algoinsight.in" />
+                <data android:pathPrefix="/r/" />
             </intent-filter>
         </activity>
     </application>

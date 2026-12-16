@@ -176,10 +176,15 @@ async function batchTick(ws: WebSocket, sub: BatchSubscription) {
   }
 }
 
-/** ZeroStake-style INDEX_LIVE_PRICE push — one batched the upstream call per tick
+/** ZeroStake-style INDEX_LIVE_PRICE push — one batched upstream call per tick
  *  covering NSE and BSE indices, emitted as `{ type: 'indices', values, at }`.
- *  Pushes only on signature change (LTP per symbol) outside the 5 s heartbeat,
- *  so a quiet market sits near-silent on the wire. */
+ *
+ *  Signature now includes the upstream `lastTradeTime` so a fresh poll that
+ *  returns the same LTP (Groww recomputes value roughly every 1–2 s even
+ *  for a stationary index) still pushes to the client — the previous
+ *  LTP-only sig held frames for seconds on a quiet tick and made pro
+ *  users see "stale" numbers between actual price changes. ZS's INDEX_LIVE_PRICE
+ *  channel also pushes on every upstream tick, not only on value change. */
 async function indicesTick(ws: WebSocket, sub: IndicesSubscription) {
   try {
     const [nse, bse] = await Promise.all([
@@ -187,10 +192,17 @@ async function indicesTick(ws: WebSocket, sub: IndicesSubscription) {
       sub.bseSymbols.length ? fetchIndicesList(sub.bseSymbols, 'BSE').catch(() => new Map()) : Promise.resolve(new Map()),
     ]);
     const values: Record<string, { ltp: number | null; close: number | null; dayChange: number | null; dayChangePerc: number | null; open: number | null; high: number | null; low: number | null; exchange: 'NSE' | 'BSE' }> = {};
-    for (const [sym, q] of nse) values[sym] = { ltp: q.ltp, close: q.close, dayChange: q.dayChange, dayChangePerc: q.dayChangePerc, open: q.open, high: q.high, low: q.low, exchange: 'NSE' };
-    for (const [sym, q] of bse) values[sym] = { ltp: q.ltp, close: q.close, dayChange: q.dayChange, dayChangePerc: q.dayChangePerc, open: q.open, high: q.high, low: q.low, exchange: 'BSE' };
-    let sig = '';
-    for (const k of Object.keys(values).sort()) sig += `${k}:${values[k].ltp ?? ''}|`;
+    const sigParts: string[] = [];
+    for (const [sym, q] of nse) {
+      values[sym] = { ltp: q.ltp, close: q.close, dayChange: q.dayChange, dayChangePerc: q.dayChangePerc, open: q.open, high: q.high, low: q.low, exchange: 'NSE' };
+      sigParts.push(`${sym}:${q.ltp ?? ''}:${q.dayChange ?? ''}:${q.lastTradeTime ?? ''}`);
+    }
+    for (const [sym, q] of bse) {
+      values[sym] = { ltp: q.ltp, close: q.close, dayChange: q.dayChange, dayChangePerc: q.dayChangePerc, open: q.open, high: q.high, low: q.low, exchange: 'BSE' };
+      sigParts.push(`${sym}:${q.ltp ?? ''}:${q.dayChange ?? ''}:${q.lastTradeTime ?? ''}`);
+    }
+    sigParts.sort();
+    const sig = sigParts.join('|');
     if (!shouldSendFrame(ws, sig)) return;
     send(ws, { type: 'indices', values, at: Date.now(), seq: nextSeq(ws) });
   } catch (e) {

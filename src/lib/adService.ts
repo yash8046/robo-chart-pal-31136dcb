@@ -526,6 +526,28 @@ async function initAdMobInternal(): Promise<void> {
       const { waitForAdsSdkReady } = await import('@/lib/nativeAdService');
       await waitForAdsSdkReady();
     }
+    // iOS App Tracking Transparency: the ATT framework is linked (AdMob
+    // links it; Info.plist declares NSUserTrackingUsageDescription), so
+    // Apple requires us to actually call requestTrackingAuthorization
+    // before any tracking data is collected. Without this the reviewer
+    // sees the ATT framework in use but no prompt and rejects under
+    // Guideline 2.1 Performance: Information Needed (iOS submission
+    // Nov 2026, rejected for exactly this on iPadOS 27.2.1).
+    //
+    // The request MUST run BEFORE AdMob.initialize() — initialize() can
+    // start collecting the IDFA, and ATT requires consent to precede
+    // collection. Status 'notDetermined' is the only state where the
+    // system actually shows the prompt; the rest are no-ops.
+    if (isIosNative()) {
+      try {
+        const tracking = await AdMob.trackingAuthorizationStatus();
+        if (tracking?.status === 'notDetermined') {
+          await AdMob.requestTrackingAuthorization();
+        }
+      } catch (e: any) {
+        console.warn('ATT prompt failed:', e?.message);
+      }
+    }
     // iOS runs on Google's sample app ID, so force test mode there.
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS || (isIosNative() && IOS_USE_TEST_ADS) });
     isInitialized = true;
