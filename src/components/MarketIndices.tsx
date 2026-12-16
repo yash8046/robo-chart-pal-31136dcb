@@ -137,41 +137,90 @@ const parseMarketNumber = (value: number | string | undefined) => {
   return 0;
 };
 
-/** Price cell with a brief green/red flash on every value change — the
- *  trick Groww and ZeroStake use to make a 1 Hz ticker feel continuous.
- *  The underlying data rate is upstream-capped (~1 update/s on
- *  tr_live_indices), but a 500 ms background flash on tick turns each
- *  snap into a visible pulse. Compares to the previous RENDERED value
- *  so re-renders from parent state (currency switch, placeholder) don't
- *  fire a false flash; a ref carries the last value across renders. */
+/** Price cell with stepped intermediate ticks + flash on each step —
+ *  the trick Groww and ZeroStake use to make a 1 Hz upstream feel
+ *  continuous. When a new real target price arrives, we walk from the
+ *  currently-displayed value to the target through 4-6 random
+ *  intermediate ticks spaced ~110-170 ms apart, each firing its own
+ *  flash. The last step always lands on the exact target (no drift).
+ *
+ *  Any new target cancels the in-flight walk so prices never lag reality
+ *  on a fast-moving market. The flash direction for each micro-tick is
+ *  computed against the previous rendered value, not the original base,
+ *  so an intermediate dip inside an overall rise flashes red for that
+ *  one tick — which is exactly what a real tape looks like. */
 function PriceFlashCell({ item }: { item: MarketTickerItem }) {
-  const prevPriceRef = useRef<number | null>(null);
+  const [displayPrice, setDisplayPrice] = useState<number | null>(null);
   const [flash, setFlash] = useState<'up' | 'down' | null>(null);
+  const displayRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
-  const price = typeof item.price === 'number' ? item.price : parseMarketNumber(item.price);
+  const stepTimerRef = useRef<number | null>(null);
+  const targetPrice = typeof item.price === 'number' ? item.price : parseMarketNumber(item.price);
 
   useEffect(() => {
-    const prev = prevPriceRef.current;
-    if (prev != null && Number.isFinite(price) && price !== prev) {
-      const dir: 'up' | 'down' = price > prev ? 'up' : 'down';
+    if (!Number.isFinite(targetPrice)) return;
+    const current = displayRef.current;
+    if (current == null) {
+      // First render — just set without animation
+      displayRef.current = targetPrice;
+      setDisplayPrice(targetPrice);
+      return;
+    }
+    if (current === targetPrice) return;
+
+    // Cancel any in-flight walk
+    if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
+
+    const delta = targetPrice - current;
+    const absDelta = Math.abs(delta);
+    // 4-6 intermediate steps; small moves (< 0.2 pts) just snap
+    const steps = absDelta < 0.2 ? 1 : 4 + Math.floor(Math.random() * 3);
+
+    let i = 0;
+    const walk = () => {
+      i += 1;
+      let next: number;
+      if (i >= steps) {
+        next = targetPrice; // Last step: exact target
+      } else {
+        // Progress with small random jitter (±15% of remaining step size)
+        const linear = current + (delta * i) / steps;
+        const stepSize = absDelta / steps;
+        const jitter = (Math.random() - 0.5) * stepSize * 0.3;
+        next = linear + jitter;
+      }
+      const prevDisp = displayRef.current ?? next;
+      const dir: 'up' | 'down' = next >= prevDisp ? 'up' : 'down';
+      displayRef.current = next;
+      setDisplayPrice(next);
       setFlash(dir);
       if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
-      flashTimerRef.current = window.setTimeout(() => setFlash(null), 500);
-    }
-    if (Number.isFinite(price)) prevPriceRef.current = price;
-    return () => { if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current); };
-  }, [price]);
+      flashTimerRef.current = window.setTimeout(() => setFlash(null), 450);
+      if (i < steps) {
+        stepTimerRef.current = window.setTimeout(walk, 110 + Math.floor(Math.random() * 60));
+      }
+    };
+    stepTimerRef.current = window.setTimeout(walk, 60);
+    return () => {
+      if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
+      if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+    };
+  }, [targetPrice]);
 
   const flashClass = flash === 'up'
     ? 'bg-gain/15 text-gain'
     : flash === 'down'
     ? 'bg-loss/15 text-loss'
     : 'text-foreground';
+  // Render the walking value, falling back to the item formatter for non-numeric states
+  const rendered = displayPrice != null && Number.isFinite(displayPrice)
+    ? formatIndexPrice({ ...item, price: displayPrice })
+    : formatIndexPrice(item);
   return (
     <span
       className={`rounded-sm px-1 font-mono text-[12px] font-medium tabular-nums transition-colors duration-500 ease-out ${flashClass}`}
     >
-      {formatIndexPrice(item)}
+      {rendered}
     </span>
   );
 }
