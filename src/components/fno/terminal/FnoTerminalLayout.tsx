@@ -87,6 +87,10 @@ export interface FnoTerminalLayoutProps {
   onOpenPositions: () => void;
   onOpenOrders: () => void;
   initialKind?: TerminalKind;
+  /** Deep-link preselects from the search sheet: "NIFTY 25700 CE" opens
+   *  the chain with strike 25700 and side CE already picked. */
+  initialStrike?: number | null;
+  initialSide?: 'CE' | 'PE';
 }
 
 // Scoped palette — applied as CSS variables on the terminal root so existing
@@ -132,6 +136,8 @@ export default function FnoTerminalLayout({
   onOpenPositions: _onOpenPositions, // positions now open as a local sheet
   onOpenOrders: _onOpenOrders,
   initialKind = 'futures',
+  initialStrike = null,
+  initialSide = 'CE',
 }: FnoTerminalLayoutProps) {
   const isMobile = useIsMobile();
   const [kind, setKind] = useState<TerminalKind>(initialKind);
@@ -141,7 +147,7 @@ export default function FnoTerminalLayout({
   const [expirySheet, setExpirySheet] = useState(false);
   const [strikeSheet, setStrikeSheet] = useState(false);
   const [positionsSheet, setPositionsSheet] = useState(false);
-  const [strike, setStrike] = useState<number | null>(null);
+  const [strike, setStrike] = useState<number | null>(initialStrike);
   const [layoutSheet, setLayoutSheet] = useState(false);
   // Device-local per src/AGENTS.md ("chart UI stays device-local"). Default to
   // 'index' (single underlying chart) to match the historical single-pane
@@ -200,7 +206,7 @@ export default function FnoTerminalLayout({
   }, [liveFutures.board, kind, expiry, mainContractPattern]);
   const futuresExpiry = futuresContract?.expiry;
 
-  const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>('CE');
+  const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>(initialSide);
   const ticket: FnoTerminalTicketType | null = useMemo(() => {
     if (kind === 'futures') {
       const fexp = futuresExpiry ?? expiry;
@@ -669,20 +675,106 @@ export default function FnoTerminalLayout({
               const pool = searchInstruments ?? instruments;
               const raw = instSearch.trim().toLowerCase();
               const tokens = raw.split(/\s+/).filter(Boolean);
+
+              // Contract shorthand matcher: "<SYMBOL> <STRIKE> <CE|PE>" or
+              // "<SYMBOL> <STRIKE>CE" / "<SYMBOL> <STRIKE>PE" or
+              // "<SYMBOL> <STRIKE> <CALL|PUT>" surfaces the option
+              // directly. The ticket shortcut lands the user on the
+              // chain view with the matching strike + side preselected.
+              const contractMatch = (() => {
+                if (tokens.length < 2) return null;
+                const sideFromTok = (t: string | undefined): 'CE' | 'PE' | null => {
+                  if (!t) return null;
+                  if (t === 'ce' || t === 'call' || t === 'c') return 'CE';
+                  if (t === 'pe' || t === 'put' || t === 'p') return 'PE';
+                  return null;
+                };
+                const sideFromSuffix = (t: string): { strike: number; side: 'CE' | 'PE' } | null => {
+                  const m = /^(\d{2,6})(ce|pe|c|p|call|put)$/.exec(t);
+                  if (!m) return null;
+                  const n = Number(m[1]);
+                  const s = sideFromTok(m[2]);
+                  return s ? { strike: n, side: s } : null;
+                };
+                // Try last token as "<strike><side>"
+                const suffix = sideFromSuffix(tokens[tokens.length - 1]);
+                let symbolTokens: string[], strike: number | null, side: 'CE' | 'PE' | null;
+                if (suffix) {
+                  symbolTokens = tokens.slice(0, -1);
+                  strike = suffix.strike;
+                  side = suffix.side;
+                } else {
+                  // Or last token is pure side word, prev is strike
+                  const sideTok = sideFromTok(tokens[tokens.length - 1]);
+                  const strikeTok = tokens[tokens.length - 2];
+                  const parsedStrike = /^\d{2,6}$/.test(strikeTok) ? Number(strikeTok) : null;
+                  if (!sideTok || parsedStrike == null) return null;
+                  side = sideTok;
+                  strike = parsedStrike;
+                  symbolTokens = tokens.slice(0, -2);
+                }
+                if (!symbolTokens.length) return null;
+                const symHay = symbolTokens.join(' ');
+                const match = pool.find(i => {
+                  const hay = `${i.symbol} ${i.name}`.toLowerCase();
+                  return symbolTokens.every(t => hay.includes(t));
+                }) ?? pool.find(i => i.symbol.toLowerCase() === symbolTokens[0]);
+                if (!match) return null;
+                // Snap to the instrument's strike step so typos like "25703" round to 25700
+                const step = match.strikeStep || 50;
+                const snapped = Math.round(strike / step) * step;
+                return { inst: match, strike: snapped, side, symHay };
+              })();
+
               const filtered = tokens.length === 0
                 ? pool
                 : pool.filter(i => {
                     const hay = `${i.symbol} ${i.name}`.toLowerCase();
                     return tokens.every(t => hay.includes(t));
                   });
-              if (!filtered.length) {
+
+              const results = [];
+              if (contractMatch) {
+                const { inst: ci, strike: cs, side: cside } = contractMatch;
+                results.push(
+                  <button
+                    key={`__ctr_${ci.symbol}_${cs}_${cside}`}
+                    type="button"
+                    onClick={() => {
+                      // Land on the chain view with the contract pre-picked.
+                      const sp = new URLSearchParams();
+                      sp.set('symbol', ci.symbol);
+                      sp.set('tab', 'chain');
+                      sp.set('kind', 'options');
+                      sp.set('strike', String(cs));
+                      sp.set('side', cside);
+                      const base = ci.exchange === 'MCX' ? '/mcx' : '/fno';
+                      window.location.assign(`${base}?${sp.toString()}`);
+                      setInstSheet(false);
+                      setInstSearch('');
+                    }}
+                    className="mb-2 flex w-full items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-3 text-left"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {ci.symbol} <span className="font-mono">{cs}</span> {cside}
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        Open {ci.name} chain at {cside === 'CE' ? 'Call' : 'Put'} ₹{cs.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                    <span className={cn('shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold', cside === 'CE' ? 'bg-gain/15 text-gain' : 'bg-loss/15 text-loss')}>{cside}</span>
+                  </button>
+                );
+              }
+              if (!filtered.length && !contractMatch) {
                 return (
                   <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-                    No match for "{instSearch}". Try NIFTY, BANKNIFTY, GOLD, SILVER, COPPER…
+                    No match for "{instSearch}". Try NIFTY, BANKNIFTY, GOLD, SILVER, or <span className="font-mono">NIFTY 25700 CE</span>…
                   </p>
                 );
               }
-              return filtered.map(i => {
+              results.push(...filtered.map(i => {
                 const active = i.symbol === symbol;
                 return (
                   <button
@@ -703,7 +795,8 @@ export default function FnoTerminalLayout({
                     </span>
                   </button>
                 );
-              });
+              }));
+              return results;
             })()}
           </div>
         </SheetContent>
