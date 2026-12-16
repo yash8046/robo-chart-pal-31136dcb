@@ -248,6 +248,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           initialStrike={(() => { const s = Number(params.get('strike')); return Number.isFinite(s) && s > 0 ? s : null; })()}
           initialSide={params.get('side') === 'PE' ? 'PE' : 'CE'}
           searchInstruments={allInstruments}
+          onInspect={inspect}
         />
     );
     // Mobile renders bare; desktop wraps in DesktopLayout so the sidebar/

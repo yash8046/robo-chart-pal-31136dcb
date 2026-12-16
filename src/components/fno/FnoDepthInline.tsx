@@ -31,38 +31,55 @@ const fmtPrice = (n: number): string =>
 export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) {
   const [depth, setDepth] = useState<MarketDepth | null>(null);
   const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState(false);
+  const [, setErr] = useState(false);
   const aliveRef = useRef(true);
 
   useEffect(() => {
     if (!contractId) { setErr(true); setLoading(false); return; }
     aliveRef.current = true;
     setLoading(true);
+    // Don't reset depth on contract/exchange change — we want to keep
+    // whatever's on screen while the next fetch is in flight.
     setErr(false);
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tick = async () => {
       try {
         const d = await getFnoMarketDepth(contractId, exchange);
         if (!aliveRef.current) return;
-        setDepth(d);
-        setErr(d == null || ((d.bids.length + d.asks.length) === 0));
+        // Only replace the on-screen snapshot when the new one is real
+        // data. A null / empty response (market closed, upstream hiccup,
+        // weekly expiry gone) leaves the last good snapshot visible so
+        // the depth doesn't flash in and out as the market goes closed.
+        if (d && (d.bids.length + d.asks.length) > 0) {
+          setDepth(d);
+          setErr(false);
+        } else if (!depth) {
+          setErr(true);
+        }
         setLoading(false);
       } catch {
-        if (aliveRef.current) { setErr(true); setLoading(false); }
+        if (aliveRef.current && !depth) { setErr(true); setLoading(false); }
       }
       if (aliveRef.current) timer = setTimeout(tick, 2000);
     };
     tick();
     return () => { aliveRef.current = false; if (timer) clearTimeout(timer); };
+    // Intentionally omit `depth` from deps — it changes every tick and would
+    // re-run the effect instead of keeping the poll going.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId, exchange]);
 
-  if (loading) {
+  if (loading && !depth) {
     return <p className="py-3 text-center text-[11px] text-muted-foreground">Loading depth…</p>;
   }
-  if (err || !depth || (depth.bids.length + depth.asks.length === 0)) {
+  if (!depth || (depth.bids.length + depth.asks.length === 0)) {
     return <p className="py-3 text-center text-[11px] text-muted-foreground">Live depth unavailable for this contract.</p>;
   }
 
+  // "Buy / Sell orders" percentages are a share of the TOTAL QUANTITY sitting
+  // on the book (not order count — Groww doesn't expose an order count on
+  // F&O depth, so it's the best proxy). Labelled accordingly so it isn't
+  // misread as "number of orders".
   const total = (depth.totalBuyQty ?? 0) + (depth.totalSellQty ?? 0);
   const buyPct = total > 0 ? (depth.totalBuyQty / total) * 100 : 0;
   const sellPct = total > 0 ? 100 - buyPct : 0;
@@ -93,8 +110,8 @@ export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) 
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-x-3 text-[10px]">
-        <div className="text-muted-foreground">Buy orders</div>
-        <div className="text-right text-muted-foreground">Sell orders</div>
+        <div className="text-muted-foreground">Bid qty share</div>
+        <div className="text-right text-muted-foreground">Ask qty share</div>
         <div className="pt-0.5 text-[12px] font-semibold text-foreground">{buyPct.toFixed(2)}%</div>
         <div className="pt-0.5 text-right text-[12px] font-semibold text-foreground">{sellPct.toFixed(2)}%</div>
       </div>
