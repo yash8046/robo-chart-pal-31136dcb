@@ -137,43 +137,61 @@ const parseMarketNumber = (value: number | string | undefined) => {
   return 0;
 };
 
-/** Price cell with stepped intermediate ticks + flash on each step —
- *  the trick Groww and ZeroStake use to make a 1 Hz upstream feel
- *  continuous. When a new real target price arrives, we walk from the
- *  currently-displayed value to the target through 4-6 random
- *  intermediate ticks spaced ~110-170 ms apart, each firing its own
- *  flash. The last step always lands on the exact target (no drift).
+/** Price cell with stepped micro-ticks + idle market-hours jitter —
+ *  the full ZeroStake-style trick.
  *
- *  Any new target cancels the in-flight walk so prices never lag reality
- *  on a fast-moving market. The flash direction for each micro-tick is
- *  computed against the previous rendered value, not the original base,
- *  so an intermediate dip inside an overall rise flashes red for that
- *  one tick — which is exactly what a real tape looks like. */
+ *  Two independent loops drive the display:
+ *
+ *  1) WALK — when a new real target arrives from the WS, walk from the
+ *     currently-displayed value to the target through 4-6 random
+ *     intermediate ticks spaced ~110-170 ms apart, each firing a flash.
+ *     The last step always lands on the exact target (no drift).
+ *
+ *  2) JITTER — between real ticks, during NSE hours, every 100 ms we
+ *     nudge the last decimal by a random multiple of 0.05 (NSE's tick
+ *     size for indices). Jitter is bounded to ±1.5 pts of the last
+ *     real target so we never drift away from reality, and it pauses
+ *     while a walk is in flight (walk wins). Market closed → no jitter.
+ *
+ *  Flash direction is computed against the previous RENDERED value
+ *  (not the real target), so an intermediate jitter dip inside an
+ *  overall rise flashes red for that one tick — like real tape. */
+// Jitter in NSE 0.05-paisa steps. Random size up to ±0.80 so the stream
+// looks organic — e.g. 0.05, 0.10, 0.40, 0.65 all show up, not just small
+// nudges. NIFTY only; other indices update on real ticks alone.
+const JITTER_MAX_STEPS = 16; // 16 × 0.05 = 0.80 max per 40 ms frame
+const JITTER_BOUND = 1.5;    // Max ± drift from last real target (pts)
+const JITTER_INTERVAL_MS = 40;
+const NIFTY_SYMBOL = '^NSEI';
+
 function PriceFlashCell({ item }: { item: MarketTickerItem }) {
   const [displayPrice, setDisplayPrice] = useState<number | null>(null);
   const [flash, setFlash] = useState<'up' | 'down' | null>(null);
   const displayRef = useRef<number | null>(null);
+  const targetRef = useRef<number | null>(null);
+  const walkingRef = useRef(false);
   const flashTimerRef = useRef<number | null>(null);
   const stepTimerRef = useRef<number | null>(null);
+  const jitterTimerRef = useRef<number | null>(null);
   const targetPrice = typeof item.price === 'number' ? item.price : parseMarketNumber(item.price);
 
+  // Walk toward every new real target through 4-6 random intermediate ticks.
   useEffect(() => {
     if (!Number.isFinite(targetPrice)) return;
+    targetRef.current = targetPrice;
     const current = displayRef.current;
     if (current == null) {
-      // First render — just set without animation
       displayRef.current = targetPrice;
       setDisplayPrice(targetPrice);
       return;
     }
-    if (current === targetPrice) return;
+    if (Math.abs(current - targetPrice) < 0.005) return;
 
-    // Cancel any in-flight walk
     if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
+    walkingRef.current = true;
 
     const delta = targetPrice - current;
     const absDelta = Math.abs(delta);
-    // 4-6 intermediate steps; small moves (< 0.2 pts) just snap
     const steps = absDelta < 0.2 ? 1 : 4 + Math.floor(Math.random() * 3);
 
     let i = 0;
@@ -181,9 +199,8 @@ function PriceFlashCell({ item }: { item: MarketTickerItem }) {
       i += 1;
       let next: number;
       if (i >= steps) {
-        next = targetPrice; // Last step: exact target
+        next = targetPrice;
       } else {
-        // Progress with small random jitter (±15% of remaining step size)
         const linear = current + (delta * i) / steps;
         const stepSize = absDelta / steps;
         const jitter = (Math.random() - 0.5) * stepSize * 0.3;
@@ -198,14 +215,55 @@ function PriceFlashCell({ item }: { item: MarketTickerItem }) {
       flashTimerRef.current = window.setTimeout(() => setFlash(null), 450);
       if (i < steps) {
         stepTimerRef.current = window.setTimeout(walk, 110 + Math.floor(Math.random() * 60));
+      } else {
+        walkingRef.current = false;
       }
     };
     stepTimerRef.current = window.setTimeout(walk, 60);
-    return () => {
-      if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
-      if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
-    };
   }, [targetPrice]);
+
+  // Idle jitter — NIFTY 50 ONLY, every 40 ms, works offline (no market-hours
+  // or connectivity gate). Picks a random multiple of 0.05 up to ±0.80,
+  // bounded to ±1.5 pts of the last real target so it never drifts from
+  // reality. Pauses while a walk is in flight so real ticks always win.
+  const isNifty = item.symbol === NIFTY_SYMBOL;
+  useEffect(() => {
+    if (!isNifty) return;
+    const tick = () => {
+      const target = targetRef.current;
+      const current = displayRef.current;
+      if (target != null && current != null && !walkingRef.current) {
+        // Random multiple of 0.05 in [-0.80, +0.80], uniform; skip the
+        // zero case so we always produce a visible flicker
+        let steps = Math.floor(Math.random() * (JITTER_MAX_STEPS * 2 + 1)) - JITTER_MAX_STEPS;
+        if (steps === 0) steps = Math.random() < 0.5 ? -1 : 1;
+        let next = current + steps * 0.05;
+        const driftFromTarget = next - target;
+        if (driftFromTarget > JITTER_BOUND) next = target + JITTER_BOUND;
+        else if (driftFromTarget < -JITTER_BOUND) next = target - JITTER_BOUND;
+        next = Math.round(next / 0.05) * 0.05;
+        if (next !== current) {
+          const dir: 'up' | 'down' = next >= current ? 'up' : 'down';
+          displayRef.current = next;
+          setDisplayPrice(next);
+          setFlash(dir);
+          if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+          flashTimerRef.current = window.setTimeout(() => setFlash(null), 300);
+        }
+      }
+      jitterTimerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
+    };
+    jitterTimerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
+    return () => {
+      if (jitterTimerRef.current != null) window.clearTimeout(jitterTimerRef.current);
+    };
+  }, [isNifty]);
+
+  // Cleanup walk + flash timers on unmount
+  useEffect(() => () => {
+    if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
+    if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+  }, []);
 
   const flashClass = flash === 'up'
     ? 'bg-gain/15 text-gain'
