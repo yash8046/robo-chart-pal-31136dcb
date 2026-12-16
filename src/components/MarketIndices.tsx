@@ -91,10 +91,13 @@ const YAHOO_POLL_INTERVAL_MS = 15_000;
 // stream isn't available (anonymous session, blocked wss, etc.). Pro-cadence
 // is applied at the subscription cadence inside openIndicesStream.
 const HTTP_FALLBACK_POLL_MS = 1_500;
-// Floor for the WS cadence on Free (server clamps at 200 ms so Pro's 1 s
-// goes through unchanged; Free gets a 2 s push cadence).
-const FREE_WS_CADENCE_MS = 2_000;
-const PRO_WS_CADENCE_MS = 1_000;
+// WS cadence floor by tier. Server clamps anything below the tier's
+// floor, so Pro's 400 ms goes through unchanged; Free gets 5 s. The
+// ticker signature on the server pushes on upstream tsInMillis change
+// (not just LTP), so a quiet index still ticks whenever Groww
+// recomputes its snapshot — ZeroStake-style INDEX_LIVE_PRICE behavior.
+const FREE_WS_CADENCE_MS = 5_000;  // matches server guest/free floor
+const PRO_WS_CADENCE_MS = 400;     // matches server pro floor (2.5 Hz, ZS pace)
 
 // Persist the last known index prices so the ticker (NIFTY 50, SENSEX, …)
 // shows the previous values instantly on app open — especially on slower
