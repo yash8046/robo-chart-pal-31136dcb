@@ -243,7 +243,9 @@ export async function getMarketDepth(symbol: string, exchange: NseExchange = 'NS
  *  `contractId` is Groww's instrument code: NIFTY26D2225700CE (option) or
  *  NIFTY26DECFUT (future). Same MarketDepth shape as cash so the renderer
  *  is shared. */
-export async function getFnoMarketDepth(contractId: string, exchange: NseExchange = 'NSE'): Promise<MarketDepth | null> {
+export type FnoDepthExchange = NseExchange | 'MCX';
+
+export async function getFnoMarketDepth(contractId: string, exchange: FnoDepthExchange = 'NSE'): Promise<MarketDepth | null> {
   const d = await invoke<{ depth: MarketDepth }>({ action: 'depth-fno', contractId, exchange });
   return d?.depth ?? null;
 }

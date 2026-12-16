@@ -245,6 +245,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           onOpenPositions={() => open('positions')}
           onOpenOrders={() => open('orders')}
           initialKind={params.get('kind') === 'options' ? 'options' : 'futures'}
+          initialStrike={(() => { const s = Number(params.get('strike')); return Number.isFinite(s) && s > 0 ? s : null; })()}
+          initialSide={params.get('side') === 'PE' ? 'PE' : 'CE'}
           searchInstruments={allInstruments}
         />
     );
