@@ -35,6 +35,7 @@ import { useSubscription } from '@/hooks/useSubscription';
 import FnoPositions from '../FnoPositions';
 import FnoTerminalChart, { type FnoChartSource, type LatestBarSummary } from './FnoTerminalChart';
 import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverlay';
+import FnoChartAiInsight from './FnoChartAiInsight';
 import FnoTerminalTicket from './FnoTerminalTicket';
 import FnoChartLayoutSheet, { isChartLayoutMode, type ChartLayoutMode } from './FnoChartLayoutSheet';
 import { type FnoTerminalTicket as FnoTerminalTicketType } from './FnoTerminalOrderTicket';
@@ -343,6 +344,12 @@ export default function FnoTerminalLayout({
           </button>
         ))}
         <div className="ml-auto flex items-center gap-0 pr-1">
+          {/* AI Insight — opens the chain-structure bias + observations
+              inline. Credit-gated like the Explore sheet. Hidden when
+              no expiry is picked (nothing for the model to read). */}
+          {mode === 'live' && expiry && (
+            <FnoChartAiInsight symbol={symbol} expiry={expiry} />
+          )}
           {/* Only show the layout picker when an option is available — in
               futures-only mode the only possible layout is the index chart,
               so a picker would just show one active card and three disabled
