@@ -12,7 +12,7 @@ import {
   checkDailyTokenQuota,
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
-import { getApiSetting } from "../_shared/apiSettings.ts";
+import { getAiGatewayBase, getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
 import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
@@ -83,7 +83,8 @@ serve(async (req) => {
     const quota = await checkDailyTokenQuota(userId, 1200);
     if (!quota.allowed) return jsonResponse({ error: "DAILY_AI_LIMIT_REACHED" }, 429);
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    const LOVABLE_API_KEY = await getApiSetting("LOVABLE_API_KEY");
+    const AI_GATEWAY_BASE = await getAiGatewayBase();
     if (!LOVABLE_API_KEY) return jsonResponse({ error: "AI service not configured" }, 503);
 
     const tierCfg = await getAiTierForUser(userId);
@@ -140,7 +141,7 @@ Frame any directional language as observational bullish/bearish bias only — ed
     try {
       const isOpenAi = effectiveModel.startsWith("openai/");
       const isGemini3 = effectiveModel.startsWith("google/gemini-3");
-      response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      response = await fetchWithTimeout(`${AI_GATEWAY_BASE}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({

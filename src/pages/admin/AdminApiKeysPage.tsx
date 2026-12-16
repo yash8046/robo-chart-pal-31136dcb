@@ -170,6 +170,15 @@ export default function AdminApiKeysPage() {
         ⚠️ <strong>Heads up:</strong> Values are stored in the database (encrypted at rest by the platform). Rotate keys here only — never paste them into the codebase.
       </div>
 
+      <AiGatewayFailoverPanel
+        rows={rows}
+        onSaved={(key, value) => setRows((prev) => {
+          const existing = prev.find((r) => r.key === key);
+          if (existing) return prev.map((r) => (r.key === key ? { ...r, value, updated_at: new Date().toISOString() } : r));
+          return [...prev, { key, value, category: 'ai', description: null, is_secret: key.endsWith('API_KEY'), updated_at: new Date().toISOString(), updated_by: null }];
+        })}
+      />
+
       {/* API Health */}
       <section className="rounded-lg border border-border bg-card">
         <header className="flex items-center gap-3 border-b border-border px-4 py-3">
@@ -386,5 +395,152 @@ export default function AdminApiKeysPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Top-of-page failover panel. One preset click swaps every AI feature's
+ *  upstream — the shared helpers (`getAiGatewayBase`, `getApiSetting`)
+ *  make it so `AI_GATEWAY_BASE_URL` + `LOVABLE_API_KEY` are both
+ *  database-first with env fallback, and all AI edge functions read
+ *  them on each request (60 s cache). Pick a preset, paste the new
+ *  key, Apply — every AI call site uses the new gateway on the next
+ *  request. */
+function AiGatewayFailoverPanel({ rows, onSaved }: { rows: ApiSetting[]; onSaved: (key: string, value: string) => void }) {
+  const PRESETS = useMemo(() => [
+    { id: 'lovable', label: 'Lovable AI Gateway (default)', baseUrl: 'https://ai.gateway.lovable.dev/v1', note: 'Project default. Routes to OpenAI/Google/Anthropic models.' },
+    { id: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', note: 'Multi-provider gateway. Get a key at openrouter.ai.' },
+    { id: 'openai', label: 'OpenAI (direct)', baseUrl: 'https://api.openai.com/v1', note: 'OpenAI models only. Model names change to `gpt-4o-mini`, etc.' },
+    { id: 'gemini', label: 'Google Gemini (OpenAI-compat)', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', note: 'Google AI Studio key.' },
+    { id: 'custom', label: 'Custom (any OpenAI-compatible)', baseUrl: '', note: 'Self-hosted or other OpenAI-compatible gateway.' },
+  ], []);
+  const currentUrl = rows.find((r) => r.key === 'AI_GATEWAY_BASE_URL')?.value ?? null;
+  const currentKey = rows.find((r) => r.key === 'LOVABLE_API_KEY')?.value ?? null;
+  const activePreset = PRESETS.find((p) => (currentUrl ?? PRESETS[0].baseUrl) === p.baseUrl) ?? PRESETS[PRESETS.length - 1];
+
+  const [preset, setPreset] = useState(activePreset.id);
+  const [url, setUrl] = useState(currentUrl ?? PRESETS[0].baseUrl);
+  const [key, setKey] = useState('');
+  const [revealKey, setRevealKey] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const pickPreset = (id: string) => {
+    setPreset(id);
+    const p = PRESETS.find((x) => x.id === id);
+    if (p && p.id !== 'custom') setUrl(p.baseUrl);
+  };
+
+  const apply = async () => {
+    const cleanUrl = url.trim().replace(/\/+$/, '');
+    if (!cleanUrl) { toast.error('Base URL is required'); return; }
+    if (!/^https?:\/\//.test(cleanUrl)) { toast.error('Base URL must start with https://'); return; }
+    setSaving(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const updates: Array<Promise<{ error: { message?: string } | null }>> = [];
+      updates.push(Promise.resolve(supabase.from('api_settings').upsert(
+        { key: 'AI_GATEWAY_BASE_URL', value: cleanUrl, category: 'ai', description: 'AI gateway base URL (admin-swappable failover).', is_secret: false, updated_by: userData.user?.id || null },
+        { onConflict: 'key' },
+      )));
+      if (key.trim()) {
+        updates.push(Promise.resolve(supabase.from('api_settings').upsert(
+          { key: 'LOVABLE_API_KEY', value: key.trim(), category: 'ai', description: 'AI gateway API key (used by every AI feature).', is_secret: true, updated_by: userData.user?.id || null },
+          { onConflict: 'key' },
+        )));
+      }
+      const results = await Promise.all(updates);
+      for (const r of results) {
+        const err = (r as { error?: { message?: string } }).error;
+        if (err) throw new Error(err.message ?? 'Save failed');
+      }
+      onSaved('AI_GATEWAY_BASE_URL', cleanUrl);
+      if (key.trim()) {
+        onSaved('LOVABLE_API_KEY', key.trim());
+        setKey('');
+      }
+      toast.success('AI gateway updated. New requests use it within 60 s.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="rounded-lg border border-primary/40 bg-primary/5 p-4">
+      <header className="mb-3 flex items-center gap-3">
+        <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/15 text-primary">
+          <Brain className="h-4 w-4" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-sm font-semibold">AI Gateway (failover)</h2>
+          <p className="text-xs text-muted-foreground">
+            One switch for every AI feature (Insight, Explain, Strategy Builder, Algo Bot, Journal Review, Chart AI). If Lovable goes down, pick another preset + paste a key.
+          </p>
+        </div>
+      </header>
+
+      <div className="mb-2 text-[11px] text-muted-foreground">
+        Active: <span className="font-mono text-foreground">{currentUrl || PRESETS[0].baseUrl}</span>
+        {' · '}
+        Key: <span className="font-mono text-foreground">{currentKey ? '••• set (DB)' : 'env fallback only'}</span>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-[1fr_1fr] md:items-end">
+        <div>
+          <Label htmlFor="ai-preset" className="text-xs">Preset</Label>
+          <select
+            id="ai-preset"
+            value={preset}
+            onChange={(e) => pickPreset(e.target.value)}
+            className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm"
+          >
+            {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+          <p className="mt-1 text-[11px] text-muted-foreground">{PRESETS.find((p) => p.id === preset)?.note}</p>
+        </div>
+        <div>
+          <Label htmlFor="ai-base-url" className="text-xs">Base URL</Label>
+          <Input
+            id="ai-base-url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://..."
+            className="mt-1 font-mono text-xs"
+          />
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+        <div>
+          <Label htmlFor="ai-api-key" className="text-xs">New API key (optional — leave blank to keep current)</Label>
+          <div className="relative mt-1">
+            <Input
+              id="ai-api-key"
+              type={revealKey ? 'text' : 'password'}
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder={currentKey ? '••• keep current' : 'Paste key from your gateway dashboard'}
+              className="pr-10 font-mono text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setRevealKey((r) => !r)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label={revealKey ? 'Hide key' : 'Show key'}
+            >
+              {revealKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+        <Button onClick={apply} disabled={saving} className="min-h-10">
+          {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
+          Apply failover
+        </Button>
+      </div>
+
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        All AI edge functions read these values on each request (60 s cache). No redeploy needed. Env vars still serve as fallback when DB values are unset.
+      </p>
+    </section>
   );
 }

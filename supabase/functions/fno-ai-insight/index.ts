@@ -7,7 +7,7 @@ import { z } from 'npm:zod@3.23.8';
 import { adminClient, authenticateRequest, checkDailyTokenQuota, enforceLimits, fetchWithTimeout, newRequestId, TimeoutError } from '../_shared/edgeGuard.ts';
 import { logAiUsage } from '../_shared/aiUsageLogger.ts';
 import { aiIdempotencyKey, consumeAfterSuccess, precheckBalance } from '../_shared/aiCredits.ts';
-import { getApiSetting } from '../_shared/apiSettings.ts';
+import { getAiGatewayBase, getApiSetting } from '../_shared/apiSettings.ts';
 import { withWritingQuality } from '../_shared/ai/writingQuality.ts';
 import { fetchChart } from '../_shared/market/yahoo.ts';
 import { findInstrument, instrumentForExpiry, isMonthlyExpiry, validateFnoExpiry } from '../_shared/options/instruments.ts';
@@ -98,12 +98,13 @@ Deno.serve(async req => {
     if (!pre.ok) return json({ error: 'INSUFFICIENT_CREDITS', credits: pre.total }, 402);
     const quota = await checkDailyTokenQuota(userId, 1200);
     if (!quota.allowed) return json({ error: 'DAILY_AI_LIMIT_REACHED' }, 429);
-    const key = Deno.env.get('LOVABLE_API_KEY');
+    const key = await getApiSetting('LOVABLE_API_KEY');
+    const AI_GATEWAY_BASE = await getAiGatewayBase();
     if (!key) return json({ error: 'AI service not configured' }, 503);
 
     let response: Response;
     try {
-      response = await fetchWithTimeout('https://ai.gateway.lovable.dev/v1/chat/completions', {
+      response = await fetchWithTimeout(`${AI_GATEWAY_BASE}/chat/completions`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
