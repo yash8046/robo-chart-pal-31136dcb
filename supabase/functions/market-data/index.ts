@@ -16,6 +16,7 @@ import {
   fetchCompanyDetails,
   fetchIndicesList,
   fetchMarketDepth,
+  fetchFnoMarketDepth,
   fetchStockChart,
   fetchStockQuote,
   fetchStockQuotes,
@@ -79,6 +80,16 @@ Deno.serve(async req => {
       if (!/^[A-Z0-9&-]{1,20}$/.test(symbol)) return respond({ error: 'Invalid symbol.' }, 400);
       const exchange: NseExchange = isExchange(body.exchange) ? body.exchange : 'NSE';
       return respond({ status: 'available', depth: await fetchMarketDepth(symbol, exchange) });
+    }
+
+    if (action === 'depth-fno') {
+      // F&O contract depth. contractId is Groww's instrument code
+      // (NIFTY26D2225700CE, NIFTY26DECFUT …) — up to 32 chars, letters
+      // + digits only.
+      const contractId = typeof body.contractId === 'string' ? body.contractId.trim().toUpperCase() : '';
+      if (!/^[A-Z0-9]{1,32}$/.test(contractId)) return respond({ error: 'Invalid contractId.' }, 400);
+      const exchange: NseExchange = isExchange(body.exchange) ? body.exchange : 'NSE';
+      return respond({ status: 'available', depth: await fetchFnoMarketDepth(contractId, exchange) });
     }
 
     if (action === 'quotes') {
