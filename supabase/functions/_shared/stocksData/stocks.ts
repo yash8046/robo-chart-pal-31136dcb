@@ -184,6 +184,54 @@ export async function fetchMarketDepth(symbol: string, exchange: NseExchange = '
   }
 }
 
+/** F&O market depth — hits Groww's own `stocks_fo_data/tr_live_book`
+ *  endpoint. Same 5-level `buyBook`/`sellBook` shape as the cash depth
+ *  so we reuse the MarketDepth type and the same normaliser. Verified
+ *  2026-12-16 against NIFTY26D2225700CE; response carries `type:
+ *  "MARKET_DEPTH"` and per-level `{price, qty}` with no totals (we
+ *  sum the levels ourselves). */
+export async function fetchFnoMarketDepth(contractId: string, exchange: NseExchange = 'NSE'): Promise<MarketDepth> {
+  const empty: MarketDepth = { symbol: contractId.toUpperCase(), exchange, totalBuyQty: 0, totalSellQty: 0, bids: [], asks: [] };
+  const url = `${upstreamBase()}/v1/api/stocks_fo_data/v1/tr_live_book/exchange/${exchange}/segment/FNO/${encodeURIComponent(contractId)}/latest`;
+  try {
+    const d = await fetchJson<Record<string, unknown>>(url);
+    const nNum = (v: unknown): number => {
+      if (v === null || v === undefined) return 0;
+      const x = typeof v === 'number' ? v : Number(v);
+      return Number.isFinite(x) ? x : 0;
+    };
+    const fromPositionMap = (raw: unknown): Array<{ price: number; quantity: number; orders?: number }> => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+      const rows = raw as Record<string, unknown>;
+      const keys = Object.keys(rows).sort((a, b) => Number(a) - Number(b));
+      const out: Array<{ price: number; quantity: number; orders?: number }> = [];
+      for (const k of keys) {
+        const r = rows[k];
+        if (!r || typeof r !== 'object') continue;
+        const row = r as Record<string, unknown>;
+        if (row.empty === true) continue;
+        const price = nNum(row.price);
+        const quantity = nNum(row.qty ?? row.quantity);
+        const orders = nNum(row.orderCount ?? row.orders);
+        if (price > 0 || quantity > 0) out.push({ price, quantity, orders: orders > 0 ? orders : undefined });
+      }
+      return out;
+    };
+    const buys = fromPositionMap(d.buyBook);
+    const sells = fromPositionMap(d.sellBook);
+    return {
+      symbol: contractId.toUpperCase(),
+      exchange,
+      totalBuyQty: buys.reduce((s, r) => s + r.quantity, 0),
+      totalSellQty: sells.reduce((s, r) => s + r.quantity, 0),
+      bids: buys,
+      asks: sells,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 /** Per-index snapshot — hits Groww's own `tr_live_indices` endpoint that
  *  groww.in uses for its own indices pages. Verified on 2026-12-16:
  *  polling both this and the older `accord_points/.../latest_indices_ohlc`

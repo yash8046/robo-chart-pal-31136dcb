@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { BarChart3, BellRing, Check, ChevronRight, FileText, ListOrdered, Star, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { BarChart3, BellRing, Check, ChevronRight, FileText, Layers, ListOrdered, Star, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { absChange, contractName, isWatched, readContractNote, toggleWatch, writeContractNote, type FnoContractItem } from '@/lib/fno/explore';
 import { fmtExpiry, inr } from '@/lib/fno/api';
+import { fnoContractCode } from '@/lib/fno/contractCode';
+import FnoDepthDialog from './FnoDepthDialog';
 import type { FnoTicket } from './FnoTradeSheet';
 
 interface Props {
@@ -40,6 +42,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
   const [note, setNote] = useState('');
   const [draft, setDraft] = useState('');
   const [editingNote, setEditingNote] = useState(false);
+  const [depthOpen, setDepthOpen] = useState(false);
   const drag = useRef<{ startY: number; lastY: number; moved: boolean } | null>(null);
 
   useEffect(() => {
@@ -98,7 +101,17 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
     setDragOffset(0);
   };
 
+  const depthContractId = contract.expiry && contract.type !== 'IDX'
+    ? fnoContractCode({
+        symbol: contract.symbol,
+        type: contract.type,
+        expiry: contract.expiry,
+        strike: contract.strike ?? null,
+      })
+    : null;
+
   return (
+    <>
     <Sheet open={!!selected} onOpenChange={open => { if (!open) onClose(); }}>
       <SheetContent
         side="bottom"
@@ -172,6 +185,9 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
           <div className="mt-3 grid grid-cols-2 gap-2">
             {contract.type !== 'FUT' && <ActionButton icon={ListOrdered} label="Option Chain" onClick={() => { onClose(); onOpenChain(); }} />}
             <ActionButton icon={BarChart3} label="View Chart" onClick={() => { onClose(); onViewChart(); }} />
+            {contract.type !== 'IDX' && contract.expiry && (
+              <ActionButton icon={Layers} label="Depth" onClick={() => setDepthOpen(true)} />
+            )}
             <ActionButton icon={FileText} label={note ? 'Edit Note' : 'Add Note'} onClick={() => { setDraft(note); setEditingNote(true); }} />
           </div>
 
@@ -203,6 +219,15 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
         )}
       </SheetContent>
     </Sheet>
+    <FnoDepthDialog
+      open={depthOpen}
+      onOpenChange={setDepthOpen}
+      contractId={depthContractId}
+      exchange="NSE"
+      title={title}
+      subtitle={contract.ltp > 0 ? `LTP ${inr(contract.ltp)}` : undefined}
+    />
+    </>
   );
 }
 
