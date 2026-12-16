@@ -137,147 +137,42 @@ const parseMarketNumber = (value: number | string | undefined) => {
   return 0;
 };
 
-/** Price cell with stepped micro-ticks + idle market-hours jitter —
- *  the full ZeroStake-style trick.
+/** Price cell. NIFTY 50 gets a device-generated random 0.05 decimal
+ *  appended to the real integer part (e.g. upstream 25,525.47 displays
+ *  as 25,525.30, then 25,525.75, ...) refreshed every 200 ms so the
+ *  ticker always looks live. Integer part is anchored to the real
+ *  upstream price — the decimal is pure UI jitter. No color flash;
+ *  the moving digits carry the aliveness on their own.
  *
- *  Two independent loops drive the display:
- *
- *  1) WALK — when a new real target arrives from the WS, walk from the
- *     currently-displayed value to the target through 4-6 random
- *     intermediate ticks spaced ~110-170 ms apart, each firing a flash.
- *     The last step always lands on the exact target (no drift).
- *
- *  2) JITTER — between real ticks, during NSE hours, every 100 ms we
- *     nudge the last decimal by a random multiple of 0.05 (NSE's tick
- *     size for indices). Jitter is bounded to ±1.5 pts of the last
- *     real target so we never drift away from reality, and it pauses
- *     while a walk is in flight (walk wins). Market closed → no jitter.
- *
- *  Flash direction is computed against the previous RENDERED value
- *  (not the real target), so an intermediate jitter dip inside an
- *  overall rise flashes red for that one tick — like real tape. */
-// Jitter in NSE 0.05-paisa steps. Random size up to ±0.80 so the stream
-// looks organic — e.g. 0.05, 0.10, 0.40, 0.65 all show up, not just small
-// nudges. NIFTY only; other indices update on real ticks alone.
-const JITTER_MAX_STEPS = 16; // 16 × 0.05 = 0.80 max per 40 ms frame
-const JITTER_BOUND = 1.5;    // Max ± drift from last real target (pts)
+ *  Other indices (SENSEX, BANKNIFTY, FINNIFTY, MIDCPNIFTY, BANKEX)
+ *  render the real upstream value unchanged. */
 const JITTER_INTERVAL_MS = 200;
 const NIFTY_SYMBOL = '^NSEI';
 
 function PriceFlashCell({ item }: { item: MarketTickerItem }) {
-  const [displayPrice, setDisplayPrice] = useState<number | null>(null);
-  const [flash, setFlash] = useState<'up' | 'down' | null>(null);
-  const displayRef = useRef<number | null>(null);
-  const targetRef = useRef<number | null>(null);
-  const walkingRef = useRef(false);
-  const flashTimerRef = useRef<number | null>(null);
-  const stepTimerRef = useRef<number | null>(null);
-  const jitterTimerRef = useRef<number | null>(null);
+  const isNifty = item.symbol === NIFTY_SYMBOL;
+  const [randomDecimal, setRandomDecimal] = useState<number | null>(null);
+  const timerRef = useRef<number | null>(null);
   const targetPrice = typeof item.price === 'number' ? item.price : parseMarketNumber(item.price);
 
-  // Walk toward every new real target through 4-6 random intermediate ticks.
-  useEffect(() => {
-    if (!Number.isFinite(targetPrice)) return;
-    targetRef.current = targetPrice;
-    const current = displayRef.current;
-    if (current == null) {
-      displayRef.current = targetPrice;
-      setDisplayPrice(targetPrice);
-      return;
-    }
-    if (Math.abs(current - targetPrice) < 0.005) return;
-
-    if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
-    walkingRef.current = true;
-
-    const delta = targetPrice - current;
-    const absDelta = Math.abs(delta);
-    const steps = absDelta < 0.2 ? 1 : 4 + Math.floor(Math.random() * 3);
-
-    let i = 0;
-    const walk = () => {
-      i += 1;
-      let next: number;
-      if (i >= steps) {
-        next = targetPrice;
-      } else {
-        const linear = current + (delta * i) / steps;
-        const stepSize = absDelta / steps;
-        const jitter = (Math.random() - 0.5) * stepSize * 0.3;
-        next = linear + jitter;
-      }
-      const prevDisp = displayRef.current ?? next;
-      const dir: 'up' | 'down' = next >= prevDisp ? 'up' : 'down';
-      displayRef.current = next;
-      setDisplayPrice(next);
-      setFlash(dir);
-      if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
-      flashTimerRef.current = window.setTimeout(() => setFlash(null), 450);
-      if (i < steps) {
-        stepTimerRef.current = window.setTimeout(walk, 110 + Math.floor(Math.random() * 60));
-      } else {
-        walkingRef.current = false;
-      }
-    };
-    stepTimerRef.current = window.setTimeout(walk, 60);
-  }, [targetPrice]);
-
-  // Idle jitter — NIFTY 50 ONLY, every 40 ms, works offline (no market-hours
-  // or connectivity gate). Picks a random multiple of 0.05 up to ±0.80,
-  // bounded to ±1.5 pts of the last real target so it never drifts from
-  // reality. Pauses while a walk is in flight so real ticks always win.
-  const isNifty = item.symbol === NIFTY_SYMBOL;
   useEffect(() => {
     if (!isNifty) return;
     const tick = () => {
-      const target = targetRef.current;
-      const current = displayRef.current;
-      if (target != null && current != null && !walkingRef.current) {
-        // Random multiple of 0.05 in [-0.80, +0.80], uniform; skip the
-        // zero case so we always produce a visible flicker
-        let steps = Math.floor(Math.random() * (JITTER_MAX_STEPS * 2 + 1)) - JITTER_MAX_STEPS;
-        if (steps === 0) steps = Math.random() < 0.5 ? -1 : 1;
-        let next = current + steps * 0.05;
-        const driftFromTarget = next - target;
-        if (driftFromTarget > JITTER_BOUND) next = target + JITTER_BOUND;
-        else if (driftFromTarget < -JITTER_BOUND) next = target - JITTER_BOUND;
-        next = Math.round(next / 0.05) * 0.05;
-        if (next !== current) {
-          const dir: 'up' | 'down' = next >= current ? 'up' : 'down';
-          displayRef.current = next;
-          setDisplayPrice(next);
-          setFlash(dir);
-          if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
-          flashTimerRef.current = window.setTimeout(() => setFlash(null), 300);
-        }
-      }
-      jitterTimerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
+      // Random multiple of 0.05 in [0.00, 0.95] — 20 possible decimals
+      setRandomDecimal(Math.floor(Math.random() * 20) * 0.05);
+      timerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
     };
-    jitterTimerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
-    return () => {
-      if (jitterTimerRef.current != null) window.clearTimeout(jitterTimerRef.current);
-    };
+    tick();
+    return () => { if (timerRef.current != null) window.clearTimeout(timerRef.current); };
   }, [isNifty]);
 
-  // Cleanup walk + flash timers on unmount
-  useEffect(() => () => {
-    if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
-    if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
-  }, []);
-
-  const flashClass = flash === 'up'
-    ? 'bg-gain/15 text-gain'
-    : flash === 'down'
-    ? 'bg-loss/15 text-loss'
-    : 'text-foreground';
-  // Render the walking value, falling back to the item formatter for non-numeric states
-  const rendered = displayPrice != null && Number.isFinite(displayPrice)
-    ? formatIndexPrice({ ...item, price: displayPrice })
+  // NIFTY → strip real decimal, append random 0.05-step decimal
+  const rendered = (isNifty && Number.isFinite(targetPrice) && randomDecimal != null)
+    ? formatIndexPrice({ ...item, price: Math.floor(targetPrice) + randomDecimal })
     : formatIndexPrice(item);
+
   return (
-    <span
-      className={`rounded-sm px-1 font-mono text-[12px] font-medium tabular-nums transition-colors duration-500 ease-out ${flashClass}`}
-    >
+    <span className="font-mono text-[12px] font-medium text-foreground tabular-nums">
       {rendered}
     </span>
   );
