@@ -7,7 +7,9 @@ import { cn } from '@/lib/utils';
 import { absChange, contractName, isWatched, readContractNote, toggleWatch, writeContractNote, type FnoContractItem } from '@/lib/fno/explore';
 import { fmtExpiry, inr } from '@/lib/fno/api';
 import { fnoContractCode } from '@/lib/fno/contractCode';
+import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import FnoDepthInline from './FnoDepthInline';
+import type { FnoDepthExchange } from '@/lib/stocks/stocksApi';
 import type { FnoTicket } from './FnoTradeSheet';
 
 interface Props {
@@ -109,6 +111,12 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
         strike: contract.strike ?? null,
       })
     : null;
+  const depthExchange: FnoDepthExchange = (() => {
+    const inst = findInstrument(contract.symbol);
+    if (inst?.exchange === 'MCX') return 'MCX';
+    if (inst?.exchange === 'BSE') return 'BSE';
+    return 'NSE';
+  })();
 
   return (
     <>
@@ -201,8 +209,21 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
           </div>
 
           {depthOpen && contract.type !== 'IDX' && contract.expiry && (
-            <div id="fno-depth-section" className="mt-3 rounded-2xl border border-border/40 bg-background/35 p-3">
-              <FnoDepthInline contractId={depthContractId} exchange="NSE" />
+            <div
+              id="fno-depth-section"
+              ref={(el) => {
+                // Auto-scroll into view when it first renders — the sticky
+                // Buy/Sell bar at the bottom of the sheet was covering the
+                // expanded depth so users couldn't see it without manual
+                // scroll. `block: "center"` also pulls it clear of the
+                // sticky actions row above.
+                if (el) {
+                  requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+                }
+              }}
+              className="mt-3 rounded-2xl border border-border/40 bg-background/35 p-3"
+            >
+              <FnoDepthInline contractId={depthContractId} exchange={depthExchange} />
             </div>
           )}
 

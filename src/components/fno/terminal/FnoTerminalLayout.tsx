@@ -358,15 +358,13 @@ export default function FnoTerminalLayout({
           {mode === 'live' && (expiry || futuresExpiry) && (
             <FnoChartAiInsight symbol={symbol} expiry={(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)!} />
           )}
-          {/* Only show the layout picker when an option is available — in
-              futures-only mode the only possible layout is the index chart,
-              so a picker would just show one active card and three disabled
-              placeholders. */}
-          {kind === 'options' && strike != null && (
-            <IconBtn label="Chart layout" onClick={() => setLayoutSheet(true)}>
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </IconBtn>
-          )}
+          {/* Layout picker — always visible so the user can switch kind
+              (futures <-> options) and chart layout from the toolbar.
+              Earlier we gated it on `kind === 'options' && strike != null`
+              which meant it vanished entirely on futures-only views. */}
+          <IconBtn label="Chart layout" onClick={() => setLayoutSheet(true)}>
+            <LayoutGrid className="h-3.5 w-3.5" />
+          </IconBtn>
           <IconBtn label="Refresh" onClick={onRefresh} disabled={isFetching}>
             <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
           </IconBtn>

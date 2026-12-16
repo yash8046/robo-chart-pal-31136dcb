@@ -184,15 +184,23 @@ export async function fetchMarketDepth(symbol: string, exchange: NseExchange = '
   }
 }
 
-/** F&O market depth — hits Groww's own `stocks_fo_data/tr_live_book`
- *  endpoint. Same 5-level `buyBook`/`sellBook` shape as the cash depth
- *  so we reuse the MarketDepth type and the same normaliser. Verified
- *  2026-12-16 against NIFTY26D2225700CE; response carries `type:
- *  "MARKET_DEPTH"` and per-level `{price, qty}` with no totals (we
- *  sum the levels ourselves). */
-export async function fetchFnoMarketDepth(contractId: string, exchange: NseExchange = 'NSE'): Promise<MarketDepth> {
-  const empty: MarketDepth = { symbol: contractId.toUpperCase(), exchange, totalBuyQty: 0, totalSellQty: 0, bids: [], asks: [] };
-  const url = `${upstreamBase()}/v1/api/stocks_fo_data/v1/tr_live_book/exchange/${exchange}/segment/FNO/${encodeURIComponent(contractId)}/latest`;
+/** F&O / commodity market depth — Groww splits the two across two
+ *  endpoint trees (`stocks_fo_data` for NSE/BSE FNO, `commodity_fo` for
+ *  MCX commodities). Both return the same 5-level `buyBook`/`sellBook`
+ *  shape so we reuse the MarketDepth type and the same normaliser.
+ *  Verified 2026-12-16 against NIFTY26D2225700CE (NSE FNO) and the
+ *  commodity endpoint path matches the string catalog captured from
+ *  ZeroStake's APK (`/commodity_fo/v1/tr_live_book/exchange/MCX/
+ *  segment/COMMODITY/`).  Response carries `type: "MARKET_DEPTH"` and
+ *  per-level `{price, qty}` with no totals (we sum the levels
+ *  ourselves). */
+export type MarketDepthExchange = NseExchange | 'MCX';
+
+export async function fetchFnoMarketDepth(contractId: string, exchange: MarketDepthExchange = 'NSE'): Promise<MarketDepth> {
+  const empty: MarketDepth = { symbol: contractId.toUpperCase(), exchange: (exchange === 'MCX' ? 'NSE' : exchange), totalBuyQty: 0, totalSellQty: 0, bids: [], asks: [] };
+  const url = exchange === 'MCX'
+    ? `${upstreamBase()}/v1/api/commodity_fo/v1/tr_live_book/exchange/MCX/segment/COMMODITY/${encodeURIComponent(contractId)}/latest`
+    : `${upstreamBase()}/v1/api/stocks_fo_data/v1/tr_live_book/exchange/${exchange}/segment/FNO/${encodeURIComponent(contractId)}/latest`;
   try {
     const d = await fetchJson<Record<string, unknown>>(url);
     const nNum = (v: unknown): number => {
@@ -221,7 +229,7 @@ export async function fetchFnoMarketDepth(contractId: string, exchange: NseExcha
     const sells = fromPositionMap(d.sellBook);
     return {
       symbol: contractId.toUpperCase(),
-      exchange,
+      exchange: exchange === 'MCX' ? 'NSE' : exchange,
       totalBuyQty: buys.reduce((s, r) => s + r.quantity, 0),
       totalSellQty: sells.reduce((s, r) => s + r.quantity, 0),
       bids: buys,

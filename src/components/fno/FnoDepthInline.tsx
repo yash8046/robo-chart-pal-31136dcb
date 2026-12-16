@@ -9,12 +9,12 @@
  *  "Live depth unavailable" line when the contractId isn't in the
  *  upstream (off-hours, unknown weekly series, non-NSE/BSE contract). */
 import { useEffect, useRef, useState } from 'react';
-import { getFnoMarketDepth, type MarketDepth, type NseExchange } from '@/lib/stocks/stocksApi';
+import { getFnoMarketDepth, type MarketDepth, type FnoDepthExchange } from '@/lib/stocks/stocksApi';
 import { cn } from '@/lib/utils';
 
 interface Props {
   contractId: string | null;
-  exchange?: NseExchange;
+  exchange?: FnoDepthExchange;
 }
 
 const fmtQty = (n: number): string => {

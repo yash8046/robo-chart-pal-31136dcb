@@ -458,61 +458,35 @@ export default function FnoTerminalTicket({
 
   // ── BOTTOM (mobile) layout ──────────────────────────────────────────────
   if (layout === 'bottom') {
+    // Compact layout — cut vertical real estate so the chart above gets
+    // more room. The status strip, Value line, and market-closed/
+    // admin-paused messages are collapsed into the smallest footprint
+    // that still carries the key info (net lot, P&L, available cash).
     return (
       <div className="shrink-0 border-t border-border/60 bg-background">
-        {/* Thin status strip — symbol + net lot + P&L + avail. One row. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/60 px-4 py-1.5 text-[11px]">
-          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-foreground">
-            {symbolLabel}
-          </span>
-          {account.data && (
-            <>
-              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                Net <span className={cn('font-semibold', netLots > 0 ? 'text-gain' : netLots < 0 ? 'text-loss' : 'text-foreground')}>
-                  {netLots > 0 ? '+' : ''}{netLots}
-                </span>
-              </span>
-              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                P&amp;L <span className={cn('font-semibold tabular-nums', (pnl ?? 0) > 0 ? 'text-gain' : (pnl ?? 0) < 0 ? 'text-loss' : 'text-foreground')}>
-                  {(pnl ?? 0) >= 0 ? '+' : '-'}{inr(Math.abs(pnl ?? 0), 2)}
-                </span>
-              </span>
-            </>
-          )}
-          {avail != null && (
-            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-              {inr(avail, 0)}
+        {account.data && (
+          <div className="flex items-center gap-x-3 px-3 py-1 text-[10px]">
+            <span className="shrink-0 font-mono text-muted-foreground">
+              Net <span className={cn('font-semibold', netLots > 0 ? 'text-gain' : netLots < 0 ? 'text-loss' : 'text-foreground')}>{netLots > 0 ? '+' : ''}{netLots}</span>
             </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 px-3 pt-2.5">
-          {typeTogglePair}
-        </div>
-        {orderType === 'limit' && <div className="px-3 pt-2">{limitRow}</div>}
-
-        {orderValue != null && (
-          <p className="px-3 pt-1.5 text-right text-[10px] text-muted-foreground tabular-nums">
-            Value <span className="font-mono text-foreground">{inr(orderValue, 0)}</span>
-          </p>
+            <span className="shrink-0 font-mono text-muted-foreground">
+              P&amp;L <span className={cn('font-semibold tabular-nums', (pnl ?? 0) > 0 ? 'text-gain' : (pnl ?? 0) < 0 ? 'text-loss' : 'text-foreground')}>{(pnl ?? 0) >= 0 ? '+' : '-'}{inr(Math.abs(pnl ?? 0), 0)}</span>
+            </span>
+            {avail != null && (
+              <span className="ml-auto shrink-0 font-mono text-muted-foreground">{inr(avail, 0)}</span>
+            )}
+            {(!marketOpen || tradingKill) && (
+              <span className="shrink-0 text-[9px] text-warning" title={tradingKill ? 'Trading paused' : 'Market closed · AMO'}>
+                {tradingKill ? '●' : '○'}
+              </span>
+            )}
+          </div>
         )}
-
-        <div
-          className="px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-2"
-        >
+        <div className="grid grid-cols-2 gap-2 px-3 pt-1">{typeTogglePair}</div>
+        {orderType === 'limit' && <div className="px-3 pt-2">{limitRow}</div>}
+        <div className="px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2">
           {buySellRow}
         </div>
-
-        {!marketOpen && (
-          <p className="pb-2 text-center text-[10px] text-warning" role="status">
-            Market closed · limit orders park as AMO
-          </p>
-        )}
-        {tradingKill && (
-          <p className="pb-2 text-center text-[10px] text-warning" role="status">
-            Trading paused by admin
-          </p>
-        )}
       </div>
     );
   }

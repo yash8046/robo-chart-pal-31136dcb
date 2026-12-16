@@ -83,13 +83,15 @@ Deno.serve(async req => {
     }
 
     if (action === 'depth-fno') {
-      // F&O contract depth. contractId is Groww's instrument code
-      // (NIFTY26D2225700CE, NIFTY26DECFUT …) — up to 32 chars, letters
-      // + digits only.
+      // F&O / commodity contract depth. contractId is Groww's instrument
+      // code (NIFTY26D2225700CE, NIFTY26DECFUT, GOLD26DECFUT …) — up to
+      // 32 chars, letters + digits only. Accepts MCX for commodities;
+      // the underlying fetcher routes to the right endpoint (NSE/BSE
+      // hit stocks_fo_data, MCX hits commodity_fo).
       const contractId = typeof body.contractId === 'string' ? body.contractId.trim().toUpperCase() : '';
       if (!/^[A-Z0-9]{1,32}$/.test(contractId)) return respond({ error: 'Invalid contractId.' }, 400);
-      const exchange: NseExchange = isExchange(body.exchange) ? body.exchange : 'NSE';
-      return respond({ status: 'available', depth: await fetchFnoMarketDepth(contractId, exchange) });
+      const rawExch = body.exchange === 'MCX' ? 'MCX' : (isExchange(body.exchange) ? body.exchange : 'NSE');
+      return respond({ status: 'available', depth: await fetchFnoMarketDepth(contractId, rawExch) });
     }
 
     if (action === 'quotes') {
