@@ -68,6 +68,10 @@ export interface FnoTerminalLayoutProps {
   symbol: string;
   onSymbolChange: (sym: string) => void;
   instruments: FnoInstrument[];
+  /** Unfiltered list (index + stock + commodity) used only by the search
+   *  sheet, so NIFTY 50 and BANKNIFTY stay findable when the user is
+   *  currently on the MCX commodity view, and vice-versa. */
+  searchInstruments?: FnoInstrument[];
   pickerLabel?: string;
   inst: FnoInstrument;
   quote: FnoQuote | undefined;
@@ -112,6 +116,7 @@ export default function FnoTerminalLayout({
   symbol,
   onSymbolChange,
   instruments,
+  searchInstruments,
   pickerLabel,
   inst,
   quote,
@@ -656,12 +661,19 @@ export default function FnoTerminalLayout({
           </div>
           <div className="max-h-[65dvh] overflow-y-auto px-3 pb-6">
             {(() => {
-              const q = instSearch.trim().toLowerCase();
-              const filtered = q
-                ? instruments.filter(i =>
-                    i.symbol.toLowerCase().includes(q) || i.name.toLowerCase().includes(q),
-                  )
-                : instruments;
+              // Search the UNFILTERED list so NIFTY / BANKNIFTY / SENSEX
+              // show up on the commodity page and MCX commodities show
+              // up on the index page. Token-split the query so multi-word
+              // searches like "nifty 50" or "nifty bank" still hit.
+              const pool = searchInstruments ?? instruments;
+              const raw = instSearch.trim().toLowerCase();
+              const tokens = raw.split(/\s+/).filter(Boolean);
+              const filtered = tokens.length === 0
+                ? pool
+                : pool.filter(i => {
+                    const hay = `${i.symbol} ${i.name}`.toLowerCase();
+                    return tokens.every(t => hay.includes(t));
+                  });
               if (!filtered.length) {
                 return (
                   <p className="px-3 py-6 text-center text-xs text-muted-foreground">

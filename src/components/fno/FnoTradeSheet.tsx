@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
 import { atmStrike } from '../../../supabase/functions/_shared/options/chain';
-import { availableCash, legCharges, priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
+import { legCharges, priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
+import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 import { limitLock, roundToTick, validateBracketLevels, type TimeInForce } from '../../../supabase/functions/_shared/options/orders';
 import type { LegSpec, Side } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, useGttOrders, type FnoQuote, type GttLegInput } from '@/lib/fno/api';
@@ -83,7 +84,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
   const lock = preview && inst && ticket && type === 'limit' && limitNum > 0 ? limitLock(preview.leg, limitNum, inst, ticket.expiry, preview.market, marginPct) : null;
   const bracketError = preview && type === 'bracket' ? validateBracketLevels(side, preview.price, slNum, targetNum) : null;
 
-  const avail = account.data ? availableCash(account.data.account) : null;
+  const avail = useUnifiedFnoCash(account.data?.account ?? null);
   const title = ticket ? `${quote?.symbol ?? ''} ${fmtExpiry(ticket.expiry)} ${ticket.kind === 'future' ? 'FUT' : `${ticket.strike} ${ticket.optionType}`}` : '';
   const isAtm = ticket?.kind === 'option' && quote && ticket.strike === atmStrike(quote.spot, quote.strikeStep);
   const marketOpen = !!quote?.marketOpen;

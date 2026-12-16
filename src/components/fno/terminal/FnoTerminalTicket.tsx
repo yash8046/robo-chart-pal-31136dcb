@@ -23,13 +23,13 @@ import {
   instrumentForExpiry,
 } from '../../../../supabase/functions/_shared/options/instruments';
 import {
-  availableCash,
   legCharges,
   marginPctFor,
   positionMtm,
   priceLeg,
   requiredMargin,
 } from '../../../../supabase/functions/_shared/options/ledger';
+import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 import { roundToTick } from '../../../../supabase/functions/_shared/options/orders';
 import type { LegSpec } from '../../../../supabase/functions/_shared/options/strategy';
 import { inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
@@ -182,7 +182,7 @@ export default function FnoTerminalTicket({
   const sellMargin = sellSpanTotal > 0 ? sellSpanTotal : (preview?.sell.margin ?? 0);
 
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0;
-  const avail = account.data ? availableCash(account.data.account) : null;
+  const avail = useUnifiedFnoCash(account.data?.account ?? null);
 
   // `matchingPositions` is the slice of open positions for THIS exact
   // contract (symbol + expiry, same future / same strike+CE/PE). When

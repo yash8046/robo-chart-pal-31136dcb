@@ -15,13 +15,13 @@ import {
   instrumentForExpiry,
 } from '../../../../supabase/functions/_shared/options/instruments';
 import {
-  availableCash,
   positionMtm,
   priceLeg,
   requiredMargin,
 } from '../../../../supabase/functions/_shared/options/ledger';
 import type { LegSpec, Side } from '../../../../supabase/functions/_shared/options/strategy';
 import { inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
+import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 import { useFnoSettings } from '@/lib/fno/config';
 import type { FnoTerminalTicket } from './FnoTerminalOrderTicket';
 
@@ -100,7 +100,7 @@ export default function FnoTerminalBottomBar({ ticket, quote, symbolLabel }: Pro
     return { netLots: net, pnl: matching.length ? mtmSum : null };
   }, [account.data, quote, ticket]);
 
-  const avail = account.data ? availableCash(account.data.account) : null;
+  const avail = useUnifiedFnoCash(account.data?.account ?? null);
   const marketOpen = !!quote.marketOpen;
 
   const submit = (side: Side) => {

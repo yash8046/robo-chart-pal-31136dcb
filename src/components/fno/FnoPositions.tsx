@@ -4,7 +4,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
-import { availableCash, positionMtm, priceLeg, type ClosedFnoPosition, type FnoPosition } from '../../../supabase/functions/_shared/options/ledger';
+import { positionMtm, priceLeg, type ClosedFnoPosition, type FnoPosition } from '../../../supabase/functions/_shared/options/ledger';
+import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 import { netGreeks } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -104,11 +105,12 @@ export default function FnoPositions({ marketOpen }: { marketOpen: boolean }) {
     else toast.warning(`Exited ${closed}, ${failed} failed`);
   };
   const csv = () => { exportCsv(a.history); trackFeatureUse('export_uses').catch(() => {}); };
+  const avail = useUnifiedFnoCash(a);
   return (
     <div className="space-y-7">
       <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-foreground">Positions</h2><span className="text-[11px] text-muted-foreground">Virtual money</span></div>
       <div className="glass-card grid grid-cols-2 gap-x-5 gap-y-4 rounded-2xl p-4 sm:grid-cols-4">
-        {[['Available cash', availableCash(a)], ['Margin & locks', a.blocked], ['Realized P&L', realized], ['Starting cash', a.initialCash]].map(([label, v]) => <div key={label as string} className="min-w-0"><p className="text-[10px] text-muted-foreground">{label}</p><p className={cn('mt-1 break-words font-mono text-sm font-semibold tabular-nums text-foreground', label === 'Realized P&L' && pnlCls(v as number))}>{inr(v as number, 0)}</p></div>)}
+        {[['Available cash', avail ?? 0], ['Margin & locks', a.blocked], ['Realized P&L', realized], ['Starting cash', a.initialCash]].map(([label, v]) => <div key={label as string} className="min-w-0"><p className="text-[10px] text-muted-foreground">{label}</p><p className={cn('mt-1 break-words font-mono text-sm font-semibold tabular-nums text-foreground', label === 'Realized P&L' && pnlCls(v as number))}>{inr(v as number, 0)}</p></div>)}
       </div>
       <section aria-label="Open positions" className="space-y-3">
         <div className="flex items-center gap-2 pb-1"><Layers className="h-4 w-4 text-muted-foreground" /><h2 className="text-[13px] font-semibold text-foreground">Open positions</h2><span className="text-xs tabular-nums text-muted-foreground">{a.positions.length}</span></div>
