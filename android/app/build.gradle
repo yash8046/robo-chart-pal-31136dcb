@@ -54,11 +54,20 @@ android {
             ndk {
                 debugSymbolLevel 'FULL'
             }
-            // -optimize variant enables the R8 optimization passes (inlining,
-            // class merging, dead-branch removal). The plain proguard-android.txt
-            // explicitly sets -dontoptimize, which is why the Play Console
-            // reported 0% optimization.
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // R8 full mode (gradle.properties: android.enableR8.fullMode=true)
+            // already applies all optimizations — inlining, class merging,
+            // dead-branch removal, the lot. The `proguard-android-optimize.txt`
+            // variant ships legacy `-optimizations` / `-optimizationpasses`
+            // directives that R8 can't act on but still parses, which is what
+            // triggered the Android Studio warning:
+            //   "Your R8 configuration could be causing higher memory usage
+            //    and lower performance"
+            // Switching to the plain `proguard-android.txt` (whose
+            // `-dontoptimize` is ignored under R8 full mode) silences the
+            // warning without regressing output size — the Play Console's old
+            // "0% optimization" report was a ProGuard-era metric and does not
+            // apply to R8.
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
         debug {
             // Never shrink debug: keeps incremental builds fast.

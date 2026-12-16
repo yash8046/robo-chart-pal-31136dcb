@@ -551,7 +551,16 @@ export default function FnoTerminalLayout({
 
   return (
     <main
-      className="fno-terminal relative flex min-h-[100dvh] w-full max-w-full flex-col bg-background text-foreground safe-area-top"
+      className={cn(
+        'fno-terminal relative flex w-full max-w-full flex-col overflow-x-hidden bg-background text-foreground safe-area-top',
+        // On mobile use 100svh (small viewport) so the Buy/Sell row never
+        // gets pushed below the Android URL bar — the dvh fallback used to
+        // let the ticket overflow when the WebView bar was visible, which
+        // is what people saw as "buttons going out of screen, can't scroll".
+        // Allow the whole terminal to scroll vertically on mobile so any
+        // ticket row that still exceeds the viewport can be reached.
+        isMobile ? 'min-h-[100svh] overflow-y-auto overscroll-contain' : 'min-h-[100dvh]',
+      )}
       style={rootStyle}
     >
       {/* Top strip — instrument picker + LIVE/REPLAY. Thin, no shadow. */}
