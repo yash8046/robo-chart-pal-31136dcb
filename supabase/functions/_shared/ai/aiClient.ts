@@ -1,38 +1,42 @@
 // _shared/ai/aiClient.ts
-// Canonical Lovable AI Gateway provider factory. Wraps the boilerplate
-// currently duplicated across ai-analysis, ai-explanation, explain-chart,
-// explain-trade, compare-charts, nl-to-strategy, algo-bot.
+// Canonical AI Gateway provider factory. Default upstream is Lovable AI
+// Gateway; admin can swap to any OpenAI-compatible endpoint (OpenRouter,
+// OpenAI, Together, self-hosted, …) via api_settings without a redeploy:
+//   AI_GATEWAY_BASE_URL      base URL     (default: Lovable)
+//   AI_GATEWAY_API_KEY       key          (falls back to LOVABLE_API_KEY)
+//   AI_GATEWAY_AUTH_HEADER   header name  (default: "Lovable-API-Key";
+//                                          use "Authorization" for Bearer)
 //
 // Usage:
-//   import { getAiGateway, DEFAULT_CHAT_MODEL, mapAiError } from "../_shared/ai/aiClient.ts";
-//   const gw = getAiGateway();
+//   const gw = await getAiGateway();
 //   const { text } = await generateText({ model: gw(DEFAULT_CHAT_MODEL), prompt });
 
 import { createOpenAICompatible } from "npm:@ai-sdk/openai-compatible@0.2.14";
 import { HttpError } from "../http/errors.ts";
-
-const BASE_URL = "https://ai.gateway.lovable.dev/v1";
+import { getAiGatewayAuthHeader, getAiGatewayBase, getAiGatewayKey } from "../apiSettings.ts";
 
 /** Project default chat model. Override per call-site when needed. */
 export const DEFAULT_CHAT_MODEL = "google/gemini-3.1-flash-lite";
 
 /**
- * Build an AI SDK provider bound to Lovable AI Gateway. `structuredOutputs`
- * only matters for OpenAI ✓ models — safe to leave true for others.
+ * Build an AI SDK provider bound to the admin-configured gateway.
+ * `structuredOutputs` only matters for OpenAI ✓ models — safe to leave
+ * true for others.
  */
-export function getAiGateway(opts: { structuredOutputs?: boolean } = {}) {
-  const apiKey = Deno.env.get("LOVABLE_API_KEY");
+export async function getAiGateway(opts: { structuredOutputs?: boolean } = {}) {
+  const [baseURL, apiKey, headerName] = await Promise.all([
+    getAiGatewayBase(),
+    getAiGatewayKey(),
+    getAiGatewayAuthHeader(),
+  ]);
   if (!apiKey) {
-    throw new HttpError(
-      500,
-      "AI gateway not configured",
-      "ai_gateway_missing_key",
-    );
+    throw new HttpError(500, "AI gateway not configured", "ai_gateway_missing_key");
   }
+  const headerValue = headerName.toLowerCase() === "authorization" ? `Bearer ${apiKey}` : apiKey;
   return createOpenAICompatible({
-    name: "lovable-ai-gateway",
-    baseURL: BASE_URL,
-    headers: { "Lovable-API-Key": apiKey },
+    name: baseURL.includes("lovable") ? "lovable-ai-gateway" : "ai-gateway",
+    baseURL,
+    headers: { [headerName]: headerValue },
     includeUsage: true,
     ...(opts.structuredOutputs !== undefined
       ? { structuredOutputs: opts.structuredOutputs }

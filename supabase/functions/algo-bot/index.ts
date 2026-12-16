@@ -12,7 +12,7 @@ import {
   checkDailyTokenQuota,
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
-import { getApiSetting } from "../_shared/apiSettings.ts";
+import { getAiGatewayBase, getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
 import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
@@ -22,8 +22,6 @@ const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
-
-const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -138,6 +136,8 @@ serve(async (req) => {
   const requestId = newRequestId();
   const fp = await getClientFingerprint(req);
 
+  const LOVABLE_API_KEY = await getApiSetting('LOVABLE_API_KEY');
+  const AI_GATEWAY_BASE = await getAiGatewayBase();
   if (!LOVABLE_API_KEY) return jsonResponse({ error: 'AI service not configured' }, 503);
 
   const auth = await authenticateRequest(req, corsHeaders);
@@ -297,7 +297,7 @@ Close with: "AI Insight — observational, educational only. Not investment advi
 
     let aiRes: Response;
     try {
-      aiRes = await fetchWithTimeout('https://ai.gateway.lovable.dev/v1/chat/completions', {
+      aiRes = await fetchWithTimeout(`${AI_GATEWAY_BASE}/chat/completions`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

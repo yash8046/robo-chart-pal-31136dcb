@@ -62,3 +62,41 @@ export async function getBinanceBase(): Promise<string> {
   const v = (await getApiSetting('BINANCE_BASE')) || 'https://api.binance.com';
   return v.replace(/\/+$/, '');
 }
+
+/** AI gateway base URL. Defaults to Lovable AI Gateway; admin can swap to
+ *  any OpenAI-compatible chat/completions endpoint (OpenRouter, Together,
+ *  self-hosted, etc.) via the `AI_GATEWAY_BASE_URL` api_setting without
+ *  a redeploy. Trailing slashes stripped so callers can concatenate
+ *  `/chat/completions`. If Lovable ever goes down, change this value
+ *  (and `AI_GATEWAY_API_KEY` below) in Admin → API Keys → AI Gateway
+ *  and every AI feature switches on the next request (60 s cache TTL). */
+export async function getAiGatewayBase(): Promise<string> {
+  const v = (await getApiSetting('AI_GATEWAY_BASE_URL')) || 'https://ai.gateway.lovable.dev/v1';
+  return v.replace(/\/+$/, '');
+}
+
+/** AI gateway API key. Reads `AI_GATEWAY_API_KEY` first, falls back to
+ *  `LOVABLE_API_KEY` for backward compatibility — existing deployments
+ *  keep working with their current env var. */
+export async function getAiGatewayKey(): Promise<string | null> {
+  return (await getApiSetting('AI_GATEWAY_API_KEY')) || (await getApiSetting('LOVABLE_API_KEY'));
+}
+
+/** Auth header name. Lovable uses a custom `Lovable-API-Key` header;
+ *  OpenAI / OpenRouter / most OpenAI-compatible gateways use
+ *  `Authorization: Bearer <key>`. Default matches Lovable; admin flips
+ *  this to `Authorization` when pointing at a Bearer gateway. */
+export async function getAiGatewayAuthHeader(): Promise<string> {
+  return (await getApiSetting('AI_GATEWAY_AUTH_HEADER')) || 'Lovable-API-Key';
+}
+
+/** Build the `{ authHeader: keyValue }` headers object for an outbound
+ *  AI gateway call. Returns null when no key is configured — caller
+ *  should return a 503. For `Authorization` header the value is
+ *  prefixed with `Bearer `; any other header gets the raw key. */
+export async function aiGatewayAuthHeaders(): Promise<Record<string, string> | null> {
+  const [key, name] = await Promise.all([getAiGatewayKey(), getAiGatewayAuthHeader()]);
+  if (!key) return null;
+  const value = name.toLowerCase() === 'authorization' ? `Bearer ${key}` : key;
+  return { [name]: value };
+}

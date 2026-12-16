@@ -13,7 +13,7 @@ import {
   checkDailyTokenQuota,
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
-import { getApiSetting } from "../_shared/apiSettings.ts";
+import { getAiGatewayBase, getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
 import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
 
@@ -185,8 +185,9 @@ serve(async (req) => {
       return jsonResponse({ error: "DAILY_AI_LIMIT_REACHED" }, 429);
     }
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    const LOVABLE_API_KEY = await getApiSetting("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+    const AI_GATEWAY_BASE = await getAiGatewayBase();
 
 
     const systemPrompt = `You are a financial market data analyst that provides PURELY OBSERVATIONAL and DESCRIPTIVE analysis. You do NOT provide financial advice, predictions, or recommendations.
@@ -308,7 +309,7 @@ Provide your observational analysis as JSON.`;
     try {
       const isOpenAi = aiModel.startsWith("openai/");
       const isGemini3 = aiModel.startsWith("google/gemini-3");
-      response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      response = await fetchWithTimeout(`${AI_GATEWAY_BASE}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({

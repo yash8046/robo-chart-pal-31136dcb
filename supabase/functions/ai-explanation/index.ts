@@ -44,7 +44,9 @@ Deno.serve(async (req) => {
 
 
   try {
-    const apiKey = Deno.env.get('LOVABLE_API_KEY');
+    const { getApiSetting, getAiGatewayBase } = await import('../_shared/apiSettings.ts');
+    const apiKey = await getApiSetting('LOVABLE_API_KEY');
+    const AI_GATEWAY_BASE = await getAiGatewayBase();
     if (!apiKey) {
       return new Response(JSON.stringify({ error: 'Missing LOVABLE_API_KEY' }), {
         status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -139,7 +141,7 @@ Mention conflicting signals explicitly. Never miscategorize a positive-score fac
 
 
 
-    const resp = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
+    const resp = await fetch(`${AI_GATEWAY_BASE}/chat/completions`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
