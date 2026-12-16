@@ -154,15 +154,32 @@ const JITTER_PAID_PLANS = new Set(['trader', 'pro']); // ₹299 Pro + ₹499 Eli
 function PriceFlashCell({ item }: { item: MarketTickerItem }) {
   const { subscription } = useSubscription();
   const paid = !!subscription && JITTER_PAID_PLANS.has(subscription.plan);
-  const jitterEnabled = item.symbol === NIFTY_SYMBOL && paid;
+  // Jitter only runs on NIFTY + paid plan + NSE regular session open.
+  // Outside market hours we keep the real upstream decimal (which freezes
+  // at the last-traded value anyway) so the ticker doesn't flicker on a
+  // closed market. Recomputed each render + re-ticks itself every minute
+  // via the 1 Hz jitter timer itself.
+  const [marketOpen, setMarketOpen] = useState<boolean>(() => isNseOpenNow());
+  const jitterEnabled = item.symbol === NIFTY_SYMBOL && paid && marketOpen;
 
   const [randomDecimal, setRandomDecimal] = useState<number | null>(null);
   const timerRef = useRef<number | null>(null);
+  const openCheckRef = useRef<number | null>(null);
   const targetPrice = typeof item.price === 'number' ? item.price : parseMarketNumber(item.price);
+
+  // Re-check isNseOpenNow once a minute — the one-shot read at mount
+  // would otherwise leave jitter running past 15:30 IST (and off before
+  // 09:15). Cheap: just a Date math call.
+  useEffect(() => {
+    const check = () => setMarketOpen(isNseOpenNow());
+    openCheckRef.current = window.setInterval(check, 60_000);
+    return () => { if (openCheckRef.current != null) window.clearInterval(openCheckRef.current); };
+  }, []);
 
   useEffect(() => {
     if (!jitterEnabled) {
       setRandomDecimal(null);
+      if (timerRef.current != null) { window.clearTimeout(timerRef.current); timerRef.current = null; }
       return;
     }
     const tick = () => {
