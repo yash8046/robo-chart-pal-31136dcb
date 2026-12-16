@@ -137,6 +137,45 @@ const parseMarketNumber = (value: number | string | undefined) => {
   return 0;
 };
 
+/** Price cell with a brief green/red flash on every value change — the
+ *  trick Groww and ZeroStake use to make a 1 Hz ticker feel continuous.
+ *  The underlying data rate is upstream-capped (~1 update/s on
+ *  tr_live_indices), but a 500 ms background flash on tick turns each
+ *  snap into a visible pulse. Compares to the previous RENDERED value
+ *  so re-renders from parent state (currency switch, placeholder) don't
+ *  fire a false flash; a ref carries the last value across renders. */
+function PriceFlashCell({ item }: { item: MarketTickerItem }) {
+  const prevPriceRef = useRef<number | null>(null);
+  const [flash, setFlash] = useState<'up' | 'down' | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+  const price = typeof item.price === 'number' ? item.price : parseMarketNumber(item.price);
+
+  useEffect(() => {
+    const prev = prevPriceRef.current;
+    if (prev != null && Number.isFinite(price) && price !== prev) {
+      const dir: 'up' | 'down' = price > prev ? 'up' : 'down';
+      setFlash(dir);
+      if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = window.setTimeout(() => setFlash(null), 500);
+    }
+    if (Number.isFinite(price)) prevPriceRef.current = price;
+    return () => { if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current); };
+  }, [price]);
+
+  const flashClass = flash === 'up'
+    ? 'bg-gain/15 text-gain'
+    : flash === 'down'
+    ? 'bg-loss/15 text-loss'
+    : 'text-foreground';
+  return (
+    <span
+      className={`rounded-sm px-1 font-mono text-[12px] font-medium tabular-nums transition-colors duration-500 ease-out ${flashClass}`}
+    >
+      {formatIndexPrice(item)}
+    </span>
+  );
+}
+
 const formatIndexPrice = (item: MarketTickerItem) => {
   const value = item.price;
   if (typeof value === 'string' && value.trim()) return value.replace(/^₹/, '');
@@ -231,7 +270,7 @@ export function MarketTicker({
                   className="flex shrink-0 items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
                 >
                   <span className="text-[12px] font-medium text-muted-foreground">{item.name}</span>
-                  <span className="font-mono text-[12px] font-medium text-foreground tabular-nums">{formatIndexPrice(item)}</span>
+                  <PriceFlashCell item={item} />
                   <span className={`rounded-md px-1.5 py-[2px] font-mono text-[12px] font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                     {formatChangePercent(item.changePercent)}
                   </span>

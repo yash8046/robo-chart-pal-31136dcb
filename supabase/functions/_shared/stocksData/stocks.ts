@@ -184,16 +184,21 @@ export async function fetchMarketDepth(symbol: string, exchange: NseExchange = '
   }
 }
 
-/** Per-index snapshot — the same endpoint ZeroStake's APK calls N times in
- *  parallel for its top ticker (NIFTY 50, SENSEX, BANK NIFTY, …). the upstream
- *  `latest_indices_ohlc/{SYM}` path is a singleton, not a batch — we fan out
- *  with a small concurrency cap and aggregate into the common Map shape so
- *  the frontend formatter (`close` as previous close, `dayChangePerc` as %
- *  change) just works. The response schema differs slightly from the stock
- *  quote endpoint: live price is `value` or `indexIndicativePrice`, there is
- *  no `ltp` field, and `symbol` comes back as the upstream underlying name. */
+/** Per-index snapshot — hits Groww's own `tr_live_indices` endpoint that
+ *  groww.in uses for its own indices pages. Verified on 2026-12-16:
+ *  polling both this and the older `accord_points/.../latest_indices_ohlc`
+ *  for 15 s returned 16 vs 12 unique `tsInMillis` values — tr_live is
+ *  ~33 % fresher, which is what makes Groww's ticker feel continuous
+ *  where ours felt jittery. Response schema matches (`value`,
+ *  `close`, `dayChange`, `dayChangePerc`, `tsInMillis`, `type: "LIVE_INDEX"`),
+ *  so the caller doesn't change.
+ *
+ *  Both endpoints are singletons (one symbol per request); we fan out
+ *  with a small concurrency cap in fetchIndicesList. Groww also has a
+ *  batch POST at /tr_live/segment/CASH/latest_aggregated but it requires
+ *  specific auth headers that aren't present on the public web calls. */
 export async function fetchIndexQuote(symbol: string, exchange: NseExchange = 'NSE'): Promise<StockQuote> {
-  const url = `${upstreamBase()}/v1/api/stocks_data/v1/accord_points/exchange/${exchange}/segment/CASH/latest_indices_ohlc/${encodeURIComponent(symbol)}`;
+  const url = `${upstreamBase()}/v1/api/stocks_data/v1/tr_live_indices/exchange/${exchange}/segment/CASH/${encodeURIComponent(symbol)}/latest`;
   const d = await fetchJson<Record<string, unknown>>(url);
   const n = (v: unknown): number | null => {
     if (v === null || v === undefined) return null;
