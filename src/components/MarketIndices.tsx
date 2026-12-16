@@ -161,7 +161,7 @@ const parseMarketNumber = (value: number | string | undefined) => {
 // nudges. NIFTY only; other indices update on real ticks alone.
 const JITTER_MAX_STEPS = 16; // 16 × 0.05 = 0.80 max per 40 ms frame
 const JITTER_BOUND = 1.5;    // Max ± drift from last real target (pts)
-const JITTER_INTERVAL_MS = 40;
+const JITTER_INTERVAL_MS = 200;
 const NIFTY_SYMBOL = '^NSEI';
 
 function PriceFlashCell({ item }: { item: MarketTickerItem }) {
