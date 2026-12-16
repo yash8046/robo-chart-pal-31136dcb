@@ -14,7 +14,6 @@ import {
   instrumentForExpiry,
 } from '../../../../supabase/functions/_shared/options/instruments';
 import {
-  availableCash,
   legCharges,
   priceLeg,
   requiredMargin,
@@ -23,6 +22,7 @@ import { roundToTick } from '../../../../supabase/functions/_shared/options/orde
 import type { LegSpec, Side } from '../../../../supabase/functions/_shared/options/strategy';
 import { inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
+import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 import { useSpanMargin, zerodhaExchange, zerodhaScrip, type SpanLeg } from '@/lib/fno/spanMargin';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 
@@ -137,7 +137,7 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
 
   const tick = (ticket.kind === 'future' ? quote.futureTick : quote.optionTick) ?? inst?.tickSize ?? 0.05;
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0;
-  const avail = account.data ? availableCash(account.data.account) : null;
+  const avail = useUnifiedFnoCash(account.data?.account ?? null);
   const marketOpen = !!quote.marketOpen;
   const pending = account.open.isPending || account.placeLimit.isPending;
 

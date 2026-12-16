@@ -199,10 +199,29 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const wantsTabs = params.get('view') === 'tabs' || ['chain', 'futures', 'positions', 'orders', 'strategy'].includes(tab);
   if (!wantsTabs && (tab === 'trade' || tab === 'replay')) {
     const mode: 'live' | 'replay' = replay ? 'replay' : 'live';
+    // Cross-market pick: searching lists every instrument (indices,
+    // stocks, commodities). If the user is on /mcx and picks NIFTY,
+    // staying on /mcx would silently filter NIFTY out and snap back to
+    // GOLD. Route to /fno (unfiltered) in that case, and to /mcx when
+    // they pick a commodity from an index-filtered view.
+    const pickSymbol = (v: string) => {
+      const target = allInstruments.find(i => i.symbol === v);
+      setExpiry('');
+      if (target && marketFilter && target.kind !== marketFilter) {
+        const dest = target.kind === 'commodity' ? '/mcx' : '/fno';
+        navigate(`${dest}?symbol=${encodeURIComponent(v)}`);
+        return;
+      }
+      if (target && !marketFilter && target.kind === 'commodity') {
+        navigate(`/mcx?symbol=${encodeURIComponent(v)}`);
+        return;
+      }
+      set({ symbol: v });
+    };
     const terminal = (
       <FnoTerminalLayout
           symbol={symbol}
-          onSymbolChange={v => { setExpiry(''); set({ symbol: v }); }}
+          onSymbolChange={pickSymbol}
           instruments={instruments}
           pickerLabel={pickerLabel}
           inst={inst}
@@ -226,6 +245,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           onOpenPositions={() => open('positions')}
           onOpenOrders={() => open('orders')}
           initialKind={params.get('kind') === 'options' ? 'options' : 'futures'}
+          searchInstruments={allInstruments}
         />
     );
     // Mobile renders bare; desktop wraps in DesktopLayout so the sidebar/

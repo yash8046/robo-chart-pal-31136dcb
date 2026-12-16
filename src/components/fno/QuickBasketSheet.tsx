@@ -15,7 +15,7 @@ import { fmtExpiry, inr, useFnoAccount } from '@/lib/fno/api';
 import { useFnoBasket, type BasketLeg } from '@/lib/fno/basket';
 import { useSpanMargin, zerodhaExchange, zerodhaScrip, type SpanLeg } from '@/lib/fno/spanMargin';
 import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
-import { availableCash } from '../../../supabase/functions/_shared/options/ledger';
+import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 
 interface Props {
   open: boolean;
@@ -27,7 +27,7 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
   const account = useFnoAccount();
   const [sending, setSending] = useState(false);
 
-  const avail = account.data ? availableCash(account.data.account) : null;
+  const avail = useUnifiedFnoCash(account.data?.account ?? null);
 
   // Build SpanLeg[] for the whole basket so Zerodha applies spread benefits.
   const spanLegs = useMemo<SpanLeg[] | null>(() => {

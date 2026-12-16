@@ -8,12 +8,12 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { findInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import {
-  availableCash,
   positionMtm,
   priceLeg,
   type ClosedFnoPosition,
   type FnoPosition,
 } from '../../../../supabase/functions/_shared/options/ledger';
+import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 import { netGreeks } from '../../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -165,6 +165,7 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
     );
   if (!account.data) return null;
   const a = account.data.account;
+  const avail = useUnifiedFnoCash(a);
   const realized = a.history.reduce((s, h) => s + h.realized, 0);
   const openPositionsMtmLabel = inr(realized, 0);
 
@@ -211,7 +212,7 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
           {openPositionsMtmLabel}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/30 pt-3">
-          <SummaryCell label="Available" value={inr(availableCash(a), 0)} />
+          <SummaryCell label="Available" value={inr(avail ?? 0, 0)} />
           <SummaryCell label="Locked" value={inr(a.blocked, 0)} />
           <SummaryCell label="Start cash" value={inr(a.initialCash, 0)} />
         </div>
