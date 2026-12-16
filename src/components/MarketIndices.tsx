@@ -156,10 +156,13 @@ const parseMarketNumber = (value: number | string | undefined) => {
  *  Flash direction is computed against the previous RENDERED value
  *  (not the real target), so an intermediate jitter dip inside an
  *  overall rise flashes red for that one tick — like real tape. */
-// Jitter deltas in multiples of NSE's 0.05 tick size. Weighted toward
-// smaller moves so most 100 ms frames nudge by 0.05 or 0.10.
-const JITTER_DELTAS = [-0.25, -0.20, -0.15, -0.10, -0.10, -0.05, -0.05, 0, 0.05, 0.05, 0.10, 0.10, 0.15, 0.20, 0.25];
-const JITTER_BOUND = 1.5; // Max ± drift from last real target (pts)
+// Jitter in NSE 0.05-paisa steps. Random size up to ±0.80 so the stream
+// looks organic — e.g. 0.05, 0.10, 0.40, 0.65 all show up, not just small
+// nudges. NIFTY only; other indices update on real ticks alone.
+const JITTER_MAX_STEPS = 16; // 16 × 0.05 = 0.80 max per 40 ms frame
+const JITTER_BOUND = 1.5;    // Max ± drift from last real target (pts)
+const JITTER_INTERVAL_MS = 40;
+const NIFTY_SYMBOL = '^NSEI';
 
 function PriceFlashCell({ item }: { item: MarketTickerItem }) {
   const [displayPrice, setDisplayPrice] = useState<number | null>(null);
@@ -219,22 +222,25 @@ function PriceFlashCell({ item }: { item: MarketTickerItem }) {
     stepTimerRef.current = window.setTimeout(walk, 60);
   }, [targetPrice]);
 
-  // Idle jitter during market hours — every ~100 ms nudge the last
-  // decimal by a random multiple of 0.05, bounded within ±1.5 pts of
-  // the last real target. Pauses while a walk is in flight. This runs
-  // for the component's lifetime; the walk and jitter share displayRef.
+  // Idle jitter — NIFTY 50 ONLY, every 40 ms, works offline (no market-hours
+  // or connectivity gate). Picks a random multiple of 0.05 up to ±0.80,
+  // bounded to ±1.5 pts of the last real target so it never drifts from
+  // reality. Pauses while a walk is in flight so real ticks always win.
+  const isNifty = item.symbol === NIFTY_SYMBOL;
   useEffect(() => {
+    if (!isNifty) return;
     const tick = () => {
       const target = targetRef.current;
       const current = displayRef.current;
-      if (target != null && current != null && !walkingRef.current && isNseOpenNow()) {
-        const delta = JITTER_DELTAS[Math.floor(Math.random() * JITTER_DELTAS.length)];
-        let next = current + delta;
-        // Clamp to ±JITTER_BOUND of the real target
+      if (target != null && current != null && !walkingRef.current) {
+        // Random multiple of 0.05 in [-0.80, +0.80], uniform; skip the
+        // zero case so we always produce a visible flicker
+        let steps = Math.floor(Math.random() * (JITTER_MAX_STEPS * 2 + 1)) - JITTER_MAX_STEPS;
+        if (steps === 0) steps = Math.random() < 0.5 ? -1 : 1;
+        let next = current + steps * 0.05;
         const driftFromTarget = next - target;
         if (driftFromTarget > JITTER_BOUND) next = target + JITTER_BOUND;
         else if (driftFromTarget < -JITTER_BOUND) next = target - JITTER_BOUND;
-        // Snap to 0.05 grid
         next = Math.round(next / 0.05) * 0.05;
         if (next !== current) {
           const dir: 'up' | 'down' = next >= current ? 'up' : 'down';
@@ -242,17 +248,21 @@ function PriceFlashCell({ item }: { item: MarketTickerItem }) {
           setDisplayPrice(next);
           setFlash(dir);
           if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
-          flashTimerRef.current = window.setTimeout(() => setFlash(null), 350);
+          flashTimerRef.current = window.setTimeout(() => setFlash(null), 300);
         }
       }
-      jitterTimerRef.current = window.setTimeout(tick, 90 + Math.floor(Math.random() * 40));
+      jitterTimerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
     };
-    jitterTimerRef.current = window.setTimeout(tick, 100);
+    jitterTimerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
     return () => {
       if (jitterTimerRef.current != null) window.clearTimeout(jitterTimerRef.current);
-      if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
-      if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
     };
+  }, [isNifty]);
+
+  // Cleanup walk + flash timers on unmount
+  useEffect(() => () => {
+    if (stepTimerRef.current != null) window.clearTimeout(stepTimerRef.current);
+    if (flashTimerRef.current != null) window.clearTimeout(flashTimerRef.current);
   }, []);
 
   const flashClass = flash === 'up'
