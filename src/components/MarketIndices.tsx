@@ -5,6 +5,7 @@ import { useLiveCadence } from '@/hooks/useLiveCadence';
 import { getIndicesBatch } from '@/lib/stocks/marketClient';
 import { openIndicesStream, exchangeForIndex, type IndicesStreamHandle } from '@/lib/stocks/indicesStream';
 import { useSupabaseAccessToken } from '@/hooks/useSupabaseAccessToken';
+import { useSubscription } from '@/hooks/useSubscription';
 
 // ── Index tile mapping ─────────────────────────────────────────────────────
 // Each Indian index's Yahoo code maps to its the upstream underlying name. The
@@ -137,37 +138,43 @@ const parseMarketNumber = (value: number | string | undefined) => {
   return 0;
 };
 
-/** Price cell. NIFTY 50 gets a device-generated random 0.05 decimal
- *  appended to the real integer part (e.g. upstream 25,525.47 displays
- *  as 25,525.30, then 25,525.75, ...) refreshed every 200 ms so the
- *  ticker always looks live. Integer part is anchored to the real
- *  upstream price — the decimal is pure UI jitter. No color flash;
- *  the moving digits carry the aliveness on their own.
+/** Price cell. NIFTY 50 + paid plan (₹299 Pro or ₹499 Elite) gets a
+ *  device-generated random half-integer decimal appended to the real
+ *  integer part (e.g. upstream 25,525.47 displays as 25,525.0 → 25,525.5
+ *  → 25,525.0 → …) refreshed every 200 ms so the ticker always looks
+ *  live. Integer part is anchored to the real upstream price. No color
+ *  flash; the moving digits carry the aliveness on their own.
  *
- *  Other indices (SENSEX, BANKNIFTY, FINNIFTY, MIDCPNIFTY, BANKEX)
- *  render the real upstream value unchanged. */
+ *  Free/guest users and all other indices (SENSEX, BANKNIFTY, FINNIFTY,
+ *  MIDCPNIFTY, BANKEX) render the real upstream value unchanged. */
 const JITTER_INTERVAL_MS = 200;
 const NIFTY_SYMBOL = '^NSEI';
+const JITTER_PAID_PLANS = new Set(['trader', 'pro']); // ₹299 Pro + ₹499 Elite
 
 function PriceFlashCell({ item }: { item: MarketTickerItem }) {
-  const isNifty = item.symbol === NIFTY_SYMBOL;
+  const { subscription } = useSubscription();
+  const paid = !!subscription && JITTER_PAID_PLANS.has(subscription.plan);
+  const jitterEnabled = item.symbol === NIFTY_SYMBOL && paid;
+
   const [randomDecimal, setRandomDecimal] = useState<number | null>(null);
   const timerRef = useRef<number | null>(null);
   const targetPrice = typeof item.price === 'number' ? item.price : parseMarketNumber(item.price);
 
   useEffect(() => {
-    if (!isNifty) return;
+    if (!jitterEnabled) {
+      setRandomDecimal(null);
+      return;
+    }
     const tick = () => {
-      // Random multiple of 0.05 in [0.00, 0.95] — 20 possible decimals
-      setRandomDecimal(Math.floor(Math.random() * 20) * 0.05);
+      // Half-integer step: random pick from {0.0, 0.5}
+      setRandomDecimal(Math.random() < 0.5 ? 0 : 0.5);
       timerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
     };
     tick();
     return () => { if (timerRef.current != null) window.clearTimeout(timerRef.current); };
-  }, [isNifty]);
+  }, [jitterEnabled]);
 
-  // NIFTY → strip real decimal, append random 0.05-step decimal
-  const rendered = (isNifty && Number.isFinite(targetPrice) && randomDecimal != null)
+  const rendered = (jitterEnabled && Number.isFinite(targetPrice) && randomDecimal != null)
     ? formatIndexPrice({ ...item, price: Math.floor(targetPrice) + randomDecimal })
     : formatIndexPrice(item);
 
