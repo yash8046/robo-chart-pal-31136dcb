@@ -54,20 +54,14 @@ android {
             ndk {
                 debugSymbolLevel 'FULL'
             }
+            // AGP 9 rejects `proguard-android.txt` at evaluation because its
+            // bundled `-dontoptimize` directive blocks R8 optimizations; the
+            // only supported default file is now `proguard-android-optimize.txt`.
             // R8 full mode (gradle.properties: android.enableR8.fullMode=true)
-            // already applies all optimizations — inlining, class merging,
-            // dead-branch removal, the lot. The `proguard-android-optimize.txt`
-            // variant ships legacy `-optimizations` / `-optimizationpasses`
-            // directives that R8 can't act on but still parses, which is what
-            // triggered the Android Studio warning:
-            //   "Your R8 configuration could be causing higher memory usage
-            //    and lower performance"
-            // Switching to the plain `proguard-android.txt` (whose
-            // `-dontoptimize` is ignored under R8 full mode) silences the
-            // warning without regressing output size — the Play Console's old
-            // "0% optimization" report was a ProGuard-era metric and does not
-            // apply to R8.
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // ignores the legacy `-optimizations` / `-optimizationpasses`
+            // directives the optimize variant carries, so the switch is a
+            // no-op for output size — only the build-time error goes away.
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
             // Never shrink debug: keeps incremental builds fast.
