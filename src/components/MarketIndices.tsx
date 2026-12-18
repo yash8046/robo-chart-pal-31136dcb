@@ -184,7 +184,9 @@ function PriceFlashCell({ item }: { item: MarketTickerItem }) {
     }
     const tick = () => {
       // Half-integer step: random pick from {0.0, 0.5}
-      setRandomDecimal(Math.random() < 0.5 ? 0 : 0.5);
+      // Random 0.05 tick (NSE index tick). 20 buckets: .00, .05, .10 … .95
+      // — matches real NIFTY ticks instead of only snapping to .00 / .50.
+      setRandomDecimal(Math.floor(Math.random() * 20) * 0.05);
       timerRef.current = window.setTimeout(tick, JITTER_INTERVAL_MS);
     };
     tick();
