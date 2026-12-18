@@ -7,6 +7,7 @@ import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edg
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isMarketOpenFor, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
+import { liveLtpLookupFor } from '../_shared/options/liveLtp.ts';
 import { totalSpanMargin } from '../_shared/options/spanMargin.ts';
 import { afterPositionsClosed, cancelOrder, isActive, limitLock, lockFunds, modifyBracket, orderLeg, placeBracketOrder, placeLimitOrder, releaseFunds, roundToTick, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
@@ -191,7 +192,10 @@ Deno.serve(async req => {
       const quote = await quoteFor(inst);
       if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; position not squared off.', retryAfterSeconds: 15 });
       const market = marketOf(quote);
-      const next = closeFnoPosition(account, position.id, position.legs.map(l => priceLeg(l, inst, position.expiry, market)), 'square_off', market.nowMs);
+      // Square-off fills at live contract LTP when a fresh snapshot covers the
+      // legs; otherwise falls back to the shared Black-Scholes model.
+      const liveLtp = await liveLtpLookupFor(inst.symbol);
+      const next = closeFnoPosition(account, position.id, position.legs.map(l => priceLeg(l, inst, position.expiry, market, liveLtp(l, position.expiry))), 'square_off', market.nowMs);
       return finish(afterPositionsClosed(next, orders, [next.history[0]], ctxBase.nowMs), { closed: next.history[0] });
     }
 
@@ -242,7 +246,11 @@ Deno.serve(async req => {
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }
 
-    const priced: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market) }));
+    // Market entry fills at live contract LTP when the fno-live store has a
+    // fresh snapshot for this symbol; legs the snapshot can't cover fall back
+    // to the Black-Scholes model via priceLeg's override.
+    const liveLtp = await liveLtpLookupFor(inst.symbol);
+    const priced: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market, liveLtp(l, body.expiry)) }));
     // Compute SPAN+exposure from Zerodha for sell/futures legs so the amount
     // we block matches the ticket's displayed "Margin (SPAN+Exp)". Falls back
     // to the ledger's flat-% heuristic when the proxy was unreachable AND the

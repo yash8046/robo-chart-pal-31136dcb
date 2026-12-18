@@ -90,7 +90,17 @@ export function legCharges(kind: 'option' | 'future', side: 'buy' | 'sell', pric
   return r2(brokerage + stt + txn + sebi + stamp + gst);
 }
 
-export function priceLeg(leg: LegSpec, inst: FnoInstrument, expiry: string, market: MarketInputs): number {
+/** Fill price for one leg. Market/square-off callers may pass `liveLtp` from the
+ *  fno-live snapshot store (liveLtpLookupFor); when it is a positive number the
+ *  leg fills at that live quote (rounded to the exchange tick) instead of the
+ *  model premium, matching ZeroStake's behaviour. A null/undefined/≤0 override
+ *  falls back to the Black-Scholes model — resting limit/bracket evaluations
+ *  pass nothing here, so trigger detection stays on the shared model price. */
+export function priceLeg(leg: LegSpec, inst: FnoInstrument, expiry: string, market: MarketInputs, liveLtp?: number | null): number {
+  if (typeof liveLtp === 'number' && liveLtp > 0 && Number.isFinite(liveLtp)) {
+    const tick = inst.tickSize > 0 ? inst.tickSize : 0.05;
+    return Math.round(Math.round(liveLtp / tick) * tick * 100) / 100;
+  }
   return leg.kind === 'future' ? futurePrice(expiry, market, inst.tickSize) : optionPremium(leg.optionType!, leg.strike!, expiry, market, inst.tickSize);
 }
 
