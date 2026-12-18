@@ -32,11 +32,19 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T> {
 const BIAS_CLS = { BULLISH: 'bg-gain/15 text-gain', BEARISH: 'bg-loss/15 text-loss', NEUTRAL: 'bg-muted text-muted-foreground' } as const;
 
 function InsightCard({ value, onClose }: { value: InsightOutput; onClose: () => void }) {
+  const bullPct = Math.round(value.score);
+  const bearPct = 100 - bullPct;
   return (
     <div className="glass-card space-y-2 rounded-2xl p-3 text-sm" role="region" aria-label="AI Insight">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">AI Insight</span><span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', BIAS_CLS[value.bias])}>{value.bias} BIAS</span></div>
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11 -mr-2 -mt-2" aria-label="Close insight" onClick={onClose}><X /></Button>
+      </div>
+      <div>
+        <div className="flex items-baseline justify-between text-[11px] font-semibold"><span className="text-gain">{bullPct}% Bullish</span><span className="text-loss">{bearPct}% Bearish</span></div>
+        <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-loss/20" role="progressbar" aria-valuenow={bullPct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-gradient-to-r from-gain to-gain/80 transition-[width] duration-500 ease-out" style={{ width: `${bullPct}%` }} />
+        </div>
       </div>
       <p className="font-semibold">{value.headline}</p>
       <ul className="list-disc space-y-1 pl-4 text-muted-foreground">{value.observations.map((o, i) => <li key={i}>{o}</li>)}</ul>

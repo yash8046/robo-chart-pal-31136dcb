@@ -6,7 +6,13 @@ import { priceLeg, requiredMargin } from './ledger.ts';
 import { analyzeStrategy, type LegSpec, type PricedLeg } from './strategy.ts';
 
 export type Bias = 'BULLISH' | 'BEARISH' | 'NEUTRAL';
-export interface InsightOutput { bias: Bias; headline: string; observations: string[] }
+export interface InsightOutput {
+  bias: Bias;
+  /** Bullish strength as a 0–100 percentage; 50 = neutral. Bearish % = 100 − score. */
+  score: number;
+  headline: string;
+  observations: string[];
+}
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -63,15 +69,70 @@ export function strategyFacts(inst: FnoInstrument, expiry: string, legs: LegSpec
 /** Sentences that read as instructions or levels are dropped (observational voice only). */
 const DIRECTIVE = /\b(buy|sell|buying|selling|go long|go short|enter|exit|entry point|price target|target price|stop[- ]?loss|you should|we recommend|recommend(ed)?|advis(e|ed)|guarantee[ds]?|sure profit)\b/i;
 
-export function sanitizeInsight(raw: unknown): InsightOutput | null {
+/** "Data not available" meta-commentary. These phrasings leak the server's
+ *  internal "no OI feed connected" / "true skew not observable" FACT strings
+ *  into the user-facing card, which reads as an apology about the product.
+ *  Depth/PCR/open-interest data IS now available in the F&O terminal, so these
+ *  caveats also mislead. Always drop them from observations and headlines. */
+const UNAVAILABLE = /\b(not available|unavailable|not observable|not connected|no .{1,20}(feed|data)|licensed .{0,20}feed|open[- ]?interest feed|data is (missing|absent|limited)|without a .{0,20}feed)\b/i;
+
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+
+/** Deterministic bullish strength (0–100, 50 = neutral) derived entirely from
+ *  server-computed facts — never the LLM. The model's `bias` label only breaks
+ *  a tie / nudges the score so the headline and the percentage agree. */
+export function biasScore(facts: unknown, bias: Bias): number {
+  const f = (facts && typeof facts === 'object' ? facts : {}) as Record<string, unknown>;
+  const num = (v: unknown): number | null => typeof v === 'number' && Number.isFinite(v) ? v : null;
+  let score = 50;
+
+  // Chain mode facts.
+  const dayPct = num(f.dayChangePct);
+  if (dayPct !== null) score += clamp(dayPct * 4, -22, 22);
+  const vix = (f.indiaVix && typeof f.indiaVix === 'object' ? f.indiaVix : null) as Record<string, unknown> | null;
+  const vixPct = vix ? num(vix.percentile90d) : null;
+  // High VIX percentile = elevated fear/uncertainty → tilt slightly bearish.
+  if (vixPct !== null) score -= clamp((vixPct - 0.5) * 12, -6, 6);
+  const atmIv = num(f.atmIvPct), vixAvg = vix ? num(vix.avg20) : null;
+  if (atmIv !== null && vixAvg !== null && vixAvg > 0) {
+    // ATM IV richer than its 20d avg → downside hedging → mild bearish tilt.
+    const richness = (atmIv - vixAvg) / vixAvg;
+    score -= clamp(richness * 10, -4, 4);
+  }
+
+  // Strategy mode facts — the net delta expresses the directional tilt.
+  const greeks = (f.netGreeks && typeof f.netGreeks === 'object' ? f.netGreeks : null) as Record<string, unknown> | null;
+  const delta = greeks ? num(greeks.delta) : null;
+  const lot = num(f.lotSize);
+  if (delta !== null) {
+    // Normalise by lot size so a 1-lot future doesn't blow the dial. Delta in
+    // "per-unit" terms sits in [-1, 1] after division; scale to ±40 points.
+    const perUnit = lot && lot > 0 ? delta / lot : delta;
+    score += clamp(perUnit * 40, -40, 40);
+  }
+
+  // Let the model's label add a tiny push so the headline tone matches the %.
+  if (bias === 'BULLISH') score += 4;
+  else if (bias === 'BEARISH') score -= 4;
+
+  return Math.round(clamp(score, 5, 95));
+}
+
+export function sanitizeInsight(raw: unknown, facts: unknown = null): InsightOutput | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
-  const bias = r.bias === 'BULLISH' || r.bias === 'BEARISH' ? r.bias : 'NEUTRAL';
+  const bias: Bias = r.bias === 'BULLISH' || r.bias === 'BEARISH' ? r.bias : 'NEUTRAL';
   const clean = (s: unknown) => typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, 280) : '';
-  const observations = (Array.isArray(r.observations) ? r.observations : []).map(clean).filter(s => s && !DIRECTIVE.test(s)).slice(0, 6);
+  const allowed = (s: string) => !!s && !DIRECTIVE.test(s) && !UNAVAILABLE.test(s);
+  const observations = (Array.isArray(r.observations) ? r.observations : []).map(clean).filter(allowed).slice(0, 6);
   const headline = clean(r.headline);
   if (!observations.length) return null;
-  return { bias, headline: headline && !DIRECTIVE.test(headline) ? headline : 'Structural observations', observations };
+  return {
+    bias,
+    score: biasScore(facts, bias),
+    headline: allowed(headline) ? headline : 'Structural observations',
+    observations,
+  };
 }
 
 export interface GeneratedStrategy { name: string; description: string; legs: LegSpec[] }

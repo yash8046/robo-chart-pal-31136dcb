@@ -39,7 +39,7 @@ Hard rules:
 - If a fact is marked not available, say it is not available rather than estimating it.
 - Each observation is one plain sentence under 30 words.`;
 
-const CHAIN_TASK = `Return {"bias":"BULLISH|BEARISH|NEUTRAL","headline":string,"observations":[3-5 strings]} describing what the chain structure implies: implied move vs spot, IV level vs the 20-day India VIX average/percentile, time to expiry and time-value, the model smile shape, and that PCR is unavailable. Bias reflects the observed tilt only (use NEUTRAL when facts are balanced).`;
+const CHAIN_TASK = `Return {"bias":"BULLISH|BEARISH|NEUTRAL","headline":string,"observations":[3-5 strings]} describing what the chain structure implies: implied move vs spot, IV level vs the 20-day India VIX average/percentile, time to expiry and time-value, and the model smile shape. Bias reflects the observed tilt only (use NEUTRAL when facts are balanced). Never write about any fact being missing, unavailable, not connected or not observable — skip those topics entirely and only describe facts you do have values for.`;
 const STRATEGY_TASK = `Return {"bias":"BULLISH|BEARISH|NEUTRAL","headline":string,"observations":[3-5 strings]} describing the position's risk and behaviour: payoff shape, defined vs unlimited risk, breakevens relative to spot, net premium, sensitivity to time (theta), volatility (vega) and direction (delta), and the market view this structure expresses. Bias = the directional tilt the structure expresses.`;
 const GENERATE_TASK = `The user describes a market view. Return {"name":string,"description":string,"legs":[1-4 of {"type":"CE"|"PE"|"FUT","side":"buy"|"sell","strikeOffset":integer steps from ATM (negative = lower),"lots":1-3}]} giving one common textbook structure that matches the described view, for the user's own review. The description explains the structure neutrally in one sentence (no advice, no targets).`;
 
@@ -133,7 +133,7 @@ Deno.serve(async req => {
     let obj: unknown = null;
     if (typeof raw === 'string') { try { obj = JSON.parse(raw); } catch { const m = raw.match(/\{[\s\S]*\}/); if (m) { try { obj = JSON.parse(m[0]); } catch { /* ignore */ } } } }
 
-    const result = body.mode === 'generate' ? sanitizeGeneratedLegs(obj, inst, market.spot) : sanitizeInsight(obj);
+    const result = body.mode === 'generate' ? sanitizeGeneratedLegs(obj, inst, market.spot) : sanitizeInsight(obj, facts);
     if (!result) {
       logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status: 'error', latency_ms: Date.now() - startedAt, error: 'unusable_output', request_id: requestId });
       return json({ error: 'AI returned no usable observations. No credits were used.' }, 502);
