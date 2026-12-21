@@ -311,21 +311,11 @@ export function isAdFreeCached(): boolean {
  */
 async function requirePurchaseAccountId(): Promise<string> {
   const { data } = await supabase.auth.getSession();
-  const user = data.session?.user;
-  if (!user?.id) {
+  const userId = data.session?.user?.id;
+  if (!userId) {
     throw new Error('Please sign in before purchasing so we can link the purchase to your account.');
   }
-  // Anonymous (guest) accounts can't own a plan — subscriptions wouldn't
-  // survive the "clear app data" or reinstall path. Prompt the user to
-  // claim their account with an email first; the claim preserves their
-  // trades and attaches future purchases to the real user id.
-  const isAnon = (user as unknown as { is_anonymous?: boolean }).is_anonymous === true;
-  if (isAnon) {
-    const { promptAuth } = await import('@/lib/guestMode');
-    promptAuth('Plan upgrade', 'Add an email to your account so your plan and trades carry across devices and reinstalls.');
-    throw new Error('Claim your account to upgrade your plan.');
-  }
-  return user.id;
+  return userId;
 }
 
 /**

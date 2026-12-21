@@ -3,7 +3,7 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
-import { isGuestMode, setAnonymousUser, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { setActiveCurrency } from '@/lib/exchangeRate';
 import { setSmcStorageUserId } from '@/lib/smcStorage';
 import { setLearningStorageUserId } from '@/lib/tradingEducation';
@@ -355,52 +355,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // On NATIVE (Android/iOS) every signed-out boot — first launch or any
-      // subsequent one after sign-out / expired token — should land the user
-      // on the dashboard, never the login page. Prefer a real anonymous
-      // Supabase session (lets them place paper trades too), fall back to
-      // the client-only guest-mode flag if anonymous sign-ins are disabled
-      // on the project. On WEB we still keep the public landing page for
-      // Google verification + SEO; guest mode kicks in from ProtectedRoute
-      // when the visitor opens a specific content route.
-      let anonSession = session;
+      // subsequent one after sign-out / expired token — enters client-side
+      // guest mode so the user lands on the stocks dashboard, never the
+      // login page. Trades, watchlist and positions go through the existing
+      // local Dexie store (src/lib/localDb). AI features prompt sign-in via
+      // the aiGate helper. On a plan upgrade the local state is synced to
+      // the cloud by upgradeSync.ts.
+      // On WEB we still keep the public landing page for Google
+      // verification + SEO; guest mode kicks in from ProtectedRoute when
+      // the visitor opens a specific content route.
       try {
         const seen = localStorage.getItem('algoinsight_seen_before');
         const { Capacitor } = await import('@capacitor/core');
         const isNative = Capacitor.isNativePlatform();
-        if (!session?.user && isNative) {
-          try {
-            const { data: anon, error } = await supabase.auth.signInAnonymously();
-            if (!error && anon?.session?.user) {
-              anonSession = anon.session;
-              try { await ensureAuthenticatedAccount(anon.session.user); } catch {}
-              // Server session exists now, so the client-only guest flag is
-              // no longer the source of truth; clear it to avoid double-prompts.
-              if (isGuestMode()) setGuestMode(false);
-              setIsGuest(false);
-            } else if (!isGuestMode()) {
-              // Anonymous sign-ins disabled on the project (or network blip)
-              // — degrade to the client-only browse-only guest mode so the
-              // user still lands on the dashboard.
-              setGuestMode(true);
-              setIsGuest(true);
-            }
-          } catch {
-            if (!isGuestMode()) {
-              setGuestMode(true);
-              setIsGuest(true);
-            }
-          }
+        if (!session?.user && !isGuestMode() && isNative) {
+          setGuestMode(true);
+          setIsGuest(true);
           if (!seen) localStorage.setItem('algoinsight_seen_before', '1');
         } else if (session?.user && !seen) {
           localStorage.setItem('algoinsight_seen_before', '1');
         }
       } catch {}
 
-      import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!anonSession?.user && !anonSession.user.is_anonymous)).catch(() => {});
+      import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!session?.user)).catch(() => {});
       if (disposed || authRevision !== initialRevision) return;
-      readyUserId = anonSession?.user?.id ?? null;
-      setSession(anonSession);
-      setUser(anonSession?.user ?? null);
+      readyUserId = session?.user?.id ?? null;
+      setSession(session);
+      setUser(session?.user ?? null);
       setLoading(false);
     }).catch(() => {
       if (!disposed && authRevision === initialRevision) setLoading(false);
@@ -486,21 +467,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.removeAllChannels();
     resetUserScopedState();
     await supabase.auth.signOut();
-    // On native, drop the user back onto the dashboard. Prefer a fresh
-    // anonymous server session so they can keep trading; fall back to the
-    // client-only guest flag if anonymous sign-ins aren't available.
+    // On native, drop the user back onto the stocks dashboard in guest mode
+    // instead of the login page — matches the first-open experience.
     try {
       const { Capacitor } = await import('@capacitor/core');
       if (Capacitor.isNativePlatform()) {
-        try {
-          const { data: anon, error } = await supabase.auth.signInAnonymously();
-          if (!error && anon?.session?.user) {
-            try { await ensureAuthenticatedAccount(anon.session.user); } catch {}
-            setGuestMode(false);
-            setIsGuest(false);
-            return;
-          }
-        } catch {}
         setGuestMode(true);
         setIsGuest(true);
       } else {
@@ -509,14 +480,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch { setGuestMode(false); }
   }, [user?.id]);
 
-  // Supabase marks anonymous users with user.is_anonymous = true. A signed-in
-  // user with that flag is a server-side guest (can trade, can't use AI/
-  // upgrade until they claim the account).
-  const isAnonymous = !!user && (user as unknown as { is_anonymous?: boolean }).is_anonymous === true;
-
-  // Mirror into the guestMode module so requireAuth / promptAuth see it
-  // without a React import from inside plain-TS modules.
-  useEffect(() => { setAnonymousUser(isAnonymous); }, [isAnonymous]);
+  // Guest users have no server session; everything is local-only. The
+  // `isAnonymous` field is kept for API stability but will stay false in
+  // the current (client-only guest) model.
+  const isAnonymous = false;
 
   // Stable identity: without this every consumer of useAuth() re-rendered on
   // any provider state change (including silent token refreshes).
