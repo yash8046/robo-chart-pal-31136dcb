@@ -653,7 +653,7 @@ export default function FnoTerminalLayout({
             {/* Order ticket. Pinned bottom on mobile (part of the normal flow,
                 the chart above expands). On desktop it's a sticky right rail
                 that fills the full viewport height of the terminal. */}
-            <aside className="flex min-h-0 flex-col bg-background md:overflow-y-auto">
+            <aside className="flex w-full min-w-0 flex-col overflow-x-hidden bg-background md:min-h-0 md:overflow-y-auto">
               {ticketPane}
             </aside>
           </div>

@@ -479,7 +479,7 @@ export default function FnoTerminalTicket({
     // that still carries the key info (net lot, P&L, available cash).
     return (
       <div
-        className="shrink-0 bg-background/70 backdrop-blur-xl"
+        className="w-full min-w-0 shrink-0 overflow-x-hidden bg-background/70 backdrop-blur-xl"
         style={{ boxShadow: '0 -1px 0 0 hsl(var(--border) / 0.4)' }}
       >
         {account.data && (
