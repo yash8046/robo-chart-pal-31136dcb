@@ -197,6 +197,10 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
       }));
       const ruleSignal = generateRuleBasedSignal(candles);
+      {
+        const { gateAi } = await import('@/lib/aiGate');
+        if (!gateAi('AI Insight')) return;
+      }
       const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
         body: {
           indicators: ruleSignal.indicators,

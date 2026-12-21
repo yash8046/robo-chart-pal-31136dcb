@@ -12,6 +12,7 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import type { LegSpec } from '../../../supabase/functions/_shared/options/strategy';
 import type { GeneratedStrategy, InsightOutput } from '../../../supabase/functions/_shared/options/aiFacts';
 import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
+import { gateAi } from '@/lib/aiGate';
 
 const DISCLAIMER = 'AI Insight — observations only, not investment advice. Based on model prices, not exchange quotes.';
 const TTL = 10 * 60_000;
@@ -20,6 +21,7 @@ const cache = new Map<string, { at: number; value: InsightOutput }>();
 type Payload = { mode: 'chain'; symbol: string; expiry: string } | { mode: 'strategy'; symbol: string; expiry: string; legs: LegSpec[] };
 
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
+  if (!gateAi('AI Insight')) throw new Error('Claim account to use AI insights.');
   const { data, error } = await supabase.functions.invoke('fno-ai-insight', { body });
   if (error) {
     const payload = await readSupabaseErrorPayload(error);

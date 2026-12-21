@@ -18,6 +18,7 @@ import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import type { InsightOutput } from '../../../../supabase/functions/_shared/options/aiFacts';
+import { gateAi } from '@/lib/aiGate';
 
 const DISCLAIMER = 'AI Insight — observations only, not investment advice. Based on model prices, not exchange quotes.';
 const TTL = 10 * 60_000;
@@ -50,6 +51,7 @@ export default function FnoChartAiInsight({ symbol, expiry }: Props) {
     void gate.gateWithAd(async () => {
       setLoading(true);
       try {
+        if (!gateAi('AI Insight')) { setLoading(false); return; }
         const { data, error } = await supabase.functions.invoke('fno-ai-insight', {
           body: { mode: 'chain', symbol, expiry },
         });

@@ -190,6 +190,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       }));
       const ruleSignal = generateRuleBasedSignal(candles);
 
+      {
+        const { gateAi } = await import('@/lib/aiGate');
+        if (!gateAi('AI Insight')) return;
+      }
       const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
         body: {
           indicators: ruleSignal.indicators,

@@ -4,12 +4,42 @@
  * user data, or executes a trade calls `requireAuth(label)` which prompts
  * the user to sign in and returns false.
  *
- * The guest flag is cleared the moment a real session is established.
+ * Two guest shapes exist:
+ *   1. Client-only guest flag (localStorage KEY): no server session.
+ *      Can browse, cannot trade. Set when anonymous sign-in is disabled
+ *      or unavailable.
+ *   2. Supabase anonymous user: real server session with is_anonymous =
+ *      true. Can browse AND place paper trades. AI features and plan
+ *      upgrade still prompt to claim the account with an email first.
+ *      AuthContext mirrors `user.is_anonymous` into `setAnonymousUser()`
+ *      so `requireAuth` here can see it without a React import.
+ *
+ * Any flag is cleared the moment a real (claimed) session is established.
  */
 
 const KEY = 'algoinsight_guest_mode';
 const CHANGE_EVENT = 'algo:guest-mode-change';
 const REQUIRE_AUTH_EVENT = 'algo:require-auth';
+
+let _isAnonymousUser = false;
+
+/** AuthContext calls this whenever the Supabase user changes so
+ *  `requireAuth()` / `isGuestLike()` can see the anonymous flag. */
+export function setAnonymousUser(on: boolean) {
+  _isAnonymousUser = !!on;
+}
+
+/** True when the signed-in Supabase user is anonymous (not yet claimed). */
+export function isAnonymousUser(): boolean {
+  return _isAnonymousUser;
+}
+
+/** True when the user has no claimed account — either client-only guest or
+ *  a Supabase anonymous session. Any feature that needs a real account
+ *  (AI, plan upgrade, personal push) should gate on this. */
+export function isGuestLike(): boolean {
+  return isGuestMode() || _isAnonymousUser;
+}
 
 export function isGuestMode(): boolean {
   try {
@@ -36,11 +66,17 @@ export function subscribeGuestMode(cb: (on: boolean) => void): () => void {
 export interface RequireAuthDetail {
   feature?: string;
   description?: string;
+  /** True when the current user is a Supabase anonymous (guest) account.
+   *  The AuthGatePrompt uses this to show "Claim your account" copy
+   *  instead of "Sign in" and preserves their trades on conversion. */
+  claim?: boolean;
 }
 
 /**
- * If the user is in guest mode, opens the sign-in prompt and returns false.
- * Otherwise returns true and the caller may proceed.
+ * Gates a feature that needs ANY server session — paper trades,
+ * watchlist writes, basic reads that hit RLS. Returns true for either
+ * a claimed user or a Supabase anonymous user; only prompts for pure
+ * client-only guests (no server session at all).
  */
 export function requireAuth(feature?: string, description?: string): boolean {
   if (!isGuestMode()) return true;
@@ -48,12 +84,24 @@ export function requireAuth(feature?: string, description?: string): boolean {
   return false;
 }
 
-/** Always opens the sign-in prompt, regardless of guest-mode flag. */
+/**
+ * Gates a feature that requires a *real* claimed account even if the
+ * user already has a server session — AI, plan upgrade, personal push.
+ * Returns true only for signed-in non-anonymous users; prompts for
+ * both client-only guests AND Supabase anonymous users.
+ */
+export function requireClaimedAccount(feature?: string, description?: string): boolean {
+  if (!isGuestLike()) return true;
+  promptAuth(feature, description);
+  return false;
+}
+
+/** Always opens the sign-in / claim prompt, regardless of flags. */
 export function promptAuth(feature?: string, description?: string) {
   try {
     window.dispatchEvent(
       new CustomEvent<RequireAuthDetail>(REQUIRE_AUTH_EVENT, {
-        detail: { feature, description },
+        detail: { feature, description, claim: _isAnonymousUser },
       })
     );
   } catch {}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LogIn } from 'lucide-react';
+import { LogIn, UserPlus } from 'lucide-react';
 import { subscribeRequireAuth, setGuestMode, type RequireAuthDetail } from '@/lib/guestMode';
 import { supabase } from '@/integrations/supabase/client';
 import BrandLogo from '@/components/BrandLogo';
@@ -50,10 +50,20 @@ export default function AuthGatePrompt() {
     } catch {}
   };
 
-  const title = detail.feature ? `Sign in to use ${detail.feature}` : 'Sign in required';
+  // A Supabase anonymous user already has a server session — they can trade
+  // but can't use AI / upgrade until they attach an email. Show a "claim"
+  // CTA instead of generic sign-in so it's clear their trades will carry.
+  const isClaim = !!detail.claim;
+  const title = isClaim
+    ? (detail.feature ? `Claim your account to use ${detail.feature}` : 'Claim your account')
+    : (detail.feature ? `Sign in to use ${detail.feature}` : 'Sign in required');
   const desc =
     detail.description ||
-    'This feature needs an account. Sign in to save data, run trades, and use AI insights.';
+    (isClaim
+      ? 'Add an email so your trades and watchlist carry over, and you can use AI insights and plan upgrades.'
+      : 'This feature needs an account. Sign in to save data, run trades, and use AI insights.');
+  const ctaLabel = isClaim ? 'Claim account with email' : 'Sign in / Create account';
+  const CtaIcon = isClaim ? UserPlus : LogIn;
 
   return (
     <div
@@ -81,14 +91,14 @@ export default function AuthGatePrompt() {
             onClick={goAuth}
             className="w-full py-3 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2 text-sm"
           >
-            <LogIn className="w-4 h-4" />
-            Sign in / Create account
+            <CtaIcon className="w-4 h-4" />
+            {ctaLabel}
           </button>
           <button
             onClick={() => setOpen(false)}
             className="w-full py-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
-            Keep browsing as guest
+            {isClaim ? 'Not now' : 'Keep browsing as guest'}
           </button>
         </div>
       </div>

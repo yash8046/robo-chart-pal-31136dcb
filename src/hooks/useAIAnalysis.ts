@@ -205,6 +205,8 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
           throw new Error('AI disabled');
         }
 
+        const { gateAi } = await import('@/lib/aiGate');
+        if (!gateAi('AI Insight')) { setLoading(false); return; }
         const { data, error: fnError } = await supabase.functions.invoke('ai-analysis', {
           body: {
             indicators: ruleSignal.indicators,

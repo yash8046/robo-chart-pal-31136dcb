@@ -103,6 +103,10 @@ export default function CompareAnalysisModal({ open, onClose, a, b, timeframe }:
         setError('Sign in to use AI Comparison. It uses your account credits.');
         return;
       }
+      {
+        const { gateAi } = await import('@/lib/aiGate');
+        if (!gateAi('Compare Charts')) { setLoading(false); return; }
+      }
       const { data, error } = await supabase.functions.invoke('compare-charts', {
         body: {
           a: { symbol: a.symbol, mode: a.mode },

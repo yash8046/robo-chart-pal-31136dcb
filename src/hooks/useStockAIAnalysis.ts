@@ -245,6 +245,8 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         }
 
         const pairLabel = yahooSymbol || (marketRegion === 'US' ? symbol : `${symbol}.NS`);
+        const { gateAi } = await import('@/lib/aiGate');
+        if (!gateAi('AI Insight')) { setLoading(false); return; }
         const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
           body: {
             indicators: ruleSignal.indicators,
