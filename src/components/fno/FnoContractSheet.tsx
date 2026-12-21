@@ -125,7 +125,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
         side="bottom"
         style={dragOffset > 0 ? { translate: `0 ${dragOffset}px` } : undefined}
         className={cn(
-          'fno-contract-sheet z-[200] flex flex-col overflow-hidden rounded-t-[28px] border-x border-t border-border/60 bg-card p-0 shadow-2xl transition-[height,transform] duration-200',
+          'fno-contract-sheet z-[200] flex flex-col overflow-hidden rounded-t-[28px] border-x-0 border-t border-white/5 bg-background/95 p-0 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 transition-[height,transform] duration-200',
           expanded ? 'h-[94dvh]' : 'h-[78dvh] max-h-[720px]',
           'sm:right-auto sm:left-[calc(50%_-_260px)] sm:w-[520px] sm:max-w-[calc(100vw-32px)]',
           '[&>button:last-child]:right-3 [&>button:last-child]:top-3 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:rounded-full',
@@ -167,19 +167,22 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
                 aria-label={watched ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}
                 aria-pressed={watched}
                 onClick={() => { toggleWatch(contract); setWatched(value => !value); }}
-                className={cn('mt-8 min-h-11 min-w-11 shrink-0 rounded-full border', watched ? 'border-primary/30 bg-primary/10 text-primary' : 'border-border/50 text-muted-foreground')}
+                className={cn(
+                  'mt-8 min-h-11 min-w-11 shrink-0 rounded-full border border-white/5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-all',
+                  watched ? 'bg-primary/15 text-primary' : 'bg-card/50 text-muted-foreground',
+                )}
               >
                 <Star className={cn('h-5 w-5', watched && 'fill-current')} />
               </Button>
             </div>
           </SheetHeader>
 
-          <div className="mt-4 flex items-end justify-between gap-3 rounded-2xl border border-border/40 bg-background/45 p-4">
+          <div className="mt-4 flex items-end justify-between gap-3 rounded-2xl bg-card/50 p-4 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5">
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{live ? 'Last traded price' : 'Contract price'}</p>
-              <p className="mt-1 font-mono text-[30px] font-semibold leading-none tabular-nums text-foreground">{contract.ltp > 0 ? inr(contract.ltp) : '—'}</p>
+              <p className="text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">{live ? 'Last traded price' : 'Contract price'}</p>
+              <p className="mt-1 font-mono text-[32px] font-semibold leading-none tabular-nums tracking-tight text-foreground">{contract.ltp > 0 ? inr(contract.ltp) : '—'}</p>
             </div>
-            <div className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums', positive ? 'bg-gain/10 text-gain' : negative ? 'bg-loss/10 text-loss' : 'bg-muted/50 text-muted-foreground')}>
+            <div className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums', positive ? 'bg-gain/15 text-gain' : negative ? 'bg-loss/15 text-loss' : 'bg-muted/50 text-muted-foreground')}>
               {positive ? <TrendingUp className="h-3.5 w-3.5" /> : negative ? <TrendingDown className="h-3.5 w-3.5" /> : null}
               <span>{absolute == null ? '' : `${absolute > 0 ? '+' : ''}${absolute.toFixed(2)} · `}{pct(contract.changePct)}</span>
             </div>
@@ -199,7 +202,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
                 onClick={() => setDepthOpen(o => !o)}
                 aria-expanded={depthOpen}
                 aria-controls="fno-depth-section"
-                className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-border/40 bg-background/35 px-3 text-left text-xs font-semibold text-foreground transition-colors active:scale-[0.98]"
+                className="flex min-h-12 items-center gap-2.5 rounded-2xl bg-card/50 px-3 text-left text-xs font-semibold text-foreground shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5 transition-all active:scale-[0.98]"
               >
                 <Layers className="h-4 w-4 text-primary" />Depth
                 <ChevronDown className={cn('ml-auto h-3.5 w-3.5 text-muted-foreground transition-transform', depthOpen && 'rotate-180')} />
@@ -221,7 +224,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
                   requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
                 }
               }}
-              className="mt-3 rounded-2xl border border-border/40 bg-background/35 p-3"
+              className="mt-3 rounded-2xl bg-card/50 p-3 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5"
             >
               <FnoDepthInline contractId={depthContractId} exchange={depthExchange} />
             </div>
@@ -240,7 +243,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
               </div>
             </div>
           )}
-          {!editingNote && note && <button type="button" onClick={() => { setDraft(note); setEditingNote(true); }} className="mt-3 w-full rounded-2xl border border-border/40 bg-background/35 p-3 text-left"><span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Your note</span><p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-foreground">{note}</p></button>}
+          {!editingNote && note && <button type="button" onClick={() => { setDraft(note); setEditingNote(true); }} className="mt-3 w-full rounded-2xl bg-card/50 p-3 text-left shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5"><span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">Your note</span><p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-foreground">{note}</p></button>}
 
           <ContractFacts contract={contract} />
           {sourceMessage && <p className="mt-3 text-[11px] leading-relaxed text-warning">{sourceMessage}</p>}
@@ -248,9 +251,24 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
         </div>
 
         {contract.type !== 'IDX' && (
-          <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border/50 bg-card px-4 pb-[calc(var(--app-safe-area-inset-bottom)+16px)] pt-3">
-            <Button variant="outline" onClick={() => trade('buy')} className="replay-buy min-h-12 rounded-2xl text-sm font-bold">Buy<ChevronRight className="h-4 w-4" /></Button>
-            <Button variant="outline" onClick={() => trade('sell')} className="replay-sell min-h-12 rounded-2xl text-sm font-bold">Sell<ChevronRight className="h-4 w-4" /></Button>
+          <div
+            className="grid shrink-0 grid-cols-2 gap-2 bg-background/70 px-4 pb-[calc(var(--app-safe-area-inset-bottom)+16px)] pt-3 backdrop-blur-xl"
+            style={{ boxShadow: '0 -1px 0 0 hsl(var(--border) / 0.4)' }}
+          >
+            <button
+              type="button"
+              onClick={() => trade('buy')}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gain/20 text-sm font-bold tracking-tight text-gain shadow-[0_1px_0_0_hsl(var(--foreground)/0.08)_inset,0_6px_14px_-8px_hsl(var(--gain)/0.6)] transition-transform active:scale-[0.98]"
+            >
+              Buy<ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => trade('sell')}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-loss/20 text-sm font-bold tracking-tight text-loss shadow-[0_1px_0_0_hsl(var(--foreground)/0.08)_inset,0_6px_14px_-8px_hsl(var(--loss)/0.6)] transition-transform active:scale-[0.98]"
+            >
+              Sell<ChevronRight className="h-4 w-4" />
+            </button>
           </div>
         )}
       </SheetContent>
@@ -260,11 +278,11 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
 }
 
 function DepthCard({ label, price, quantity, tone }: { label: string; price?: number | null; quantity?: number | null; tone: 'gain' | 'loss' }) {
-  return <div className="rounded-2xl border border-border/40 bg-background/35 p-3"><div className="flex items-center justify-between"><span className={cn('text-[10px] font-semibold uppercase tracking-wider', tone === 'gain' ? 'text-gain' : 'text-loss')}>{label}</span><span className="text-[10px] text-muted-foreground">Qty {quantity == null ? '—' : compact(quantity)}</span></div><p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-foreground">{price != null && price > 0 ? inr(price) : '—'}</p></div>;
+  return <div className="rounded-2xl bg-card/50 p-3 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5"><div className="flex items-center justify-between"><span className={cn('text-[10px] font-semibold uppercase tracking-wider', tone === 'gain' ? 'text-gain' : 'text-loss')}>{label}</span><span className="text-[10px] text-muted-foreground/70">Qty {quantity == null ? '—' : compact(quantity)}</span></div><p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-foreground">{price != null && price > 0 ? inr(price) : '—'}</p></div>;
 }
 
 function ActionButton({ icon: Icon, label, onClick }: { icon: typeof BarChart3; label: string; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-border/40 bg-background/35 px-3 text-left text-xs font-semibold text-foreground transition-colors active:scale-[0.98]"><Icon className="h-4 w-4 text-primary" />{label}<ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" /></button>;
+  return <button type="button" onClick={onClick} className="flex min-h-12 items-center gap-2.5 rounded-2xl bg-card/50 px-3 text-left text-xs font-semibold text-foreground shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5 transition-all active:scale-[0.98]"><Icon className="h-4 w-4 text-primary" />{label}<ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" /></button>;
 }
 
 function ContractFacts({ contract }: { contract: FnoContractItem }) {
@@ -279,5 +297,5 @@ function ContractFacts({ contract }: { contract: FnoContractItem }) {
     { label: 'Basis', value: contract.basis == null ? null : `${contract.basis > 0 ? '+' : ''}${contract.basis.toFixed(2)}` },
   ].filter((fact): fact is { label: string; value: string } => fact.value != null);
   if (!facts.length) return null;
-  return <div className="mt-4"><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Contract details</h3><dl className="grid grid-cols-3 gap-2">{facts.map(fact => <div key={fact.label} className="rounded-xl bg-muted/35 p-2.5"><dt className="text-[9px] text-muted-foreground">{fact.label}</dt><dd className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-foreground">{fact.value}</dd></div>)}</dl></div>;
+  return <div className="mt-4"><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Contract details</h3><dl className="grid grid-cols-3 gap-2">{facts.map(fact => <div key={fact.label} className="rounded-xl bg-card/40 p-2.5 ring-1 ring-white/5"><dt className="text-[9px] text-muted-foreground/70">{fact.label}</dt><dd className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-foreground">{fact.value}</dd></div>)}</dl></div>;
 }

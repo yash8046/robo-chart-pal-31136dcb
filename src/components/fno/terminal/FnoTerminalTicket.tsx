@@ -338,7 +338,7 @@ export default function FnoTerminalTicket({
         onClick={() => submit('buy')}
         aria-label={`Buy ${symbolLabel}${preview ? ` with margin ${inr(preview.buy.margin, 0)}` : ''}`}
         className={cn(
-          'relative flex min-h-14 flex-col items-center justify-center gap-0 rounded-md bg-gain text-white transition-colors active:bg-gain/90',
+          'relative flex min-h-14 flex-col items-center justify-center gap-0 rounded-2xl bg-gain text-white shadow-[0_1px_0_0_rgba(255,255,255,0.15)_inset,0_6px_14px_-8px_hsl(var(--gain)/0.7)] transition-transform active:scale-[0.98]',
           !canSubmit && 'opacity-50',
         )}
       >
@@ -354,24 +354,24 @@ export default function FnoTerminalTicket({
         )}
       </button>
 
-      <div className="flex min-w-[108px] items-center rounded-md border border-border/60 bg-card">
+      <div className="flex min-w-[116px] items-center rounded-2xl border border-white/5 bg-card/60 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]">
         <button
           type="button"
           aria-label="Decrease lots"
           onClick={() => setLots(l => Math.max(1, l - 1))}
-          className="min-h-14 min-w-10 rounded-l-md text-muted-foreground hover:text-foreground"
+          className="min-h-14 min-w-10 rounded-l-2xl text-muted-foreground/80 transition-colors active:bg-muted/40 active:text-foreground"
         >
           <Minus className="mx-auto h-4 w-4" />
         </button>
         <div className="flex min-w-[56px] flex-col items-center justify-center px-1 font-mono tabular-nums">
-          <span className="text-base font-bold leading-none">{lots * (inst?.lotSize ?? 0)}</span>
-          <span className="mt-0.5 text-[9px] font-normal text-muted-foreground">{lots} lot{lots > 1 ? 's' : ''}</span>
+          <span className="text-[15px] font-bold leading-none tracking-tight">{lots * (inst?.lotSize ?? 0)}</span>
+          <span className="mt-0.5 text-[9px] font-medium tracking-wider text-muted-foreground/70">{lots} LOT{lots > 1 ? 'S' : ''}</span>
         </div>
         <button
           type="button"
           aria-label="Increase lots"
           onClick={() => setLots(l => Math.min(200, l + 1))}
-          className="min-h-14 min-w-10 rounded-r-md text-muted-foreground hover:text-foreground"
+          className="min-h-14 min-w-10 rounded-r-2xl text-muted-foreground/80 transition-colors active:bg-muted/40 active:text-foreground"
         >
           <Plus className="mx-auto h-4 w-4" />
         </button>
@@ -383,7 +383,7 @@ export default function FnoTerminalTicket({
         onClick={() => submit('sell')}
         aria-label={`Sell ${symbolLabel}${preview ? ` with margin ${inr(preview.sell.margin, 0)}` : ''}`}
         className={cn(
-          'relative flex min-h-14 flex-col items-center justify-center gap-0 rounded-md bg-loss text-white transition-colors active:bg-loss/90',
+          'relative flex min-h-14 flex-col items-center justify-center gap-0 rounded-2xl bg-loss text-white shadow-[0_1px_0_0_rgba(255,255,255,0.15)_inset,0_6px_14px_-8px_hsl(var(--loss)/0.7)] transition-transform active:scale-[0.98]',
           !canSubmit && 'opacity-50',
         )}
       >
@@ -403,7 +403,11 @@ export default function FnoTerminalTicket({
 
   const typeTogglePair = (
     <>
-      <div className="flex rounded-md border border-border/60 bg-card p-0.5" role="group" aria-label="Order type">
+      <div
+        className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]"
+        role="group"
+        aria-label="Order type"
+      >
         {(['market', 'limit'] as const).map(t => (
           <button
             key={t}
@@ -411,15 +415,21 @@ export default function FnoTerminalTicket({
             onClick={() => setOrderType(t)}
             aria-pressed={orderType === t}
             className={cn(
-              'min-h-9 flex-1 rounded-sm text-[11px] font-bold capitalize transition-colors',
-              orderType === t ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+              'min-h-9 flex-1 rounded-full text-[11px] font-bold capitalize transition-all',
+              orderType === t
+                ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                : 'text-muted-foreground/70',
             )}
           >
             {t}
           </button>
         ))}
       </div>
-      <div className="flex rounded-md border border-border/60 bg-card p-0.5" role="group" aria-label="Product type">
+      <div
+        className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]"
+        role="group"
+        aria-label="Product type"
+      >
         {(
           [
             ['intraday', 'Intraday'],
@@ -432,8 +442,10 @@ export default function FnoTerminalTicket({
             onClick={() => setProduct(v)}
             aria-pressed={product === v}
             className={cn(
-              'min-h-9 flex-1 rounded-sm text-[11px] font-bold transition-colors',
-              product === v ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+              'min-h-9 flex-1 rounded-full text-[11px] font-bold transition-all',
+              product === v
+                ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                : 'text-muted-foreground/70',
             )}
           >
             {label}
@@ -445,13 +457,13 @@ export default function FnoTerminalTicket({
 
   const limitRow = orderType === 'limit' ? (
     <label className="block">
-      <span className="text-[9px] uppercase tracking-wider text-muted-foreground">Limit price</span>
+      <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">Limit price</span>
       <input
         inputMode="decimal"
         value={limit}
         onChange={e => setLimit(e.target.value)}
         placeholder={preview?.buy.price.toFixed(2)}
-        className="mt-1 min-h-10 w-full rounded-md border border-border/60 bg-card px-3 text-right font-mono text-sm font-semibold tabular-nums outline-none focus:border-primary/40"
+        className="mt-1 min-h-10 w-full rounded-xl border border-white/5 bg-card/60 px-3 text-right font-mono text-sm font-semibold tabular-nums shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] outline-none transition-colors focus:ring-1 focus:ring-primary/40"
       />
     </label>
   ) : null;
@@ -463,17 +475,20 @@ export default function FnoTerminalTicket({
     // admin-paused messages are collapsed into the smallest footprint
     // that still carries the key info (net lot, P&L, available cash).
     return (
-      <div className="shrink-0 border-t border-border/60 bg-background">
+      <div
+        className="shrink-0 bg-background/70 backdrop-blur-xl"
+        style={{ boxShadow: '0 -1px 0 0 hsl(var(--border) / 0.4)' }}
+      >
         {account.data && (
           <div className="flex items-center gap-x-3 px-3 py-1 text-[10px]">
-            <span className="shrink-0 font-mono text-muted-foreground">
+            <span className="shrink-0 font-mono text-muted-foreground/70">
               Net <span className={cn('font-semibold', netLots > 0 ? 'text-gain' : netLots < 0 ? 'text-loss' : 'text-foreground')}>{netLots > 0 ? '+' : ''}{netLots}</span>
             </span>
-            <span className="shrink-0 font-mono text-muted-foreground">
+            <span className="shrink-0 font-mono text-muted-foreground/70">
               P&amp;L <span className={cn('font-semibold tabular-nums', (pnl ?? 0) > 0 ? 'text-gain' : (pnl ?? 0) < 0 ? 'text-loss' : 'text-foreground')}>{(pnl ?? 0) >= 0 ? '+' : '-'}{inr(Math.abs(pnl ?? 0), 0)}</span>
             </span>
             {avail != null && (
-              <span className="ml-auto shrink-0 font-mono text-muted-foreground">{inr(avail, 0)}</span>
+              <span className="ml-auto shrink-0 font-mono text-muted-foreground/70">{inr(avail, 0)}</span>
             )}
             {(!marketOpen || tradingKill) && (
               <span className="shrink-0 text-[9px] text-warning" title={tradingKill ? 'Trading paused' : 'Market closed · AMO'}>
@@ -508,7 +523,7 @@ export default function FnoTerminalTicket({
         {/* Fut / Opt + Expiry — one row */}
         {onKindChange && (
           <div className="grid grid-cols-[auto_1fr] gap-2">
-            <div className="flex rounded-md border border-border/60 bg-card p-0.5">
+            <div className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]">
               {(['futures', 'options'] as const).map(k => (
                 <button
                   key={k}
@@ -516,8 +531,10 @@ export default function FnoTerminalTicket({
                   aria-pressed={kind === k}
                   onClick={() => onKindChange(k)}
                   className={cn(
-                    'min-h-9 rounded-sm px-3 text-[11px] font-bold uppercase tracking-wider',
-                    kind === k ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+                    'min-h-9 rounded-full px-3 text-[11px] font-bold uppercase tracking-wider transition-all',
+                    kind === k
+                      ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                      : 'text-muted-foreground/70',
                   )}
                 >
                   {k === 'futures' ? 'FUT' : 'OPT'}
@@ -527,9 +544,9 @@ export default function FnoTerminalTicket({
             <button
               type="button"
               onClick={onOpenExpiry}
-              className="flex min-h-9 items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-3"
+              className="flex min-h-9 items-center justify-between gap-2 rounded-xl border border-white/5 bg-card/60 px-3 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-colors active:bg-card/80"
             >
-              <span className="text-[9px] uppercase tracking-wider text-muted-foreground">Expiry</span>
+              <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">Expiry</span>
               <span className="font-mono text-xs font-semibold tabular-nums">{expiryLabel ?? '—'}</span>
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </button>
@@ -538,7 +555,7 @@ export default function FnoTerminalTicket({
 
         {kind === 'options' && onTicketSideChange && (
           <div className="grid grid-cols-[1fr_1fr] gap-2">
-            <div className="flex rounded-md border border-border/60 bg-card p-0.5">
+            <div className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]">
               {(['CE', 'PE'] as const).map(s => (
                 <button
                   key={s}
@@ -546,10 +563,12 @@ export default function FnoTerminalTicket({
                   aria-pressed={ticketSide === s}
                   onClick={() => onTicketSideChange(s)}
                   className={cn(
-                    'min-h-9 flex-1 rounded-sm text-[11px] font-bold tabular-nums transition-colors',
+                    'min-h-9 flex-1 rounded-full text-[11px] font-bold tabular-nums transition-all',
                     ticketSide === s
-                      ? s === 'CE' ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'
-                      : 'text-muted-foreground',
+                      ? s === 'CE'
+                        ? 'bg-gain/20 text-gain shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                        : 'bg-loss/20 text-loss shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                      : 'text-muted-foreground/70',
                   )}
                 >
                   {s}
@@ -559,9 +578,9 @@ export default function FnoTerminalTicket({
             <button
               type="button"
               onClick={onOpenStrike}
-              className="flex min-h-9 items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-3"
+              className="flex min-h-9 items-center justify-between gap-2 rounded-xl border border-white/5 bg-card/60 px-3 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-colors active:bg-card/80"
             >
-              <span className="text-[9px] uppercase tracking-wider text-muted-foreground">Strike</span>
+              <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">Strike</span>
               <span className="font-mono text-xs font-semibold tabular-nums">{strike ?? '—'}</span>
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </button>
@@ -569,7 +588,7 @@ export default function FnoTerminalTicket({
         )}
       </div>
 
-      <div className="h-px shrink-0 bg-border/60" />
+      <div className="h-px shrink-0 bg-border/40" />
 
       {/* Order type + product */}
       <div className="grid grid-cols-2 gap-2">
@@ -604,7 +623,7 @@ export default function FnoTerminalTicket({
         <ChevronDown className={cn('h-3 w-3 transition-transform', showAdvanced && 'rotate-180')} />
       </button>
       {showAdvanced && (
-        <div className="space-y-1 rounded-md border border-border/60 bg-card p-3 text-[11px]">
+        <div className="space-y-1 rounded-2xl border border-white/5 bg-card/60 p-3 text-[11px] shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]">
           <Row label="Margin (buy)" value={preview ? inr(buyMargin, 0) : '—'} />
           <Row label="Margin (sell)" value={preview ? inr(sellMargin, 0) : '—'} />
           <Row label="Est. charges" value={preview ? inr(preview.buy.charges, 2) : '—'} />
