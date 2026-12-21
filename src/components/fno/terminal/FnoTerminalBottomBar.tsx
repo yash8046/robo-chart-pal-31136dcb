@@ -122,59 +122,68 @@ export default function FnoTerminalBottomBar({ ticket, quote, symbolLabel }: Pro
   const canTrade = marketOpen && !tradingKill;
 
   return (
-    <div className="pointer-events-auto border-t border-border/40 bg-background/95 backdrop-blur-xl">
-      {/* Net lot + P&L strip */}
-      <div className="flex items-center justify-between gap-3 border-b border-border/30 px-4 py-2">
+    <div
+      className="pointer-events-auto bg-background/70 backdrop-blur-xl backdrop-saturate-150"
+      style={{ boxShadow: '0 -1px 0 0 hsl(var(--border) / 0.4)' }}
+    >
+      {/* Net lot + P&L strip. Cleaner column alignment; mono numerics,
+          uppercase tracked labels — iOS watch-style vitals row. */}
+      <div
+        className="flex items-center justify-between gap-3 px-4 py-2"
+        style={{ boxShadow: '0 1px 0 0 hsl(var(--border) / 0.3)' }}
+      >
         <div className="min-w-0">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Net lot</p>
+          <p className="text-[9px] uppercase tracking-[0.1em] text-muted-foreground/70">Net lot</p>
           <p className={cn('font-mono text-sm font-bold tabular-nums', netLots > 0 ? 'text-gain' : netLots < 0 ? 'text-loss' : 'text-foreground')}>
             {netLots > 0 ? '+' : ''}
             {netLots}
           </p>
         </div>
-        <p className="min-w-0 truncate text-center text-[11px] font-semibold text-muted-foreground">
+        <p className="min-w-0 truncate text-center text-[11px] font-semibold tracking-tight text-muted-foreground/80">
           {symbolLabel}
         </p>
         <div className="min-w-0 text-right">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">P&amp;L</p>
+          <p className="text-[9px] uppercase tracking-[0.1em] text-muted-foreground/70">P&amp;L</p>
           <p className={cn('font-mono text-sm font-bold tabular-nums', (pnl ?? 0) > 0 ? 'text-gain' : (pnl ?? 0) < 0 ? 'text-loss' : 'text-foreground')}>
             {pnl === null ? '—' : `${pnl >= 0 ? '+' : ''}${inr(pnl)}`}
           </p>
         </div>
       </div>
 
-      {/* Buy — Lot counter — Sell */}
+      {/* Buy — Lot counter — Sell. Continuous rounded, soft inner highlight
+          + outer shadow so the buttons read as physical, iOS-style targets
+          rather than flat chips. */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2 p-3">
         <button
           type="button"
           disabled={!canTrade || pending !== null}
           onClick={() => submit('buy')}
           className={cn(
-            'relative flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gain/15 text-sm font-bold text-gain transition-transform active:scale-[0.98]',
+            'relative flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gain/20 text-sm font-bold tracking-tight text-gain shadow-[0_1px_0_0_hsl(var(--foreground)/0.08)_inset,0_6px_14px_-8px_hsl(var(--gain)/0.6)] transition-transform active:scale-[0.98]',
             (!canTrade || pending !== null) && 'opacity-50',
           )}
         >
-          {pending === 'buy' ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="text-base">+ Buy</span>}
+          {pending === 'buy' ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="text-[15px]">Buy</span>}
         </button>
 
-        <div className="flex min-w-[112px] items-center rounded-2xl border border-border/40 bg-card/40">
+        <div className="flex min-w-[116px] items-center rounded-2xl border border-white/5 bg-card/60 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]">
           <button
             type="button"
             aria-label="Decrease lots"
             onClick={() => setLots(l => Math.max(1, l - 1))}
-            className="min-h-14 min-w-10 rounded-l-2xl text-lg text-muted-foreground active:bg-muted/40"
+            className="min-h-14 min-w-10 rounded-l-2xl text-muted-foreground/80 transition-colors active:bg-muted/40 active:text-foreground"
           >
             <Minus className="mx-auto h-4 w-4" />
           </button>
           <div className="flex min-w-[52px] flex-col items-center justify-center px-1 font-mono tabular-nums">
-            <span className="text-base font-bold leading-none">{lots * (inst?.lotSize ?? 0)}</span>
-            <span className="text-[9px] font-normal text-muted-foreground">{lots} lot{lots > 1 ? 's' : ''}</span>
+            <span className="text-[15px] font-bold leading-none tracking-tight">{lots * (inst?.lotSize ?? 0)}</span>
+            <span className="text-[9px] font-medium tracking-wider text-muted-foreground/70">{lots} LOT{lots > 1 ? 'S' : ''}</span>
           </div>
           <button
             type="button"
             aria-label="Increase lots"
             onClick={() => setLots(l => Math.min(200, l + 1))}
-            className="min-h-14 min-w-10 rounded-r-2xl text-lg text-muted-foreground active:bg-muted/40"
+            className="min-h-14 min-w-10 rounded-r-2xl text-muted-foreground/80 transition-colors active:bg-muted/40 active:text-foreground"
           >
             <Plus className="mx-auto h-4 w-4" />
           </button>
@@ -185,21 +194,21 @@ export default function FnoTerminalBottomBar({ ticket, quote, symbolLabel }: Pro
           disabled={!canTrade || pending !== null}
           onClick={() => submit('sell')}
           className={cn(
-            'relative flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-loss/15 text-sm font-bold text-loss transition-transform active:scale-[0.98]',
+            'relative flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-loss/20 text-sm font-bold tracking-tight text-loss shadow-[0_1px_0_0_hsl(var(--foreground)/0.08)_inset,0_6px_14px_-8px_hsl(var(--loss)/0.6)] transition-transform active:scale-[0.98]',
             (!canTrade || pending !== null) && 'opacity-50',
           )}
         >
-          {pending === 'sell' ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="text-base">− Sell</span>}
+          {pending === 'sell' ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="text-[15px]">Sell</span>}
         </button>
       </div>
 
       {!marketOpen && (
-        <p className="px-4 pb-2 text-center text-[10px] text-warning">
+        <p className="px-4 pb-2 text-center text-[10px] tracking-tight text-warning">
           Market closed · orders park as AMO and release on next open
         </p>
       )}
       {tradingKill && (
-        <p className="px-4 pb-2 text-center text-[10px] text-warning">Trading paused by admin</p>
+        <p className="px-4 pb-2 text-center text-[10px] tracking-tight text-warning">Trading paused by admin</p>
       )}
     </div>
   );

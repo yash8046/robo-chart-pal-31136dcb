@@ -55,9 +55,14 @@ export default function FnoChartLayoutSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="z-[200] rounded-t-2xl border-t border-border/60 px-0 pb-6">
-        <SheetHeader className="px-5 pb-4 pt-2">
-          <SheetTitle className="text-center text-lg font-semibold">Chart layout</SheetTitle>
+      <SheetContent
+        side="bottom"
+        className="z-[200] rounded-t-[28px] border-t border-white/5 bg-background/95 px-0 pb-6 backdrop-blur-2xl backdrop-saturate-150"
+      >
+        {/* Drag handle — swipe-down affordance used throughout iOS sheets. */}
+        <div className="mx-auto mb-1 mt-2 h-1 w-10 rounded-full bg-border/80" aria-hidden />
+        <SheetHeader className="px-5 pb-4 pt-1">
+          <SheetTitle className="text-center text-[15px] font-semibold tracking-tight">Chart layout</SheetTitle>
         </SheetHeader>
         <div className="grid grid-cols-2 gap-3 px-4">
           <LayoutCard
@@ -134,17 +139,17 @@ function LayoutCard({
       aria-label={`Use ${label} layout`}
       disabled={disabled}
       className={cn(
-        'flex w-full flex-col items-stretch gap-2 rounded-2xl p-3 text-left transition-colors',
+        'flex w-full flex-col items-stretch gap-2.5 rounded-2xl p-3 text-left transition-all',
         active
-          ? 'border-2 border-primary/60 bg-primary/5'
-          : 'border border-border/50 bg-card/40 hover:bg-card/60',
+          ? 'bg-primary/10 ring-1 ring-primary/50 shadow-[0_1px_0_0_hsl(var(--foreground)/0.05)_inset,0_6px_16px_-6px_hsl(var(--primary)/0.4)]'
+          : 'border border-white/5 bg-card/50 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] hover:bg-card/70',
         disabled && 'cursor-not-allowed opacity-40',
       )}
     >
       {children}
       <span
         className={cn(
-          'text-center text-[12.5px] font-medium',
+          'text-center text-[12.5px] font-medium tracking-tight',
           active ? 'text-primary' : 'text-foreground/80',
         )}
       >
@@ -158,11 +163,11 @@ function SinglePreview({ text, active, highlighted = false }: { text: string; ac
   return (
     <div
       className={cn(
-        'flex h-24 items-center justify-center rounded-xl border px-2 text-center font-semibold tracking-tight',
+        'flex h-24 items-center justify-center rounded-xl px-2 text-center font-semibold tracking-tight',
         highlighted
-          ? 'border-primary/40 bg-primary/30 text-foreground'
-          : 'border-border/70 bg-background text-foreground/80',
-        active && 'ring-1 ring-primary/40',
+          ? 'bg-primary/25 text-foreground ring-1 ring-primary/30'
+          : 'bg-background/70 text-foreground/80 ring-1 ring-border/50',
+        active && 'ring-[1.5px] ring-primary/50',
       )}
     >
       <span className="text-[13px] font-semibold">{text}</span>
@@ -189,10 +194,10 @@ function PreviewRow({ text, highlighted }: { text: string; highlighted: boolean 
   return (
     <div
       className={cn(
-        'flex flex-1 items-center justify-center rounded-md border px-2 text-[11px] font-semibold tracking-tight',
+        'flex flex-1 items-center justify-center rounded-lg px-2 text-[11px] font-semibold tracking-tight',
         highlighted
-          ? 'border-primary/40 bg-primary/30 text-foreground'
-          : 'border-border/70 bg-background text-foreground/85',
+          ? 'bg-primary/25 text-foreground ring-1 ring-primary/30'
+          : 'bg-background/70 text-foreground/85 ring-1 ring-border/50',
       )}
     >
       {text}

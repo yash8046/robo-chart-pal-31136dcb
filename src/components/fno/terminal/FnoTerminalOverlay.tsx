@@ -140,26 +140,34 @@ export function FnoTerminalChartToolbar({
   onSearch: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 border-y border-border/60 bg-background px-3 py-1.5">
+    <div
+      className="flex items-center gap-3 bg-background/60 px-3 py-2 backdrop-blur-xl backdrop-saturate-150"
+      style={{ boxShadow: '0 -1px 0 0 hsl(var(--border) / 0.4), 0 1px 0 0 hsl(var(--border) / 0.4)' }}
+    >
       <span
         className={cn(
-          'flex items-center gap-1.5 font-mono text-[11px] font-semibold tabular-nums',
-          marketOpen ? 'text-gain' : 'text-muted-foreground',
+          'flex items-center gap-1.5 font-mono text-[11px] font-semibold tabular-nums tracking-wide',
+          marketOpen ? 'text-gain' : 'text-muted-foreground/80',
         )}
         aria-live="polite"
       >
         <span
           className={cn(
             'h-1.5 w-1.5 rounded-full',
-            marketOpen ? 'bg-gain' : 'bg-muted-foreground',
+            marketOpen ? 'bg-gain shadow-[0_0_6px_0_hsl(var(--gain)/0.6)]' : 'bg-muted-foreground',
           )}
           aria-hidden
         />
         {clock}
       </span>
       {/* Futures / Options — hidden on md+; the rail ticket has its own
-          toggle, so keeping it here would be redundant chrome. */}
-      <div className="flex rounded-md border border-border/60 bg-card p-0.5 md:hidden" role="tablist" aria-label="Contract kind">
+          toggle, so keeping it here would be redundant chrome. iOS-style
+          segmented control. */}
+      <div
+        className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] md:hidden"
+        role="tablist"
+        aria-label="Contract kind"
+      >
         {(['futures', 'options'] as const).map(k => (
           <button
             key={k}
@@ -168,8 +176,10 @@ export function FnoTerminalChartToolbar({
             aria-selected={kind === k}
             onClick={() => onKindChange(k)}
             className={cn(
-              'min-h-7 rounded-sm px-2.5 text-[10px] font-bold uppercase tracking-wider transition-colors',
-              kind === k ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+              'min-h-7 rounded-full px-3 text-[10px] font-bold uppercase tracking-wider transition-all',
+              kind === k
+                ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                : 'text-muted-foreground/70',
             )}
           >
             {k === 'futures' ? 'FUT' : 'OPT'}
@@ -179,14 +189,14 @@ export function FnoTerminalChartToolbar({
       <button
         type="button"
         onClick={onPositions}
-        className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+        className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-muted-foreground/80 transition-colors hover:bg-card/60 hover:text-foreground"
       >
         <PositionsGlyph /> Positions
       </button>
       <button
         type="button"
         onClick={onSearch}
-        className="ml-auto flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+        className="ml-auto flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-muted-foreground/80 transition-colors hover:bg-card/60 hover:text-foreground"
       >
         <SearchGlyph /> Search
       </button>

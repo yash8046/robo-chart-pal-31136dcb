@@ -343,26 +343,31 @@ export default function FnoTerminalLayout({
 
   const chartPane = (
     <>
-      {/* Thin timeframe strip. Active state is a subtle underline + color
-          shift — not a filled pill — so the chrome stays out of the way. */}
-      <div className="flex shrink-0 items-center gap-0 overflow-x-auto scrollbar-none border-b border-border/60 bg-background">
+      {/* Timeframe strip. Active state is a subtle underline + color shift —
+          not a filled pill — so the chrome stays out of the way. Divider is
+          a faint 1-px shadow instead of a hard border so the surface reads
+          like a continuous piece of glass with the header. */}
+      <div
+        className="flex shrink-0 items-center gap-0 overflow-x-auto scrollbar-none bg-background/50"
+        style={{ boxShadow: '0 1px 0 0 hsl(var(--border) / 0.4)' }}
+      >
         {TIMEFRAMES.map(t => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTimeframe(t.key)}
             className={cn(
-              'relative min-h-9 shrink-0 px-3 font-mono text-[11px] font-semibold uppercase tabular-nums transition-colors',
+              'relative min-h-9 shrink-0 px-3 font-mono text-[11px] font-semibold uppercase tabular-nums tracking-wide transition-colors',
               timeframe === t.key
-                ? 'text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary'
-                : 'text-muted-foreground hover:text-foreground',
+                ? 'text-foreground after:absolute after:inset-x-2.5 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary'
+                : 'text-muted-foreground/70 hover:text-foreground',
             )}
             aria-pressed={timeframe === t.key}
           >
             {t.label}
           </button>
         ))}
-        <div className="ml-auto flex items-center gap-0 pr-1">
+        <div className="ml-auto flex items-center gap-0.5 pr-1.5">
           {/* AI Insight — opens the chain-structure bias + observations
               inline. Credit-gated like the Explore sheet. Falls back to
               the futures expiry when a futures-only view is open (the
@@ -513,7 +518,10 @@ export default function FnoTerminalLayout({
       {/* Expiry (always) + CE/PE + Strike (options only). Compact strip
           above the ticket on mobile; on desktop this sits in the right
           rail header — so hide this strip on md+. */}
-      <div className={cn('shrink-0 border-b border-border/60 px-3 pb-2 pt-2', !isMobile && 'md:hidden')}>
+      <div
+        className={cn('shrink-0 bg-background/50 px-3 pb-2.5 pt-2.5', !isMobile && 'md:hidden')}
+        style={{ boxShadow: '0 1px 0 0 hsl(var(--border) / 0.4)' }}
+      >
         <div className={cn('grid gap-2', kind === 'options' ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-1')}>
           <PickerPill label="Expiry" onClick={() => setExpirySheet(true)}>
             {(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)
@@ -522,17 +530,19 @@ export default function FnoTerminalLayout({
           </PickerPill>
           {kind === 'options' && (
             <>
-              <div className="flex rounded-md border border-border/60 bg-card">
+              <div className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]">
                 {(['CE', 'PE'] as const).map(s => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => setTicketSide(s)}
                     className={cn(
-                      'min-h-10 min-w-11 rounded-md text-xs font-bold tabular-nums transition-colors',
+                      'min-h-10 min-w-12 rounded-full text-xs font-bold tabular-nums transition-all',
                       ticketSide === s
-                        ? s === 'CE' ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'
-                        : 'text-muted-foreground',
+                        ? s === 'CE'
+                          ? 'bg-gain/20 text-gain shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                          : 'bg-loss/20 text-loss shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                        : 'text-muted-foreground/70',
                     )}
                     aria-pressed={ticketSide === s}
                   >
@@ -590,16 +600,20 @@ export default function FnoTerminalLayout({
       )}
       style={rootStyle}
     >
-      {/* Top strip — instrument picker + LIVE/REPLAY. Thin, no shadow. */}
-      <header className="sticky top-0 z-30 shrink-0 border-b border-border/60 bg-background/95 px-3 py-1.5 backdrop-blur-xl">
+      {/* Top strip — instrument picker + LIVE/REPLAY. Glass surface over the
+          chart, no solid border; a 1-px bottom shadow carries the divider. */}
+      <header
+        className="sticky top-0 z-30 shrink-0 bg-background/60 px-3 py-2 backdrop-blur-xl backdrop-saturate-150"
+        style={{ boxShadow: '0 1px 0 0 hsl(var(--border) / 0.4)' }}
+      >
         <div className="mx-auto flex max-w-[1600px] items-center gap-2">
           <button
             type="button"
             onClick={() => setInstSheet(true)}
             aria-label={`Change instrument (currently ${symbol})`}
-            className="flex min-h-10 min-w-0 items-center gap-1.5 rounded-md border border-border/50 bg-card px-3 text-left active:bg-card/80"
+            className="flex min-h-10 min-w-0 items-center gap-2 rounded-2xl border border-white/5 bg-card/60 px-3.5 text-left shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-colors active:bg-card/80"
           >
-            <span className="min-w-0 truncate text-sm font-semibold">
+            <span className="min-w-0 truncate text-[13.5px] font-semibold tracking-tight">
               {kind === 'futures'
                 ? `${symbol} ${fmtExpiry(futuresExpiry ?? expiry)} FUT`
                 : symbol}
@@ -608,11 +622,11 @@ export default function FnoTerminalLayout({
           </button>
           {/* Underlying spot — small, muted, right of the picker. */}
           {quote && mode === 'live' && (
-            <span className="hidden min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground md:flex">
-              <span className="truncate">Spot</span>
-              <span className="font-mono tabular-nums text-foreground">{quote.spot.toFixed(2)}</span>
+            <span className="hidden min-w-0 items-baseline gap-2 text-[11px] text-muted-foreground md:flex">
+              <span className="uppercase tracking-wider text-muted-foreground/60">Spot</span>
+              <span className="font-mono text-[13px] tabular-nums text-foreground">{quote.spot.toFixed(2)}</span>
               {change != null && (
-                <span className={cn('font-mono tabular-nums', change >= 0 ? 'text-gain' : 'text-loss')}>
+                <span className={cn('font-mono text-[11px] tabular-nums', change >= 0 ? 'text-gain' : 'text-loss')}>
                   {change >= 0 ? '+' : ''}{change.toFixed(2)}%
                 </span>
               )}
@@ -979,7 +993,7 @@ function IconBtn({ children, label, onClick, disabled }: { children: React.React
     <Button
       variant="ghost"
       size="icon"
-      className="min-h-9 min-w-9 rounded-md text-muted-foreground hover:bg-card hover:text-foreground"
+      className="min-h-9 min-w-9 rounded-full text-muted-foreground/80 hover:bg-card/70 hover:text-foreground"
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
@@ -994,30 +1008,33 @@ function PickerPill({ label, children, onClick }: { label: string; children: Rea
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-10 items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-3 text-xs font-semibold"
+      className="flex min-h-11 items-center justify-between gap-2.5 rounded-2xl border border-white/5 bg-card/60 px-3.5 text-xs font-semibold shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-colors active:bg-card/80"
     >
-      <span className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">{label}</span>
       <span className="font-mono tabular-nums">{children}</span>
       <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
     </button>
   );
 }
 
+/** iOS-style segmented control. The active pill floats inside a glass track
+ *  with its own soft shadow so the state reads at a glance without a loud
+ *  colour fill on the track itself. */
 function ModePill({ mode, onChange }: { mode: TerminalMode; onChange: (m: TerminalMode) => void }) {
   return (
-    <div className="flex shrink-0 rounded-md border border-border/60 bg-card p-0.5">
+    <div className="flex shrink-0 rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]">
       {(['live', 'replay'] as const).map(m => (
         <button
           key={m}
           type="button"
           onClick={() => onChange(m)}
           className={cn(
-            'min-h-8 min-w-14 rounded-sm px-3 text-[11px] font-bold uppercase tracking-wider transition-colors',
+            'min-h-8 min-w-14 rounded-full px-3 text-[11px] font-bold uppercase tracking-wider transition-all',
             mode === m
               ? m === 'live'
-                ? 'bg-gain/15 text-gain'
-                : 'bg-primary/15 text-primary'
-              : 'text-muted-foreground',
+                ? 'bg-gain/20 text-gain shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+                : 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
+              : 'text-muted-foreground/70 hover:text-foreground',
           )}
           aria-pressed={mode === m}
         >
