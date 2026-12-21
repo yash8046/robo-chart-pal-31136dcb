@@ -329,8 +329,11 @@ export default function FnoTerminalTicket({
   // glow); solid tinted surface with full-weight label.
   const buySellRow = (
     <div
-      className="grid items-stretch gap-2"
-      style={{ gridTemplateColumns: '1fr auto 1fr' }}
+      className="grid w-full items-stretch gap-2"
+      // minmax(0, 1fr) lets the Buy/Sell cells shrink below their content's
+      // intrinsic width (big margin numbers like ₹1,90,085 would otherwise
+      // reserve more than their share and push Sell off the viewport).
+      style={{ gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)' }}
     >
       <button
         type="button"
@@ -347,7 +350,7 @@ export default function FnoTerminalTicket({
         ) : (
           <>
             <span className="text-[13px] font-bold leading-none tracking-wide">BUY</span>
-            <span className="mt-1 font-mono text-[10px] font-semibold tabular-nums text-white/85">
+            <span className="mt-1 max-w-full truncate px-1 font-mono text-[10px] font-semibold tabular-nums text-white/85">
               {preview ? inr(buyMargin, 0) : '—'}
             </span>
           </>
@@ -392,7 +395,7 @@ export default function FnoTerminalTicket({
         ) : (
           <>
             <span className="text-[13px] font-bold leading-none tracking-wide">SELL</span>
-            <span className="mt-1 font-mono text-[10px] font-semibold tabular-nums text-white/85">
+            <span className="mt-1 max-w-full truncate px-1 font-mono text-[10px] font-semibold tabular-nums text-white/85">
               {preview ? inr(sellMargin, 0) : '—'}
             </span>
           </>
@@ -404,7 +407,7 @@ export default function FnoTerminalTicket({
   const typeTogglePair = (
     <>
       <div
-        className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]"
+        className="flex min-w-0 rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]"
         role="group"
         aria-label="Order type"
       >
@@ -415,7 +418,7 @@ export default function FnoTerminalTicket({
             onClick={() => setOrderType(t)}
             aria-pressed={orderType === t}
             className={cn(
-              'min-h-9 flex-1 rounded-full text-[11px] font-bold capitalize transition-all',
+              'min-h-9 min-w-0 flex-1 truncate rounded-full text-[11px] font-bold capitalize transition-all',
               orderType === t
                 ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
                 : 'text-muted-foreground/70',
@@ -426,7 +429,7 @@ export default function FnoTerminalTicket({
         ))}
       </div>
       <div
-        className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]"
+        className="flex min-w-0 rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]"
         role="group"
         aria-label="Product type"
       >
@@ -442,7 +445,7 @@ export default function FnoTerminalTicket({
             onClick={() => setProduct(v)}
             aria-pressed={product === v}
             className={cn(
-              'min-h-9 flex-1 rounded-full text-[11px] font-bold transition-all',
+              'min-h-9 min-w-0 flex-1 truncate rounded-full text-[11px] font-bold transition-all',
               product === v
                 ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
                 : 'text-muted-foreground/70',
