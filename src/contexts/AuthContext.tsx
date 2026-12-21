@@ -349,19 +349,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // First-launch: only auto-enter guest mode on NATIVE apps (Android/iOS)
-      // so users can jump straight into the experience. On WEB we keep them on
-      // the public landing page until they click "Get Started" — Amazon-style
-      // flow where browsing is free but sign-in is prompted only when a gated
-      // feature is used.
+      // On NATIVE (Android/iOS) default every signed-out boot — first launch
+      // or any subsequent one after a sign-out / expired token — to guest
+      // mode so the user lands on the dashboard rather than a login screen.
+      // Previously we only did this on first launch (gated by
+      // `algoinsight_seen_before`), which meant a returning signed-out user
+      // saw the login page. On WEB we still keep the public landing page for
+      // Google verification + SEO; guest mode kicks in from ProtectedRoute
+      // when the visitor opens a specific content route.
       try {
         const seen = localStorage.getItem('algoinsight_seen_before');
         const { Capacitor } = await import('@capacitor/core');
         const isNative = Capacitor.isNativePlatform();
-        if (!session?.user && !seen && !isGuestMode() && isNative) {
+        if (!session?.user && !isGuestMode() && isNative) {
           setGuestMode(true);
           setIsGuest(true);
-          localStorage.setItem('algoinsight_seen_before', '1');
+          if (!seen) localStorage.setItem('algoinsight_seen_before', '1');
         } else if (session?.user && !seen) {
           localStorage.setItem('algoinsight_seen_before', '1');
         }
@@ -456,8 +459,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await import('@/lib/pushNotifications').then(m => m.detachPushNotifications(currentUserId)).catch(() => {});
     supabase.removeAllChannels();
     resetUserScopedState();
-    setGuestMode(false);
     await supabase.auth.signOut();
+    // On native, drop the user back onto the dashboard in guest mode instead
+    // of the login page — matches the first-open experience.
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        setGuestMode(true);
+        setIsGuest(true);
+      } else {
+        setGuestMode(false);
+      }
+    } catch { setGuestMode(false); }
   }, [user?.id]);
 
   // Stable identity: without this every consumer of useAuth() re-rendered on
