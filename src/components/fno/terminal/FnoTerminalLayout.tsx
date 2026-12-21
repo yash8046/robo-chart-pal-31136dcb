@@ -646,7 +646,7 @@ export default function FnoTerminalLayout({
               fixed ~380 px right rail for the order ticket. The chart and
               toolbar live in the left column; the ticket fills the full
               rail height so there is no empty bottom space. */}
-          <div className="mx-auto grid h-full min-h-0 max-w-[1600px] grid-rows-[1fr_auto] md:grid-cols-[minmax(0,1fr)_380px] md:grid-rows-[1fr]">
+          <div className="mx-auto grid h-full min-h-0 w-full max-w-[1600px] grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] md:grid-cols-[minmax(0,1fr)_380px] md:grid-rows-[1fr]">
             <div className="flex min-h-0 flex-col md:border-r md:border-border/60">
               {chartPane}
             </div>
