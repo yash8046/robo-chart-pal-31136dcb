@@ -12,8 +12,9 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { FNO_ON_SEPARATE_PROJECT, fnoSupabase } from '@/integrations/supabase/fnoClient';
+import { APP_PROXY_BASE } from '@/lib/appProxyBase';
 
-const PROXY_BASE = (import.meta.env.VITE_MARKET_API_BASE as string | undefined)?.replace(/\/$/, '');
+const PROXY_BASE = APP_PROXY_BASE;
 
 export interface LiveInvokeError { status: number; retryAfterSeconds?: number; message?: string }
 

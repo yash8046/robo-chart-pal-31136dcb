@@ -11,6 +11,7 @@ import type { FnoOrder, OrderEvent, TimeInForce } from '../../../supabase/functi
 import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
+import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
 
 // NSE regular session check (client clock). Keeps weekend/off-hours base
 // cadence at the degraded tier so the hook doesn't pre-fetch at live
@@ -133,8 +134,7 @@ export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
         continue;
       }
       if (error) {
-        const context = (error as { context?: Response }).context;
-        const payload = context ? await context.json().catch(() => null) : null;
+        const payload = await readSupabaseErrorPayload(error);
         throw new FnoRequestError(payload?.error ?? error.message, payload?.code);
       }
       if (data?.error) throw new FnoRequestError(data.error, data.code);
@@ -285,8 +285,7 @@ export interface GttLegInput {
 export async function gttRequest<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await authedInvoke('gtt', body);
   if (error) {
-    const context = (error as { context?: Response }).context;
-    const payload = context ? await context.json().catch(() => null) : null;
+    const payload = await readSupabaseErrorPayload(error);
     throw new FnoRequestError(payload?.error ?? error.message, payload?.code);
   }
   if (data?.error) throw new FnoRequestError(data.error, data.code);

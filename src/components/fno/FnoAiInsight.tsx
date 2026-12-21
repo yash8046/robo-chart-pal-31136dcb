@@ -11,6 +11,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import type { LegSpec } from '../../../supabase/functions/_shared/options/strategy';
 import type { GeneratedStrategy, InsightOutput } from '../../../supabase/functions/_shared/options/aiFacts';
+import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
 
 const DISCLAIMER = 'AI Insight — observations only, not investment advice. Based on model prices, not exchange quotes.';
 const TTL = 10 * 60_000;
@@ -21,7 +22,7 @@ type Payload = { mode: 'chain'; symbol: string; expiry: string } | { mode: 'stra
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('fno-ai-insight', { body });
   if (error) {
-    const payload = await (error as { context?: Response }).context?.json().catch(() => null);
+    const payload = await readSupabaseErrorPayload(error);
     throw new Error(payload?.error === 'INSUFFICIENT_CREDITS' ? 'Not enough credits.' : payload?.error ?? error.message);
   }
   if (data?.error) throw new Error(data.error);

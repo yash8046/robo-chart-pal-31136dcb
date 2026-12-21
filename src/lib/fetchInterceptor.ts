@@ -12,8 +12,9 @@
 import { appVersionHeaders } from '@/lib/appVersion';
 import { useUpdateStore } from '@/stores/updateStore';
 import { trackUpdateEvent } from '@/lib/updateAnalytics';
+import { APP_PROXY_BASE } from '@/lib/appProxyBase';
 
-const PROXY_BASE = (import.meta.env.VITE_MARKET_API_BASE as string | undefined)?.replace(/\/$/, '');
+const PROXY_BASE = APP_PROXY_BASE;
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '');
 
 // Rewrites any direct Supabase Edge Function call to go through the Cloudflare
@@ -21,7 +22,8 @@ const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.
 // oeizvgtxbhpjleqisiee subdomain on the wire. Only touches `/functions/v1/*` —
 // auth, realtime, PostgREST and storage endpoints stay on Supabase because
 // they need the project subdomain for session routing, websocket channels and
-// RLS. Returns the original URL when rewriting isn't applicable.
+// RLS. Returns the original URL when rewriting isn't applicable. APP_PROXY_BASE
+// is empty on localhost so dev hits Supabase directly — see appProxyBase.ts.
 function rewriteToWorker(url: string): string {
   if (!PROXY_BASE || !SUPABASE_URL) return url;
   const functionsPrefix = `${SUPABASE_URL}/functions/v1/`;

@@ -54,7 +54,7 @@ export default function FnoChartAiInsight({ symbol, expiry }: Props) {
           body: { mode: 'chain', symbol, expiry },
         });
         if (error) {
-          const payload = await (error as { context?: Response }).context?.json().catch(() => null);
+          const payload = await readSupabaseErrorPayload(error);
           throw new Error(payload?.error === 'INSUFFICIENT_CREDITS' ? 'Not enough credits.' : payload?.error ?? error.message);
         }
         if (data?.error) throw new Error(data.error);

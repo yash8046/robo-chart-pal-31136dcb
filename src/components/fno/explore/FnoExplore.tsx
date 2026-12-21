@@ -14,8 +14,8 @@ import { chainAnalytics } from '@/lib/fno/chainAnalytics';
 import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
 import { requestLiveFno } from '@/lib/fno/liveRequest';
 import {
-  absChange, contractKey, contractName, daysToExpiry, isWatched, popularContracts, readRecent, readWatch,
-  recordRecent, toggleWatch, topMovers, withLive, type FnoContractItem, type SavedContract,
+  absChange, contractKey, contractName, daysToExpiry, futureContract, isWatched, liveContract, popularContracts,
+  readRecent, readWatch, recordRecent, toggleWatch, topMovers, withLive, type FnoContractItem, type SavedContract,
 } from '@/lib/fno/explore';
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import type { FnoSection } from '../shell/sections';
@@ -219,35 +219,186 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
     if (i) recordRecent({ key: contractKey(s, 'IDX'), symbol: s, type: 'IDX', ltp: s === symbol && quote ? quote.spot : 0, changePct: s === symbol ? change : null });
   };
 
-  const results = useMemo(() => {
+  // F&O Explore search.
+  //
+  // One card per matched instrument:
+  //   • Bare query ("ni", "nifty", "gold")       → underlying card; opens
+  //     the contract sheet for its nearest-expiry FUT (View Chart / Buy /
+  //     Sell / Depth etc.).
+  //   • With a strike ("nifty 25500")            → BOTH a CE and PE card at
+  //     that strike; tap opens the sheet for the specific leg.
+  //   • With strike + side ("nifty 25500 ce")    → that one leg only.
+  //
+  // Picking a cross-symbol result switches to that symbol and queues a
+  // pending inspect; the sheet opens once the new symbol's live rows and
+  // futures board load.
+  type PendingInspect =
+    | { symbol: string; kind: 'FUT' }
+    | { symbol: string; kind: 'CE' | 'PE'; strike: number };
+  const [pendingInspect, setPendingInspect] = useState<PendingInspect | null>(null);
+
+  const inspectFromSeed = (p: PendingInspect): boolean => {
+    if (p.symbol !== symbol) return false;
+    if (p.kind === 'FUT') {
+      const front = board[0];
+      if (!front) return false;
+      const fut = futureContract(symbol, front);
+      if (!fut) return false;
+      openContract(fut);
+      return true;
+    }
+    if (!rows.length || !expiry) return false;
+    const seed: FnoContractItem = {
+      key: contractKey(symbol, p.kind, expiry, p.strike),
+      symbol,
+      type: p.kind,
+      strike: p.strike,
+      expiry,
+      ltp: 0,
+      changePct: null,
+    };
+    const hydrated = liveContract(seed, expiry, rows, board) ?? seed;
+    openContract(hydrated);
+    return true;
+  };
+
+  // Resolve queued pending inspect when the new symbol's data arrives.
+  useEffect(() => {
+    if (!pendingInspect) return;
+    if (inspectFromSeed(pendingInspect)) setPendingInspect(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingInspect, symbol, rows, board, expiry]);
+
+  type SearchResult = {
+    id: string;
+    label: string;
+    sub: string;
+    sideBadge?: 'CE' | 'PE';
+    onPick: () => void;
+  };
+
+  const results = useMemo<SearchResult[]>(() => {
     const raw = query.trim().toLowerCase();
     if (!raw) return [];
-    const wantsFut = /\bfut/.test(raw), wantsOpt = /\b(opt|option|ce|pe|call|put)/.test(raw);
-    const text = raw.replace(/\b(futures?|fut|options?|opt|ce|pe|calls?|puts?)\b/g, '').replace(/\d+/g, '').trim();
-    return instruments.filter(i => !text || i.symbol.toLowerCase().includes(text.replace(/\s+/g, '')) || i.name.toLowerCase().includes(text)).slice(0, 6)
-      .flatMap(i => [
-        ...(!wantsFut && !wantsOpt ? [{ id: `${i.symbol}-u`, label: i.symbol, sub: i.name, go: () => openUnderlying(i.symbol) }] : []),
-        ...(!wantsOpt ? [{ id: `${i.symbol}-f`, label: `${i.symbol} Futures`, sub: 'Futures contracts', go: () => { pickSymbol(i.symbol); onOpen('futures'); } }] : []),
-        ...(!wantsFut ? [{ id: `${i.symbol}-o`, label: `${i.symbol} Options`, sub: 'Option chain', go: () => { pickSymbol(i.symbol); onOpen('chain'); } }] : []),
-      ]).slice(0, 12);
+
+    const tokens = raw.split(/\s+/).filter(Boolean);
+    let strike: number | null = null;
+    let side: 'CE' | 'PE' | null = null;
+    const textToks: string[] = [];
+
+    for (const tok of tokens) {
+      // "25500ce" / "76000pe" composite.
+      const composite = /^(\d{2,6})(ce|pe|c|p|call|put)$/.exec(tok);
+      if (composite) {
+        strike = Number(composite[1]);
+        const s = composite[2];
+        side = (s === 'ce' || s === 'c' || s === 'call') ? 'CE' : 'PE';
+        continue;
+      }
+      if (/^\d{2,6}$/.test(tok)) { strike = Number(tok); continue; }
+      if (tok === 'ce' || tok === 'call' || tok === 'c') { side = 'CE'; continue; }
+      if (tok === 'pe' || tok === 'put' || tok === 'p') { side = 'PE'; continue; }
+      // Noise words we accept without side-effects — the user typed them
+      // to describe intent but they don't change the result shape.
+      if (tok === 'fut' || tok === 'future' || tok === 'futures') continue;
+      if (tok === 'opt' || tok === 'option' || tok === 'options' || tok === 'chain') continue;
+      textToks.push(tok);
+    }
+
+    if (!textToks.length) return [];
+    const joined = textToks.join('');
+
+    const matched = instruments.filter(i => {
+      const sym = i.symbol.toLowerCase();
+      const name = i.name.toLowerCase();
+      return (
+        sym.includes(joined) ||
+        textToks.every(t => sym.includes(t) || name.includes(t))
+      );
+    }).slice(0, 6);
+    if (!matched.length) return [];
+
+    const dispatch = (p: PendingInspect) => {
+      setQuery('');
+      setFocused(false);
+      if (!inspectFromSeed(p)) {
+        pickSymbol(p.symbol);
+        setPendingInspect(p);
+      }
+    };
+
+    const out: SearchResult[] = [];
+    for (const i of matched) {
+      if (strike != null) {
+        const step = i.strikeStep || 50;
+        const snapped = Math.round(strike / step) * step;
+        const sidesToShow: Array<'CE' | 'PE'> = side ? [side] : ['CE', 'PE'];
+        for (const s of sidesToShow) {
+          out.push({
+            id: `${i.symbol}-${snapped}-${s}`,
+            label: `${i.symbol} ${snapped.toLocaleString('en-IN')} ${s}`,
+            sub: `${s === 'CE' ? 'Call' : 'Put'} · ${i.name}`,
+            sideBadge: s,
+            onPick: () => dispatch({ symbol: i.symbol, kind: s, strike: snapped }),
+          });
+        }
+        continue;
+      }
+      // Bare symbol match — one card.
+      out.push({
+        id: `${i.symbol}-u`,
+        label: i.symbol,
+        sub: i.name,
+        onPick: () => dispatch({ symbol: i.symbol, kind: 'FUT' }),
+      });
+    }
+
+    return out.slice(0, 20);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, instruments]);
+  }, [query, instruments, symbol, rows, board, expiry]);
 
   const searchBar = (
     <div className="relative">
       <div className={cn('flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all', focused && 'border-primary/30 bg-card/60')}>
         <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground/40" />
-        <input type="text" aria-label="Search F&O" placeholder="Search NIFTY, BANKNIFTY, options, futures..." value={query}
-          onChange={e => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 200)}
-          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/30" />
-        {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="p-0.5"><X className="h-3.5 w-3.5 text-muted-foreground/40" /></button>}
+        <input
+          type="text"
+          aria-label="Search F&O"
+          placeholder="Search NIFTY, GOLD, NIFTY 25500 CE, GOLD 76000 PE..."
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setTimeout(() => setFocused(false), 200)}
+          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/30"
+        />
+        {query && (
+          <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="p-0.5">
+            <X className="h-3.5 w-3.5 text-muted-foreground/40" />
+          </button>
+        )}
       </div>
       {focused && query && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[320px] overflow-y-auto rounded-2xl glass-card-strong shadow-2xl">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[360px] overflow-y-auto rounded-2xl glass-card-strong shadow-2xl">
           {results.length ? results.map(r => (
-            <button key={r.id} type="button" onMouseDown={() => { r.go(); setQuery(''); }} className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/20">
-              <span className="min-w-0"><span className="block text-[13px] font-semibold text-foreground">{r.label}</span><span className="block truncate text-[10px] text-muted-foreground/60">{r.sub}</span></span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+            <button
+              key={r.id}
+              type="button"
+              onMouseDown={() => r.onPick()}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/20"
+            >
+              <span className="min-w-0">
+                <span className="block text-[13px] font-semibold text-foreground">{r.label}</span>
+                <span className="block truncate text-[10px] text-muted-foreground/60">{r.sub}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {r.sideBadge && (
+                  <span className={cn(
+                    'rounded-full px-2 py-0.5 font-mono text-[10px] font-bold',
+                    r.sideBadge === 'CE' ? 'bg-gain/15 text-gain' : 'bg-loss/15 text-loss',
+                  )}>{r.sideBadge}</span>
+                )}
+                <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
+              </span>
             </button>
           )) : <div className="px-4 py-6 text-center text-sm text-muted-foreground/40">No F&amp;O instruments found.</div>}
         </div>

@@ -25,8 +25,9 @@
 //   4. Per-action cooldown: after a 429, further calls for that action
 //      short-circuit to null until the Retry-After window elapses.
 import { fnoSupabase } from '@/integrations/supabase/fnoClient';
+import { APP_PROXY_BASE } from '@/lib/appProxyBase';
 
-const PROXY_BASE = (import.meta.env.VITE_MARKET_API_BASE as string | undefined)?.replace(/\/$/, '');
+const PROXY_BASE = APP_PROXY_BASE;
 
 // Maps the function action verb to the proxy path. Keep in sync with
 // `cloudflare-worker/src/index.ts`.

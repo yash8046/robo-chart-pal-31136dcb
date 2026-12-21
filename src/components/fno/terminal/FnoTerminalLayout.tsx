@@ -684,13 +684,17 @@ export default function FnoTerminalLayout({
               const raw = instSearch.trim().toLowerCase();
               const tokens = raw.split(/\s+/).filter(Boolean);
 
-              // Contract shorthand matcher: "<SYMBOL> <STRIKE> <CE|PE>" or
-              // "<SYMBOL> <STRIKE>CE" / "<SYMBOL> <STRIKE>PE" or
-              // "<SYMBOL> <STRIKE> <CALL|PUT>" surfaces the option
-              // directly. The ticket shortcut lands the user on the
-              // chain view with the matching strike + side preselected.
-              const contractMatch = (() => {
-                if (tokens.length < 2) return null;
+              // Contract shorthand matcher. Produces up to TWO result cards
+              // so the user can pick either side with one tap:
+              //   "<SYMBOL> <STRIKE> <CE|PE>" / "<SYMBOL> <STRIKE>CE"
+              //     → single card for that explicit side.
+              //   "<SYMBOL> <STRIKE>" (no side)
+              //     → two cards (CE + PE) for the same strike, so MCX
+              //       and NSE searches surface both legs at once —
+              //       matches the user's "search both CE and PE with
+              //       strike prices" ask.
+              const contractMatches = (() => {
+                if (tokens.length < 2) return [] as Array<{ inst: typeof pool[number]; strike: number; side: 'CE' | 'PE' }>;
                 const sideFromTok = (t: string | undefined): 'CE' | 'PE' | null => {
                   if (!t) return null;
                   if (t === 'ce' || t === 'call' || t === 'c') return 'CE';
@@ -704,34 +708,43 @@ export default function FnoTerminalLayout({
                   const s = sideFromTok(m[2]);
                   return s ? { strike: n, side: s } : null;
                 };
-                // Try last token as "<strike><side>"
-                const suffix = sideFromSuffix(tokens[tokens.length - 1]);
-                let symbolTokens: string[], strike: number | null, side: 'CE' | 'PE' | null;
+                const last = tokens[tokens.length - 1];
+                const prev = tokens[tokens.length - 2];
+                let symbolTokens: string[];
+                let strike: number;
+                let sides: Array<'CE' | 'PE'>;
+                const suffix = sideFromSuffix(last);
                 if (suffix) {
                   symbolTokens = tokens.slice(0, -1);
                   strike = suffix.strike;
-                  side = suffix.side;
+                  sides = [suffix.side];
                 } else {
-                  // Or last token is pure side word, prev is strike
-                  const sideTok = sideFromTok(tokens[tokens.length - 1]);
-                  const strikeTok = tokens[tokens.length - 2];
-                  const parsedStrike = /^\d{2,6}$/.test(strikeTok) ? Number(strikeTok) : null;
-                  if (!sideTok || parsedStrike == null) return null;
-                  side = sideTok;
-                  strike = parsedStrike;
-                  symbolTokens = tokens.slice(0, -2);
+                  const sideTok = sideFromTok(last);
+                  if (sideTok) {
+                    const parsedStrike = /^\d{2,6}$/.test(prev) ? Number(prev) : null;
+                    if (parsedStrike == null) return [];
+                    symbolTokens = tokens.slice(0, -2);
+                    strike = parsedStrike;
+                    sides = [sideTok];
+                  } else {
+                    // No side token: last must itself be a strike → show
+                    // both CE and PE for it.
+                    const parsedStrike = /^\d{2,6}$/.test(last) ? Number(last) : null;
+                    if (parsedStrike == null) return [];
+                    symbolTokens = tokens.slice(0, -1);
+                    strike = parsedStrike;
+                    sides = ['CE', 'PE'];
+                  }
                 }
-                if (!symbolTokens.length) return null;
-                const symHay = symbolTokens.join(' ');
+                if (!symbolTokens.length) return [];
                 const match = pool.find(i => {
                   const hay = `${i.symbol} ${i.name}`.toLowerCase();
                   return symbolTokens.every(t => hay.includes(t));
                 }) ?? pool.find(i => i.symbol.toLowerCase() === symbolTokens[0]);
-                if (!match) return null;
-                // Snap to the instrument's strike step so typos like "25703" round to 25700
+                if (!match) return [];
                 const step = match.strikeStep || 50;
                 const snapped = Math.round(strike / step) * step;
-                return { inst: match, strike: snapped, side, symHay };
+                return sides.map(side => ({ inst: match, strike: snapped, side }));
               })();
 
               const filtered = tokens.length === 0
@@ -742,8 +755,8 @@ export default function FnoTerminalLayout({
                   });
 
               const results = [];
-              if (contractMatch) {
-                const { inst: ci, strike: cs, side: cside } = contractMatch;
+              for (const cm of contractMatches) {
+                const { inst: ci, strike: cs, side: cside } = cm;
                 results.push(
                   <button
                     key={`__ctr_${ci.symbol}_${cs}_${cside}`}
@@ -775,7 +788,7 @@ export default function FnoTerminalLayout({
                   </button>
                 );
               }
-              if (!filtered.length && !contractMatch) {
+              if (!filtered.length && !contractMatches.length) {
                 return (
                   <p className="px-3 py-6 text-center text-xs text-muted-foreground">
                     No match for "{instSearch}". Try NIFTY, BANKNIFTY, GOLD, SILVER, or <span className="font-mono">NIFTY 25700 CE</span>…
@@ -937,12 +950,22 @@ export default function FnoTerminalLayout({
 
       {/* Chart layout picker — ZeroStake-equivalent sheet with 4 modes.
           Picking a mode dismisses the sheet; selection is persisted to
-          localStorage per the device-local chart-UI rule. */}
+          localStorage per the device-local chart-UI rule.
+
+          If the user is in futures view and picks an option-involving mode
+          (option / index-option / option-option), auto-switch kind to
+          'options' so the downstream focusedContractId and effectiveLayoutMode
+          actually resolve — otherwise effectiveLayoutMode collapses back to
+          'index' and the second chart never appears. */}
       <FnoChartLayoutSheet
         open={layoutSheet}
         onOpenChange={setLayoutSheet}
         mode={chartLayoutMode}
-        onModeChange={setChartLayoutMode}
+        onModeChange={next => {
+          const needsOption = next === 'option' || next === 'index-option' || next === 'option-option';
+          if (needsOption && kind !== 'options') setKind('options');
+          setChartLayoutMode(next);
+        }}
         indexLabel={indexCardLabel}
         optionLabel={optionCardLabel}
         otherOptionLabel={otherOptionCardLabel}

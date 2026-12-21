@@ -1,4 +1,5 @@
 import { fnoSupabase } from '@/integrations/supabase/fnoClient';
+import { readSupabaseErrorPayload, supabaseErrorStatus } from '@/lib/supabaseErrorPayload';
 import { validateDataset } from '../../../supabase/functions/_shared/replay/engine';
 import { assertReplaySpecs, buildReplayDataset, type ReplayUnderlyingPayload } from '../../../supabase/functions/_shared/replay/historical';
 import type { FnoInstrument } from '../../../supabase/functions/_shared/options/instruments';
@@ -20,11 +21,8 @@ export class ReplayRequestError extends Error { constructor(message: string, pub
 export async function replayRequest<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await fnoSupabase.functions.invoke('fno-replay', { body });
   if (error) {
-    const context = (error as { context?: Response }).context;
-    if (context) {
-      const payload = await context.json().catch(() => null);
-      if (payload?.error) throw new ReplayRequestError(payload.error, context.status, payload.code);
-    }
+    const payload = await readSupabaseErrorPayload(error);
+    if (payload?.error) throw new ReplayRequestError(payload.error, supabaseErrorStatus(error), payload.code);
     throw new Error(error.message);
   }
   if (data?.status === 'unavailable') throw new ReplayUnavailableError(data.message ?? 'Historical data is unavailable for this day.');
