@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { Loader2, Sparkles, TrendingUp, TrendingDown, Minus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useRewardedAd } from '@/hooks/useRewardedAd';

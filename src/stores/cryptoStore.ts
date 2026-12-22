@@ -578,7 +578,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           price: priceInr,
           quantity,
           currency: (displayCurrency === 'USD' ? 'USD' : 'INR') as 'INR' | 'USD',
-          product: 'cnc' as const,
+          product: 'delivery' as const,
           trade_id: crypto.randomUUID(),
         };
         if (side === 'buy') {
