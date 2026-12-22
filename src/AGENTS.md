@@ -14,3 +14,4 @@
 - Initialized device-only replay registers offline availability; the global connectivity shield bypasses only that mounted workspace, leaving all online-only screens protected.
 - Stock detail live bars use exchange trading days/hours and session-open buckets; retain accumulated raw OHLC across ticks and display-mode/currency changes so closed quotes cannot fabricate bars or erase extrema.
 - Detail history ignores stale symbol/interval responses; non-native intervals aggregate real finer OHLCV, and selected-interval change uses that candle's open (stock daily uses previous close; stock period presets use period-start open), because substituted resolutions and 24-hour ticker changes mislabel the chart.
+- Losing connectivity is silent; NoInternetOverlay appears only when the user acts while offline or the app starts offline, and its probe must target the backend because the native origin is served from the install bundle.

@@ -1,10 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WifiOff, RefreshCw } from 'lucide-react';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useReplayAvailableOffline } from '@/lib/replay/offline';
 
+// Controls whose activation counts as an action. Scrolling, typing and taps on
+// blank space or modal backdrops do not.
+const ACTION_SELECTOR =
+  'a[href], button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [class*="cursor-pointer"]';
+
 /**
  * Full-screen "No Internet" overlay.
+ *
+ * A dropped connection alone shows nothing. The overlay appears when the user
+ * acts while offline, or when the app starts offline (nothing can load).
  *
  * Rendered as a fixed top-level layer (z-index 9999) so it covers the entire
  * app while preserving the underlying route + in-memory state. When the
@@ -16,19 +24,49 @@ export default function NoInternetOverlay() {
   const replayReady = useReplayAvailableOffline();
   const [retrying, setRetrying] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [prompted, setPrompted] = useState(false);
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    if (status === 'unknown') return;
+    if (status === 'online') setPrompted(false);
+    else if (!startedRef.current) setPrompted(true);
+    startedRef.current = true;
+  }, [status]);
+
+  // While silently offline, the next user action re-checks and, if there is
+  // still no connection, shows the overlay.
+  useEffect(() => {
+    if (status !== 'offline' || prompted || replayReady) return;
+    let cancelled = false;
+    const onAction = async (e: Event) => {
+      if (e.type === 'click' && !(e.target instanceof Element && e.target.closest(ACTION_SELECTOR))) return;
+      const online = await recheck();
+      if (!online && !cancelled) setPrompted(true);
+    };
+    document.addEventListener('click', onAction, true);
+    document.addEventListener('submit', onAction, true);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('click', onAction, true);
+      document.removeEventListener('submit', onAction, true);
+    };
+  }, [status, prompted, replayReady, recheck]);
+
+  const isOffline = status === 'offline' && prompted;
 
   // Fade in/out
   useEffect(() => {
-    if (status === 'offline') {
+    if (isOffline) {
       setVisible(true);
-    } else if (status === 'online') {
+    } else {
       // Small delay lets the fade-out animation play
       const t = setTimeout(() => setVisible(false), 240);
       return () => clearTimeout(t);
     }
-  }, [status]);
+  }, [isOffline]);
 
-  if (replayReady || (!visible && status !== 'offline')) return null;
+  if (replayReady || (!visible && !isOffline)) return null;
 
   const handleRetry = async () => {
     if (retrying) return;
@@ -40,8 +78,6 @@ export default function NoInternetOverlay() {
       setTimeout(() => setRetrying(false), 400);
     }
   };
-
-  const isOffline = status === 'offline';
 
   return (
     <div

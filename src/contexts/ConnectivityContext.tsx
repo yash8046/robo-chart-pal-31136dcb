@@ -8,13 +8,14 @@ import { App as CapacitorApp } from '@capacitor/app';
  *
  * Strategy:
  *  - Single source of truth via Capacitor Network on native, navigator.onLine on web.
- *  - Confirms "really online" with a tiny reachability probe (HEAD to favicon) to
- *    catch captive-portal / "connected but no internet" cases.
+ *  - Confirms "really online" with a tiny reachability probe to our backend when
+ *    the OS reports offline and the user acts or taps Retry.
  *  - Debounces flips (700ms going offline, 250ms going back online) so quick
  *    WiFi↔mobile-data handoffs do not flash the No-Internet screen.
  *  - Re-probes on every Capacitor App `resume` event (background → foreground).
  *
- * The UI is rendered as an OVERLAY (NoInternetOverlay) on top of the live app,
+ * Losing the connection is silent; NoInternetOverlay appears only once the user
+ * acts while offline (or launches offline). It is an OVERLAY on the live app,
  * not as a route navigation. That keeps the user on their exact screen and
  * preserves all in-memory state, so reconnect is instant without a reload.
  */
@@ -45,27 +46,29 @@ const PROBE_TIMEOUT_MS = 4000;
  * Optional reachability probe — used ONLY to confirm offline after the OS
  * already reports offline, or as a "captive portal" sanity check on demand.
  *
+ * It must target a remote host: on native the app's own origin is served from
+ * the install bundle, so a same-origin request succeeds with no internet.
+ *
  * We deliberately do NOT gate the "online" status on this probe succeeding,
- * because in WebView / preview iframes a HEAD to /favicon.png can be blocked
- * by SW caching, CORS quirks, ad blockers, or short-lived 4xx responses —
- * any of which would produce false "no internet" screens even when the
- * network is perfectly healthy.
+ * because it can be blocked by ad blockers or network quirks, which would
+ * produce false "no internet" screens on a healthy network.
  *
  * Returns:
  *   true  → we got *any* response from the server (network is alive).
  *   false → fetch threw (DNS failure / abort / true network error).
  */
 async function probeInternet(): Promise<boolean> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
-    const url = `${window.location.origin}/favicon.png?_cb=${Date.now()}`;
-    await fetch(url, { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
-    clearTimeout(t);
+    const url = `${import.meta.env.VITE_SUPABASE_URL}/auth/v1/health?_cb=${Date.now()}`;
+    await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
     // Any HTTP response (even 404/5xx) means the network reached the server.
     return true;
   } catch {
     return false;
+  } finally {
+    clearTimeout(t);
   }
 }
 
