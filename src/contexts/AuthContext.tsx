@@ -9,6 +9,7 @@ import { setSmcStorageUserId } from '@/lib/smcStorage';
 import { setLearningStorageUserId } from '@/lib/tradingEducation';
 import { ensureAuthenticatedAccount } from '@/lib/appleAuthFlow';
 import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
+import { Capacitor } from '@capacitor/core';
 
 interface AuthContextType {
   user: User | null;
@@ -165,7 +166,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isGuest, setIsGuest] = useState<boolean>(() => isGuestMode());
+  const [isGuest, setIsGuest] = useState<boolean>(() => {
+    // Native (Android/iOS) must land on the stocks dashboard on cold
+    // start, never on the login page. Flip guest mode synchronously so
+    // the very first render of ProtectedRoute already sees isGuest=true
+    // — otherwise Supabase's INITIAL_SESSION event sets loading=false
+    // with user=null before the getSession() promise resolves, and the
+    // app briefly renders <AuthPage/>.
+    try {
+      if (isGuestMode()) return true;
+      if (Capacitor.isNativePlatform()) {
+        setGuestMode(true);
+        try { localStorage.setItem('algoinsight_seen_before', '1'); } catch {}
+        return true;
+      }
+    } catch {}
+    return false;
+  });
 
   // Keep React state in sync with the guestMode flag (changed from other modules).
   useEffect(() => subscribeGuestMode((on) => setIsGuest(on)), []);
