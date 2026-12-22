@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Resolve the saved app theme through the launch theme, not just OS night mode. -->
+<!-- Android cold-start surface. Matches iOS, which uses a plain color
+     launch storyboard with no icon: the user sees the brand background
+     during the system's activity-start window, then the Capacitor splash
+     plugin (androidSplashResourceName in capacitor.config.ts) takes over
+     with the real splash artwork. Earlier we drew the launcher icon at
+     96dp here, which produced an "ugly" tiny-icon-on-empty-background
+     flash before the real splash appeared. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="?android:colorBackground" />
-    <item android:drawable="@drawable/splash_foreground"
-        android:width="96dp" android:height="96dp" android:gravity="center" />
 </layer-list>

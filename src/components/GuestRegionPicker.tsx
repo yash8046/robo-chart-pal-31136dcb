@@ -32,15 +32,16 @@ export default function GuestRegionPicker() {
   const setMarketRegion = useTradingStore((s) => s.setMarketRegion);
 
   useEffect(() => {
-    // Tour is "blocking" if the body class is set OR the tour hasn't been
-    // completed yet (covers the brief window before GuidedTour mounts and
-    // applies the class — otherwise we'd flash the region dialog underneath).
+    // Tour is "blocking" only while it is ACTIVELY running — the body
+    // class is set then. Earlier we also gated on `!TOUR_KEY`, which hid
+    // the picker indefinitely whenever the tour never ran or was skipped
+    // before setting the key; that stranded guests on default INR with
+    // no way to pick a region.
     const isTourBlocking = () => {
       try {
         const tourPreview = new URLSearchParams(window.location.search).get('tour') === '1';
         if (tourPreview) return true;
         if (document.body.classList.contains('guided-tour-active')) return true;
-        if (!localStorage.getItem(TOUR_KEY)) return true;
       } catch {}
       return false;
     };

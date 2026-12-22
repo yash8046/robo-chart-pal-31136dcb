@@ -86,9 +86,11 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
     : (orderType === 'bracket' ? !canSellBracket : !canSellMarket);
 
   const handleTrade = async () => {
-    if (isGuestMode()) {
-      toast.error('Please sign in to place orders');
-      promptAuth('Crypto Trading', 'Sign in to place crypto paper trades.');
+    // Guests get market orders via the local crypto store; limit + bracket
+    // still need the server watcher and prompt for sign-in.
+    if (isGuestMode() && orderType !== 'market') {
+      toast.error('Sign in to place limit or bracket orders');
+      promptAuth('Crypto Trading', 'Market crypto orders work for guests — sign in to place limit and bracket orders.');
       return;
     }
     // BUY market

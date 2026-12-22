@@ -36,6 +36,7 @@ import { inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
 import { useSpanMargin, zerodhaExchange, zerodhaScrip, type SpanLeg } from '@/lib/fno/spanMargin';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import type { FnoTerminalTicket as TicketPayload } from './FnoTerminalOrderTicket';
 
 type OrderType = 'market' | 'limit';
@@ -243,6 +244,12 @@ export default function FnoTerminalTicket({
 
   const submit = (side: 'buy' | 'sell') => {
     if (!preview) return;
+    // F&O orders need the server-side margin + fills pipeline. Prompt
+    // guests to sign in instead of showing a cryptic 401 toast.
+    if (isGuestMode()) {
+      promptAuth('F&O Trading', 'Sign in to place futures and options orders. Market stock and crypto orders work without sign-in.');
+      return;
+    }
     setPending(side);
     const base = { symbol: quote.symbol, expiry: ticket.expiry };
     const leg = preview[side].leg;

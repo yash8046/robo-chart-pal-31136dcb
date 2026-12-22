@@ -122,6 +122,12 @@ export default function GuidedTour() {
     if (authLoading) return;
     const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
     const completed = !!localStorage.getItem(TOUR_KEY);
+    // Never run the tour while the device is offline — the spotlight would
+    // sit on top of the <NoInternetOverlay>, making both unusable.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setActive(false);
+      return;
+    }
     if (forceTour) {
       setStep(0);
       setRectInfo(null);

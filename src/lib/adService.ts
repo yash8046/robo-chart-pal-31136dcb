@@ -292,7 +292,9 @@ export function skipStartupAdsFor(ms: number) {
 
 /** Returns true if ads must NOT show right now (auth pages or timed suppression). */
 function isAdSuppressed(): boolean {
-  if (isUnauthenticated) return true;
+  // Guests count as eligible — ads run in guest mode (only the login /
+  // sign-up screens stay ad-free, enforced by the hash check below).
+  if (isUnauthenticated && !isGuestMode()) return true;
   if (onboardingIncomplete) return true;
   if (Date.now() < adSuppressedUntil) return true;
   // STRICT: Never show ads on auth/login/signup pages
@@ -818,7 +820,7 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 }
 
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
-  if (isUnauthenticated || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
+  if ((isUnauthenticated && !isGuestMode()) || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
   const ignoreTimedSuppression = options.ignoreTimedSuppression === true;
   if (ignoreTimedSuppression) {
@@ -893,7 +895,7 @@ export async function preloadAppOpenAd(): Promise<void> {
 }
 
 async function showAppOpenAd(placement: 'startup' | 'resume'): Promise<AdResult> {
-  if (isUnauthenticated || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
+  if ((isUnauthenticated && !isGuestMode()) || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
   if (!isNative()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   // Never cover a confirmation / payment / auth dialog.
@@ -1002,7 +1004,7 @@ export function getResumeAdFormat() { return placementFormat('resume'); }
  * Runs at most once per app session.
  */
 export async function showStartupAd(options: StartupAdOptions = {}): Promise<AdResult> {
-  if (isUnauthenticated || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
+  if ((isUnauthenticated && !isGuestMode()) || onboardingIncomplete) return { granted: true, adShown: false, message: 'signed-out' };
   if (!isNative()) return { granted: true, adShown: false, message: 'disabled' };
   if (startupAdConsumed) return { granted: true, adShown: false, message: 'startup-already-consumed' };
   if (fullscreenAdInFlight) return { granted: true, adShown: false, message: 'ad-in-flight' };

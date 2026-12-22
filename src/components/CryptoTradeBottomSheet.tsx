@@ -271,9 +271,12 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   if (!open) return null;
 
   const handleConfirm = async () => {
-    if (isGuestMode()) {
-      toast.error('Please sign in to place orders');
-      promptAuth('Crypto Trading', 'Sign in to place crypto paper trades.');
+    // Guests can place market orders locally via the Dexie crypto store;
+    // limit + bracket orders need the server-side watcher so they require
+    // a real account. Match the stocks TradeBottomSheet gate.
+    if (isGuestMode() && orderType !== 'market') {
+      toast.error('Sign in to place limit or bracket orders');
+      promptAuth('Crypto Trading', 'Market crypto orders work for guests — sign in to place limit and bracket orders.');
       return;
     }
     if (!canExecute || processing) return;

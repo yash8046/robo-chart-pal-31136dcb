@@ -98,9 +98,11 @@ export default function TradePanel() {
   const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit'] : ['market', 'bracket'];
 
   const handleTrade = async () => {
-    if (isGuestMode()) {
-      toast.error('Please sign in to place orders');
-      promptAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.');
+    // Guests get market orders via the local Dexie store; limit + bracket
+    // need the server watcher so they require a real account.
+    if (isGuestMode() && orderType !== 'market') {
+      toast.error('Sign in to place limit or bracket orders');
+      promptAuth('Paper Trading', 'Market orders work for guests — sign in to place limit and bracket orders.');
       return;
     }
     if (Number(quantity) <= 0 || price <= 0) return;
