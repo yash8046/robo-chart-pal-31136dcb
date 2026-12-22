@@ -392,25 +392,48 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
 
   return <div className="replay-workspace relative min-w-0">
     {showIntro && (
-      <div className="fixed inset-0 z-[190] flex items-center justify-center bg-background/70 p-4" role="dialog" aria-modal="true" aria-label="Choose replay mode">
-        <div className="replay-mode-dialog w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-lg">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold">Replay Mode</h2>
-            <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" aria-label="Close" onClick={() => setShowIntro(false)}><X /></Button>
+      <div className="fixed inset-0 z-[190] flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Choose replay mode">
+        <div className="replay-mode-dialog w-full max-w-sm rounded-3xl border border-border/60 bg-card p-5 shadow-2xl">
+          <div className="mb-3 flex items-start justify-between">
+            <div>
+              <h2 className="text-base font-bold">Replay Mode</h2>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Pick what you want to practice on.</p>
+            </div>
+            <Button variant="ghost" size="icon" className="min-h-10 min-w-10 rounded-full" aria-label="Close" onClick={() => setShowIntro(false)}><X className="h-4 w-4" /></Button>
           </div>
-          <div className="grid gap-2.5">
-            <Button variant="outline" className="replay-glass min-h-14 justify-center gap-3 rounded-full" onClick={() => chooseMode('futures')}><CandlestickChart className="!h-7 !w-7 text-primary" /><span className="text-left"><span className="block text-base font-semibold">Futures</span></span></Button>
-            <Button variant="outline" className="replay-glass min-h-14 justify-center gap-3 rounded-full" onClick={() => chooseMode('options')}><GitBranch className="!h-7 !w-7 text-primary" /><span className="text-left"><span className="block text-base font-semibold">Options</span></span></Button>
+          <div className="grid gap-2">
+            <button type="button" className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border/60 bg-background/60 px-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99]" onClick={() => chooseMode('futures')}>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary"><CandlestickChart className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">Futures</span>
+                <span className="block text-[11px] text-muted-foreground">Trade the index future with real OHLC bars.</span>
+              </span>
+            </button>
+            <button type="button" className="group flex min-h-16 items-center gap-3 rounded-2xl border border-border/60 bg-background/60 px-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99]" onClick={() => chooseMode('options')}>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary"><GitBranch className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">Options</span>
+                <span className="block text-[11px] text-muted-foreground">Build strategies on a model-priced chain.</span>
+              </span>
+            </button>
           </div>
-          <p className="mt-4 text-[11px] text-muted-foreground">Prices are model estimates on real underlying candles. Virtual practice only.</p>
+          <p className="mt-4 rounded-lg bg-muted/30 px-3 py-2 text-[10.5px] leading-snug text-muted-foreground">
+            Underlying candles are real. Futures and option prices are Black-Scholes model estimates, not exchange trade records. Virtual practice only.
+          </p>
         </div>
       </div>
     )}
-    {/* Top row: instrument + date */}
-    <div className="replay-glass flex items-center gap-2 border-b border-border px-3 py-1">
-      <div className="min-w-0 flex-1 sm:max-w-56"><AppSelect compact placeholder="Index" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={replayInstrumentOptions(instruments)} /></div>
+    {/* Top row: instrument + date + mode badge — ZS-parity tight pill row. */}
+    <div className="replay-glass flex items-center gap-2 border-b border-border/60 px-3 py-1.5">
+      <div className="min-w-0 flex-1 sm:max-w-56">
+        <AppSelect compact placeholder="Index" value={symbol} disabled={busy} onChange={value => onSymbolChange(value)} options={replayInstrumentOptions(instruments)} />
+      </div>
       {!dataset && datePicker}
-      {dataset && <span className={cn('shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]', dataset.synthetic ? 'bg-warning/15 text-warning' : 'bg-gain/15 text-gain')}>{dataset.synthetic ? 'Synthetic sample' : `Model · ${dataset.intervalSeconds / 60}m`}</span>}
+      {dataset && (
+        <span className={cn('inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums', dataset.synthetic ? 'border-warning/50 bg-warning/10 text-warning' : 'border-primary/50 bg-primary/10 text-primary')}>
+          {dataset.synthetic ? 'SAMPLE' : 'MODEL'} · {dataset.intervalSeconds / 60}m
+        </span>
+      )}
     </div>
 
     {loading && <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol} history…</p>}
@@ -427,23 +450,76 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
 
       </details>
 
-      {/* Contract row */}
-      <div className="replay-contract-row flex flex-wrap items-center gap-2 px-3 py-2">
-        <div className="flex rounded-full bg-muted/60 p-1" role="group" aria-label="Contract type">
-          {(['futures', 'options'] as const).map(value => <Button variant="ghost" key={value} type="button" aria-pressed={kind === value} onClick={() => switchKind(value)} className={cn('min-h-11 rounded-full px-3 text-xs', kind === value ? 'bg-primary/15 text-primary' : 'text-muted-foreground')}>{value === 'futures' ? 'Futures' : 'Options'}</Button>)}
+      {/* Contract row — Futures / Options toggle + scrollable expiry chips.
+          Pill-on-pill style mirrors the live chain/terminal chrome so moving
+          between live and replay reads as the same surface. */}
+      <div className="replay-contract-row flex items-center gap-2 px-3 pt-2 pb-1.5">
+        <div className="flex shrink-0 gap-0.5 rounded-full border border-border bg-card/40 p-0.5" role="group" aria-label="Contract type">
+          {(['futures', 'options'] as const).map(value => (
+            <Button
+              variant="ghost"
+              key={value}
+              type="button"
+              aria-pressed={kind === value}
+              onClick={() => switchKind(value)}
+              className={cn('min-h-9 rounded-full px-3 text-[11px] font-semibold', kind === value ? 'bg-primary/15 text-primary' : 'text-muted-foreground')}
+            >
+              {value === 'futures' ? 'Futures' : 'Options'}
+            </Button>
+          ))}
         </div>
-        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-thin" role="group" aria-label="Expiry">
-          {(kind === 'futures' ? futureContracts.map(item => ({ key: item.id, expiry: item.expiry, active: item.id === contractId, onClick: () => selectContract(item.id) }))
-            : optionExpiries.map(expiry => ({ key: expiry, expiry, active: chainExpiry === expiry, onClick: () => pickOptionExpiry(expiry) })))
-            .map(item => <Button variant="ghost" key={item.key} type="button" aria-pressed={item.active} onClick={item.onClick} className={cn('min-h-11 shrink-0 rounded-full border px-3 text-xs', item.active ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}>{fmtReplayExpiry(item.expiry)}</Button>)}
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-none" role="group" aria-label="Expiry">
+          {(kind === 'futures'
+            ? futureContracts.map(item => ({ key: item.id, expiry: item.expiry, active: item.id === contractId, onClick: () => selectContract(item.id) }))
+            : optionExpiries.map(expiry => ({ key: expiry, expiry, active: chainExpiry === expiry, onClick: () => pickOptionExpiry(expiry) }))
+          ).map(item => (
+            <Button
+              variant="ghost"
+              key={item.key}
+              type="button"
+              aria-pressed={item.active}
+              onClick={item.onClick}
+              className={cn('min-h-9 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums', item.active ? 'border-primary bg-primary/15 text-primary' : 'border-border/60 text-muted-foreground')}
+            >
+              {fmtReplayExpiry(item.expiry)}
+            </Button>
+          ))}
         </div>
       </div>
-      <div className="replay-contract-header flex flex-wrap items-end justify-between gap-2 px-3 pb-2">
-        <div className="min-w-0"><h2 className="break-words text-sm font-semibold">{contract.symbol}</h2><p className="text-[11px] text-muted-foreground">Lot {contract.lotSize} · {replayTime(timestamp)} IST · completed bar</p></div>
-        <span className="font-mono text-lg font-semibold tabular-nums">{bar ? replayMoney(bar.close) : 'No bar'}</span>
+      {/* Contract header: underlined symbol (tappable feel) + big LTP + lot
+          tag line (ZS-parity "SENSEX Spot⇅ · 5m / 82831.39" grammar). */}
+      <div className="replay-contract-header flex items-end justify-between gap-2 px-3 pb-2">
+        <div className="min-w-0">
+          <h2 className="truncate text-[13px] font-bold decoration-dotted underline-offset-4 text-foreground underline">{contract.symbol}</h2>
+          <p className="mt-0.5 text-[10px] font-mono text-muted-foreground tabular-nums">
+            Lot {contract.lotSize} · {replayTime(timestamp)} IST · completed bar
+          </p>
+        </div>
+        <span className="shrink-0 font-mono text-xl font-bold tabular-nums text-foreground">
+          {bar ? replayMoney(bar.close) : '—'}
+        </span>
       </div>
 
-      <div className="replay-tf-row flex min-w-0 gap-1 overflow-x-auto border-y border-border px-3 py-1">{REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => <Button key={value} variant={timeframe === value ? 'secondary' : 'ghost'} size="sm" className="min-h-11 shrink-0" onClick={() => setLocalTimeframe(value)}>{timeframeLabel(value)}</Button>)}</div>
+      {/* Timeframe strip — ZS 1m/3m/5m/15m style chips. Selected state is a
+          subtle underline so the row stays out of the way of the chart. */}
+      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto scrollbar-none border-y border-border/50 bg-background/40 px-2 py-0.5">
+        {REPLAY_TIMEFRAMES.filter(value => value >= dataset.intervalSeconds && value % dataset.intervalSeconds === 0).map(value => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setLocalTimeframe(value)}
+            aria-pressed={timeframe === value}
+            className={cn(
+              'relative min-h-9 shrink-0 px-3 font-mono text-[11px] font-semibold uppercase tabular-nums tracking-wide transition-colors',
+              timeframe === value
+                ? 'text-primary after:absolute after:inset-x-2.5 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary'
+                : 'text-muted-foreground/70 hover:text-foreground',
+            )}
+          >
+            {timeframeLabel(value)}
+          </button>
+        ))}
+      </div>
       <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} contextBars={contextBars} /></div>
 
       <div className="replay-dock replay-glass border-y border-border px-3 py-2">

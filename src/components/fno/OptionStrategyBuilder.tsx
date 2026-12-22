@@ -1,3 +1,18 @@
+// F&O Option Strategy Builder — mobile-first ZS-parity layout.
+//
+// Flow on a phone:
+//   1. Hero chip  — spot ₹ · change % · ATM · IV.
+//   2. Template pills — horizontal scroll row of named strategies
+//      (Long Call, Bull Call Spread, Iron Condor, …).
+//   3. Payoff chart — the big picture, dominating the fold.
+//   4. Metrics grid — 2 columns, big numbers, color-tinted.
+//   5. Legs card   — compact stacked list; each leg has Buy/Sell pill,
+//      CE/PE/FUT chip, strike, lots stepper, remove.
+//   6. Sticky bottom CTA — "Add to practice positions".
+//
+// Desktop (lg+) keeps the two-column split (legs on left, payoff on
+// right) but every control is still min-h-11 and renders the same way.
+
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -34,6 +49,7 @@ export default function OptionStrategyBuilder({
   const account = useFnoAccount();
   const { aiEnabled, tradingKill, marginPct } = useFnoSettings();
   const { awardXP, unlockAchievement } = useGamificationContext();
+
   // Re-centre template legs when the instrument changes.
   useEffect(() => { if (template !== 'Custom') setLegs(buildTemplate(template, atm, inst.strikeStep)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [quote.symbol]);
 
@@ -49,90 +65,291 @@ export default function OptionStrategyBuilder({
   const pick = (name: StrategyTemplate) => { setTemplate(name); setLegs(buildTemplate(name, atm, inst.strikeStep)); };
   const update = (i: number, patch: Partial<LegSpec>) => { setTemplate('Custom'); setLegs(ls => ls.map((l, j) => j === i ? { ...l, ...patch } : l)); };
 
+  // Gradient split so the payoff area is green above zero and red below.
   const values = analysis?.curve.map(p => p.expiry) ?? [0];
   const max = Math.max(...values, 0), min = Math.min(...values, 0);
   const zeroOffset = max === min ? 0.5 : max / (max - min);
 
-  const submit = () => account.open.mutate({ symbol: quote.symbol, expiry, legs, strategyName: template === 'Custom' ? 'Custom strategy' : template }, {
-    onSuccess: () => {
-      toast.success(`${template === 'Custom' ? 'Strategy' : template} added to practice positions`);
-      awardXP('FNO_TRADE').catch(() => {}); unlockAchievement('fno_first_trade').catch(() => {});
-      if (legs.length > 1) { awardXP('FNO_STRATEGY_ADDED').catch(() => {}); unlockAchievement('fno_first_strategy').catch(() => {}); }
+  const submit = () => account.open.mutate(
+    { symbol: quote.symbol, expiry, legs, strategyName: template === 'Custom' ? 'Custom strategy' : template },
+    {
+      onSuccess: () => {
+        toast.success(`${template === 'Custom' ? 'Strategy' : template} added to practice positions`);
+        awardXP('FNO_TRADE').catch(() => {});
+        unlockAchievement('fno_first_trade').catch(() => {});
+        if (legs.length > 1) {
+          awardXP('FNO_STRATEGY_ADDED').catch(() => {});
+          unlockAchievement('fno_first_strategy').catch(() => {});
+        }
+      },
+      onError: e => toast.error(e.message),
     },
-    onError: e => toast.error(e.message),
-  });
+  );
 
   const change = quote.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
 
   return (
-    <div className="grid gap-3 p-3 lg:grid-cols-[360px_minmax(0,1fr)]">
-      <div className="glass-card flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-2.5 lg:col-span-2">
-        <div className="flex items-baseline gap-2">
-          <span className="font-mono text-lg font-semibold tabular-nums">{quote.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-          {change !== null && <span className={cn('font-mono text-xs font-medium', change >= 0 ? 'text-gain' : 'text-loss')}>{change >= 0 ? '+' : ''}{change.toFixed(2)}%</span>}
-        </div>
-        <div className="flex items-center gap-3 text-[11px] text-muted-foreground"><span>ATM <span className="font-semibold text-foreground">{atm}</span></span><span>IV <span className="font-semibold text-foreground">{(quote.iv * 100).toFixed(1)}%</span></span></div>
-      </div>
-      <aside className="space-y-3 border-t border-border p-3">
-        <div><h2 className="mb-2 text-sm font-semibold">Templates</h2><div className="flex flex-wrap gap-1.5">{STRATEGY_TEMPLATES.map(name => <Button variant="ghost" key={name} type="button" onClick={() => pick(name)} aria-pressed={template === name} className={cn('min-h-11 rounded-full border px-3 text-xs transition-colors', template === name ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:text-foreground')}>{name}</Button>)}</div></div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Legs · {fmtExpiry(expiry)}</h2><Button variant="ghost" size="sm" className="min-h-11" disabled={legs.length >= 4} onClick={() => { setTemplate('Custom'); setLegs(ls => [...ls, { kind: 'option', optionType: 'CE', strike: atm, side: 'buy', lots: 1 }]); }}><Plus />Add leg</Button></div>
-          {legs.map((leg, i) => (
-            <div key={i} className="space-y-2 border-b border-border py-2">
-              <div className="flex gap-1">
-                {(['buy', 'sell'] as const).map(s => <Button key={s} variant="outline" size="sm" aria-pressed={leg.side === s} className={cn('min-h-11 flex-1 rounded-full', leg.side === s && (s === 'buy' ? 'replay-buy' : 'replay-sell'))} onClick={() => update(i, { side: s })}>{s === 'buy' ? 'Buy' : 'Sell'}</Button>)}
-                <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Remove leg" onClick={() => { setTemplate('Custom'); setLegs(ls => ls.filter((_, j) => j !== i)); }}><Trash2 /></Button>
-              </div>
-              <div className="grid grid-cols-2 items-center gap-1">
-                <AppSelect compact value={leg.kind === 'future' ? 'FUT' : leg.optionType ?? 'CE'} onChange={v => update(i, v === 'FUT' ? { kind: 'future', optionType: undefined, strike: undefined } : { kind: 'option', optionType: v as 'CE' | 'PE', strike: leg.strike ?? atm })} options={[{ value: 'CE', label: 'Call CE' }, { value: 'PE', label: 'Put PE' }, { value: 'FUT', label: 'Future' }]} />
-                {leg.kind === 'option' ? <AppSelect compact searchable value={String(leg.strike)} onChange={v => update(i, { strike: Number(v) })} options={strikes.map(k => ({ value: String(k), label: k === atm ? `${k} · ATM` : String(k) }))} /> : <span className="text-center text-xs text-muted-foreground">Spot-linked</span>}
-                <div className="col-span-2 flex items-center justify-end"><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Fewer lots" onClick={() => update(i, { lots: Math.max(1, leg.lots - 1) })}><Minus /></Button><span className="w-5 text-center font-mono text-sm">{leg.lots}</span><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="More lots" onClick={() => update(i, { lots: Math.min(50, leg.lots + 1) })}><Plus /></Button></div>
-              </div>
-              <p className="text-right font-mono text-[11px] text-muted-foreground">@ {priced[i]?.entryPrice.toFixed(2)}</p>
-            </div>
-          ))}
-        </div>
-        {aiEnabled && <div className="border-t border-border pt-3"><FnoViewGenerator symbol={quote.symbol} expiry={expiry} onLegs={g => { setTemplate('Custom'); setLegs(g.legs.filter(l => l.kind === 'option' || isMonthlyExpiry(inst, expiry))); }} /></div>}
-      </aside>
-      <section className="order-first min-w-0 space-y-3 lg:order-none">
-        <div className="rounded-lg border-y border-border p-3">
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Payoff vs {quote.symbol} at expiry</span><span className="flex gap-3"><span><span className="mr-1 inline-block h-2 w-3 rounded bg-primary align-middle" />Expiry</span><span><span className="mr-1 inline-block h-0.5 w-3 bg-muted-foreground align-middle" />Today (T+0)</span></span></div>
-          <div className="h-52 sm:h-80">
-            {analysis && <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={analysis.curve} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <defs><linearGradient id="fno-payoff" x1="0" y1="0" x2="0" y2="1"><stop offset={zeroOffset} stopColor="hsl(var(--gain))" stopOpacity={0.35} /><stop offset={zeroOffset} stopColor="hsl(var(--loss))" stopOpacity={0.35} /></linearGradient><linearGradient id="fno-payoff-line" x1="0" y1="0" x2="0" y2="1"><stop offset={zeroOffset} stopColor="hsl(var(--gain))" /><stop offset={zeroOffset} stopColor="hsl(var(--loss))" /></linearGradient></defs>
-                <XAxis dataKey="price" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={v => Math.round(v).toString()} />
-                <YAxis width={56} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
-                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12, fontSize: 12 }} labelFormatter={v => `${quote.symbol} ${Number(v).toFixed(0)}`} formatter={(v: number, name) => [inr(v, 0), name === 'expiry' ? 'At expiry' : 'Today']} />
-                <ReferenceLine y={0} stroke="hsl(var(--border))" />
-                <ReferenceLine x={quote.spot} stroke="hsl(var(--primary))" strokeDasharray="4 4" label={{ value: 'Spot', fontSize: 10, fill: 'hsl(var(--primary))', position: 'top' }} />
-                <Area type="linear" dataKey="expiry" stroke="url(#fno-payoff-line)" strokeWidth={2} fill="url(#fno-payoff)" isAnimationActive={false} />
-                <Line type="monotone" dataKey="now" stroke="hsl(var(--muted-foreground))" strokeDasharray="5 4" dot={false} strokeWidth={1.5} isAnimationActive={false} />
-              </ComposedChart>
-            </ResponsiveContainer>}
+    <div className="space-y-3 p-3 pb-24 lg:pb-3 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:space-y-0 lg:gap-3">
+      {/* Hero chip spans full width on all breakpoints. */}
+      <section className="rounded-2xl border border-border/60 bg-background/80 px-3.5 py-2.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)] lg:col-span-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <div className="flex items-baseline gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{quote.symbol}</span>
+            <span className="font-mono text-lg font-bold tabular-nums text-foreground">
+              {quote.spot.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+            {change !== null && (
+              <span className={cn('rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums', change >= 0 ? 'border-gain/50 bg-gain/10 text-gain' : 'border-loss/50 bg-loss/10 text-loss')}>
+                {change >= 0 ? '+' : ''}{change.toFixed(2)}%
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+            <span>ATM <span className="font-semibold text-foreground tabular-nums">{atm}</span></span>
+            <span>IV <span className="font-semibold text-foreground tabular-nums">{(quote.iv * 100).toFixed(1)}%</span></span>
+            <span>Exp <span className="font-semibold text-foreground">{fmtExpiry(expiry)}</span></span>
           </div>
         </div>
-        {analysis && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Metric label="Max profit" value={fmtMoney(analysis.maxProfit)} tone="gain" />
-          <Metric label="Max loss" value={analysis.maxLoss === null ? 'Unlimited' : inr(-analysis.maxLoss, 0)} tone="loss" />
-          <Metric label="Breakeven" value={analysis.breakevens.length ? analysis.breakevens.map(b => b.toFixed(0)).join(' / ') : '—'} />
-          <Metric label={analysis.netPremium >= 0 ? 'Net credit' : 'Net debit'} value={inr(Math.abs(analysis.netPremium), 0)} />
-          <Metric label="Margin (est.)" value={inr(margin, 0)} />
-          <Metric label="Risk : reward" value={rr === null ? '—' : `1 : ${rr.toFixed(2)}`} />
-          <Metric label="Prob. of profit" value={analysis.probabilityOfProfit === null ? '—' : `${(analysis.probabilityOfProfit * 100).toFixed(0)}%`} />
-          <Metric label="Net Δ / Θ / ν" value={[analysis.greeks.delta, analysis.greeks.theta, analysis.greeks.vega].map(v => (Math.abs(v) < 0.5 ? 0 : v).toFixed(0)).join(' / ')} />
-        </div>}
-        <div className="sticky bottom-0 z-20 border-t border-border bg-card flex flex-wrap items-center gap-2 p-3">
-          <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">{tradingKill ? 'New practice orders are paused by the admin.' : futureBlocked ? 'Futures legs need a monthly expiry.' : quote.marketOpen ? 'Every leg fills together at the server model price.' : 'Market closed — you can explore payoffs now; orders open 9:15 AM IST.'}</p>
-          <Button className="min-h-11 w-full rounded-lg px-4 sm:w-auto" disabled={!legs.length || futureBlocked || !quote.marketOpen || tradingKill || account.open.isPending} onClick={submit}>{account.open.isPending && <Loader2 className="animate-spin" />}Add to practice positions</Button>
-        </div>
-        {aiEnabled && legs.length > 0 && !futureBlocked && <FnoExplainButton label="Explain this strategy" payload={{ mode: 'strategy', symbol: quote.symbol, expiry, legs }} onExplained={() => { awardXP('FNO_PAYOFF_ANALYZED').catch(() => {}); unlockAchievement('fno_payoff_analyzed').catch(() => {}); }} />}
-        <p className="text-[11px] text-muted-foreground">Payoff, probability and greeks are model estimates (Black-Scholes, lognormal). Observations only — not a recommendation.</p>
       </section>
+
+      {/* Payoff + metrics (the big picture on mobile) first. */}
+      <section className="min-w-0 space-y-3 lg:order-2">
+        {/* Payoff chart card. */}
+        <div className="rounded-2xl border border-border/60 bg-background/80 p-3">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>Payoff vs {quote.symbol} at expiry</span>
+            <span className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2 w-3 rounded-sm bg-primary" /> Expiry
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-0.5 w-3 bg-muted-foreground" /> T+0
+              </span>
+            </span>
+          </div>
+          <div className="h-56 sm:h-80">
+            {analysis && (
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={analysis.curve} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="fno-payoff" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset={zeroOffset} stopColor="hsl(var(--gain))" stopOpacity={0.35} />
+                      <stop offset={zeroOffset} stopColor="hsl(var(--loss))" stopOpacity={0.35} />
+                    </linearGradient>
+                    <linearGradient id="fno-payoff-line" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset={zeroOffset} stopColor="hsl(var(--gain))" />
+                      <stop offset={zeroOffset} stopColor="hsl(var(--loss))" />
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="price" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={v => Math.round(v).toString()} axisLine={false} tickLine={false} />
+                  <YAxis width={48} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12, fontSize: 12 }} labelFormatter={v => `${quote.symbol} ${Number(v).toFixed(0)}`} formatter={(v: number, name) => [inr(v, 0), name === 'expiry' ? 'At expiry' : 'Today']} />
+                  <ReferenceLine y={0} stroke="hsl(var(--border))" />
+                  <ReferenceLine x={quote.spot} stroke="hsl(var(--primary))" strokeDasharray="4 4" label={{ value: 'Spot', fontSize: 10, fill: 'hsl(var(--primary))', position: 'top' }} />
+                  <Area type="linear" dataKey="expiry" stroke="url(#fno-payoff-line)" strokeWidth={2} fill="url(#fno-payoff)" isAnimationActive={false} />
+                  <Line type="monotone" dataKey="now" stroke="hsl(var(--muted-foreground))" strokeDasharray="5 4" dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        {/* Metrics grid — 2 cols on mobile, 4 on tablet+. */}
+        {analysis && (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Metric label="Max profit" value={fmtMoney(analysis.maxProfit)} tone="gain" />
+            <Metric label="Max loss" value={analysis.maxLoss === null ? 'Unlimited' : inr(-analysis.maxLoss, 0)} tone="loss" />
+            <Metric label="Breakeven" value={analysis.breakevens.length ? analysis.breakevens.map(b => b.toFixed(0)).join(' / ') : '—'} />
+            <Metric label={analysis.netPremium >= 0 ? 'Net credit' : 'Net debit'} value={inr(Math.abs(analysis.netPremium), 0)} tone={analysis.netPremium >= 0 ? 'gain' : 'loss'} />
+            <Metric label="Margin est." value={inr(margin, 0)} />
+            <Metric label="Risk : reward" value={rr === null ? '—' : `1 : ${rr.toFixed(2)}`} />
+            <Metric label="Prob. of profit" value={analysis.probabilityOfProfit === null ? '—' : `${(analysis.probabilityOfProfit * 100).toFixed(0)}%`} />
+            <Metric label="Net Δ / Θ / ν" value={[analysis.greeks.delta, analysis.greeks.theta, analysis.greeks.vega].map(v => (Math.abs(v) < 0.5 ? 0 : v).toFixed(0)).join(' / ')} />
+          </div>
+        )}
+
+        {aiEnabled && legs.length > 0 && !futureBlocked && (
+          <FnoExplainButton
+            label="Explain this strategy"
+            payload={{ mode: 'strategy', symbol: quote.symbol, expiry, legs }}
+            onExplained={() => { awardXP('FNO_PAYOFF_ANALYZED').catch(() => {}); unlockAchievement('fno_payoff_analyzed').catch(() => {}); }}
+          />
+        )}
+        <p className="px-1 text-[10px] leading-snug text-muted-foreground">
+          Payoff, probability and greeks are model estimates (Black-Scholes, lognormal). Observations only — not a recommendation.
+        </p>
+      </section>
+
+      {/* Templates + legs (controls). */}
+      <aside className="space-y-3 lg:order-1">
+        <section>
+          <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Templates</h2>
+          <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            {STRATEGY_TEMPLATES.map(name => (
+              <Button
+                key={name}
+                variant="ghost"
+                type="button"
+                onClick={() => pick(name)}
+                aria-pressed={template === name}
+                className={cn(
+                  'min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors',
+                  template === name
+                    ? 'border-primary bg-primary/15 text-primary'
+                    : 'border-border text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {name}
+              </Button>
+            ))}
+            <Button
+              variant="ghost"
+              type="button"
+              disabled
+              className={cn(
+                'min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium whitespace-nowrap',
+                template === 'Custom' ? 'border-primary bg-primary/15 text-primary' : 'border-dashed border-border/70 text-muted-foreground/60',
+              )}
+            >
+              {template === 'Custom' ? 'Custom' : '…'}
+            </Button>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-border/60 bg-background/80 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Legs · {fmtExpiry(expiry)}</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-11"
+              disabled={legs.length >= 4}
+              onClick={() => { setTemplate('Custom'); setLegs(ls => [...ls, { kind: 'option', optionType: 'CE', strike: atm, side: 'buy', lots: 1 }]); }}
+            >
+              <Plus className="h-4 w-4" /> Add leg
+            </Button>
+          </div>
+          {legs.length === 0 && (
+            <p className="rounded-xl border border-dashed border-border/50 bg-card/40 px-3 py-6 text-center text-[11px] text-muted-foreground">
+              Pick a template or Add leg to start building.
+            </p>
+          )}
+          <div className="space-y-2">
+            {legs.map((leg, i) => (
+              <div key={i} className="rounded-xl border border-border/50 bg-card/60 p-2.5 space-y-2">
+                {/* Row 1: Buy/Sell segmented pill + remove button + leg price. */}
+                <div className="flex items-center gap-2">
+                  <div className="flex flex-1 gap-0.5 rounded-full border border-border bg-background/60 p-0.5">
+                    {(['buy', 'sell'] as const).map(s => (
+                      <button
+                        key={s}
+                        type="button"
+                        aria-pressed={leg.side === s}
+                        onClick={() => update(i, { side: s })}
+                        className={cn(
+                          'min-h-9 flex-1 rounded-full px-2 text-[11px] font-bold uppercase tracking-wider transition-colors',
+                          leg.side === s
+                            ? s === 'buy' ? 'bg-gain/20 text-gain' : 'bg-loss/20 text-loss'
+                            : 'text-muted-foreground',
+                        )}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-foreground/80">
+                    @ {priced[i]?.entryPrice.toFixed(2)}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="min-h-9 min-w-9 rounded-full text-muted-foreground/70 hover:text-loss"
+                    aria-label="Remove leg"
+                    onClick={() => { setTemplate('Custom'); setLegs(ls => ls.filter((_, j) => j !== i)); }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                {/* Row 2: kind + strike + lots stepper. */}
+                <div className="grid grid-cols-[1fr_1.1fr_auto] items-center gap-1.5">
+                  <AppSelect
+                    compact
+                    value={leg.kind === 'future' ? 'FUT' : leg.optionType ?? 'CE'}
+                    onChange={v => update(i, v === 'FUT' ? { kind: 'future', optionType: undefined, strike: undefined } : { kind: 'option', optionType: v as 'CE' | 'PE', strike: leg.strike ?? atm })}
+                    options={[{ value: 'CE', label: 'Call CE' }, { value: 'PE', label: 'Put PE' }, { value: 'FUT', label: 'Future' }]}
+                  />
+                  {leg.kind === 'option'
+                    ? (
+                      <AppSelect
+                        compact
+                        searchable
+                        value={String(leg.strike)}
+                        onChange={v => update(i, { strike: Number(v) })}
+                        options={strikes.map(k => ({ value: String(k), label: k === atm ? `${k} · ATM` : String(k) }))}
+                      />
+                    )
+                    : <span className="min-h-10 text-center text-[11px] text-muted-foreground leading-10">Spot-linked</span>}
+                  <div className="flex items-center gap-0.5 rounded-full border border-border bg-background/60 px-0.5">
+                    <Button variant="ghost" size="icon" className="min-h-9 min-w-9 rounded-full" aria-label="Fewer lots" onClick={() => update(i, { lots: Math.max(1, leg.lots - 1) })}>
+                      <Minus className="h-3.5 w-3.5" />
+                    </Button>
+                    <span className="min-w-[2ch] text-center font-mono text-sm font-bold tabular-nums">{leg.lots}</span>
+                    <Button variant="ghost" size="icon" className="min-h-9 min-w-9 rounded-full" aria-label="More lots" onClick={() => update(i, { lots: Math.min(50, leg.lots + 1) })}>
+                      <Plus className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {aiEnabled && (
+            <div className="mt-3 border-t border-border/40 pt-3">
+              <FnoViewGenerator
+                symbol={quote.symbol}
+                expiry={expiry}
+                onLegs={g => { setTemplate('Custom'); setLegs(g.legs.filter(l => l.kind === 'option' || isMonthlyExpiry(inst, expiry))); }}
+              />
+            </div>
+          )}
+        </section>
+      </aside>
+
+      {/* Sticky bottom submit — the place-order CTA stays reachable with one
+          thumb on mobile. On desktop it sits inline at the end of the payoff
+          section via order. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-3 py-2.5 shadow-[0_-2px_8px_0_rgba(0,0,0,0.3)] backdrop-blur lg:static lg:col-span-2 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 text-[10.5px] leading-snug text-muted-foreground">
+            {tradingKill
+              ? 'New practice orders are paused by the admin.'
+              : futureBlocked
+              ? 'Futures legs need a monthly expiry.'
+              : quote.marketOpen
+              ? 'Every leg fills together at the server model price.'
+              : 'Market closed — orders open at 9:15 AM IST.'}
+          </p>
+          <Button
+            className="min-h-11 w-full rounded-full px-5 font-semibold sm:w-auto"
+            disabled={!legs.length || futureBlocked || !quote.marketOpen || tradingKill || account.open.isPending}
+            onClick={submit}
+          >
+            {account.open.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            Add to practice positions
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
 
 function Metric({ label, value, tone }: { label: string; value: string; tone?: 'gain' | 'loss' }) {
-  return <div className="rounded-lg border-y border-border p-3"><p className="text-[11px] text-muted-foreground">{label}</p><p className={cn('font-mono text-sm font-semibold tabular-nums', tone === 'gain' && 'text-gain', tone === 'loss' && 'text-loss')}>{value}</p></div>;
+  return (
+    <div className="rounded-xl border border-border/50 bg-card/60 px-3 py-2.5">
+      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className={cn('mt-0.5 font-mono text-sm font-bold tabular-nums', tone === 'gain' && 'text-gain', tone === 'loss' && 'text-loss', !tone && 'text-foreground')}>
+        {value}
+      </p>
+    </div>
+  );
 }
