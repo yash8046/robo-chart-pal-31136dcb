@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android cold-start surface. Matches iOS, which uses a plain color
-     launch storyboard with no icon: the user sees the brand background
-     during the system's activity-start window, then the Capacitor splash
-     plugin (androidSplashResourceName in capacitor.config.ts) takes over
-     with the real splash artwork. Earlier we drew the launcher icon at
-     96dp here, which produced an "ugly" tiny-icon-on-empty-background
-     flash before the real splash appeared. -->
+<!-- Android cold-start surface. This same drawable drives TWO surfaces:
+       1. The OS launch-theme windowBackground drawn BEFORE the activity
+          starts — the "cold start screen" the user was complaining about.
+       2. The Capacitor splash plugin (androidSplashResourceName in
+          capacitor.config.ts) — the animated splash shown during JS boot.
+
+     If these two drawables differ, the user sees a visible seam between
+     the cold-start frame and the Capacitor splash. To hide that seam
+     we draw the SAME splash artwork (@drawable/splash) as both, with
+     the brand background underneath, so cold start IS the splash — no
+     perceptible cold-start screen anymore, matching iOS. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="?android:colorBackground" />
+    <item android:drawable="@drawable/splash" android:gravity="fill" />
 </layer-list>
