@@ -1,11 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- One explicit brand icon on the resolved light/dark launch surface.
-         Never fall back to the system's implicitly masked launcher icon. -->
+    <!-- Android 12+ (API 31) SplashScreen compat: the OS draws its own splash
+         before the activity can paint. Earlier we put splash_brand_icon here
+         (96dp logo on a tinted circle), which was exactly the "cold start
+         logo" the user kept seeing before the real animated Capacitor splash
+         appeared.
+
+         Fix: the OS splash can't show full-screen artwork (hard limitation —
+         only a centered icon on a background colour). So we show NO icon at
+         all: splash_icon_transparent is a 1dp transparent drawable, which
+         makes the OS splash render as a solid brand-colour frame. The
+         animated SplashOverlay / Capacitor splash takes over on the very
+         next frame with the real artwork, so the user perceives one clean
+         brand → splash transition instead of logo → splash. -->
     <style name="Theme.AlgoInsight.Launch.Light" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/algo_splash_light</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_brand_icon</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_light</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="android:windowBackground">@color/algo_splash_light</item>
@@ -15,7 +26,7 @@
 
     <style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/algo_splash_dark</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_brand_icon</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_dark</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="android:windowBackground">@color/algo_splash_dark</item>
