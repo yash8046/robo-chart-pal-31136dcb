@@ -6,11 +6,12 @@ import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import BrandLogo from '@/components/BrandLogo';
 
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
-const MIN_VISIBLE_MS = 900;
+// Hold the branded React splash long enough that the user actually sees it
+// after the cold-start phase, instead of it flashing by in ~900 ms.
+const MIN_VISIBLE_MS = 1800;
 // Generous safety cap — we'd rather hold the branded splash a bit longer than
 // flash a half-loaded dashboard at the user.
 const MAX_VISIBLE_MS = 7000;
@@ -109,6 +110,7 @@ export default function SplashOverlay() {
   // warm — logos decoded, fonts ready, landing route chunks fetched. Then we
   // drop the curtain to a fully-rendered dashboard, never to a loading state.
   const [assetsReady, setAssetsReady] = useState(false);
+
 
   // Banners are only ever allowed once the splash is completely gone.
   useEffect(() => {
@@ -265,37 +267,20 @@ export default function SplashOverlay() {
     hideDone.current = true;
     if (!Capacitor.isNativePlatform()) return;
 
-    const firstFrame = requestAnimationFrame(() => {
-      const secondFrame = requestAnimationFrame(() => {
-        CapSplashScreen.hide({ fadeOutDuration: 250 }).catch((e) =>
-          console.error('Splash hide failed:', e)
-        );
-      });
-      (window as any).__nativeSplashSecondFrame = secondFrame;
-    });
-    return () => {
-      cancelAnimationFrame(firstFrame);
-      cancelAnimationFrame((window as any).__nativeSplashSecondFrame || 0);
-    };
+    // Hide the native Capacitor shield IMMEDIATELY and with no fade — the
+    // React splash is already painting underneath, so any delay here is
+    // pure cold-start time the user has to sit through for no reason.
+    CapSplashScreen.hide({ fadeOutDuration: 0 }).catch((e) =>
+      console.error('Splash hide failed:', e)
+    );
   }, []);
 
-  // Tear down the inline #boot-splash AFTER React has painted its first frame
-  // of the animated overlay. Double-rAF guarantees the overlay is on screen
-  // before we fade the boot layer — no flash of native dark frame between them.
+  // Remove the hidden #boot-splash recovery container once React has
+  // mounted. It only exists for main.tsx's last-resort "could not start"
+  // UI, so once React is up there's no reason to keep it in the DOM.
   useEffect(() => {
     const boot = document.getElementById('boot-splash');
-    if (!boot) return;
-    const r1 = requestAnimationFrame(() => {
-      const r2 = requestAnimationFrame(() => {
-        boot.classList.add('hide');
-        window.setTimeout(() => boot.remove(), 420);
-      });
-      (window as any).__bs_r2 = r2;
-    });
-    return () => {
-      cancelAnimationFrame(r1);
-      cancelAnimationFrame((window as any).__bs_r2 || 0);
-    };
+    if (boot) boot.remove();
   }, []);
 
   // Smooth eased fake-progress — creeps to 90% while we preload, then jumps to
@@ -348,10 +333,16 @@ export default function SplashOverlay() {
             paddingBottom: 'env(safe-area-inset-bottom)',
           }}
         >
-          {/* Subtle grid backdrop — TradingView vibe. Pure CSS, zero JS cost. */}
-          <div
+          {/* Grid backdrop — pure opacity fade (no scale). A full-screen
+              scale on a masked div forced a full-viewport repaint each
+              frame, which is what dropped frames at splash start. Opacity
+              is GPU-compositable so it stays smooth. */}
+          <motion.div
             aria-hidden
-            className="absolute inset-0 pointer-events-none opacity-[0.18]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 0.18 }}
+            transition={{ duration: 0.5, ease: 'easeOut', delay: 0 }}
+            className="absolute inset-0 pointer-events-none"
             style={{
               backgroundImage:
                 `linear-gradient(${C.grid} 1px, transparent 1px),` +
@@ -362,10 +353,11 @@ export default function SplashOverlay() {
             }}
           />
 
-          {/* Animated candlestick + price line band */}
+          {/* Candlestick + price line band — pushed down to 68% so the
+              wordmark + tagline below the icon never touch it. */}
           <svg
             className="absolute inset-x-0 w-full pointer-events-none"
-            style={{ top: '58%', height: '160px' }}
+            style={{ top: '68%', height: '150px' }}
             viewBox="0 0 400 120"
             preserveAspectRatio="none"
           >
@@ -398,9 +390,10 @@ export default function SplashOverlay() {
               return (
                 <motion.g
                   key={i}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 0.55, y: 0 }}
-                  transition={{ delay: 0.25 + i * 0.05, duration: 0.4 }}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 0.6, y: 0 }}
+                  transition={{ delay: 0.3 + i * 0.04, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ willChange: 'transform, opacity' }}
                 >
                   <line x1={cs.x} x2={cs.x} y1={cs.h} y2={cs.l} stroke={color} strokeWidth="1" opacity="0.7" />
                   <rect x={cs.x - 4} y={top} width="8" height={Math.max(h, 2)} fill={color} rx="1" />
@@ -413,7 +406,7 @@ export default function SplashOverlay() {
               fill="url(#ai-fill)"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 1.1, delay: 0.3 }}
+              transition={{ duration: 0.7, delay: 0.5 }}
             />
             <motion.path
               d="M0,90 L40,72 L80,80 L120,55 L160,66 L200,40 L240,52 L280,28 L320,40 L360,16 L400,28"
@@ -423,63 +416,110 @@ export default function SplashOverlay() {
               strokeLinecap="round"
               initial={{ pathLength: 0 }}
               animate={{ pathLength: 1 }}
-              transition={{ duration: 1.6, ease: 'easeInOut' }}
+              transition={{ duration: 1.1, delay: 0.4, ease: 'easeInOut' }}
               style={{ filter: `drop-shadow(0 0 6px ${C.teal})` }}
             />
           </svg>
 
-          {/* Soft halo behind the logo */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: [0, 0.65, 0.45], scale: [0.7, 1.25, 1.1] }}
-            transition={{ duration: 1.8, ease: 'easeOut', repeat: Infinity, repeatType: 'reverse' }}
-            className="absolute w-[320px] h-[320px] rounded-full pointer-events-none"
+          {/* Halo — COMPLETELY static. No opacity animation, no scale,
+              no pulse. Any glow pulsing around the icon reads as the
+              icon itself growing/shrinking, which is exactly what the
+              user keeps catching. Static halo, static icon, period. */}
+          <div
+            className="absolute inset-x-0 mx-auto w-[460px] h-[460px] rounded-full pointer-events-none"
             style={{
+              top: 'calc(50% - 230px)',
+              opacity: 0.5,
               background: `radial-gradient(circle, ${C.tealHaloA} 0%, ${C.tealHaloB} 45%, transparent 70%)`,
-              filter: 'blur(28px)',
-              willChange: 'transform, opacity',
+              filter: 'blur(32px)',
             }}
           />
 
-          {/* Logo — enters at the *exact* resting state of the inline
-              boot-splash logo so the handoff is invisible. No fade-in. */}
-          <motion.div
-            initial={{ opacity: 1, scale: 1, y: 0 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0 }}
-            className="relative flex flex-col items-center gap-4"
+          {/* Logo — 176dp, pinned to EXACT screen centre. NO animation
+              of any kind on or around the icon: no scale, no opacity,
+              no box-shadow animation, no halo pulse. The icon is the
+              SAME icon from cold-start, rendered at the SAME size, in
+              the SAME position, with the SAME static glow. The user
+              perceives no change because there is literally no change. */}
+          <div
+            className="absolute inset-x-0 flex justify-center pointer-events-none"
+            style={{ top: 'calc(50% - 88px)' }}
           >
-            <motion.div
-              animate={{
-                boxShadow: [
-                  `0 0 0px ${C.tealHaloB}`,
-                  `0 0 56px ${C.tealHaloA}`,
-                  `0 0 32px ${C.tealHaloB}`,
-                ],
+            {/* Single div, CSS background-image. NOT an <img> child — because
+                <img> has its own load/decode pipeline separate from its
+                parent's paint, so the parent's box-shadow painted a frame
+                before the pixels arrived, creating the glowing "empty frame
+                then logo" blink. With background-image, the icon is part of
+                THIS div's own paint — the browser can't show the shadow
+                without also showing the image. Preload in index.html keeps
+                the bitmap hot in cache so the first paint is always complete. */}
+            <div
+              className="h-44 w-44 rounded-[40px]"
+              style={{
+                backgroundImage: 'url(/app-icon.png)',
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                boxShadow: `0 0 72px ${C.tealHaloB}`,
               }}
-              transition={{ duration: 1.8, ease: 'easeInOut', repeat: Infinity, repeatType: 'reverse' }}
-              className="rounded-[22px] overflow-hidden"
-              style={{ willChange: 'transform, box-shadow' }}
+            />
+          </div>
+
+          {/* Wordmark — letter-by-letter reveal via CSS animations instead
+              of framer-motion. 29 <motion.span>s were each running a
+              JS-driven RAF loop which made the initial reveal stutter.
+              Pure CSS keyframes run on the compositor thread and don't
+              touch the main thread at all => smooth from the first frame. */}
+          <style>{`
+            @keyframes splash-letter-in {
+              from { opacity: 0; transform: translate3d(0, 8px, 0); }
+              to   { opacity: 1; transform: translate3d(0, 0, 0); }
+            }
+            .splash-letter {
+              display: inline-block;
+              opacity: 0;
+              will-change: transform, opacity;
+              animation: splash-letter-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+              transform: translateZ(0);
+            }
+          `}</style>
+          <div
+            className="absolute inset-x-0 flex flex-col items-center gap-2 pointer-events-none"
+            style={{ top: 'calc(50% + 112px)' }}
+          >
+            <div
+              className="text-[26px] font-bold tracking-tight flex"
+              style={{ fontFamily: 'Poppins, system-ui, sans-serif' }}
             >
-              <BrandLogo className="h-24 w-24" priority />
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 1, y: 0 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0 }}
-              className="flex flex-col items-center gap-1.5"
-            >
-              <span
-                className="text-[26px] font-bold tracking-tight"
-                style={{ fontFamily: 'Poppins, system-ui, sans-serif', color: C.title }}
-              >
-                Algo<span style={{ color: C.teal }}>Insight</span>
-              </span>
-              <span className="text-[10.5px] uppercase tracking-[0.28em]" style={{ color: C.subtitle }}>
-                AI Market Analysis
-              </span>
-            </motion.div>
-          </motion.div>
+              {'AlgoInsight'.split('').map((ch, i) => (
+                <span
+                  key={i}
+                  className="splash-letter"
+                  style={{
+                    color: i < 4 ? C.title : C.teal,
+                    animationDelay: `${0.5 + i * 0.045}s`,
+                  }}
+                >
+                  {ch}
+                </span>
+              ))}
+            </div>
+            <div className="text-[10.5px] uppercase tracking-[0.28em] flex">
+              {'AI MARKET ANALYSIS'.split('').map((ch, i) => (
+                <span
+                  key={i}
+                  className="splash-letter"
+                  style={{
+                    color: C.subtitle,
+                    whiteSpace: 'pre',
+                    animationDelay: `${1.1 + i * 0.03}s`,
+                    animationDuration: '0.25s',
+                  }}
+                >
+                  {ch}
+                </span>
+              ))}
+            </div>
+          </div>
 
           {/* Progress strip */}
           <motion.div

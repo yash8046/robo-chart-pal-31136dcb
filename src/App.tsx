@@ -17,6 +17,8 @@ import ForceUpdateGate from "@/components/ForceUpdateGate";
 import UpdateGate from "@/components/UpdateGate";
 import NativeThemeSync from "@/components/NativeThemeSync";
 import PageTransition from "@/components/PageTransition";
+import TickerTape from "@/components/TickerTape";
+import { textSizeStore } from "@/lib/appPreferences";
 import { Capacitor } from "@capacitor/core";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
@@ -100,6 +102,13 @@ const ToolsPage = lazyWithRetry(() => import("./pages/tools/ToolsPage.tsx"));
 const JournalPage = lazyWithRetry(() => import("./pages/tools/JournalPage.tsx"));
 const MarginPage = lazyWithRetry(() => import("./pages/tools/MarginPage.tsx"));
 const BreadthPage = lazyWithRetry(() => import("./pages/tools/BreadthPage.tsx"));
+const FnoSearchPage = lazyWithRetry(() => import("./pages/tools/FnoSearchPage.tsx"));
+const DiiFiiPage = lazyWithRetry(() => import("./pages/tools/DiiFiiPage.tsx"));
+const HeatmapPage = lazyWithRetry(() => import("./pages/tools/HeatmapPage.tsx"));
+const MarketTimingsPage = lazyWithRetry(() => import("./pages/tools/MarketTimingsPage.tsx"));
+const TextSizePage = lazyWithRetry(() => import("./pages/tools/TextSizePage.tsx"));
+const TickerTapePage = lazyWithRetry(() => import("./pages/tools/TickerTapePage.tsx"));
+const GlobalIndicesPage = lazyWithRetry(() => import("./pages/tools/GlobalIndicesPage.tsx"));
 const FnoReplayPage = lazyWithRetry(() => import("./pages/FnoReplayPage.tsx"));
 const FnoMarketPage = lazyWithRetry(() => import("./pages/FnoMarketPage.tsx"));
 const McxPage = lazyWithRetry(() => import("./pages/McxPage.tsx"));
@@ -446,6 +455,10 @@ const App = () => {
   if (isOAuthHash(initialHash)) cleanOAuthUrl();
 
   useEffect(() => {
+    // Apply the user's saved text size as early as possible so the first
+    // paint uses the correct rem baseline (prevents a flash of default-size
+    // UI on cold start).
+    try { textSizeStore.apply(); } catch {}
     document.title = "Algo Insight";
 
     // COLD-START SAFETY (Android): the very first app open (or after the user
@@ -546,7 +559,7 @@ const App = () => {
         ) : (
         <HashRouter>
           <StatusBarGuard />
-          
+          <TickerTape />
           <Suspense fallback={null}>
             <PageTransition>
               <Routes>
@@ -562,6 +575,13 @@ const App = () => {
               <Route path="/tools/journal" element={<ProtectedRoute><JournalPage /></ProtectedRoute>} />
               <Route path="/tools/margin" element={<ProtectedRoute><MarginPage /></ProtectedRoute>} />
               <Route path="/tools/breadth" element={<ProtectedRoute><BreadthPage /></ProtectedRoute>} />
+              <Route path="/tools/fno-search" element={<ProtectedRoute><FnoSearchPage /></ProtectedRoute>} />
+              <Route path="/tools/dii-fii" element={<ProtectedRoute><DiiFiiPage /></ProtectedRoute>} />
+              <Route path="/tools/heatmap" element={<ProtectedRoute><HeatmapPage /></ProtectedRoute>} />
+              <Route path="/tools/market-timings" element={<ProtectedRoute><MarketTimingsPage /></ProtectedRoute>} />
+              <Route path="/tools/text-size" element={<ProtectedRoute><TextSizePage /></ProtectedRoute>} />
+              <Route path="/tools/ticker-tape" element={<ProtectedRoute><TickerTapePage /></ProtectedRoute>} />
+              <Route path="/tools/global-indices" element={<ProtectedRoute><GlobalIndicesPage /></ProtectedRoute>} />
               <Route path="/tools/custom-backtest" element={<ProtectedRoute><BacktestPage key="custom" toolMode="custom" /></ProtectedRoute>} />
               <Route path="/tools/preset-backtest" element={<ProtectedRoute><BacktestPage key="templates" toolMode="templates" /></ProtectedRoute>} />
               <Route path="/fno" element={<ProtectedRoute><FnoMarketPage /></ProtectedRoute>} />

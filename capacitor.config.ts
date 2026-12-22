@@ -32,7 +32,9 @@ const config: CapacitorConfig = {
       // React hides the native shield only after its splash surface has painted.
       // The independent JS failsafe still releases it if React cannot mount.
       launchAutoHide: false,
-      launchFadeOutDuration: 250,
+      // No fade — the moment React paints, the Capacitor shield is gone.
+      // Every ms spent fading is cold-start time the user has to sit through.
+      launchFadeOutDuration: 0,
       backgroundColor: '#000000',
       // Original brand logo on the launch theme's resolved light/dark surface.
       androidSplashResourceName: 'launch_background',

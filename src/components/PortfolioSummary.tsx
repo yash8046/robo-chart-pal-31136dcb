@@ -41,6 +41,32 @@ export default function PortfolioSummary() {
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
   const availableCash = calculateAvailableCash(initialBalance, balance, trades, investedAmount);
 
+  // ZeroStake-style Day's P&L — realized P&L from trades that completed today
+  // (sells with a pnl) + unrealized change on currently open positions, taken
+  // as (current - entry) * qty for intraday-opened positions, else 0 (we don't
+  // store a prev-day close snapshot client-side). The unrealized term naturally
+  // zero-clamps at IST midnight once positions carry forward.
+  const istMidnightMs = (() => {
+    const now = new Date();
+    const utc = now.getTime();
+    const istMs = utc + 5.5 * 3600 * 1000;
+    const d = new Date(istMs);
+    d.setUTCHours(0, 0, 0, 0);
+    return d.getTime() - 5.5 * 3600 * 1000;
+  })();
+  const dayRealised = trades.reduce((acc, t) => {
+    if (!t.timestamp || t.timestamp < istMidnightMs) return acc;
+    return acc + (t.pnl ?? 0);
+  }, 0);
+  const dayUnrealised = positions.reduce((acc, p) => {
+    const openedToday = typeof (p as unknown as { openedAt?: number }).openedAt === 'number'
+      ? (p as unknown as { openedAt: number }).openedAt >= istMidnightMs
+      : false;
+    if (!openedToday) return acc;
+    return acc + (p.currentPrice - p.entryPrice) * p.quantity;
+  }, 0);
+  const dayPnl = dayRealised + dayUnrealised;
+
 
   
 
@@ -90,8 +116,14 @@ export default function PortfolioSummary() {
             className="font-mono text-sm font-bold text-warning/80"
           />
         </div>
-
-
+        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Day's P&L</p>
+          <AnimatedNumber
+            value={dayPnl}
+            format={v => `${v >= 0 ? '+' : '-'}${formatCompact(Math.abs(v))}`}
+            className={`font-mono text-sm font-bold ${dayPnl >= 0 ? 'text-gain' : 'text-loss'}`}
+          />
+        </div>
       </div>
     </div>
   );

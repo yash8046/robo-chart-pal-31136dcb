@@ -11,6 +11,7 @@ import { syncIndicators } from '@/lib/chartIndicatorRenderer';
 import { replayChartTimestamps, validReplayChartBars } from '@/lib/replay/chartData';
 import { visibleReplayBars } from '../../../supabase/functions/_shared/replay/engine';
 import type { ReplayBar, ReplayContract, ReplayDataset } from '../../../supabase/functions/_shared/replay/types';
+import { getActiveCurrency, getCachedUsdToInrRate, subscribeToCurrency, subscribeToRate } from '@/lib/exchangeRate';
 
 const BAR_SPACING = 7;
 /** Session times are NSE (IST); the axis must not show the viewer's or UTC clock. */
@@ -18,6 +19,27 @@ const istClock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeStrin
 const RIGHT_OFFSET = 6;
 const cssColor = (token: string) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()})`;
 const inr = (n: number) => `${n < 0 ? '-' : '+'}₹${Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+// Match the LIVE chart exactly: currency-aware price labels (₹/$) and a
+// compact K/L/Cr volume formatter with no currency prefix. Replay must look
+// identical to live — same price axis, same volume strip, same candles.
+const makeReplayPriceFormatter = () => (p: number) => {
+  const ccy = getActiveCurrency();
+  if (ccy === 'USD') {
+    const rate = getCachedUsdToInrRate();
+    if (rate > 0) return `$${(p / rate).toFixed(2)}`;
+  }
+  return `₹${p.toFixed(2)}`;
+};
+const compactVolume = (v: number) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '—';
+  const a = Math.abs(n);
+  if (a >= 1e7) return `${(n / 1e7).toFixed(2)}Cr`;
+  if (a >= 1e5) return `${(n / 1e5).toFixed(2)}L`;
+  if (a >= 1e3) return `${(n / 1e3).toFixed(2)}K`;
+  return String(Math.round(n));
+};
 
 /** Open positions on the charted contract, for on-chart entry lines + P&L badge. */
 export interface ChartPosition { id: string; side: 'buy' | 'sell'; lots: number; entry: number }
@@ -65,7 +87,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       // Fixed spacing: a lone opening bar is never stretched across the chart.
       timeScale: { timeVisible: true, secondsVisible: false, borderColor: color('--border'), barSpacing: BAR_SPACING, minBarSpacing: 2, rightOffset: RIGHT_OFFSET, shiftVisibleRangeOnNewBar: true, tickMarkFormatter: (time: number) => istClock(Number(time)) },
       rightPriceScale: { borderColor: color('--border'), scaleMargins: { top: 0.08, bottom: 0.18 } },
-      localization: { priceFormatter: (price: number) => `₹${price.toFixed(2)}`, timeFormatter: (time: number) => istClock(Number(time)) },
+      localization: { priceFormatter: makeReplayPriceFormatter(), timeFormatter: (time: number) => istClock(Number(time)) },
       crosshair: { mode: 0 },
     });
     chart = created;
@@ -73,8 +95,19 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     const candles = created.addSeries(CandlestickSeries, { ...candleColors(), borderVisible: false });
     // Volume lives on its own overlay scale in the bottom ~14% band and never prints a value
     // or price line on the price axis (that label read as a stray "₹1000" level).
-    volume.current = created.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '', color: color('--muted-foreground'), lastValueVisible: false, priceLineVisible: false });
-    volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
+    // Match LIVE chart exactly: 25% volume strip at the bottom of the SAME
+    // price pane with a compact K/L/Cr axis formatter (no ₹ prefix — volume
+    // is a count, not a price).
+    volume.current = created.addSeries(HistogramSeries, {
+      priceFormat: { type: 'custom', minMove: 1, formatter: compactVolume },
+      priceScaleId: '',
+      color: color('--muted-foreground'),
+      // See FnoTerminalChart: overlay scale + lastValueVisible paints the
+      // volume count on the right PRICE axis as a stray ₹-prefixed label.
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
+    volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
     setApi(created); setSeries(candles);
     const observer = new MutationObserver(() => {
       created.applyOptions({ layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground') }, grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } } });
@@ -98,9 +131,14 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   useEffect(() => {
     if (!api || !series || disposed.current) return;
     const changed = last.current.dataset !== dataset.id || last.current.contract !== contract.id || last.current.timeframe !== timeframe;
+    // Match LIVE chart: volume bars inherit each candle's direction colour
+    // (green for close ≥ open, red for close < open) at 40% alpha so the
+    // histogram reinforces the OHLC story instead of a flat gray band.
+    const up = cssColor('--gain');
+    const down = cssColor('--loss');
     if (changed || bars.length < last.current.length || bars[0]?.time !== last.current.first) {
       const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
-      const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0 }));
+      const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0, color: `${bar.close >= bar.open ? up : down}66` }));
       series.setData(priceBars);
       volume.current?.setData(volumeBars);
       // Frame the view once per contract/timeframe (warm-up bars + right gap); afterwards the
@@ -111,7 +149,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       for (let i = Math.max(0, last.current.length - 1); i < bars.length; i++) {
         const tail = { ...bars[i], time: bars[i].time as Time };
         series.update(tail);
-        if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume });
+        if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume, color: `${tail.close >= tail.open ? up : down}66` });
       }
     }
     last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length, first: bars[0]?.time };
@@ -158,6 +196,17 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     } catch { /* series gone */ }
   }, [series, fills, bars, dataset.intervalSeconds]);
   useEffect(() => () => { fillMarkers.current = null; }, []);
+
+  // Keep the price axis in step with currency flips + rate refreshes, same
+  // live-chart treatment. Without this the axis sticks at ₹ until a chart
+  // rebuild, which never happens inside a replay session.
+  useEffect(() => {
+    if (!api) return;
+    const refresh = () => { try { api.applyOptions({ localization: { priceFormatter: makeReplayPriceFormatter() } }); } catch {} };
+    const u1 = subscribeToCurrency(() => refresh());
+    const u2 = subscribeToRate(() => refresh());
+    return () => { try { u1(); } catch {} try { u2(); } catch {} };
+  }, [api]);
   return <div className="flex h-full min-h-0 flex-col">
     <div className="replay-glass flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1">
       <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setIndicatorsOpen(true)}><BarChart3 />Indicators</Button>

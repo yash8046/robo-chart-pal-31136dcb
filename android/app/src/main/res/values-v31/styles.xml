@@ -1,35 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Android 12+ (API 31) SplashScreen compat: the OS draws its own splash
-         before the activity can paint. Earlier we put splash_brand_icon here
-         (96dp logo on a tinted circle), which was exactly the "cold start
-         logo" the user kept seeing before the real animated Capacitor splash
-         appeared.
+    <!-- Android 12+ (API 31) SplashScreen compat: the OS draws its own
+         splash before the activity can paint. It has a HARD limitation —
+         only a centered icon on a solid background colour is allowed, no
+         full-screen art. So "directly show the custom splash" isn't an OS
+         option; what we CAN do is make the OS splash visually identical
+         to the first frame of the Capacitor splash so there's no
+         perceptible "cold start screen" step.
 
-         Fix: the OS splash can't show full-screen artwork (hard limitation —
-         only a centered icon on a background colour). So we show NO icon at
-         all: splash_icon_transparent is a 1dp transparent drawable, which
-         makes the OS splash render as a solid brand-colour frame. The
-         animated SplashOverlay / Capacitor splash takes over on the very
-         next frame with the real artwork, so the user perceives one clean
-         brand → splash transition instead of logo → splash. -->
+         splash_brand_icon is the same artwork the Capacitor splash shows
+         at its center on the same brand background colour. With animation
+         duration 0, the OS splash → activity window → Capacitor splash
+         handoff reads as ONE continuous splash to the user. -->
     <style name="Theme.AlgoInsight.Launch.Light" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/algo_splash_light</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_brand_icon</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_light</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="android:windowBackground">@color/algo_splash_light</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:colorBackground">@color/algo_splash_light</item>
         <item name="postSplashScreenTheme">@style/Theme.AlgoInsight.Base.Light</item>
     </style>
 
     <style name="Theme.AlgoInsight.Launch.Dark" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/algo_splash_dark</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_brand_icon</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/algo_splash_dark</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="android:windowBackground">@color/algo_splash_dark</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:colorBackground">@color/algo_splash_dark</item>
         <item name="postSplashScreenTheme">@style/Theme.AlgoInsight.Base.Dark</item>
     </style>

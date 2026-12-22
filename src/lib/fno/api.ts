@@ -322,5 +322,23 @@ export function useGttOrders(enabled = true) {
   return { ...query, create, modify, cancel };
 }
 
-export const inr = (n: number, digits = 2) => `${n < 0 ? '-' : ''}₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+import { getActiveCurrency, getCachedUsdToInrRate } from '@/lib/exchangeRate';
+
+// Currency-aware money formatter for the F&O surface. The raw numbers stay
+// in INR (Indian F&O is always INR-settled), but the display currency
+// follows the user's active-currency selection — so when a USD-region
+// account visits /fno, every price / margin / P&L reads as $ using the live
+// USD/INR rate. Mirrors how Stocks and Crypto respect active currency.
+export const inr = (n: number, digits = 2): string => {
+  if (!Number.isFinite(n)) return '—';
+  const ccy = getActiveCurrency();
+  if (ccy === 'USD') {
+    const rate = getCachedUsdToInrRate();
+    if (rate > 0) {
+      const usd = n / rate;
+      return `${usd < 0 ? '-' : ''}$${Math.abs(usd).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+    }
+  }
+  return `${n < 0 ? '-' : ''}₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+};
 export const fmtExpiry = (e: string) => new Date(`${e}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });

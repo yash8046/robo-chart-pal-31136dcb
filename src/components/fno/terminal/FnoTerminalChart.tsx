@@ -15,10 +15,17 @@ import {
   ColorType,
   createChart,
   HistogramSeries,
+  LineStyle,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type Time,
 } from 'lightweight-charts';
+import ChartOverlay from '@/components/ChartOverlay';
+import type { DrawingLine, DrawingMode } from '@/components/ChartDrawingTools';
+import type { IndicatorConfig } from '@/hooks/useChartIndicators';
+import { syncIndicators } from '@/lib/chartIndicatorRenderer';
+import { getActiveCurrency, getCachedUsdToInrRate, subscribeToCurrency, subscribeToRate } from '@/lib/exchangeRate';
 import ReplayChart, {
   type ChartFill,
   type ChartPosition,
@@ -41,6 +48,10 @@ interface CommonProps {
   exchange?: NseExchange | 'MCX';
   /** Interval in minutes. */
   intervalMinutes: ChartInterval;
+  /** Optional inline chart title (ZS-parity top-left overlay: "SENSEX Spot⇅ · 5m / 82831.39 -344.05 (-0.41%)").
+   *  When provided, renders over the chart's top-left corner. */
+  overlayTitle?: string;
+  overlaySubtitle?: string;
   /** Live LTP that comes in from fno-stream — pushed to the last candle so the bar grows in real time. */
   liveLtp?: number | null;
   /** Yahoo fallback symbol when the primary feed has no candles (used for MCX
@@ -57,6 +68,35 @@ interface CommonProps {
   /** Divisor applied to raw candle volume so the histogram reads in lots
    *  (contract units) rather than shares — matches ZeroStake/the upstream. */
   volumeDivisor?: number;
+  /** Active indicator configs from useChartIndicators. Reused across the app's
+   *  charts so the F&O terminal gets the full 581-indicator library for free. */
+  indicators?: IndicatorConfig[];
+  /** Drawing tool + list from useChartDrawings. When present, mounts the
+   *  ChartOverlay pointer canvas over the candle pane. */
+  drawingMode?: DrawingMode;
+  drawingModeRef?: React.MutableRefObject<DrawingMode>;
+  drawings?: DrawingLine[];
+  onAddDrawing?: (d: DrawingLine) => void;
+  onFinishDrawing?: () => void;
+  onRemoveDrawing?: (id: string) => void;
+  onUpdateDrawing?: (id: string, updates: Partial<DrawingLine>) => void;
+  onCommitDragUndo?: (snapshot: DrawingLine[]) => void;
+  magnetMode?: boolean;
+  /** Open limit / AMO orders to render as horizontal price lines on the
+   *  chart — ZeroStake-style. Each line is draggable (vertical drag on the
+   *  marker modifies the limit price) and has an inline × button to cancel. */
+  limitOrderLines?: LimitOrderLine[];
+  onModifyLimit?: (orderId: string, newPrice: number) => void;
+  onCancelLimit?: (orderId: string) => void;
+}
+
+/** One limit/AMO price line to render on the chart. */
+export interface LimitOrderLine {
+  id: string;
+  side: 'buy' | 'sell';
+  price: number;
+  lots: number;
+  isAmo?: boolean;
 }
 
 interface ReplayProps extends CommonProps {
@@ -110,6 +150,18 @@ export type FnoTerminalChartProps = ReplayProps | LiveProps;
 
 const cssColor = (token: string) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()})`;
 
+// Currency-aware price formatter factory used by the chart's localization
+// block. Captures the active currency AT CALL TIME so a re-apply from the
+// subscribeToCurrency / subscribeToRate listeners picks up the new value.
+const makePriceFormatter = () => (p: number) => {
+  const ccy = getActiveCurrency();
+  if (ccy === 'USD') {
+    const rate = getCachedUsdToInrRate();
+    if (rate > 0) return `$${(p / rate).toFixed(2)}`;
+  }
+  return `₹${p.toFixed(2)}`;
+};
+
 export default function FnoTerminalChart(props: FnoTerminalChartProps) {
   if (props.mode === 'replay') {
     return (
@@ -140,6 +192,21 @@ export default function FnoTerminalChart(props: FnoTerminalChartProps) {
       onSourceChange={props.onSourceChange}
       resolveHint={props.resolveHint}
       volumeDivisor={props.volumeDivisor}
+      indicators={props.indicators}
+      drawingMode={props.drawingMode}
+      drawingModeRef={props.drawingModeRef}
+      drawings={props.drawings}
+      onAddDrawing={props.onAddDrawing}
+      onFinishDrawing={props.onFinishDrawing}
+      onRemoveDrawing={props.onRemoveDrawing}
+      onUpdateDrawing={props.onUpdateDrawing}
+      onCommitDragUndo={props.onCommitDragUndo}
+      magnetMode={props.magnetMode}
+      limitOrderLines={props.limitOrderLines}
+      onModifyLimit={props.onModifyLimit}
+      onCancelLimit={props.onCancelLimit}
+      overlayTitle={props.overlayTitle}
+      overlaySubtitle={props.overlaySubtitle}
     />
   );
 }
@@ -155,6 +222,21 @@ function LiveCandleChart({
   onSourceChange,
   resolveHint,
   volumeDivisor,
+  indicators,
+  drawingMode,
+  drawingModeRef,
+  drawings,
+  onAddDrawing,
+  onFinishDrawing,
+  onRemoveDrawing,
+  onUpdateDrawing,
+  onCommitDragUndo,
+  magnetMode,
+  limitOrderLines,
+  onModifyLimit,
+  onCancelLimit,
+  overlayTitle,
+  overlaySubtitle,
 }: {
   symbol: string;
   exchange: NseExchange | 'MCX';
@@ -162,17 +244,36 @@ function LiveCandleChart({
   liveLtp: number | null;
   yahooFallback: string | null;
   scaleToIndianSpot: number | null;
+  overlayTitle?: string;
+  overlaySubtitle?: string;
   onLatestBar?: (bar: LatestBarSummary | null) => void;
   onSourceChange?: (source: FnoChartSource) => void;
   resolveHint?: import('@/lib/stocks/stocksApi').FnoResolveHint;
   /** Divisor applied to raw candle volume (the upstream returns units = shares/qty,
    *  ZeroStake/the upstream UI shows lots). Usually the F&O lot size. */
   volumeDivisor?: number;
+  indicators?: IndicatorConfig[];
+  drawingMode?: DrawingMode;
+  drawingModeRef?: React.MutableRefObject<DrawingMode>;
+  drawings?: DrawingLine[];
+  onAddDrawing?: (d: DrawingLine) => void;
+  onFinishDrawing?: () => void;
+  onRemoveDrawing?: (id: string) => void;
+  onUpdateDrawing?: (id: string, updates: Partial<DrawingLine>) => void;
+  onCommitDragUndo?: (snapshot: DrawingLine[]) => void;
+  magnetMode?: boolean;
+  limitOrderLines?: LimitOrderLine[];
+  onModifyLimit?: (orderId: string, newPrice: number) => void;
+  onCancelLimit?: (orderId: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
   const candleSeries = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const volumeSeries = useRef<ISeriesApi<'Histogram'> | null>(null);
+  // Chart library-driven indicator series, keyed by indicator id.
+  // Shared with every other chart via `syncIndicators`, so the F&O terminal
+  // benefits from the same renderer the stock/crypto charts use.
+  const indicatorSeriesMap = useRef<Map<string, ISeriesApi<any>[]>>(new Map());
   const [candles, setCandles] = useState<Array<{ time: number; open: number; high: number; low: number; close: number; volume?: number | null }>>([]);
 
   // Initial fetch + 30-second refresh for intraday. For MCX commodities we
@@ -328,7 +429,12 @@ function LiveCandleChart({
           },
         },
         localization: {
-          priceFormatter: (p: number) => `₹${p.toFixed(2)}`,
+          // Currency-aware price axis: respects the user's active currency so
+          // a USD-region account reads $ prices even on NIFTY futures. Live
+          // USD/INR rate is cached in exchangeRate; a subscription below
+          // re-applies the formatter when the user flips currency or the
+          // rate refreshes.
+          priceFormatter: makePriceFormatter(),
           timeFormatter: (time: number) => {
             const d = new Date(time * 1000);
             // IST = UTC+5:30 — add directly rather than depending on client TZ.
@@ -339,6 +445,8 @@ function LiveCandleChart({
         },
         crosshair: { mode: 0 },
       });
+      // Solid candles (reverted from hollow-up / solid-down). Matches the
+      // user's preferred ZeroStake visual — both sides filled, no body outline.
       candleSeries.current = chart.addSeries(CandlestickSeries, {
         upColor: color('--gain'),
         downColor: color('--loss'),
@@ -347,13 +455,39 @@ function LiveCandleChart({
         borderVisible: false,
       });
       volumeSeries.current = chart.addSeries(HistogramSeries, {
-        priceFormat: { type: 'volume' },
+        // ZeroStake volume axis: compact numeric (20.41 K / 1.23 L), no ₹
+        // prefix. The chart-wide ₹ formatter applies to the price scale, but
+        // volume is a count so it needs its own formatter — otherwise the
+        // last-value pill reads "₹20.41".
+        priceFormat: {
+          type: 'custom',
+          minMove: 1,
+          formatter: (v: number) => {
+            const n = Number(v);
+            if (!Number.isFinite(n)) return '—';
+            const abs = Math.abs(n);
+            if (abs >= 1e7) return `${(n / 1e7).toFixed(2)}Cr`;
+            if (abs >= 1e5) return `${(n / 1e5).toFixed(2)}L`;
+            if (abs >= 1e3) return `${(n / 1e3).toFixed(2)}K`;
+            return String(Math.round(n));
+          },
+        },
         priceScaleId: '',
         color: color('--muted-foreground'),
+        // The volume series lives on an INVISIBLE overlay scale, so a
+        // `lastValueVisible: true` would print the volume's value (e.g.
+        // 20,410) on the RIGHT PRICE axis — misread as a ₹ price level
+        // (the "stray ₹20,410.00 label" bug in the live chart screenshot).
+        // The volume's magnitude is instead shown in the top-left overlay
+        // ("Vol 20.41K") where it unambiguously reads as a volume count.
         lastValueVisible: false,
         priceLineVisible: false,
       });
-      volumeSeries.current.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
+      // ZeroStake-style overlay: volume bars occupy the bottom ~25% of the
+       // SAME price pane and sit behind the candles (visually cleaner than a
+       // 14%-tall ribbon tucked below). The histogram color is translucent
+       // so the price action still reads through.
+      volumeSeries.current.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
       setApi(chart);
     };
     const rect = el.getBoundingClientRect();
@@ -421,6 +555,40 @@ function LiveCandleChart({
     }
   }, [api, candles, onLatestBar]);
 
+  // Reconcile indicator series via the shared renderer so the F&O terminal
+  // picks up the whole 581-strong library (price overlays + oscillator panes)
+  // used by TradingChart/CryptoChart. Runs on every candle update so the
+  // lines grow with each new tick.
+  useEffect(() => {
+    if (!api || !candleSeries.current) return;
+    const ohlcv = candles.map(c => ({
+      time: c.time,
+      open: c.open, high: c.high, low: c.low, close: c.close,
+      volume: c.volume ?? 0,
+    }));
+    try { syncIndicators(api, indicators ?? [], ohlcv as any, indicatorSeriesMap.current); } catch {}
+  }, [api, candles, indicators]);
+
+  // Re-apply the price formatter when the user flips currency or the live
+  // USD/INR rate refreshes, so the right-axis labels stay in sync without
+  // tearing down the chart.
+  useEffect(() => {
+    if (!api) return;
+    const refresh = () => { try { api.applyOptions({ localization: { priceFormatter: makePriceFormatter() } }); } catch {} };
+    const u1 = subscribeToCurrency(() => refresh());
+    const u2 = subscribeToRate(() => refresh());
+    return () => { try { u1(); } catch {} try { u2(); } catch {} };
+  }, [api]);
+
+  // Tear down indicator series when the chart container itself goes away so
+  // we don't leak references across symbol/mode swaps.
+  useEffect(() => () => {
+    for (const arr of indicatorSeriesMap.current.values()) {
+      for (const s of arr) { try { api?.removeSeries(s); } catch {} }
+    }
+    indicatorSeriesMap.current.clear();
+  }, [api]);
+
   // Update the tail candle with the streaming LTP so the user sees the bar grow in real time.
   useEffect(() => {
     if (!candleSeries.current || liveLtp == null || liveLtp <= 0 || !candles.length) return;
@@ -435,5 +603,217 @@ function LiveCandleChart({
     try { candleSeries.current.update(bar); } catch { /* chart being torn down */ }
   }, [liveLtp, candles]);
 
-  return <div ref={container} className="h-full w-full" data-terminal-chart />;
+  // ── Chart-mounted limit-order lines ────────────────────────────────────
+  // Renders each open limit / AMO for this contract as a horizontal price
+  // line (matched colour to side) with a draggable handle at the right
+  // edge. Dragging commits a new price on pointer-up; a small × beside the
+  // handle cancels the order. Mirrors ZeroStake's in-chart order editing
+  // instead of making the user walk over to an Open Orders table.
+  const priceLinesRef = useRef<Map<string, IPriceLine>>(new Map());
+  useEffect(() => {
+    const series = candleSeries.current;
+    if (!series) return;
+    const want = new Map(
+      (limitOrderLines ?? []).map(o => [o.id, o] as const),
+    );
+    // Add / update
+    for (const [id, line] of want) {
+      const label = `${line.side === 'buy' ? 'BUY' : 'SELL'} ${line.lots} · ${line.price.toFixed(2)}${line.isAmo ? ' · AMO' : ''}`;
+      const color = line.side === 'buy'
+        ? cssColor('--gain')
+        : cssColor('--loss');
+      const existing = priceLinesRef.current.get(id);
+      if (existing) {
+        try { existing.applyOptions({ price: line.price, color, title: label }); } catch {}
+      } else {
+        try {
+          const handle = series.createPriceLine({
+            price: line.price,
+            color,
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: true,
+            title: label,
+          });
+          priceLinesRef.current.set(id, handle);
+        } catch {}
+      }
+    }
+    // Remove
+    for (const [id, handle] of Array.from(priceLinesRef.current.entries())) {
+      if (!want.has(id)) {
+        try { series.removePriceLine(handle); } catch {}
+        priceLinesRef.current.delete(id);
+      }
+    }
+  }, [limitOrderLines]);
+
+  // Clear lines on teardown so a chart re-create doesn't leak handles.
+  useEffect(() => () => {
+    const series = candleSeries.current;
+    for (const handle of priceLinesRef.current.values()) {
+      try { series?.removePriceLine(handle); } catch {}
+    }
+    priceLinesRef.current.clear();
+  }, [api]);
+
+  return (
+    <div className="relative h-full w-full">
+      <div ref={container} className="h-full w-full" data-terminal-chart />
+      {/* ZS-style inline chart title at top-left. Sits over the chart like
+       *  "SENSEX Spot⇅ · 5m / 82831.39 -344.05 (-0.41%)" — pointer-events-none
+       *  so clicks pass through to the chart canvas for crosshair/zoom. */}
+      {overlayTitle && (
+        <div className="pointer-events-none absolute left-2 top-1.5 z-10 select-none text-left">
+          <div className="text-[13px] font-semibold leading-tight text-foreground">{overlayTitle}</div>
+          {overlaySubtitle && (
+            <div className="mt-0.5 font-mono text-[11px] font-medium leading-tight text-muted-foreground">{overlaySubtitle}</div>
+          )}
+        </div>
+      )}
+      {/* Drawing overlay — only when the parent passes the drawings bag.
+       *  ChartOverlay owns its own pointer canvas and sits over the chart;
+       *  when no mode is active it becomes purely visual + selection. */}
+      {drawings && candleSeries.current && api && (
+        <ChartOverlay
+          chart={api}
+          series={candleSeries.current}
+          drawingMode={drawingMode ?? 'none'}
+          drawingModeRef={drawingModeRef ?? { current: drawingMode ?? 'none' }}
+          drawings={drawings}
+          onAddDrawing={onAddDrawing ?? (() => {})}
+          onFinishDrawing={onFinishDrawing ?? (() => {})}
+          onRemoveDrawing={onRemoveDrawing}
+          onUpdateDrawing={onUpdateDrawing}
+          onCommitDragUndo={onCommitDragUndo}
+          magnetMode={magnetMode ?? false}
+          candleData={candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close }))}
+        />
+      )}
+      {/* Draggable price-line handles for the open limit / AMO orders. Each
+       *  one tracks the price line via series.priceToCoordinate; drag to a
+       *  new vertical coordinate and the commit lands on pointer-up. Tap × to
+       *  cancel. When the chart is torn down (symbol swap), the overlay goes
+       *  with it because it lives inside the same container. */}
+      {api && candleSeries.current && limitOrderLines && limitOrderLines.length > 0 && (
+        <LimitOrderHandles
+          chart={api}
+          series={candleSeries.current}
+          lines={limitOrderLines}
+          onModifyLimit={onModifyLimit}
+          onCancelLimit={onCancelLimit}
+        />
+      )}
+    </div>
+  );
+}
+
+// ───────────────────── Limit-order chart handles ──────────────────────────
+// Draws small pill-shaped buttons on the right edge of the chart at each
+// order's current price. Dragging the pill moves the order's price line
+// live; pointer-up commits via onModifyLimit. A tiny × next to each pill
+// cancels. Positions re-compute on every bar push and on chart resize.
+function LimitOrderHandles({
+  chart, series, lines, onModifyLimit, onCancelLimit,
+}: {
+  chart: IChartApi;
+  series: ISeriesApi<'Candlestick'>;
+  lines: LimitOrderLine[];
+  onModifyLimit?: (id: string, price: number) => void;
+  onCancelLimit?: (id: string) => void;
+}) {
+  const [tick, setTick] = useState(0);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragPrice, setDragPrice] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Re-render on any chart change (scroll / zoom / resize / new bar) so the
+  // pill positions stay glued to their price lines.
+  useEffect(() => {
+    const t = chart.timeScale();
+    const refresh = () => setTick(x => x + 1);
+    const unsubs: Array<() => void> = [];
+    try { t.subscribeVisibleTimeRangeChange(refresh); unsubs.push(() => t.unsubscribeVisibleTimeRangeChange(refresh)); } catch {}
+    try { chart.subscribeCrosshairMove(refresh); unsubs.push(() => chart.unsubscribeCrosshairMove(refresh)); } catch {}
+    const interval = window.setInterval(refresh, 500);
+    unsubs.push(() => window.clearInterval(interval));
+    return () => unsubs.forEach(u => { try { u(); } catch {} });
+  }, [chart]);
+
+  const onPointerDown = (e: React.PointerEvent, line: LimitOrderLine) => {
+    e.preventDefault();
+    e.stopPropagation();
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    setDragId(line.id);
+    setDragPrice(line.price);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragId) return;
+    const rect = containerRef.current?.parentElement?.getBoundingClientRect();
+    if (!rect) return;
+    const y = e.clientY - rect.top;
+    const price = series.coordinateToPrice(y);
+    if (typeof price === 'number' && Number.isFinite(price)) setDragPrice(price);
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (!dragId) return;
+    (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
+    const id = dragId;
+    const price = dragPrice;
+    setDragId(null);
+    setDragPrice(null);
+    if (typeof price === 'number' && price > 0 && onModifyLimit) {
+      // Round to 2 decimals — tick-step rounding happens server-side.
+      onModifyLimit(id, Math.round(price * 20) / 20);
+    }
+  };
+
+  void tick;
+  return (
+    <div
+      ref={containerRef}
+      className="pointer-events-none absolute inset-0 z-20"
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      {lines.map(line => {
+        const livePrice = dragId === line.id && dragPrice != null ? dragPrice : line.price;
+        const y = series.priceToCoordinate(livePrice);
+        if (y == null) return null;
+        const isBuy = line.side === 'buy';
+        return (
+          <div
+            key={line.id}
+            className="pointer-events-auto absolute right-14 flex items-center gap-1"
+            style={{ top: `${y - 11}px` }}
+          >
+            <button
+              type="button"
+              onPointerDown={e => onPointerDown(e, line)}
+              aria-label={`Drag ${isBuy ? 'buy' : 'sell'} limit ${line.price}`}
+              className={
+                'flex min-h-5 cursor-ns-resize items-center gap-1 rounded-full px-2 text-[9px] font-bold text-white shadow-md ' +
+                (isBuy ? 'bg-gain' : 'bg-loss')
+              }
+              style={{ touchAction: 'none' }}
+            >
+              {isBuy ? 'B' : 'S'} {line.lots} · {livePrice.toFixed(2)}
+              {line.isAmo && <span className="opacity-80">· AMO</span>}
+            </button>
+            {onCancelLimit && (
+              <button
+                type="button"
+                onClick={() => onCancelLimit(line.id)}
+                aria-label={`Cancel ${isBuy ? 'buy' : 'sell'} limit ${line.price}`}
+                className="flex h-5 w-5 items-center justify-center rounded-full bg-background/80 text-[11px] font-bold text-muted-foreground shadow"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }

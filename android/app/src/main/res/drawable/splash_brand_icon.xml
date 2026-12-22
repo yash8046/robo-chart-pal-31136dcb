@@ -7,6 +7,6 @@
             <solid android:color="@android:color/transparent" />
         </shape>
     </item>
-    <item android:drawable="@drawable/splash_foreground"
+    <item android:drawable="@drawable/splash_rounded"
         android:width="96dp" android:height="96dp" android:gravity="center" />
 </layer-list>

@@ -26,7 +26,10 @@ import { FNO_SECTIONS, isFnoSection, type FnoSection } from '@/components/fno/sh
 import { FnoStatus } from '@/components/fno/shell/FnoUi';
 import { contractKey, liveContract, recordRecent, type FnoContractItem } from '@/lib/fno/explore';
 import { findInstrument, isMonthlyExpiry } from '../../supabase/functions/_shared/options/instruments';
-import { fmtExpiry, inr, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
+import { fmtExpiry, inr, useFnoAccount, useFnoQuote, useGttOrders } from '@/lib/fno/api';
+import { Settings2 } from 'lucide-react';
+import FnoChainSettingsSheet from '@/components/fno/terminal/FnoChainSettingsSheet';
+import { useChainPrefs } from '@/lib/fno/chainPrefs';
 import { useFnoRealtime } from '@/lib/fno/realtime';
 import { fnoInstrumentOptions, useFnoRuntimeConfig, useFnoSettings } from '@/lib/fno/config';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
@@ -38,12 +41,59 @@ import ReplayPanel from '@/components/replay/ReplayPanel';
 const RANGES = [5, 10, 15] as const;
 const IV_LABEL: Record<string, string> = { india_vix: 'IV · India VIX', historical_realized: 'IV · realized vol', fallback: 'IV · fallback' };
 
+type OrdersTab = 'open' | 'executed' | 'amo' | 'gtt';
+const ORDERS_TABS: Array<{ key: OrdersTab; label: string }> = [
+  { key: 'open', label: 'Open' },
+  { key: 'executed', label: 'Executed' },
+  { key: 'amo', label: 'AMO' },
+  { key: 'gtt', label: 'GTT' },
+];
+
 function FnoOrdersTab({ marketOpen }: { marketOpen: boolean }) {
   const account = useFnoAccount();
+  const gtt = useGttOrders();
+  const [tab, setTab] = useState<OrdersTab>('open');
+
   if (account.isLoading) return <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading orders…</p>;
   if (account.error) return <div className="p-4 text-sm text-loss">{account.error.message} <Button variant="link" onClick={() => account.refetch()}>Retry</Button></div>;
   if (!account.data) return null;
-  return <div className="p-3"><FnoOpenOrders orders={account.data.orders ?? []} marketOpen={marketOpen} /></div>;
+
+  const allOrders = account.data.orders ?? [];
+  // ZeroStake-shape 4-way split. AMO = parked after-market orders, pending
+  // until amo-release. GTT = separate OCO group list. Open = live
+  // intraday/limit orders not yet filled. Executed = everything else.
+  const openOrders = allOrders.filter(o => !o.is_amo && (o.status === 'pending' || o.status === 'open'));
+  const amoOrders = allOrders.filter(o => o.is_amo);
+  const executedOrders = allOrders.filter(o => o.status !== 'pending' && o.status !== 'open');
+  const gtts = gtt.data?.gtts ?? [];
+  const counts: Record<OrdersTab, number> = {
+    open: openOrders.length, executed: executedOrders.length, amo: amoOrders.length, gtt: gtts.length,
+  };
+  const scoped = tab === 'open' ? openOrders
+    : tab === 'executed' ? executedOrders
+    : tab === 'amo' ? amoOrders
+    : [];
+
+  return (
+    <div className="p-3 space-y-3">
+      <div className="flex gap-1 rounded-full bg-card/40 p-0.5 overflow-x-auto scrollbar-none">
+        {ORDERS_TABS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={cn(
+              'min-h-9 flex-1 min-w-[72px] rounded-full px-3 text-[11px] font-semibold whitespace-nowrap transition-colors',
+              tab === key ? 'bg-primary/20 text-primary' : 'text-muted-foreground',
+            )}
+          >
+            {label} <span className="ml-1 text-[10px] text-muted-foreground">({counts[key]})</span>
+          </button>
+        ))}
+      </div>
+      <FnoOpenOrders orders={scoped} marketOpen={marketOpen} />
+    </div>
+  );
 }
 
 interface FnoMarketPageProps {
@@ -347,6 +397,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
               <div className="mb-3 flex flex-wrap items-center gap-3">
                 <div className="mr-auto"><h2 className="text-base font-semibold">{sectionMeta?.label}</h2><p className="text-xs text-muted-foreground">{sectionMeta?.hint}{quote ? ` · Lot ${quote.lotSize ?? inst.lotSize}` : ''}</p></div>
                 {tab === 'chain' && settings.aiEnabled && expiry && <FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} />}
+                {tab === 'chain' && <ChainSettingsGear expiry={expiry} />}
               </div>
               {showExpiries && <div className="mb-3 flex items-center gap-3">
                 <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Expiry">
@@ -356,13 +407,13 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
               </div>}
               {isLoading && <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol}…</p>}
               {data?.status === 'unavailable' && (tab === 'chain' || tab === 'futures' || tab === 'strategy') && <p className="py-4 text-sm text-warning">{data.message} Retrying in {data.retryAfterSeconds}s.</p>}
-              <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
+              <ChainTableShell tab={tab}>
                 {quote && tab === 'chain' && <OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={inspectOption} onQuickAdd={quickAdd} />}
                 {quote && tab === 'futures' && <FuturesPanel quote={quote} board={liveFutures.board} source={liveFutures.source} sourceMessage={liveFutures.message} onInspect={inspect} onTrade={setTicket} />}
                 {quote && tab === 'strategy' && expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}
                 {tab === 'positions' && <FnoPositions marketOpen={!!quote?.marketOpen} />}
                 {tab === 'orders' && <FnoOrdersTab marketOpen={!!quote?.marketOpen} />}
-              </div>
+              </ChainTableShell>
               {(tab === 'chain' || tab === 'futures') && <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
                 {liveChain.source === 'live'
                   ? `Live option chain via ${liveChain.providerName ?? 'provider'}. Greeks are Black-Scholes using the live IV. Fills remain at the server's model price.`
@@ -388,5 +439,38 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
         <QuickBasketSheet open={basketOpen} onOpenChange={setBasketOpen} />
       </main>
     </DesktopLayout>
+  );
+}
+
+// ───────────────────── Chain settings gear (⚙️) ───────────────────────────
+// ZeroStake-parity entry point for the chain settings sheet (Layout + Columns).
+// Rendered on the Option Chain tool page next to the Explain button. Hosts
+// the sheet locally so the page doesn't have to carry extra state.
+function ChainSettingsGear({ expiry }: { expiry: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="Chain settings"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border/50 bg-card/40 text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <Settings2 className="h-4 w-4" />
+      </button>
+      <FnoChainSettingsSheet open={open} onOpenChange={setOpen} expiry={expiry} />
+    </>
+  );
+}
+
+// Chain shell — wraps OptionChainTable with the live zoom from chainPrefs so
+// the ⚙️ Zoom slider actually takes effect on the Tools → Option Chain page.
+function ChainTableShell({ tab, children }: { tab: string; children: React.ReactNode }) {
+  const [prefs] = useChainPrefs();
+  const style: React.CSSProperties | undefined = tab === 'chain' ? { fontSize: `${prefs.zoom}%` } : undefined;
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card" style={style}>
+      {children}
+    </div>
   );
 }

@@ -320,6 +320,26 @@ export default function FnoTerminalTicket({
       }
     }
     if (orderType === 'market') {
+      // Market orders only fill during market hours. ZeroStake queues a
+       // Market order placed after close as an AMO that executes at the open
+       // — we match that by sending it through placeLimit with amo:true and
+       // the current LTP as the limit price (effectively "market at open").
+       // Comes back as a regular order once the amo-release cron fires.
+      if (!marketOpen) {
+        const seedLtp = Number.isFinite(preview?.[side].price as number) && (preview?.[side].price ?? 0) > 0
+          ? (preview![side].price as number)
+          : (liveLtp ?? quote.spot);
+        if (!seedLtp || seedLtp <= 0) {
+          toast.error('No reference price yet — try again when the quote loads.');
+          setPending(null);
+          return;
+        }
+        account.placeLimit.mutate(
+          { ...base, leg, limitPrice: seedLtp, timeInForce: 'DAY', amo: true },
+          { onSuccess: () => done(`${side === 'buy' ? 'Buy' : 'Sell'} AMO parked — fills at next open`), onError: fail },
+        );
+        return;
+      }
       account.open.mutate(
         { ...base, legs: [leg] },
         { onSuccess: () => done(`${side === 'buy' ? 'Buy' : 'Sell'} order executed successfully`), onError: fail },

@@ -447,22 +447,68 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       <div className="replay-canvas-size"><ReplayChart dataset={dataset} contract={contract} timestamp={timestamp} timeframe={timeframe} userId={user.id} advanced={caps.advanced} positions={chartPositions} pnl={chartPnl} netLots={chartNetLots} fills={chartFills} contextBars={contextBars} /></div>
 
       <div className="replay-dock replay-glass border-y border-border px-3 py-2">
+        {/* Scrubber + transport — compact single row (ZS parity). */}
         <Slider aria-label="Replay position" min={0} max={Math.max(1, timeline.length - 1)} step={1} value={[safeCursor]} onValueChange={values => seek(values[0])} onValueCommit={values => seek(values[0])} />
         <div className="replay-transport mt-2 flex items-center gap-1">
           {datePicker}
           <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Reset to session start" aria-label="Reset to session start" onClick={() => seek(replayStartCursor(timeline.length))}><RotateCcw /></Button>
-          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Replay positions" aria-label="Replay positions" onClick={() => setPositionsOpen(true)}><ClipboardList /></Button>
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Step back" aria-label="Step back one bar" onClick={() => seek(Math.max(0, safeCursor - 1))} disabled={safeCursor === 0}><ChevronsLeft /></Button>
           <Button className="min-h-11 min-w-14 flex-1 rounded-full" title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause replay' : 'Play replay'} onClick={togglePlay} disabled={!playing && safeCursor === timeline.length - 1}>{playing ? <Pause /> : <Play />}</Button>
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Step forward" aria-label="Step forward one bar" onClick={() => seek(Math.min(timeline.length - 1, safeCursor + 1))} disabled={safeCursor === timeline.length - 1}><SkipForward /></Button>
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" title="Replay positions" aria-label="Replay positions" onClick={() => setPositionsOpen(true)}><ClipboardList /></Button>
           <AppSelect value={String(speed)} onChange={value => setLocalSpeed(Number(value))} options={REPLAY_SPEEDS.filter(value => value <= caps.maxSpeed).map(value => ({ value: String(value), label: `${value}x` }))} className="w-16 shrink-0" />
         </div>
-        <div className="replay-cursor-row mt-1 flex items-center justify-between text-[10px] text-muted-foreground"><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Step back one bar" onClick={() => seek(Math.max(0, safeCursor - 1))} disabled={safeCursor === 0}><ChevronsLeft /></Button><span>{safeCursor + 1}/{timeline.length} · {replayTime(timestamp)} IST{safeCursor === timeline.length - 1 ? ' · End of session' : ''}</span><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Step forward one bar" onClick={() => seek(Math.min(timeline.length - 1, safeCursor + 1))} disabled={safeCursor === timeline.length - 1}><SkipForward /></Button></div>
-        <div className="border-t border-border pt-2">
+        <div className="replay-cursor-row mt-1 text-center text-[10px] text-muted-foreground">
+          {safeCursor + 1}/{timeline.length} · {replayTime(timestamp)} IST{safeCursor === timeline.length - 1 ? ' · End of session' : ''}
+        </div>
+
+        {/* ZS-parity ticket: symbol header, P&L row, Market/Limit · Intraday/Till-Expiry
+            segmented chips, then Buy / qty-stepper / Sell row. Only the three
+            footer tokens (cash / realized / notice) remain under the ticket. */}
+        <div className="border-t border-border pt-2.5">
           <p className="truncate text-center text-xs font-semibold">{contract.symbol}</p>
-          <div className="my-1 flex justify-between text-xs font-medium"><span className={chartNetLots < 0 ? 'text-loss' : 'text-gain'}>Net lots {chartNetLots}</span><span className={(chartPnl ?? 0) < 0 ? 'text-loss' : 'text-gain'}>P&L {replayMoney(chartPnl ?? 0)}</span></div>
-          <div className="replay-trade-strip grid grid-cols-[minmax(0,1fr)_minmax(116px,1.1fr)_minmax(0,1fr)] items-stretch gap-2">
-            <Button variant="outline" className="replay-buy h-16 flex-col gap-0 rounded-2xl" disabled={!session || !bar || !lotsValid} onClick={() => order('buy')}><span className="flex items-center gap-1 text-sm"><Plus className="h-4 w-4" />Buy</span><span className="text-[10px] font-normal">Replay Mode</span></Button>
-            <div className="replay-quantity relative grid grid-cols-[44px_minmax(0,1fr)_44px] items-center rounded-2xl border border-border bg-card"><Button variant="ghost" size="icon" className="h-16 min-w-11 rounded-2xl" aria-label="Decrease lots" disabled={lots <= 1} onClick={() => setLots(value => Math.max(1, value - 1))}><Minus /></Button><div className="min-w-0 text-center"><span className="block truncate text-xl font-semibold tabular-nums">{lotsValid ? lots * contract.lotSize : 0}</span><input aria-label="Order lots" type="number" min={1} max={100} step={1} value={lots} onChange={event => setLots(Number(event.target.value))} className="absolute left-1/2 bottom-1 h-5 w-9 -translate-x-1/2 bg-transparent text-center text-[10px] text-muted-foreground" /><span className="ml-8 block text-[10px] text-muted-foreground">lot{lots === 1 ? '' : 's'}</span></div><Button variant="ghost" size="icon" className="h-16 min-w-11 rounded-2xl" aria-label="Increase lots" disabled={lots >= 100} onClick={() => setLots(value => Math.min(100, value + 1))}><Plus /></Button></div>
-            <Button variant="outline" className="replay-sell h-16 flex-col gap-0 rounded-2xl" disabled={!session || !bar || !lotsValid} onClick={() => order('sell')}><span className="flex items-center gap-1 text-sm"><Minus className="h-4 w-4" />Sell</span><span className="text-[10px] font-normal">Replay Mode</span></Button>
+          <div className="my-1 flex items-baseline justify-center gap-2 text-xs">
+            <span className="text-muted-foreground">P&L</span>
+            <span className={cn('font-mono font-semibold tabular-nums', (chartPnl ?? 0) < 0 ? 'text-loss' : 'text-gain')}>{replayMoney(chartPnl ?? 0)}</span>
+            {chartNetLots !== 0 && (
+              <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', chartNetLots < 0 ? 'bg-loss/15 text-loss' : 'bg-gain/15 text-gain')}>
+                {chartNetLots > 0 ? '+' : ''}{chartNetLots} lot{Math.abs(chartNetLots) === 1 ? '' : 's'}
+              </span>
+            )}
+          </div>
+          {/* Market / Limit · Intraday / Till Expiry — matches ZS Trade Now ticket */}
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            <div className="flex rounded-full border border-border bg-card/40 p-0.5" role="group" aria-label="Order type">
+              <span className="min-h-9 flex-1 rounded-full bg-primary/15 px-2 text-center text-[11px] font-semibold leading-9 text-primary">Market</span>
+              <span className="min-h-9 flex-1 px-2 text-center text-[11px] font-medium leading-9 text-muted-foreground/60">Limit</span>
+            </div>
+            <div className="flex rounded-full border border-border bg-card/40 p-0.5" role="group" aria-label="Validity">
+              <span className="min-h-9 flex-1 rounded-full bg-primary/15 px-2 text-center text-[11px] font-semibold leading-9 text-primary">Intraday</span>
+              <span className="min-h-9 flex-1 px-2 text-center text-[11px] font-medium leading-9 text-muted-foreground/60">Till Expiry</span>
+            </div>
+          </div>
+          <div className="replay-trade-strip mt-2 grid grid-cols-[minmax(0,1fr)_minmax(116px,1.1fr)_minmax(0,1fr)] items-stretch gap-2">
+            <Button variant="outline" className="replay-buy h-16 flex-col gap-0 rounded-2xl" disabled={!session || !bar || !lotsValid} onClick={() => order('buy')}>
+              <span className="flex items-center gap-1 text-sm font-semibold"><Plus className="h-4 w-4" />Buy</span>
+              {bar && lotsValid && (
+                <span className="text-[10px] font-normal text-muted-foreground">Req. {replayMoney(bar.close * lots * contract.lotSize * (tunedDataset?.execution.collateral === 'margin' ? (tunedDataset?.execution.marginPct ?? 0.12) : 1))}</span>
+              )}
+            </Button>
+            <div className="replay-quantity relative grid grid-cols-[44px_minmax(0,1fr)_44px] items-center rounded-2xl border border-border bg-card">
+              <Button variant="ghost" size="icon" className="h-16 min-w-11 rounded-2xl" aria-label="Decrease lots" disabled={lots <= 1} onClick={() => setLots(value => Math.max(1, value - 1))}><Minus /></Button>
+              <div className="min-w-0 text-center">
+                <span className="block truncate text-xl font-bold tabular-nums">{lotsValid ? lots * contract.lotSize : 0}</span>
+                <input aria-label="Order lots" type="number" min={1} max={100} step={1} value={lots} onChange={event => setLots(Number(event.target.value))} className="absolute left-1/2 bottom-1 h-5 w-9 -translate-x-1/2 bg-transparent text-center text-[10px] text-muted-foreground" />
+                <span className="block text-[10px] text-muted-foreground">{lots} lot{lots === 1 ? '' : 's'}</span>
+              </div>
+              <Button variant="ghost" size="icon" className="h-16 min-w-11 rounded-2xl" aria-label="Increase lots" disabled={lots >= 100} onClick={() => setLots(value => Math.min(100, value + 1))}><Plus /></Button>
+            </div>
+            <Button variant="outline" className="replay-sell h-16 flex-col gap-0 rounded-2xl" disabled={!session || !bar || !lotsValid} onClick={() => order('sell')}>
+              <span className="flex items-center gap-1 text-sm font-semibold"><Minus className="h-4 w-4" />Sell</span>
+              {bar && lotsValid && (
+                <span className="text-[10px] font-normal text-muted-foreground">Req. {replayMoney(bar.close * lots * contract.lotSize * (tunedDataset?.execution.collateral === 'margin' ? (tunedDataset?.execution.marginPct ?? 0.12) : 1))}</span>
+              )}
+            </Button>
           </div>
           <p className="replay-dock-footer mt-2 text-center text-[10px] text-muted-foreground">Cash {replayMoney(ledger?.cash ?? 0)} · Realized {replayMoney(stats?.realized ?? 0)}</p>
         </div>

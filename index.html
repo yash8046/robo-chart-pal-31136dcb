@@ -41,6 +41,15 @@
 
     <meta name="theme-color" content="#000000" />
 
+    <!-- Preload the splash icon so it's fetched + decoded during HTML parse,
+         before React mounts. Without this, the React splash's rounded icon
+         container renders the moment React paints (just CSS) but the <img>
+         inside still needs to fetch/decode /app-icon.png — so the user sees
+         an empty glowing rounded frame, then the logo pops in. Preloading
+         puts the decoded bitmap in cache so the first <img> paint IS the
+         logo, no empty-frame flash. -->
+    <link rel="preload" as="image" href="/app-icon.png" fetchpriority="high" />
+
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8367984144739081" crossorigin="anonymous"></script>
   <style>
@@ -49,167 +58,12 @@
     html, body { background: #F4F7FB; margin: 0; }
     html.bs-dark, html.bs-dark body { background: #000000; }
 
-    /* ============================================================
-       Inline boot splash — paints on the FIRST WebView frame so the
-       native cold-start surface (solid navy / cream) is replaced by
-       a *moving* branded scene with zero gap. Positions, palette,
-       and the centered logo match SplashOverlay.tsx exactly so when
-       React mounts there is no jump, only a smooth handoff.
-       Pure CSS (transform/opacity) — 60fps safe on Android WebView.
-       ============================================================ */
-    #boot-splash {
-      position: fixed; inset: 0; z-index: 2147483647;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      overflow: hidden;
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: env(safe-area-inset-bottom);
-      /* Light surface by default; .bs-dark switches to pitch-black */
-      background:
-        radial-gradient(circle at 50% 35%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 55%),
-        radial-gradient(circle at 50% 78%, rgba(20,184,166,0.06) 0%, rgba(20,184,166,0) 60%),
-        #F4F7FB;
-      transition: opacity 380ms ease-out;
-      will-change: opacity;
-      contain: layout paint;
-    }
-    html.bs-dark #boot-splash {
-      background:
-        radial-gradient(circle at 50% 35%, rgba(45,212,191,0.22) 0%, rgba(45,212,191,0) 55%),
-        radial-gradient(circle at 50% 78%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 60%),
-        #000000;
-    }
-    #boot-splash.hide { opacity: 0; pointer-events: none; }
-
-    /* Tonal warm-up disabled: native cold-start, inline boot splash, and React
-       splash now resolve the same explicit app theme value. */
-    #boot-splash .bs-tonal { display: none; }
-
-    /* Soft pulsing halo behind the logo — starts on first paint */
-    #boot-splash .bs-halo {
-      position: absolute;
-      width: 320px; height: 320px; border-radius: 9999px;
-      background: radial-gradient(circle, rgba(20,184,166,0.30) 0%, rgba(20,184,166,0.06) 45%, transparent 70%);
-      filter: blur(28px);
-      transform: translateZ(0) scale(0.7);
-      opacity: 0;
-      animation: bs-halo 1800ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
-                 bs-halo-pulse 2400ms ease-in-out 1200ms infinite alternate;
-      will-change: transform, opacity;
-    }
-    html.bs-dark #boot-splash .bs-halo {
-      background: radial-gradient(circle, rgba(45,212,191,0.40) 0%, rgba(45,212,191,0.08) 45%, transparent 70%);
-    }
-
-    /* Logo tile — same 96px footprint as the React splash. */
-    #boot-splash .bs-logo {
-      position: relative;
-      display: flex; flex-direction: column; align-items: center;
-      gap: 16px;
-      transform: translate3d(0,6px,0) scale(0.92);
-      opacity: 0;
-      animation: bs-logo 620ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
-      will-change: transform, opacity;
-    }
-    #boot-splash .bs-tile {
-      border-radius: 22px;
-      overflow: hidden;
-      display: flex; align-items: center; justify-content: center;
-      animation: bs-glow 2400ms ease-in-out 600ms infinite alternate;
-      will-change: box-shadow;
-    }
-    #boot-splash .bs-tile img {
-      width: 96px; height: 96px;
-      display: block;
-      border-radius: 22px;
-      filter: drop-shadow(0 0 14px rgba(45,212,191,0.45));
-    }
-
-    #boot-splash .bs-word {
-      font-family: Poppins, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      font-weight: 700;
-      font-size: 26px;
-      letter-spacing: -0.01em;
-      color: #0F172A;
-    }
-    html.bs-dark #boot-splash .bs-word { color: #FFFFFF; }
-    #boot-splash .bs-word em { font-style: normal; color: #14B8A6; }
-    html.bs-dark #boot-splash .bs-word em { color: #2DD4BF; }
-    #boot-splash .bs-sub {
-      margin-top: 6px;
-      font-family: Poppins, system-ui, sans-serif;
-      font-size: 10.5px;
-      letter-spacing: 0.28em;
-      text-transform: uppercase;
-      color: rgba(15,23,42,0.55);
-    }
-    html.bs-dark #boot-splash .bs-sub { color: rgba(255,255,255,0.45); }
-
-    /* Progress track — already in motion when SplashOverlay takes over */
-    #boot-splash .bs-track {
-      position: absolute;
-      bottom: 16%;
-      width: 180px; height: 3px;
-      border-radius: 9999px;
-      background: rgba(15,23,42,0.08);
-      overflow: hidden;
-      opacity: 0;
-      animation: bs-fade 400ms ease-out 360ms forwards;
-    }
-    html.bs-dark #boot-splash .bs-track { background: rgba(255,255,255,0.08); }
-    #boot-splash .bs-fill {
-      height: 100%;
-      width: 8%;
-      border-radius: 9999px;
-      background: linear-gradient(90deg, #14B8A6, #0D9488);
-      box-shadow: 0 0 10px #14B8A6;
-      animation: bs-fill 2200ms cubic-bezier(0.22, 1, 0.36, 1) 360ms forwards;
-      will-change: width;
-    }
-    html.bs-dark #boot-splash .bs-fill {
-      background: linear-gradient(90deg, #2DD4BF, #14B8A6);
-      box-shadow: 0 0 10px #2DD4BF;
-    }
-    #boot-splash .bs-caption {
-      position: absolute;
-      bottom: 10.5%;
-      font-family: Poppins, system-ui, sans-serif;
-      font-size: 10.5px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: rgba(15,23,42,0.50);
-      opacity: 0;
-      animation: bs-fade 400ms ease-out 600ms forwards;
-    }
-    html.bs-dark #boot-splash .bs-caption { color: rgba(255,255,255,0.40); }
-
-    @keyframes bs-halo {
-      0%   { opacity: 0;    transform: translateZ(0) scale(0.70); }
-      60%  { opacity: 0.65; transform: translateZ(0) scale(1.25); }
-      100% { opacity: 0.45; transform: translateZ(0) scale(1.10); }
-    }
-    @keyframes bs-halo-pulse {
-      from { opacity: 0.45; transform: translateZ(0) scale(1.10); }
-      to   { opacity: 0.62; transform: translateZ(0) scale(1.18); }
-    }
-    @keyframes bs-logo {
-      to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
-    }
-    @keyframes bs-glow {
-      from { box-shadow: 0 0 0px rgba(20,184,166,0.06); }
-      to   { box-shadow: 0 0 56px rgba(20,184,166,0.40); }
-    }
-    @keyframes bs-fade { to { opacity: 1; } }
-    @keyframes bs-fill { to { width: 62%; } }
-
-    @media (prefers-reduced-motion: reduce) {
-      #boot-splash .bs-halo,
-      #boot-splash .bs-logo,
-      #boot-splash .bs-tile,
-      #boot-splash .bs-track,
-      #boot-splash .bs-fill,
-      #boot-splash .bs-caption { animation: none !important; opacity: 1 !important; transform: none !important; }
-    }
+    /* Boot-splash is now an inert empty container used only by the
+       main.tsx last-resort recovery path (which gives it its own inline
+       styles when it writes the "could not start" UI). The old inline
+       splash with bs-logo scale 0.92->1 + bs-halo scale + bs-glow pulse
+       keyframes briefly leaked through on top of the React splash and
+       read as the icon "growing" after the cold-start handoff. Removed. */
   </style>
   <script>
     // CRITICAL: Apply persisted app theme to <html> BEFORE React / next-themes
@@ -240,49 +94,20 @@
       } catch (e) {}
     })();
 
-    // Splash is a NATIVE-only experience. On the web build there is no
-    // Chromium cold-start to bridge, so the inline #boot-splash + React
-    // SplashOverlay would just add a flash before the app appears. Detect
-    // Capacitor (its native bridge injects window.Capacitor synchronously
-    // before any script runs) and strip the boot splash on web.
-    (function () {
-      var isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-      if (!isNative) {
-        document.documentElement.classList.add('no-splash');
-        document.addEventListener('DOMContentLoaded', function () {
-          var bs = document.getElementById('boot-splash');
-          if (bs) bs.remove();
-        });
-      }
-    })();
   </script>
-  <style>
-    /* Hide boot splash instantly on web — before DOMContentLoaded fires. */
-    html.no-splash #boot-splash { display: none !important; }
-
-
-  </style>
 </head>
 
   <body>
     <div id="root"></div>
-    <!-- Inline boot splash: paints on the first WebView frame so the native
-         cold-start surface is replaced immediately by a moving branded scene.
-         React's <SplashOverlay/> mounts on top with identical positions and
-         fades this layer out — one continuous animation, no visual jump. -->
-    <div id="boot-splash" aria-hidden="true">
-      <div class="bs-tonal"></div>
-      <div class="bs-halo"></div>
-      <div class="bs-logo">
-        <div class="bs-tile"><img src="/app-icon.png" alt="" width="96" height="96"></div>
-        <div style="display:flex;flex-direction:column;align-items:center;">
-          <span class="bs-word">Algo<em>Insight</em></span>
-          <span class="bs-sub">AI Market Analysis</span>
-        </div>
-      </div>
-      <div class="bs-track"><div class="bs-fill"></div></div>
-      <span class="bs-caption">Loading market intelligence</span>
-    </div>
+    <!-- Boot-splash is now a HIDDEN empty container, used only by the
+         main.tsx last-resort recovery path (which makes it visible and
+         writes the "could not start" UI into it if React fails to mount).
+         No contents, no animations — the old inline splash with its
+         bs-logo scale 0.92->1 + bs-halo scale + bs-glow pulse keyframes
+         briefly leaked through under the React overlay when Capacitor's
+         shield hid instantly, which read as the icon "growing" after
+         cold-start. Empty + display:none => no stray animation can fire. -->
+    <div id="boot-splash" aria-hidden="true" style="display:none"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

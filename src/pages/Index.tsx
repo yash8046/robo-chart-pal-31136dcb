@@ -5,7 +5,7 @@ import { formatPrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X, BarChart3 } from 'lucide-react';
+import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X, BarChart3, CandlestickChart } from 'lucide-react';
 import MarketViewTabs from '@/components/home/MarketViewTabs';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -504,6 +504,19 @@ const Index = () => {
             <>
               <BannerAdSlot placement="watchlist_top" />
               <div data-tour="watchlist"><Watchlist /></div>
+              {/* ZeroStake-style sticky "Trade on Chart" CTA — jumps straight
+               *  into the F&O terminal, preselecting NIFTY (default). On the
+               *  mobile home only; the desktop shell has its own trading
+               *  entry points on the right rail. */}
+              <button
+                type="button"
+                onClick={() => navigate('/fno?tab=trade&symbol=NIFTY')}
+                className="fixed inset-x-4 bottom-20 z-[60] mx-auto flex max-w-sm items-center justify-center gap-2 rounded-full border border-primary/40 bg-background/85 px-6 py-3 text-sm font-semibold text-primary shadow-xl shadow-primary/20 backdrop-blur-xl active:scale-[0.98]"
+                aria-label="Trade on Chart"
+              >
+                <CandlestickChart className="h-4 w-4" />
+                Trade on Chart
+              </button>
             </>
           )}
 

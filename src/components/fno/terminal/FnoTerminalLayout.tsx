@@ -15,9 +15,10 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   LayoutGrid,
+  LineChart as LineChartIcon,
   Loader2,
+  Magnet as MagnetIcon,
   Maximize2,
-  RefreshCw,
   Search as SearchIcon,
   X,
 } from 'lucide-react';
@@ -27,7 +28,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { useIsMobile } from '@/hooks/use-mobile';
 import { atmStrike } from '../../../../supabase/functions/_shared/options/chain';
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
-import { fmtExpiry, type FnoQuote } from '@/lib/fno/api';
+import { fmtExpiry, type FnoQuote, useFnoAccount, type FnoOrder } from '@/lib/fno/api';
+import { toast } from 'sonner';
+import type { LimitOrderLine } from './FnoTerminalChart';
 import { futureContract as futureContractHelper } from '@/lib/fno/explore';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
@@ -39,6 +42,13 @@ import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverla
 import FnoChartAiInsight from './FnoChartAiInsight';
 import FnoTerminalTicket from './FnoTerminalTicket';
 import FnoChartLayoutSheet, { isChartLayoutMode, type ChartLayoutMode } from './FnoChartLayoutSheet';
+import FnoTimeframeSheet from './FnoTimeframeSheet';
+import FnoChainSheet from './FnoChainSheet';
+import IndicatorManagerModal from '@/components/IndicatorManagerModal';
+import ChartDrawingTools from '@/components/ChartDrawingTools';
+import { useChartIndicators } from '@/hooks/useChartIndicators';
+import { useChartDrawings } from '@/hooks/useChartDrawings';
+import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { type FnoTerminalTicket as FnoTerminalTicketType } from './FnoTerminalOrderTicket';
 
 const CHART_LAYOUT_STORAGE_KEY = 'fno_chart_layout_mode:v1';
@@ -54,8 +64,10 @@ export type TerminalKind = 'futures' | 'options';
 
 const TIMEFRAMES = [
   { key: 1, label: '1m' },
+  { key: 2, label: '2m' },
   { key: 3, label: '3m' },
   { key: 5, label: '5m' },
+  { key: 10, label: '10m' },
   { key: 15, label: '15m' },
   { key: 30, label: '30m' },
   { key: 60, label: '1H' },
@@ -64,6 +76,22 @@ const TIMEFRAMES = [
 ] as const;
 
 type TimeframeMinutes = typeof TIMEFRAMES[number]['key'];
+
+// Device-local timeframe favourites — ZeroStake-style. The chip bar shows
+// only starred TFs; the dropdown shows all and toggles the stars. Default is
+// the small set that was previously hard-coded, so existing users see no
+// visual change until they curate the list.
+const TF_FAVS_KEY = 'fno_tf_favs:v1';
+const DEFAULT_TF_FAVS: TimeframeMinutes[] = [1, 3, 5, 15];
+const loadTfFavs = (): TimeframeMinutes[] => {
+  try {
+    const raw = localStorage.getItem(TF_FAVS_KEY);
+    if (!raw) return DEFAULT_TF_FAVS;
+    const parsed = JSON.parse(raw) as number[];
+    const ok = parsed.filter(n => TIMEFRAMES.some(t => t.key === n)) as TimeframeMinutes[];
+    return ok.length ? ok : DEFAULT_TF_FAVS;
+  } catch { return DEFAULT_TF_FAVS; }
+};
 
 export interface FnoTerminalLayoutProps {
   symbol: string;
@@ -157,12 +185,66 @@ export default function FnoTerminalLayout({
   const [strike, setStrike] = useState<number | null>(initialStrike);
   const [layoutSheet, setLayoutSheet] = useState(false);
   // Device-local per src/AGENTS.md ("chart UI stays device-local"). Default to
-  // 'index' (single underlying chart) to match the historical single-pane
-  // layout for users who haven't picked a mode yet.
-  const [chartLayoutMode, setChartLayoutMode] = useState<ChartLayoutMode>(() => loadStoredLayout() ?? 'index');
+  // 'index-option' (underlying + contract, ZS-style two-pane) when the user
+  // hasn't picked a layout — matches the ZeroStake "View Chart" default which
+  // stacks the underlying on top of the traded contract. Falls back to the
+  // single-pane 'index' when there's no option strike to chart.
+  const [chartLayoutMode, setChartLayoutMode] = useState<ChartLayoutMode>(() => loadStoredLayout() ?? 'index-option');
   useEffect(() => {
     try { localStorage.setItem(CHART_LAYOUT_STORAGE_KEY, chartLayoutMode); } catch {}
   }, [chartLayoutMode]);
+
+  // Device-local chart indicators + drawings — reuses the same hooks the main
+  // TradingChart/CryptoChart use, so the F&O terminal inherits the entire
+  // 581-indicator library (lib/indicatorLibrary.ts) and the full drawing
+  // toolkit (ChartDrawingTools) without a parallel codepath. Chart UI stays
+  // device-local per src/AGENTS.md.
+  const [indicatorsSheet, setIndicatorsSheet] = useState(false);
+  const {
+    indicators: activeIndicators,
+    favorites: indicatorFavs,
+    recent: indicatorRecents,
+    addIndicator,
+    toggleIndicator,
+    removeIndicator,
+    updateIndicatorParams,
+    toggleFavorite: toggleIndicatorFavorite,
+    replaceAll: replaceIndicators,
+  } = useChartIndicators();
+  const { templates, save: templateSave, remove: templateRemove } = useIndicatorTemplates();
+  const saveTemplate = (name: string) => templateSave(name, activeIndicators);
+  const applyTemplate = (id: string) => {
+    const tpl = templates.find(t => t.id === id);
+    if (tpl) replaceIndicators(tpl.items);
+  };
+  const deleteTemplate = (id: string) => templateRemove(id);
+  // Per-underlying drawings (prefixed so NIFTY in /fno doesn't collide with
+  // NIFTY on the stock chart). We key on the underlying symbol, not the live
+  // contract id — drawings on NIFTY spot stay visible when the user flips
+  // between monthly expiries of the same underlying.
+  const {
+    drawingMode, setDrawingMode, drawingModeRef,
+    drawings, addDrawing, removeDrawing, updateDrawing, commitDragUndo, clearAllDrawings, finishDrawing,
+    undo, redo, canUndo, canRedo,
+  } = useChartDrawings(`fno:${symbol}`);
+  const [magnetMode, setMagnetMode] = useState(false);
+  const account = useFnoAccount();
+  const [tfSheet, setTfSheet] = useState(false);
+  const [chainSheet, setChainSheet] = useState(false);
+  const [chromeCollapsed, setChromeCollapsed] = useState(false);
+  const [tfFavs, setTfFavs] = useState<TimeframeMinutes[]>(() => loadTfFavs());
+  useEffect(() => { try { localStorage.setItem(TF_FAVS_KEY, JSON.stringify(tfFavs)); } catch {} }, [tfFavs]);
+  const visibleTimeframes = useMemo(
+    () => TIMEFRAMES.filter(t => tfFavs.includes(t.key)),
+    [tfFavs],
+  );
+  const toggleTfFav = (key: TimeframeMinutes) => {
+    setTfFavs(prev => {
+      const next = prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key];
+      // Keep natural (shortest → longest) order so the chip bar reads left→right.
+      return TIMEFRAMES.filter(t => next.includes(t.key)).map(t => t.key);
+    });
+  };
 
   // Live IST clock for the chart toolbar.
   const [clockLabel, setClockLabel] = useState(() =>
@@ -251,6 +333,43 @@ export default function FnoTerminalLayout({
     return null;
   }, [kind, futuresExpiry, expiry, strike, ticketSide, symbol, inst.kind]);
 
+  // ── Chart-mounted limit-order lines ─────────────────────────────────────
+  // ZeroStake surfaces every open limit / AMO as a draggable price line on
+  // the chart. We filter the user's own open orders down to the active
+  // contract so lines on NIFTY don't bleed into BANKNIFTY, then hand them
+  // to FnoTerminalChart along with modify / cancel mutations.
+  const activeOrderLines: LimitOrderLine[] = useMemo(() => {
+    const orders = account.data?.orders ?? [];
+    return orders
+      .filter((o: FnoOrder) => {
+        if (o.status !== 'pending' && o.status !== 'open') return false;
+        if (o.order_category !== 'limit') return false;
+        if (o.instrument !== symbol) return false;
+        if (kind === 'futures') return o.strike == null;
+        return o.strike === strike && o.option_type === ticketSide;
+      })
+      .map((o: FnoOrder) => ({
+        id: o.id,
+        side: o.side,
+        price: o.limit_price ?? 0,
+        lots: o.lots,
+        isAmo: !!o.is_amo,
+      }))
+      .filter(x => x.price > 0);
+  }, [account.data?.orders, symbol, kind, strike, ticketSide]);
+  const modifyLimit = (orderId: string, newPrice: number) => {
+    account.modifyAmo.mutate({ orderId, limitPrice: newPrice }, {
+      onSuccess: () => toast.success(`Limit moved to ₹${newPrice.toFixed(2)}`),
+      onError: e => toast.error(e instanceof Error ? e.message : 'Modify failed'),
+    });
+  };
+  const cancelLimit = (orderId: string) => {
+    account.cancelOrder.mutate(orderId, {
+      onSuccess: () => toast.success('Order cancelled'),
+      onError: e => toast.error(e instanceof Error ? e.message : 'Cancel failed'),
+    });
+  };
+
   // Cadence driven by the server-authoritative user-cadence-policy:
   // guest / free → 5000 ms HTTP poll (no WS), pro / elite → 400 ms with
   // streaming allowed. The fno-stream server enforces the same floor,
@@ -312,7 +431,17 @@ export default function FnoTerminalLayout({
   // Effective layout mode. If the user previously picked an option mode but
   // switched to futures / hasn't picked a strike yet, fall back to 'index'
   // so the pane is never empty.
+  //
+  // For options views with a selected strike, promote any single-pane
+  // historical choice ('index' or 'option') to ZeroStake-parity dual-pane
+  // 'index-option' automatically — ZS always shows the underlying above the
+  // traded contract and that context is the whole point of the options
+  // workflow. Users who explicitly pick a dual mode ('index-option' or
+  // 'option-option') stay on their choice. This override only widens the
+  // view; a user who wants a single pane can still pick it from the layout
+  // sheet (we treat that explicit pick as sticky when they commit it).
   const effectiveLayoutMode: ChartLayoutMode = (() => {
+    if (kind === 'options' && strike != null && (chartLayoutMode === 'index' || chartLayoutMode === 'option')) return 'index-option';
     if (chartLayoutMode === 'index') return 'index';
     if (kind !== 'options' || strike == null) return 'index';
     if (chartLayoutMode === 'option-option' && !otherSideContractId) return 'option';
@@ -346,12 +475,17 @@ export default function FnoTerminalLayout({
       {/* Timeframe strip. Active state is a subtle underline + color shift —
           not a filled pill — so the chrome stays out of the way. Divider is
           a faint 1-px shadow instead of a hard border so the surface reads
-          like a continuous piece of glass with the header. */}
+          like a continuous piece of glass with the header. Hidden when the
+          user collapses chart controls (ZeroStake-style "Hide chart
+          controls" toggle). */}
       <div
-        className="flex shrink-0 items-center gap-0 overflow-x-auto scrollbar-none bg-background/50"
+        className={cn(
+          'flex shrink-0 items-center gap-0 overflow-x-auto scrollbar-none bg-background/50',
+          chromeCollapsed && 'hidden',
+        )}
         style={{ boxShadow: '0 1px 0 0 hsl(var(--border) / 0.4)' }}
       >
-        {TIMEFRAMES.map(t => (
+        {visibleTimeframes.map(t => (
           <button
             key={t.key}
             type="button"
@@ -367,6 +501,14 @@ export default function FnoTerminalLayout({
             {t.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setTfSheet(true)}
+          className="relative min-h-9 shrink-0 px-2 text-muted-foreground/70 hover:text-foreground"
+          aria-label="Choose timeframe"
+        >
+          <ChevronDown className="h-3.5 w-3.5" />
+        </button>
         <div className="ml-auto flex items-center gap-0.5 pr-1.5">
           {/* AI Insight — opens the chain-structure bias + observations
               inline. Credit-gated like the Explore sheet. Falls back to
@@ -381,11 +523,46 @@ export default function FnoTerminalLayout({
               (futures <-> options) and chart layout from the toolbar.
               Earlier we gated it on `kind === 'options' && strike != null`
               which meant it vanished entirely on futures-only views. */}
+          <IconBtn label="Indicators" onClick={() => setIndicatorsSheet(true)}>
+            <span className="relative inline-flex">
+              <LineChartIcon className="h-3.5 w-3.5" />
+              {activeIndicators.length > 0 && (
+                <span className="pointer-events-none absolute -right-1 -top-1 flex h-3 min-w-[12px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
+                  {activeIndicators.length}
+                </span>
+              )}
+            </span>
+          </IconBtn>
+          {/* Drawings — reuses ChartDrawingTools (same catalog, undo/redo,
+           *  magnet, lock, clear-all) that stock/crypto charts use. */}
+          <div className="relative inline-flex">
+            <ChartDrawingTools
+              activeMode={drawingMode}
+              onModeChange={setDrawingMode}
+              drawings={drawings}
+              onClearAll={clearAllDrawings}
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={canUndo}
+              canRedo={canRedo}
+            />
+          </div>
+          <IconBtn
+            label={magnetMode ? 'Magnet on' : 'Magnet off'}
+            onClick={() => setMagnetMode(m => !m)}
+          >
+            <MagnetIcon className={cn('h-3.5 w-3.5', magnetMode ? 'text-primary' : 'text-muted-foreground')} />
+          </IconBtn>
+          {/* Chart layout stays here as a secondary entry — the footer strip
+           *  carries the primary one next to Search / Chain for ZS parity. */}
           <IconBtn label="Chart layout" onClick={() => setLayoutSheet(true)}>
             <LayoutGrid className="h-3.5 w-3.5" />
           </IconBtn>
-          <IconBtn label="Refresh" onClick={onRefresh} disabled={isFetching}>
-            <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
+          <IconBtn
+            label={chromeCollapsed ? 'Show chart controls' : 'Hide chart controls'}
+            onClick={() => setChromeCollapsed(c => !c)}
+          >
+            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', chromeCollapsed && 'rotate-180')} />
           </IconBtn>
           <IconBtn label="Fullscreen">
             <Maximize2 className="h-3.5 w-3.5" />
@@ -427,9 +604,30 @@ export default function FnoTerminalLayout({
                       ? { symbol, kind: 'futures', expiry: futuresExpiry ?? expiry }
                       : undefined
                   }
+                  indicators={activeIndicators}
+                  drawingMode={drawingMode}
+                  drawingModeRef={drawingModeRef}
+                  drawings={drawings}
+                  onAddDrawing={addDrawing}
+                  onFinishDrawing={finishDrawing}
+                  onRemoveDrawing={removeDrawing}
+                  onUpdateDrawing={updateDrawing}
+                  onCommitDragUndo={commitDragUndo}
+                  magnetMode={magnetMode}
+                  limitOrderLines={kind === 'futures' ? activeOrderLines : undefined}
+                  onModifyLimit={modifyLimit}
+                  onCancelLimit={cancelLimit}
                 />
                 <FnoTerminalOverlay
                   symbolLabel={kind === 'futures' ? symbolLabel : `${symbol} Spot`}
+                  symbolParts={{
+                    symbol,
+                    expiry: kind === 'futures' ? fmtExpiry(futuresExpiry ?? expiry) : undefined,
+                    kindLabel: kind === 'futures' ? 'Fut' : 'Spot',
+                    onPickSymbol: () => setInstSheet(true),
+                    onPickExpiry: kind === 'futures' ? () => setExpirySheet(true) : undefined,
+                    onToggleKind: () => setKind(kind === 'futures' ? 'options' : 'futures'),
+                  }}
                   timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
                   ltp={kind === 'futures' ? (contractLtp ?? latestBar?.close ?? null) : (quote.spot ?? null)}
                   changePct={kind === 'futures' ? (contractChangePct ?? change ?? null) : (change ?? null)}
@@ -440,7 +638,8 @@ export default function FnoTerminalLayout({
                   }
                   volume={latestBar?.volume ?? null}
                   source={chartSource}
-                  onPickTimeframe={() => setInstSheet(true)}
+                  indicatorCount={activeIndicators.length}
+                  onPickTimeframe={() => setTfSheet(true)}
                 />
               </div>
             )}
@@ -458,6 +657,19 @@ export default function FnoTerminalLayout({
                   yahooFallback={null}
                   scaleToIndianSpot={null}
                   resolveHint={{ symbol, kind: 'options', expiry, strike, side: ticketSide }}
+                  indicators={activeIndicators}
+                  drawingMode={drawingMode}
+                  drawingModeRef={drawingModeRef}
+                  drawings={drawings}
+                  onAddDrawing={addDrawing}
+                  onFinishDrawing={finishDrawing}
+                  onRemoveDrawing={removeDrawing}
+                  onUpdateDrawing={updateDrawing}
+                  onCommitDragUndo={commitDragUndo}
+                  magnetMode={magnetMode}
+                  limitOrderLines={kind === 'options' ? activeOrderLines : undefined}
+                  onModifyLimit={modifyLimit}
+                  onCancelLimit={cancelLimit}
                 />
                 <FnoTerminalOverlay
                   symbolLabel={symbolLabel}
@@ -484,6 +696,16 @@ export default function FnoTerminalLayout({
                   yahooFallback={null}
                   scaleToIndianSpot={null}
                   resolveHint={{ symbol, kind: 'options', expiry, strike, side: otherSide }}
+                  indicators={activeIndicators}
+                  drawingMode={drawingMode}
+                  drawingModeRef={drawingModeRef}
+                  drawings={drawings}
+                  onAddDrawing={addDrawing}
+                  onFinishDrawing={finishDrawing}
+                  onRemoveDrawing={removeDrawing}
+                  onUpdateDrawing={updateDrawing}
+                  onCommitDragUndo={commitDragUndo}
+                  magnetMode={magnetMode}
                 />
                 <FnoTerminalOverlay
                   symbolLabel={`${symbol} ${fmtExpiry(expiry)} ${strike} ${otherSide}`}
@@ -513,6 +735,10 @@ export default function FnoTerminalLayout({
         onKindChange={setKind}
         onPositions={() => setPositionsSheet(true)}
         onSearch={() => setInstSheet(true)}
+        onLayout={() => setLayoutSheet(true)}
+        onChain={() => setChainSheet(true)}
+        mode={mode}
+        onModeChange={onModeChange}
       />
 
       {/* Expiry (always) + CE/PE + Strike (options only). Compact strip
@@ -600,43 +826,46 @@ export default function FnoTerminalLayout({
       )}
       style={rootStyle}
     >
-      {/* Top strip — instrument picker + LIVE/REPLAY. Glass surface over the
-          chart, no solid border; a 1-px bottom shadow carries the divider. */}
-      <header
-        className="sticky top-0 z-30 shrink-0 bg-background/60 px-3 py-2 backdrop-blur-xl backdrop-saturate-150"
-        style={{ boxShadow: '0 1px 0 0 hsl(var(--border) / 0.4)' }}
-      >
-        <div className="mx-auto flex max-w-[1600px] items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setInstSheet(true)}
-            aria-label={`Change instrument (currently ${symbol})`}
-            className="flex min-h-10 min-w-0 items-center gap-2 rounded-2xl border border-white/5 bg-card/60 px-3.5 text-left shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-colors active:bg-card/80"
-          >
-            <span className="min-w-0 truncate text-[13.5px] font-semibold tracking-tight">
-              {kind === 'futures'
-                ? `${symbol} ${fmtExpiry(futuresExpiry ?? expiry)} FUT`
-                : symbol}
-            </span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          </button>
-          {/* Underlying spot — small, muted, right of the picker. */}
-          {quote && mode === 'live' && (
-            <span className="hidden min-w-0 items-baseline gap-2 text-[11px] text-muted-foreground md:flex">
-              <span className="uppercase tracking-wider text-muted-foreground/60">Spot</span>
-              <span className="font-mono text-[13px] tabular-nums text-foreground">{quote.spot.toFixed(2)}</span>
-              {change != null && (
-                <span className={cn('font-mono text-[11px] tabular-nums', change >= 0 ? 'text-gain' : 'text-loss')}>
-                  {change >= 0 ? '+' : ''}{change.toFixed(2)}%
-                </span>
-              )}
-            </span>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            <ModePill mode={mode} onChange={onModeChange} />
+      {/* Top strip — desktop only. On mobile the chart overlay owns the
+          symbol/expiry/kind picker and the footer strip carries LIVE/REPLAY,
+          so a dedicated header bar would just duplicate chrome and steal
+          vertical pixels from the chart. */}
+      {!isMobile && (
+        <header
+          className="sticky top-0 z-30 shrink-0 bg-background/60 px-3 py-2 backdrop-blur-xl backdrop-saturate-150"
+          style={{ boxShadow: '0 1px 0 0 hsl(var(--border) / 0.4)' }}
+        >
+          <div className="mx-auto flex max-w-[1600px] items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setInstSheet(true)}
+              aria-label={`Change instrument (currently ${symbol})`}
+              className="flex min-h-10 min-w-0 items-center gap-2 rounded-2xl border border-white/5 bg-card/60 px-3.5 text-left shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-colors active:bg-card/80"
+            >
+              <span className="min-w-0 truncate text-[13.5px] font-semibold tracking-tight">
+                {kind === 'futures'
+                  ? `${symbol} ${fmtExpiry(futuresExpiry ?? expiry)} FUT`
+                  : symbol}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            </button>
+            {quote && mode === 'live' && (
+              <span className="hidden min-w-0 items-baseline gap-2 text-[11px] text-muted-foreground md:flex">
+                <span className="uppercase tracking-wider text-muted-foreground/60">Spot</span>
+                <span className="font-mono text-[13px] tabular-nums text-foreground">{quote.spot.toFixed(2)}</span>
+                {change != null && (
+                  <span className={cn('font-mono text-[11px] tabular-nums', change >= 0 ? 'text-gain' : 'text-loss')}>
+                    {change >= 0 ? '+' : ''}{change.toFixed(2)}%
+                  </span>
+                )}
+              </span>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              <ModePill mode={mode} onChange={onModeChange} />
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
       {mode === 'replay' ? (
         <div className="min-h-0 flex-1">{replayChildren}</div>
@@ -983,6 +1212,49 @@ export default function FnoTerminalLayout({
         indexLabel={indexCardLabel}
         optionLabel={optionCardLabel}
         otherOptionLabel={otherOptionCardLabel}
+      />
+      <FnoChainSheet
+        open={chainSheet}
+        onOpenChange={setChainSheet}
+        rows={liveChain.rows}
+        spot={quote?.spot ?? 0}
+        change={change ?? null}
+        iv={quote?.iv ?? null}
+        source={liveChain.source}
+        sourceMessage={liveChain.message}
+        symbol={symbol}
+        expiry={expiry}
+        onChangeExpiry={() => setExpirySheet(true)}
+        onPick={(type, strikeNext) => {
+          if (kind !== 'options') setKind('options');
+          setStrike(strikeNext);
+          setTicketSide(type as 'CE' | 'PE');
+        }}
+      />
+      <FnoTimeframeSheet
+        open={tfSheet}
+        onOpenChange={setTfSheet}
+        timeframes={TIMEFRAMES}
+        active={timeframe}
+        favourites={tfFavs}
+        onPick={next => setTimeframe(next as TimeframeMinutes)}
+        onToggleFav={toggleTfFav}
+      />
+      <IndicatorManagerModal
+        open={indicatorsSheet}
+        onClose={() => setIndicatorsSheet(false)}
+        indicators={activeIndicators}
+        favorites={indicatorFavs}
+        recent={indicatorRecents}
+        onAdd={addIndicator}
+        onUpdateParams={updateIndicatorParams}
+        onToggleFavorite={toggleIndicatorFavorite}
+        onToggle={toggleIndicator}
+        onRemove={removeIndicator}
+        templates={templates}
+        onSaveTemplate={saveTemplate}
+        onApplyTemplate={applyTemplate}
+        onDeleteTemplate={deleteTemplate}
       />
     </main>
   );

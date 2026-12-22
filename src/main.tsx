@@ -340,11 +340,14 @@ boot().catch((e) => {
       signalIosContentReady();
     }));
   } catch {
-    // Last-resort visible recovery. Never remove the splash just to expose an
-    // empty WebView; keep a usable restart action on screen instead.
+    // Last-resort visible recovery. The boot-splash container is hidden
+    // (display:none) by default so its old keyframe animations can't leak
+    // through under the React splash; show it and fill it with the restart
+    // UI only on this catch path.
     const splash = document.getElementById("boot-splash");
     if (splash) {
-      splash.innerHTML = '<div style="font:600 16px system-ui;text-align:center;padding:24px">AlgoInsight could not start.<br><button onclick="location.reload()" style="margin-top:18px;min-height:44px;padding:0 22px;border:0;border-radius:8px;background:#16B8A6;color:#0B1220;font-weight:700">Restart App</button></div>';
+      splash.setAttribute('style', 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#000');
+      splash.innerHTML = '<div style="font:600 16px system-ui;text-align:center;padding:24px;color:#fff">AlgoInsight could not start.<br><button onclick="location.reload()" style="margin-top:18px;min-height:44px;padding:0 22px;border:0;border-radius:8px;background:#16B8A6;color:#0B1220;font-weight:700">Restart App</button></div>';
     }
   }
 });
