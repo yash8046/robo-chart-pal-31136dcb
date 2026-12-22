@@ -7,8 +7,10 @@ import { fetchLiveTicker, fetchAllTickers } from '@/lib/binanceApi';
 import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { calculateCharges, calculateRealizedPnL } from '@/lib/tradingCharges';
-import { requireAuth } from '@/lib/guestMode';
+import { isGuestMode, requireAuth } from '@/lib/guestMode';
 import { paperTrade, isTradeSuccess } from '@/lib/paperTradeApi';
+import { placeLocalMarketBuy, placeLocalMarketSell, listLocalPositions, getLocalBalance } from '@/lib/localDb/tradingRepo';
+import { GUEST_USER_ID } from '@/lib/localDb/schema';
 
 export interface CryptoPosition {
   id: string;
@@ -399,6 +401,35 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
   loadFromDB: async () => {
     try {
+      // Guest / local-only: read from the Dexie mirror instead of
+      // Supabase. Keeps balances + positions visible across refreshes
+      // without an account, matching the stocks store's behavior.
+      if (isGuestMode()) {
+        const bal = await getLocalBalance(GUEST_USER_ID);
+        const sharedBalance = Number(bal.balance);
+        const sharedInitialBalance = Number(bal.initial_balance);
+        const sharedLocked = Number(bal.locked_balance || 0);
+        set({ balance: sharedBalance, initialBalance: sharedInitialBalance });
+        useTradingStore.setState({ balance: sharedBalance, initialBalance: sharedInitialBalance, lockedBalance: sharedLocked });
+        const localPos = await listLocalPositions(GUEST_USER_ID, 'crypto');
+        set({
+          positions: localPos.map((p: any) => ({
+            id: p.id,
+            pair: p.symbol,
+            side: 'long' as const,
+            entryPrice: Number(p.entry_price ?? p.price ?? 0),
+            quantity: Number(p.quantity ?? 0),
+            currentPrice: Number(p.entry_price ?? p.price ?? 0),
+            timestamp: new Date(p.created_at ?? Date.now()).getTime(),
+            totalBuyCharges: Number((p as any).total_buy_charges ?? 0),
+            displayCurrency: p.currency === 'USD' ? 'USD' : 'INR',
+          })),
+          trades: [],
+          limitOrders: [],
+        });
+        return;
+      }
+
       const userId = await getUserId();
       if (!userId) return;
 
@@ -522,14 +553,51 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   },
 
   executeTrade: async (pair, side, _price, quantity, options) => {
-    if (!requireAuth('Crypto Trading', 'Sign in to place crypto paper trades.')) return false;
     if (!isFeatureEnabled('crypto_enabled', true) || isFeatureEnabled('paper_trading_kill', false)) return false;
-    const userId = await getUserId();
-    if (!userId) return false;
     const state = get();
     const pos = side === 'sell' ? state.positions.find((p) => p.pair === pair) : undefined;
     if (side === 'sell' && (!pos || quantity > pos.quantity)) return false;
     const displayCurrency = options?.executionDisplayCurrency ?? inferCryptoPositionCurrency(pos);
+
+    // Guest / local-only path: fetch the live Binance price on-device,
+    // write through the same Dexie tables that drive the stocks local
+    // path. One shared balance row (market='stock') backs both markets
+    // per the comment in src/lib/localDb/schema.ts.
+    if (isGuestMode()) {
+      const ticker = await fetchLiveTicker(pair).catch(() => null);
+      if (!ticker?.price) return false;
+      const rate = get().usdToInr || getCachedUsdToInrRate() || VIRTUAL_USD_INR_RATE;
+      const priceInr = ticker.price * rate;
+      try {
+        const common = {
+          user_id: GUEST_USER_ID,
+          market: 'crypto' as const,
+          symbol: pair,
+          yahoo_symbol: null,
+          stock_name: pair,
+          price: priceInr,
+          quantity,
+          currency: (displayCurrency === 'USD' ? 'USD' : 'INR') as 'INR' | 'USD',
+          product: 'cnc' as const,
+          trade_id: crypto.randomUUID(),
+        };
+        if (side === 'buy') {
+          await placeLocalMarketBuy({ ...common, position_id: crypto.randomUUID() });
+        } else {
+          await placeLocalMarketSell({ ...common, position_id: null });
+        }
+      } catch (e: any) {
+        if (e?.code === 'insufficient_balance' || e?.code === 'insufficient_quantity') return false;
+        throw e;
+      }
+      logTradePrice({ market: 'crypto', symbol: pair, side, price: priceInr, timestamp: Date.now(), source: 'live-api' });
+      await get().loadFromDB();
+      return true;
+    }
+
+    if (!requireAuth('Crypto Trading', 'Sign in to place crypto paper trades.')) return false;
+    const userId = await getUserId();
+    if (!userId) return false;
     // The server fetches the live price and checks available cash / holdings.
     const res = await paperTrade({
       action: 'crypto_market', side, pair, quantity,

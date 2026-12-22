@@ -12,6 +12,17 @@ import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
+import { isGuestMode, promptAuth } from '@/lib/guestMode';
+
+// Mutation actions on /fno-paper that need a real signed-in account.
+// Guests get a sign-in prompt instead of a cryptic 401 toast — this is
+// the single-point gate that covers every F&O order path (ticket, trade
+// sheet, strategy builder, basket, mobile positions, bottom bar, …) so
+// adding a new UI path can't bypass the gate by forgetting to check.
+const FNO_MUTATION_ACTIONS = new Set([
+  'open', 'close', 'reset', 'place_limit', 'place_bracket',
+  'modify_amo', 'cancel_order', 'modify_sl_tp', 'fill_orders',
+]);
 
 // NSE regular session check (client clock). Keeps weekend/off-hours base
 // cadence at the degraded tier so the hook doesn't pre-fetch at live
@@ -108,6 +119,14 @@ function dedupKey(body: Record<string, unknown>): string | null {
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export async function fnoRequest<T>(body: Record<string, unknown>): Promise<T> {
+  // Guest short-circuit: never fire the server call for F&O mutations,
+  // which would 401 and surface as "Please sign in again". Read-only
+  // actions (quote, account) still pass through so Explore and chain
+  // UIs keep working for guests.
+  if (isGuestMode() && typeof body.action === 'string' && FNO_MUTATION_ACTIONS.has(body.action)) {
+    promptAuth('F&O Trading', 'Sign in to place futures and options orders. Market stock and crypto orders work without sign-in.');
+    throw new FnoRequestError('Sign in to place F&O orders.', 'guest_blocked');
+  }
   const key = dedupKey(body);
   if (key) {
     // Fast path: another tab answered this call recently.
