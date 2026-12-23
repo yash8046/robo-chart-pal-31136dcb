@@ -17,7 +17,6 @@ import ForceUpdateGate from "@/components/ForceUpdateGate";
 import UpdateGate from "@/components/UpdateGate";
 import NativeThemeSync from "@/components/NativeThemeSync";
 import PageTransition from "@/components/PageTransition";
-import TickerTape from "@/components/TickerTape";
 import { textSizeStore } from "@/lib/appPreferences";
 import { Capacitor } from "@capacitor/core";
 
@@ -559,7 +558,6 @@ const App = () => {
         ) : (
         <HashRouter>
           <StatusBarGuard />
-          <TickerTape />
           <Suspense fallback={null}>
             <PageTransition>
               <Routes>

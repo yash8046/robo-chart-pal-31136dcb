@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
@@ -6,6 +7,8 @@ import { getIndicesBatch } from '@/lib/stocks/marketClient';
 import { openIndicesStream, exchangeForIndex, type IndicesStreamHandle } from '@/lib/stocks/indicesStream';
 import { useSupabaseAccessToken } from '@/hooks/useSupabaseAccessToken';
 import { useSubscription } from '@/hooks/useSubscription';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { useTickerTape } from '@/lib/appPreferences';
 
 // ── Index tile mapping ─────────────────────────────────────────────────────
 // Each Indian index's Yahoo code maps to its the upstream underlying name. The
@@ -63,10 +66,14 @@ export interface MarketTickerItem {
 
 const OUNCE_TO_GRAM = 31.1034768;
 
+// Placeholders carry no price: a made-up index level must never look like a quote.
 const IN_PLACEHOLDERS: MarketTickerItem[] = [
-  { name: 'NIFTY 50', symbol: '^NSEI', price: 23897.95, changePercent: -1.14, open: 24120.4, high: 24210.65, low: 23870.2, previousClose: 24172.55 },
-  { name: 'SENSEX', symbol: '^BSESN', price: 76664.21, changePercent: -1.29, open: 77580.6, high: 77802.14, low: 76581.3, previousClose: 77664.38 },
-  { name: 'BANK NIFTY', symbol: '^NSEBANK', price: 51200.45, changePercent: 0.45, open: 50982.1, high: 51360.75, low: 50844.25, previousClose: 50971.05 },
+  { name: 'NIFTY 50', symbol: '^NSEI', price: 0, changePercent: 0 },
+  { name: 'SENSEX', symbol: '^BSESN', price: 0, changePercent: 0 },
+  { name: 'BANK NIFTY', symbol: '^NSEBANK', price: 0, changePercent: 0 },
+  { name: 'FINNIFTY', symbol: '^CNXFIN', price: 0, changePercent: 0 },
+  { name: 'MIDCPNIFTY', symbol: '^NSEMIDCP', price: 0, changePercent: 0 },
+  { name: 'BANKEX', symbol: '^BSEBANK', price: 0, changePercent: 0 },
   { name: 'GOLD /g', symbol: 'GC=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
   { name: 'SILVER /g', symbol: 'SI=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
   { name: 'PALLADIUM /g', symbol: 'PA=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
@@ -110,7 +117,12 @@ function loadStoredIndices(): Record<'IN' | 'US', { items: MarketTickerItem[]; u
     const raw = localStorage.getItem(INDICES_STORAGE_KEY);
     if (!raw) return { IN: null, US: null };
     const parsed = JSON.parse(raw);
-    return { IN: parsed?.IN || null, US: parsed?.US || null };
+    // Rebuild on the current list so indices added since the save still appear.
+    const onto = (list: MarketTickerItem[], entry?: { items?: MarketTickerItem[]; updatedAt: number }) =>
+      Array.isArray(entry?.items)
+        ? { updatedAt: entry.updatedAt, items: list.map(p => entry.items!.find(i => i.symbol === p.symbol) ?? p) }
+        : null;
+    return { IN: onto(IN_PLACEHOLDERS, parsed?.IN), US: onto(US_PLACEHOLDERS, parsed?.US) };
   } catch {
     return { IN: null, US: null };
   }
@@ -160,7 +172,10 @@ function PriceFlashCell({ item }: { item: MarketTickerItem }) {
   // closed market. Recomputed each render + re-ticks itself every minute
   // via the 1 Hz jitter timer itself.
   const [marketOpen, setMarketOpen] = useState<boolean>(() => isNseOpenNow());
-  const jitterEnabled = item.symbol === NIFTY_SYMBOL && paid && marketOpen;
+  // Never on iOS: random digits shown as a live price are false information
+  // under App Review 1.1.6 / 2.3.1.
+  const jitterEnabled = item.symbol === NIFTY_SYMBOL && paid && marketOpen
+    && Capacitor.getPlatform() !== 'ios';
 
   const [randomDecimal, setRandomDecimal] = useState<number | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -237,16 +252,50 @@ function MarketTickerSkeleton() {
   );
 }
 
+const RESUME_AFTER_MS = 2_000;
+
 export function MarketTicker({
   items,
   loading = false,
+  speedSeconds,
   onSelect,
 }: {
   items: MarketTickerItem[];
   loading?: boolean;
+  /** Seconds for one full pass of the list. */
+  speedSeconds: number;
   onSelect?: (item: MarketTickerItem) => void;
 }) {
   const dragState = useRef({ active: false, startX: 0, scrollLeft: 0 });
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const holdUntil = useRef(0);
+  const hold = () => { holdUntil.current = performance.now() + RESUME_AFTER_MS; };
+
+  // Auto-scroll by moving scrollLeft (not a CSS transform) so touch, drag and
+  // wheel scrolling keep working. The list is rendered twice; wrapping by one
+  // copy's width is invisible.
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el || loading || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0;
+    let last = performance.now();
+    let pos = el.scrollLeft;
+    const frame = (now: number) => {
+      const dt = Math.min(now - last, 100);
+      last = now;
+      const width = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
+      // Any position we did not set ourselves is the user scrolling.
+      if (Math.abs(el.scrollLeft - pos) > 2) { pos = el.scrollLeft; holdUntil.current = now + RESUME_AFTER_MS; }
+      if (width > 0 && now >= holdUntil.current && !dragState.current.active) {
+        pos += (width * dt) / (speedSeconds * 1000);
+        if (pos >= width) pos -= width;
+        el.scrollLeft = pos;
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [loading, speedSeconds]);
 
   const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
     const target = event.currentTarget;
@@ -276,17 +325,21 @@ export function MarketTicker({
   return (
     <div className="-mx-4 max-w-[calc(100%+2rem)] border-b border-border bg-transparent px-4 py-2">
       <div
+        ref={scrollerRef}
+        aria-label="Market ticker"
+        onPointerDown={hold}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseLeave={stopDragging}
         onMouseUp={stopDragging}
-        className="flex w-full cursor-grab touch-pan-x select-none items-center gap-x-6 overflow-x-auto overscroll-x-contain whitespace-nowrap active:cursor-grabbing [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex w-full cursor-grab touch-pan-x select-none items-center overflow-x-auto overscroll-x-contain whitespace-nowrap active:cursor-grabbing [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {loading ? (
           <MarketTickerSkeleton />
         ) : (
-          <div className="flex w-max min-w-max items-center gap-x-5">
+          [0, 1].map((copy) => (
+          <div key={copy} aria-hidden={copy === 1} className="flex min-w-full shrink-0 items-center justify-around gap-x-5 pr-5">
             {items.map((item) => {
               const changeValue = parseMarketNumber(item.changePercent);
               const isPositive = changeValue >= 0;
@@ -294,6 +347,7 @@ export function MarketTicker({
                 <button
                   key={item.symbol}
                   type="button"
+                  tabIndex={copy === 1 ? -1 : undefined}
                   onClick={() => onSelect?.(item)}
                   className="flex shrink-0 items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
                 >
@@ -306,13 +360,14 @@ export function MarketTicker({
               );
             })}
           </div>
+          ))
         )}
       </div>
     </div>
   );
 }
 
-function resolveHomeRegion(storeRegion: 'IN' | 'US'): 'IN' | 'US' {
+export function resolveHomeRegion(storeRegion: 'IN' | 'US'): 'IN' | 'US' {
   // The store's `marketRegion` flips automatically when the user opens a US
   // chart (ChartsPage / StockDetailPage), so we can't trust it as the user's
   // home market. Prefer the explicit guest choice only while guest mode is on,
@@ -339,8 +394,18 @@ interface MarketIndicesProps {
  * component means one source of truth: index SPOT via the fno-stream WS
  * (batched `subscribe-indices` → `latest_indices_ohlc/`), with a batched
  * HTTP fallback on `/market/indices`. Yahoo stays for US indices + metals.
+ * Tools → Ticker Tape controls visibility, symbols, watchlist and speed.
  */
-export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
+export function MarketIndicesBar(props: MarketIndicesProps = {}) {
+  const [{ enabled }] = useTickerTape();
+  // Unmounting the strip also closes its stream and polling.
+  return enabled ? <IndicesStrip {...props} /> : null;
+}
+
+function IndicesStrip({ forceRegion }: MarketIndicesProps) {
+  const [prefs] = useTickerTape();
+  const currency = useActiveCurrency();
+  const watchlist = useTradingStore((s) => s.watchlist);
   const navigate = useNavigate();
   const storeRegion = useTradingStore((s) => s.marketRegion);
   const marketRegion = forceRegion ?? resolveHomeRegion(storeRegion);
@@ -375,13 +440,15 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
       setLoading(true);
     }
 
+    // On IN, only USD tiles (metals); on US, everything. Hidden tiles are skipped.
+    const isYahooTarget = (item: MarketTickerItem) =>
+      (region === 'US' || item.quoteCurrency === 'USD') && prefs.symbols.includes(item.symbol);
+
     async function loadYahooSide() {
-      // On IN, only touch USD tiles (metals). On US, touch everything.
       const current = cachedIndices[region]?.items ?? regionPlaceholders;
       const results = await Promise.allSettled(
         current.map(async (item, index) => {
-          const isYahooTarget = region === 'US' || item.quoteCurrency === 'USD';
-          if (!isYahooTarget) return item;
+          if (!isYahooTarget(item)) return item;
 
           const previous = current[index];
           const previousPrice = parseMarketNumber(previous?.price);
@@ -418,7 +485,9 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
       );
       if (cancelled) return;
       const baseItems = cachedIndices[region]?.items || regionPlaceholders;
-      const nextItems = results.map((result, index) => result.status === 'fulfilled' ? result.value : baseItems[index]);
+      const nextItems = results.map((result, index) =>
+        // Index ticks may have landed during the fetch; never write older ones back.
+        result.status === 'fulfilled' && isYahooTarget(baseItems[index]) ? result.value : baseItems[index]);
       cachedIndices[region] = { items: nextItems, updatedAt: Date.now() };
       storeIndices(region, cachedIndices[region]!);
       setIndices(nextItems);
@@ -431,7 +500,7 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [usdToInr, marketRegion]);
+  }, [usdToInr, marketRegion, prefs.symbols]);
 
   // ── Realtime Indian-index pipeline (ZeroStake INDEX_LIVE_PRICE) ──
   // Opens ONE WebSocket to fno-stream that pushes every NIFTY/SENSEX/
@@ -557,10 +626,25 @@ export function MarketIndicesBar({ forceRegion }: MarketIndicesProps = {}) {
     };
   }, [marketRegion, cadence.advanced, accessToken]);
 
+  const items = useMemo(() => {
+    const out = indices.filter(item => prefs.symbols.includes(item.symbol));
+    if (!prefs.includeWatchlist) return out;
+    for (const w of watchlist) {
+      if (!(w.price > 0) || out.some(i => i.symbol === w.symbol)) continue;
+      const native = /\.(NS|BO)$/.test(w.yahooSymbol ?? '') || /^\^(NSE|BSE|CNX)/.test(w.yahooSymbol ?? '') ? 'INR' : 'USD';
+      const price = native === currency ? w.price : native === 'USD' ? w.price * usdToInr : w.price / usdToInr;
+      out.push({ name: w.symbol, symbol: w.symbol, price, changePercent: w.changePercent ?? 0, displaySymbol: currency === 'USD' ? '$' : '₹' });
+    }
+    return out;
+  }, [indices, watchlist, prefs.symbols, prefs.includeWatchlist, currency, usdToInr]);
+
+  if (!items.length) return null;
+
   return (
     <MarketTicker
-      items={indices}
+      items={items}
       loading={loading}
+      speedSeconds={prefs.speedSeconds}
       onSelect={(item) => {
         // Metals: open the underlying futures symbol in the stock detail view
         navigate(`/stock/${encodeURIComponent(item.symbol)}`);

@@ -6,7 +6,9 @@
 import { useEffect, useState } from 'react';
 
 const TEXT_SIZE_KEY = 'app_text_size:v1';
-const TICKER_KEY = 'app_ticker_tape:v2';
+const TICKER_KEY = 'app_ticker_tape:v3';
+// v2 only knew the Indian indices; US indices and metals start switched on.
+const TICKER_KEY_V2 = 'app_ticker_tape:v2';
 
 export const DEFAULT_TEXT_SIZE = 100;
 export const MIN_TEXT_SIZE = 70;
@@ -63,21 +65,29 @@ export function useTextSize(): [number, (pct: number) => void] {
 }
 
 // ── Ticker tape ──────────────────────────────────────────────────────────
-// Preset symbols the user can toggle on/off. These match the six Indian
-// indices our MarketIndices helper already knows how to batch-fetch from
-// the upstream, so adding/removing one is a one-click flip.
+// Controls the index strip on the Stocks and F&O home pages (MarketIndices).
 export interface TickerTapeSymbolSpec {
-  symbol: string;        // Yahoo-style index symbol, e.g. "^NSEI"
-  display: string;       // short label rendered on the ticker, e.g. "NIFTY"
+  symbol: string;        // Yahoo-style symbol, the strip's own key
+  display: string;
+  group: 'india' | 'us' | 'metals';
 }
 
 export const TICKER_TAPE_PRESETS: TickerTapeSymbolSpec[] = [
-  { symbol: '^NSEI',     display: 'NIFTY 50' },
-  { symbol: '^BSESN',    display: 'SENSEX' },
-  { symbol: '^NSEBANK',  display: 'BANKNIFTY' },
-  { symbol: '^CNXFIN',   display: 'FINNIFTY' },
-  { symbol: '^NSEMIDCP', display: 'MIDCPNIFTY' },
-  { symbol: '^BSEBANK',  display: 'BANKEX' },
+  { symbol: '^NSEI',     display: 'NIFTY 50',     group: 'india' },
+  { symbol: '^BSESN',    display: 'SENSEX',       group: 'india' },
+  { symbol: '^NSEBANK',  display: 'BANK NIFTY',   group: 'india' },
+  { symbol: '^CNXFIN',   display: 'FINNIFTY',     group: 'india' },
+  { symbol: '^NSEMIDCP', display: 'MIDCPNIFTY',   group: 'india' },
+  { symbol: '^BSEBANK',  display: 'BANKEX',       group: 'india' },
+  { symbol: '^GSPC',     display: 'S&P 500',      group: 'us' },
+  { symbol: '^IXIC',     display: 'NASDAQ',       group: 'us' },
+  { symbol: '^DJI',      display: 'DOW JONES',    group: 'us' },
+  { symbol: '^RUT',      display: 'RUSSELL 2000', group: 'us' },
+  { symbol: '^VIX',      display: 'VIX',          group: 'us' },
+  { symbol: 'GC=F',      display: 'GOLD',         group: 'metals' },
+  { symbol: 'SI=F',      display: 'SILVER',       group: 'metals' },
+  { symbol: 'PA=F',      display: 'PALLADIUM',    group: 'metals' },
+  { symbol: 'PL=F',      display: 'PLATINUM',     group: 'metals' },
 ];
 
 export interface TickerTapePrefs {
@@ -92,9 +102,8 @@ export interface TickerTapePrefs {
 
 const DEFAULT_TICKER: TickerTapePrefs = {
   enabled: true,
-  // Ship with the three everyone watches; the settings page lets users turn
-  // the other three on.
-  symbols: ['^NSEI', '^BSESN', '^NSEBANK'],
+  // Everything the strip has always shown; the other three are opt-in.
+  symbols: TICKER_TAPE_PRESETS.map(p => p.symbol).filter(s => !['^CNXFIN', '^NSEMIDCP', '^BSEBANK'].includes(s)),
   includeWatchlist: false,
   speedSeconds: 60,
 };
@@ -102,9 +111,13 @@ const DEFAULT_TICKER: TickerTapePrefs = {
 export const tickerTapeStore = {
   get(): TickerTapePrefs {
     try {
-      const raw = localStorage.getItem(TICKER_KEY);
+      const current = localStorage.getItem(TICKER_KEY);
+      const raw = current ?? localStorage.getItem(TICKER_KEY_V2);
       if (!raw) return DEFAULT_TICKER;
       const parsed = JSON.parse(raw) as Partial<TickerTapePrefs>;
+      if (current === null && Array.isArray(parsed.symbols)) {
+        parsed.symbols = [...parsed.symbols, ...TICKER_TAPE_PRESETS.filter(p => p.group !== 'india').map(p => p.symbol)];
+      }
       const valid = new Set(TICKER_TAPE_PRESETS.map(p => p.symbol));
       // IMPORTANT: preserve an explicit empty list — a user who turned every
       // index off should see no ticker, not the defaults smuggled back in.

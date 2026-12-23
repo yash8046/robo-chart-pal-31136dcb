@@ -1,12 +1,13 @@
-// Ticker Tape preferences — enable, pick which indices scroll, fold in
-// the user's watchlist, and tune scroll speed. The actual band is mounted
-// in the app shell and reads live index prices from the same batched
-// upstream endpoint the home page's MarketIndices bar uses.
+// Ticker Tape preferences — controls the index strip under the header on the
+// Stocks and F&O home pages (components/MarketIndices): on/off, which symbols
+// scroll, the user's watchlist, and scroll speed.
 
 import ToolLayout from '@/components/tools/ToolLayout';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
+import { resolveHomeRegion } from '@/components/MarketIndices';
+import { useTradingStore } from '@/stores/tradingStore';
 import {
   TICKER_TAPE_PRESETS,
   tickerTapeStore,
@@ -15,6 +16,9 @@ import {
 
 export default function TickerTapePage() {
   const [prefs, set] = useTickerTape();
+  const region = resolveHomeRegion(useTradingStore(s => s.marketRegion));
+  // US indices only ever appear on the Stocks page of a US-market account.
+  const presets = TICKER_TAPE_PRESETS.filter(p => region === 'US' || p.group !== 'us');
   const dim = !prefs.enabled && 'opacity-50 pointer-events-none';
 
   return (
@@ -24,7 +28,7 @@ export default function TickerTapePage() {
           <div className="min-w-0">
             <h2 className="text-sm font-semibold">Show ticker tape</h2>
             <p className="text-[11px] text-muted-foreground">
-              Scrolling price band pinned just below the app header on every page.
+              Scrolling price strip at the top of the Stocks and F&O pages.
             </p>
           </div>
           <Switch
@@ -36,10 +40,10 @@ export default function TickerTapePage() {
       </section>
 
       <section className={cn('glass-card space-y-3 rounded-2xl p-5', dim)}>
-        <h2 className="text-sm font-semibold">Indices</h2>
-        <p className="text-[11px] text-muted-foreground">Tap to include or hide an index on the ticker.</p>
+        <h2 className="text-sm font-semibold">Indices and metals</h2>
+        <p className="text-[11px] text-muted-foreground">{region === 'US' ? 'Tap to include or hide. Indian indices, palladium and platinum appear on the F&O page.' : 'Tap to include or hide on the ticker.'}</p>
         <div className="flex flex-wrap gap-2">
-          {TICKER_TAPE_PRESETS.map(p => {
+          {presets.map(p => {
             const active = prefs.symbols.includes(p.symbol);
             return (
               <button
