@@ -3,6 +3,12 @@
 // matching the layout ZeroStake renders on its stock sheet. Data source is
 // the upstream `tr_live_book` CASH endpoint, proxied through the `market-data`
 // edge function. Polls every 5s while the market is open.
+//
+// After-hours behaviour (ZS parity): the upstream endpoint returns an empty
+// book once the session closes. We cache the last non-empty snapshot per
+// (symbol, exchange) in localStorage and show it with an "After hours" badge
+// so the user still sees the closing buy/sell percentage, instead of a dead
+// "No market depth" strip.
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BarChart3 } from 'lucide-react';
 import { getMarketDepth, type NseExchange, type MarketDepth } from '@/lib/stocks/stocksApi';
@@ -11,6 +17,41 @@ interface Props {
   symbol: string;
   exchange?: NseExchange;
   ohlc?: { open: number | null; high: number | null; low: number | null; close: number | null };
+}
+
+interface CachedDepth {
+  depth: MarketDepth;
+  savedAt: number;
+}
+
+const DEPTH_CACHE_PREFIX = 'depth:cash:v1:';
+
+function readCachedDepth(key: string): CachedDepth | null {
+  try {
+    const raw = localStorage.getItem(DEPTH_CACHE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedDepth;
+    if (!parsed?.depth || !Number.isFinite(parsed.savedAt)) return null;
+    return parsed;
+  } catch { return null; }
+}
+
+function writeCachedDepth(key: string, depth: MarketDepth): void {
+  try {
+    const total = (depth.totalBuyQty ?? 0) + (depth.totalSellQty ?? 0);
+    if (total <= 0) return;
+    localStorage.setItem(DEPTH_CACHE_PREFIX + key, JSON.stringify({ depth, savedAt: Date.now() } satisfies CachedDepth));
+  } catch { /* quota or private mode */ }
+}
+
+function fmtAgeLabel(ms: number): string {
+  const mins = Math.floor(ms / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} d ago`;
 }
 
 const fmtQty = (n: number): string => {
@@ -25,9 +66,21 @@ const fmtPrice = (n: number | null | undefined): string =>
   n == null || !Number.isFinite(n) ? '—' : `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function StockMarketDepth({ symbol, exchange = 'NSE', ohlc }: Props) {
-  const [depth, setDepth] = useState<MarketDepth | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `${exchange}:${symbol.toUpperCase()}`;
+  // Hydrate from the last-known snapshot first so the strip never flashes
+  // empty while the first fetch is in flight (ZS parity).
+  const [cached, setCached] = useState<CachedDepth | null>(() => readCachedDepth(cacheKey));
+  const [live, setLive] = useState<MarketDepth | null>(null);
+  const [loading, setLoading] = useState(!cached);
   const aliveRef = useRef(true);
+
+  // Re-hydrate when the (symbol, exchange) key changes so a tab switch
+  // lands on the right stock's last snapshot instantly.
+  useEffect(() => {
+    setCached(readCachedDepth(cacheKey));
+    setLive(null);
+    setLoading(true);
+  }, [cacheKey]);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -35,7 +88,17 @@ export function StockMarketDepth({ symbol, exchange = 'NSE', ohlc }: Props) {
     const tick = async () => {
       try {
         const d = await getMarketDepth(symbol, exchange);
-        if (aliveRef.current) { setDepth(d); setLoading(false); }
+        if (aliveRef.current) {
+          setLive(d);
+          setLoading(false);
+          if (d) {
+            const total = (d.totalBuyQty ?? 0) + (d.totalSellQty ?? 0);
+            if (total > 0) {
+              writeCachedDepth(cacheKey, d);
+              setCached({ depth: d, savedAt: Date.now() });
+            }
+          }
+        }
       } catch {
         if (aliveRef.current) setLoading(false);
       }
@@ -43,30 +106,45 @@ export function StockMarketDepth({ symbol, exchange = 'NSE', ohlc }: Props) {
     };
     tick();
     return () => { aliveRef.current = false; if (timer) clearTimeout(timer); };
-  }, [symbol, exchange]);
+  }, [symbol, exchange, cacheKey]);
 
+  // Prefer live when it has data, otherwise fall back to the cached
+  // snapshot so the bar keeps reading after market close.
+  const liveTotal = (live?.totalBuyQty ?? 0) + (live?.totalSellQty ?? 0);
+  const depth: MarketDepth | null = liveTotal > 0 ? live : (cached?.depth ?? live);
+  const isSnapshot = liveTotal <= 0 && !!cached;
   const total = (depth?.totalBuyQty ?? 0) + (depth?.totalSellQty ?? 0);
   const buyPct = total > 0 ? Math.round(((depth?.totalBuyQty ?? 0) / total) * 1000) / 10 : 0;
   const sellPct = total > 0 ? 100 - buyPct : 0;
+  const ageLabel = isSnapshot && cached ? fmtAgeLabel(Date.now() - cached.savedAt) : null;
 
   return (
     <div className="space-y-3">
       {/* Market Depth card */}
       <div className="rounded-2xl bg-card/40 p-4">
-        <div className="flex items-center gap-2 mb-3">
-          <span className="rounded-md bg-primary/10 p-1">
-            <BarChart3 className="w-3.5 h-3.5 text-primary" />
-          </span>
-          <span className="text-xs font-semibold text-foreground/80">Market Depth</span>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <span className="rounded-md bg-primary/10 p-1">
+              <BarChart3 className="w-3.5 h-3.5 text-primary" />
+            </span>
+            <span className="text-xs font-semibold text-foreground/80">Market Depth</span>
+          </div>
+          {/* After-hours badge — shown only when we're serving a cached
+              snapshot because the upstream live book is empty. */}
+          {isSnapshot && (
+            <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-warning">
+              After hours · {ageLabel}
+            </span>
+          )}
         </div>
 
-        {loading ? (
+        {loading && !cached ? (
           <div className="flex items-center justify-between text-xs text-muted-foreground/60 py-2">
             <span>Loading depth…</span>
           </div>
         ) : total <= 0 ? (
           <p className="text-[11px] text-muted-foreground/60 py-2">
-            No market depth right now. It shows while the market is open.
+            Depth will appear once the stock has traded in a live session.
           </p>
         ) : (
           <>

@@ -214,8 +214,7 @@ const Index = () => {
       }).map(({ keywords, ...row }) => row)
     : [];
 
-
-  const searchResults = searchQuery
+  const localResults = searchQuery
     ? [
         ...commodityMatches,
         ...masterStocks
@@ -224,7 +223,55 @@ const Index = () => {
             s.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
             s.name.toLowerCase().includes(searchQuery.toLowerCase())
           ),
-      ].slice(0, 10)
+      ]
+    : [];
+
+  // ZS-parity: once the local master list runs thin, hit the upstream global
+  // symbol index through `market-data action: 'search'`. Lets the user find
+  // any NSE/BSE stock we haven't pre-seeded. Debounced; only fires when the
+  // local list returns fewer than 4 hits so we don't call out on every char.
+  const [upstreamResults, setUpstreamResults] = useState<MasterStock[]>([]);
+  const upstreamSeqRef = useRef(0);
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed || trimmed.length < 2 || localResults.length >= 4) {
+      setUpstreamResults([]);
+      return;
+    }
+    const seq = ++upstreamSeqRef.current;
+    const t = window.setTimeout(async () => {
+      try {
+        const r = await supabase.functions.invoke('market-data', { body: { action: 'search', query: trimmed, limit: 12 } });
+        if (seq !== upstreamSeqRef.current || r.error) return;
+        type UpstreamHit = { symbol: string | null; nseScriptCode: string | null; bseScriptCode: string | null; title: string; exchange: string | null; entityType: string | null };
+        const hits = ((r.data as { hits?: UpstreamHit[] })?.hits ?? [])
+          .filter(h => h.entityType === 'Stocks')
+          .map(h => {
+            const sym = (h.symbol ?? h.nseScriptCode ?? h.bseScriptCode ?? '').toUpperCase();
+            if (!sym) return null;
+            const isUs = h.exchange && !['NSE', 'BSE'].includes(h.exchange.toUpperCase());
+            return { symbol: sym, name: h.title, yahoo_symbol: isUs ? sym : `${sym}.NS` } as MasterStock;
+          })
+          .filter((x): x is MasterStock => x !== null);
+        setUpstreamResults(hits);
+      } catch { if (seq === upstreamSeqRef.current) setUpstreamResults([]); }
+    }, 220);
+    return () => window.clearTimeout(t);
+  }, [searchQuery, localResults.length]);
+
+  const searchResults = searchQuery
+    ? (() => {
+        const seen = new Set<string>();
+        const out: MasterStock[] = [];
+        for (const row of [...localResults, ...upstreamResults]) {
+          const key = String(row.symbol).toUpperCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push(row);
+          if (out.length >= 12) break;
+        }
+        return out;
+      })()
     : [];
 
 

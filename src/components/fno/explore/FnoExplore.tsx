@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import MarketViewTabs from '@/components/home/MarketViewTabs';
@@ -19,6 +19,7 @@ import {
 } from '@/lib/fno/explore';
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import type { FnoSection } from '../shell/sections';
+import { nseLogoPath, symbolLogoUrl } from '@/lib/tools/symbolLogo';
 
 const PANES = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -79,9 +80,46 @@ function useSaved(read: () => SavedContract[]) {
 const pctText = (p: number | null) => p == null ? '—' : `${p > 0 ? '+' : ''}${p.toFixed(2)}%`;
 const tone = (p: number | null) => p == null || p === 0 ? 'text-muted-foreground' : p > 0 ? 'text-gain' : 'text-loss';
 
+// Indices never have an underlying logo — show the colored TypeBadge
+// directly. Stock & commodity futures/options use the TradingView
+// SVG proxy same as ZS does on its contract cards.
+const INDEX_UNDERLYINGS = new Set(['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX', 'BANKEX']);
+
 function TypeBadge({ type }: { type: FnoContractItem['type'] }) {
   return <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-[9px] font-bold',
     type === 'CE' ? 'bg-gain/10 text-gain' : type === 'PE' ? 'bg-loss/10 text-loss' : 'bg-primary/10 text-primary')}>{type === 'IDX' ? 'IDX' : type}</span>;
+}
+
+/** Combined logo + side badge for an F&O contract card (ZS parity).
+ *  Shows the underlying's TradingView-CDN logo with a tiny CE/PE/FUT
+ *  pip in the bottom-right; falls back to the colored TypeBadge when
+ *  no logo exists or the image fails to load. */
+function ContractLogo({ symbol, type }: { symbol: string; type: FnoContractItem['type'] }) {
+  const [failed, setFailed] = useState(false);
+  const isIndex = INDEX_UNDERLYINGS.has(symbol.toUpperCase());
+  const logo = isIndex ? null : symbolLogoUrl(nseLogoPath(symbol));
+  if (!logo || failed) return <TypeBadge type={type} />;
+  return (
+    <span className="relative inline-block h-8 w-8 shrink-0">
+      <img
+        src={logo}
+        alt=""
+        width={32}
+        height={32}
+        loading="lazy"
+        className="h-8 w-8 rounded-full bg-muted/40 object-contain p-0.5"
+        onError={() => setFailed(true)}
+      />
+      {type !== 'IDX' && (
+        <span className={cn(
+          'absolute -bottom-0.5 -right-0.5 grid h-3.5 min-w-[18px] place-items-center rounded-full border border-background px-0.5 text-[7px] font-bold leading-none',
+          type === 'CE' ? 'bg-gain text-background' : type === 'PE' ? 'bg-loss text-background' : 'bg-primary text-background',
+        )}>
+          {type}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function Heading({ title, action }: { title: string; action?: ReactNode }) {
@@ -95,7 +133,7 @@ function ContractCard({ c, onOpen }: { c: FnoContractItem; onOpen: (c: FnoContra
     <div className="relative">
       <button type="button" onClick={() => onOpen(c)} aria-label={`Open ${contractName(c)} quick actions`} className="flex min-h-[92px] w-full flex-col justify-between rounded-xl border border-border/30 bg-card/80 p-3 text-left shadow-sm transition-transform duration-100 active:scale-[0.98]">
         <div className="flex items-center gap-2 pr-7">
-          <TypeBadge type={c.type} />
+          <ContractLogo symbol={c.symbol} type={c.type} />
           <div className="min-w-0">
             <p className="truncate text-[12px] font-semibold text-foreground">{c.type === 'CE' || c.type === 'PE' ? `${c.strike} ${c.type}` : contractName(c)}</p>
             <p className="truncate text-[10px] text-muted-foreground">{c.type === 'IDX' ? 'Index' : `${c.type === 'FUT' ? 'Futures' : c.symbol}${c.expiry ? ` · ${fmtExpiry(c.expiry)}` : ''}`}</p>
@@ -149,7 +187,7 @@ function ContractGridSkeleton({ count, desktop }: { count: number; desktop: bool
 function SmallItem({ c, onClick }: { c: SavedContract & { live?: boolean }; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="h-[88px] w-[96px] flex-shrink-0 rounded-xl bg-card p-2 text-center transition-transform duration-100 active:scale-95">
-      <div className="mx-auto mb-1 flex justify-center"><TypeBadge type={c.type} /></div>
+      <div className="mx-auto mb-1 flex justify-center"><ContractLogo symbol={c.symbol} type={c.type} /></div>
       <p className="truncate text-[11px] font-semibold text-foreground">{c.type === 'IDX' || c.type === 'FUT' ? contractName(c) : `${c.strike} ${c.type}`}</p>
       <p className="truncate text-[10px] font-semibold text-foreground">{c.ltp > 0 ? inr(c.ltp) : '—'}</p>
       <p className={cn('truncate text-[10px] font-medium', tone(c.changePct))}>{pctText(c.changePct)}</p>
@@ -274,8 +312,44 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
     label: string;
     sub: string;
     sideBadge?: 'CE' | 'PE';
+    logoUrl?: string | null;
     onPick: () => void;
   };
+
+  // ZS-parity upstream fallback. When the user's query matches thin local
+  // instrument results (fewer than 3) we hit `tools-fno-search`, which
+  // searches `fno_instrument_specs` and falls back to Groww's search for
+  // broader coverage (and ships logos for stock F&O underlyings).
+  type UpstreamHit = { underlying: string; name: string; segment: string; exchange: string; lotSize: number | null; yahoo: string | null; logoUrl: string | null; source: 'local' | 'groww'; score: number };
+  const [upstreamHits, setUpstreamHits] = useState<UpstreamHit[]>([]);
+  const upstreamSeq = useRef(0);
+  useEffect(() => {
+    const trimmed = query.trim();
+    // Bail early when strikes are embedded ("nifty 25500") — those cards
+    // come from local instruments; the upstream layer is for discovering
+    // new underlyings only.
+    const hasStrike = /\b\d{2,6}\b/.test(trimmed);
+    if (!trimmed || trimmed.length < 2 || hasStrike) {
+      setUpstreamHits([]);
+      return;
+    }
+    const localCount = instruments.filter(i => {
+      const t = trimmed.toLowerCase();
+      return i.symbol.toLowerCase().includes(t) || i.name.toLowerCase().includes(t);
+    }).length;
+    if (localCount >= 3) { setUpstreamHits([]); return; }
+    const seq = ++upstreamSeq.current;
+    const t = window.setTimeout(async () => {
+      try {
+        const { supabase } = await import('@/integrations/supabase/client');
+        const r = await supabase.functions.invoke('tools-fno-search', { body: { query: trimmed, limit: 10 } });
+        if (seq !== upstreamSeq.current || r.error) return;
+        const hits = ((r.data as { hits?: UpstreamHit[] })?.hits ?? []).filter(h => h.underlying);
+        setUpstreamHits(hits);
+      } catch { if (seq === upstreamSeq.current) setUpstreamHits([]); }
+    }, 220);
+    return () => window.clearTimeout(t);
+  }, [query, instruments]);
 
   const results = useMemo<SearchResult[]>(() => {
     const raw = query.trim().toLowerCase();
@@ -316,7 +390,6 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
         textToks.every(t => sym.includes(t) || name.includes(t))
       );
     }).slice(0, 6);
-    if (!matched.length) return [];
 
     const dispatch = (p: PendingInspect) => {
       setQuery('');
@@ -344,7 +417,8 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
         }
         continue;
       }
-      // Bare symbol match — one card.
+      // Bare symbol match — one card. Local instruments already have
+      // trading-engine support so we can open a FUT inspect immediately.
       out.push({
         id: `${i.symbol}-u`,
         label: i.symbol,
@@ -353,9 +427,27 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
       });
     }
 
+    // ZS-parity: append upstream-discovered underlyings not already in
+    // the local matches. Clicking one switches to that symbol and tries
+    // to open a FUT inspect; if the instrument isn't in the live specs
+    // list, that falls back to showing the symbol in explore.
+    if (strike == null) {
+      const seen = new Set(out.map(r => r.label.toUpperCase()));
+      for (const g of upstreamHits) {
+        if (seen.has(g.underlying.toUpperCase())) continue;
+        out.push({
+          id: `${g.underlying}-g`,
+          label: g.underlying,
+          sub: g.source === 'groww' ? `${g.name} · ${g.exchange} · ${g.segment}` : `${g.name}${g.lotSize ? ` · Lot ${g.lotSize}` : ''} · ${g.exchange}`,
+          logoUrl: g.logoUrl,
+          onPick: () => dispatch({ symbol: g.underlying, kind: 'FUT' }),
+        });
+      }
+    }
+
     return out.slice(0, 20);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, instruments, symbol, rows, board, expiry]);
+  }, [query, instruments, symbol, rows, board, expiry, upstreamHits]);
 
   const searchBar = (
     <div className="relative">
@@ -384,9 +476,26 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
               key={r.id}
               type="button"
               onMouseDown={() => r.onPick()}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/20"
+              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/20"
             >
-              <span className="min-w-0">
+              {/* Logo (upstream-supplied) or 2-letter fallback — same
+                  grammar as the stock search row. */}
+              {r.logoUrl ? (
+                <img
+                  src={r.logoUrl}
+                  alt=""
+                  width={28}
+                  height={28}
+                  loading="lazy"
+                  className="h-7 w-7 shrink-0 rounded-md bg-muted/40 object-contain"
+                  onError={e => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
+                />
+              ) : (
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted/40 text-[10px] font-semibold text-muted-foreground">
+                  {r.label.slice(0, 2)}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-semibold text-foreground">{r.label}</span>
                 <span className="block truncate text-[10px] text-muted-foreground/60">{r.sub}</span>
               </span>

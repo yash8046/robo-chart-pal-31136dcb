@@ -14,6 +14,39 @@ import { getMarketDepth, type NseExchange, type MarketDepth } from '@/lib/stocks
 
 const POLL_MS = 5_000;
 
+// Cache the last non-empty book in localStorage so the ladder stays
+// populated after market close (ZS parity). Shows an "After hours"
+// badge on the totals strip.
+interface CachedBook { depth: MarketDepth; savedAt: number }
+const BOOK_CACHE_PREFIX = 'depth:book:v1:';
+
+function readBookCache(key: string): CachedBook | null {
+  try {
+    const raw = localStorage.getItem(BOOK_CACHE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedBook;
+    if (!parsed?.depth || !Number.isFinite(parsed.savedAt)) return null;
+    return parsed;
+  } catch { return null; }
+}
+
+function writeBookCache(key: string, depth: MarketDepth): void {
+  try {
+    if ((depth.bids?.length ?? 0) + (depth.asks?.length ?? 0) === 0) return;
+    localStorage.setItem(BOOK_CACHE_PREFIX + key, JSON.stringify({ depth, savedAt: Date.now() } satisfies CachedBook));
+  } catch { /* quota or private mode */ }
+}
+
+function bookAgeLabel(ms: number): string {
+  const mins = Math.floor(ms / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
 const fmtQty = (n: number): string => {
   if (!Number.isFinite(n) || n <= 0) return '—';
   if (n >= 10_000_000) return `${(n / 10_000_000).toFixed(2)}Cr`;
@@ -26,9 +59,17 @@ const fmtPrice = (n: number): string =>
   n > 0 ? `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—';
 
 export function OrderBookDepth({ symbol, exchange = 'NSE' }: { symbol: string; exchange?: NseExchange }) {
-  const [depth, setDepth] = useState<MarketDepth | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `${exchange}:${symbol.toUpperCase()}`;
+  const [cached, setCached] = useState<CachedBook | null>(() => readBookCache(cacheKey));
+  const [live, setLive] = useState<MarketDepth | null>(null);
+  const [loading, setLoading] = useState(!cached);
   const aliveRef = useRef(true);
+
+  useEffect(() => {
+    setCached(readBookCache(cacheKey));
+    setLive(null);
+    setLoading(true);
+  }, [cacheKey]);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -36,7 +77,14 @@ export function OrderBookDepth({ symbol, exchange = 'NSE' }: { symbol: string; e
     const tick = async () => {
       try {
         const d = await getMarketDepth(symbol, exchange);
-        if (aliveRef.current) { setDepth(d); setLoading(false); }
+        if (aliveRef.current) {
+          setLive(d);
+          setLoading(false);
+          if (d && (d.bids.length + d.asks.length > 0)) {
+            writeBookCache(cacheKey, d);
+            setCached({ depth: d, savedAt: Date.now() });
+          }
+        }
       } catch {
         if (aliveRef.current) setLoading(false);
       }
@@ -44,8 +92,11 @@ export function OrderBookDepth({ symbol, exchange = 'NSE' }: { symbol: string; e
     };
     tick();
     return () => { aliveRef.current = false; if (timer) clearTimeout(timer); };
-  }, [symbol, exchange]);
+  }, [symbol, exchange, cacheKey]);
 
+  const liveHasLevels = (live?.bids.length ?? 0) + (live?.asks.length ?? 0) > 0;
+  const depth: MarketDepth | null = liveHasLevels ? live : (cached?.depth ?? live);
+  const isSnapshot = !liveHasLevels && !!cached;
   const bids = (depth?.bids ?? []).slice(0, 5);
   const asks = (depth?.asks ?? []).slice(0, 5);
   const totalBuyQty = depth?.totalBuyQty ?? bids.reduce((s, r) => s + r.quantity, 0);
@@ -63,14 +114,23 @@ export function OrderBookDepth({ symbol, exchange = 'NSE' }: { symbol: string; e
 
   return (
     <div className="rounded-2xl border border-border/50 bg-card/40 p-3">
-      {loading ? (
+      {loading && !cached ? (
         <div className="py-4 text-center text-xs text-muted-foreground/60">Loading order book…</div>
       ) : !hasLevels ? (
         <p className="py-3 text-center text-[11px] text-muted-foreground/60">
-          No live order book right now. Opens with the market.
+          Order book appears once the stock trades in a live session.
         </p>
       ) : (
         <>
+          {/* After-hours badge — shown when live book is empty and we're
+              serving a cached snapshot. */}
+          {isSnapshot && cached && (
+            <div className="mb-1 flex items-center justify-end">
+              <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-warning">
+                After hours · {bookAgeLabel(Date.now() - cached.savedAt)}
+              </span>
+            </div>
+          )}
           {/* Column headers */}
           <div className="grid grid-cols-2 gap-3 px-1 pb-2 text-[10.5px] text-muted-foreground/60">
             <div className="flex justify-between">

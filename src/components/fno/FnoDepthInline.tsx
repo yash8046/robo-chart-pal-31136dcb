@@ -5,9 +5,13 @@
  *  sheet as a drop-down, not cover the sheet with a modal.
  *
  *  Polls every 2 s while mounted and unmounts stop the poll (parent
- *  only renders this when the collapsible is open). Falls back to a
- *  "Live depth unavailable" line when the contractId isn't in the
- *  upstream (off-hours, unknown weekly series, non-NSE/BSE contract). */
+ *  only renders this when the collapsible is open).
+ *
+ *  After-hours behaviour (ZS parity): the upstream endpoint returns an
+ *  empty book once the session closes. We cache the last non-empty
+ *  snapshot per contract in localStorage and show it with an
+ *  "After hours" badge so the ladder stays populated with the closing
+ *  bids/asks + percentage instead of flipping to "unavailable". */
 import { useEffect, useRef, useState } from 'react';
 import { getFnoMarketDepth, type MarketDepth, type FnoDepthExchange } from '@/lib/stocks/stocksApi';
 import { cn } from '@/lib/utils';
@@ -15,6 +19,36 @@ import { cn } from '@/lib/utils';
 interface Props {
   contractId: string | null;
   exchange?: FnoDepthExchange;
+}
+
+interface CachedFnoDepth { depth: MarketDepth; savedAt: number }
+const FNO_DEPTH_CACHE_PREFIX = 'depth:fno:v1:';
+
+function readFnoCache(key: string): CachedFnoDepth | null {
+  try {
+    const raw = localStorage.getItem(FNO_DEPTH_CACHE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedFnoDepth;
+    if (!parsed?.depth || !Number.isFinite(parsed.savedAt)) return null;
+    return parsed;
+  } catch { return null; }
+}
+
+function writeFnoCache(key: string, depth: MarketDepth): void {
+  try {
+    if ((depth.bids?.length ?? 0) + (depth.asks?.length ?? 0) === 0) return;
+    localStorage.setItem(FNO_DEPTH_CACHE_PREFIX + key, JSON.stringify({ depth, savedAt: Date.now() } satisfies CachedFnoDepth));
+  } catch { /* quota or private mode */ }
+}
+
+function ageLabel(ms: number): string {
+  const mins = Math.floor(ms / 60_000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d`;
 }
 
 const fmtQty = (n: number): string => {
@@ -29,51 +63,57 @@ const fmtPrice = (n: number): string =>
   `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) {
-  const [depth, setDepth] = useState<MarketDepth | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [, setErr] = useState(false);
+  const cacheKey = `${exchange}:${contractId ?? ''}`;
+  // Hydrate from the last-known snapshot so the ladder stays populated
+  // after market close instead of flipping to "unavailable".
+  const [cached, setCached] = useState<CachedFnoDepth | null>(() => (contractId ? readFnoCache(cacheKey) : null));
+  const [live, setLive] = useState<MarketDepth | null>(null);
+  const [loading, setLoading] = useState(!cached);
   const aliveRef = useRef(true);
 
+  // Re-hydrate when the contract/exchange changes.
   useEffect(() => {
-    if (!contractId) { setErr(true); setLoading(false); return; }
-    aliveRef.current = true;
+    setCached(contractId ? readFnoCache(cacheKey) : null);
+    setLive(null);
     setLoading(true);
-    // Don't reset depth on contract/exchange change — we want to keep
-    // whatever's on screen while the next fetch is in flight.
-    setErr(false);
+  }, [cacheKey, contractId]);
+
+  useEffect(() => {
+    if (!contractId) { setLoading(false); return; }
+    aliveRef.current = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tick = async () => {
       try {
         const d = await getFnoMarketDepth(contractId, exchange);
         if (!aliveRef.current) return;
-        // Only replace the on-screen snapshot when the new one is real
-        // data. A null / empty response (market closed, upstream hiccup,
-        // weekly expiry gone) leaves the last good snapshot visible so
-        // the depth doesn't flash in and out as the market goes closed.
         if (d && (d.bids.length + d.asks.length) > 0) {
-          setDepth(d);
-          setErr(false);
-        } else if (!depth) {
-          setErr(true);
+          setLive(d);
+          writeFnoCache(cacheKey, d);
+          setCached({ depth: d, savedAt: Date.now() });
+        } else {
+          setLive(d); // keep live null-marker but don't clear cached
         }
         setLoading(false);
       } catch {
-        if (aliveRef.current && !depth) { setErr(true); setLoading(false); }
+        if (aliveRef.current) setLoading(false);
       }
       if (aliveRef.current) timer = setTimeout(tick, 2000);
     };
     tick();
     return () => { aliveRef.current = false; if (timer) clearTimeout(timer); };
-    // Intentionally omit `depth` from deps — it changes every tick and would
-    // re-run the effect instead of keeping the poll going.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contractId, exchange]);
+  }, [contractId, exchange, cacheKey]);
+
+  // Prefer live when it has data, otherwise the cached snapshot. Mark
+  // as snapshot when the ladder isn't live so the UI can badge it.
+  const liveHasData = (live?.bids.length ?? 0) + (live?.asks.length ?? 0) > 0;
+  const depth: MarketDepth | null = liveHasData ? live : (cached?.depth ?? live);
+  const isSnapshot = !liveHasData && !!cached;
 
   if (loading && !depth) {
     return <p className="py-3 text-center text-[11px] text-muted-foreground">Loading depth…</p>;
   }
   if (!depth || (depth.bids.length + depth.asks.length === 0)) {
-    return <p className="py-3 text-center text-[11px] text-muted-foreground">Live depth unavailable for this contract.</p>;
+    return <p className="py-3 text-center text-[11px] text-muted-foreground">Depth will appear once the contract has traded in a live session.</p>;
   }
 
   // "Buy / Sell orders" percentages are a share of the TOTAL QUANTITY sitting
@@ -88,6 +128,13 @@ export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) 
 
   return (
     <>
+      {isSnapshot && cached && (
+        <div className="mb-1 flex items-center justify-end">
+          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-warning">
+            After hours · {ageLabel(Date.now() - cached.savedAt)} ago
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-x-3 text-[10px]">
         <div className="flex items-center justify-between pb-1 text-muted-foreground">
           <span>Bid price</span><span>Qty</span>

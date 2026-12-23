@@ -11,6 +11,39 @@ import { findInstrument } from '../../../supabase/functions/_shared/options/inst
 import FnoDepthInline from './FnoDepthInline';
 import type { FnoDepthExchange } from '@/lib/stocks/stocksApi';
 import type { FnoTicket } from './FnoTradeSheet';
+import { nseLogoPath, symbolLogoUrl } from '@/lib/tools/symbolLogo';
+
+// Which F&O underlyings are index products (no stock logo). Falls back to
+// the colored type pill (CALL/PUT/FUT/IDX).
+const INDEX_UNDERLYINGS = new Set(['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX', 'BANKEX']);
+
+function UnderlyingLogo({ symbol, type }: { symbol: string; type: FnoContractItem['type'] }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [symbol]);
+  const isIndex = INDEX_UNDERLYINGS.has(symbol.toUpperCase());
+  const logo = isIndex ? null : symbolLogoUrl(nseLogoPath(symbol));
+  if (!logo || failed) {
+    return (
+      <span className={cn(
+        'grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[11px] font-bold',
+        type === 'CE' ? 'bg-gain/10 text-gain' : type === 'PE' ? 'bg-loss/10 text-loss' : 'bg-primary/10 text-primary',
+      )}>
+        {symbol.slice(0, 3)}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={logo}
+      alt=""
+      width={44}
+      height={44}
+      loading="lazy"
+      className="h-11 w-11 shrink-0 rounded-2xl bg-muted/40 object-contain p-1"
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 interface Props {
   contract: FnoContractItem | null;
@@ -151,15 +184,20 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           <SheetHeader className="space-y-3 pr-12 text-left">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className={cn('rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em]', contract.type === 'CE' ? 'bg-gain/12 text-gain' : contract.type === 'PE' ? 'bg-loss/12 text-loss' : 'bg-primary/12 text-primary')}>{typeLabel(contract.type)}</span>
-                  <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-semibold', live ? 'bg-gain/10 text-gain' : 'bg-muted/60 text-muted-foreground')}>{live ? 'Live price' : source === 'model' ? 'Model value' : source === 'unavailable' ? 'Feed unavailable' : 'Saved price'}</span>
+              <div className="min-w-0 flex-1 flex items-start gap-3">
+                {/* Underlying logo — ZS parity. Shown for stock & commodity F&O;
+                    indices keep the CALL/PUT/FUT colored type badge. */}
+                <UnderlyingLogo symbol={contract.symbol} type={contract.type} />
+                <div className="min-w-0 flex-1">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <span className={cn('rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em]', contract.type === 'CE' ? 'bg-gain/12 text-gain' : contract.type === 'PE' ? 'bg-loss/12 text-loss' : 'bg-primary/12 text-primary')}>{typeLabel(contract.type)}</span>
+                    <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-semibold', live ? 'bg-gain/10 text-gain' : 'bg-muted/60 text-muted-foreground')}>{live ? 'Live price' : source === 'model' ? 'Model value' : source === 'unavailable' ? 'Feed unavailable' : 'Saved price'}</span>
+                  </div>
+                  <SheetTitle className="truncate text-[17px] font-semibold tracking-tight">{title}</SheetTitle>
+                  <SheetDescription className="mt-1 text-[11px]">
+                    {contract.expiry ? `${fmtExpiry(contract.expiry)} expiry` : contract.symbol}{contract.strike != null && contract.type !== 'FUT' ? ` · Strike ${contract.strike}` : ''}
+                  </SheetDescription>
                 </div>
-                <SheetTitle className="truncate text-[17px] font-semibold tracking-tight">{title}</SheetTitle>
-                <SheetDescription className="mt-1 text-[11px]">
-                  {contract.expiry ? `${fmtExpiry(contract.expiry)} expiry` : contract.symbol}{contract.strike != null && contract.type !== 'FUT' ? ` · Strike ${contract.strike}` : ''}
-                </SheetDescription>
               </div>
               <Button
                 variant="ghost"
