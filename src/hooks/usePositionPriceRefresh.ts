@@ -1,16 +1,25 @@
 /**
- * Hook to auto-refresh all stock & crypto position prices on mount.
- * Uses a 5-minute in-memory staleness window so reopening a page
- * within 5 min is instant; after that it re-fetches live prices.
+ * Auto-refresh portfolio prices on mount with ZS-parity source routing.
  *
- * Pass { stocks: true, crypto: true } to control which markets refresh.
- * Defaults to both.
+ * Stocks: a single batched call to `fetchPrices` (lib/priceSource.ts), which
+ * sends Indian tickers to the Groww `market-data action: 'quotes'` endpoint
+ * first and only falls back to Yahoo Finance for the handful that come back
+ * empty (plus any US equities, which Groww doesn't cover). Every resolved
+ * price carries a `source` tag that the store persists on the position so
+ * the portfolio UI can render a "Groww" / "Yahoo" / "—" provenance badge
+ * next to the number.
+ *
+ * Crypto: Binance (the same endpoint the user's existing crypto store uses).
+ * Groww doesn't quote crypto at all, so there's no routing choice to make.
+ *
+ * 5-minute in-memory staleness window — a tab switch within that window
+ * uses the last refresh instead of re-fetching.
  */
 import { useEffect, useRef } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
-import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { fetchAllTickers } from '@/lib/binanceApi';
+import { fetchPrices, type PricedSymbol } from '@/lib/priceSource';
 
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 let lastStockRefresh = 0;
@@ -32,7 +41,7 @@ export function usePositionPriceRefresh(options?: RefreshOptions) {
   const usdToInr = useCryptoStore((s) => s.usdToInr);
   const running = useRef(false);
 
-  // Stock price refresh
+  // Stock price refresh — Groww-first batch, Yahoo fallback per-symbol.
   useEffect(() => {
     if (!refreshStocks) return;
     if (stockPositions.length === 0 || running.current) return;
@@ -42,20 +51,31 @@ export function usePositionPriceRefresh(options?: RefreshOptions) {
     running.current = true;
 
     (async () => {
-      await Promise.allSettled(
-        stockPositions.map(async (pos) => {
-          try {
-            const sym = pos.yahooSymbol || pos.symbol;
-            const data = await fetchYahooFinanceData(sym, '1D', false, undefined, true, !!pos.yahooSymbol);
-            if (!active) return;
-            const price = data.regularMarketPrice || data.candles?.at(-1)?.close;
-            if (price && price > 0) {
-              // Display-only: stored position prices are refreshed server-side.
-              updateStockPrice(pos.symbol, price, data.previousClose || pos.entryPrice);
-            }
-          } catch {}
-        })
-      );
+      // One batch call instead of one request per position. fetchPrices
+      // partitions by routing internally: Indian tickers → Groww batched
+      // `market-data action: 'quotes'`; Groww misses + US tickers → Yahoo.
+      const targets: PricedSymbol[] = stockPositions.map(pos => ({
+        symbol: pos.symbol,
+        yahooSymbol: pos.yahooSymbol,
+        // Infer exchange from the Yahoo suffix: `.BO` → BSE, else NSE.
+        // Future: thread a real exchange field through the schema.
+        exchange: pos.yahooSymbol?.endsWith('.BO') ? 'BSE' : 'NSE',
+      }));
+
+      try {
+        const results = await fetchPrices(targets);
+        if (!active) return;
+        for (const pos of stockPositions) {
+          const r = results.get(pos.symbol.toUpperCase());
+          if (!r || r.price == null) continue;
+          const prev = r.prevClose ?? pos.entryPrice;
+          // Display-only: stored prices (paper-trade ledger) are refreshed
+          // server-side. We only update the local display + source badge.
+          updateStockPrice(pos.symbol, r.price, prev, r.source);
+        }
+      } catch {
+        /* non-fatal: the badge stays whatever it was */
+      }
       if (active) lastStockRefresh = Date.now();
       running.current = false;
     })();
@@ -63,7 +83,9 @@ export function usePositionPriceRefresh(options?: RefreshOptions) {
     return () => { active = false; };
   }, [refreshStocks, stockPositions.map((p) => `${p.id}:${p.yahooSymbol || ''}`).join(',')]);
 
-  // Crypto price refresh
+  // Crypto price refresh — Binance. Groww doesn't quote crypto, so there's
+  // no routing choice to make here. Yahoo would be a poor fit (slower,
+  // sparser coverage of altcoins).
   useEffect(() => {
     if (!refreshCrypto) return;
     if (cryptoPositions.length === 0) return;
@@ -93,7 +115,7 @@ export function usePositionPriceRefresh(options?: RefreshOptions) {
   }, [refreshCrypto, cryptoPositions.map((p) => `${p.id}:${p.pair}`).join(','), usdToInr]);
 }
 
-/** Force-clear the refresh cache so the next mount always fetches */
+/** Force-clear the refresh cache so the next mount always fetches. */
 export function invalidatePositionPriceCache() {
   lastStockRefresh = 0;
   lastCryptoRefresh = 0;

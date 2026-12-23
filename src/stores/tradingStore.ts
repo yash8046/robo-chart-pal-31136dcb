@@ -192,6 +192,14 @@ export interface Position {
   timestamp: number;
   /** Buy-side charges still allocated to the held quantity. */
   totalBuyCharges?: number;
+  /** Where the LIVE price came from on the last refresh. 'groww-upstream' is
+   *  the preferred Groww batch endpoint; 'yahoo-finance' means the Groww
+   *  response was missing/empty and we fell back; 'unavailable' when both
+   *  fail. Shown next to the price in the portfolio for ZS-parity
+   *  provenance. */
+  priceSource?: 'groww-upstream' | 'yahoo-finance' | 'cache' | 'unavailable';
+  /** Timestamp (ms) of the last price refresh. */
+  priceAt?: number;
 }
 
 export interface Trade {
@@ -220,6 +228,9 @@ export interface WatchlistItem {
   volume: string;
   type: 'stock' | 'crypto';
   yahooSymbol: string;
+  /** Last-refresh price provenance — same tags as Position.priceSource. */
+  priceSource?: 'groww-upstream' | 'yahoo-finance' | 'cache' | 'unavailable';
+  priceAt?: number;
 }
 
 export type OrderStatus = 'pending' | 'open' | 'filled' | 'partially_filled' | 'cancelled' | 'rejected' | 'executed';
@@ -325,7 +336,7 @@ interface TradingState {
   closePosition: (positionId: string) => Promise<boolean>;
   placeBracketOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, entryPrice: number, quantity: number, stopLossPrice: number, targetPrice: number) => Promise<boolean>;
   modifySlTp: (orderId: string, newPrice: number) => Promise<boolean>;
-  updatePrice: (symbol: string, price: number, prevClose: number) => void;
+  updatePrice: (symbol: string, price: number, prevClose: number, source?: 'groww-upstream' | 'yahoo-finance' | 'cache' | 'unavailable') => void;
   loadWatchlistFromDB: () => Promise<void>;
   loadUserWatchlist: () => Promise<void>;
   loadFromDB: () => Promise<void>;
@@ -675,7 +686,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     }
   },
 
-  updatePrice: (symbol, price, prevClose) => {
+  updatePrice: (symbol, price, prevClose, source) => {
     const state = get();
     const asset = state.watchlist.find((item) => item.symbol === symbol);
     // Bail out if nothing meaningful changed to prevent effect/render loops.
@@ -688,6 +699,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       ? (positionForSymbol.yahooSymbol ? !isIndianYahooSymbol(positionForSymbol.yahooSymbol) : fallbackIsUS)
       : false;
     const nextPosPrice = posIsUS ? price * latestUsdToInr : price;
+    const sourceChanged = !!source && (asset?.priceSource !== source || positionForSymbol?.priceSource !== source);
     const assetUnchanged = !asset
       || (Math.abs((asset.price ?? 0) - price) < EPS
           && Math.abs((asset.change ?? 0) - nextChange) < EPS
@@ -696,8 +708,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       || Math.abs((positionForSymbol.currentPrice ?? 0) - nextPosPrice) < EPS;
     const chartUnchanged = symbol !== state.selectedSymbol
       || Math.abs((state.currentChartPrice ?? 0) - price) < EPS;
-    if (assetUnchanged && posUnchanged && chartUnchanged) return;
+    if (assetUnchanged && posUnchanged && chartUnchanged && !sourceChanged) return;
 
+    const nowMs = Date.now();
     const updates: any = {
       watchlist: state.watchlist.map(item =>
         item.symbol === symbol
@@ -706,13 +719,18 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
               price,
               change: nextChange,
               changePercent: nextChangePct,
+              ...(source ? { priceSource: source, priceAt: nowMs } : {}),
             }
           : item
       ),
       positions: state.positions.map(pos => {
         if (pos.symbol !== symbol) return pos;
         const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : fallbackIsUS;
-        return { ...pos, currentPrice: isUS ? price * latestUsdToInr : price };
+        return {
+          ...pos,
+          currentPrice: isUS ? price * latestUsdToInr : price,
+          ...(source ? { priceSource: source, priceAt: nowMs } : {}),
+        };
       }),
     };
     if (symbol === state.selectedSymbol) {

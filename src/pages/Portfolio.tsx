@@ -299,7 +299,21 @@ export default function Portfolio() {
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">
                             <StockLogo symbol={pos.symbol} name={pos.symbol} size="sm" />
                             <div className="min-w-0">
-                              <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(pos.symbol)}</p>
+                              <p className="font-mono text-[13px] font-semibold text-foreground/90 flex items-center gap-1.5">
+                                {displayStockSymbol(pos.symbol)}
+                                {/* Live-price source badge (ZS parity).
+                                    Groww = primary, Yahoo = fallback, —
+                                    = neither reachable. */}
+                                {pos.priceSource && pos.priceSource !== 'unavailable' && (
+                                  <span className={`inline-block rounded-full border px-1.5 py-0.5 text-[8px] font-semibold tracking-wider leading-none ${
+                                    pos.priceSource === 'groww-upstream'
+                                      ? 'border-primary/40 bg-primary/10 text-primary'
+                                      : 'border-warning/40 bg-warning/10 text-warning'
+                                  }`} title={`Price feed: ${pos.priceSource === 'groww-upstream' ? 'Groww (primary)' : 'Yahoo Finance (fallback)'}`}>
+                                    {pos.priceSource === 'groww-upstream' ? 'G' : 'Y'}
+                                  </span>
+                                )}
+                              </p>
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
                                 Qty {displayQty} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
                               </p>
@@ -822,7 +836,7 @@ export default function Portfolio() {
             <div>
               <p className="text-sm font-semibold text-foreground/80">Start Your Trading Journey</p>
               <p className="text-[11px] text-muted-foreground/40 mt-1.5 leading-relaxed">
-                Practice with ₹10,00,000 virtual cash — zero risk
+                Practice with ₹1,00,00,000 virtual cash — zero risk
               </p>
             </div>
             <div className="flex items-center justify-center gap-3 pt-1">
