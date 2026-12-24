@@ -1,3 +1,4 @@
+import { BINANCE_REST } from '@/lib/binanceApi';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { useLiveMarketStore } from '@/stores/liveMarketStore';
@@ -35,7 +36,7 @@ async function fetchPrice(symbol: string, assetType: string): Promise<number> {
   try {
     if (assetType === 'crypto') {
       const pair = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
-      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+      const r = await fetch(`${BINANCE_REST}/ticker/price?symbol=${pair}`);
       if (r.ok) {
         const d = await r.json();
         const usdPrice = Number(d.price) || 0;

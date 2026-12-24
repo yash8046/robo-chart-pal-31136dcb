@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { Loader2, Sparkles, TrendingUp, TrendingDown, Minus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
+import { aiErrorMessage } from '@/lib/aiErrors';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
@@ -56,10 +56,7 @@ export default function FnoChartAiInsight({ symbol, expiry }: Props) {
         const { data, error } = await supabase.functions.invoke('fno-ai-insight', {
           body: { mode: 'chain', symbol, expiry },
         });
-        if (error) {
-          const payload = await readSupabaseErrorPayload(error);
-          throw new Error(payload?.error === 'INSUFFICIENT_CREDITS' ? 'Not enough credits.' : payload?.error ?? error.message);
-        }
+        if (error) throw new Error(await aiErrorMessage(error, 'AI Insight is unavailable right now. Please try again.'));
         if (data?.error) throw new Error(data.error);
         if (data?.status === 'unavailable') throw new Error(data.message);
         const result = data.result as InsightOutput;

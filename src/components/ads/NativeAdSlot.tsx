@@ -13,7 +13,6 @@ import { subscribeAdOverlayHidden } from '@/lib/nativeAdOverlayVisibility';
 import { isAdFreeCached } from '@/lib/billingService';
 import { getAdConfig } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
-import { isGuestMode } from '@/lib/guestMode';
 
 // Native Android chooses TEST when the installed app is debuggable and PROD in release APKs.
 // Vite builds Capacitor assets in production mode even for debug APKs, so do not rely on import.meta.env.DEV here.
@@ -21,6 +20,8 @@ import { isGuestMode } from '@/lib/guestMode';
 const { prod: PRODUCTION_NATIVE_AD_UNIT_ID, test: TEST_NATIVE_AD_UNIT_ID } = getNativeAdUnits();
 
 const AD_HEIGHT_DP = 280;
+/** Screens ahead of the visible area in which a banner starts loading. */
+const BANNER_LEAD_SCREENS = 1;
 
 /**
  * Single source of truth for "an ad slot may not exist at all".
@@ -153,7 +154,8 @@ export default function NativeAdSlot({
     const zoneObserver =
       'MutationObserver' in window
         ? new MutationObserver(() => {
-            refreshZones();
+            // Live prices change the page many times a frame: look the zones up once, when measuring.
+            zonesDirty = true;
             schedulePositionSync();
           })
         : null;
@@ -266,11 +268,15 @@ export default function NativeAdSlot({
     let revision = 0;
     let frame = 0;
     let offscreen = false;
+    let zonesDirty = false;
     const syncPosition = () => {
       frame = 0;
-      const h = handleRef.current;
-      if (!h) return;
       if (document.hidden) return; // never drive native views while backgrounded
+      const h = handleRef.current;
+      if (!h) {
+        if (variant === 'banner') void startLoad();
+        return;
+      }
       if (overlayHiddenRef.current) return; // modal open: overlay is GONE natively
       const raw = el.getBoundingClientRect();
       // Fully outside the viewport: the native overlay is already clipped to
@@ -278,6 +284,7 @@ export default function NativeAdSlot({
       const nowOffscreen = raw.bottom <= 0 || raw.top >= window.innerHeight;
       if (nowOffscreen && offscreen) return;
       offscreen = nowOffscreen;
+      if (zonesDirty) { zonesDirty = false; refreshZones(); }
       const rect = measure();
       // Never push a collapsed rect to an active native view; wait for layout.
       if (rect.height < 1 || rect.width < 1) return;
@@ -304,11 +311,15 @@ export default function NativeAdSlot({
     let loadStarted = false;
     const startLoad = async () => {
       if (loadStarted || cancelled) return;
+      if (zonesDirty) { zonesDirty = false; refreshZones(); }
       // Measure at the moment of attach so the overlay appears already in place.
       const m0 = measure();
       // A collapsed Custom Backtest pane has no width. Wait until it opens
       // rather than requesting a 1dp adaptive ad that cannot fit the page.
       if (variant === 'banner' && m0.width < 1) return;
+      // A banner far down the page is often never reached; ask for it when it is about a screen away.
+      // Plain geometry, because an IntersectionObserver is unreliable on this zero-height anchor.
+      if (variant === 'banner' && (m0.y > window.innerHeight * (1 + BANNER_LEAD_SCREENS) || m0.y < -window.innerHeight * BANNER_LEAD_SCREENS)) return;
       loadStarted = true;
       const rect = {
         ...m0,
@@ -362,9 +373,9 @@ export default function NativeAdSlot({
     };
 
 
-    // Eligible banners begin loading at mount, before the user scrolls to
-    // their collapsed anchor. Native cards remain viewport-lazy. The wrapper
-    // has already enforced splash, session, consent and entitlement gates.
+    // Eligible banners near the visible area begin loading at mount; the rest when scrolling brings
+    // them within a screen (syncPosition). Native cards use the observer below. The wrapper has
+    // already enforced splash, session, consent and entitlement gates.
     let io: IntersectionObserver | null = null;
     if (variant === 'banner') {
       void startLoad();
@@ -390,7 +401,9 @@ export default function NativeAdSlot({
     // The stock/crypto pages scroll inside nested overflow containers, so use
     // capture to observe the actual scroller. This does not accumulate deltas:
     // every sync derives a fresh absolute viewport rect from the DOM anchor.
-    window.addEventListener('scroll', schedulePositionSync, { capture: true, passive: true });
+    // Other scrollers (the ticker strip, chip rows) do not move this slot.
+    const onScroll = (e: Event) => { if (!(e.target instanceof Node) || e.target.contains(el)) schedulePositionSync(); };
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', schedulePositionSync, { passive: true });
     window.visualViewport?.addEventListener('resize', schedulePositionSync, { passive: true });
     document.addEventListener('visibilitychange', schedulePositionSync);
@@ -443,7 +456,7 @@ export default function NativeAdSlot({
       window.removeEventListener('hashchange', onRoute);
       window.removeEventListener('popstate', onRoute);
       io?.disconnect();
-      window.removeEventListener('scroll', schedulePositionSync, { capture: true });
+      window.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener('resize', schedulePositionSync);
       window.visualViewport?.removeEventListener('resize', schedulePositionSync);
       resizeObserver?.disconnect();

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { syncCounterMax } from '@/lib/trackCounter';
 import { useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { moveToCloudLedger } from '@/lib/localDb/upgradeSync';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -162,6 +163,7 @@ export function useCreateSip() {
       strategy?: string;
     }) => {
       if (!user) throw new Error('Not authenticated');
+      await moveToCloudLedger(user.id);
 
       // Seed the first execution at the exact market-aware run time chosen in
       // the modal. Only call the executor immediately when that run is already due.
@@ -357,15 +359,6 @@ export function useSipSellOrders() {
   });
 }
 
-/** Compatibility alias: existing callers reference `holding_id`. */
-export function useSipSellOrdersByHolding(holdingId: string | null) {
-  const { data, ...rest } = useSipSellOrders();
-  return {
-    ...rest,
-    data: (data || []).filter(o => o.sip_holding_id === holdingId),
-  };
-}
-
 export function useQueueSipSell() {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -407,13 +400,12 @@ export function useCancelSipSellOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (orderId: string) => {
-      const { error } = await supabase
-        .from('limit_orders')
-        .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
-        .eq('id', orderId)
-        .eq('order_kind', 'sip_sell')
-        .in('status', ['pending', 'open', 'triggered', 'failed']);
+      if (!user) throw new Error('Not authenticated');
+      const { data, error } = await supabase.rpc('cancel_limit_order', { _user_id: user.id, _order_id: orderId });
       if (error) throw error;
+      const result = (data as { result?: string } | null)?.result;
+      if (result === 'already_final') throw new Error('This order has already been processed.');
+      if (result !== 'success') throw new Error('Could not cancel the order. Please try again.');
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sip-sell-orders', user?.id] });

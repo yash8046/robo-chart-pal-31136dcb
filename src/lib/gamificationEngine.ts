@@ -3,6 +3,8 @@
  * Premium fintech progression system (the upstream + Duolingo hybrid)
  */
 
+import type { AchievementIconName } from '@/lib/achievementIcons';
+
 // ─── XP Rewards per Action ───
 export const XP_REWARDS = {
   TRADE_EXECUTED: 10,
@@ -32,17 +34,6 @@ export const XP_REWARDS = {
 } as const;
 
 export type XPAction = keyof typeof XP_REWARDS;
-
-// ─── Daily XP Caps ───
-export const DAILY_CAPS: Partial<Record<XPAction, number>> = {
-  WATCHLIST_ADD: 5,
-  AI_INSIGHT_USED: 10,
-  JOURNAL_REVIEWED: 5,
-  FNO_TRADE: 10,
-  FNO_STRATEGY_ADDED: 5,
-  FNO_PROFIT_SQUARE_OFF: 5,
-  FNO_PAYOFF_ANALYZED: 5,
-};
 
 // ─── Streak Rewards ───
 export const STREAK_REWARDS: Record<number, number> = {
@@ -114,14 +105,6 @@ export const TAG_LEVELS: { tag: UserTag; minLevel: number }[] = [
   { tag: 'Immortal', minLevel: 200 },
 ];
 
-export const SPECIAL_TAGS: { id: string; label: string; condition: string }[] = [
-  { id: 'us_explorer', label: 'US Market Explorer', condition: 'Trade in US market' },
-  { id: 'ai_trader', label: 'AI Trader', condition: 'Use AI insights 10 times' },
-  { id: 'consistent', label: 'Consistent Trader', condition: '5 win streak' },
-  { id: 'risk_master', label: 'Risk Master', condition: 'Reach Level 50' },
-  { id: 'backtester', label: 'Strategist', condition: 'Use backtest 5 times' },
-];
-
 export function getTagForLevel(level: number): UserTag {
   let tag: UserTag = 'Beginner';
   for (const t of TAG_LEVELS) {
@@ -138,7 +121,7 @@ export interface Achievement {
   title: string;
   description: string;
   category: AchievementCategory;
-  icon: string; // lucide icon name
+  icon: AchievementIconName;
   xpReward: number;
 }
 

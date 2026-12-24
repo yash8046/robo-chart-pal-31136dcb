@@ -1,10 +1,8 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useState, useMemo } from 'react';
-import { Calculator, TrendingUp } from 'lucide-react';
+import { Calculator } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { simulateSipReturns, type SipType, type RiskLevel } from '@/lib/sipEngine';
 
 
 export default function SipReturnCalculator() {
@@ -55,8 +53,8 @@ export default function SipReturnCalculator() {
 
       <div className="grid grid-cols-3 gap-2">
         <div className="space-y-1">
-          <label className="text-[9px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Monthly</label>
-          <Input
+          <label className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Monthly</label>
+          <Input aria-label="Monthly amount"
             type="number"
             value={monthly}
             onChange={e => { setMonthly(e.target.value); setShowResult(false); }}
@@ -64,8 +62,8 @@ export default function SipReturnCalculator() {
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[9px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Months</label>
-          <Input
+          <label className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Months</label>
+          <Input aria-label="Months"
             type="number"
             value={months}
             onChange={e => { setMonths(e.target.value); setShowResult(false); }}
@@ -73,8 +71,8 @@ export default function SipReturnCalculator() {
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[9px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Return %</label>
-          <Input
+          <label className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Return %</label>
+          <Input aria-label="Expected yearly return"
             type="number"
             value={expectedReturn}
             onChange={e => { setExpectedReturn(e.target.value); setShowResult(false); }}
@@ -96,28 +94,28 @@ export default function SipReturnCalculator() {
           {/* Results Grid */}
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-muted/20 p-3 space-y-0.5">
-              <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Invested</p>
+              <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">Invested</p>
               <p className="font-mono text-sm font-bold text-foreground/80">{formatCompact(result.totalInvested)}</p>
             </div>
             <div className="rounded-xl bg-muted/20 p-3 space-y-0.5">
-              <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Final Value</p>
+              <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">Final Value</p>
               <p className="font-mono text-sm font-bold text-gain">{formatCompact(result.finalValue)}</p>
             </div>
             <div className="rounded-xl bg-muted/20 p-3 space-y-0.5">
-              <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Profit</p>
+              <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">Profit</p>
               <p className={`font-mono text-sm font-bold ${result.profit >= 0 ? 'text-gain' : 'text-loss'}`}>
                 {result.profit >= 0 ? '+' : ''}{formatCompact(result.profit)} ({result.profitPct.toFixed(1)}%)
               </p>
             </div>
             <div className="rounded-xl bg-muted/20 p-3 space-y-0.5">
-              <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">CAGR</p>
+              <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">CAGR</p>
               <p className="font-mono text-sm font-bold text-primary">{result.cagr.toFixed(1)}%</p>
             </div>
           </div>
 
           {/* Simple Growth Bar */}
           <div className="space-y-1.5">
-            <div className="flex justify-between text-[9px] text-muted-foreground/50">
+            <div className="flex justify-between text-[10px] text-muted-foreground/50">
               <span>Invested</span>
               <span>Returns</span>
             </div>

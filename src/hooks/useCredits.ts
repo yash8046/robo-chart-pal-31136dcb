@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useSyncExternalStore, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
 
 const CREDITS_CACHE_KEY = 'algoinsight_credits_cache';
 
@@ -122,6 +123,18 @@ if (typeof window !== 'undefined') {
   });
 }
 
+// ---------- Ad rewards ----------
+// Remembered so nobody watches an ad that can no longer earn a credit today.
+const AD_LIMIT_KEY = 'algoinsight_ad_credits_used_up';
+const indiaDate = () => new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+function markAdCreditsUsedUp() {
+  try { localStorage.setItem(AD_LIMIT_KEY, indiaDate()); } catch { /* the server still refuses */ }
+}
+export function adCreditsUsedUp(): boolean {
+  try { return localStorage.getItem(AD_LIMIT_KEY) === indiaDate(); } catch { return false; }
+}
+export const AD_CREDITS_USED_UP = "You've earned all ad credits for today. Come back tomorrow.";
+
 // ---------- Public API ----------
 export function setCreditsLocal(value: number) { writeCredits(value); }
 export function adjustCreditsLocal(delta: number) {
@@ -200,24 +213,24 @@ export function useCredits() {
     }
   }, [user]);
 
-  const addCredits = useCallback(async (amount: number = 2, description?: string): Promise<boolean> => {
-    if (!user) return false;
-    const prev = state.credits;
-    writeCredits((prev ?? 0) + amount);
+  /** Claims the credit for one watched ad; the server decides the amount and the daily limit. */
+  const claimAdCredit = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
+    if (!user) return { ok: false };
     setState({ loading: true });
     try {
       const { data, error } = await supabase.functions.invoke('manage-credits', {
-        body: { action: 'add', amount, description },
+        body: { action: 'add', description: 'ad_reward' },
       });
-      if (error || data?.error) {
-        if (prev !== null) writeCredits(prev);
-        return false;
+      if (error) {
+        const payload = await readSupabaseErrorPayload(error);
+        if (payload?.error === 'daily_limit_reached') markAdCreditsUsedUp();
+        return { ok: false, message: payload?.message };
       }
+      if (data?.ad_rewards_left === 0) markAdCreditsUsedUp();
       applyCreditResponse(data);
-      return true;
+      return { ok: true };
     } catch {
-      if (prev !== null) writeCredits(prev);
-      return false;
+      return { ok: false };
     } finally {
       setState({ loading: false });
     }
@@ -233,7 +246,7 @@ export function useCredits() {
     updateCredits,
     addLocalCredits,
     deductCredits,
-    addCredits,
+    claimAdCredit,
     hasEnoughCredits,
   };
 }

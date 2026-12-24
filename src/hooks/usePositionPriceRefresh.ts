@@ -115,8 +115,3 @@ export function usePositionPriceRefresh(options?: RefreshOptions) {
   }, [refreshCrypto, cryptoPositions.map((p) => `${p.id}:${p.pair}`).join(','), usdToInr]);
 }
 
-/** Force-clear the refresh cache so the next mount always fetches. */
-export function invalidatePositionPriceCache() {
-  lastStockRefresh = 0;
-  lastCryptoRefresh = 0;
-}

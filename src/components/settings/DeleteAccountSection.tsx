@@ -7,6 +7,7 @@ import { Trash2, ShieldAlert, Clock, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { isAppleStore, openAppleManageSubscriptions } from '@/lib/appleBillingService';
 import { IS_NATIVE } from '@/lib/isNative';
 
 interface PendingRequest {
@@ -154,14 +155,19 @@ export default function DeleteAccountSection() {
                   </p>
                 </div>
               </div>
-              <button onClick={() => !busy && setOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg bg-card/50">
+              <button aria-label="Close" onClick={() => !busy && setOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg bg-card/50">
                 <X className="h-4 w-4 text-muted-foreground" />
               </button>
             </div>
 
             <ul className="mt-3 space-y-1.5 text-[10.5px] leading-snug text-muted-foreground/90">
               <li className="flex gap-1.5"><span className="text-loss">•</span><span>Profile, watchlists, simulated positions, trade history and credits are erased.</span></li>
-              <li className="flex gap-1.5"><span className="text-loss">•</span><span>Any active subscription must be cancelled separately in the App Store or Play Store — deleting the account does not refund or cancel a store subscription.</span></li>
+              <li className="flex gap-1.5"><span className="text-loss">•</span><span>Any active subscription must be cancelled separately in the {isAppleStore() ? 'App Store' : 'App Store or Play Store'} — deleting the account does not refund or cancel a store subscription.{isAppleStore() && (
+                <> <button type="button" className="font-bold text-primary underline" onClick={() => { void openAppleManageSubscriptions(); }}>Manage subscription</button></>
+              )}</span></li>
+              {!IS_NATIVE && (
+                <li className="flex gap-1.5"><span className="text-loss">•</span><span>A plan bought on this website is cancelled when the account is deleted. To stop payments sooner, cancel it on the Credits page first.</span></li>
+              )}
               <li className="flex gap-1.5"><span className="text-loss">•</span><span>Signing in during the 30 days cancels the deletion.</span></li>
             </ul>
 
@@ -181,7 +187,7 @@ export default function DeleteAccountSection() {
             </div>
 
             <p className="mt-4 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Type DELETE to confirm</p>
-            <input
+            <input aria-label="Type DELETE to confirm"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder="DELETE"

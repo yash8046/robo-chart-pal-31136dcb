@@ -21,7 +21,7 @@ const RATE_APIS = [
   },
   {
     // Binance USDT/INR (P2P rate, can have larger premium - last resort)
-    url: 'https://api.binance.com/api/v3/ticker/price?symbol=USDTINR',
+    url: 'https://data-api.binance.vision/api/v3/ticker/price?symbol=USDTINR',
     parse: (data: any) => parseFloat(data.price),
   },
 ];

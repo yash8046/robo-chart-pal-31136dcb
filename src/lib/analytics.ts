@@ -4,8 +4,6 @@ import { getFirebaseApp } from './firebaseClient';
 import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 let webAnalytics: any = null;
-let initialized = false;
-
 async function initWebAnalytics() {
   if (webAnalytics) return webAnalytics;
   try {
@@ -16,29 +14,6 @@ async function initWebAnalytics() {
   } catch (err) {
     console.warn('[analytics] web init failed', err);
     return null;
-  }
-}
-
-/** Initialize analytics on app start. Safe to call multiple times. */
-export async function initAnalytics() {
-  if (initialized) return;
-  initialized = true;
-  if (usesLocalIosPreferences()) {
-    try {
-      const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');
-      await FirebaseAnalytics.setEnabled({ enabled: false });
-    } catch { /* disabled by native defaults too */ }
-    return;
-  }
-  try {
-    if (Capacitor.isNativePlatform()) {
-      const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');
-      await FirebaseAnalytics.setEnabled({ enabled: true });
-    } else {
-      await initWebAnalytics();
-    }
-  } catch (err) {
-    console.warn('[analytics] init failed (ignored):', err);
   }
 }
 
@@ -95,18 +70,3 @@ export async function setAnalyticsUserId(userId: string | null) {
   } catch {}
 }
 
-/** Set a user property for segmentation. */
-export async function setAnalyticsUserProperty(key: string, value: string) {
-  if (usesLocalIosPreferences()) return;
-  try {
-    if (Capacitor.isNativePlatform()) {
-      const { FirebaseAnalytics } = await import('@capacitor-firebase/analytics');
-      await FirebaseAnalytics.setUserProperty({ key, value });
-    } else {
-      const a = await initWebAnalytics();
-      if (!a) return;
-      const { setUserProperties } = await import('firebase/analytics');
-      setUserProperties(a, { [key]: value });
-    }
-  } catch {}
-}

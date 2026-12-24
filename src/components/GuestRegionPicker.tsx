@@ -20,8 +20,9 @@ const REGIONS = [
     flag: '🌍',
     title: 'Global',
     desc: 'Start paper trading with a virtual balance of',
-    amount: '$1,00,000',
-    balance: 100000,
+    amount: '$100,000',
+    // Stored in INR; Global displays it at the fixed $1 = ₹100 cash peg.
+    balance: 10000000,
   },
 ];
 
@@ -48,12 +49,13 @@ export default function GuestRegionPicker() {
 
     const check = () => {
       try {
-        if (isTourBlocking()) {
+        // Also closes a picker left open when guest mode turns off.
+        if (!isGuestMode() || isTourBlocking()) {
           setOpen(false);
           return false;
         }
         const chosen = localStorage.getItem(FLAG_KEY);
-        if (isGuestMode() && !chosen) {
+        if (!chosen) {
           setOpen(true);
           return true;
         }
@@ -69,7 +71,7 @@ export default function GuestRegionPicker() {
     // Light interval as a belt-and-braces for the localStorage flag write
     // (no storage event fires in the same tab).
     const poll = window.setInterval(check, 600);
-    const unsub = subscribeGuestMode((on) => { if (on) check(); });
+    const unsub = subscribeGuestMode(check);
     const onFocus = () => check();
     window.addEventListener('focus', onFocus);
     return () => {

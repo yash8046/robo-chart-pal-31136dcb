@@ -38,23 +38,25 @@ const RECOMMENDATIONS_CACHE_KEY = 'algoinsight-recommendations-cache';
 
 import { US_STOCK_UNIVERSE, US_STOCK_SET } from '@/data/usStockUniverse';
 
+// No bundled quotes: price/change stay 0 until a live quote arrives, so an old
+// number can never be shown as the current price.
 const INDIAN_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = [
-  { symbol: 'SBIN', name: 'State Bank of India', sector: 'Banking', price: 1100, changePercent: 0.63, volume: 7200000 },
-  { symbol: 'HDFCBANK', name: 'HDFC Bank', sector: 'Banking', price: 965, changePercent: 1.84, volume: 9100000 },
-  { symbol: 'ICICIBANK', name: 'ICICI Bank', sector: 'Banking', price: 1420, changePercent: 2.48, volume: 6800000 },
-  { symbol: 'AXISBANK', name: 'Axis Bank', sector: 'Banking', price: 1188, changePercent: -2.21, volume: 4300000 },
-  { symbol: 'RELIANCE', name: 'Reliance Industries', sector: 'Energy', price: 2860, changePercent: 2.92, volume: 5200000 },
-  { symbol: 'ONGC', name: 'Oil and Natural Gas Corp', sector: 'Energy', price: 248, changePercent: -2.76, volume: 8500000 },
-  { symbol: 'TCS', name: 'Tata Consultancy Services', sector: 'Technology', price: 3985, changePercent: 1.42, volume: 1900000 },
-  { symbol: 'INFY', name: 'Infosys', sector: 'Technology', price: 1568, changePercent: -2.62, volume: 3900000 },
-  { symbol: 'WIPRO', name: 'Wipro', sector: 'Technology', price: 568, changePercent: 3.18, volume: 4700000 },
-  { symbol: 'TATAMOTORS', name: 'Tata Motors', sector: 'Auto', price: 742, changePercent: 2.34, volume: 6100000 },
-  { symbol: 'M&M', name: 'Mahindra & Mahindra', sector: 'Auto', price: 3210, changePercent: 1.96, volume: 2500000 },
-  { symbol: 'MARUTI', name: 'Maruti Suzuki', sector: 'Auto', price: 12480, changePercent: -1.58, volume: 780000 },
-  { symbol: 'SUNPHARMA', name: 'Sun Pharma', sector: 'Healthcare', price: 1785, changePercent: 2.12, volume: 2100000 },
-  { symbol: 'CIPLA', name: 'Cipla', sector: 'Healthcare', price: 1492, changePercent: 0.95, volume: 1800000 },
-  { symbol: 'HINDUNILVR', name: 'Hindustan Unilever', sector: 'Consumer', price: 2478, changePercent: -0.44, volume: 1300000 },
-  { symbol: 'ITC', name: 'ITC', sector: 'Consumer', price: 438, changePercent: 2.67, volume: 9800000 },
+  { symbol: 'SBIN', name: 'State Bank of India', sector: 'Banking', price: 0, changePercent: 0, volume: 7200000 },
+  { symbol: 'HDFCBANK', name: 'HDFC Bank', sector: 'Banking', price: 0, changePercent: 0, volume: 9100000 },
+  { symbol: 'ICICIBANK', name: 'ICICI Bank', sector: 'Banking', price: 0, changePercent: 0, volume: 6800000 },
+  { symbol: 'AXISBANK', name: 'Axis Bank', sector: 'Banking', price: 0, changePercent: 0, volume: 4300000 },
+  { symbol: 'RELIANCE', name: 'Reliance Industries', sector: 'Energy', price: 0, changePercent: 0, volume: 5200000 },
+  { symbol: 'ONGC', name: 'Oil and Natural Gas Corp', sector: 'Energy', price: 0, changePercent: 0, volume: 8500000 },
+  { symbol: 'TCS', name: 'Tata Consultancy Services', sector: 'Technology', price: 0, changePercent: 0, volume: 1900000 },
+  { symbol: 'INFY', name: 'Infosys', sector: 'Technology', price: 0, changePercent: 0, volume: 3900000 },
+  { symbol: 'WIPRO', name: 'Wipro', sector: 'Technology', price: 0, changePercent: 0, volume: 4700000 },
+  { symbol: 'TATAMOTORS', name: 'Tata Motors', sector: 'Auto', price: 0, changePercent: 0, volume: 6100000 },
+  { symbol: 'M&M', name: 'Mahindra & Mahindra', sector: 'Auto', price: 0, changePercent: 0, volume: 2500000 },
+  { symbol: 'MARUTI', name: 'Maruti Suzuki', sector: 'Auto', price: 0, changePercent: 0, volume: 780000 },
+  { symbol: 'SUNPHARMA', name: 'Sun Pharma', sector: 'Healthcare', price: 0, changePercent: 0, volume: 2100000 },
+  { symbol: 'CIPLA', name: 'Cipla', sector: 'Healthcare', price: 0, changePercent: 0, volume: 1800000 },
+  { symbol: 'HINDUNILVR', name: 'Hindustan Unilever', sector: 'Consumer', price: 0, changePercent: 0, volume: 1300000 },
+  { symbol: 'ITC', name: 'ITC', sector: 'Consumer', price: 0, changePercent: 0, volume: 9800000 },
 ];
 
 // US candidates derived from the 250-stock universe (placeholder price/volume — live values fetched on render).
@@ -125,6 +127,9 @@ export function getRecentlyViewedStocks(): RecentlyViewedStock[] {
     return parsed
       .map(normalizeStock)
       .filter(Boolean)
+      // Older versions stored stocks opened from an alert a second time, as "TCS.NS".
+      .map((item) => ({ ...item!, symbol: item!.symbol.replace(/\.NS$/i, '') }))
+      .filter((item, i, all) => all.findIndex((other) => other.symbol === item.symbol) === i)
       .sort((a, b) => getRecentScore(b as RecentlyViewedStock) - getRecentScore(a as RecentlyViewedStock))
       .slice(0, MAX_RECENTLY_VIEWED) as RecentlyViewedStock[];
   } catch {

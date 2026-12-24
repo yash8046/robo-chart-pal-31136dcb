@@ -135,12 +135,6 @@ export async function waitForAdsSdkReady(timeoutMs = 8000): Promise<void> {
   } catch {}
 }
 
-/** Production diagnostics: nativeAdPositionUpdateCount, live ad counts, init ms. */
-export async function getNativeAdDiagnostics(): Promise<Record<string, number | boolean> | null> {
-  if (!isNative()) return null;
-  try { return await NativeAd.getDiagnostics(); } catch { return null; }
-}
-
 export interface NativeAdHandle {
   token: string;
   destroy(): Promise<void>;
@@ -149,12 +143,6 @@ export interface NativeAdHandle {
   setHidden(hidden: boolean): Promise<void>;
 }
 
-
-export async function preloadNativeAd(adUnitId: string, placement: string, testAdUnitId?: string): Promise<void> {
-  if (!isNative()) return;
-  hookAnalyticsOnce();
-  try { await NativeAd.preloadNative({ adUnitId, testAdUnitId, placement }); } catch {}
-}
 
 /**
  * Load + show at the given rect. Returns a handle for updateRect/destroy,

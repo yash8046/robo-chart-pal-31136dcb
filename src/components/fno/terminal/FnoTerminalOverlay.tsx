@@ -4,6 +4,7 @@
 
 import { ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { compactVolume } from '@/lib/fno/terminalFormat';
 
 export interface OverlaySymbolParts {
   symbol: string;        // e.g. "NIFTY"
@@ -16,35 +17,26 @@ export interface OverlaySymbolParts {
   onToggleKind?: () => void;
 }
 
-const compact = (v: number | null | undefined): string =>
-  v == null
-    ? '—'
-    : Math.abs(v) >= 1e5
-    ? `${(v / 1e5).toFixed(2)}L`
-    : Math.abs(v) >= 1000
-    ? `${(v / 1000).toFixed(2)}K`
-    : String(v);
-
 const fmt2 = (v: number | null | undefined): string =>
-  v == null ? '—' : v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  v == null ? '—' : v.toFixed(2);
 
 export type ChartSourceBadge = 'upstream-auth' | 'upstream-anon' | 'yahoo' | null;
 
 const SOURCE_PILL: Record<Exclude<ChartSourceBadge, null>, { label: string; tone: string; title: string }> = {
   'upstream-auth': {
-    label: 'the upstream live',
+    label: 'Exchange feed',
     tone: 'bg-gain/10 text-gain ring-gain/30',
-    title: 'Chart served by signed-in the upstream session — matches a the upstream tab.',
+    title: 'Candles come from the live exchange feed.',
   },
   'upstream-anon': {
-    label: 'the upstream anon',
+    label: 'Exchange feed',
     tone: 'bg-primary/10 text-primary ring-primary/30',
-    title: 'Chart served by the upstream anon chart endpoint (NSE/BSE cash only).',
+    title: 'Candles come from the exchange feed.',
   },
   yahoo: {
-    label: 'Yahoo continuous',
+    label: 'Approximate',
     tone: 'bg-warning/10 text-warning ring-warning/30',
-    title: 'MCX chart endpoint is unauthenticated — displayed series is Yahoo continuous futures, rescaled to the current MCX LTP. Shape is correct, individual bars may differ from exchange ticks.',
+    title: 'Exchange candles are not available for this contract. These bars follow a continuous futures series scaled to the current price, so single bars can differ.',
   },
 };
 
@@ -56,6 +48,7 @@ export default function FnoTerminalOverlay({
   changePct,
   changeAbs,
   volume,
+  volumeUp = true,
   indicatorCount = 0,
   onPickTimeframe,
   source = null,
@@ -70,6 +63,8 @@ export default function FnoTerminalOverlay({
   changePct: number | null;
   changeAbs: number | null;
   volume: number | null;
+  /** Direction of the candle the volume belongs to. */
+  volumeUp?: boolean;
   indicatorCount?: number;
   onPickTimeframe?: () => void;
   source?: ChartSourceBadge;
@@ -77,16 +72,16 @@ export default function FnoTerminalOverlay({
   const positive = (changePct ?? 0) >= 0;
   return (
     <div
-      className="pointer-events-none absolute left-2 top-2 z-10 max-w-[80%] space-y-0.5 text-[10px] leading-tight"
+      className="pointer-events-none absolute left-3 top-2 z-30 max-w-[80%] space-y-1 text-[12px] leading-tight"
       aria-label="Chart summary"
     >
       <div className="flex items-baseline gap-1.5 text-foreground">
         {symbolParts ? (
-          <span className="pointer-events-auto flex items-baseline gap-1 font-mono text-[12px] font-semibold">
+          <span className="pointer-events-auto flex items-baseline gap-1.5 text-[14px] font-semibold">
             <button
               type="button"
               onClick={symbolParts.onPickSymbol}
-              className="underline decoration-primary/60 underline-offset-2 active:text-primary"
+              className="underline decoration-foreground/70 underline-offset-4 active:text-primary"
               aria-label={`Change symbol (currently ${symbolParts.symbol})`}
             >
               {symbolParts.symbol}
@@ -95,7 +90,7 @@ export default function FnoTerminalOverlay({
               <button
                 type="button"
                 onClick={symbolParts.onPickExpiry}
-                className="underline decoration-muted-foreground/40 underline-offset-2 active:text-primary"
+                className="underline decoration-foreground/70 underline-offset-4 active:text-primary"
                 aria-label={`Change expiry (currently ${symbolParts.expiry})`}
               >
                 {symbolParts.expiry}
@@ -117,12 +112,12 @@ export default function FnoTerminalOverlay({
           <button
             type="button"
             onClick={onPickTimeframe}
-            className="pointer-events-auto font-mono text-[12px] font-semibold underline decoration-primary/60 underline-offset-2"
+            className="pointer-events-auto text-[13px] font-semibold underline decoration-primary/60 underline-offset-2"
           >
             {symbolLabel}
           </button>
         )}
-        <span className="text-[10px] text-muted-foreground">· {timeframe}</span>
+        <span className="text-[13px] text-muted-foreground">· {timeframe}</span>
         {/* Source display intentionally hidden — the chart is the chart; no
          *  provider-identity chrome on the overlay. The tooltip stays available
          *  for debug by reading the underlying source attribute. */}
@@ -137,14 +132,14 @@ export default function FnoTerminalOverlay({
         )}
       </div>
       {ltp != null && (
-        <div className={cn('font-mono text-[12px] font-bold tabular-nums', positive ? 'text-gain' : 'text-loss')}>
+        <div className={cn('text-[13px] font-medium tabular-nums', positive ? 'text-[#089981]' : 'text-[#F23645]')}>
           {fmt2(ltp)}
           {/* Suppress the change block when both the % and absolute are 0:
             * the upstream chain / batch-tick endpoints publish 0/0 on weekends and
             * pre-open when they have no previous-close reference, and showing
             * "(+0.00%)" on the chart hero looks like a stale/broken number. */}
           {changePct != null && !(changePct === 0 && (changeAbs == null || changeAbs === 0)) && (
-            <span className="ml-1.5 text-[10px] font-semibold">
+            <span className="ml-2">
               {changeAbs != null && changeAbs !== 0 && (
                 <>
                   {changeAbs >= 0 ? '+' : '-'}
@@ -158,12 +153,12 @@ export default function FnoTerminalOverlay({
         </div>
       )}
       {volume != null && (
-        <div className="font-mono text-[10px] text-muted-foreground">
-          Vol <span className="text-foreground">{compact(volume)}</span>
+        <div className="text-muted-foreground">
+          Volume <span className={cn('ml-1 tabular-nums', volumeUp ? 'text-[#089981]' : 'text-[#F23645]')}>{compactVolume(volume)}</span>
         </div>
       )}
       {indicatorCount > 0 && (
-        <div className="font-mono text-[10px] text-muted-foreground">
+        <div className="text-[11px] text-muted-foreground">
           <ChevronDown className="mr-0.5 inline h-2.5 w-2.5" aria-hidden /> {indicatorCount}
         </div>
       )}
@@ -177,8 +172,6 @@ export default function FnoTerminalOverlay({
 export function FnoTerminalChartToolbar({
   clock,
   marketOpen,
-  kind,
-  onKindChange,
   onPositions,
   onSearch,
   onLayout,
@@ -190,8 +183,6 @@ export function FnoTerminalChartToolbar({
 }: {
   clock: string;
   marketOpen: boolean;
-  kind: 'futures' | 'options';
-  onKindChange: (k: 'futures' | 'options') => void;
   onPositions: () => void;
   onSearch: () => void;
   /** ZeroStake-parity: chart layout picker reachable from the footer strip
@@ -212,62 +203,28 @@ export function FnoTerminalChartToolbar({
 }) {
   return (
     <div
-      className="flex items-center gap-3 overflow-x-auto scrollbar-none bg-background/60 px-3 py-2 backdrop-blur-xl backdrop-saturate-150"
-      style={{ boxShadow: '0 -1px 0 0 hsl(var(--border) / 0.4), 0 1px 0 0 hsl(var(--border) / 0.4)' }}
+      className="flex shrink-0 items-center gap-2 overflow-x-auto scrollbar-none bg-background px-3 py-1.5"
     >
       <span
         className={cn(
-          'flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-semibold tabular-nums tracking-wide',
-          marketOpen ? 'text-gain' : 'text-muted-foreground/80',
+          'flex h-8 shrink-0 items-center rounded-full border px-3 text-[12px] font-medium tabular-nums',
+          marketOpen ? 'border-gain/70 text-foreground' : 'border-border text-muted-foreground',
         )}
-        aria-live="polite"
+        title={marketOpen ? 'Market open' : 'Market closed'}
       >
-        <span
-          className={cn(
-            'h-1.5 w-1.5 rounded-full',
-            marketOpen ? 'bg-gain shadow-[0_0_6px_0_hsl(var(--gain)/0.6)]' : 'bg-muted-foreground',
-          )}
-          aria-hidden
-        />
         {clock}
       </span>
-      {/* Futures / Options — hidden on md+; the rail ticket has its own
-          toggle, so keeping it here would be redundant chrome. iOS-style
-          segmented control. */}
-      <div
-        className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] md:hidden"
-        role="tablist"
-        aria-label="Contract kind"
-      >
-        {(['futures', 'options'] as const).map(k => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            aria-selected={kind === k}
-            onClick={() => onKindChange(k)}
-            className={cn(
-              'min-h-7 rounded-full px-3 text-[10px] font-bold uppercase tracking-wider transition-all',
-              kind === k
-                ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
-                : 'text-muted-foreground/70',
-            )}
-          >
-            {k === 'futures' ? 'FUT' : 'OPT'}
-          </button>
-        ))}
-      </div>
       <button
         type="button"
         onClick={onPositions}
-        className="flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-muted-foreground/80 transition-colors hover:bg-card/60 hover:text-foreground"
+        className="flex shrink-0 items-center gap-1.5 h-8 rounded-full bg-card px-3 text-[12px] font-medium text-foreground active:bg-muted"
       >
         <PositionsGlyph /> Positions
       </button>
       <button
         type="button"
         onClick={onSearch}
-        className="flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-muted-foreground/80 transition-colors hover:bg-card/60 hover:text-foreground"
+        className="flex shrink-0 items-center gap-1.5 h-8 rounded-full bg-card px-3 text-[12px] font-medium text-foreground active:bg-muted"
       >
         <SearchGlyph /> Search
       </button>
@@ -275,17 +232,17 @@ export function FnoTerminalChartToolbar({
         <button
           type="button"
           onClick={onChain}
-          className="flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-muted-foreground/80 transition-colors hover:bg-card/60 hover:text-foreground"
+          className="flex shrink-0 items-center gap-1.5 h-8 rounded-full bg-card px-3 text-[12px] font-medium text-foreground active:bg-muted"
           aria-label="Option chain"
         >
-          <ChainGlyph /> Chain
+          <ChainGlyph /> Option Chain
         </button>
       )}
       {onLayout && (
         <button
           type="button"
           onClick={onLayout}
-          className="flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-muted-foreground/80 transition-colors hover:bg-card/60 hover:text-foreground"
+          className="flex shrink-0 items-center gap-1.5 h-8 rounded-full bg-card px-3 text-[12px] font-medium text-foreground active:bg-muted"
           aria-label="Chart layout"
         >
           <LayoutGlyph /> Layout
@@ -296,8 +253,8 @@ export function FnoTerminalChartToolbar({
           type="button"
           onClick={onToggleWatchlist}
           className={cn(
-            'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors hover:bg-card/60',
-            inWatchlist ? 'text-primary' : 'text-muted-foreground/80 hover:text-foreground',
+            'flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-card px-3 text-[12px] font-medium active:bg-muted',
+            inWatchlist ? 'text-primary' : 'text-foreground',
           )}
           aria-label={inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
         >

@@ -66,7 +66,8 @@
 .admin-shell :is(.text-rose-400, .text-red-400, .text-red-500) { color: hsl(var(--loss)); }
 .admin-shell :is(.text-amber-400, .text-yellow-400, .text-orange-400) { color: hsl(var(--warning)); }
 .admin-shell :is(.text-blue-400, .text-violet-400, .text-cyan-400) { color: hsl(var(--primary)); }
-.admin-workspace button:not([role="switch"]), .admin-drawer button { min-height: 44px; }
+/* Switches and checkboxes keep their own shape; stretched to 44px they turn into circles. */
+.admin-workspace button:not([role="switch"], [role="checkbox"]), .admin-drawer button { min-height: 44px; }
 .admin-workspace [role="switch"] { min-height: 24px; flex-shrink: 0; margin-block: 10px; }
 .admin-nav-link { min-height: 44px; border: 1px solid transparent; }
 .admin-nav-link[aria-current="page"] {
@@ -83,7 +84,7 @@ body[data-admin-active] :is([role="dialog"], [role="alertdialog"]) {
   max-height: calc(92dvh - env(safe-area-inset-top));
   overflow-y: auto;
 }
-body[data-admin-active] :is([role="dialog"], [role="alertdialog"]) button { min-height: 44px; }
+body[data-admin-active] :is([role="dialog"], [role="alertdialog"]) button:not([role="switch"], [role="checkbox"]) { min-height: 44px; }
 body[data-admin-active] .admin-drawer {
   height: 100dvh;
   max-height: 100dvh;
@@ -130,7 +131,7 @@ body[data-admin-active] .admin-drawer {
     border-bottom: 1px solid var(--admin-edge) !important;
   }
   .admin-shell .overflow-x-auto:has(table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .admin-shell button:is(.h-4, .h-5, .h-6, .h-7) { min-height: 44px !important; }
+  .admin-shell button:is(.h-4, .h-5, .h-6, .h-7):not([role="switch"], [role="checkbox"]) { min-height: 44px !important; }
   .admin-shell [role="switch"] { height: 24px !important; min-height: 24px; width: 44px; flex-wrap: nowrap; margin-block: 10px; }
   .admin-shell .grid.grid-cols-7 > button { padding-inline: 0; font-size: 10px; white-space: nowrap; text-overflow: clip; }
   body[data-admin-active] :is([role="dialog"], [role="alertdialog"]):not(.admin-drawer) {

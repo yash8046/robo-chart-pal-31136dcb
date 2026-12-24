@@ -23,7 +23,10 @@ import {
   type PlacedTradeResult,
 } from './portfolioMath';
 
-const DEFAULT_INITIAL_BALANCE_INR = 100_000;
+// Same ₹1 crore the server's pt_ensure_balance grants.
+export const DEFAULT_INITIAL_BALANCE_INR = 10_000_000;
+// Earlier builds seeded on-device accounts with ₹1 lakh by mistake.
+const LEGACY_INITIAL_BALANCE_INR = 100_000;
 
 export function currentUserId(auth: { uid: string | null; isGuest: boolean }): string {
   if (!auth.uid || auth.isGuest) return GUEST_USER_ID;
@@ -38,7 +41,19 @@ export function currentUserId(auth: { uid: string | null; isGuest: boolean }): s
 export async function ensureLocalBalance(user_id: string): Promise<LocalPortfolioBalance> {
   const db = localDb();
   const existing = await db.portfolio_balance.get(user_id);
-  if (existing) return existing;
+  if (existing) {
+    if (existing.initial_balance !== LEGACY_INITIAL_BALANCE_INR) return existing;
+    // Add the missing cash to both sides so existing trades and P&L are kept.
+    const shortfall = DEFAULT_INITIAL_BALANCE_INR - LEGACY_INITIAL_BALANCE_INR;
+    const fixed: LocalPortfolioBalance = {
+      ...existing,
+      balance: existing.balance + shortfall,
+      initial_balance: DEFAULT_INITIAL_BALANCE_INR,
+      updated_at: new Date().toISOString(),
+    };
+    await db.portfolio_balance.put(fixed);
+    return fixed;
+  }
   const row: LocalPortfolioBalance = {
     user_id,
     market: 'stock',

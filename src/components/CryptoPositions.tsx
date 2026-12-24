@@ -1,8 +1,7 @@
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useShallow } from 'zustand/react/shallow';
 import { cryptoStoredPriceToUsd, useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, TrendingUp, TrendingDown } from 'lucide-react';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
+import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
+import { formatCompactINR as formatCompact, formatINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
@@ -134,11 +133,11 @@ export default function CryptoPositions() {
                   </div>
                   <div className="grid grid-cols-2 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
                     <div>
-                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Avg Price</p>
+                      <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">Avg Price</p>
                       <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(holding.avg_price)}</p>
                     </div>
                     <div>
-                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L</p>
+                      <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">P&L</p>
                       <p className={`font-mono text-[11px] font-medium flex items-center gap-0.5 ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                         {holding.pnl >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
                         {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
@@ -220,11 +219,11 @@ export default function CryptoPositions() {
                   </div>
                   <div className="grid grid-cols-2 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
                     <div>
-                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
+                      <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
                       <p className="font-mono text-[11px] text-foreground/70 font-medium">{pos.quantity}</p>
                     </div>
                     <div>
-                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
+                      <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
                       <p className="font-mono text-[11px] text-muted-foreground/60 font-medium">{formatINR(pos.entryPrice)}</p>
                     </div>
                   </div>

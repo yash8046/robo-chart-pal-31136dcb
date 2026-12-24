@@ -15,7 +15,10 @@ const RETRY_DELAYS_MS = [1000, 3000, 8000, 15000];
  * whenever the app returns to the foreground.
  */
 export function useOnboardingStatus() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, session, loading: authLoading } = useAuth();
+  // Account restored offline: without a session the lookup would run as a
+  // visitor, find no profile and open the wizard for an onboarded user.
+  const unconfirmed = !!user && session === null;
   const [loading, setLoading] = useState(true);
   const [completed, setCompleted] = useState<boolean | null>(null);
   const retryTimer = useRef<number | null>(null);
@@ -89,19 +92,19 @@ export function useOnboardingStatus() {
   }, [user]);
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || unconfirmed) return;
     attempt.current = 0;
     refetch();
     return () => { if (retryTimer.current) window.clearTimeout(retryTimer.current); };
-  }, [authLoading, refetch]);
+  }, [authLoading, unconfirmed, refetch]);
 
   // Re-check on foreground: long-lived sessions must not keep a stale answer.
   useEffect(() => {
-    if (!user) return;
+    if (!user || unconfirmed) return;
     const onVis = () => { if (!document.hidden && completed !== true) void refetch(); };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [user, completed, refetch]);
+  }, [user, unconfirmed, completed, refetch]);
 
   return {
     loading: loading || authLoading || (!!user && completed === null),

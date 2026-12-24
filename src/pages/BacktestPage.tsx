@@ -17,7 +17,7 @@ import { type OHLCV, type BacktestResult, type BacktestConfig, runBacktest } fro
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import type { ChargeMarket } from '@/lib/tradingCharges';
-import { ASSET_PACKS, type AssetPackId, resolveActivePack } from '@/lib/assetClassPacks';
+import { type AssetPackId, resolveActivePack } from '@/lib/assetClassPacks';
 import { hasV2Strategy, getPresetStrategy } from '@/lib/presetStrategies';
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -34,15 +34,13 @@ import {
 import ExplainTradeButton from '@/components/ExplainTradeButton';
 import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
-  BarChart3, TrendingUp, TrendingDown, AlertTriangle, Play, Settings,
-  ChevronDown, ChevronRight, Info, X, Plus, Save, Trash2,
-  Maximize2, Minimize2, Download, Layers, Target, Film, RefreshCw, Wifi,
-  Shield, Zap, Activity, Calendar, HelpCircle,
+  BarChart3, TrendingUp, TrendingDown, AlertTriangle, Play, ChevronDown, ChevronRight,
+  Info, X, Plus, Save, Trash2, Maximize2, Minimize2, Download, Layers, Target,
+  RefreshCw, Shield, Zap, Activity, Calendar, HelpCircle,
 } from 'lucide-react';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { showAdBeforeAction } from '@/lib/adService';
@@ -126,62 +124,6 @@ const BUILTIN_PRESET_EXPLAINERS: Record<string, { about: string; works: string; 
   },
 };
 
-const TEMPLATE_EXPLAINERS: Record<string, { about: string; works: string; bestFor: string }> = {
-  'EMA Crossover': {
-    about: 'A classic trend-following template using two Exponential Moving Averages (EMA 9 and EMA 21).',
-    works: 'It opens a LONG when the fast EMA (9) crosses above the slow EMA (21) and exits when it crosses back below. Risk is controlled with a 2× ATR stop and a 1:3 risk-reward target.',
-    bestFor: 'Trending stocks or indices on daily/4h timeframes. Struggles in sideways chop.',
-  },
-  'RSI Reversal': {
-    about: 'A momentum-reversal template using the 14-period Relative Strength Index.',
-    works: 'It enters LONG when RSI crosses back above 30 (recovering from oversold) and exits when RSI pushes above 70 (overbought). Stops are 3% and targets 6%.',
-    bestFor: 'Range-bound markets where price oscillates between support and resistance.',
-  },
-  'Bollinger Bounce': {
-    about: 'A mean-reversion template combining Bollinger Bands (20, 2σ) with RSI confirmation.',
-    works: 'It enters LONG when price dips below the lower Bollinger Band AND RSI is under 35, then exits when price reaches the upper band. 4% stop, 1:2.5 RR target.',
-    bestFor: 'Crypto pairs in ranging conditions with clear band touches.',
-  },
-  'MACD Momentum': {
-    about: 'A trend + momentum template using MACD crossovers filtered by a 50-period SMA.',
-    works: 'It enters LONG when the MACD line crosses above its signal AND price is above the 50 SMA (uptrend filter). Exits on bearish MACD cross. 1.5× ATR stop, 1:2 RR target.',
-    bestFor: 'Stocks in clear medium-term uptrends; the SMA filter avoids counter-trend trades.',
-  },
-  'Triple EMA': {
-    about: 'A confirmation-heavy trend template using EMA 9, EMA 21, and RSI.',
-    works: 'It opens a LONG when EMA 9 crosses above EMA 21 AND RSI is above 50 (momentum confirmation), exits on the opposite EMA cross. 2× ATR stop, 1:2.5 RR target.',
-    bestFor: 'Avoiding false EMA crosses during weak momentum or sideways markets.',
-  },
-  'Mean Reversion': {
-    about: 'A pure mean-reversion template using SMA 20 + Bollinger Bands + RSI.',
-    works: 'It enters LONG when price drops below the lower band AND RSI crosses above 25 (oversold bounce), then exits when price returns to the SMA 20. 5% stop, 10% target.',
-    bestFor: 'Quality stocks with consistent reversion behavior; not for strong trends.',
-  },
-  'Scalper RSI': {
-    about: 'A fast crypto scalping template using a 7-period RSI with EMA 20 trend filter.',
-    works: 'It enters LONG on RSI crossing above 20 (deep oversold reversal) while price is above EMA 20, exits when RSI > 65. Tight 2% stop, 1:2 RR target.',
-    bestFor: 'Liquid crypto pairs on 5m–15m timeframes with low fees.',
-  },
-  'BB Squeeze': {
-    about: 'A breakout template combining Bollinger Bands with MACD histogram confirmation.',
-    works: 'It enters LONG when price breaks above the upper Bollinger Band AND MACD histogram is positive, exits when price falls back below the middle band. 1.5× ATR stop, 1:3 RR target.',
-    bestFor: 'Stocks coming out of low-volatility squeezes into expanding ranges.',
-  },
-};
-
-function buildCustomExplainer(strat: StrategyDefinition): { about: string; works: string; bestFor: string } {
-  const inds = strat.indicators?.map(i => `${i.type}${i.params?.period ? `(${i.params.period})` : ''}`).join(', ') || 'none';
-  const entries = strat.entryConditions?.length || 0;
-  const exits = strat.exitConditions?.length || 0;
-  const sl = strat.stopLoss ? `${strat.stopLoss.value}${strat.stopLoss.type === 'percentage' ? '%' : strat.stopLoss.type === 'atr' ? '× ATR' : ''} stop` : 'no stop';
-  const tp = strat.takeProfit ? `${strat.takeProfit.value}${strat.takeProfit.type === 'percentage' ? '%' : strat.takeProfit.type === 'rr_ratio' ? ':1 RR' : ''} target` : 'no target';
-  return {
-    about: `A user-saved ${strat.market} strategy built on: ${inds}.`,
-    works: `It checks ${entries} entry rule${entries === 1 ? '' : 's'} to open a LONG and ${exits} exit rule${exits === 1 ? '' : 's'} to close, with ${sl} and ${tp}. Position size: ${strat.positionSizePct}% of capital.`,
-    bestFor: 'The market conditions you originally designed it for — re-test on different timeframes to validate.',
-  };
-}
-
 function loadCustomPresets(): StrategyPreset[] {
   try {
     const stored = localStorage.getItem('custom_backtest_presets');
@@ -252,7 +194,7 @@ function GlassMetricCard({ label, value, sub, positive, icon }: { label: string;
       <div className={`font-mono text-sm font-bold ${positive === undefined ? 'text-foreground' : positive ? 'text-gain' : 'text-loss'}`}>
         {value}
       </div>
-      {sub && <div className="text-[9px] text-muted-foreground/70 mt-0.5 font-mono">{sub}</div>}
+      {sub && <div className="text-[10px] text-muted-foreground/70 mt-0.5 font-mono">{sub}</div>}
     </div>
   );
 }
@@ -356,7 +298,7 @@ function EquityChart({ result, fullscreen, onToggleFullscreen }: { result: Backt
         <button onClick={() => zoomRange(1)} className={btnClass}>−</button>
         <button onClick={fitAll} className={btnClass}>Fit</button>
         {onToggleFullscreen && (
-          <button onClick={onToggleFullscreen} className={btnClass}>
+          <button aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} onClick={onToggleFullscreen} className={btnClass}>
             {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
         )}
@@ -465,18 +407,18 @@ function TradesTable({ trades, symbol, mode, timeframe, presetName, presetDescri
           {trades.map((t, i) => (
             <tr key={i} className="border-b border-border/20 hover:bg-primary/5 transition-colors">
               <td className={`py-2 px-3 font-semibold uppercase ${t.side === 'long' ? 'text-gain' : 'text-loss'}`}>
-                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] ${t.side === 'long' ? 'bg-gain/10' : 'bg-loss/10'}`}>
+                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] ${t.side === 'long' ? 'bg-gain/10' : 'bg-loss/10'}`}>
                   {t.side === 'long' ? <TrendingUp className="w-2.5 h-2.5" /> : <TrendingDown className="w-2.5 h-2.5" />}
                   {t.side === 'long' ? 'Buy' : 'Sell'}
                 </span>
               </td>
               <td className="py-2 px-3 text-right font-mono">
                 <div>{t.entryPrice.toFixed(2)}</div>
-                <div className="text-[9px] text-muted-foreground/60 font-sans">{formatTradeDate(t.entryTime)}</div>
+                <div className="text-[10px] text-muted-foreground/60 font-sans">{formatTradeDate(t.entryTime)}</div>
               </td>
               <td className="py-2 px-3 text-right font-mono">
                 <div>{t.exitPrice.toFixed(2)}</div>
-                <div className="text-[9px] text-muted-foreground/60 font-sans">{formatTradeDate(t.exitTime)}</div>
+                <div className="text-[10px] text-muted-foreground/60 font-sans">{formatTradeDate(t.exitTime)}</div>
               </td>
               <td className="py-2 px-3 text-right font-mono hidden sm:table-cell">{t.quantity}</td>
               <td className={`py-2 px-3 text-right font-mono font-semibold ${t.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
@@ -526,7 +468,7 @@ function BacktestExplainer({ onClose }: { onClose: () => void }) {
           </div>
           <h3 className="text-sm font-bold text-foreground">What is Backtesting?</h3>
         </div>
-        <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground transition-colors"><X className="w-4 h-4" /></button>
+        <button aria-label="Close" onClick={onClose} className="p-1.5 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground transition-colors"><X className="w-4 h-4" /></button>
       </div>
       <div className="space-y-2.5 text-xs text-muted-foreground leading-relaxed">
         <p><strong className="text-foreground">Backtesting</strong> simulates a trading strategy on <em>historical data</em> to see how it would have performed.</p>
@@ -543,60 +485,6 @@ function BacktestExplainer({ onClose }: { onClose: () => void }) {
         <p className="text-[10px] text-warning border-l-2 border-warning/40 pl-3 py-1">⚠️ Past performance ≠ future results. Always paper trade first.</p>
       </div>
     </div>
-  );
-}
-
-function StrategyInfoButton({ title, description, about, works, bestFor }: { title: string; description: string; about?: string; works?: string; bestFor?: string }) {
-  const { trackFeatureUse, unlockAchievement } = useGamificationContext();
-  const handleOpenChange = (open: boolean) => {
-    if (!open) return;
-    try {
-      const KEY = 'strategy_info_seen_titles';
-      const seen: string[] = JSON.parse(localStorage.getItem(KEY) || '[]');
-      if (!seen.includes(title)) {
-        seen.push(title);
-        localStorage.setItem(KEY, JSON.stringify(seen));
-        trackFeatureUse('strategy_info_views').catch(() => {});
-        if (seen.length >= 3) unlockAchievement('strategy_info_3').catch(() => {});
-        if (seen.length >= 7) unlockAchievement('strategy_info_all').catch(() => {});
-      }
-    } catch {}
-  };
-  return (
-    <Popover onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          onClick={(event) => event.stopPropagation()}
-          className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary hover:bg-primary/15 transition-colors"
-          aria-label={`Learn about ${title}`}
-        >
-          <Info className="w-3 h-3" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 rounded-2xl border-border/30 glass-card-strong p-3" align="start" onClick={(event) => event.stopPropagation()}>
-        <div className="space-y-2.5">
-          <div>
-            <h4 className="text-xs font-bold text-foreground">{title}</h4>
-            <p className="text-[10px] text-muted-foreground leading-relaxed mt-1">{description}</p>
-          </div>
-          <div className="space-y-2 text-[10px] leading-relaxed">
-            <div className="rounded-xl bg-primary/5 border border-primary/10 p-2.5">
-              <span className="block font-semibold text-foreground mb-0.5">What it is</span>
-              <span className="text-muted-foreground">{about || 'A saved custom strategy using your selected indicators, entry rules, exit rules, and risk settings.'}</span>
-            </div>
-            <div className="rounded-xl bg-gain/5 border border-gain/10 p-2.5">
-              <span className="block font-semibold text-foreground mb-0.5">How it works</span>
-              <span className="text-muted-foreground">{works || 'The backtester replays historical candles, checks your entry rules, opens simulated trades, then exits using your exit rules, stop loss, or take profit.'}</span>
-            </div>
-            <div className="rounded-xl bg-warning/5 border border-warning/10 p-2.5">
-              <span className="block font-semibold text-foreground mb-0.5">Best for</span>
-              <span className="text-muted-foreground">{bestFor || 'Testing your own idea before using it in live or paper trading.'}</span>
-            </div>
-          </div>
-        </div>
-      </PopoverContent>
-    </Popover>
   );
 }
 
@@ -627,16 +515,16 @@ function ConditionRow({ condition, onChange, onRemove }: {
   return (
     <div className="glass-card flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl">
       <AppSelect mini value={condition.left} onChange={v => onChange({ ...condition, left: v as ConditionSource })} options={leftOptions} />
-      <span className="text-primary/60 text-[9px] font-bold">→</span>
+      <span className="text-primary/60 text-[10px] font-bold">→</span>
       <AppSelect mini value={condition.operator} onChange={v => onChange({ ...condition, operator: v as ConditionOperator })} options={opOptions} />
-      <span className="text-primary/60 text-[9px] font-bold">→</span>
+      <span className="text-primary/60 text-[10px] font-bold">→</span>
       <AppSelect mini value={condition.right} onChange={v => onChange({ ...condition, right: v as ConditionSource })} options={rightOptions} />
       {condition.right === 'value' && (
-        <input type="number" value={condition.rightValue ?? 0}
+        <input aria-label="Value to compare with" type="number" value={condition.rightValue ?? 0}
           onChange={e => onChange({ ...condition, rightValue: Number(e.target.value) })}
           className="glass-input text-foreground text-[10px] font-mono px-2 py-1 rounded-lg w-16" />
       )}
-      <button onClick={onRemove} className="p-1.5 rounded-lg text-loss/40 hover:text-loss hover:bg-loss/10 transition-colors ml-auto">
+      <button aria-label="Remove condition" onClick={onRemove} className="p-1.5 rounded-lg text-loss/40 hover:text-loss hover:bg-loss/10 transition-colors ml-auto">
         <Trash2 className="w-3 h-3" />
       </button>
     </div>
@@ -649,7 +537,7 @@ function IndicatorBadge({ config, onRemove }: { config: IndicatorConfig; onRemov
     <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-primary/10 text-primary rounded-xl text-[10px] font-mono border border-primary/15 hover:bg-primary/15 transition-colors group">
       <Layers className="w-3 h-3 opacity-60" />
       <span className="font-medium">{config.type}({params})</span>
-      <button onClick={onRemove} className="ml-1 text-primary/30 hover:text-loss opacity-0 group-hover:opacity-100 transition-opacity">
+      <button aria-label="Remove condition" onClick={onRemove} className="ml-1 text-primary/30 hover:text-loss opacity-0 group-hover:opacity-100 transition-opacity">
         <Trash2 className="w-3 h-3" />
       </button>
     </div>
@@ -657,20 +545,6 @@ function IndicatorBadge({ config, onRemove }: { config: IndicatorConfig; onRemov
 }
 
 // ============ Section Header ============
-function SectionHeader({ icon, title, color, action }: { icon: React.ReactNode; title: string; color?: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between mb-2">
-      <div className="flex items-center gap-2">
-        <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${color || 'bg-primary/10'}`}>
-          {icon}
-        </div>
-        <span className="text-[11px] font-bold text-foreground tracking-wide uppercase">{title}</span>
-      </div>
-      {action}
-    </div>
-  );
-}
-
 // ============ Main Page ============
 
 export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'templates' } = {}) {
@@ -1126,7 +1000,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
         {/* Strategy Name */}
         {!presetOnly && <div className="space-y-1.5">
           <label className="text-[11px] text-muted-foreground/80 font-medium">Strategy name</label>
-          <input
+          <input aria-label="Strategy name"
             type="text"
             value={strategy.name}
             onChange={e => updateStrategy({ name: e.target.value })}
@@ -1195,7 +1069,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                   >
                     {s.name}
                   </button>
-                  <button onClick={() => deleteStrategy(s.name)} className="p-1 text-loss/40 hover:text-loss transition-colors">
+                  <button aria-label={`Delete ${s.name}`} onClick={() => deleteStrategy(s.name)} className="p-1 text-loss/40 hover:text-loss transition-colors">
                     <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
@@ -1314,7 +1188,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                   {Object.entries(newIndParams).map(([key, val]) => (
                     <div key={key} className="flex items-center gap-1.5">
                       <label className="text-[10px] text-muted-foreground/70 font-medium">{key}</label>
-                      <input type="number" value={val}
+                      <input aria-label={key} type="number" value={val}
                         onChange={e => setNewIndParams({ ...newIndParams, [key]: Number(e.target.value) })}
                         className="glass-input text-foreground text-[11px] tabular-nums px-2 py-1.5 rounded-lg w-14" />
                     </div>
@@ -1413,7 +1287,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                 <label className="text-[11px] text-muted-foreground/80 font-medium">Stop loss</label>
                 <AppSelect compact value={strategy.stopLoss.type} onChange={v => updateStrategy({ stopLoss: { ...strategy.stopLoss, type: v as any } })}
                   options={slTypeOptions} />
-                <input type="number" step={0.5} value={strategy.stopLoss.value}
+                <input aria-label="Stop loss" type="number" step={0.5} value={strategy.stopLoss.value}
                   onChange={e => updateStrategy({ stopLoss: { ...strategy.stopLoss, value: Number(e.target.value) } })}
                   className="w-full glass-input text-foreground text-[12px] tabular-nums px-2.5 py-2 rounded-lg" />
               </div>
@@ -1421,7 +1295,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                 <label className="text-[11px] text-muted-foreground/80 font-medium">Take profit</label>
                 <AppSelect compact value={strategy.takeProfit.type} onChange={v => updateStrategy({ takeProfit: { ...strategy.takeProfit, type: v as any } })}
                   options={tpTypeOptions} />
-                <input type="number" step={0.5} value={strategy.takeProfit.value}
+                <input aria-label="Take profit" type="number" step={0.5} value={strategy.takeProfit.value}
                   onChange={e => updateStrategy({ takeProfit: { ...strategy.takeProfit, value: Number(e.target.value) } })}
                   className="w-full glass-input text-foreground text-[12px] tabular-nums px-2.5 py-2 rounded-lg" />
               </div>
@@ -1429,19 +1303,19 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
             <div className="grid grid-cols-3 gap-2 pt-1">
               <div className="space-y-1">
                 <label className="text-[10.5px] text-muted-foreground/75 font-medium block">Capital (₹)</label>
-                <input type="number" step={10000} value={strategy.initialCapital}
+                <input aria-label="Starting capital" type="number" step={10000} value={strategy.initialCapital}
                   onChange={e => updateStrategy({ initialCapital: Number(e.target.value) })}
                   className="w-full glass-input text-foreground text-[11.5px] tabular-nums px-2 py-2 rounded-lg" />
               </div>
               <div className="space-y-1">
                 <label className="text-[10.5px] text-muted-foreground/75 font-medium block">Size %</label>
-                <input type="number" step={1} value={strategy.positionSizePct}
+                <input aria-label="Position size" type="number" step={1} value={strategy.positionSizePct}
                   onChange={e => updateStrategy({ positionSizePct: Number(e.target.value) })}
                   className="w-full glass-input text-foreground text-[11.5px] tabular-nums px-2 py-2 rounded-lg" />
               </div>
               <div className="space-y-1">
                 <label className="text-[10.5px] text-muted-foreground/75 font-medium block">Fee %</label>
-                <input type="number" step={0.001} value={strategy.commissionPct * 100}
+                <input aria-label="Commission" type="number" step={0.001} value={strategy.commissionPct * 100}
                   onChange={e => updateStrategy({ commissionPct: Number(e.target.value) / 100 })}
                   className="w-full glass-input text-foreground text-[11.5px] tabular-nums px-2 py-2 rounded-lg" />
               </div>
@@ -1721,10 +1595,10 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
             >
               <p className="text-[13px] font-semibold text-foreground">Save current config as strategy</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input type="text" value={newStrategyName} onChange={e => setNewStrategyName(e.target.value)}
+                <input aria-label="Strategy name" type="text" value={newStrategyName} onChange={e => setNewStrategyName(e.target.value)}
                   placeholder="Strategy name"
                   className="glass-input text-foreground text-xs px-3 py-2.5 rounded-xl" />
-                <input type="text" value={newStrategyDesc} onChange={e => setNewStrategyDesc(e.target.value)}
+                <input aria-label="Short description" type="text" value={newStrategyDesc} onChange={e => setNewStrategyDesc(e.target.value)}
                   placeholder="Short description (optional)"
                   className="glass-input text-foreground text-xs px-3 py-2.5 rounded-xl" />
               </div>
@@ -1848,7 +1722,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
           <section className="space-y-3">
             <header className="flex items-baseline justify-between px-1">
               <h2 className="text-[15px] font-semibold text-foreground tracking-tight">Parameters</h2>
-              <button onClick={() => setShowConfig(!showConfig)} className="text-[11.5px] text-primary/90 hover:text-primary font-medium flex items-center gap-1">
+              <button onClick={() => setShowConfig(!showConfig)} className="min-h-8 px-1 text-[11.5px] text-primary/90 hover:text-primary font-medium flex items-center gap-1">
                 {showConfig ? 'Less' : 'More'}
                 <ChevronDown className={`w-3 h-3 transition-transform ${showConfig ? 'rotate-180' : ''}`} />
               </button>
@@ -1864,7 +1738,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                 {configFields.slice(0, 3).map(({ key, label, step, mult }) => (
                   <div key={key} className="space-y-1">
                     <label className="text-[10.5px] text-muted-foreground/75 font-medium block">{label}</label>
-                    <input type="number" step={step}
+                    <input aria-label={label} type="number" step={step}
                       value={mult ? (presetConfig as any)[key] * mult : (presetConfig as any)[key]}
                       onChange={e => setPresetConfig({ ...presetConfig, [key]: mult ? Number(e.target.value) / mult : Number(e.target.value) })}
                       className="w-full glass-input text-foreground text-[12px] tabular-nums px-2.5 py-2 rounded-lg" />
@@ -1876,7 +1750,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                   {configFields.slice(3).map(({ key, label, step, mult }) => (
                     <div key={key} className="space-y-1">
                       <label className="text-[10.5px] text-muted-foreground/75 font-medium block">{label}</label>
-                      <input type="number" step={step}
+                      <input aria-label={label} type="number" step={step}
                         value={mult ? (presetConfig as any)[key] * mult : (presetConfig as any)[key]}
                         onChange={e => setPresetConfig({ ...presetConfig, [key]: mult ? Number(e.target.value) / mult : Number(e.target.value) })}
                         className="w-full glass-input text-foreground text-[12px] tabular-nums px-2.5 py-2 rounded-lg" />
@@ -2083,7 +1957,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
 
 
           {!isMobile && !sidebarOpen && (
-            <button onClick={() => setSidebarOpen(true)} className="w-8 flex-shrink-0 flex items-center justify-center glass-card border-r border-border/20 hover:bg-accent/30 transition-colors">
+            <button aria-label="Show strategy settings" onClick={() => setSidebarOpen(true)} className="w-8 flex-shrink-0 flex items-center justify-center glass-card border-r border-border/20 hover:bg-accent/30 transition-colors">
               <ChevronRight className="w-4 h-4 text-muted-foreground/50" />
             </button>
           )}
@@ -2092,7 +1966,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
           <div className={`${isMobile && sidebarOpen ? 'hidden' : 'flex'} flex-1 flex-col overflow-auto pb-20 md:pb-0`}>
             {!isMobile && (
               <div className="flex items-center gap-2.5 px-4 py-2.5 border-b border-border/20 glass-card-strong">
-                <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1.5 rounded-lg hover:bg-accent/30 text-muted-foreground/50 transition-colors">
+                <button aria-label={sidebarOpen ? 'Hide strategy settings' : 'Show strategy settings'} onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1.5 rounded-lg hover:bg-accent/30 text-muted-foreground/50 transition-colors">
                   {sidebarOpen ? <ChevronDown className="w-4 h-4 rotate-90" /> : <ChevronRight className="w-4 h-4" />}
                 </button>
                 <span className="text-xs font-bold text-foreground">{strategy.name}</span>
@@ -2166,11 +2040,11 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                         <div key={sel.id} className="rounded-xl bg-muted/20 p-2.5 space-y-1.5">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-semibold text-foreground">{def.label}</span>
-                            <span className="text-[9px] text-muted-foreground/60 font-mono">{points} values</span>
+                            <span className="text-[10px] text-muted-foreground/60 font-mono">{points} values</span>
                           </div>
                           <div className="grid grid-cols-3 gap-1.5">
                             <label className="flex flex-col gap-0.5">
-                              <span className="text-[9px] text-muted-foreground/50">Min</span>
+                              <span className="text-[10px] text-muted-foreground/50">Min</span>
                               <input
                                 type="number"
                                 value={sel.min}
@@ -2179,7 +2053,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                               />
                             </label>
                             <label className="flex flex-col gap-0.5">
-                              <span className="text-[9px] text-muted-foreground/50">Max</span>
+                              <span className="text-[10px] text-muted-foreground/50">Max</span>
                               <input
                                 type="number"
                                 value={sel.max}
@@ -2188,7 +2062,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                               />
                             </label>
                             <label className="flex flex-col gap-0.5">
-                              <span className="text-[9px] text-muted-foreground/50">Step</span>
+                              <span className="text-[10px] text-muted-foreground/50">Step</span>
                               <input
                                 type="number"
                                 value={sel.step}
@@ -2239,7 +2113,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                             style={{ width: `${(optProgress.done / optProgress.total) * 100}%` }}
                           />
                         </div>
-                        <p className="text-[9px] text-muted-foreground/60 font-mono">
+                        <p className="text-[10px] text-muted-foreground/60 font-mono">
                           {optProgress.done} / {optProgress.total}
                         </p>
                       </div>
@@ -2250,12 +2124,12 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="text-[10px] font-bold text-foreground">Top results (by Sharpe)</span>
-                          <span className="text-[9px] text-muted-foreground/50">
+                          <span className="text-[10px] text-muted-foreground/50">
                             {optOutcome.ran}/{optOutcome.totalCombos} runs{optOutcome.capped ? ' (capped)' : ''}
                           </span>
                         </div>
                         {optOutcome.baseline && (
-                          <div className="text-[9px] text-muted-foreground/60 font-mono px-2">
+                          <div className="text-[10px] text-muted-foreground/60 font-mono px-2">
                             Baseline: Sharpe {optOutcome.baseline.sharpeRatio.toFixed(2)} • {optOutcome.baseline.totalReturnPct.toFixed(1)}% • {optOutcome.baseline.totalTrades} trades
                           </div>
                         )}
@@ -2294,7 +2168,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                                   <td className="py-1.5 px-2 text-right">
                                     <button
                                       onClick={() => adoptOptResult(r)}
-                                      className="text-[9px] text-primary hover:text-primary/80 font-semibold px-2 py-0.5 rounded-md hover:bg-primary/10"
+                                      className="text-[10px] text-primary hover:text-primary/80 font-semibold px-2 py-0.5 rounded-md hover:bg-primary/10"
                                     >
                                       Apply
                                     </button>
@@ -2304,7 +2178,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                             </tbody>
                           </table>
                         </div>
-                        <p className="text-[9px] text-muted-foreground/40 leading-relaxed px-1">
+                        <p className="text-[10px] text-muted-foreground/40 leading-relaxed px-1">
                           Tip: results with &lt; 5 trades are penalised. Cross-validate the top combo on a different date range before trusting it.
                         </p>
                       </div>
@@ -2366,7 +2240,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                     label={`Equity — ${customResult.totalTrades} trades`}
                     height={isMobile ? '220px' : '350px'}
                   />
-                  <button onClick={() => setFullscreenCustomChart('equity')}
+                  <button aria-label="Expand equity curve" onClick={() => setFullscreenCustomChart('equity')}
                     className="absolute top-2.5 right-2.5 p-2 glass-card rounded-xl hover:bg-accent/50 z-10 transition-colors">
                     <Maximize2 className="w-3.5 h-3.5 text-foreground/70" />
                   </button>
@@ -2379,7 +2253,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                     label="Drawdown %"
                     height={isMobile ? '150px' : '200px'}
                   />
-                  <button onClick={() => setFullscreenCustomChart('drawdown')}
+                  <button aria-label="Expand drawdown chart" onClick={() => setFullscreenCustomChart('drawdown')}
                     className="absolute top-2.5 right-2.5 p-2 glass-card rounded-xl hover:bg-accent/50 z-10 transition-colors">
                     <Maximize2 className="w-3.5 h-3.5 text-foreground/70" />
                   </button>
@@ -2416,18 +2290,18 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                         {customResult.trades.map((t, i) => (
                           <tr key={i} className="border-b border-border/10 hover:bg-primary/5 transition-colors">
                             <td className={`py-2 px-3 font-semibold uppercase ${t.side === 'long' ? 'text-gain' : 'text-loss'}`}>
-                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] ${t.side === 'long' ? 'bg-gain/10' : 'bg-loss/10'}`}>
+                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] ${t.side === 'long' ? 'bg-gain/10' : 'bg-loss/10'}`}>
                                 {t.side === 'long' ? <TrendingUp className="w-2.5 h-2.5" /> : <TrendingDown className="w-2.5 h-2.5" />}
                                 {t.side === 'long' ? 'Buy' : 'Sell'}
                               </span>
                             </td>
                             <td className="py-2 px-3 text-right font-mono">
                               <div>{t.entryPrice.toFixed(2)}</div>
-                              <div className="text-[9px] text-muted-foreground/60 font-sans">{formatTradeDate(t.entryTime)}</div>
+                              <div className="text-[10px] text-muted-foreground/60 font-sans">{formatTradeDate(t.entryTime)}</div>
                             </td>
                             <td className="py-2 px-3 text-right font-mono">
                               <div>{t.exitPrice.toFixed(2)}</div>
-                              <div className="text-[9px] text-muted-foreground/60 font-sans">{formatTradeDate(t.exitTime)}</div>
+                              <div className="text-[10px] text-muted-foreground/60 font-sans">{formatTradeDate(t.exitTime)}</div>
                             </td>
                             <td className="py-2 px-3 text-right font-mono hidden sm:table-cell">{t.quantity.toFixed(2)}</td>
                             <td className={`py-2 px-3 text-right font-mono font-semibold ${t.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
@@ -2438,7 +2312,7 @@ export default function BacktestPage({ toolMode }: { toolMode?: 'custom' | 'temp
                             </td>
                             <td className="py-2 px-3 text-right font-mono hidden md:table-cell text-muted-foreground/50">{t.duration}</td>
                             <td className="py-2 px-3 text-right hidden lg:table-cell">
-                              <span className={`text-[9px] px-2 py-0.5 rounded-full ${
+                              <span className={`text-[10px] px-2 py-0.5 rounded-full ${
                                 t.exitReason === 'take_profit' ? 'bg-gain/10 text-gain' :
                                 t.exitReason === 'stop_loss' ? 'bg-loss/10 text-loss' :
                                 'bg-muted/50 text-muted-foreground'

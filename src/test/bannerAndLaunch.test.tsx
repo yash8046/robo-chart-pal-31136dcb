@@ -40,6 +40,20 @@ describe('banner loading', () => {
     expect(mocks.showBanner).toHaveBeenCalledTimes(1);
   });
 
+  it('asks for a banner far down the page only when scrolling brings it near', async () => {
+    let top = window.innerHeight * 3;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({
+      x: 0, y: top, top, bottom: top, left: 0, right: 360, width: 360, height: 0, toJSON: () => ({}),
+    }));
+    render(<NativeAdSlot placement="movers_in_losers_top" variant="banner" />);
+    window.dispatchEvent(new Event('scroll'));
+    await new Promise(r => setTimeout(r, 60));
+    expect(mocks.showBanner).not.toHaveBeenCalled();
+    top = window.innerHeight * 1.5;
+    window.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(mocks.showBanner).toHaveBeenCalledTimes(1));
+  });
+
   it('does not load for ad-free users', () => {
     mocks.suppressed = true;
     const { container } = render(<NativeAdSlot placement="backtest_custom" variant="banner" />);
@@ -64,11 +78,10 @@ describe('themed Android launch artwork', () => {
     expect(styles).toContain('@color/algo_splash_dark');
     expect(styles).not.toContain('@drawable/splash_icon_transparent');
   });
-  it('keeps the original logo fixed-size and resolves the saved theme before creation', () => {
+  it('starts on the brand splash drawable and resolves the saved theme before creation', () => {
     const drawable = readFileSync('android/app/src/main/res/drawable/launch_background.xml', 'utf8');
     expect(drawable).toContain('?android:colorBackground');
-    expect(drawable).toContain('@drawable/splash_foreground');
-    expect(drawable).toContain('android:width="96dp"');
+    expect(drawable).toContain('android:drawable="@drawable/splash"');
     const activity = readFileSync('android/app/src/main/java/com/algo/insight/MainActivity.java', 'utf8');
     expect(activity.indexOf('final boolean useDarkTheme = shouldUseDarkTheme();')).toBeLessThan(activity.indexOf('super.onCreate(savedInstanceState)'));
     const config = readFileSync('capacitor.config.ts', 'utf8');

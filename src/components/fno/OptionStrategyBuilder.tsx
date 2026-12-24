@@ -14,16 +14,18 @@
 // right) but every control is still min-h-11 and renders the same way.
 
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Minus, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Layers, Loader2, Minus, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Area, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import StrategyLibrary from '@/components/fno/StrategyLibrary';
 import { cn } from '@/lib/utils';
-import { findInstrument, instrumentForExpiry, isMonthlyExpiry } from '../../../supabase/functions/_shared/options/instruments';
+import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
 import { atmStrike, genStrikes } from '../../../supabase/functions/_shared/options/chain';
 import { priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
-import { analyzeStrategy, buildTemplate, STRATEGY_TEMPLATES, type LegSpec, type PricedLeg, type StrategyTemplate } from '../../../supabase/functions/_shared/options/strategy';
+import { analyzeStrategy, buildTemplate, STRATEGY_META, type LegSpec, type PricedLeg, type StrategyTemplate } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -46,6 +48,9 @@ export default function OptionStrategyBuilder({
   const atm = atmStrike(quote.spot, inst.strikeStep);
   const [template, setTemplate] = useState<StrategyTemplate | 'Custom'>(initialTemplate);
   const [legs, setLegs] = useState<LegSpec[]>(() => buildTemplate(initialTemplate, atm, inst.strikeStep));
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  // Crosshair readout: the payoff point the user is hovering/dragging on the chart.
+  const [active, setActive] = useState<{ price: number; expiry: number; now: number } | null>(null);
   const account = useFnoAccount();
   const { aiEnabled, tradingKill, marginPct } = useFnoSettings();
   const { awardXP, unlockAchievement } = useGamificationContext();
@@ -59,10 +64,19 @@ export default function OptionStrategyBuilder({
   const analysis = priced.length ? analyzeStrategy(priced, inst.lotSize, expiry, market) : null;
   const margin = priced.length ? requiredMargin(priced, inst.lotSize, expiry, market, marginPct) : 0;
   const hasFuture = legs.some(l => l.kind === 'future');
-  const futureBlocked = hasFuture && !isMonthlyExpiry(inst, expiry);
+  const futureBlocked = hasFuture && !quote.futuresExpiries.includes(expiry);
   const rr = analysis && analysis.maxProfit !== null && analysis.maxLoss ? analysis.maxProfit / analysis.maxLoss : null;
 
-  const pick = (name: StrategyTemplate) => { setTemplate(name); setLegs(buildTemplate(name, atm, inst.strikeStep)); };
+  // Persistent "At price → P&L" readout. Defaults to spot; follows the crosshair
+  // when hovered/dragged. The active price is re-mapped onto the current curve so
+  // it always reflects the live legs (not a stale point after editing).
+  const atSpot = analysis ? analysis.curve.reduce((b, p) => Math.abs(p.price - quote.spot) < Math.abs(b.price - quote.spot) ? p : b, analysis.curve[0]) : null;
+  const readout = active && analysis
+    ? analysis.curve.reduce((b, p) => Math.abs(p.price - active.price) < Math.abs(b.price - active.price) ? p : b, analysis.curve[0])
+    : atSpot;
+  const readoutPct = readout ? ((readout.price - quote.spot) / quote.spot) * 100 : 0;
+
+  const pick = (name: StrategyTemplate) => { setTemplate(name); setLegs(buildTemplate(name, atm, inst.strikeStep)); setActive(null); };
   const update = (i: number, patch: Partial<LegSpec>) => { setTemplate('Custom'); setLegs(ls => ls.map((l, j) => j === i ? { ...l, ...patch } : l)); };
 
   // Gradient split so the payoff area is green above zero and red below.
@@ -116,6 +130,14 @@ export default function OptionStrategyBuilder({
       <section className="min-w-0 space-y-3 lg:order-2">
         {/* Payoff chart card. */}
         <div className="rounded-2xl border border-border/60 bg-background/80 p-3">
+          {/* Best / worst / POP header — the headline numbers, like the live ticket. */}
+          {analysis && (
+            <div className="mb-2.5 grid grid-cols-3 gap-2 border-b border-border/40 pb-2.5">
+              <HeaderStat label="Best outcome" value={fmtMoney(analysis.maxProfit)} tone="gain" />
+              <HeaderStat label="Worst outcome" value={analysis.maxLoss === null ? 'Unlimited' : inr(-analysis.maxLoss, 0)} tone="loss" />
+              <HeaderStat label="POP · est." value={analysis.probabilityOfProfit === null ? '—' : `${(analysis.probabilityOfProfit * 100).toFixed(1)}%`} />
+            </div>
+          )}
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span>Payoff vs {quote.symbol} at expiry</span>
             <span className="flex items-center gap-3">
@@ -127,10 +149,15 @@ export default function OptionStrategyBuilder({
               </span>
             </span>
           </div>
-          <div className="h-56 sm:h-80">
+          <div className="h-56 select-none sm:h-80">
             {analysis && (
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={analysis.curve} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <ComposedChart
+                  data={analysis.curve}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                  onMouseMove={s => { const pl = (s as { activePayload?: { payload?: { price: number; expiry: number; now: number } }[] }).activePayload?.[0]?.payload; if (pl) setActive({ price: pl.price, expiry: pl.expiry, now: pl.now }); }}
+                  onMouseLeave={() => setActive(null)}
+                >
                   <defs>
                     <linearGradient id="fno-payoff" x1="0" y1="0" x2="0" y2="1">
                       <stop offset={zeroOffset} stopColor="hsl(var(--gain))" stopOpacity={0.35} />
@@ -152,20 +179,46 @@ export default function OptionStrategyBuilder({
               </ResponsiveContainer>
             )}
           </div>
+          {/* Interactive readout — the P&L at the price you hover / drag to. */}
+          {readout && (
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-card/50 px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">At {quote.symbol}</p>
+                <p className="font-mono text-sm font-bold tabular-nums text-foreground">
+                  {readout.price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                  <span className="ml-1 text-[10px] font-medium text-muted-foreground">{readoutPct >= 0 ? '+' : ''}{readoutPct.toFixed(2)}%</span>
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-4 text-right">
+                <div>
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Expiry P&amp;L</p>
+                  <p className={cn('font-mono text-sm font-bold tabular-nums', readout.expiry >= 0 ? 'text-gain' : 'text-loss')}>{inr(readout.expiry, 0)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">T+0 P&amp;L</p>
+                  <p className={cn('font-mono text-sm font-bold tabular-nums', readout.now >= 0 ? 'text-gain' : 'text-loss')}>{inr(readout.now, 0)}</p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Metrics grid — 2 cols on mobile, 4 on tablet+. */}
+        {/* Metrics + net greeks. */}
         {analysis && (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Metric label="Max profit" value={fmtMoney(analysis.maxProfit)} tone="gain" />
-            <Metric label="Max loss" value={analysis.maxLoss === null ? 'Unlimited' : inr(-analysis.maxLoss, 0)} tone="loss" />
-            <Metric label="Breakeven" value={analysis.breakevens.length ? analysis.breakevens.map(b => b.toFixed(0)).join(' / ') : '—'} />
-            <Metric label={analysis.netPremium >= 0 ? 'Net credit' : 'Net debit'} value={inr(Math.abs(analysis.netPremium), 0)} tone={analysis.netPremium >= 0 ? 'gain' : 'loss'} />
-            <Metric label="Margin est." value={inr(margin, 0)} />
-            <Metric label="Risk : reward" value={rr === null ? '—' : `1 : ${rr.toFixed(2)}`} />
-            <Metric label="Prob. of profit" value={analysis.probabilityOfProfit === null ? '—' : `${(analysis.probabilityOfProfit * 100).toFixed(0)}%`} />
-            <Metric label="Net Δ / Θ / ν" value={[analysis.greeks.delta, analysis.greeks.theta, analysis.greeks.vega].map(v => (Math.abs(v) < 0.5 ? 0 : v).toFixed(0)).join(' / ')} />
-          </div>
+          <>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Metric label="Breakeven" value={analysis.breakevens.length ? analysis.breakevens.map(b => b.toFixed(0)).join(' / ') : '—'} />
+              <Metric label={analysis.netPremium >= 0 ? 'Net credit' : 'Net debit'} value={inr(Math.abs(analysis.netPremium), 0)} tone={analysis.netPremium >= 0 ? 'gain' : 'loss'} />
+              <Metric label="Margin est." value={inr(margin, 0)} />
+              <Metric label="Risk : reward" value={rr === null ? '—' : `1 : ${rr.toFixed(2)}`} />
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-border/50 bg-card/40 px-3 py-2">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Net Greeks</span>
+              <span className="font-mono text-[11px] tabular-nums text-foreground/90">
+                Δ {g0(analysis.greeks.delta)} · Θ {g0(analysis.greeks.theta)} · ν {g0(analysis.greeks.vega)}
+              </span>
+            </div>
+          </>
         )}
 
         {aiEnabled && legs.length > 0 && !futureBlocked && (
@@ -183,37 +236,26 @@ export default function OptionStrategyBuilder({
       {/* Templates + legs (controls). */}
       <aside className="space-y-3 lg:order-1">
         <section>
-          <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Templates</h2>
-          <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {STRATEGY_TEMPLATES.map(name => (
-              <Button
-                key={name}
-                variant="ghost"
-                type="button"
-                onClick={() => pick(name)}
-                aria-pressed={template === name}
-                className={cn(
-                  'min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors',
-                  template === name
-                    ? 'border-primary bg-primary/15 text-primary'
-                    : 'border-border text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {name}
-              </Button>
-            ))}
-            <Button
-              variant="ghost"
-              type="button"
-              disabled
-              className={cn(
-                'min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium whitespace-nowrap',
-                template === 'Custom' ? 'border-primary bg-primary/15 text-primary' : 'border-dashed border-border/70 text-muted-foreground/60',
-              )}
-            >
-              {template === 'Custom' ? 'Custom' : '…'}
-            </Button>
-          </div>
+          <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Strategy</h2>
+          <button
+            type="button"
+            onClick={() => setLibraryOpen(true)}
+            className="flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-background/80 px-3.5 py-2.5 text-left transition-colors hover:border-primary/60"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+              <Layers className="h-4 w-4 text-primary" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-foreground">
+                {template === 'Custom' ? 'Custom strategy' : template}
+              </span>
+              <span className="block truncate text-[11px] text-muted-foreground">
+                {template === 'Custom' ? 'Your edited legs' : STRATEGY_META[template].summary}
+              </span>
+            </span>
+            <span className="shrink-0 text-[11px] font-semibold text-primary">Change</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
         </section>
 
         <section className="rounded-2xl border border-border/60 bg-background/80 p-3">
@@ -308,7 +350,7 @@ export default function OptionStrategyBuilder({
               <FnoViewGenerator
                 symbol={quote.symbol}
                 expiry={expiry}
-                onLegs={g => { setTemplate('Custom'); setLegs(g.legs.filter(l => l.kind === 'option' || isMonthlyExpiry(inst, expiry))); }}
+                onLegs={g => { setTemplate('Custom'); setLegs(g.legs.filter(l => l.kind === 'option' || quote.futuresExpiries.includes(expiry))); }}
               />
             </div>
           )}
@@ -339,6 +381,31 @@ export default function OptionStrategyBuilder({
           </Button>
         </div>
       </div>
+
+      {/* Strategy library — swap the whole strategy from a categorised, searchable picker. */}
+      <Sheet open={libraryOpen} onOpenChange={setLibraryOpen}>
+        <SheetContent side="bottom" className="z-[210] flex h-[88dvh] max-h-[88dvh] flex-col rounded-t-3xl border-t border-border/40 p-0">
+          <SheetHeader className="flex-row items-center justify-between border-b border-border/30 px-5 py-3">
+            <SheetTitle>Strategy library</SheetTitle>
+            <button
+              type="button"
+              onClick={() => setLibraryOpen(false)}
+              aria-label="Close"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-muted/40"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </SheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <StrategyLibrary
+              quote={quote}
+              expiry={expiry}
+              selected={template === 'Custom' ? null : template}
+              onSelect={name => { pick(name); setLibraryOpen(false); }}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
@@ -352,4 +419,20 @@ function Metric({ label, value, tone }: { label: string; value: string; tone?: '
       </p>
     </div>
   );
+}
+
+function HeaderStat({ label, value, tone }: { label: string; value: string; tone?: 'gain' | 'loss' }) {
+  return (
+    <div className="min-w-0">
+      <p className="truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className={cn('mt-0.5 truncate font-mono text-sm font-bold tabular-nums', tone === 'gain' && 'text-gain', tone === 'loss' && 'text-loss', !tone && 'text-foreground')}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+/** Compact net greek: rounds |v| < 0.5 to 0 so the greeks line stays legible. */
+function g0(v: number): string {
+  return (Math.abs(v) < 0.5 ? 0 : v).toFixed(0);
 }

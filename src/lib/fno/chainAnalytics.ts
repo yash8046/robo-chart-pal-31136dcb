@@ -11,14 +11,27 @@ export interface ChainAnalytics {
   ceOiChange: number;
   /** PE side OI change since the previous session. */
   peOiChange: number;
-  /** Total CE / PE traded volume across the visible strikes. */
+  /** Total CE / PE traded volume across the supplied strikes. */
   ceVol: number;
   peVol: number;
   hasVolume: boolean;
+  /** Strikes with the heaviest call OI, strongest first (R1, R2, R3). */
+  resistance: number[];
+  /** Strikes with the heaviest put OI, strongest first (S1, S2, S3). */
+  support: number[];
 }
 
-/** OI totals, PCR (PE OI / CE OI) and Max Pain (strike minimising total writer payout) from loaded chain rows. */
-export function chainAnalytics(rows: ChainRow[]): ChainAnalytics {
+interface SideOi { oi?: number | null; oiChange?: number | null; volume?: number | null }
+export interface StrikeOi { strike: number; ce: SideOi; pe: SideOi }
+
+const heaviest = (rows: StrikeOi[], side: 'ce' | 'pe') => rows
+  .filter(r => (r[side].oi ?? 0) > 0)
+  .sort((a, b) => (b[side].oi ?? 0) - (a[side].oi ?? 0))
+  .slice(0, 3)
+  .map(r => r.strike);
+
+/** OI totals, PCR (PE OI / CE OI) and Max Pain (strike minimising total writer payout). */
+export function totalsFromStrikes(rows: StrikeOi[]): Omit<ChainAnalytics, 'atm'> {
   let ceOi = 0, peOi = 0, ceOiChange = 0, peOiChange = 0, ceVol = 0, peVol = 0;
   for (const r of rows) {
     ceOi += r.ce.oi ?? 0;
@@ -30,7 +43,6 @@ export function chainAnalytics(rows: ChainRow[]): ChainAnalytics {
   }
   const hasOi = ceOi > 0 || peOi > 0;
   const hasVolume = ceVol > 0 || peVol > 0;
-  const pcr = hasOi && ceOi > 0 ? peOi / ceOi : null;
   let maxPain: number | null = null;
   if (hasOi) {
     let best = Infinity;
@@ -43,6 +55,13 @@ export function chainAnalytics(rows: ChainRow[]): ChainAnalytics {
       if (pain < best) { best = pain; maxPain = c.strike; }
     }
   }
-  const atm = rows.find(r => r.ce.moneyness === 'ATM')?.strike ?? null;
-  return { ceOi, peOi, pcr, maxPain, hasOi, atm, ceOiChange, peOiChange, ceVol, peVol, hasVolume };
+  return {
+    ceOi, peOi, pcr: ceOi > 0 ? peOi / ceOi : null, maxPain, hasOi, ceOiChange, peOiChange, ceVol, peVol, hasVolume,
+    resistance: heaviest(rows, 'ce'), support: heaviest(rows, 'pe'),
+  };
+}
+
+/** Totals from already-built rows (model prices, replay): covers only the rows supplied. */
+export function chainAnalytics(rows: ChainRow[]): ChainAnalytics {
+  return { ...totalsFromStrikes(rows), atm: rows.find(r => r.ce.moneyness === 'ATM')?.strike ?? null };
 }

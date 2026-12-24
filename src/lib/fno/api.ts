@@ -3,10 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { requestLiveFno } from './liveRequest';
+import { sessionOpenFor } from './session';
 import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import { availableCash, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
 import type { LegSpec } from '../../../supabase/functions/_shared/options/strategy';
-import { snapshotMarket } from '../../../supabase/functions/_shared/options/chain';
+import { snapshotMarket, type ListedContracts } from '../../../supabase/functions/_shared/options/chain';
 import type { FnoOrder, OrderEvent, TimeInForce } from '../../../supabase/functions/_shared/options/orders';
 import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
@@ -24,21 +25,8 @@ const FNO_MUTATION_ACTIONS = new Set([
   'modify_amo', 'cancel_order', 'modify_sl_tp', 'fill_orders',
 ]);
 
-// NSE regular session check (client clock). Keeps weekend/off-hours base
-// cadence at the degraded tier so the hook doesn't pre-fetch at live
-// cadence before the server has told us the market is shut.
-function isNseOpenClient(): boolean {
-  const now = new Date();
-  let istMin = now.getUTCHours() * 60 + now.getUTCMinutes() + 330;
-  let dayShift = 0;
-  if (istMin >= 1440) { istMin -= 1440; dayShift = 1; }
-  const istDay = (now.getUTCDay() + dayShift) % 7;
-  if (istDay === 0 || istDay === 6) return false;
-  return istMin >= 9 * 60 + 15 && istMin <= 15 * 60 + 30;
-}
-
 export type { FnoOrder, OrderEvent, TimeInForce };
-export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; pricedAt?: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number> }
+export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; pricedAt?: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number>; listed?: ListedContracts }
 export type FnoQuoteResult = { status: 'available'; quote: FnoQuote } | { status: 'unavailable'; message: string; retryAfterSeconds: number };
 export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; closed?: { realized: number }; settings?: { tradingKill: boolean; marginPct: number } }
 
@@ -47,7 +35,7 @@ export class FnoRequestError extends Error { constructor(message: string, public
 async function authedInvoke(name: string, body: Record<string, unknown>) {
   const call = async (token?: string) => supabase.functions.invoke(name, { body, headers: token ? { Authorization: `Bearer ${token}` } : undefined });
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new FnoRequestError('Please sign in again.', 'unauthorized');
+  if (!session) throw new FnoRequestError(isGuestMode() ? 'Sign in to use your F&O practice account.' : 'Please sign in again.', 'unauthorized');
   let result = await call(session.access_token);
   const status = (result.error as { context?: Response } | null)?.context?.status;
   if (status === 401) {
@@ -180,7 +168,8 @@ async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
     const data = await requestLiveFno<{ status?: string; quote?: FnoQuote; message?: string; retryAfterSeconds?: number }>({ operation: 'quote', underlying: symbol });
     if (!data) return { status: 'unavailable', message: 'Live quote unavailable.', retryAfterSeconds: 30 };
     const d = data as { status?: string; quote?: FnoQuote; message?: string; retryAfterSeconds?: number };
-    if (!d.quote || d.status === 'unavailable') return { status: 'unavailable', message: d.message ?? 'Live quote unavailable.', retryAfterSeconds: d.retryAfterSeconds ?? 30 };
+    // A quote without a price is not a quote: every screen divides by or formats it.
+    if (!d.quote || !(d.quote.spot > 0) || d.status === 'unavailable') return { status: 'unavailable', message: d.message ?? 'Live quote unavailable.', retryAfterSeconds: d.retryAfterSeconds ?? 30 };
     const inst = findInstrument(symbol);
     const quote: FnoQuote = {
       ...d.quote,
@@ -191,6 +180,8 @@ async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
       strikeStep: d.quote.strikeStep ?? inst?.strikeStep ?? 50,
       optionTick: inst?.tickSize,
       futureTick: inst?.tickSize,
+      // The feed says "open" while either market trades; this is about this instrument's own.
+      marketOpen: sessionOpenFor(symbol),
     };
     return { status: 'available', quote };
   } catch (e) {
@@ -198,8 +189,11 @@ async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
   }
 }
 
-/** Live underlying + model IV; polls at the admin-set interval in session, 60s when closed; paused in background tabs. */
-export function useFnoQuote(symbol: string, enabled = true) {
+/** Live underlying + model IV; polls at the admin-set interval in session, 60s when closed; paused in background tabs.
+ *  `preferExchange` (market screens): MCX contracts come straight from the live feed, at its faster cadence.
+ *  Positions leave it off: fno-paper reads the same exchange contracts and sends their prices along
+ *  (`listed`), so profit and loss is marked at exactly what the server would fill at. */
+export function useFnoQuote(symbol: string, enabled = true, { preferExchange = false } = {}) {
   const settings = useFnoSettings();
   const { plan } = useSubscription();
   // Cadence tier — not replay authorization. useSubscription has already
@@ -209,13 +203,15 @@ export function useFnoQuote(symbol: string, enabled = true) {
   // just-upgraded pro user (where billing_cycle_end hadn't propagated yet)
   // silently stayed on the 5 s free cadence.
   const advanced = plan === 'pro' || plan === 'trader';
-  const pollSeconds = chainPollSeconds(settings, advanced, isNseOpenClient());
+  const pollSeconds = chainPollSeconds(settings, advanced, sessionOpenFor(symbol));
+  const exchangeFirst = preferExchange && findInstrument(symbol)?.exchange === 'MCX';
   return useQuery({
-    queryKey: ['fno-quote', symbol],
+    queryKey: exchangeFirst ? ['fno-quote', symbol, 'exchange'] : ['fno-quote', symbol],
     queryFn: async (): Promise<FnoQuoteResult> => {
+      if (exchangeFirst) return fetchLiveQuote(symbol);
       try {
         const res = await fnoRequest<FnoQuoteResult>({ action: 'quote', symbol });
-        if (res.status === 'available') return res;
+        if (res.status === 'available' && res.quote.spot > 0) return res;
         // fno-paper said unavailable (unknown instrument on Lovable, e.g. MCX) —
         // fall back to this project's the upstream-backed quote.
         const live = await fetchLiveQuote(symbol);
@@ -239,7 +235,7 @@ export function useFnoQuote(symbol: string, enabled = true) {
       // AND server's marketOpen with local session check: if either says closed,
       // drop to degraded cadence. Prevents a stale/incorrect server marketOpen=true
       // from keeping the poll at the live tier through the whole evening.
-      const openNow = d.quote.marketOpen && isNseOpenClient();
+      const openNow = d.quote.marketOpen && sessionOpenFor(symbol);
       return chainPollSeconds(settings, advanced, openNow, query.state.error !== null) * 1000;
     },
     refetchIntervalInBackground: false,
@@ -298,7 +294,7 @@ export interface GttLegInput {
   instrument: string; expiry: string; kind: 'option' | 'future';
   optionType?: 'CE' | 'PE'; strike?: number; side: 'buy' | 'sell'; lots: number;
   triggerPrice: number; triggerDir: 'above' | 'below';
-  limitPrice?: number; orderType: 'limit' | 'market'; exit?: boolean;
+  limitPrice?: number; orderType: 'limit' | 'market';
 }
 
 export async function gttRequest<T>(body: Record<string, unknown>): Promise<T> {
@@ -341,4 +337,8 @@ export const inr = (n: number, digits = 2): string => {
   }
   return `${n < 0 ? '-' : ''}₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 };
-export const fmtExpiry = (e: string) => new Date(`${e}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+/** Empty until the contract's expiry is known, so a loading screen never reads "Invalid Date". */
+export const fmtExpiry = (e: string | null | undefined) => {
+  const date = new Date(`${e}T12:00:00+05:30`);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+};

@@ -1,30 +1,19 @@
-// Upgrade sync. When a guest or free user upgrades to a paid plan,
-// this runs once per browser and lifts the local Dexie state to the
-// cloud. After a successful call, local writes stop and the store
-// branch in tradingStore flips back to the Supabase path.
+// Moves an account's on-device paper trades to the cloud, once per account and browser:
+// when it gets a paid plan, or before its first server order (limit, bracket, SIP).
 //
-// Trigger: useUpgradeSync() in a mount effect on any paid-only screen,
-// plus a one-shot in useSubscription when `plan` changes from a non-
-// paid value to pro/elite.
-//
-// Idempotency: the migration_key is stored both server-side
-// (user_migrations unique index) AND client-side (localStorage flag).
-// Both guards deliberate — server protects against a retry burst, client
-// protects against a wasted network round-trip.
-//
-// Conflict resolution lives in the SQL function
-// (migrate_local_trading_data): cloud wins for positions, local wins
-// for watchlist, balance uses max(local, cloud). Nothing to decide
-// client-side.
+// Safe to repeat: the server keeps the migration key (user_migrations), and a local
+// flag saves the request. migrate_local_trading_data adds the trades and holdings and
+// applies the change in cash since the start, so nothing the cloud account has is lost.
 
-import { useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
-import { useSubscription } from '@/hooks/useSubscription';
 import {
+  DEFAULT_INITIAL_BALANCE_INR,
   exportLocalStateForSync,
+  listLocalPositions,
+  placeLocalMarketBuy,
   rewriteLocalUserId,
 } from './tradingRepo';
+import { LEDGER_UNAVAILABLE, rememberCloudLedger, tradingLedger } from './storeAdapter';
 import { GUEST_USER_ID } from './schema';
 
 type SyncResult =
@@ -39,13 +28,25 @@ function migrationFlagKey(userId: string): string {
   return `${MIGRATION_FLAG_PREFIX}${userId}`;
 }
 
-function hasSyncedLocally(userId: string): boolean {
+export function hasSyncedLocally(userId: string): boolean {
   try { return localStorage.getItem(migrationFlagKey(userId)) === '1'; }
   catch { return false; }
 }
 
 function markSyncedLocally(userId: string): void {
   try { localStorage.setItem(migrationFlagKey(userId), '1'); } catch {}
+}
+
+/** The cloud account has no short positions, so open ones are closed at their last price first. */
+async function closeLocalShorts(userId: string): Promise<void> {
+  for (const p of await listLocalPositions(userId, 'stock')) {
+    if (p.side !== 'short') continue;
+    await placeLocalMarketBuy({
+      user_id: userId, market: 'stock', symbol: p.symbol, yahoo_symbol: p.yahoo_symbol, stock_name: p.stock_name,
+      price: p.current_price > 0 ? p.current_price : p.entry_price, quantity: p.quantity, currency: p.currency,
+      product: 'intraday', trade_id: crypto.randomUUID(), position_id: crypto.randomUUID(),
+    });
+  }
 }
 
 /** Collect the user's local Dexie rows (under GUEST_USER_ID first,
@@ -62,6 +63,12 @@ export async function runUpgradeSync(userId: string): Promise<SyncResult> {
   // GUEST_USER_ID; a seasoned user who downgraded then upgraded may
   // have rows under their real uid already. Either way we collect
   // both buckets.
+  try {
+    await closeLocalShorts(GUEST_USER_ID);
+    await closeLocalShorts(userId);
+  } catch (err) {
+    return { status: 'failed', error: (err as Error)?.message ?? 'open short positions' };
+  }
   const [guestState, userState] = await Promise.all([
     exportLocalStateForSync(GUEST_USER_ID),
     exportLocalStateForSync(userId),
@@ -69,9 +76,16 @@ export async function runUpgradeSync(userId: string): Promise<SyncResult> {
   const positions = [...guestState.positions, ...userState.positions];
   const trades = [...guestState.trades, ...userState.trades];
   const watchlist = [...guestState.watchlist, ...userState.watchlist];
-  const balance = userState.balance ?? guestState.balance ?? null;
+  const balances = [guestState, userState].filter((s) => s.trades.length || s.positions.length)
+    .flatMap((s) => (s.balance ? [s.balance] : []));
+  const balance = balances.length ? {
+    initial_balance: DEFAULT_INITIAL_BALANCE_INR,
+    balance: DEFAULT_INITIAL_BALANCE_INR + balances.reduce((sum, b) => sum + b.balance - b.initial_balance, 0),
+    locked_balance: balances.reduce((sum, b) => sum + b.locked_balance, 0),
+    updated_at: balances.map((b) => b.updated_at).sort().at(-1),
+  } : null;
 
-  if (positions.length === 0 && trades.length === 0 && watchlist.length === 0 && !balance) {
+  if (positions.length === 0 && trades.length === 0 && watchlist.length === 0) {
     markSyncedLocally(userId);
     return { status: 'skipped', reason: 'nothing_to_sync' };
   }
@@ -113,31 +127,14 @@ export async function runUpgradeSync(userId: string): Promise<SyncResult> {
   }
 }
 
-/** React hook: fire runUpgradeSync once per session when a signed-in
- *  user becomes paid. Safe to mount from anywhere; uses a ref guard so
- *  it only fires once per page-load. */
-export function useUpgradeSync(): void {
-  const { user } = useAuth();
-  const { plan } = useSubscription();
-  const firedRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    const isPaid = plan === 'trader' || plan === 'pro';
-    if (!isPaid) return;
-    if (firedRef.current === user.id) return;
-    if (hasSyncedLocally(user.id)) {
-      firedRef.current = user.id;
-      return;
-    }
-    firedRef.current = user.id;
-    runUpgradeSync(user.id).then((result) => {
-      if (result.status === 'success') {
-        const { positions_new, trades_new } = result;
-        if (positions_new + trades_new > 0) {
-          console.info(`[upgrade-sync] migrated ${positions_new} positions + ${trades_new} trades to cloud`);
-        }
-      }
-    });
-  }, [user?.id, plan]);
+/**
+ * Limit, bracket and SIP orders run on the server and need the account's cash and
+ * holdings there. Throws when the account cannot be moved, so no order is placed
+ * against a balance the user does not see.
+ */
+export async function moveToCloudLedger(userId: string): Promise<void> {
+  if (await tradingLedger(userId) === 'cloud') return;
+  const result = await runUpgradeSync(userId);
+  if (result.status === 'failed') throw new Error(LEDGER_UNAVAILABLE);
+  rememberCloudLedger(userId);
 }

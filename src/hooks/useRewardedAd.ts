@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
-import { showRewardedAd, showAdAfterAction, trackActionForAd } from '@/lib/adService';
-import { useCredits } from '@/hooks/useCredits';
-import { refreshCredits } from '@/hooks/useCredits';
+import { Capacitor } from '@capacitor/core';
+import { showRewardedAd, trackActionForAd } from '@/lib/adService';
+import { AD_CREDITS_USED_UP, adCreditsUsedUp, refreshCredits, useCredits } from '@/hooks/useCredits';
 import { toast } from 'sonner';
 import { requireAuth } from '@/lib/guestMode';
 
@@ -14,7 +14,7 @@ import { requireAuth } from '@/lib/guestMode';
  */
 export function useRewardedAd(featureName: string = 'AI Insight', creditCost: number = 2) {
   const pendingRef = useRef(false);
-  const { credits, hasEnoughCredits, addCredits, deductCredits } = useCredits();
+  const { credits, hasEnoughCredits, claimAdCredit, deductCredits } = useCredits();
   const [showLowCreditsPopup, setShowLowCreditsPopup] = useState(false);
   const [showConfirmPopup, setShowConfirmPopup] = useState(false);
   const pendingCallbackRef = useRef<(() => void | boolean | string | Promise<void | boolean | string>) | null>(null);
@@ -69,18 +69,23 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
   }, []);
 
   const handleWatchAd = useCallback(async () => {
+    if (adCreditsUsedUp()) {
+      toast.info(AD_CREDITS_USED_UP);
+      return;
+    }
     try {
-      try {
-        await showRewardedAd(featureName);
-      } catch {
-        // Ad not available on web — continue
+      const ad = await showRewardedAd(featureName).catch(() => null);
+      // The website has no ads and keeps its free credit; in the app the credit is for watching one.
+      if (Capacitor.isNativePlatform() && !(ad?.granted && ad.adShown)) {
+        toast.error(ad?.message === 'closed-early' ? 'Watch the full ad to earn the credit.' : 'No ad is available right now. Please try again in a moment.');
+        return;
       }
-      const success = await addCredits(1, 'ad_reward');
-      if (success) {
-        toast.success('Earned 1 credit!');
-      } else {
-        toast.error('Could not add reward credit. Please try again.');
+      const reward = await claimAdCredit();
+      if (!reward.ok) {
+        toast.error(reward.message ?? 'Could not add reward credit. Please try again.');
+        return;
       }
+      toast.success('Earned 1 credit!');
     } catch {
       toast.error('Something went wrong. Try again.');
     }
@@ -92,7 +97,7 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     } else {
       pendingCallbackRef.current = null;
     }
-  }, [featureName, addCredits]);
+  }, [featureName, claimAdCredit]);
 
   const dismissPopup = useCallback(() => {
     setShowLowCreditsPopup(false);
@@ -112,46 +117,3 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
   };
 }
 
-/**
- * Hook to show an interstitial ad (no gating, fire-and-forget).
- */
-export function useInterstitialAd() {
-  const pendingRef = useRef(false);
-
-  const showInterstitial = useCallback(async () => {
-    if (pendingRef.current) return;
-    pendingRef.current = true;
-    try {
-      const { showInterstitialAd } = await import('@/lib/adService');
-      await showInterstitialAd();
-    } catch {
-      // silently ignore
-    } finally {
-      pendingRef.current = false;
-    }
-  }, []);
-
-  return { showInterstitial };
-}
-
-/**
- * Hook to show an ad after a non-core action (trade, SIP, backtest completion).
- * Returns a fire-and-forget function.
- */
-export function usePostActionAd() {
-  const pendingRef = useRef(false);
-
-  const triggerPostActionAd = useCallback(async (delayMs = 2500) => {
-    if (pendingRef.current) return;
-    pendingRef.current = true;
-    try {
-      await showAdAfterAction(delayMs);
-    } catch {
-      // silently ignore — never block UX
-    } finally {
-      pendingRef.current = false;
-    }
-  }, []);
-
-  return { triggerPostActionAd };
-}

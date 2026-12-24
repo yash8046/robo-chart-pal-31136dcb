@@ -1,264 +1,183 @@
-import { useEffect, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import type { LucideIcon } from 'lucide-react';
+import { Users, TrendingUp, IndianRupee, Brain, Activity, CreditCard, Crown, ClipboardList } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import {
-  Users, TrendingUp, IndianRupee, Brain, Activity, CreditCard,
-  ArrowUpRight, RefreshCw, Sparkles, Crown, Flame, BarChart3, Trophy, TrendingDown, Clock,
-  ChevronLeft, ChevronRight,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { AdminError, AdminPageHeader, RefreshButton } from '@/components/admin/AdminPage';
+import { useAdminRole } from '@/hooks/useAdminRole';
+import { usePageVisible } from '@/hooks/usePageVisible';
+import { adminRpc } from '@/lib/adminRequests';
+import { PLAN_LABELS } from '@/lib/planNames';
 import { cn } from '@/lib/utils';
 
-type Stats = any;
+type Group = Record<string, number | string | null | undefined>;
+type Stats = Partial<Record<'users' | 'trading' | 'revenue' | 'ai' | 'system' | 'credits', Group>>;
 
-const PAGE_SIZE = 10;
+const count = (value: unknown) => (value == null ? '—' : Number(value).toLocaleString('en-IN'));
+const rupees = (value: unknown) => (value == null ? '—' : `₹${count(value)}`);
+const pair = (a: unknown, b: unknown) => `${count(a)} / ${count(b)}`;
 
 export default function AdminDashboardPage() {
+  const { has } = useAdminRole();
+  const showRevenue = has(['admin', 'analyst']);
+  const visible = usePageVisible();
   const [stats, setStats] = useState<Stats | null>(null);
-  const [plans, setPlans] = useState<any>(null);
+  const [plans, setPlans] = useState<Group | null>(null);
   const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
-  const load = async () => {
-    setLoading(true); setErr(null);
-    const [{ data, error }, { data: pb }] = await Promise.all([
-      (supabase as any).rpc('get_admin_dashboard_stats'),
-      (supabase as any).rpc('admin_plan_breakdown'),
-    ]);
-    if (error) setErr(error.message); else setStats(data);
-    if (pb) setPlans(pb);
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [main, breakdown] = await Promise.allSettled([adminRpc<Stats>('get_admin_dashboard_stats'), adminRpc<Group>('admin_plan_breakdown')]);
+    if (main.status === 'fulfilled') { setStats(main.value); setUpdatedAt(new Date()); }
+    if (breakdown.status === 'fulfilled') setPlans(breakdown.value);
+    const failed = [main, breakdown].find((r) => r.status === 'rejected');
+    setError(failed ? (failed as PromiseRejectedResult).reason.message : null);
     setLoading(false);
-  };
-  useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, []);
+  }, []);
+  useEffect(() => {
+    if (!visible) return;
+    void load();
+    const timer = setInterval(load, 30_000);
+    return () => clearInterval(timer);
+  }, [load, visible]);
 
+  const u = stats?.users ?? {};
+  const t = stats?.trading ?? {};
+  const r = stats?.revenue ?? {};
+  const a = stats?.ai ?? {};
+  const s = stats?.system ?? {};
+  const c = stats?.credits ?? {};
 
-  const u = stats?.users || {};
-  const t = stats?.trading || {};
-  const r = stats?.revenue || {};
-  const a = stats?.ai || {};
-  const s = stats?.system || {};
-  const c = stats?.credits || {};
+  const attention: { text: string; to?: string }[] = [];
+  if (stats) {
+    if (Number(s.order_run_errors_24h) > 0) attention.push({ text: `Order runs with errors in the last 24 hours: ${count(s.order_run_errors_24h)}`, to: has('admin') ? '/admin/diagnostics' : undefined });
+    if (Number(s.failed_payments_24h) > 0) attention.push({ text: `Failed payments in the last 24 hours: ${count(s.failed_payments_24h)}`, to: showRevenue ? '/admin/revenue' : undefined });
+    if (Number(s.open_abuse_reports) > 0) attention.push({ text: `Open abuse reports: ${count(s.open_abuse_reports)}`, to: has(['admin', 'moderator', 'support']) ? '/admin/security' : undefined });
+    if (Number(plans?.expired_paid) > 0) attention.push({ text: `Accounts that still show a paid plan after it ended: ${count(plans?.expired_paid)}` });
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Control Center</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Users, revenue and platform activity</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="gap-1.5 border-gain/30 bg-gain/10 text-gain">
-            <span className="h-1.5 w-1.5 rounded-full bg-gain" /> Live
-          </Badge>
-          <Button onClick={load} variant="outline" size="sm" disabled={loading}>
-            <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} /> Refresh
-          </Button>
-        </div>
+      <AdminPageHeader title="Control Center" description={updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-GB')}` : 'Users, revenue and platform activity'}>
+        <RefreshButton onClick={load} loading={loading} />
+      </AdminPageHeader>
+
+      <AdminError message={error && (stats ? `Showing older numbers. ${error}` : error)} onRetry={load} />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi icon={Users} label="Total users" value={count(u.total)} detail={`${count(u.new_24h)} new in 24h`} accent="text-primary" />
+        <Kpi icon={Activity} label="Active in 24h" value={count(u.active_24h)} detail={`${count(u.active_7d)} this week, ${count(u.traded_24h)} traded`} accent="text-gain" />
+        <Kpi icon={TrendingUp} label="Trades in 24h" value={count(t.trades_24h)} detail={`${count(t.total_trades)} all time`} accent="text-foreground" />
+        {showRevenue
+          ? <Kpi icon={IndianRupee} label="Revenue in 30 days" value={rupees(r.revenue_inr_30d)} detail={`${rupees(r.revenue_inr_total)} all time`} accent="text-warning" />
+          : <Kpi icon={Crown} label="Paying users" value={count(plans?.paid_total)} detail={`${count(plans?.expiring_7d)} plans end within 7 days`} accent="text-warning" />}
       </div>
 
-      {err && (
-        <Card className="border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{err}</Card>
+      {stats && (
+        <Card className="border-border/50 p-4">
+          <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><ClipboardList className="h-4 w-4 text-muted-foreground" />Needs attention</div>
+          {attention.length === 0
+            ? <p className="text-sm text-muted-foreground">No failed payments, order errors or open reports.</p>
+            : <ul className="space-y-1.5 text-sm">{attention.map((item) => (
+                <li key={item.text}>{item.to ? <Link to={item.to} className="text-warning underline underline-offset-4">{item.text}</Link> : <span className="text-warning">{item.text}</span>}</li>
+              ))}</ul>}
+        </Card>
       )}
 
-      {/* Hero KPIs */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi icon={Users} label="Total Users" value={u.total} delta={`+${u.new_24h ?? 0} today`} accent="text-primary" />
-        <Kpi icon={Activity} label="Active 24h (real usage)" value={u.active_24h} delta={`${u.active_7d ?? 0} weekly · ${u.traded_24h ?? 0} traded`} accent="text-gain" />
-        <Kpi icon={TrendingUp} label="Trades 24h" value={t.trades_24h} delta={`${t.total_trades ?? 0} all-time`} accent="text-foreground" />
-        <Kpi icon={IndianRupee} label="Revenue 30d" value={`₹${Number(r.revenue_inr_30d || 0).toLocaleString('en-IN')}`} delta={`₹${Number(r.revenue_inr_total || 0).toLocaleString('en-IN')} total`} accent="text-warning" />
-      </div>
-
       <div className="grid gap-4 lg:grid-cols-3">
-        <Section title="Users & Growth" icon={Users}>
-          <Row label="New (7d)" value={u.new_7d} />
-          <Row label="Active users (7d)" value={u.active_7d} />
-          <Row label="Active users (24h)" value={u.active_24h} />
-          <Row label="Reward claims (24h)" value={u.reward_claimers_24h} />
-          <Row label="Signed in (24h)" value={u.signed_in_24h} />
-          <Row label="Traded (24h)" value={u.traded_24h} />
+        <Section title="Users and growth" icon={Users}>
+          <Row label="New (7d)" value={count(u.new_7d)} />
+          <Row label="Active (7d)" value={count(u.active_7d)} />
+          <Row label="Reward claims (24h)" value={count(u.reward_claimers_24h)} />
+          <Row label="Signed in (24h)" value={count(u.signed_in_24h)} />
+          <Row label="Traded (24h)" value={count(u.traded_24h)} />
         </Section>
 
         <Section title="Trading" icon={TrendingUp}>
-          <Row label="Open positions" value={t.open_positions} />
-          <Row label="Stock / Crypto" value={`${t.stock_positions ?? 0} / ${t.crypto_positions ?? 0}`} />
-          <Row label="Buy / Sell (24h)" value={`${t.buy_trades_24h ?? 0} / ${t.sell_trades_24h ?? 0}`} />
-          <Row label="Open limit orders" value={t.open_limit_orders} />
+          <Row label="Open positions" value={count(t.open_positions)} />
+          <Row label="Stock / crypto" value={pair(t.stock_positions, t.crypto_positions)} />
+          <Row label="Buys / sells (24h)" value={pair(t.buy_trades_24h, t.sell_trades_24h)} />
+          <Row label="Open limit orders" value={count(t.open_limit_orders)} />
         </Section>
 
-        <Section title="Revenue" icon={IndianRupee}>
-          <Row label="Active subscriptions" value={r.paid_subscriptions} />
-          <Row label="Total purchases" value={r.total_purchases} />
-          <Row label="Lifetime revenue" value={`₹${Number(r.revenue_inr_total || 0).toLocaleString('en-IN')}`} />
+        {showRevenue && (
+          <Section title="Revenue" icon={IndianRupee}>
+            <Row label="Active subscriptions" value={count(r.paid_subscriptions)} />
+            <Row label="Purchases" value={count(r.total_purchases)} />
+            <Row label="All-time revenue" value={rupees(r.revenue_inr_total)} />
+          </Section>
+        )}
+
+        <Section title="Plans" icon={Crown}>
+          <Row label={PLAN_LABELS.free} value={count(plans?.starter)} />
+          <Row label={PLAN_LABELS.basic} value={count(plans?.starter_plus)} />
+          <Row label={PLAN_LABELS.pro} value={count(plans?.trader)} />
+          <Row label={PLAN_LABELS.elite} value={count(plans?.pro)} />
+          <Row label="All paid plans" value={count(plans?.paid_total)} />
+          <Row label="Ending within 7 days" value={count(plans?.expiring_7d)} />
+          <Row label="Ended, not yet moved to Free" value={count(plans?.expired_paid)} danger={Number(plans?.expired_paid) > 0} />
         </Section>
 
-        <Section title="Plan Breakdown" icon={Crown}>
-          <Row label="Free" value={plans?.starter ?? plans?.free} />
-          <Row label="Basic active" value={plans?.starter_plus} />
-          <Row label="Pro active" value={plans?.trader} />
-          <Row label="Elite active" value={plans?.pro} />
-          <Row label="Total paid (active)" value={plans?.paid_total} />
-          <Row label="Expiring in 7d" value={plans?.expiring_7d} danger={!!plans?.expiring_7d} />
-          <Row label="Expired paid" value={plans?.expired_paid} danger={!!plans?.expired_paid} />
-        </Section>
-
-        <Section title="AI Engine" icon={Brain}>
-          <Row label="Requests (24h)" value={a.requests_24h} />
-          <Row label="Success (24h)" value={a.success_24h} />
-          <Row label="Errors (24h)" value={a.errors_24h} danger={!!a.errors_24h} />
-          <Row label="Tokens (24h)" value={Number(a.tokens_24h || 0).toLocaleString('en-IN')} />
-          <Row label="Cost USD (24h)" value={`$${Number(a.cost_usd_24h || 0).toFixed(2)}`} />
+        <Section title="AI features" icon={Brain}>
+          <Row label="Requests (24h)" value={count(a.requests_24h)} />
+          <Row label="Successful (24h)" value={count(a.success_24h)} />
+          <Row label="Errors (24h)" value={count(a.errors_24h)} danger={Number(a.errors_24h) > 0} />
+          <Row label="Tokens (24h)" value={count(a.tokens_24h)} />
+          <Row label="Cost (24h)" value={a.cost_usd_24h == null ? '—' : `$${Number(a.cost_usd_24h).toFixed(2)}`} />
         </Section>
 
         <Section title="Credits" icon={CreditCard}>
-          <Row label="Total balance" value={Number(c.total_balance || 0).toLocaleString('en-IN')} />
-          <Row label="Spent (24h)" value={Number(c.spent_24h || 0).toLocaleString('en-IN')} />
+          <Row label="Held by users" value={count(c.total_balance)} />
+          <Row label="Spent (24h)" value={count(c.spent_24h)} />
         </Section>
 
-        <Section title="System Health" icon={Activity}>
-          <Row label="Banned users" value={s.banned_users} />
-          <Row label="Open abuse reports" value={s.open_abuse_reports} danger={!!s.open_abuse_reports} />
-          <Row label="Failed payments (24h)" value={s.failed_payments_24h} danger={!!s.failed_payments_24h} />
+        <Section title="System" icon={Activity}>
+          <Row label="Suspended users" value={count(s.banned_users)} />
+          <Row label="Open abuse reports" value={count(s.open_abuse_reports)} danger={Number(s.open_abuse_reports) > 0} />
+          <Row label="Failed payments (24h)" value={count(s.failed_payments_24h)} danger={Number(s.failed_payments_24h) > 0} />
+          <Row label="Order runs with errors (24h)" value={count(s.order_run_errors_24h)} danger={Number(s.order_run_errors_24h) > 0} />
         </Section>
       </div>
 
-      <Card className="border-border/50 p-5">
-        <div className="flex items-start gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/20"><Sparkles className="h-5 w-5 text-primary" /></div>
-          <div className="flex-1">
-            <h3 className="text-sm font-semibold">AI Insight</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {u.new_24h > 0 ? `${u.new_24h} new signups in the last 24h. ` : 'No new signups in the last 24h. '}
-              {s.order_run_errors_24h > 0 ? `⚠️ ${s.order_run_errors_24h} order run failure(s) detected.` : (s.failed_payments_24h > 0 ? `⚠️ ${s.failed_payments_24h} failed payment(s) in last 24h.` : 'All systems healthy.')}
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <Card className="border-border/50 bg-muted/30 p-4 text-xs text-muted-foreground">
-        Detailed leaderboards (most active, top symbols, profit/loss makers) and recent trades have moved to{' '}
-        <a href="#/admin/statistics" className="text-primary underline">Statistics</a>.
-      </Card>
-    </div>
-  );
-}
-
-
-function Pager({ page, pageSize, total, onPageChange }: { page: number; pageSize: number; total: number; onPageChange: (n: number) => void }) {
-  if (!total || total <= pageSize) return null;
-  const totalPages = Math.ceil(total / pageSize);
-  const start = page * pageSize + 1;
-  const end = Math.min(total, (page + 1) * pageSize);
-  return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
-      <span className="text-xs text-muted-foreground">{start}–{end} of {total}</span>
-      <div className="flex flex-wrap items-center justify-end gap-1">
-        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
-          <ChevronLeft className="h-3.5 w-3.5" /> Prev
-        </Button>
-        <span className="px-2 text-xs text-muted-foreground tabular-nums">{page + 1} / {totalPages}</span>
-        <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)}>
-          Next <ChevronRight className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function fmtInt(v: any) {
-  const n = Number(v || 0);
-  return Math.round(n).toLocaleString('en-IN');
-}
-
-function timeAgo(iso: string) {
-  if (!iso) return '—';
-  const diff = Date.now() - new Date(iso).getTime();
-  const s = Math.floor(diff / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h`;
-  const d = Math.floor(h / 24);
-  return `${d}d`;
-}
-
-function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize, total, onPageChange }: any) {
-  const arr = Array.isArray(children) ? children : [children];
-  const hasItems = arr.filter(Boolean).length > 0;
-  return (
-    <Card className="border-border/50 bg-muted/30 p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Icon className={cn('h-4 w-4', accent)} />
-        <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
-        {typeof total === 'number' && total > 0 && (
-          <span className="ml-auto text-xs text-muted-foreground">{total} total</span>
-        )}
-      </div>
-      {hasItems ? <div className="space-y-1">{children}</div> : <div className="py-6 text-center text-xs text-muted-foreground">{empty}</div>}
-      {typeof page === 'number' && typeof pageSize === 'number' && typeof total === 'number' && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
+      {showRevenue && (
+        <p className="text-xs text-muted-foreground">
+          Leaderboards, top symbols and recent trades are on the <Link to="/admin/statistics" className="text-primary underline underline-offset-4">Statistics</Link> page.
+        </p>
       )}
-    </Card>
-  );
-}
-
-function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
-  const toneClass = (t?: string) => t === 'pos' ? 'text-emerald-400' : t === 'neg' ? 'text-rose-400' : 'text-foreground';
-  return (
-    <div className="flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40 sm:gap-3 sm:px-2">
-      <div className={cn(
-        'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold',
-        rank === 1 ? 'bg-amber-500/20 text-amber-400'
-        : rank === 2 ? 'bg-slate-400/20 text-slate-300'
-        : rank === 3 ? 'bg-orange-700/20 text-orange-400'
-        : 'bg-muted/40 text-muted-foreground',
-      )}>{rank}</div>
-      <div className="min-w-0 flex-1 overflow-hidden">
-        <div className="truncate text-sm font-medium">{name}</div>
-        {sub && <div className="truncate text-xs text-muted-foreground">{sub}</div>}
-      </div>
-      <div className="shrink-0 max-w-[44%] overflow-hidden text-right">
-        <div className={cn('truncate text-sm font-semibold tabular-nums', toneClass(valueTone))}>{value}</div>
-        {hint && <div className={cn('truncate text-[10px] tabular-nums', toneClass(hintTone) === 'text-foreground' ? 'text-muted-foreground' : toneClass(hintTone))}>{hint}</div>}
-      </div>
     </div>
   );
 }
 
-function Kpi({ icon: Icon, label, value, delta, accent }: any) {
+function Kpi({ icon: Icon, label, value, detail, accent }: { icon: LucideIcon; label: string; value: string; detail: string; accent: string }) {
   return (
-    <Card className="relative overflow-hidden border-border/50 p-4">
-      <div className="relative space-y-2">
-        <div className="flex items-center justify-between">
-          <Icon className={cn('h-4 w-4', accent)} />
-          <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/50" />
-        </div>
-        <div className="text-xl font-semibold tabular-nums sm:text-2xl">{value ?? '—'}</div>
-        <div className="text-xs font-medium text-muted-foreground">{label}</div>
-        <div className="text-[11px] text-muted-foreground">{delta}</div>
-      </div>
+    <Card className="space-y-2 border-border/50 p-4">
+      <Icon className={cn('h-4 w-4', accent)} />
+      <div className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</div>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="text-[11px] text-muted-foreground">{detail}</div>
     </Card>
   );
 }
 
-function Section({ title, icon: Icon, children }: any) {
+function Section({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
   return (
     <Card className="border-border/50 bg-muted/30 p-4">
       <div className="mb-3 flex items-center gap-2">
         <Icon className="h-4 w-4 text-muted-foreground" />
-        <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+        <h2 className="text-sm font-semibold">{title}</h2>
       </div>
-      <div className="space-y-2">{children}</div>
+      <dl className="space-y-2">{children}</dl>
     </Card>
   );
 }
 
-function Row({ label, value, danger }: { label: string; value: any; danger?: boolean }) {
+function Row({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border/50 py-1.5 text-sm last:border-0">
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">{label}</span>
-      <span className={cn('shrink-0 truncate text-right font-medium tabular-nums max-w-[55%]', danger && 'text-destructive')}>{value ?? '—'}</span>
+      <dt className="min-w-0 flex-1 text-muted-foreground">{label}</dt>
+      <dd className={cn('shrink-0 text-right font-medium tabular-nums', danger && 'text-destructive')}>{value}</dd>
     </div>
   );
 }

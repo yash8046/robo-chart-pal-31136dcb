@@ -13,6 +13,8 @@ import { appVersionHeaders } from '@/lib/appVersion';
 import { useUpdateStore } from '@/stores/updateStore';
 import { trackUpdateEvent } from '@/lib/updateAnalytics';
 import { APP_PROXY_BASE } from '@/lib/appProxyBase';
+import { isCriticalRequest } from '@/lib/criticalRequests';
+import { beginCriticalAction, endCriticalAction } from '@/services/adDecisionEngine';
 
 const PROXY_BASE = APP_PROXY_BASE;
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '');
@@ -89,11 +91,13 @@ export function installFetchInterceptor() {
       nextInit = { ...nextInit, headers };
     }
 
+    const critical = isCriticalRequest(url, init.body);
+    if (critical) beginCriticalAction();
     let response: Response;
     try {
       response = await originalFetch(nextInput as any, nextInit);
-    } catch (err) {
-      throw err;
+    } finally {
+      if (critical) endCriticalAction();
     }
 
     if (response.status === 426) {

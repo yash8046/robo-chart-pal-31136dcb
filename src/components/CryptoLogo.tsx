@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { LOGO_ASSET_VERSION } from '@/components/StockLogo';
+import { fallbackMarker, isFallback, isFreshFallback, LOGO_ASSET_VERSION, seedLogo, storedLogoUrl } from '@/lib/logoStore';
 
 // Module-level in-memory cache — keeps decoded bitmaps alive across navigations.
 const cryptoImageMemoryCache = new Map<string, HTMLImageElement>();
@@ -24,9 +23,7 @@ interface Props {
   neutralBackground?: boolean;
 }
 
-const BUCKET = 'stock-logos';
 const STORAGE_KEY = 'crypto-logo-resolved-v1';
-const STORAGE_STAGE_COUNT = 4;
 /** Version marker stored alongside the asset→URL entries under STORAGE_KEY. */
 const VERSION_FIELD = '__logoVersion';
 
@@ -46,7 +43,6 @@ const resolved: Record<string, string> = (() => {
   } catch { return { [VERSION_FIELD]: LOGO_ASSET_VERSION }; }
 })();
 
-const serverSeedRequested = new Set<string>();
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
 function persist() {
@@ -60,12 +56,6 @@ function cleanAsset(asset: string) {
   return asset.replace(/[^A-Z0-9]/gi, '').toUpperCase();
 }
 
-function storageUrlsFor(asset: string) {
-  return ['png', 'svg', 'jpg', 'webp'].map(
-    ext => `${supabase.storage.from(BUCKET).getPublicUrl(`crypto/${asset}.${ext}`).data.publicUrl}?v=${encodeURIComponent(`${LOGO_ASSET_VERSION}-${asset}`)}`
-  );
-}
-
 const cdnSources = (asset: string) => {
   const lower = asset.toLowerCase();
   return [
@@ -75,33 +65,18 @@ const cdnSources = (asset: string) => {
   ];
 };
 
-const SOURCES = (asset: string) => [...storageUrlsFor(asset), ...cdnSources(asset)];
+const sourcesFor = (asset: string) => {
+  const cached = resolved[asset];
+  return [...new Set([!isFallback(cached) && cached, storedLogoUrl(`crypto/${asset}`), ...cdnSources(asset)]
+    .filter((url): url is string => !!url))];
+};
 
-async function requestServerSeed(asset: string, sourceUrls: string[]) {
-  if (serverSeedRequested.has(asset)) return;
-  serverSeedRequested.add(asset);
-  try {
-    // seed-logo requires a valid signed-in session; skip silently otherwise
-    // so signed-out/expired visitors never trigger 401 runtime errors.
-    const { data: sess } = await supabase.auth.getSession();
-    const token = sess?.session?.access_token;
-    const exp = sess?.session?.expires_at ?? 0;
-    if (!token || exp * 1000 < Date.now() + 5000) {
-      serverSeedRequested.delete(asset);
-      return;
-    }
-    const { data, error } = await supabase.functions.invoke('seed-logo', {
-      body: { symbol: asset, assetType: 'crypto', sourceUrls },
-    });
-    if (error) return;
-    if (data?.success) {
-      delete resolved[asset];
-      persist();
-      window.dispatchEvent(new CustomEvent('crypto-logo-seeded', { detail: { asset } }));
-    }
-  } catch {
-    // best-effort
-  }
+async function requestServerSeed(asset: string) {
+  const url = await seedLogo(`crypto/${asset}`, { symbol: asset, assetType: 'crypto', sourceUrls: cdnSources(asset) });
+  if (!url) return;
+  resolved[asset] = url;
+  persist();
+  window.dispatchEvent(new CustomEvent('crypto-logo-seeded', { detail: { asset } }));
 }
 
 const PALETTE = [
@@ -123,14 +98,15 @@ function gradientFor(asset: string) {
 
 function CryptoLogoBase({ baseAsset, size = 36, className = '', neutralBackground = false }: Props) {
   const asset = cleanAsset(baseAsset);
-  const sources = useMemo(() => SOURCES(asset), [asset]);
+  const [reloadKey, setReloadKey] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadKey re-reads `resolved` after a seed
+  const sources = useMemo(() => sourcesFor(asset), [asset, reloadKey]);
   const cached = resolved[asset];
-  const cachedIsFallback = cached === '__fallback__';
+  const cachedIsFallback = isFreshFallback(cached);
   const cachedIndex = cached && !cachedIsFallback ? sources.indexOf(cached) : -1;
   const hasResolvedUrl = cachedIndex >= 0;
   const [stage, setStage] = useState(cachedIsFallback ? sources.length : (hasResolvedUrl ? cachedIndex : 0));
   const [loaded, setLoaded] = useState(hasResolvedUrl);
-  const [reloadKey, setReloadKey] = useState(0);
   const mounted = useRef(true);
 
   useEffect(() => () => { mounted.current = false; }, []);
@@ -151,11 +127,6 @@ function CryptoLogoBase({ baseAsset, size = 36, className = '', neutralBackgroun
     window.addEventListener('crypto-logo-seeded', onSeeded);
     return () => window.removeEventListener('crypto-logo-seeded', onSeeded);
   }, [asset]);
-
-  useEffect(() => {
-    if (cachedIsFallback) requestServerSeed(asset, sources.slice(STORAGE_STAGE_COUNT));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const showImage = stage < sources.length;
   const [from, to] = gradientFor(asset);
@@ -184,15 +155,14 @@ function CryptoLogoBase({ baseAsset, size = 36, className = '', neutralBackgroun
       {showImage && (
         <img
           key={`${sources[stage]}-${reloadKey}`}
-          // Storage URLs already carry the ?v= asset version, so the retry
-          // counter is appended as an extra param instead of a second "?".
-          src={stage < STORAGE_STAGE_COUNT ? `${sources[stage]}${sources[stage].includes('?') ? '&' : '?'}r=${reloadKey}` : sources[stage]}
+          src={sources[stage]}
           alt={asset}
           width={size}
           height={size}
           loading="eager"
           decoding={isKnownGood ? 'sync' : 'async'}
-          fetchPriority={isKnownGood ? 'high' : 'auto'}
+          // React 18 only forwards the lowercase attribute to the DOM.
+          {...{ fetchpriority: isKnownGood ? 'high' : 'auto' }}
           draggable={false}
           className={`relative w-full h-full object-contain ${isKnownGood ? '' : 'transition-opacity duration-300'} ${imgVisible ? 'opacity-100' : 'opacity-0'}`}
           onLoad={() => {
@@ -201,7 +171,7 @@ function CryptoLogoBase({ baseAsset, size = 36, className = '', neutralBackgroun
             resolved[asset] = sources[stage];
             pinCryptoImage(sources[stage]);
             persist();
-            if (stage >= STORAGE_STAGE_COUNT) requestServerSeed(asset, sources.slice(STORAGE_STAGE_COUNT));
+            if (cdnSources(asset).includes(sources[stage])) requestServerSeed(asset);
           }}
           onError={() => {
             if (!mounted.current) return;
@@ -209,9 +179,8 @@ function CryptoLogoBase({ baseAsset, size = 36, className = '', neutralBackgroun
             const next = stage + 1;
             setStage(next);
             if (next >= sources.length) {
-              resolved[asset] = '__fallback__';
+              resolved[asset] = fallbackMarker();
               persist();
-              requestServerSeed(asset, sources.slice(STORAGE_STAGE_COUNT));
             }
           }}
         />

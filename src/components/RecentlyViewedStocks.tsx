@@ -1,5 +1,4 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { formatMoneyINR } from '@/lib/exchangeRate';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
@@ -7,7 +6,6 @@ import { usePersonalization } from '@/hooks/usePersonalization';
 import { type RecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
-import { supabase } from '@/integrations/supabase/client';
 import { getSymbolDirectory } from '@/lib/symbolDirectory';
 
 const INDIAN_INDICES = new Set(['^NSEI', '^BSESN', '^NSEBANK']);

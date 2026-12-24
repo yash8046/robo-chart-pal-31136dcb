@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { PRESET_AVATARS, getAvatarPreset } from '@/lib/gamificationEngine';
+import { PRESET_AVATARS } from '@/lib/gamificationEngine';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useEffect, useState } from 'react';
@@ -77,7 +77,7 @@ export default function AvatarPicker({ onClose }: Props) {
 
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <p className="text-sm font-bold text-foreground">Choose Avatar</p>
-          <button onClick={onClose} className="p-1 text-muted-foreground/40 hover:text-foreground">
+          <button aria-label="Close" onClick={onClose} className="p-1 text-muted-foreground/40 hover:text-foreground">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -100,7 +100,7 @@ export default function AvatarPicker({ onClose }: Props) {
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center">
                   <AchievementIcon name={avatar.icon} className="w-5 h-5 text-foreground" />
                 </div>
-                <span className="text-[8px] text-muted-foreground/60 font-medium">{avatar.label}</span>
+                <span className="text-[10px] text-muted-foreground/60 font-medium">{avatar.label}</span>
               </button>
             );
           })}

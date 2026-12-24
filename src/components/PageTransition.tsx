@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 /**
@@ -19,10 +19,17 @@ import { useLocation } from "react-router-dom";
  */
 export default function PageTransition({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  // Pull to refresh mounts the page again, so sections that load their own data ask for it anew.
+  const [refreshes, setRefreshes] = useState(0);
+  useEffect(() => {
+    const refresh = () => setRefreshes(n => n + 1);
+    window.addEventListener('algo:pull-refresh', refresh);
+    return () => window.removeEventListener('algo:pull-refresh', refresh);
+  }, []);
 
   return (
     <div
-      key={pathname}
+      key={`${pathname}:${refreshes}`}
       className="native-page-enter"
       style={{
         position: "relative",

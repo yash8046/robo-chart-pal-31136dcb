@@ -44,7 +44,7 @@ export default function MobileBottomNav() {
   useEffect(() => {
     const check = () => {
       const cls = document.body.classList;
-      setBodyHidden(cls.contains('charts-fullscreen') || cls.contains('sheet-open'));
+      setBodyHidden(cls.contains('charts-fullscreen') || cls.contains('sheet-open') || cls.contains('fno-terminal-open'));
     };
     check();
     const observer = new MutationObserver(check);
@@ -144,7 +144,7 @@ export default function MobileBottomNav() {
 
                     {/* Label */}
                     <span
-                      className="relative z-10 mt-0.5 text-[9.5px] sm:text-[10.5px] font-semibold transition-colors duration-300 ease-out"
+                      className="relative z-10 mt-0.5 text-[10px] sm:text-[10.5px] font-semibold transition-colors duration-300 ease-out"
                       style={{
                         color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
                         opacity: isActive ? 1 : 0.95,

@@ -108,7 +108,7 @@ export default function ResetPasswordPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <input
+              <input aria-label="New password"
                 type="password"
                 placeholder="New Password"
                 value={password}
@@ -121,7 +121,7 @@ export default function ResetPasswordPage() {
             </div>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <input
+              <input aria-label="Confirm new password"
                 type="password"
                 placeholder="Confirm New Password"
                 value={confirmPassword}

@@ -24,13 +24,6 @@ const DB_TO_PLAN_ID: Record<string, PlanId> = {
   elite: 'elite',
 };
 
-export const PLAN_ID_TO_DB: Record<PlanId, DbPlanKey> = {
-  free: 'starter',
-  basic: 'starter_plus',
-  pro: 'trader',
-  elite: 'pro',
-};
-
 export const PLAN_LABELS: Record<PlanId, string> = {
   free: 'Free',
   basic: 'Basic',

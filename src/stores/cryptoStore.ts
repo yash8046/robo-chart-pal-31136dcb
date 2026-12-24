@@ -1,15 +1,18 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
+import { coalesce } from '@/lib/coalesce';
+import { currentUser } from '@/lib/currentUser';
 import { getActiveCurrency, getCachedUsdToInrRate, getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchLiveTicker, fetchAllTickers } from '@/lib/binanceApi';
-import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
+import { logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
-import { calculateCharges, calculateRealizedPnL } from '@/lib/tradingCharges';
-import { isGuestMode, requireAuth } from '@/lib/guestMode';
+import { requireAuth } from '@/lib/guestMode';
+import { tradingLedger } from '@/lib/localDb/storeAdapter';
+import { moveToCloudLedger } from '@/lib/localDb/upgradeSync';
 import { paperTrade, isTradeSuccess } from '@/lib/paperTradeApi';
-import { placeLocalMarketBuy, placeLocalMarketSell, listLocalPositions, getLocalBalance } from '@/lib/localDb/tradingRepo';
+import { placeLocalMarketBuy, placeLocalMarketSell, listLocalPositions, listLocalTrades, getLocalBalance } from '@/lib/localDb/tradingRepo';
 import { GUEST_USER_ID } from '@/lib/localDb/schema';
 
 export interface CryptoPosition {
@@ -343,8 +346,7 @@ try {
 
 
 async function getUserId(): Promise<string | null> {
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
+  return (await currentUser())?.id ?? null;
 }
 
 const SIMULATION_INITIAL_BALANCE = 10000000;
@@ -361,7 +363,6 @@ interface CryptoState {
   setSelectedPair: (pair: string) => void;
   setSelectedInterval: (interval: string) => void;
   executeTrade: (pair: string, side: 'buy' | 'sell', price: number, quantity: number, options?: CryptoExecutionOptions) => Promise<boolean>;
-  closePosition: (id: string) => Promise<boolean>;
   updatePositionPrice: (pair: string, price: number) => void;
   loadExchangeRate: () => Promise<void>;
   loadFromDB: () => Promise<void>;
@@ -399,19 +400,19 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     subscribeToRate((newRate) => set({ usdToInr: newRate }));
   },
 
-  loadFromDB: async () => {
+  loadFromDB: coalesce(async () => {
     try {
-      // Guest / local-only: read from the Dexie mirror instead of
-      // Supabase. Keeps balances + positions visible across refreshes
-      // without an account, matching the stocks store's behavior.
-      if (isGuestMode()) {
-        const bal = await getLocalBalance(GUEST_USER_ID);
+      const userId = await getUserId();
+      if (await tradingLedger(userId) === 'device') {
+        const localUid = userId ?? GUEST_USER_ID;
+        const bal = await getLocalBalance(localUid);
         const sharedBalance = Number(bal.balance);
         const sharedInitialBalance = Number(bal.initial_balance);
         const sharedLocked = Number(bal.locked_balance || 0);
         set({ balance: sharedBalance, initialBalance: sharedInitialBalance });
         useTradingStore.setState({ balance: sharedBalance, initialBalance: sharedInitialBalance, lockedBalance: sharedLocked });
-        const localPos = await listLocalPositions(GUEST_USER_ID, 'crypto');
+        const localPos = await listLocalPositions(localUid, 'crypto');
+        const localTrades = await listLocalTrades(localUid, 'crypto');
         set({
           positions: localPos.map((p: any) => ({
             id: p.id,
@@ -424,21 +425,31 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
             totalBuyCharges: Number((p as any).total_buy_charges ?? 0),
             displayCurrency: p.currency === 'USD' ? 'USD' : 'INR',
           })),
-          trades: [],
+          trades: localTrades.map((x) => ({
+            id: x.id,
+            pair: x.symbol,
+            side: x.side,
+            price: x.price,
+            quantity: x.quantity,
+            total: x.total,
+            timestamp: new Date(x.executed_at).getTime(),
+            pnl: x.pnl ?? undefined,
+            charges: x.charges,
+            netAmount: x.net_amount,
+            mode: x.mode,
+          })),
           limitOrders: [],
         });
         return;
       }
 
-      const userId = await getUserId();
-      if (!userId) return;
-
-      const { data: balData } = await supabase
+      const { data: balData, error: balError } = await supabase
         .from('portfolio_balance')
         .select('*')
         .eq('market', 'stock')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
+      if (balError) throw balError;
       if (balData) {
         const sharedBalance = Number(balData.balance);
         const sharedInitialBalance = Number(balData.initial_balance);
@@ -468,7 +479,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         });
       }
 
-      const [{ data: tradeData }, { data: sipTxData }] = await Promise.all([
+      const [{ data: tradeData, error: tradeError }, { data: sipTxData, error: sipError }] = await Promise.all([
         supabase
           .from('paper_trades')
           .select('*')
@@ -482,6 +493,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           .eq('status', 'success')
           .order('executed_at', { ascending: false }),
       ]);
+
+      if (tradeError || sipError) throw tradeError ?? sipError;
 
       const baseTrades = (tradeData ?? []).map((t: any) => ({
         id: t.id,
@@ -539,7 +552,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     } catch (e) {
       console.error('Failed to load crypto data from DB:', e);
     }
-  },
+  }),
 
   updatePositionPrice: (pair, price) => {
     const { usdToInr } = get();
@@ -559,18 +572,19 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (side === 'sell' && (!pos || quantity > pos.quantity)) return false;
     const displayCurrency = options?.executionDisplayCurrency ?? inferCryptoPositionCurrency(pos);
 
-    // Guest / local-only path: fetch the live Binance price on-device,
+    // On-device path: fetch the live Binance price on-device,
     // write through the same Dexie tables that drive the stocks local
     // path. One shared balance row (market='stock') backs both markets
     // per the comment in src/lib/localDb/schema.ts.
-    if (isGuestMode()) {
+    const userId = await getUserId();
+    if (await tradingLedger(userId) === 'device') {
       const ticker = await fetchLiveTicker(pair).catch(() => null);
       if (!ticker?.price) return false;
       const rate = get().usdToInr || getCachedUsdToInrRate() || VIRTUAL_USD_INR_RATE;
       const priceInr = ticker.price * rate;
       try {
         const common = {
-          user_id: GUEST_USER_ID,
+          user_id: userId ?? GUEST_USER_ID,
           market: 'crypto' as const,
           symbol: pair,
           yahoo_symbol: null,
@@ -595,9 +609,6 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       return true;
     }
 
-    if (!requireAuth('Crypto Trading', 'Sign in to place crypto paper trades.')) return false;
-    const userId = await getUserId();
-    if (!userId) return false;
     // The server fetches the live price and checks available cash / holdings.
     const res = await paperTrade({
       action: 'crypto_market', side, pair, quantity,
@@ -612,24 +623,13 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     return true;
   },
 
-  closePosition: async (id) => {
-    if (!isFeatureEnabled('crypto_enabled', true) || isFeatureEnabled('paper_trading_kill', false)) return false;
-    const userId = await getUserId();
-    if (!userId) return false;
-    const pos = get().positions.find((p) => p.id === id);
-    if (!pos) return false;
-    const res = await paperTrade({ action: 'crypto_close', position_id: id, trade_id: crypto.randomUUID() });
-    if (!isTradeSuccess(res)) return false;
-    logTradePrice({ market: 'crypto', symbol: pos.pair, side: 'sell', price: Number(res.price), timestamp: Date.now(), source: 'live-api' });
-    applyServerBalance(res);
-    await get().loadFromDB();
-    return true;
-  },
-
   placeLimitOrder: async (pair, limitPriceUsd, quantity, ttlMs = 7 * 24 * 60 * 60 * 1000, side = 'buy') => {
     if (!requireAuth('Limit Orders', 'Sign in to place crypto limit orders.')) return null;
     if (!(limitPriceUsd > 0) || !(quantity > 0)) return null;
     const id = crypto.randomUUID();
+    const userId = await getUserId();
+    if (!userId) return null;
+    await moveToCloudLedger(userId);
     try {
       const res = await paperTrade({
         action: 'crypto_place_order', order_id: id, pair, side, category: 'limit',
@@ -651,6 +651,9 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (!(entryPriceUsd > 0) || !(quantity > 0) || !(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
     if (!(stopLossPriceUsd < entryPriceUsd && entryPriceUsd < targetPriceUsd)) return null;
     const id = crypto.randomUUID();
+    const userId = await getUserId();
+    if (!userId) return null;
+    await moveToCloudLedger(userId);
     try {
       const res = await paperTrade({
         action: 'crypto_place_order', order_id: id, pair, side: 'buy', category: 'bracket',
@@ -674,6 +677,9 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (!(quantity > 0) || !(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
     const pos = get().positions.find((p) => p.pair === pair);
     if (!pos || pos.quantity < quantity) return null;
+    const userId = await getUserId();
+    if (!userId) return null;
+    await moveToCloudLedger(userId);
     const groupId = crypto.randomUUID();
     const tpId = crypto.randomUUID();
     try {

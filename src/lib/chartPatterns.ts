@@ -402,7 +402,7 @@ function detectShapesOverWindow(ctx: DetectCtx, startPivIdx: number, endPivIdx: 
   if (window.length < 4) return out;
   const fit = fitTwoLines(window);
   if (!fit) return out;
-  const { hi, lo, his, los } = fit;
+  const { hi, lo } = fit;
   if (hi.r2 < 0.6 || lo.r2 < 0.6) return out;
 
   const first = window[0], last = window[window.length - 1];

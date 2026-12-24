@@ -45,7 +45,7 @@ export function FactorBreakdown({ data }: { data: AnalysisOutput }) {
         <span>Factor Breakdown</span>
         <span>Market: {data.marketStatus.replace('_', ' ')}</span>
       </div>
-      <div className="text-[9px] text-muted-foreground/80 -mt-1">
+      <div className="text-[10px] text-muted-foreground/80 -mt-1">
         Weights adapted for: <span className="text-foreground/80 font-semibold">{regimeLabel}</span> market,
         {' '}<span className="text-foreground/80 font-semibold">{volLabel}</span> volatility
       </div>
@@ -87,7 +87,7 @@ export function FactorBreakdown({ data }: { data: AnalysisOutput }) {
       {dataQuality && !dataQuality.volumeReliable && dataQuality.warnings.length > 0 && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 space-y-1">
           {dataQuality.warnings.map((w, i) => (
-            <div key={i} className="flex items-start gap-2 text-[10px] text-amber-300/90">
+            <div key={i} className="flex items-start gap-2 text-[10px] text-amber-700 dark:text-amber-300/90">
               <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
               <span className="leading-relaxed">{w}</span>
             </div>
@@ -100,27 +100,27 @@ export function FactorBreakdown({ data }: { data: AnalysisOutput }) {
         <div className="space-y-2.5 pt-1">
           {classified.bullish.length > 0 && (
             <div className="space-y-1.5">
-              <span className="text-[9px] text-emerald-400 font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold uppercase tracking-wider flex items-center gap-1">
                 <TrendingUp className="w-3 h-3" /> Bullish Factors
               </span>
               {classified.bullish.map((f, i) => (
-                <FactorRow key={`b-${i}`} f={f} color="text-emerald-400" sign="+" />
+                <FactorRow key={`b-${i}`} f={f} color="text-emerald-700 dark:text-emerald-400" sign="+" />
               ))}
             </div>
           )}
           {classified.bearish.length > 0 && (
             <div className="space-y-1.5">
-              <span className="text-[9px] text-rose-400 font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[10px] text-rose-700 dark:text-rose-400 font-bold uppercase tracking-wider flex items-center gap-1">
                 <TrendingDown className="w-3 h-3" /> Bearish Factors
               </span>
               {classified.bearish.map((f, i) => (
-                <FactorRow key={`d-${i}`} f={f} color="text-rose-400" sign="−" />
+                <FactorRow key={`d-${i}`} f={f} color="text-rose-700 dark:text-rose-400" sign="−" />
               ))}
             </div>
           )}
           {classified.neutral.length > 0 && (
             <div className="space-y-1.5">
-              <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider flex items-center gap-1">
                 <Minus className="w-3 h-3" /> Neutral Factors
               </span>
               {classified.neutral.map((f, i) => (

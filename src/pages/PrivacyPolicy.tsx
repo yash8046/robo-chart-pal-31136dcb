@@ -2,6 +2,7 @@ import TopBar from '@/components/TopBar';
 import DesktopLayout from '@/components/DesktopLayout';
 import { Shield, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { isAppleStore } from '@/lib/appleBillingService';
 
 export default function PrivacyPolicy() {
   return (
@@ -11,7 +12,7 @@ export default function PrivacyPolicy() {
         <div className="flex-1 overflow-y-auto scrollbar-thin">
           <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-6 pb-[calc(6rem+env(safe-area-inset-bottom))]">
             <div className="flex items-center gap-3">
-              <Link to="/" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors">
+              <Link aria-label="Back" to="/" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors">
                 <ArrowLeft className="w-4 h-4" />
               </Link>
               <Shield className="w-5 h-5 text-primary" />
@@ -28,12 +29,12 @@ export default function PrivacyPolicy() {
                 <p>When you create an account and use Algo Insight, we collect:</p>
                 <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
                   <li><strong className="text-foreground">Account data:</strong> email address, display name and (if you sign in with Google) profile photo URL. If you use <strong className="text-foreground">Sign in with Apple</strong> and choose "Hide My Email", we only ever receive Apple's private relay address, and we store your name only if Apple shares it on first sign-in.</li>
-                  <li><strong className="text-foreground">Device & push tokens:</strong> Firebase Cloud Messaging (FCM) token — on iPhone and iPad this is backed by an Apple Push Notification service (APNs) token — plus platform (iOS / Android / web), app version, time zone and selected market region.</li>
+                  <li><strong className="text-foreground">Device & push tokens:</strong> Firebase Cloud Messaging (FCM) token — on iPhone and iPad this is backed by an Apple Push Notification service (APNs) token — plus platform, app version, time zone and selected market region.</li>
                   <li><strong className="text-foreground">Paper-trading data:</strong> simulated positions, orders (market, limit, bracket), trade history, virtual cash balance, SIP plans and any chart drawings, indicators and watchlist favorites you save.</li>
                   <li><strong className="text-foreground">Gamification data:</strong> XP, level, streaks, achievements.</li>
                   <li><strong className="text-foreground">AI usage:</strong> the symbol/timeframe you ran an AI analysis on, prompt/response token counts, latency and credit deductions. We do <em>not</em> store the raw prompt text or AI response body server-side beyond a short-lived 10-minute cache used to avoid duplicate charges.</li>
                   <li><strong className="text-foreground">Ad events:</strong> ad impression and reward events from Google AdMob (no advertising identifier is logged on our servers). On iOS we ask for permission through Apple's App Tracking Transparency prompt; if you decline, ads are served non-personalised and your advertising identifier (IDFA) is not used.</li>
-                  <li><strong className="text-foreground">Payment records:</strong> Razorpay (web), Google Play (Android) or Apple App Store / StoreKit (iOS) transaction ID, product ID, amount, currency and status. Purchases on iPhone and iPad are processed entirely by Apple — we never see your card, UPI, Apple Pay or bank credentials.</li>
+                  <li><strong className="text-foreground">Payment records:</strong> {isAppleStore() ? 'Apple App Store / StoreKit' : 'Razorpay (web), Google Play (Android) or Apple App Store / StoreKit (iOS)'} transaction ID, product ID, amount, currency and status. Purchases on iPhone and iPad are processed entirely by Apple — we never see your card, UPI, Apple Pay or bank credentials.</li>
                   <li><strong className="text-foreground">Diagnostics & analytics:</strong> anonymized page views, crash reports and basic device info (OS version, screen size) via Firebase Analytics & Crashlytics.</li>
                   <li><strong className="text-foreground">Abuse signals:</strong> hashed IP, hashed user-agent and country code stored against rate-limit and fraud-prevention logs.</li>
                 </ul>
@@ -64,7 +65,7 @@ export default function PrivacyPolicy() {
                 <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
                   <li><strong className="text-foreground">AI providers</strong> (Google Gemini, OpenAI) — only the OHLC/indicator snapshot needed to generate the chart analysis. Requests are sent server-to-server through our edge functions.</li>
                   <li><strong className="text-foreground">Public market-data providers</strong> — anonymous symbol/timeframe lookups for quotes, charts and fundamentals (no personal data is sent).</li>
-                  <li><strong className="text-foreground">Razorpay / Google Play / Apple App Store</strong> — payment processing and purchase validation.</li>
+                  <li><strong className="text-foreground">{isAppleStore() ? 'Apple App Store' : 'Razorpay / Google Play / Apple App Store'}</strong> — payment processing and purchase validation.</li>
                   <li><strong className="text-foreground">Firebase</strong> — push delivery, anonymized analytics and crash reporting.</li>
                   <li><strong className="text-foreground">Google AdMob</strong> — serving rewarded and interstitial ads.</li>
                 </ul>
@@ -102,8 +103,8 @@ export default function PrivacyPolicy() {
                 <p>Algo Insight never collects bank account numbers, card details, brokerage credentials or any real holdings. All "trading" inside the app is paper-trading with virtual currency. Even our paid plans never grant access to a real brokerage.</p>
               </Section>
 
-              <Section title="9. Subscriptions on the App Store & Google Play">
-                <p>Plans and credit packs bought inside the iPhone or iPad app are billed by Apple through your Apple Account. You can view, change or cancel them in <em>Settings → [your name] → Subscriptions</em> on your device; refunds are handled by Apple, not by us. Purchases made on Android are managed the same way through Google Play, and web purchases through Razorpay. We only store the transaction record needed to unlock your plan.</p>
+              <Section title={isAppleStore() ? '9. Subscriptions on the App Store' : '9. Subscriptions on the App Store & Google Play'}>
+                <p>Plans and credit packs bought inside the iPhone or iPad app are billed by Apple through your Apple Account. You can view, change or cancel them in <em>Settings → [your name] → Subscriptions</em> on your device; refunds are handled by Apple, not by us.{!isAppleStore() && ' Purchases made on Android are managed the same way through Google Play, and web purchases through Razorpay.'} We only store the transaction record needed to unlock your plan.</p>
               </Section>
 
               <Section title="10. Children">

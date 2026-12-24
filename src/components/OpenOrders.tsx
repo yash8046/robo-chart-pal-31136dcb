@@ -1,8 +1,7 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatINR } from '@/lib/exchangeRate';
 import { useSecondTick } from '@/hooks/useSecondTick';
 import { useShallow } from 'zustand/react/shallow';
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock, Target, Pencil, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -43,7 +42,7 @@ function formatRemaining(ms: number): string {
  * Precedence (highest first):
  *   expired       → expiresAt has passed, watcher hasn't reaped it yet
  *   auto_cancel   → timeoutAt has passed, no market fallback configured
- *   queued        → no timeoutAt and no expiresAt (placed during holiday/weekend)
+ *   queued        → no expiresAt: a market order placed while the market was closed
  *   fallback_soon → timeout countdown active and market fallback enabled
  *   pending       → normal "waiting for limit price" state with optional countdowns
  */
@@ -66,11 +65,11 @@ function classifyOrder(
   if (timeoutMs !== null && timeoutMs <= 0 && !order.allowMarketFallback) {
     return { kind: 'auto_cancel' };
   }
-  // No deadlines → queued during a holiday/weekend. If market is open right
-  // now, treat as a normal waiting order so the user sees "waiting to hit target".
-  if (order.timeoutAt == null && order.expiresAt == null) {
-    if (marketOpen) return { kind: 'pending', timeoutMs: null, expiryMs: null };
-    return { kind: 'queued' };
+  // Queued while the market was closed. Old orders have no fallback and simply wait
+  // for their price once the market is open.
+  if (order.expiresAt == null && (order.timeoutAt == null || order.allowMarketFallback)) {
+    if (!marketOpen) return { kind: 'queued' };
+    if (!order.allowMarketFallback) return { kind: 'pending', timeoutMs: null, expiryMs: null };
   }
   if (timeoutMs !== null && timeoutMs > 0 && order.allowMarketFallback) {
     return { kind: 'fallback_soon', msLeft: timeoutMs, expiryMs };
@@ -248,14 +247,14 @@ export default function OpenOrders() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-[13px] font-bold text-foreground">{displayStockSymbol(order.symbol)}</p>
-                      <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${order.side === 'sell' ? 'bg-loss/10 text-loss' : 'bg-profit/10 text-profit'}`}>
+                      <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${order.side === 'sell' ? 'bg-loss/10 text-loss' : 'bg-profit/10 text-profit'}`}>
                         {order.side === 'sell' ? 'Sell' : 'Buy'}
                       </span>
-                      <span className="rounded-md bg-muted/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">
+                      <span className="rounded-md bg-muted/30 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
                         {order.timeInForce}
                       </span>
                       {order.allowMarketFallback && (
-                        <span className="flex items-center gap-0.5 rounded-md bg-warning/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-warning/90">
+                        <span className="flex items-center gap-0.5 rounded-md bg-warning/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-warning/90">
                           <Zap className="h-2.5 w-2.5" /> Fallback
                         </span>
                       )}
@@ -266,7 +265,7 @@ export default function OpenOrders() {
 
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                   <span
-                    className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${TONE_CLASSES[badge.tone]}`}
+                    className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${TONE_CLASSES[badge.tone]}`}
                     aria-label={`Order status: ${badge.label}`}
                   >
                     <BadgeIcon className="h-2.5 w-2.5" />
@@ -285,15 +284,15 @@ export default function OpenOrders() {
 
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Target' : 'Limit'}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Target' : 'Limit'}</p>
                   <p className="font-mono text-[11px] font-bold text-foreground/80">{formatOrderMoney(order.limitPrice)}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
                   <p className="font-mono text-[11px] font-bold text-foreground/80">{order.quantity}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Shares on Hold' : 'Cash on Hold'}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Shares on Hold' : 'Cash on Hold'}</p>
                   <p className="font-mono text-[11px] font-bold text-warning/80">
                     {order.side === 'sell' ? `${order.quantity} shares` : formatOrderMoney(order.lockedAmount)}
                   </p>
@@ -305,14 +304,14 @@ export default function OpenOrders() {
                 const detail = renderStatusDetail();
                 if (!detail) return null;
                 return (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/10 pt-2 text-[9.5px] text-muted-foreground/55">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/10 pt-2 text-[10px] text-muted-foreground/55">
                     {detail}
                   </div>
                 );
               })()}
 
               {order.lastStatusReason && REASON_LABEL[order.lastStatusReason] && (
-                <p className="mt-1.5 text-[9.5px] text-muted-foreground/60">
+                <p className="mt-1.5 text-[10px] text-muted-foreground/60">
                   {REASON_LABEL[order.lastStatusReason]}
                 </p>
               )}
@@ -363,7 +362,7 @@ export default function OpenOrders() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-[13px] font-bold text-foreground">{displayStockSymbol(sym)}</p>
-                      <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent-foreground">
+                      <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-foreground">
                         BRACKET
                       </span>
                     </div>
@@ -380,17 +379,17 @@ export default function OpenOrders() {
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                 {entryPrice != null && (
                   <div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Entry</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">Entry</p>
                     <p className="font-mono text-[11px] font-bold text-primary/80">{formatINR(entryPrice)}</p>
                   </div>
                 )}
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
                   <p className="font-mono text-[11px] font-bold text-foreground/80">{group.sl?.quantity || group.tp?.quantity}</p>
                 </div>
                 {parent?.lockedAmount != null && (
                   <div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Locked</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">Locked</p>
                     <p className="font-mono text-[11px] font-bold text-warning/80">{formatINR(parent.lockedAmount)}</p>
                   </div>
                 )}
@@ -405,17 +404,17 @@ export default function OpenOrders() {
                   </div>
                   {editingId === group.sl.id ? (
                     <div className="flex items-center gap-1">
-                      <input type="number" step="0.01" value={editPrice}
+                      <input aria-label="New stop-loss price" type="number" step="0.01" value={editPrice}
                         onChange={e => setEditPrice(e.target.value)}
                         className="w-20 bg-card/50 rounded px-1.5 py-0.5 font-mono text-[11px] text-foreground border-0 focus:ring-1 focus:ring-loss/30"
                         autoFocus />
-                      <button onClick={() => handleModify(group.sl!.id)} className="text-gain"><Check className="h-3.5 w-3.5" /></button>
-                      <button onClick={() => { setEditingId(null); setEditPrice(''); }} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+                      <button aria-label="Save stop-loss price" onClick={() => handleModify(group.sl!.id)} className="text-gain"><Check className="h-3.5 w-3.5" /></button>
+                      <button aria-label="Cancel editing" onClick={() => { setEditingId(null); setEditPrice(''); }} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono text-[11px] font-bold text-loss">{formatINR(group.sl.limitPrice)}</span>
-                      <button onClick={() => { setEditingId(group.sl!.id); setEditPrice(String(group.sl!.limitPrice)); }}
+                      <button aria-label="Edit stop-loss price" onClick={() => { setEditingId(group.sl!.id); setEditPrice(String(group.sl!.limitPrice)); }}
                         className="text-muted-foreground/50 hover:text-foreground">
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -433,17 +432,17 @@ export default function OpenOrders() {
                   </div>
                   {editingId === group.tp.id ? (
                     <div className="flex items-center gap-1">
-                      <input type="number" step="0.01" value={editPrice}
+                      <input aria-label="New target price" type="number" step="0.01" value={editPrice}
                         onChange={e => setEditPrice(e.target.value)}
                         className="w-20 bg-card/50 rounded px-1.5 py-0.5 font-mono text-[11px] text-foreground border-0 focus:ring-1 focus:ring-gain/30"
                         autoFocus />
-                      <button onClick={() => handleModify(group.tp!.id)} className="text-gain"><Check className="h-3.5 w-3.5" /></button>
-                      <button onClick={() => { setEditingId(null); setEditPrice(''); }} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+                      <button aria-label="Save target price" onClick={() => handleModify(group.tp!.id)} className="text-gain"><Check className="h-3.5 w-3.5" /></button>
+                      <button aria-label="Cancel editing" onClick={() => { setEditingId(null); setEditPrice(''); }} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono text-[11px] font-bold text-gain">{formatINR(group.tp.limitPrice)}</span>
-                      <button onClick={() => { setEditingId(group.tp!.id); setEditPrice(String(group.tp!.limitPrice)); }}
+                      <button aria-label="Edit target price" onClick={() => { setEditingId(group.tp!.id); setEditPrice(String(group.tp!.limitPrice)); }}
                         className="text-muted-foreground/50 hover:text-foreground">
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -455,7 +454,7 @@ export default function OpenOrders() {
               {/* Real-time P&L preview */}
               {entryPrice != null && entryPrice > 0 && (
                 <div className="mt-2 border-t border-border/10 pt-2">
-                  <div className="flex items-center justify-between text-[9px]">
+                  <div className="flex items-center justify-between text-[10px]">
                     <span className="text-muted-foreground/40">If SL hits</span>
                     <span className="font-mono font-bold text-loss">
                       {formatINR((group.sl?.limitPrice || 0) - entryPrice) + ' × ' + (group.sl?.quantity || 0)}
@@ -463,7 +462,7 @@ export default function OpenOrders() {
                       {formatINR(((group.sl?.limitPrice || 0) - entryPrice) * (group.sl?.quantity || 0))}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[9px] mt-0.5">
+                  <div className="flex items-center justify-between text-[10px] mt-0.5">
                     <span className="text-muted-foreground/40">If TP hits</span>
                     <span className="font-mono font-bold text-gain">
                       +{formatINR(((group.tp?.limitPrice || 0) - entryPrice) * (group.tp?.quantity || 0))}

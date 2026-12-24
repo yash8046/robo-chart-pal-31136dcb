@@ -4,17 +4,18 @@
  *  per user feedback: the depth should expand within the contract
  *  sheet as a drop-down, not cover the sheet with a modal.
  *
- *  Polls every 2 s while mounted and unmounts stop the poll (parent
- *  only renders this when the collapsible is open).
+ *  Polls every 2 s in session and once a minute after hours, when the book
+ *  cannot change; skips polls while the app is in the background.
  *
  *  After-hours behaviour (ZS parity): the upstream endpoint returns an
  *  empty book once the session closes. We cache the last non-empty
  *  snapshot per contract in localStorage and show it with an
  *  "After hours" badge so the ladder stays populated with the closing
  *  bids/asks + percentage instead of flipping to "unavailable". */
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { getFnoMarketDepth, type MarketDepth, type FnoDepthExchange } from '@/lib/stocks/stocksApi';
 import { cn } from '@/lib/utils';
+import { isFnoMarketOpen, isMcxMarketOpen } from '../../../supabase/functions/_shared/options/instruments';
 
 interface Props {
   contractId: string | null;
@@ -82,7 +83,12 @@ export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) 
     if (!contractId) { setLoading(false); return; }
     aliveRef.current = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const wait = () => {
+      const open = exchange === 'MCX' ? isMcxMarketOpen(Date.now()) : isFnoMarketOpen(Date.now());
+      if (aliveRef.current) timer = setTimeout(tick, open ? 2000 : 60_000);
+    };
     const tick = async () => {
+      if (document.hidden) { wait(); return; }
       try {
         const d = await getFnoMarketDepth(contractId, exchange);
         if (!aliveRef.current) return;
@@ -97,7 +103,7 @@ export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) 
       } catch {
         if (aliveRef.current) setLoading(false);
       }
-      if (aliveRef.current) timer = setTimeout(tick, 2000);
+      wait();
     };
     tick();
     return () => { aliveRef.current = false; if (timer) clearTimeout(timer); };
@@ -113,7 +119,8 @@ export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) 
     return <p className="py-3 text-center text-[11px] text-muted-foreground">Loading depth…</p>;
   }
   if (!depth || (depth.bids.length + depth.asks.length === 0)) {
-    return <p className="py-3 text-center text-[11px] text-muted-foreground">Depth will appear once the contract has traded in a live session.</p>;
+    const open = exchange === 'MCX' ? isMcxMarketOpen(Date.now()) : isFnoMarketOpen(Date.now());
+    return <p className="py-3 text-center text-[11px] text-muted-foreground">{open ? 'No buy or sell orders for this contract right now.' : 'The order book is empty while the market is closed.'}</p>;
   }
 
   // "Buy / Sell orders" percentages are a share of the TOTAL QUANTITY sitting
@@ -130,7 +137,7 @@ export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) 
     <>
       {isSnapshot && cached && (
         <div className="mb-1 flex items-center justify-end">
-          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-warning">
+          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-warning">
             After hours · {ageLabel(Date.now() - cached.savedAt)} ago
           </span>
         </div>
@@ -148,10 +155,10 @@ export default function FnoDepthInline({ contractId, exchange = 'NSE' }: Props) 
           const bPct = b ? Math.max(6, (b.quantity / maxBid) * 100) : 0;
           const aPct = a ? Math.max(6, (a.quantity / maxAsk) * 100) : 0;
           return (
-            <>
-              <DepthRow key={`b-${i}`} side="bid" price={b?.price} qty={b?.quantity} fillPct={bPct} />
-              <DepthRow key={`a-${i}`} side="ask" price={a?.price} qty={a?.quantity} fillPct={aPct} />
-            </>
+            <Fragment key={i}>
+              <DepthRow side="bid" price={b?.price} qty={b?.quantity} fillPct={bPct} />
+              <DepthRow side="ask" price={a?.price} qty={a?.quantity} fillPct={aPct} />
+            </Fragment>
           );
         })}
       </div>

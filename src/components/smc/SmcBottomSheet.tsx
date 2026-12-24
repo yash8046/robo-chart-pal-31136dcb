@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import {
-  ArrowLeftRight, ArrowUpDown, BookOpen, ChevronLeft, ChevronRight,
-  Eraser, Info, RotateCcw, Settings2, Sparkles, Target, Waves, X, Zap,
+  ArrowLeftRight, ArrowUpDown, ChevronLeft, Eraser, Info, RotateCcw, Settings2,
+  Sparkles, Target, Waves, X, Zap,
 } from 'lucide-react';
 import { SMC_PRESETS, getPreset } from '@/lib/smcPresets';
 import SmcSettingsSheet from './SmcSettingsSheet';
@@ -178,7 +178,7 @@ export default function SmcBottomSheet({ open, onClose, settings, onChange, sign
                         <div className="flex items-center justify-between gap-2">
                           <div className="text-[13px] font-semibold text-foreground">{p.label}</div>
                           {p.recommended && !active && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/12 text-primary font-medium">Recommended</span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/12 text-primary font-medium">Recommended</span>
                           )}
                           {active && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground font-medium">Active</span>
@@ -312,48 +312,7 @@ function ToggleRow({
       <button onClick={onInfo} className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/5" aria-label="Info">
         <Info className="w-3.5 h-3.5" />
       </button>
-      <Switch checked={enabled} onCheckedChange={onToggle} />
-    </div>
-  );
-}
-
-function SettingsBlock({ title, help, children }: { title: string; help: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="text-[12px] font-medium text-foreground">{title}</div>
-      <div className="text-[10.5px] text-muted-foreground mb-1.5">{help}</div>
-      {children}
-    </div>
-  );
-}
-
-function SwitchRow({ label, help, checked, onChange }: { label: string; help: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex-1">
-        <div className="text-[12px] font-medium text-foreground">{label}</div>
-        <div className="text-[10.5px] text-muted-foreground">{help}</div>
-      </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
-    </div>
-  );
-}
-
-function Segmented({ value, options, onChange }: { value: string; options: { v: string; l: string }[]; onChange: (v: string) => void }) {
-  return (
-    <div className="inline-flex rounded-lg bg-foreground/5 p-0.5">
-      {options.map((o) => (
-        <button key={o.v}
-          onClick={() => onChange(o.v)}
-          className="px-3 py-1 text-[11px] rounded-md transition-colors"
-          style={{
-            background: value === o.v ? 'hsl(var(--background))' : 'transparent',
-            color: value === o.v ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))',
-            boxShadow: value === o.v ? '0 1px 2px hsl(var(--foreground) / 0.08)' : 'none',
-          }}>
-          {o.l}
-        </button>
-      ))}
+      <Switch aria-label={overrideTitle ?? c.title} checked={enabled} onCheckedChange={onToggle} />
     </div>
   );
 }
@@ -382,7 +341,7 @@ function Onboarding({ step, setStep, onFinish }: { step: number; setStep: (n: nu
         ))}
       </div>
       <div className="flex items-center justify-between gap-2">
-        <button
+        <button aria-label="Previous step"
           onClick={() => setStep(Math.max(0, step - 1))}
           disabled={step === 0}
           className="w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-30 active:scale-95 transition-transform"
@@ -407,7 +366,7 @@ function Onboarding({ step, setStep, onFinish }: { step: number; setStep: (n: nu
           }}>
           {last ? 'Show me' : 'Next'}
         </button>
-        <button
+        <button aria-label="Close"
           onClick={onFinish}
           className="w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition-transform"
           style={{

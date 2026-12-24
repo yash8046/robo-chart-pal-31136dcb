@@ -34,7 +34,7 @@ describe('historical F&O replay', () => {
   it('calculates long P&L with lot quantities and entry/exit fees exactly once',()=>{
     const data=fixture(); const id=data.contracts[0].id; let ledger=createReplayLedger(10000);
     ledger=applyReplayAction(ledger,{id:'entry',type:'open',index:0,contractId:id,side:'buy',lots:2},data);
-    expect(ledger.positions[0].quantity).toBe(50); expect(ledger.cash).toBe(4980); expect(replayUnrealized(ledger.positions[0],data,data.underlyingReference[1].time)).toBe(460);
+    expect(ledger.positions[0].quantity).toBe(50); /* margin 12% of 5,000, then the fee */ expect(ledger.cash).toBe(9380); expect(replayUnrealized(ledger.positions[0],data,data.underlyingReference[1].time)).toBe(460);
     ledger=applyReplayAction(ledger,{id:'exit',type:'close',index:1,contractId:id,positionId:'entry'},data);
     expect(ledger.trades[0].grossPnl).toBe(500); expect(ledger.trades[0].netPnl).toBe(460); expect(ledger.cash).toBe(10460);
     const duplicate=applyReplayAction(ledger,{id:'exit',type:'close',index:1,contractId:id,positionId:'entry'},data); expect(duplicate).toBe(ledger);

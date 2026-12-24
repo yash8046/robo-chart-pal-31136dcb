@@ -209,7 +209,7 @@ export default function FnoTradeSheet({ ticket, quote, onClose }: Props) {
           <dl className="space-y-1.5 border-y border-border p-3 text-sm">
             <Row label={ticket?.kind === 'future' ? 'Futures price (now)' : 'Premium (now)'} value={inr(preview.price)} />
             {type !== 'limit' && <Row label={ticket?.kind === 'future' ? 'Contract value' : side === 'buy' ? 'Premium paid' : 'Premium received'} value={inr(preview.value)} />}
-            {type !== 'limit' && preview.margin > 0 && <Row label="Margin blocked (est.)" value={inr(preview.margin)} />}
+            {type !== 'limit' && preview.margin > 0 && !(ticket?.kind === 'option' && side === 'buy') && <Row label="Margin blocked (est.)" value={inr(preview.margin)} />}
             {type === 'limit' && lock !== null && <Row label="Funds locked until fill/cancel" value={inr(lock)} />}
             <Row label="Charges (est.)" value={inr(type === 'limit' && limitNum > 0 ? legCharges(preview.leg.kind, side, limitNum, preview.units) : preview.charges)} />
             <Row label="Available virtual cash" value={avail === null ? '—' : inr(avail)} />

@@ -149,7 +149,7 @@ export function InsightPreview({ className }: { className?: string }) {
           { k: 'Volume', v: 'Avg' },
         ].map((m) => (
           <div key={m.k} className="rounded-lg bg-muted/40 px-1 py-2">
-            <div className="text-[9px] uppercase tracking-wide text-muted-foreground">{m.k}</div>
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{m.k}</div>
             <div className="mt-0.5 text-[11px] font-semibold">{m.v}</div>
           </div>
         ))}

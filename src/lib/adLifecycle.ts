@@ -9,8 +9,7 @@
  *   • auth state has fully resolved and a real session exists
  *   • the current route is NOT an auth / onboarding / callback route
  *   • no interstitial / rewarded / app-open (full-screen) ad is showing
- *   • the app is in the foreground
- *   • we are not mid-navigation between two screens
+ *   • the app is in the foreground (a banner already on screen is kept while away)
  *   • first-run onboarding / guided tour is not active
  *
  * Interstitial contract: `beginFullscreenAd()` hides every native banner view
@@ -80,6 +79,9 @@ export function getAdAppState(): AdAppState {
 }
 
 function emit() {
+  // Leaving the app, or an ad covering it, is not a reason to destroy banners and request new ones on
+  // return. Changes made meanwhile (sign-out, route) are applied by setAdForeground(true).
+  if (!state.foreground) return;
   const next = isBannerAllowed();
   if (next === lastAllowed) return;
   lastAllowed = next;
@@ -133,8 +135,6 @@ export function endFullscreenAd() {
   emit();
 }
 
-export function isFullscreenAdShowing() { return state.fullscreenAdDepth > 0; }
-
 /**
  * Navigation hook. Re-evaluates the gates (blocked route, onboarding)
  * synchronously so a banner leaving for /login is torn down immediately, but
@@ -147,8 +147,12 @@ export function markRouteTransition(_ms = 0) {
 }
 
 export function setAdForeground(fg: boolean) {
+  if (state.foreground === fg) return;
   state.foreground = fg;
-  emit();
+  if (!fg) return;
+  // Tell every slot, not only on a change: one mounted while away was told "no".
+  lastAllowed = isBannerAllowed();
+  listeners.forEach((l) => { try { l(lastAllowed); } catch {} });
 }
 
 // ─── Ambient wiring ───────────────────────────────────────────────────────

@@ -5,13 +5,11 @@
 // Executed → filled, cancelled, expired, rejected
 
 import { useMemo, useState } from 'react';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import { contractLabel } from '../../../supabase/functions/_shared/options/orders';
-import { fmtExpiry, inr, useFnoAccount, useGttOrders, type FnoOrder, type GttOrder } from '@/lib/fno/api';
+import { fmtExpiry, useFnoAccount, useGttOrders, type FnoOrder, type GttOrder } from '@/lib/fno/api';
 import FnoOpenOrders from '@/components/fno/FnoOpenOrders';
 
 type Tab = 'open' | 'executed';
@@ -201,7 +199,7 @@ function GttRow({ gtt: g }: { gtt: GttOrder }) {
             {g.instrument} {g.kind === 'future' ? 'FUT' : `${g.strike} ${g.option_type}`}
           </span>
           <span className="text-muted-foreground">· {fmtExpiry(g.expiry)}</span>
-          <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-normal text-primary">GTT</span>
+          <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-normal text-primary">GTT</span>
         </p>
         <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
           {g.lots} lot{g.lots > 1 ? 's' : ''} · trigger {g.trigger_dir === 'above' ? '↑' : '↓'} {g.trigger_price.toFixed(2)}

@@ -49,10 +49,10 @@ export function useExperiment(key: string) {
       setLoading(false);
       if (v && !exposureFired.has(`${user.id}:${key}`)) {
         exposureFired.add(`${user.id}:${key}`);
-        (supabase as any).rpc('record_experiment_event', {
+        void (supabase as any).rpc('record_experiment_event', {
           _experiment_key: key,
           _event_type: 'exposure',
-        }).catch(() => {});
+        }).then(undefined, () => {}); // a query has no catch()
       }
     });
     return () => { cancelled = true; };

@@ -1,6 +1,6 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence, type TradeSignal } from '@/lib/technicalIndicators';
+import { type OHLCV, generateRuleBasedSignal, predictNextPrice, type TradeSignal } from '@/lib/technicalIndicators';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { capMapCache, pruneStoredCache } from '@/lib/cacheUtils';
 import { getCurrentLang } from '@/i18n';
@@ -10,6 +10,7 @@ import { runAiJob, getAiJobPromise } from '@/lib/aiJobRunner';
 import { buildAssetKey, fetchLatestJob, jobMeta, type AnalysisMeta, type JobStatus } from '@/lib/aiAnalysisJobs';
 import { calculateAnalysisExpiry, freshnessState } from '@/lib/analysisExpiry';
 import { applyLlmKeyFactors, applyLlmTwoSidedFactors } from '@/lib/analysis/keyFactors';
+import { aiErrorMessage, aiPausedError } from '@/lib/aiErrors';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
@@ -65,6 +66,8 @@ export interface AIAnalysisResult {
   timeHorizon: TimeHorizon | null;
   volatilityCategory: 'low' | 'medium' | 'high' | null;
   aiTier?: 'free' | 'standard' | 'advanced' | null;
+  /** Set when no AI answered and this is the technical stand-in: the reason to show. */
+  aiUnavailable?: string;
   timestamp: number;
   /** Deterministic, code-driven analysis. Authoritative for bias and confidence. */
   deterministic?: AnalysisOutput;
@@ -202,7 +205,7 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
         const prediction = predictNextPrice(candles);
 
         if (isFeatureEnabled('ai_global_kill', false)) {
-          throw new Error('AI disabled');
+          throw aiPausedError();
         }
 
         const { gateAi } = await import('@/lib/aiGate');
@@ -222,6 +225,7 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
         });
 
         if (fnError) throw fnError;
+        if (data?.fallback) throw new Error('The AI service answered without an analysis');
 
         const deterministic = runDeterministicAnalysis({
           symbol: pair, timeframe, candles, assetType: 'crypto',
@@ -320,8 +324,8 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
           timeHorizon: null,
           volatilityCategory: null,
           timestamp: Date.now(),
+          aiUnavailable: await aiErrorMessage(e, 'The AI did not answer. This is a technical analysis only.'),
         };
-        writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + CACHE_TTL });
         return fallbackResult;
       }
     };
@@ -340,6 +344,7 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
         runOnce,
         {
           force,
+          isAiResult: (res) => !res.aiUnavailable,
           computeExpiry: (res) => calculateAnalysisExpiry({
             assetClass: 'crypto',
             volatilityRegime: res?.deterministic?.diagnostics?.volatilityRegime,
@@ -362,10 +367,12 @@ export function useAIAnalysis(resumePair?: string, resumeTimeframe?: string) {
           },
         },
       );
+      if (!result) { setJobStatus(null); return; }
       setAnalysis(result);
+      setError(result.aiUnavailable ?? null);
       setJobStatus('completed');
-    } catch (e: any) {
-      setError(e?.message || 'AI analysis failed');
+    } catch (e) {
+      setError(await aiErrorMessage(e, "AI Analysis couldn't be completed. Please try again."));
       setJobStatus('failed');
     } finally {
       setLoading(false);

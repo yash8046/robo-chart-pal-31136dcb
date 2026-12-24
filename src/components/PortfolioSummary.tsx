@@ -1,7 +1,7 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useShallow } from 'zustand/react/shallow';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
-import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
@@ -93,7 +93,7 @@ export default function PortfolioSummary() {
       {/* Metrics — 2x2 grid */}
       <div className="grid grid-cols-2 gap-2">
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
+          <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
           <AnimatedNumber
             value={totalPnl}
             format={v => `${v >= 0 ? '+' : '-'}${formatCompact(Math.abs(v))}`}
@@ -101,7 +101,7 @@ export default function PortfolioSummary() {
           />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Cash available</p>
+          <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Cash available</p>
           <AnimatedNumber
             value={availableCash}
             format={(v) => formatCashINR(v, { decimals: 0 })}
@@ -109,7 +109,7 @@ export default function PortfolioSummary() {
           />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
+          <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
           <AnimatedNumber
             value={lockedBalance}
             format={(v) => formatCashINR(v, { decimals: 0 })}
@@ -117,7 +117,7 @@ export default function PortfolioSummary() {
           />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Day's P&L</p>
+          <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Day's P&L</p>
           <AnimatedNumber
             value={dayPnl}
             format={v => `${v >= 0 ? '+' : '-'}${formatCompact(Math.abs(v))}`}

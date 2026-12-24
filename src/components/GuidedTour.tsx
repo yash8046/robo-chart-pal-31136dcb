@@ -70,7 +70,7 @@ const STEPS: Step[] = [
     route: '/portfolio',
     selector: '[data-tour="portfolio-metrics"]',
     title: 'Your practice portfolio — virtual money only',
-    body: 'This is a DEMO / paper-trading portfolio. You start with ₹10,00,000 (about $100K) of virtual cash — not real money. Buy, sell and run SIPs freely to practise: nothing here can be deposited or withdrawn.',
+    body: 'This is a DEMO / paper-trading portfolio. You start with ₹1,00,00,000 ($100,000 in Global mode) of virtual cash — not real money. Buy, sell and run SIPs freely to practise: nothing here can be deposited or withdrawn.',
     placement: 'bottom',
     navDelay: 400,
   },

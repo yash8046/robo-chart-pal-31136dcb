@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { readSupabaseErrorPayload, supabaseErrorStatus } from '@/lib/supabaseErrorPayload';
 
 declare global {
   interface Window {
@@ -36,134 +37,105 @@ function loadRazorpayScript(): Promise<void> {
 export interface RazorpayCheckoutResult {
   success: boolean;
   cancelled?: boolean;
+  /** Paid, but the server has not confirmed it yet; it arrives by itself. */
+  pending?: boolean;
   error?: string;
   creditsAdded?: number;
   productId?: string;
   productType?: 'inapp' | 'subs';
 }
 
-export async function payWithRazorpay(productId: string): Promise<RazorpayCheckoutResult> {
-  await loadRazorpayScript();
+type VerifyResponse = {
+  success?: boolean;
+  pending?: boolean;
+  error?: string;
+  creditsAdded?: number;
+  productId?: string;
+  productType?: 'inapp' | 'subs';
+};
 
-  const { data: orderData, error: orderErr } = await supabase.functions.invoke('razorpay-create-order', {
-    body: { productId },
-  });
-  if (orderErr || !orderData || orderData.error) {
-    throw new Error(orderData?.error || orderErr?.message || 'Could not create order');
+/** Calls a payment function and returns its body, also for error statuses. */
+async function callPayments<T extends { error?: string }>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (!error) return (data ?? {}) as T;
+  // A response body can be read only once.
+  const payload = await readSupabaseErrorPayload(error);
+  const status = supabaseErrorStatus(error);
+  // No status means the request never reached the server.
+  return { retryable: status === 0 || status >= 500, ...payload, error: payload?.error ?? error.message } as unknown as T;
+}
+
+const VERIFY_ATTEMPTS = 4;
+const VERIFY_DELAY_MS = 2500;
+
+/**
+ * Only the server decides whether a payment counts. A payment Razorpay is still
+ * processing is asked about a few times, then reported as pending: the webhook
+ * and the hourly check finish it without the customer.
+ */
+export async function confirmRazorpayPayment(proof: Record<string, string>): Promise<RazorpayCheckoutResult> {
+  for (let attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt += 1) {
+    const res = await callPayments<VerifyResponse & { retryable?: boolean }>('razorpay-verify-payment', proof);
+    if (res.success) {
+      return { success: true, creditsAdded: res.creditsAdded, productId: res.productId, productType: res.productType };
+    }
+    // Refusals carry a reason and are final; anything else may still succeed.
+    if (res.error && !res.retryable) return { success: false, error: res.error };
+    if (attempt < VERIFY_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, VERIFY_DELAY_MS));
   }
+  return { success: false, pending: true };
+}
 
+async function openCheckout(options: Record<string, unknown>, proofOf: (response: any) => Record<string, string>): Promise<RazorpayCheckoutResult> {
   const { data: { user } } = await supabase.auth.getUser();
-  const prefill = {
-    email: user?.email || '',
-    name: (user?.user_metadata as any)?.full_name || '',
-  };
-
   return new Promise<RazorpayCheckoutResult>((resolve) => {
+    // Checkout stays open after a failed attempt so the customer can try another
+    // method: the outcome is known only when it closes or the handler runs.
+    let lastFailure: string | undefined;
     const rzp = new window.Razorpay({
-      key: orderData.keyId,
-      amount: orderData.amount,
-      currency: orderData.currency,
-      order_id: orderData.orderId,
+      ...options,
       name: 'Algo Insight',
-      description: orderData.label || 'Credits purchase',
-      prefill,
+      prefill: { email: user?.email || '', name: (user?.user_metadata as any)?.full_name || '' },
       theme: { color: '#3B82F6' },
       modal: {
-        ondismiss: () => resolve({ success: false, cancelled: true }),
+        ondismiss: () => resolve(lastFailure ? { success: false, error: lastFailure } : { success: false, cancelled: true }),
       },
-      handler: async (response: any) => {
-        try {
-          const { data: verifyData, error: verifyErr } = await supabase.functions.invoke('razorpay-verify-payment', {
-            body: {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              productId,
-            },
-          });
-          if (verifyErr || !verifyData || verifyData.error || !verifyData.success) {
-            resolve({ success: false, error: verifyData?.error || verifyErr?.message || 'Verification failed' });
-            return;
-          }
-          resolve({
-            success: true,
-            creditsAdded: verifyData.creditsAdded,
-            productId: verifyData.productId,
-            productType: verifyData.productType,
-          });
-        } catch (err) {
-          resolve({ success: false, error: err instanceof Error ? err.message : 'Verification error' });
-        }
+      handler: (response: any) => {
+        confirmRazorpayPayment(proofOf(response)).then(resolve, () => resolve({ success: false, pending: true }));
       },
     });
-
-    rzp.on('payment.failed', (resp: any) => {
-      resolve({ success: false, error: resp?.error?.description || 'Payment failed' });
-    });
-
+    rzp.on('payment.failed', (resp: any) => { lastFailure = resp?.error?.description || 'Payment failed'; });
     rzp.open();
   });
+}
+
+/** One-time purchase of a credit pack. */
+export async function payWithRazorpay(productId: string): Promise<RazorpayCheckoutResult> {
+  await loadRazorpayScript();
+  const order = await callPayments<{ error?: string; orderId?: string; keyId?: string; amount?: number; currency?: string; label?: string }>('razorpay-create-order', { productId });
+  if (order.error || !order.orderId) throw new Error(order.error || 'Could not create order');
+
+  return openCheckout(
+    { key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId, description: order.label || 'Credits purchase' },
+    (r) => ({ razorpay_order_id: r.razorpay_order_id, razorpay_payment_id: r.razorpay_payment_id, razorpay_signature: r.razorpay_signature }),
+  );
 }
 
 // ── Recurring subscriptions (UPI AutoPay / e-mandate) ────────────────────
-const SUBSCRIPTION_PRODUCTS = new Set([
-  'algo_99', 'algo_299', 'algo_499',
-  'algo_99_yearly', 'algo_299_yearly', 'algo_499_yearly',
-]);
-export function isSubscriptionProduct(productId: string) {
-  return SUBSCRIPTION_PRODUCTS.has(productId);
-}
-
 export async function subscribeWithRazorpay(productId: string): Promise<RazorpayCheckoutResult> {
   await loadRazorpayScript();
-
   const totalCount = productId.endsWith('_yearly') ? 1 : 12;
-  const { data, error } = await supabase.functions.invoke('razorpay-create-subscription', {
-    body: { productId, totalCount },
-  });
-  if (error || !data || data.error) {
-    throw new Error(data?.error || error?.message || 'Could not create subscription');
-  }
+  const sub = await callPayments<{ error?: string; subscriptionId?: string; keyId?: string; planLabel?: string }>('razorpay-create-subscription', { productId, totalCount });
+  if (sub.error || !sub.subscriptionId) throw new Error(sub.error || 'Could not create subscription');
 
-  const { data: { user } } = await supabase.auth.getUser();
-  const prefill = {
-    email: user?.email || '',
-    name: (user?.user_metadata as any)?.full_name || '',
-  };
-
-  return new Promise<RazorpayCheckoutResult>((resolve) => {
-    const rzp = new window.Razorpay({
-      key: data.keyId,
-      subscription_id: data.subscriptionId,
-      name: 'Algo Insight',
-      description: data.planLabel || 'Subscription',
-      prefill,
-      theme: { color: '#3B82F6' },
-      modal: {
-        ondismiss: () => resolve({ success: false, cancelled: true }),
-      },
-      handler: async () => {
-        // Subscription is activated by Razorpay; the webhook (subscription.charged)
-        // grants credits and extends billing_cycle_end. Return success optimistically.
-        resolve({ success: true, productId, productType: 'subs' });
-      },
-    });
-
-    rzp.on('payment.failed', (resp: any) => {
-      resolve({ success: false, error: resp?.error?.description || 'Subscription authorization failed' });
-    });
-
-    rzp.open();
-  });
+  const result = await openCheckout(
+    { key: sub.keyId, subscription_id: sub.subscriptionId, description: sub.planLabel || 'Subscription' },
+    (r) => ({ razorpay_subscription_id: sub.subscriptionId!, razorpay_payment_id: r.razorpay_payment_id, razorpay_signature: r.razorpay_signature }),
+  );
+  return { ...result, productId, productType: 'subs' };
 }
 
 export async function cancelRazorpaySubscription(cancelAtCycleEnd = true): Promise<{ success: boolean; error?: string }> {
-  const { data, error } = await supabase.functions.invoke('razorpay-cancel-subscription', {
-    body: { cancelAtCycleEnd },
-  });
-  if (error || !data || data.error) {
-    return { success: false, error: data?.error || error?.message || 'Cancel failed' };
-  }
-  return { success: true };
+  const res = await callPayments<{ success?: boolean; error?: string }>('razorpay-cancel-subscription', { cancelAtCycleEnd });
+  return res.success ? { success: true } : { success: false, error: res.error || 'Cancel failed' };
 }
-

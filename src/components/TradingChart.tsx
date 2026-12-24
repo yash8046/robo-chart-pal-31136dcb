@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
-import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers } from 'lightweight-charts';
+import { createChart, ColorType, IChartApi, HistogramSeries, createSeriesMarkers } from 'lightweight-charts';
 import { addPriceSeries, applyPriceData, removePriceSeries, disposePriceSeries, isScalarChartType, type ChartType } from '@/lib/chartTypes';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { calculateSMA } from '@/lib/mockData';
 import { syncIndicators } from '@/lib/chartIndicatorRenderer';
 import ChartDrawingTools, { categories as toolCategories } from '@/components/ChartDrawingTools';
 import ChartOverlay from '@/components/ChartOverlay';
@@ -34,10 +33,10 @@ import { useVolumeProfile } from '@/hooks/useVolumeProfile';
 import { VolumeProfilePrimitive } from '@/lib/chartPrimitives/volumeProfilePrimitive';
 import VolumeProfileSheet from '@/components/VolumeProfileSheet';
 import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
-import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
+import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
-import { displayStockSymbol } from '@/lib/displaySymbols';
+import { chartStockLabel } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import SlTpChartLines from '@/components/SlTpChartLines';
 import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/chartTime';
@@ -52,9 +51,6 @@ const PATTERN_ANALYSIS_COST = 2;
 
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y', '5Y'];
-
-const displayChartSymbol = (symbol: string, marketRegion: string) =>
-  displayStockSymbol(symbol) !== symbol ? displayStockSymbol(symbol) : (marketRegion === 'US' ? symbol : `${symbol}.NS`);
 
 export default function TradingChart({
   minimal = false,
@@ -627,6 +623,8 @@ export default function TradingChart({
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
+        lastValueVisible: false, // the price axis would print the volume as a price
+        priceLineVisible: false,
       });
       volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 
@@ -951,10 +949,10 @@ export default function TradingChart({
         {/* Compact landscape toolbar */}
         <div className="chart-top-toolbar-debug flex shrink-0 items-center justify-between px-1.5 py-0.5 bg-panel-header border-b border-border gap-1">
           <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="font-mono text-[9px] font-semibold text-foreground truncate max-w-[80px]">
-              {displayChartSymbol(selectedSymbol, marketRegion)}
+            <h2 className="font-mono text-[10px] font-semibold text-foreground truncate max-w-[80px]">
+              {chartStockLabel(selectedSymbol, marketRegion)}
             </h2>
-            {loading && <span className="text-[8px] text-primary animate-pulse">...</span>}
+            {loading && <span className="text-[10px] text-primary animate-pulse">...</span>}
           </div>
           <div className="flex items-center gap-0.5 overflow-x-auto scrollbar-thin">
             <ChartDrawingTools
@@ -973,7 +971,7 @@ export default function TradingChart({
             />
             <button
               onClick={() => setIndicatorModalOpen(true)}
-              className={`p-1 rounded text-[9px] font-mono transition-all min-h-[26px] active:scale-95 ${
+              className={`p-1 rounded text-[10px] font-mono transition-all min-h-[26px] active:scale-95 ${
                 indicators.length > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
               }`}
               title="Indicators"
@@ -1017,7 +1015,7 @@ export default function TradingChart({
                 <button
                   key={tf}
                   onClick={() => handleSelectTimeframe(tf)}
-                  className={`px-1 py-0.5 text-[8px] font-mono rounded min-h-[26px] active:scale-95 ${
+                  className={`px-1 py-0.5 text-[10px] font-mono rounded min-h-[26px] active:scale-95 ${
                     selectedTimeframe === tf
                       ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground hover:bg-accent'
@@ -1202,7 +1200,7 @@ export default function TradingChart({
         <BarChart3 className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">Indicators</span>
         {indicators.length > 0 && (
-          <span className="bg-primary/20 text-primary text-[9px] px-1.5 rounded-full font-semibold">{indicators.length}</span>
+          <span className="bg-primary/20 text-primary text-[10px] px-1.5 rounded-full font-semibold">{indicators.length}</span>
         )}
       </button>
       <IndicatorManagerModal
@@ -1250,7 +1248,7 @@ export default function TradingChart({
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {!toolbarBottom && (
               <h2 className="font-mono text-xs sm:text-sm font-semibold text-foreground truncate">
-                {displayChartSymbol(selectedSymbol, marketRegion)}
+                {chartStockLabel(selectedSymbol, marketRegion)}
               </h2>
             )}
             {loading && <span className="text-[10px] text-primary animate-pulse">Loading...</span>}
@@ -1283,7 +1281,7 @@ export default function TradingChart({
                   <BarChart3 className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Indicators</span>
                   {indicators.length > 0 && (
-                    <span className="bg-primary/20 text-primary text-[9px] px-1.5 rounded-full font-semibold">{indicators.length}</span>
+                    <span className="bg-primary/20 text-primary text-[10px] px-1.5 rounded-full font-semibold">{indicators.length}</span>
                   )}
                 </button>
                 <IndicatorManagerModal

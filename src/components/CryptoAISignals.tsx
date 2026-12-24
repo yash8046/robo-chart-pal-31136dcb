@@ -1,4 +1,8 @@
-import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Shield, Target, AlertTriangle, Sparkles, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';
+import {
+  Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle,
+  Sparkles, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info,
+  ChevronDown, ChevronUp, Zap,
+} from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { readKeyFactors, formatKeyFactor } from '@/lib/analysis/keyFactors';
 import type { AnalysisOutput } from '@/lib/analysis/types';
@@ -19,9 +23,9 @@ import ConfidenceGauge from '@/components/ConfidenceGauge';
 import CryptoMultiTimeframeAnalysis from '@/components/CryptoMultiTimeframeAnalysis';
 import FactorBreakdown from '@/components/analysis/FactorBreakdown';
 import AnalysisFreshness, { AnalysisInProgressBadge } from '@/components/analysis/AnalysisFreshness';
-import { useFeatureEnabled } from '@/lib/featureFlags';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
 
@@ -145,13 +149,13 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
       {sentiment?.manipulation_warning && (
         <div className="flex items-start gap-2 p-2 rounded-xl bg-loss/10 border border-loss/20">
           <AlertOctagon className="w-3 h-3 text-loss flex-shrink-0 mt-0.5" />
-          <span className="text-[9px] text-loss">{sentiment.manipulation_warning}</span>
+          <span className="text-[10px] text-loss">{sentiment.manipulation_warning}</span>
         </div>
       )}
 
       {news.topHeadlines?.length > 0 && (
         <div className="space-y-1.5 pt-1">
-          <span className="text-[9px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Recent Headlines</span>
+          <span className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Recent Headlines</span>
           {news.topHeadlines.slice(0, 3).map((h, i) => (
             <div key={i} className="text-[10px] text-foreground/75 pl-2.5 border-l-2 border-primary/40 leading-relaxed">
               {h}
@@ -190,7 +194,7 @@ function SupportResistancePanel({ result }: { result: AIAnalysisResult }) {
           >
             <div className="flex items-center gap-1">
               <TrendingDown className="w-3 h-3 text-loss" />
-              <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Support</span>
+              <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Support</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-loss">
               {formatMoneyINR(support, { decimals: 2 })}
@@ -207,7 +211,7 @@ function SupportResistancePanel({ result }: { result: AIAnalysisResult }) {
           >
             <div className="flex items-center gap-1">
               <TrendingUp className="w-3 h-3 text-gain" />
-              <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Resistance</span>
+              <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Resistance</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-gain">
               {formatMoneyINR(resistance, { decimals: 2 })}
@@ -216,7 +220,7 @@ function SupportResistancePanel({ result }: { result: AIAnalysisResult }) {
         )}
       </div>
 
-      <p className="text-[9px] text-muted-foreground/60 leading-relaxed">
+      <p className="text-[10px] text-muted-foreground/60 leading-relaxed">
         Levels derived from EMA convergence, recent swing highs/lows, and Bollinger boundaries — observational reference only.
       </p>
 
@@ -314,7 +318,7 @@ function TechnicalSummarySection({ candles }: { candles: OHLCV[] }) {
           <Icon className={`w-4 h-4 ${cfg.color}`} />
           <span className={`text-xs font-bold ${cfg.color}`}>{result.summary}</span>
         </div>
-        <div className="flex items-center gap-2 text-[9px] font-mono">
+        <div className="flex items-center gap-2 text-[10px] font-mono">
           <span className="text-gain font-semibold">{result.counts.bullish}B</span>
           <span className="text-loss font-semibold">{result.counts.bearish}S</span>
           <span className="text-warning font-semibold">{result.counts.neutral}N</span>
@@ -377,7 +381,7 @@ function TechnicalSummarySection({ candles }: { candles: OHLCV[] }) {
                     <span className={`text-[10px] font-bold ${signalText[ind.signal]}`}>{ind.signal}</span>
                   </div>
                 </div>
-                <p className="text-[9px] text-muted-foreground/70 leading-relaxed mt-0.5">{ind.reason}</p>
+                <p className="text-[10px] text-muted-foreground/70 leading-relaxed mt-0.5">{ind.reason}</p>
               </div>
             </div>
           ))}
@@ -391,12 +395,12 @@ export default function CryptoAISignals() {
   useActiveCurrency(); // re-render when display currency toggles
   const { selectedPair, selectedInterval } = useCryptoStore(useShallow((s) => ({ selectedPair: s.selectedPair, selectedInterval: s.selectedInterval })));
 
+  const showGauge = useFeatureEnabled('model_confidence_gauge');
   const { candles } = useCryptoData(selectedPair, selectedInterval);
-  const { analysis, loading, error, analyze, isStale, meta, jobStatus } = useAIAnalysis(selectedPair, selectedInterval);
+  const { analysis, loading, error, analyze, isStale, meta } = useAIAnalysis(selectedPair, selectedInterval);
   // timeAgo formatter (lightweight inline to avoid new import cycles).
   const staleAgo = analysis ? Math.floor((Date.now() - analysis.timestamp) / 60000) : 0;
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
-  const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
   const [inrRate, setInrRate] = useState(85.5);
 
   useEffect(() => { getUsdToInrRate().then(setInrRate); }, []);
@@ -452,7 +456,7 @@ export default function CryptoAISignals() {
               <div className="text-[13px] font-bold text-foreground tracking-tight">AI Market Insight</div>
               <AiTierBadge tier={(result as any)?.aiTier ?? 'free'} showFreeHint={!!result} />
             </div>
-            <div className="text-[9px] text-muted-foreground/60 font-mono uppercase tracking-wider">Observational · Non-Advisory</div>
+            <div className="text-[10px] text-muted-foreground/60 font-mono uppercase tracking-wider">Observational · Non-Advisory</div>
           </div>
         </div>
         {result && (
@@ -478,11 +482,7 @@ export default function CryptoAISignals() {
       {error && (
         <GlassCard className="p-3 flex items-center gap-2" glow="hsl(38 92% 50%)">
           <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />
-          <span className="text-[10px] text-warning">
-            {jobStatus === 'failed'
-              ? "AI Analysis couldn't be completed. Please try again."
-              : error}
-          </span>
+          <span className="text-xs text-warning">{error}</span>
         </GlassCard>
       )}
 
@@ -508,7 +508,7 @@ export default function CryptoAISignals() {
           <Clock className="w-3.5 h-3.5 text-warning flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-[11px] font-semibold text-warning leading-tight">Insight expired</div>
-            <div className="text-[9px] text-muted-foreground/70 leading-tight">Generated {staleAgo}m ago · tap to regenerate for the latest reading</div>
+            <div className="text-[10px] text-muted-foreground/70 leading-tight">Generated {staleAgo}m ago · tap to regenerate for the latest reading</div>
           </div>
           <RefreshCw className="w-3.5 h-3.5 text-warning flex-shrink-0" />
         </button>
@@ -519,7 +519,7 @@ export default function CryptoAISignals() {
         <div className="space-y-3 animate-in fade-in duration-500">
           {/* HERO: Confidence Gauge */}
           <GlassCard className="p-5 flex flex-col items-center" glow={cfg.glow}>
-            <ConfidenceGauge
+            {showGauge && <ConfidenceGauge
               value={ensemble.confidence}
               label="Overall Insight Strength"
               size={130}
@@ -527,10 +527,10 @@ export default function CryptoAISignals() {
               directionLabel={(result as any)?.deterministic?.directionLabel}
               confidenceLevel={(result as any)?.deterministic?.confidenceLevel}
               tradingStance={(result as any)?.deterministic?.tradingStance}
-            />
+            />}
 
 
-            <div className="flex items-center gap-1.5 mt-2 text-[9px] text-muted-foreground/70">
+            <div className="flex items-center gap-1.5 mt-2 text-[10px] text-muted-foreground/70">
               <Info className="w-2.5 h-2.5" />
               <span>Not financial advice · Educational only</span>
             </div>
@@ -551,11 +551,11 @@ export default function CryptoAISignals() {
                 </div>
                 <div>
                   <div className={`text-[12px] font-extrabold tracking-tight ${cfg.color}`}>{cfg.label}</div>
-                  <div className="text-[9px] text-muted-foreground/70 font-mono">{selectedPair}</div>
+                  <div className="text-[10px] text-muted-foreground/70 font-mono">{selectedPair}</div>
                 </div>
               </div>
               <span
-                className={`text-[9px] ${riskColors[risk]} font-bold uppercase tracking-wider px-2 py-1 rounded-full`}
+                className={`text-[10px] ${riskColors[risk]} font-bold uppercase tracking-wider px-2 py-1 rounded-full`}
                 style={{ background: 'hsl(0 0% 100% / 0.04)', border: '1px solid hsl(0 0% 100% / 0.08)' }}
               >
                 {risk} Vol
@@ -646,11 +646,11 @@ export default function CryptoAISignals() {
           <div className="space-y-1.5 pt-3">
             <div className="flex items-center gap-1.5">
               <Zap className="w-3 h-3 text-muted-foreground/40" />
-              <span className="text-[9px] text-muted-foreground/60 font-mono">
+              <span className="text-[10px] text-muted-foreground/60 font-mono">
                 Updated {new Date(result.timestamp).toLocaleTimeString()} · Informational only
               </span>
             </div>
-            <p className="text-[8px] text-muted-foreground/40 leading-relaxed">
+            <p className="text-[10px] text-muted-foreground/40 leading-relaxed">
               {COMPLIANCE_DISCLAIMER}
             </p>
           </div>
@@ -662,7 +662,7 @@ export default function CryptoAISignals() {
           {/* Decorative orb */}
           <div className="relative">
             <div
-              className="absolute inset-0 rounded-full blur-2xl opacity-60 animate-pulse"
+              className="absolute inset-0 rounded-full blur-2xl opacity-60"
               style={{ background: 'radial-gradient(circle, hsl(var(--primary) / 0.5) 0%, transparent 70%)' }}
             />
             <div
@@ -706,7 +706,7 @@ export default function CryptoAISignals() {
             <span className="relative text-[13px] font-bold text-white tracking-tight">Generate Insight</span>
           </button>
 
-          <span className="text-[9px] text-muted-foreground/50 text-center max-w-[240px] leading-relaxed">
+          <span className="text-[10px] text-muted-foreground/50 text-center max-w-[240px] leading-relaxed">
             {candles.length < 50
               ? `Loading data… (${candles.length}/50 candles)`
               : 'Observational analysis of indicators, sentiment, and market context'}

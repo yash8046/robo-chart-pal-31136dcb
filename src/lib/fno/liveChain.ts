@@ -4,38 +4,48 @@
 // live IV, and falls back to the analytical Black-Scholes model when the provider
 // returns `status: unavailable`.
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { requestLiveFno } from './liveRequest';
 import { liveRefreshInterval } from '../../../supabase/functions/_shared/fno/refresh';
 import type { Contract } from '../../../supabase/functions/_shared/fno/model';
-import { analyticalProvider, atmStrike, futuresBoard, type ChainRow, type FutureQuote, type OptionQuote } from '../../../supabase/functions/_shared/options/chain';
-import { DEFAULT_RATE, greeks as bsGreeks, intrinsic as bsIntrinsic, yearsTo, type OptionType } from '../../../supabase/functions/_shared/options/math';
-import { expiryMs, findInstrument } from '../../../supabase/functions/_shared/options/instruments';
+import { analyticalProvider, futuresBoard, type ChainRow, type FutureQuote } from '../../../supabase/functions/_shared/options/chain';
+import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
+import { buildLiveChain } from './chainRows';
+import { chainAnalytics, type ChainAnalytics } from './chainAnalytics';
+import { sessionOpenFor } from './session';
 import { marketInputs, type FnoQuote } from './api';
 import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useFnoStream } from './stream';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 
-// NSE regular session: Mon-Fri 09:15-15:30 IST. Used for the INITIAL
-// cadence pre-check so a weekend page load doesn't fire at live-tier
-// intervals before the server has had a chance to say "market closed".
-function isNseOpenClient(): boolean {
-  const now = new Date();
-  let istMin = now.getUTCHours() * 60 + now.getUTCMinutes() + 330;
-  let dayShift = 0;
-  if (istMin >= 1440) { istMin -= 1440; dayShift = 1; }
-  const istDay = (now.getUTCDay() + dayShift) % 7;
-  if (istDay === 0 || istDay === 6) return false;
-  return istMin >= 9 * 60 + 15 && istMin <= 15 * 60 + 30;
-}
-
 export type LiveChainSource = 'live' | 'model' | 'unavailable';
 
+/** How long to wait for exchange prices before showing estimates instead of a spinner. */
+const PATIENCE_MS = 8_000;
+
+/** True once `waiting` has lasted too long for this `key`. */
+export function useOverdue(waiting: boolean, key: string, ms = PATIENCE_MS): boolean {
+  const [overdueKey, setOverdueKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!waiting) { setOverdueKey(null); return; }
+    const timer = window.setTimeout(() => setOverdueKey(key), ms);
+    return () => window.clearTimeout(timer);
+  }, [waiting, key, ms]);
+  return waiting && overdueKey === key;
+}
+
 export interface LiveChainResult {
+  /** Strikes inside the user's range around the money. */
   rows: ChainRow[];
+  /** Totals over every strike of the expiry, not just `rows`. */
+  analytics: ChainAnalytics;
+  /** Underlying price that came with this chain; null on model prices. */
+  spot: number | null;
   source: LiveChainSource;
+  /** First answer for this contract month is still on its way; `rows` are estimates until then. */
+  loading?: boolean;
   status?: 'available' | 'degraded' | 'unavailable';
   message?: string;
   ageSeconds?: number;
@@ -47,6 +57,7 @@ export interface LiveChainResult {
 }
 
 interface LiveSuccess {
+  pagination?: { nextOffset: number | null };
   status: 'available' | 'degraded';
   snapshot: { source: string; exchangeAt: string; contracts: Contract[]; underlying: { lastPrice: number | null; marketStatus: string } };
   freshness: { ageSeconds: number; stale: boolean; marketClosed: boolean };
@@ -63,63 +74,24 @@ async function invokeFnoLive(body: Record<string, unknown>): Promise<LiveRespons
   return requestLiveFno<LiveResponse>(body);
 }
 
-function moneyness(strike: number, spot: number, atm: number, type: OptionType): 'ITM' | 'ATM' | 'OTM' {
-  if (strike === atm) return 'ATM';
-  if (type === 'CE') return strike < spot ? 'ITM' : 'OTM';
-  return strike > spot ? 'ITM' : 'OTM';
-}
+const PAGE = 200;
+const MAX_PAGES = 4;
 
-function quoteFromContract(contract: Contract, spot: number, atm: number, expiry: string, nowMs: number, fallbackIv: number): OptionQuote {
-  const type: OptionType = contract.optionType === 'PE' ? 'PE' : 'CE';
-  const strike = Number(contract.strike ?? 0);
-  // Prefer provider IV; fall back to the quote's base IV when the row is missing it.
-  const iv = contract.iv && Number.isFinite(contract.iv) && contract.iv > 0 ? contract.iv : fallbackIv;
-  const T = yearsTo(expiryMs(expiry), nowMs);
-  const g = bsGreeks(type, spot, strike, T, DEFAULT_RATE, iv);
-  const intr = bsIntrinsic(type, spot, strike);
-  const ltp = contract.ltp ?? 0;
-  return {
-    strike,
-    type,
-    ltp,
-    changePct: contract.changePercent ?? null,
-    iv,
-    intrinsic: intr,
-    timeValue: Math.max(0, ltp - intr),
-    moneyness: moneyness(strike, spot, atm, type),
-    ...g,
-    oi: contract.oi ?? null,
-    oiChange: contract.oiChange ?? null,
-    volume: contract.volume ?? null,
-    bid: contract.bid ?? null,
-    ask: contract.ask ?? null,
-  };
-}
-
-function transformContracts(contracts: Contract[], expiry: string, spot: number, step: number, nowMs: number, fallbackIv: number, range: number): ChainRow[] {
-  const atm = atmStrike(spot, step);
-  const byStrike = new Map<number, { ce?: Contract; pe?: Contract }>();
-  for (const c of contracts) {
-    if (c.expiry !== expiry || c.strike === null) continue;
-    const entry = byStrike.get(c.strike) ?? {};
-    if (c.optionType === 'CE') entry.ce = c;
-    else if (c.optionType === 'PE') entry.pe = c;
-    byStrike.set(c.strike, entry);
+/** The server returns at most 200 strikes per request, lowest first. Indices list more than
+ *  that, so stopping at page one silently dropped the highest strikes from PCR and Max Pain. */
+export async function fetchFullChain(symbol: string, expiry: string, request = invokeFnoLive): Promise<LiveResponse | null> {
+  const page = (offset: number) => request({ operation: 'option-chain', underlying: symbol, expiry, offset, limit: PAGE });
+  const first = await page(0);
+  if (!first || first.status === 'unavailable') return first;
+  const contracts = [...first.snapshot.contracts];
+  let next = first.pagination?.nextOffset ?? null;
+  for (let i = 1; next != null && i < MAX_PAGES; i++) {
+    const more = await page(next);
+    if (!more || more.status === 'unavailable') break;
+    contracts.push(...more.snapshot.contracts);
+    next = more.pagination?.nextOffset ?? null;
   }
-  const rows: ChainRow[] = [];
-  for (const [strike, pair] of byStrike) {
-    const ce = pair.ce ? quoteFromContract(pair.ce, spot, atm, expiry, nowMs, fallbackIv) : null;
-    const pe = pair.pe ? quoteFromContract(pair.pe, spot, atm, expiry, nowMs, fallbackIv) : null;
-    if (!ce || !pe) continue;
-    rows.push({ strike, ce, pe });
-  }
-  rows.sort((a, b) => a.strike - b.strike);
-  // Trim symmetrically around ATM to the same `range` window the model view uses.
-  const atmIndex = rows.findIndex(r => r.strike === atm);
-  if (atmIndex < 0 || range <= 0) return rows;
-  const start = Math.max(0, atmIndex - range);
-  const end = Math.min(rows.length, atmIndex + range + 1);
-  return rows.slice(start, end);
+  return { ...first, snapshot: { ...first.snapshot, contracts } };
 }
 
 export interface UseLiveChainInput {
@@ -145,8 +117,8 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
   // fetch). On a weekend / outside session hours we were still polling at
   // 0.4 s / 5 s because the server hadn't yet told us "market closed" —
   // that produced a 5-call-per-25-s flood on page load even with nothing
-  // open. Client clock → NSE hours is the cheap pre-check.
-  const marketOpenNow = isNseOpenClient();
+  // open. The instrument's own exchange session is the cheap pre-check (MCX runs to 23:30).
+  const marketOpenNow = sessionOpenFor(symbol);
   const basePollSeconds = chainPollSeconds(settings, advanced, marketOpenNow);
 
   // Pro tier uses the WebSocket push stream. REST polling stays as the
@@ -163,7 +135,7 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
 
   const query = useQuery({
     queryKey: ['fno-live-chain', symbol, expiry],
-    queryFn: () => invokeFnoLive({ operation: 'option-chain', underlying: symbol, expiry, offset: 0, limit: 200 }),
+    queryFn: () => fetchFullChain(symbol, expiry),
     // Free tier polls directly. Pro tier only polls as a slow backup while
     // the stream reconnects — using the degraded cadence floor (30 s).
     enabled: enabled && !!symbol && !!expiry && (!advanced || !stream),
@@ -175,13 +147,14 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
         return Math.max((d.retryAfterSeconds ?? 60) * 1000, chainPollSeconds(settings, advanced, true, true) * 1000);
       }
       // AND server's marketClosed with local session check: either saying closed → degraded cadence.
-      const openNow = !d.freshness.marketClosed && isNseOpenClient();
+      const openNow = !d.freshness.marketClosed && sessionOpenFor(symbol);
       return chainPollSeconds(settings, advanced, openNow, d.status === 'degraded' || d.freshness.stale) * 1000;
     },
     refetchIntervalInBackground: false,
     retry: 1,
   });
 
+  const overdue = useOverdue(query.isLoading, `${symbol}:${expiry}`);
   const inst = useMemo(() => findInstrument(symbol), [symbol]);
 
   // Prefer stream data when it has arrived; fall through to React Query otherwise.
@@ -191,22 +164,24 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
   return useMemo<LiveChainResult>(() => {
     const data = live;
     const modelFallback = (reason?: string): LiveChainResult => {
-      if (!quote || !inst || !expiry) return { rows: [], source: 'unavailable', message: reason ?? 'Live feed unavailable.' };
+      if (!quote || !inst || !expiry) return { rows: [], analytics: chainAnalytics([]), spot: null, source: 'unavailable', message: reason ?? 'Live feed unavailable.' };
       const rows = analyticalProvider.computeChain(inst, expiry, marketInputs(quote), range);
-      return { rows, source: 'model', message: reason };
+      return { rows, analytics: chainAnalytics(rows), spot: null, source: 'model', message: reason };
     };
     if (!enabled || !inst || !expiry || !quote) return modelFallback();
-    if (query.isLoading) return modelFallback();
+    if (query.isLoading) return overdue ? modelFallback('Exchange prices are taking longer than usual.') : { ...modelFallback(), loading: true };
     if (!data) return modelFallback('Sign in required for live feed.');
     if (data.status === 'unavailable') {
       return { ...modelFallback(data.message), status: 'unavailable', retryAfterSeconds: data.retryAfterSeconds };
     }
-    const spot = data.snapshot.underlying.lastPrice ?? quote.spot;
-    const step = quote.strikeStep ?? inst.strikeStep;
-    const rows = transformContracts(data.snapshot.contracts, expiry, spot, step, quote.pricedAt ?? quote.asOf ?? Date.now(), quote.iv, range);
+    const last = data.snapshot.underlying.lastPrice;
+    const spot = last != null && last > 0 ? last : quote.spot;
+    const { rows, analytics } = buildLiveChain({ contracts: data.snapshot.contracts, expiry, spot, nowMs: quote.pricedAt ?? quote.asOf ?? Date.now(), fallbackIv: quote.iv, range });
     if (!rows.length) return { ...modelFallback('Live feed has no strikes for this expiry.'), status: 'degraded' };
     return {
       rows,
+      analytics,
+      spot,
       source: 'live',
       status: data.status,
       ageSeconds: data.freshness.ageSeconds,
@@ -216,7 +191,7 @@ export function useFnoLiveChain({ symbol, expiry, quote, range, enabled }: UseLi
       providerName: data.snapshot.source,
       message: data.message,
     };
-  }, [live, query.isLoading, enabled, inst, expiry, quote, range]);
+  }, [live, query.isLoading, overdue, enabled, inst, expiry, quote, range]);
 }
 
 // ── Live futures board ────────────────────────────────────────────────────
@@ -230,6 +205,13 @@ export interface LiveFuturesResult {
   marketClosed?: boolean;
   snapshotAt?: string;
   providerName?: string;
+}
+
+/** Commodity contracts arrive without prices of their own. Commodity options are written on the
+ *  front-month future, so the chain's underlying price is that contract's last price. */
+export function priceFrontContract(board: FutureQuote[], underlying: number | null): FutureQuote[] {
+  if (!(underlying != null && underlying > 0) || board.some(f => f.ltp > 0)) return board;
+  return board.map((f, i) => (i === 0 ? { ...f, ltp: underlying, basis: 0 } : f));
 }
 
 function futuresFromContracts(contracts: Contract[], spot: number): FutureQuote[] {
@@ -258,7 +240,7 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
   const settings = useFnoSettings();
   const { plan } = useSubscription();
   const advanced = plan === 'pro' || plan === 'trader';
-  const pollSeconds = chainPollSeconds(settings, advanced, isNseOpenClient());
+  const pollSeconds = chainPollSeconds(settings, advanced, sessionOpenFor(symbol));
   const streamCadenceMs = Math.max(200, Math.round(pollSeconds * 1000));
   const stream = useFnoStream({
     symbol,
@@ -277,6 +259,7 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
   });
 
   const inst = useMemo(() => findInstrument(symbol), [symbol]);
+  const commodity = inst?.exchange === 'MCX';
 
   return useMemo<LiveFuturesResult>(() => {
     const data = (stream ?? query.data) as LiveResponse | null;
@@ -291,12 +274,15 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
     if (!data) return modelFallback('Sign in required for live feed.');
     if (data.status === 'unavailable') return { ...modelFallback(data.message), status: 'unavailable' };
     const spot = data.snapshot.underlying.lastPrice ?? quote.spot;
-    const liveBoard = futuresFromContracts(data.snapshot.contracts, spot);
+    let liveBoard = futuresFromContracts(data.snapshot.contracts, spot);
+    if (commodity) liveBoard = priceFrontContract(liveBoard, data.snapshot.underlying.lastPrice);
     // Merge: start with model board (so UI has every monthly expiry), override
     // each row with the live LTP + basis + oi + volume when the provider has
     // that expiry. Guarantees the user sees real LTP for Dec Fut even if we
     // only got partial coverage (e.g. far-month missing from the feed).
-    const base = modelBoard();
+    // Not for commodities: their real expiries follow each contract's own calendar, so the model's
+    // month-end dates are contracts that do not exist.
+    const base = commodity && liveBoard.length ? [] : modelBoard();
     const merged: FutureQuote[] = base.map((m) => {
       const live = liveBoard.find((l) => l.expiry === m.expiry);
       if (!live || !(live.ltp > 0)) return m;
@@ -317,5 +303,5 @@ export function useFnoLiveFutures({ symbol, quote, enabled }: { symbol: string; 
       providerName: data.snapshot.source,
       message: data.message,
     };
-  }, [stream, query.data, query.isLoading, enabled, inst, quote]);
+  }, [stream, query.data, query.isLoading, enabled, inst, quote, commodity]);
 }

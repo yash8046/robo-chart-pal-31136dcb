@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  MousePointer, Minus, GripVertical, TrendingUp, Activity, Square, Pencil, Zap, Trash2,
-  BarChart3, ChevronDown, ChevronRight, Circle, Triangle, Type, ArrowUp, ArrowDown,
-  Ruler, Target, Lock, Unlock, Eye, EyeOff, Undo2, Redo2, Magnet, Flag, MessageSquare,
-  MoveHorizontal, MoveVertical, ArrowRight, Hash, Columns, Waves, PenTool, Highlighter,
-  Eraser, Tag, Crosshair, CornerRightDown, Spline, RotateCcw, StickyNote, Compass,
-  ScatterChart, Shield, MapPin, Slash, ChevronsUp, Pin, Info, type LucideIcon
+  MousePointer, Minus, GripVertical, TrendingUp, Activity, Square, Pencil,
+  Zap, Trash2, BarChart3, ChevronDown, ChevronRight, Circle, Triangle, Type,
+  ArrowUp, ArrowDown, Ruler, Target, Undo2, Redo2, Flag, MessageSquare, MoveHorizontal,
+  MoveVertical, ArrowRight, Columns, Waves, PenTool, Highlighter, Eraser,
+  Tag, Crosshair, CornerRightDown, Spline, RotateCcw, StickyNote, Compass,
+  ScatterChart, Shield, MapPin, Pin, Info, type LucideIcon,
 } from 'lucide-react';
 
 export type DrawingMode =

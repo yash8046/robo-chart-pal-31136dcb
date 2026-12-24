@@ -10,9 +10,12 @@
 
 import { create } from 'zustand';
 import type { LegSpec, Side } from '../../../supabase/functions/_shared/options/strategy';
+import type { MarketInputs } from '../../../supabase/functions/_shared/options/chain';
+import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
+import { requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
 
 export type BasketOrderType = 'market' | 'limit';
-export type BasketValidity = 'DAY' | 'IOC' | 'EXPIRY';
+export type BasketValidity = 'DAY' | 'IOC';
 
 export interface BasketLeg extends LegSpec {
   /** Local id so React keys stay stable across edits. */
@@ -22,7 +25,7 @@ export interface BasketLeg extends LegSpec {
   orderType: BasketOrderType;
   /** Required when orderType === 'limit'. */
   limitPrice?: number;
-  /** DAY orders expire at session close; EXPIRY = till expiry; IOC = cancel if not filled now. */
+  /** Limit legs only. DAY waits until session close; IOC cancels unless it fills at once. */
   validity: BasketValidity;
   /** The last-known LTP at the moment the leg was added, for the basket card. */
   snapPrice: number;
@@ -46,7 +49,6 @@ export const useFnoBasket = create<BasketState>((set, get) => ({
   maxLegs: 3,
   addLeg: (leg) => {
     const { legs, maxLegs } = get();
-    if (legs.length >= maxLegs) return { ok: false, reason: `Free baskets are limited to ${maxLegs} legs.` };
     // Dedupe: same symbol/expiry/kind/strike/side/orderType → bump lots on existing.
     const sig = (l: BasketLeg | Omit<BasketLeg, 'id'>) =>
       [l.symbol, l.expiry, l.kind, l.optionType ?? '', l.strike ?? '', l.side, l.orderType].join('|');
@@ -56,6 +58,8 @@ export const useFnoBasket = create<BasketState>((set, get) => ({
       set({ legs: legs.map((l) => (l.id === existing.id ? { ...l, lots: Math.min(50, l.lots + leg.lots) } : l)) });
       return { ok: true };
     }
+    // Checked after the merge above: adding a lot to a leg already here needs no free slot.
+    if (legs.length >= maxLegs) return { ok: false, reason: `A basket holds up to ${maxLegs} different legs.` };
     set({ legs: [...legs, { ...leg, id: uid() }] });
     return { ok: true };
   },
@@ -79,6 +83,32 @@ export function addQuickLeg(args: {
     ...args,
     lots: 1,
     orderType: 'market',
-    validity: 'EXPIRY',
+    validity: 'DAY',
   });
+}
+
+export const legPrice = (l: BasketLeg) => (l.orderType === 'limit' ? l.limitPrice ?? 0 : l.snapPrice);
+export const legUnits = (l: BasketLeg): number | null => {
+  const inst = findInstrument(l.symbol);
+  return inst ? l.lots * instrumentForExpiry(inst, l.expiry).lotSize : null;
+};
+/** Bought options cost their premium; everything else blocks margin. */
+export const needsMargin = (l: BasketLeg) => l.kind === 'future' || l.side === 'sell';
+
+/** Cash the whole basket needs. Legs open as separate positions, so they are added up one by one
+ *  with no spread benefit. Null when a leg cannot be estimated: never shown as zero. */
+export function basketRequired(legs: BasketLeg[], margins: Map<string, number>, marketOf: (symbol: string) => MarketInputs | null): number | null {
+  let sum = 0;
+  for (const l of legs) {
+    const units = legUnits(l);
+    const price = legPrice(l);
+    if (units === null || !(price > 0)) return null;
+    if (!needsMargin(l)) { sum += price * units; continue; }
+    const quoted = margins.get(l.id) ?? 0;
+    if (quoted > 0) { sum += quoted; continue; }
+    const market = marketOf(l.symbol);
+    if (!market) return null;
+    sum += requiredMargin([{ ...l, entryPrice: price }], units / l.lots, l.expiry, market);
+  }
+  return sum;
 }

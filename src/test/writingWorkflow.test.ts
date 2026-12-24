@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { tryParseReport } from '../components/AlgoBot/AlgoReportRenderer';
 
 describe('writing workflow compatibility', () => {
-  it('covers every existing generation entrypoint without adding a second gateway request', () => {
+  it('covers every text entrypoint, and none calls the AI gateway by itself', () => {
     for (const name of ['ai-analysis', 'ai-explanation', 'algo-bot', 'compare-charts', 'explain-chart', 'explain-trade', 'nl-to-strategy']) {
       const source = readFileSync(`supabase/functions/${name}/index.ts`, 'utf8');
       expect(source).toMatch(/import \{ withWritingQuality \} from/);
       expect(source.match(/withWritingQuality\(/g)).toHaveLength(1);
-      expect(source.match(/https:\/\/ai\.gateway\.lovable\.dev\/v1\/chat\/completions/g)).toHaveLength(1);
+      expect(source).not.toMatch(/ai\.gateway\.lovable\.dev/);
     }
   });
 

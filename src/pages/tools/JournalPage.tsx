@@ -18,7 +18,7 @@ import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
-import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
+import { aiErrorMessage } from '@/lib/aiErrors';
 
 export default function JournalPage() {
   const { user } = useAuth(); const client = useQueryClient();
@@ -60,7 +60,7 @@ export default function JournalPage() {
     if (error) return toast.error(error.message); setScreenshot(path); toast.success('Screenshot attached');
   };
   const money = (n: number | null) => n === null ? '—' : new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(n);
-  const aiReview=()=>{if(!pro)return toast.info('Pro plan required');if(!key)return;void gate.gateWithAd(async()=>{setReviewing(true);try{const r=await supabase.functions.invoke('journal-review',{body:{journal_key:key}});if(r.error){const p=await readSupabaseErrorPayload(r.error);throw new Error(p?.error??r.error.message);}await client.invalidateQueries({queryKey:['tool-journal',user?.id]});await awardXP('AI_INSIGHT_USED');return 'server';}catch(e){toast.error(e instanceof Error?e.message:'Review unavailable');return false;}finally{setReviewing(false);}});};
+  const aiReview=()=>{if(!pro)return toast.info('Pro plan required');if(!key)return;void gate.gateWithAd(async()=>{setReviewing(true);try{const r=await supabase.functions.invoke('journal-review',{body:{journal_key:key}});if(r.error)throw new Error(await aiErrorMessage(r.error,'Review unavailable. Please try again.'));await client.invalidateQueries({queryKey:['tool-journal',user?.id]});await awardXP('AI_INSIGHT_USED');return 'server';}catch(e){toast.error(e instanceof Error?e.message:'Review unavailable');return false;}finally{setReviewing(false);}});};
   const savedReview=q.data?.journals.find(j=>j.journal_key===key)?.ai_review as {thought_process?:string[];behavior?:string[];limitations?:string[]}|undefined;
   return <ToolLayout title="Trade Journal"><MarketSwitch value={market} onChange={setMarket} />
     <div className="grid grid-cols-2 gap-2 md:grid-cols-5">{[['Win rate', stats.winRate === null ? '—' : `${money(stats.winRate)}%`], ['Avg R', money(stats.avgR)], ['Expectancy', money(stats.expectancy)], ['Profit factor', money(stats.profitFactor)], ['Closed trades', stats.count]].map(([label, value]) => <div key={label} className="glass-card rounded-lg p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-lg font-semibold tabular-nums">{value}</div></div>)}</div>

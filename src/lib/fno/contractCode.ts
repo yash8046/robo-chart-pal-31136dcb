@@ -25,8 +25,9 @@ export function fnoContractCode(args: {
   expiry: string;          // YYYY-MM-DD
   strike?: number | null;
   monthly?: boolean;       // force monthly format; else auto-pick
+  mcx?: boolean;           // commodities: MCX_{SYM}{DD}{MMM}{YY}{STRIKE}{CE|PE} or …FUT
 }): string | null {
-  const { symbol, type, expiry, strike, monthly } = args;
+  const { symbol, type, expiry, strike, monthly, mcx } = args;
   if (!symbol || !expiry) return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expiry);
   if (!m) return null;
@@ -39,6 +40,11 @@ export function fnoContractCode(args: {
   const sym = symbol.toUpperCase().replace(/[^A-Z]/g, '');
   if (!sym) return null;
 
+  if (mcx) {
+    const stem = `MCX_${sym}${day}${monthAbbr}${year}`;
+    if (type === 'FUT') return `${stem}FUT`;
+    return strike != null && strike > 0 ? `${stem}${strike}${type}` : null;
+  }
   if (type === 'FUT') {
     // Futures are monthly on NSE; weekly futures don't exist for these symbols.
     return `${sym}${year}${monthAbbr}FUT`;

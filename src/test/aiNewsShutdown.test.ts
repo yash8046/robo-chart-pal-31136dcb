@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 function query(sql: string) {
@@ -6,7 +6,9 @@ function query(sql: string) {
   return result.rows as Array<Record<string, unknown>>;
 }
 
-describe('AI news shutdown — live configuration', () => {
+// Reads the live database through the Lovable CLI; skipped where that is not installed.
+const hasCli = !spawnSync('lovable', ['--version']).error;
+describe.runIf(hasCli)('AI news shutdown — live configuration', () => {
   it('keeps news ingestion and cleanup schedules disabled', () => {
     const jobs = query("select jobname, active from cron.job where jobname in ('news-ingest','news-cleanup') order by jobname");
     expect(jobs).toHaveLength(2);

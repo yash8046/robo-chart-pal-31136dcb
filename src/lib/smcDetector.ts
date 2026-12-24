@@ -181,35 +181,6 @@ function makeFVG(kind: 'bull' | 'bear', startIdx: number, candles: SmcCandle[], 
   };
 }
 
-// ─── Liquidity Sweep (legacy simple detector — kept for parity, unused by pipeline) ─
-export function detectLiquiditySweeps(candles: SmcCandle[], adv: SmcAdvanced): import('./smcTypes').SweepEvent[] {
-  const out: import('./smcTypes').SweepEvent[] = [];
-  const buffer = 0.0003;
-  const swings = detectSwings(candles, sensitivityToLookback(adv.bosSensitivity));
-  const highs = swings.filter(s => s.kind === 'high');
-  const lows  = swings.filter(s => s.kind === 'low');
-  for (let i = 0; i < candles.length; i++) {
-    const c = candles[i];
-    for (const sh of highs) {
-      if (sh.index >= i) continue;
-      const thresh = sh.price * (1 + buffer);
-      if (c.high > thresh && c.close < sh.price) {
-        out.push({ id: `sw-h-${i}`, kind: 'high', time: c.time, price: c.high });
-        break;
-      }
-    }
-    for (const sl of lows) {
-      if (sl.index >= i) continue;
-      const thresh = sl.price * (1 - buffer);
-      if (c.low < thresh && c.close > sl.price) {
-        out.push({ id: `sw-l-${i}`, kind: 'low', time: c.time, price: c.low });
-        break;
-      }
-    }
-  }
-  return out;
-}
-
 // ─── Equal Highs / Lows ─────────────────────────────────────────────────────
 // eqhStrength / eqlStrength now controls the required touch count so the
 // setting genuinely changes detection: low=2 touches, med=3, high=4.

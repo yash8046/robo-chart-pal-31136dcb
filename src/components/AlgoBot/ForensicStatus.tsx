@@ -33,7 +33,7 @@ export default function ForensicStatus() {
         <span className="absolute inset-0 rounded-full border-2 border-amber-500/30 border-t-amber-400 animate-spin" />
       </div>
       <div className="flex items-center gap-1.5 min-w-0">
-        <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+        <ShieldAlert className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
         <span className="text-[12px] font-medium text-foreground/80 truncate">
           {STATUSES[i]}
         </span>

@@ -1,289 +1,98 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, X } from 'lucide-react';
+import { listUsers } from '@/components/admin/adminUsers';
+import type { TargetingValue, TargetMode } from '@/components/admin/promoTargets';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Loader2, Search, Users, X, AlertCircle } from 'lucide-react';
+import { adminRpc, errorMessage } from '@/lib/adminRequests';
+import { PLAN_LABELS, TARGETABLE_PLAN_IDS } from '@/lib/planNames';
 import { cn } from '@/lib/utils';
-import { PLAN_LABELS, TARGETABLE_PLAN_IDS, type PlanId } from '@/lib/planNames';
 
-export type TargetMode = 'all' | 'plans' | 'users' | 'combined';
+type Person = { id: string; name: string };
 
-export interface TargetingValue {
-  target_mode: TargetMode;
-  target_plans: string[];
-  target_user_ids: string[];
-}
+const MODES: [TargetMode, string][] = [['all', 'Everyone'], ['plans', 'Some plans'], ['users', 'Some people'], ['combined', 'Plans and people']];
 
-interface UserRow {
-  id: string;
-  email: string | null;
-  full_name: string | null;
-}
-
-const MODES: { key: TargetMode; label: string; hint: string }[] = [
-  { key: 'all', label: 'All Users', hint: 'Everyone sees this promo' },
-  { key: 'plans', label: 'Subscription Plans', hint: 'Only users on the selected plans' },
-  { key: 'users', label: 'Specific Users', hint: 'Only the users you pick' },
-  { key: 'combined', label: 'Plans + Specific Users', hint: 'Anyone matching either (OR)' },
-];
-
-/** Local cache of picked users so chips can show a name without re-querying. */
-const userCache = new Map<string, UserRow>();
-
-export function targetingSummary(v: TargetingValue, planTotal?: number): string {
-  if (v.target_mode === 'all') return 'Targeting: all users';
-  const parts: string[] = [];
-  if (v.target_mode !== 'users' && v.target_plans.length > 0) {
-    const names = v.target_plans.map((p) => PLAN_LABELS[p as PlanId] ?? p).join(' + ');
-    parts.push(
-      planTotal === undefined ? `${names} users` : `${planTotal.toLocaleString()} ${names} users`,
-    );
-  }
-  if (v.target_mode !== 'plans' && v.target_user_ids.length > 0) {
-    parts.push(`${v.target_user_ids.length} specific user${v.target_user_ids.length === 1 ? '' : 's'}`);
-  }
-  if (parts.length === 0) return 'Targeting: nobody yet — pick at least one plan or user';
-  return `Targeting: ${parts.join(' + ')}`;
-}
-
-export default function PromoTargeting({
-  value,
-  onChange,
-  compact,
-}: {
-  value: TargetingValue;
-  onChange: (patch: Partial<TargetingValue>) => void;
-  compact?: boolean;
-}) {
+export default function PromoTargeting({ value, onChange }: { value: TargetingValue; onChange: (patch: Partial<TargetingValue>) => void }) {
   const [query, setQuery] = useState('');
-  const [debounced, setDebounced] = useState('');
-  const [results, setResults] = useState<UserRow[]>([]);
+  const [found, setFound] = useState<Person[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [planTotal, setPlanTotal] = useState<number | undefined>(undefined);
-  const [chipUsers, setChipUsers] = useState<UserRow[]>([]);
-  const reqId = useRef(0);
+  const [error, setError] = useState<string | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [planUsers, setPlanUsers] = useState<number | null>(null);
+  const latest = useRef(0);
 
-  const mode = value.target_mode;
-  const showPlans = mode === 'plans' || mode === 'combined';
-  const showUsers = mode === 'users' || mode === 'combined';
+  const plans = value.target_mode === 'plans' || value.target_mode === 'combined';
+  const people = value.target_mode === 'users' || value.target_mode === 'combined';
+  const planKey = plans ? value.target_plans.join() : '';
+  const unnamed = people ? value.target_user_ids.filter((id) => !names[id]).join() : '';
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 300);
-    return () => clearTimeout(t);
+    const request = ++latest.current;
+    const text = query.trim();
+    if (text.length < 2) { setFound(null); setSearching(false); return; }
+    setSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const { rows } = await listUsers({ search: text, limit: 8, offset: 0, plan: 'all' });
+        if (request === latest.current) { setFound(rows.map((r) => ({ id: r.id, name: r.full_name || r.email || r.id }))); setError(null); }
+      } catch (e) { if (request === latest.current) setError(errorMessage(e)); }
+      if (request === latest.current) setSearching(false);
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [query]);
 
-  // User search
+  // A saved promo holds only ids; look their names up once.
   useEffect(() => {
-    if (!showUsers || debounced.length < 2) { setResults([]); setSearchError(null); return; }
-    const id = ++reqId.current;
-    setSearching(true);
-    setSearchError(null);
-    (supabase as any)
-      .rpc('admin_list_users', { _search: debounced, _limit: 12, _offset: 0 })
-      .then(({ data, error }: any) => {
-        if (id !== reqId.current) return;
-        setSearching(false);
-        if (error) { setSearchError(error.message); setResults([]); return; }
-        const rows: UserRow[] = ((data?.rows as any[]) || []).map((r) => ({
-          id: r.id, email: r.email, full_name: r.full_name,
-        }));
-        rows.forEach((r) => userCache.set(r.id, r));
-        setResults(rows);
-      });
-  }, [debounced, showUsers]);
+    if (!unnamed) return;
+    let stopped = false;
+    void Promise.all(unnamed.split(',').map(async (id) => {
+      const user = await adminRpc<{ profile: { full_name: string | null; email: string | null } | null }>('admin_user_detail', { _user_id: id }).catch(() => null);
+      return [id, user?.profile?.full_name || user?.profile?.email || 'Deleted account'] as const;
+    })).then((list) => { if (!stopped) setNames((old) => ({ ...old, ...Object.fromEntries(list) })); });
+    return () => { stopped = true; };
+  }, [unnamed]);
 
-  // Resolve chips for already-selected ids
   useEffect(() => {
-    const ids = value.target_user_ids;
-    setChipUsers(ids.map((id) => userCache.get(id) || { id, email: null, full_name: null }));
-  }, [value.target_user_ids, results]);
+    setPlanUsers(null);
+    if (!planKey) return;
+    let stopped = false;
+    adminRpc<{ plan_total: number }>('admin_promo_audience_estimate', { _plans: planKey.split(','), _user_ids: [] })
+      .then((r) => { if (!stopped) setPlanUsers(r.plan_total); }).catch(() => undefined); // only a hint
+    return () => { stopped = true; };
+  }, [planKey]);
 
-  // Audience estimate
-  useEffect(() => {
-    if (!showPlans || value.target_plans.length === 0) { setPlanTotal(undefined); return; }
-    let cancelled = false;
-    (supabase as any)
-      .rpc('admin_promo_audience_estimate', {
-        _plans: value.target_plans,
-        _user_ids: value.target_user_ids,
-      })
-      .then(({ data, error }: any) => {
-        if (cancelled || error) return;
-        setPlanTotal(Number(data?.plan_total ?? 0));
-      });
-    return () => { cancelled = true; };
-  }, [showPlans, JSON.stringify(value.target_plans), value.target_user_ids.length]);
-
-  const togglePlan = (p: PlanId) => {
-    const next = value.target_plans.includes(p)
-      ? value.target_plans.filter((x) => x !== p)
-      : [...value.target_plans, p];
-    onChange({ target_plans: next });
-  };
-
-  const addUser = (u: UserRow) => {
-    if (value.target_user_ids.includes(u.id)) return; // no duplicates
-    userCache.set(u.id, u);
-    onChange({ target_user_ids: [...value.target_user_ids, u.id] });
+  const setMode = (mode: TargetMode) => onChange({
+    target_mode: mode,
+    target_plans: mode === 'plans' || mode === 'combined' ? value.target_plans : [],
+    target_user_ids: mode === 'users' || mode === 'combined' ? value.target_user_ids : [],
+  });
+  const add = (p: Person) => {
+    setNames((old) => ({ ...old, [p.id]: p.name }));
+    if (!value.target_user_ids.includes(p.id)) onChange({ target_user_ids: [...value.target_user_ids, p.id] });
     setQuery('');
-    setResults([]);
   };
-
-  const removeUser = (id: string) =>
-    onChange({ target_user_ids: value.target_user_ids.filter((x) => x !== id) });
-
-  const setMode = (m: TargetMode) => {
-    const patch: Partial<TargetingValue> = { target_mode: m };
-    if (m === 'all') { patch.target_plans = []; patch.target_user_ids = []; }
-    if (m === 'plans') patch.target_user_ids = [];
-    if (m === 'users') patch.target_plans = [];
-    onChange(patch);
-  };
-
-  const summary = useMemo(() => targetingSummary(value, planTotal), [value, planTotal]);
-  const invalid =
-    (mode === 'plans' && value.target_plans.length === 0) ||
-    (mode === 'users' && value.target_user_ids.length === 0) ||
-    (mode === 'combined' && value.target_plans.length === 0 && value.target_user_ids.length === 0);
-
-  const label = useCallback((u: UserRow) => u.full_name || u.email || 'Unknown user', []);
+  const chip = (on: boolean) => cn('min-h-9 rounded-md border px-3 text-xs', on ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted/40');
 
   return (
-    <div className={cn('space-y-3 rounded-lg border border-border p-3', compact && 'p-2.5')}>
-      <div className="flex items-center gap-2">
-        <Users className="h-4 w-4 text-primary" />
-        <Label className="text-sm font-semibold">Target Audience</Label>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        {MODES.map((m) => (
-          <button
-            key={m.key}
-            type="button"
-            onClick={() => setMode(m.key)}
-            className={cn(
-              'text-left rounded-lg border px-3 py-2 transition',
-              mode === m.key
-                ? 'border-primary bg-primary/10'
-                : 'border-border hover:bg-muted/50',
-            )}
-          >
-            <div className="text-xs font-medium">{m.label}</div>
-            <div className="text-[10px] text-muted-foreground leading-tight">{m.hint}</div>
-          </button>
+    <fieldset className="space-y-3">
+      <legend className="mb-2 text-sm font-medium">Who sees it</legend>
+      <div className="flex flex-wrap gap-1.5">{MODES.map(([mode, label]) => <button key={mode} type="button" aria-pressed={value.target_mode === mode} onClick={() => setMode(mode)} className={chip(value.target_mode === mode)}>{label}</button>)}</div>
+      {plans && <div className="space-y-1.5">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Plans">{TARGETABLE_PLAN_IDS.map((p) => <button key={p} type="button" aria-pressed={value.target_plans.includes(p)} onClick={() => onChange({ target_plans: value.target_plans.includes(p) ? value.target_plans.filter((x) => x !== p) : [...value.target_plans, p] })} className={chip(value.target_plans.includes(p))}>{PLAN_LABELS[p]}</button>)}</div>
+        {planUsers !== null && <p className="text-xs text-muted-foreground">{planUsers.toLocaleString('en-IN')} users have {value.target_plans.length === 1 ? 'this plan' : 'these plans'} now.</p>}
+      </div>}
+      {people && <div className="space-y-2">
+        <Label htmlFor="promo-people">Add a person</Label>
+        <div className="relative"><Input id="promo-people" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or email" autoComplete="off" />{searching && <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-muted-foreground" />}</div>
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        {found && !searching && (found.length === 0 ? <p className="text-xs text-muted-foreground">Nobody found.</p> : (
+          <ul className="max-h-48 divide-y divide-border/50 overflow-y-auto rounded-md border border-border">{found.map((p) => <li key={p.id}><button type="button" onClick={() => add(p)} className="w-full px-3 py-2.5 text-left text-sm hover:bg-muted/40">{p.name}</button></li>)}</ul>
         ))}
-      </div>
-
-      {showPlans && (
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Plans</Label>
-          <div className="flex flex-wrap gap-2">
-            {TARGETABLE_PLAN_IDS.map((p) => {
-              const on = value.target_plans.includes(p);
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => togglePlan(p)}
-                  className={cn(
-                    'px-3 py-1.5 rounded-full text-xs border transition',
-                    on ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted/50',
-                  )}
-                >
-                  {PLAN_LABELS[p]}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {showUsers && (
-        <div className="space-y-2">
-          <Label className="text-xs text-muted-foreground">Search users by name or email</Label>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search users..."
-              className="pl-8 h-9"
-            />
-            {searching && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-muted-foreground" />}
-          </div>
-
-          {searchError && (
-            <p className="text-[11px] text-destructive flex items-center gap-1">
-              <AlertCircle className="h-3 w-3" /> {searchError}
-            </p>
-          )}
-
-          {debounced.length >= 2 && !searching && results.length === 0 && !searchError && (
-            <p className="text-[11px] text-muted-foreground">No users match “{debounced}”.</p>
-          )}
-
-          {results.length > 0 && (
-            <ul className="max-h-48 overflow-y-auto rounded-lg border border-border divide-y divide-border">
-              {results.map((u) => {
-                const picked = value.target_user_ids.includes(u.id);
-                return (
-                  <li key={u.id}>
-                    <button
-                      type="button"
-                      disabled={picked}
-                      onClick={() => addUser(u)}
-                      className={cn(
-                        'w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2',
-                        picked ? 'opacity-50 cursor-default' : 'hover:bg-muted/50',
-                      )}
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">{u.full_name || '—'}</span>
-                        <span className="block truncate text-muted-foreground">{u.email}</span>
-                      </span>
-                      {picked && <span className="text-[10px] text-primary shrink-0">Selected</span>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {chipUsers.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {chipUsers.map((u) => (
-                <Badge key={u.id} variant="outline" className="gap-1 pr-1 text-[11px] max-w-full">
-                  <span className="truncate">{label(u)}</span>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-4 w-4"
-                    onClick={() => removeUser(u.id)}
-                    aria-label="Remove user"
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
-                </Badge>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div
-        className={cn(
-          'rounded-lg px-3 py-2 text-xs',
-          invalid ? 'bg-destructive/10 text-destructive' : 'bg-muted/50 text-muted-foreground',
-        )}
-      >
-        {summary}
-        {mode === 'combined' && !invalid && (
-          <span className="block text-[10px] mt-0.5">Matching rule: OR — a user qualifies via plan or by being listed.</span>
-        )}
-      </div>
-    </div>
+        {value.target_user_ids.length > 0 && <div className="flex flex-wrap gap-1.5">{value.target_user_ids.map((id) => (
+          <Badge key={id} variant="outline" className="max-w-full gap-1 pr-1 font-normal"><span className="truncate">{names[id] ?? 'Loading…'}</span><button type="button" onClick={() => onChange({ target_user_ids: value.target_user_ids.filter((x) => x !== id) })} aria-label={`Remove ${names[id] ?? 'this person'}`} className="rounded p-1 hover:bg-muted"><X className="h-3 w-3" /></button></Badge>
+        ))}</div>}
+      </div>}
+    </fieldset>
   );
 }

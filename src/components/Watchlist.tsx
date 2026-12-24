@@ -6,6 +6,7 @@ import { getUsdToInrRate, formatPrice as formatActivePrice } from '@/lib/exchang
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical, ChevronDown, ExternalLink } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { currentUser } from '@/lib/currentUser';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useTransform } from 'framer-motion';
 import StockLogo from '@/components/StockLogo';
@@ -84,7 +85,7 @@ export default function Watchlist() {
 
   const handleAdd = async (stock: MasterStock) => {
     setAdding(stock.symbol);
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     if (!user) return;
     await supabase.from('user_watchlist').insert({
       user_id: user.id,
@@ -96,14 +97,14 @@ export default function Watchlist() {
   };
 
   const handleRemove = useCallback(async (symbol: string) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     if (!user) return;
     await supabase.from('user_watchlist').delete().eq('user_id', user.id).eq('symbol', symbol);
     await loadUserWatchlist();
   }, [loadUserWatchlist]);
 
   const persistOrder = useCallback(async (symbols: string[]) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     if (!user) return;
     await Promise.all(
       symbols.map((symbol, idx) =>
@@ -147,7 +148,7 @@ export default function Watchlist() {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[9px] text-muted-foreground/45 font-mono hidden xs:inline">
+          <span className="text-[10px] text-muted-foreground/45 font-mono hidden xs:inline">
             {activeCurrency === 'USD' ? `₹1 = $${(1 / usdToInr).toFixed(4)}` : `$1 = ₹${usdToInr.toFixed(2)}`}
           </span>
           {watchlist.length > 1 && (
@@ -288,7 +289,7 @@ export default function Watchlist() {
           </DialogHeader>
           <div className="flex items-center gap-2 bg-muted border border-border rounded-2xl px-3 py-2.5">
             <Search className="w-4 h-4 text-muted-foreground" />
-            <input
+            <input aria-label="Search stocks to add"
               type="text"
               placeholder="Reliance, Tesla, INFY…"
               value={modalSearch}

@@ -12,13 +12,14 @@
 // re-used from the existing hooks and components; this file is UI composition.
 
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
-  LayoutGrid,
+  ChevronsUpDown,
+  ChevronUp,
   LineChart as LineChartIcon,
   Loader2,
   Magnet as MagnetIcon,
-  Maximize2,
   Search as SearchIcon,
   X,
 } from 'lucide-react';
@@ -28,10 +29,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { useIsMobile } from '@/hooks/use-mobile';
 import { atmStrike } from '../../../../supabase/functions/_shared/options/chain';
 import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
-import { fmtExpiry, type FnoQuote, useFnoAccount, type FnoOrder } from '@/lib/fno/api';
+import { fmtExpiry, inr, marketInputs, type FnoQuote, useFnoAccount, type FnoOrder } from '@/lib/fno/api';
+import { instrumentForExpiry } from '../../../../supabase/functions/_shared/options/instruments';
+import { positionMtm, priceLeg } from '../../../../supabase/functions/_shared/options/ledger';
 import { toast } from 'sonner';
-import type { LimitOrderLine } from './FnoTerminalChart';
-import { futureContract as futureContractHelper } from '@/lib/fno/explore';
+import type { ChartPositionLine, LimitOrderLine } from './FnoTerminalChart';
+import { absChange, contractKey, futureContract as futureContractHelper, isWatched, toggleWatch, type FnoContractItem } from '@/lib/fno/explore';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
 import { useCadencePolicy } from '@/lib/useCadencePolicy';
@@ -40,10 +43,13 @@ import FnoPositions from '../FnoPositions';
 import FnoTerminalChart, { type FnoChartSource, type LatestBarSummary } from './FnoTerminalChart';
 import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverlay';
 import FnoChartAiInsight from './FnoChartAiInsight';
-import FnoTerminalTicket from './FnoTerminalTicket';
+import FnoTerminalTicket, { type OrderType } from './FnoTerminalTicket';
 import FnoChartLayoutSheet, { isChartLayoutMode, type ChartLayoutMode } from './FnoChartLayoutSheet';
 import FnoTimeframeSheet from './FnoTimeframeSheet';
 import FnoChainSheet from './FnoChainSheet';
+import { useChainPrefs } from '@/lib/fno/chainPrefs';
+import type { LiveOptionQuote } from '@/lib/fno/chainRows';
+import { fnoContractCode } from '@/lib/fno/contractCode';
 import IndicatorManagerModal from '@/components/IndicatorManagerModal';
 import ChartDrawingTools from '@/components/ChartDrawingTools';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
@@ -134,6 +140,7 @@ export interface FnoTerminalLayoutProps {
 const SCOPED_PALETTE: React.CSSProperties = {
   // #080A0C
   ['--background' as string]: '210 20% 4%',
+  ['--chart-bg' as string]: '0 0% 0%',
   // #111418
   ['--card' as string]: '210 14% 8%',
   ['--popover' as string]: '210 14% 8%',
@@ -232,6 +239,17 @@ export default function FnoTerminalLayout({
   const [tfSheet, setTfSheet] = useState(false);
   const [chainSheet, setChainSheet] = useState(false);
   const [chromeCollapsed, setChromeCollapsed] = useState(false);
+  // Mobile: tapping the chart slides the order hub away, the tab brings it back.
+  const [hubHidden, setHubHidden] = useState(false);
+  const [orderType, setOrderType] = useState<OrderType>('market');
+  const [limit, setLimit] = useState('');
+  const navigate = useNavigate();
+  // The terminal is a full-screen workspace on phones with its own back button.
+  useEffect(() => {
+    if (!isMobile || mode !== 'live') return;
+    document.body.classList.add('fno-terminal-open');
+    return () => document.body.classList.remove('fno-terminal-open');
+  }, [isMobile, mode]);
   const [tfFavs, setTfFavs] = useState<TimeframeMinutes[]>(() => loadTfFavs());
   useEffect(() => { try { localStorage.setItem(TF_FAVS_KEY, JSON.stringify(tfFavs)); } catch {} }, [tfFavs]);
   const visibleTimeframes = useMemo(
@@ -259,8 +277,9 @@ export default function FnoTerminalLayout({
   }, []);
 
   const [latestBar, setLatestBar] = useState<LatestBarSummary | null>(null);
+  const [optionBar, setOptionBar] = useState<LatestBarSummary | null>(null);
   const [chartSource, setChartSource] = useState<FnoChartSource>(null);
-  useEffect(() => { setLatestBar(null); }, [symbol, timeframe]);
+  useEffect(() => { setLatestBar(null); setOptionBar(null); }, [symbol, timeframe, kind]);
 
   useEffect(() => {
     if (!quote || strike !== null) return;
@@ -272,11 +291,12 @@ export default function FnoTerminalLayout({
   // ── Live contract price (not spot) ───────────────────────────────────────
   const { plan: _plan } = useSubscription();
   const liveFutures = useFnoLiveFutures({ symbol, quote, enabled: mode === 'live' });
+  const [chainPrefs] = useChainPrefs();
   const liveChain = useFnoLiveChain({
     symbol,
     expiry,
     quote,
-    range: 10,
+    range: chainPrefs.strikes,
     enabled: mode === 'live' && kind === 'options',
   });
 
@@ -316,22 +336,14 @@ export default function FnoTerminalLayout({
     return ticketSide === 'CE' ? optionRow.ce : optionRow.pe;
   }, [optionRow, ticketSide]);
 
+  // The feed's own code when the row is loaded. Weekly and monthly options are coded differently,
+  // so a rebuilt code has to know which one this expiry is.
   const focusedContractId = useMemo(() => {
-    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-    const isMcx = inst.kind === 'commodity';
-    const build = (exp: string | undefined, suffix: string) => {
-      if (!exp || !/^\d{4}-\d{2}-\d{2}$/.test(exp)) return null;
-      const [y, m, d] = exp.split('-');
-      const mmm = months[Number(m) - 1];
-      const yy = y.slice(2);
-      return isMcx
-        ? `MCX_${symbol}${d}${mmm}${yy}${suffix}`
-        : `${symbol}${yy}${mmm}${suffix}`;
-    };
-    if (kind === 'futures') return build(futuresExpiry ?? expiry, 'FUT');
-    if (kind === 'options' && strike != null) return build(expiry, `${strike}${ticketSide}`);
-    return null;
-  }, [kind, futuresExpiry, expiry, strike, ticketSide, symbol, inst.kind]);
+    const mcx = inst.exchange === 'MCX';
+    if (kind === 'futures') return futuresContract?.contractId ?? fnoContractCode({ symbol, type: 'FUT', expiry: futuresExpiry ?? expiry, mcx });
+    if (!expiry || strike == null) return null;
+    return (optionQuote as LiveOptionQuote | null)?.contractId ?? fnoContractCode({ symbol, type: ticketSide, expiry, strike, mcx, monthly: isMonthlyExpiry(inst, expiry) });
+  }, [kind, futuresContract?.contractId, futuresExpiry, expiry, strike, ticketSide, symbol, inst, optionQuote]);
 
   // ── Chart-mounted limit-order lines ─────────────────────────────────────
   // ZeroStake surfaces every open limit / AMO as a draggable price line on
@@ -345,7 +357,8 @@ export default function FnoTerminalLayout({
         if (o.status !== 'pending' && o.status !== 'open') return false;
         if (o.order_category !== 'limit') return false;
         if (o.instrument !== symbol) return false;
-        if (kind === 'futures') return o.strike == null;
+        if (o.expiry !== ticket?.expiry) return false;
+        if (kind === 'futures') return o.kind === 'future';
         return o.strike === strike && o.option_type === ticketSide;
       })
       .map((o: FnoOrder) => ({
@@ -356,7 +369,7 @@ export default function FnoTerminalLayout({
         isAmo: !!o.is_amo,
       }))
       .filter(x => x.price > 0);
-  }, [account.data?.orders, symbol, kind, strike, ticketSide]);
+  }, [account.data?.orders, symbol, kind, strike, ticketSide, ticket?.expiry]);
   const modifyLimit = (orderId: string, newPrice: number) => {
     account.modifyAmo.mutate({ orderId, limitPrice: newPrice }, {
       onSuccess: () => toast.success(`Limit moved to ₹${newPrice.toFixed(2)}`),
@@ -377,7 +390,7 @@ export default function FnoTerminalLayout({
   const cadencePolicy = useCadencePolicy();
   const batchTicks = useFnoBatchTicks({
     contractIds: focusedContractId ? [focusedContractId] : [],
-    exchange: inst.kind === 'commodity' ? 'MCX' : 'NSE',
+    exchange: inst.exchange,
     cadenceMs: cadencePolicy.quoteIntervalMs,
     enabled: mode === 'live' && !!focusedContractId,
   });
@@ -399,6 +412,59 @@ export default function FnoTerminalLayout({
     if (kind === 'futures') return futuresContract?.changePct ?? change;
     return optionQuote?.changePct ?? null;
   }, [liveTick, kind, futuresContract, optionQuote, change]);
+
+  const tickSize = (kind === 'futures' ? quote?.futureTick : quote?.optionTick) ?? inst.tickSize ?? 0.05;
+  const draftLimit = orderType === 'limit' && Number(limit) > 0 ? Number(limit) : null;
+  const setDraftLimit = (price: number) => setLimit(price.toFixed(2));
+
+  // Open position in this exact contract, drawn at its average price. Legs that
+  // belong to a multi-leg strategy are left to the Positions sheet.
+  const heldPositions = useMemo(() => (account.data?.account.positions ?? []).filter(p => {
+    const leg = p.legs[0];
+    return p.legs.length === 1 && p.instrument === symbol && p.expiry === ticket?.expiry
+      && (ticket?.kind === 'future' ? leg.kind === 'future' : leg.kind === 'option' && leg.optionType === ticket?.optionType && Number(leg.strike) === ticket?.strike);
+  }), [account.data?.account.positions, symbol, ticket]);
+  const [exiting, setExiting] = useState(false);
+  const positionLine: ChartPositionLine | null = useMemo(() => {
+    if (!quote || !heldPositions.length) return null;
+    let net = 0, pnl = 0, value = 0;
+    for (const p of heldPositions) {
+      const leg = p.legs[0];
+      const signed = leg.lots * (leg.side === 'buy' ? 1 : -1);
+      net += signed;
+      value += signed * leg.entryPrice;
+      const mark = contractLtp ?? priceLeg(leg, instrumentForExpiry(inst, p.expiry), p.expiry, marketInputs(quote));
+      pnl += positionMtm(p, [mark]) ?? 0;
+    }
+    if (net === 0) return null;
+    return {
+      netLots: net,
+      avgPrice: value / net,
+      pnlLabel: `${pnl < 0 ? '-' : '+'}${inr(Math.abs(pnl), 2)}`,
+      profit: pnl >= 0,
+      exiting,
+      onExit: async () => {
+        setExiting(true);
+        try {
+          for (const p of heldPositions) await account.close.mutateAsync(p.id);
+          toast.success('Position closed');
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : 'Could not close the position');
+        } finally { setExiting(false); }
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heldPositions, quote, contractLtp, inst, exiting]);
+
+  // Watchlist chip, on the same device list Explore uses.
+  const watchItem: FnoContractItem | null = useMemo(() => {
+    if (!ticket || contractLtp == null) return null;
+    if (ticket.kind === 'future') return futuresContract ? futureContractHelper(symbol, futuresContract) : null;
+    const type = ticket.optionType ?? 'CE';
+    return { key: contractKey(symbol, type, ticket.expiry, ticket.strike), symbol, type, strike: ticket.strike, expiry: ticket.expiry, ltp: contractLtp, changePct: contractChangePct };
+  }, [ticket, contractLtp, contractChangePct, futuresContract, symbol]);
+  const [, bumpWatch] = useState(0);
+  const inWatchlist = !!watchItem && isWatched(watchItem.key);
 
   const symbolLabel =
     ticket?.kind === 'future'
@@ -467,8 +533,46 @@ export default function FnoTerminalLayout({
   // classes pick up the darker trading theme locally.
   const rootStyle: React.CSSProperties = {
     ...SCOPED_PALETTE,
-    paddingBottom: isMobile ? 'calc(var(--app-safe-area-inset-bottom) + 72px)' : undefined,
+    // Replay keeps the app's bottom nav; the live terminal hides it.
+    paddingBottom: isMobile && mode === 'replay' ? 'calc(var(--app-safe-area-inset-bottom) + 72px)' : undefined,
   };
+
+  const chartCommon = {
+    marketOpen: !!quote?.marketOpen,
+    tickSize,
+    onChartTap: isMobile ? () => setHubHidden(h => !h) : undefined,
+  };
+  const tradeOverlay = { draftLimit, onDraftLimitChange: setDraftLimit, position: positionLine };
+
+  // Contract name in the mobile order hub. Each part opens its own picker.
+  const partBtn = 'min-h-9 shrink-0 underline decoration-foreground/60 underline-offset-4 active:text-primary';
+  const hubTitle = (
+    <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[13px] font-semibold scrollbar-none">
+      <button type="button" className={partBtn} onClick={() => setInstSheet(true)} aria-label={`Change symbol (currently ${symbol})`}>{symbol}</button>
+      <button type="button" className={partBtn} onClick={() => setExpirySheet(true)} aria-label="Change expiry">{ticket ? fmtExpiry(ticket.expiry) : 'Expiry'}</button>
+      {kind === 'options' && (
+        <>
+          <button type="button" className={partBtn} onClick={() => setStrikeSheet(true)} aria-label="Change strike">{strike ?? 'Strike'}</button>
+          <button
+            type="button"
+            className={cn(partBtn, ticketSide === 'CE' ? 'text-gain' : 'text-loss')}
+            onClick={() => setTicketSide(otherSide)}
+            aria-label={`Switch to ${otherSide}`}
+          >
+            {ticketSide}
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        className="flex min-h-9 shrink-0 items-center gap-0.5 active:text-primary"
+        onClick={() => setKind(kind === 'futures' ? 'options' : 'futures')}
+        aria-label={kind === 'futures' ? 'Switch to options' : 'Switch to futures'}
+      >
+        {kind === 'futures' ? 'Fut' : 'Opt'}<ChevronsUpDown className="h-3 w-3 text-muted-foreground" aria-hidden />
+      </button>
+    </div>
+  );
 
   const chartPane = (
     <>
@@ -527,7 +631,7 @@ export default function FnoTerminalLayout({
             <span className="relative inline-flex">
               <LineChartIcon className="h-3.5 w-3.5" />
               {activeIndicators.length > 0 && (
-                <span className="pointer-events-none absolute -right-1 -top-1 flex h-3 min-w-[12px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
+                <span className="pointer-events-none absolute -right-1 -top-1 flex h-3 min-w-[12px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
                   {activeIndicators.length}
                 </span>
               )}
@@ -553,26 +657,31 @@ export default function FnoTerminalLayout({
           >
             <MagnetIcon className={cn('h-3.5 w-3.5', magnetMode ? 'text-primary' : 'text-muted-foreground')} />
           </IconBtn>
-          {/* Chart layout stays here as a secondary entry — the footer strip
-           *  carries the primary one next to Search / Chain for ZS parity. */}
-          <IconBtn label="Chart layout" onClick={() => setLayoutSheet(true)}>
-            <LayoutGrid className="h-3.5 w-3.5" />
-          </IconBtn>
-          <IconBtn
-            label={chromeCollapsed ? 'Show chart controls' : 'Hide chart controls'}
-            onClick={() => setChromeCollapsed(c => !c)}
-          >
-            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', chromeCollapsed && 'rotate-180')} />
-          </IconBtn>
-          <IconBtn label="Fullscreen">
-            <Maximize2 className="h-3.5 w-3.5" />
-          </IconBtn>
         </div>
       </div>
 
       {/* Chart — hero element. `min-h-0 flex-1` lets it absorb all free
           vertical space in the column. */}
-      <div className="relative min-h-0 flex-1 bg-background">
+      <div className="relative min-h-[240px] flex-1 overflow-hidden bg-[hsl(var(--chart-bg))] max-md:mx-1 max-md:rounded-2xl">
+        <button
+          type="button"
+          onClick={() => setChromeCollapsed(c => !c)}
+          aria-label={chromeCollapsed ? 'Show chart controls' : 'Hide chart controls'}
+          aria-expanded={!chromeCollapsed}
+          className="absolute right-20 top-0 z-30 flex h-6 w-11 items-center justify-center rounded-b-xl bg-card text-muted-foreground"
+        >
+          {chromeCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+        </button>
+        {isMobile && hubHidden && (
+          <button
+            type="button"
+            onClick={() => setHubHidden(false)}
+            aria-label="Show order panel"
+            className="absolute bottom-0 left-1/2 z-30 flex h-7 w-14 -translate-x-1/2 items-center justify-center rounded-t-xl bg-card text-foreground"
+          >
+            <ChevronUp className="h-4 w-4" />
+          </button>
+        )}
         {isLoading ? (
           <div className="flex h-full items-center justify-center text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -614,6 +723,8 @@ export default function FnoTerminalLayout({
                   onUpdateDrawing={updateDrawing}
                   onCommitDragUndo={commitDragUndo}
                   magnetMode={magnetMode}
+                  {...chartCommon}
+                  {...(kind === 'futures' ? tradeOverlay : {})}
                   limitOrderLines={kind === 'futures' ? activeOrderLines : undefined}
                   onModifyLimit={modifyLimit}
                   onCancelLimit={cancelLimit}
@@ -633,10 +744,11 @@ export default function FnoTerminalLayout({
                   changePct={kind === 'futures' ? (contractChangePct ?? change ?? null) : (change ?? null)}
                   changeAbs={
                     kind === 'futures' && contractChangePct != null && contractLtp != null
-                      ? (contractLtp * contractChangePct) / 100
+                      ? absChange(contractLtp, contractChangePct)
                       : null
                   }
                   volume={latestBar?.volume ?? null}
+                  volumeUp={!latestBar || latestBar.close >= latestBar.open}
                   source={chartSource}
                   indicatorCount={activeIndicators.length}
                   onPickTimeframe={() => setTfSheet(true)}
@@ -667,6 +779,9 @@ export default function FnoTerminalLayout({
                   onUpdateDrawing={updateDrawing}
                   onCommitDragUndo={commitDragUndo}
                   magnetMode={magnetMode}
+                  onLatestBar={setOptionBar}
+                  {...chartCommon}
+                  {...(kind === 'options' ? tradeOverlay : {})}
                   limitOrderLines={kind === 'options' ? activeOrderLines : undefined}
                   onModifyLimit={modifyLimit}
                   onCancelLimit={cancelLimit}
@@ -676,8 +791,9 @@ export default function FnoTerminalLayout({
                   timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
                   ltp={contractLtp ?? null}
                   changePct={contractChangePct ?? null}
-                  changeAbs={null}
-                  volume={null}
+                  changeAbs={contractLtp != null ? absChange(contractLtp, contractChangePct) : null}
+                  volume={optionBar?.volume ?? null}
+                  volumeUp={!optionBar || optionBar.close >= optionBar.open}
                   source={null}
                 />
               </div>
@@ -706,6 +822,7 @@ export default function FnoTerminalLayout({
                   onUpdateDrawing={updateDrawing}
                   onCommitDragUndo={commitDragUndo}
                   magnetMode={magnetMode}
+                  {...chartCommon}
                 />
                 <FnoTerminalOverlay
                   symbolLabel={`${symbol} ${fmtExpiry(expiry)} ${strike} ${otherSide}`}
@@ -728,66 +845,31 @@ export default function FnoTerminalLayout({
 
       {/* Chart toolbar: clock + Fut/Opt + Positions + Search. One thin row
           with minimal chrome — no pills, no icons bigger than 14 px. */}
-      <FnoTerminalChartToolbar
+      {!(isMobile && hubHidden) && <FnoTerminalChartToolbar
         clock={clockLabel}
         marketOpen={!!quote?.marketOpen}
-        kind={kind}
-        onKindChange={setKind}
         onPositions={() => setPositionsSheet(true)}
         onSearch={() => setInstSheet(true)}
         onLayout={() => setLayoutSheet(true)}
         onChain={() => setChainSheet(true)}
         mode={mode}
         onModeChange={onModeChange}
-      />
+        inWatchlist={inWatchlist}
+        onToggleWatchlist={watchItem ? () => { toggleWatch(watchItem); bumpWatch(x => x + 1); } : undefined}
+      />}
 
-      {/* Expiry (always) + CE/PE + Strike (options only). Compact strip
-          above the ticket on mobile; on desktop this sits in the right
-          rail header — so hide this strip on md+. */}
-      <div
-        className={cn('shrink-0 bg-background/50 px-3 pb-2.5 pt-2.5', !isMobile && 'md:hidden')}
-        style={{ boxShadow: '0 1px 0 0 hsl(var(--border) / 0.4)' }}
-      >
-        <div className={cn('grid gap-2', kind === 'options' ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-1')}>
-          <PickerPill label="Expiry" onClick={() => setExpirySheet(true)}>
-            {(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)
-              ? fmtExpiry(kind === 'futures' ? (futuresExpiry ?? expiry) : expiry)
-              : '—'}
-          </PickerPill>
-          {kind === 'options' && (
-            <>
-              <div className="flex rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]">
-                {(['CE', 'PE'] as const).map(s => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setTicketSide(s)}
-                    className={cn(
-                      'min-h-10 min-w-12 rounded-full text-xs font-bold tabular-nums transition-all',
-                      ticketSide === s
-                        ? s === 'CE'
-                          ? 'bg-gain/20 text-gain shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
-                          : 'bg-loss/20 text-loss shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
-                        : 'text-muted-foreground/70',
-                    )}
-                    aria-pressed={ticketSide === s}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-              <PickerPill label="Strike" onClick={() => setStrikeSheet(true)}>
-                <span className="font-mono tabular-nums">{strike ?? '—'}</span>
-              </PickerPill>
-            </>
-          )}
-        </div>
-      </div>
     </>
   );
 
   const ticketPane = ticket && quote ? (
     <FnoTerminalTicket
+      orderType={orderType}
+      onOrderTypeChange={setOrderType}
+      limit={limit}
+      onLimitChange={setLimit}
+      title={hubTitle}
+      onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate(inst.kind === 'commodity' ? '/mcx' : '/fno'); }}
+      onOpenPositions={() => setPositionsSheet(true)}
       ticket={ticket}
       quote={quote}
       symbolLabel={symbolLabel}
@@ -816,13 +898,8 @@ export default function FnoTerminalLayout({
     <main
       className={cn(
         'fno-terminal relative flex w-full max-w-full flex-col overflow-x-hidden bg-background text-foreground safe-area-top',
-        // On mobile use 100svh (small viewport) so the Buy/Sell row never
-        // gets pushed below the Android URL bar — the dvh fallback used to
-        // let the ticket overflow when the WebView bar was visible, which
-        // is what people saw as "buttons going out of screen, can't scroll".
-        // Allow the whole terminal to scroll vertically on mobile so any
-        // ticket row that still exceeds the viewport can be reached.
-        isMobile ? 'min-h-[100svh] overflow-y-auto overscroll-contain' : 'min-h-[100dvh]',
+        // Phones get exactly one screen; short screens can still scroll.
+        isMobile ? 'h-[100dvh] overflow-y-auto overscroll-contain' : 'min-h-[100dvh]',
       )}
       style={rootStyle}
     >
@@ -882,7 +959,7 @@ export default function FnoTerminalLayout({
             {/* Order ticket. Pinned bottom on mobile (part of the normal flow,
                 the chart above expands). On desktop it's a sticky right rail
                 that fills the full viewport height of the terminal. */}
-            <aside className="flex w-full min-w-0 flex-col overflow-x-hidden bg-background md:min-h-0 md:overflow-y-auto">
+            <aside className={cn(isMobile && hubHidden && 'hidden', 'w-full min-w-0 flex-col overflow-x-hidden bg-background md:min-h-0 md:overflow-y-auto', !(isMobile && hubHidden) && 'flex')}>
               {ticketPane}
             </aside>
           </div>
@@ -1217,11 +1294,15 @@ export default function FnoTerminalLayout({
         open={chainSheet}
         onOpenChange={setChainSheet}
         rows={liveChain.rows}
-        spot={quote?.spot ?? 0}
+        analytics={liveChain.analytics}
+        spot={liveChain.spot ?? quote?.spot ?? 0}
         change={change ?? null}
+        changePoints={quote?.prevClose ? (liveChain.spot ?? quote.spot) - quote.prevClose : null}
         iv={quote?.iv ?? null}
+        oiMultiplier={inst.exchange === 'MCX' ? 1 : quote?.lotSizesByExpiry?.[expiry] ?? quote?.lotSize ?? inst.lotSize}
         source={liveChain.source}
         sourceMessage={liveChain.message}
+        loading={liveChain.loading}
         symbol={symbol}
         expiry={expiry}
         onChangeExpiry={() => setExpirySheet(true)}
@@ -1272,20 +1353,6 @@ function IconBtn({ children, label, onClick, disabled }: { children: React.React
     >
       {children}
     </Button>
-  );
-}
-
-function PickerPill({ label, children, onClick }: { label: string; children: React.ReactNode; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-11 items-center justify-between gap-2.5 rounded-2xl border border-white/5 bg-card/60 px-3.5 text-xs font-semibold shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-colors active:bg-card/80"
-    >
-      <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">{label}</span>
-      <span className="font-mono tabular-nums">{children}</span>
-      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-    </button>
   );
 }
 

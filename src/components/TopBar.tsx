@@ -59,7 +59,7 @@ export default function TopBar() {
                   </Link>
                 ))}
               </nav>
-              <span className="text-[9px] px-2 py-0.5 rounded-full bg-warning/8 text-warning/70 font-semibold">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-warning/8 text-warning/70 font-semibold">
                 SIM
               </span>
             </>
@@ -94,6 +94,7 @@ export default function TopBar() {
 
           {/* Profile button - opens sidebar or auth prompt */}
           <button
+            aria-label="Profile and menu"
             onClick={() => {
               if (!user || isGuest) {
                 promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');

@@ -70,12 +70,6 @@ export function setCooldown(key: string): void {
   cooldowns.set(key, Date.now());
 }
 
-export function getCooldownRemaining(key: string): number {
-  const last = cooldowns.get(key);
-  if (!last) return 0;
-  return Math.max(0, COOLDOWN_MS - (Date.now() - last));
-}
-
 /* -------------------------------------------------------------------------
  * Bounded caches
  *

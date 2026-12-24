@@ -24,6 +24,10 @@ export interface CelebrationEvent {
   level?: number;
   milestone?: string | null;
   achievement?: Achievement;
+  /** More achievements earned at the same time, shown in the same popup. */
+  others?: Achievement[];
+  /** Kept on this device only (free plan): no XP was given. */
+  deviceOnly?: boolean;
   missionTitle?: string;
   xpGained?: number;
 }
@@ -265,7 +269,7 @@ export function useGamification() {
       celebratedRef.current.add(achievementId);
       inFlightUnlocksRef.current.delete(achievementId);
       setCelebration(prev => {
-        const next = { type: 'achievement', achievement } as CelebrationEvent;
+        const next = { type: 'achievement', achievement, deviceOnly: true } as CelebrationEvent;
         if (prev) {
           celebrationQueueRef.current.push(next);
           return prev;
@@ -429,7 +433,15 @@ export function useGamification() {
   }, [user, addXPDirect, trackFeatureUse]);
 
   const dismissCelebration = useCallback(() => {
-    setCelebration(celebrationQueueRef.current.shift() ?? null);
+    // Several at once (the first check of an existing account) share one popup.
+    const queue = celebrationQueueRef.current;
+    const waiting = queue.filter((e) => e.type === 'achievement');
+    if (waiting.length > 1) {
+      celebrationQueueRef.current = queue.filter((e) => e.type !== 'achievement');
+      setCelebration({ ...waiting[0], others: waiting.slice(1).flatMap((e) => (e.achievement ? [e.achievement] : [])) });
+      return;
+    }
+    setCelebration(queue.shift() ?? null);
   }, []);
   const dismissXPGain = useCallback(() => setXPGainEvent(null), []);
 

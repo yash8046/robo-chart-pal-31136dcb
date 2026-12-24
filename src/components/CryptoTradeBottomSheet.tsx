@@ -2,14 +2,14 @@ import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Brain, Shield, Target, Info } from 'lucide-react';
+import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Brain, Shield, Target } from 'lucide-react';
 
 import { toast } from 'sonner';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { formatINR, formatMoneyINR, formatPrice, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatMoneyINR, formatPrice, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
@@ -101,6 +101,7 @@ function ConfettiCanvas({ active }: { active: boolean }) {
 }
 
 import { haptics } from '@/lib/haptics';
+import { aiErrorMessage } from '@/lib/aiErrors';
 
 async function triggerHaptic() {
   // Subtle, premium double-tick (no motor buzz) — used after successful trade execution.
@@ -226,9 +227,9 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         signal: aiData?.ensembleSignal?.detailedSignal || aiData?.aiSignal?.signal || 'mixed_indicators',
         confidence: aiData?.ensembleSignal?.confidence || aiData?.aiSignal?.confidence || 0.5,
       });
-    } catch (e: any) {
+    } catch (e) {
       console.error('AI SL/TP suggestion error:', e);
-      toast.error('Could not get AI suggestion. Try again.');
+      toast.error(await aiErrorMessage(e, 'Could not get AI suggestion. Try again.'));
     } finally {
       setAiSuggesting(false);
     }
@@ -395,7 +396,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               <p className="text-[10px] text-muted-foreground/50">{cryptoName}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted/30 transition-colors">
+          <button aria-label="Close" onClick={onClose} className="p-2 rounded-full hover:bg-muted/30 transition-colors">
             <X className="w-4 h-4 text-muted-foreground" />
           </button>
         </div>
@@ -431,7 +432,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 </label>
                 <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceUsd > 0 ? marketPriceText : '…'}</span>
               </div>
-              <input
+              <input aria-label="Limit price"
                 type="number"
                 min="0"
                 step="0.01"
@@ -488,7 +489,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                   <Shield className="w-3.5 h-3.5 text-loss/70" />
                   <label className="text-[10px] text-loss/70 uppercase tracking-wider font-semibold">Stop Loss</label>
                 </div>
-                <input
+                <input aria-label="Stop-loss price"
                   type="number" min="0" step="0.01" value={stopLossInr}
                   onChange={e => setStopLossInr(e.target.value)}
                   placeholder="Exit if price falls to..."
@@ -496,10 +497,10 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 />
                 {slValue > 0 && priceInr > 0 && (
                   <div className="flex items-center justify-between px-1">
-                    <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
+                    <span className={`text-[10px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
                       {bracketCalc.slLabel}
                     </span>
-                    <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
+                    <span className={`text-[10px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
                       {formatSignedINR(slPnl)}
                     </span>
                   </div>
@@ -512,7 +513,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                   <Target className="w-3.5 h-3.5 text-gain/70" />
                   <label className="text-[10px] text-gain/70 uppercase tracking-wider font-semibold">Target Profit</label>
                 </div>
-                <input
+                <input aria-label="Target price"
                   type="number" min="0" step="0.01" value={targetInr}
                   onChange={e => setTargetInr(e.target.value)}
                   placeholder="Exit if price rises to..."
@@ -520,10 +521,10 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 />
                 {tpValue > 0 && priceInr > 0 && (
                   <div className="flex items-center justify-between px-1">
-                    <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
+                    <span className={`text-[10px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
                       {bracketCalc.tpLabel}
                     </span>
-                    <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
+                    <span className={`text-[10px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
                       {formatSignedINR(tpPnl)}
                     </span>
                   </div>
@@ -550,7 +551,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Quantity</label>
               {!isBuy && heldQty > 0 && <span className="text-[10px] text-muted-foreground/40 font-mono">Held: {heldQty}</span>}
             </div>
-            <input
+            <input aria-label="Quantity"
               type="number"
               min="0"
               step="any"
@@ -628,7 +629,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}{orderType === 'bracket' ? 'Place Bracket Sell' : orderType === 'limit' ? `Place Limit ${isBuy ? 'Buy' : 'Sell'}` : `Confirm ${isBuy ? 'Buy' : 'Sell'}`}</>}
           </button>
 
-          <p className="text-[9px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>
+          <p className="text-[10px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>
         </div>
       </div>
 
@@ -678,24 +679,24 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               <div className="p-3 rounded-xl border border-loss/15 bg-loss/5 space-y-1">
                 <div className="flex items-center gap-1">
                   <Shield className="w-3 h-3 text-loss" />
-                  <span className="text-[9px] text-loss/70 font-semibold uppercase">Stop Loss</span>
+                  <span className="text-[10px] text-loss/70 font-semibold uppercase">Stop Loss</span>
                 </div>
                 <div className="font-mono text-[15px] font-bold text-loss">
                   {formatMoneyINR(aiSuggestion.sl, { decimals: 2 })}
                 </div>
-                <span className="text-[9px] text-muted-foreground/50">
+                <span className="text-[10px] text-muted-foreground/50">
                   {priceInr > 0 ? Math.abs((1 - aiSuggestion.sl / priceInr) * 100).toFixed(1) : '0.0'}% from market
                 </span>
               </div>
               <div className="p-3 rounded-xl border border-gain/15 bg-gain/5 space-y-1">
                 <div className="flex items-center gap-1">
                   <Target className="w-3 h-3 text-gain" />
-                  <span className="text-[9px] text-gain/70 font-semibold uppercase">Target Profit</span>
+                  <span className="text-[10px] text-gain/70 font-semibold uppercase">Target Profit</span>
                 </div>
                 <div className="font-mono text-[15px] font-bold text-gain">
                   {formatMoneyINR(aiSuggestion.tp, { decimals: 2 })}
                 </div>
-                <span className="text-[9px] text-muted-foreground/50">
+                <span className="text-[10px] text-muted-foreground/50">
                   {priceInr > 0 ? Math.abs((aiSuggestion.tp / priceInr - 1) * 100).toFixed(1) : '0.0'}% from market
                 </span>
               </div>
@@ -722,7 +723,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               </button>
             </div>
 
-            <p className="text-[8px] text-center text-muted-foreground/40">
+            <p className="text-[10px] text-center text-muted-foreground/40">
               AI Insight · Not financial advice · Observational only
             </p>
           </div>

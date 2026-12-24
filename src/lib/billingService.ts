@@ -5,6 +5,7 @@
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
+import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
 
 // ============ Types ============
 
@@ -12,7 +13,7 @@ interface PlayBillingPlugin {
   getActiveSubscriptions(): Promise<{ subscriptions: string }>;
   getInAppPurchases(): Promise<{ purchases: string }>;
   purchaseSubscription(opts: { productId: string; offerToken?: string; accountId?: string }): Promise<PurchaseResult>;
-  purchaseInApp(opts: { productId: string; quantity?: number; totalAmount?: number; accountId?: string }): Promise<PurchaseResult>;
+  purchaseInApp(opts: { productId: string; quantity?: number; accountId?: string }): Promise<PurchaseResult>;
   consumePurchase(opts: { purchaseToken: string }): Promise<{ consumed: boolean }>;
   queryProductPrices(opts: { products: { productId: string; type: 'subs' | 'inapp' }[] }): Promise<{ prices: string }>;
 }
@@ -90,8 +91,6 @@ interface PurchaseResult {
   orderId: string;
   state?: number;
   purchaseTime?: string | number;
-  quantity?: number;
-  totalAmount?: number;
 }
 
 interface ActiveSubscription {
@@ -109,13 +108,18 @@ interface InAppPurchase {
   state?: number;
   isAcknowledged: boolean;
   purchaseTime?: string | number;
-  quantity?: number;
 }
 
 type ProductType = 'subs' | 'inapp';
 type PendingPurchase = PurchaseResult & { productType: ProductType; queuedAt: number; lastAttemptAt?: number };
-type VerificationResult = {
+export type VerificationResult = {
   success: boolean;
+  /** Machine-readable outcome from the server, e.g. "expired". */
+  status?: string;
+  error?: string;
+  retryable?: boolean;
+  /** The purchase was credited to the account that paid, not to this one. */
+  creditedToPurchasingAccount?: boolean;
   pending?: boolean;
   pendingVerification?: boolean;
   fallbackCredited?: boolean;
@@ -147,10 +151,15 @@ let recoveryTimer: ReturnType<typeof setInterval> | null = null;
 let recoveryRunning = false;
 const VERIFICATION_RETRY_ATTEMPTS = 10;
 const VERIFICATION_RETRY_DELAY_MS = 3000;
+/** Google gave a final answer: asking again cannot change it. */
+const FINAL_REFUSALS = ['purchase_token_owned_by_other_user', 'verification_rejected', 'expired', 'cancelled'];
+/** `user:token` pairs refused this session, so recovery stops re-sending them. */
+const refusedPurchases = new Set<string>();
 
-// Product IDs that grant ad-free experience
-const AD_FREE_PRODUCT_IDS = ['algo_299', 'algo_499'];
+// Plans that remove ads
 const AD_FREE_PLANS = ['trader', 'pro'];
+/** Store states that keep access until the paid period ends. */
+const ENTITLED_STATUSES = ['active', 'trial', 'grace', 'cancelled', 'paused'];
 
 // ============ API ============
 
@@ -204,7 +213,7 @@ export async function fetchActiveSubscriptions(force = false): Promise<ActiveSub
 }
 
 /**
- * Check if user has an ad-free subscription (₹499 Pro plan).
+ * Check if the signed-in user's plan removes ads.
  */
 export async function isAdFreeUser(): Promise<boolean> {
   // Ad-free status must be tied to the signed-in app user. Do not use raw
@@ -269,7 +278,7 @@ export async function refreshAdFreeEntitlementFromBackend(): Promise<boolean> {
     const userId = session?.user?.id;
     if (!userId) return isBackendAdFreeCached();
 
-    const [{ data: entitlement }, { data: subscription }] = await Promise.all([
+    const [entitlementResult, subscriptionResult] = await Promise.all([
       supabase
         .from('user_entitlements')
         .select('plan,status,current_period_end')
@@ -282,8 +291,13 @@ export async function refreshAdFreeEntitlementFromBackend(): Promise<boolean> {
         .maybeSingle(),
     ]);
 
+    // A failed read is not proof of a free plan: keep the last known answer.
+    if (entitlementResult.error || subscriptionResult.error) return isBackendAdFreeCached();
+    const entitlement = entitlementResult.data;
+    const subscription = subscriptionResult.data;
+
     const now = new Date();
-    const entitlementActive = entitlement?.status === 'active' || entitlement?.status === 'grace';
+    const entitlementActive = ENTITLED_STATUSES.includes(entitlement?.status ?? '');
     const entitlementValid = Boolean(entitlement?.current_period_end) && new Date(entitlement.current_period_end) > now;
     const subscriptionValid = Boolean(subscription?.billing_cycle_end) && new Date(subscription.billing_cycle_end) > now;
     const adFree = (entitlementActive && entitlementValid && AD_FREE_PLANS.includes(entitlement?.plan ?? ''))
@@ -329,7 +343,7 @@ export async function purchaseSubscription(productId: string, offerToken?: strin
     const result = await PlayBilling.purchaseSubscription({ productId, offerToken, accountId });
     // Google Play Purchase.PurchaseState: 1=PURCHASED, 2=PENDING, 0=UNSPECIFIED
     if (result?.state === 2) {
-      purchaseLog('purchase_pending_queued', { productId, purchaseToken: result.purchaseToken });
+      purchaseLog('purchase_pending_queued', { productId, token: tokenRef(result.purchaseToken) });
       queuePendingPurchase(result, 'subs');
       return result;
     }
@@ -345,36 +359,33 @@ export async function purchaseSubscription(productId: string, offerToken?: strin
 /**
  * Launch one-time purchase flow (credit packs).
  */
-export async function purchaseInApp(productId: string, quantity = 1, totalAmount?: number): Promise<PurchaseResult | null> {
+export async function purchaseInApp(productId: string): Promise<PurchaseResult | null> {
   if (!isNative()) return null;
-  const safeQuantity = Math.max(1, Math.min(100, Math.floor(Number(quantity) || 1)));
   const accountId = await requirePurchaseAccountId();
+  const launch = async () => {
+    const result = await PlayBilling.purchaseInApp({ productId, quantity: 1, accountId });
+    if (result?.state === 2) {
+      purchaseLog('purchase_pending_queued', { productId, token: tokenRef(result.purchaseToken) });
+      queuePendingPurchase(result, 'inapp');
+    }
+    return result;
+  };
 
   try {
-    console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId, quantity: safeQuantity, totalAmount });
-    const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount, accountId });
-    console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned', result);
-    if (result?.state === 2) {
-      purchaseLog('purchase_pending_queued', { productId, purchaseToken: result.purchaseToken });
-      queuePendingPurchase({ ...result, quantity: safeQuantity, totalAmount }, 'inapp');
-    }
-    return { ...result, quantity: safeQuantity, totalAmount };
+    return await launch();
   } catch (err: any) {
-    console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp error', { productId, error: err?.message || String(err) });
     if (/Purchase failed:\s*7|ITEM_ALREADY_OWNED|already owned/i.test(err?.message || '')) {
-      const owned = await fetchInAppPurchases();
-      console.log('SECOND PURCHASE DEBUG: ITEM_ALREADY_OWNED owned purchases', owned);
-      const pending = owned.find((purchase) => purchase.productId === productId);
-      if (pending) {
-          const consumed = await consumePurchase(pending.purchaseToken);
-          console.log('SECOND PURCHASE DEBUG: consumed stale owned purchase before retry', { productId, purchaseToken: pending.purchaseToken, consumed });
+      // An earlier pack was paid for but never finished. It must be credited
+      // before it is consumed: consuming first would lose the money.
+      const owned = (await fetchInAppPurchases()).find((purchase) => purchase.productId === productId);
+      if (owned) {
+        const { verified, consumed } = await processPurchaseFailSafe(owned, 'inapp', 0);
         if (consumed) {
-            const retryResult = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount, accountId });
-            console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned after stale-token consume', retryResult);
-            return { ...retryResult, quantity: safeQuantity, totalAmount };
+          const creditedNow = Number(verified.creditsAdded ?? verified.credits_added ?? 0) > 0;
+          return creditedNow ? owned : await launch();
         }
       }
-      throw new Error('This credit pack is already owned but not consumed yet. Open Credits again to recover the pending purchase.');
+      throw new Error('Your earlier purchase of this pack is still being confirmed. Its credits will arrive shortly.');
     }
     if (err?.message?.includes('cancelled')) return null;
     throw err;
@@ -404,22 +415,21 @@ export async function consumePurchase(purchaseToken: string): Promise<boolean> {
   if (!isNative()) return false;
 
   try {
-    console.log('STEP 4: Consume attempt', purchaseToken);
-    purchaseLog('consume_attempt', { purchaseToken });
     const result = await PlayBilling.consumePurchase({ purchaseToken });
-    console.log('STEP 4: Consume result', result.consumed);
-    console.log('Consumption status:', { purchaseToken, consumed: result.consumed });
-    purchaseLog('consume_result', { purchaseToken, consumed: result.consumed });
+    purchaseLog('consume_result', { token: tokenRef(purchaseToken), consumed: result.consumed });
     return result.consumed;
   } catch (err: any) {
-    console.log('STEP 4: Consume error', { purchaseToken, error: err?.message || String(err) });
-    console.log('Consumption status:', { purchaseToken, consumed: false, error: err?.message || String(err) });
-    purchaseLog('consume_error', { purchaseToken, error: err?.message || String(err) });
+    purchaseLog('consume_error', { token: tokenRef(purchaseToken), error: err?.message || String(err) });
     if (/already consumed|not owned|ITEM_NOT_OWNED|Purchase token was not found/i.test(err?.message || '')) {
       return true;
     }
     return false;
   }
+}
+
+/** Log-safe reference: a purchase token is a credential and is never logged whole. */
+function tokenRef(token: string | undefined): string {
+  return token ? `${token.slice(0, 6)}…(${token.length})` : 'none';
 }
 
 function purchaseLog(event: string, details: Record<string, unknown>) {
@@ -454,8 +464,6 @@ export function queuePendingPurchase(purchase: PurchaseResult, productType: Prod
     orderId: purchase.orderId,
     purchaseTime: purchase.purchaseTime,
     state: purchase.state,
-    quantity: purchase.quantity,
-    totalAmount: purchase.totalAmount,
     productType,
     queuedAt: existingIndex >= 0 ? pending[existingIndex].queuedAt : Date.now(),
     lastAttemptAt: Date.now(),
@@ -463,13 +471,13 @@ export function queuePendingPurchase(purchase: PurchaseResult, productType: Prod
   if (existingIndex >= 0) pending[existingIndex] = { ...pending[existingIndex], ...queued };
   else pending.push(queued);
   writePendingPurchases(pending);
-  purchaseLog('pending_queued', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, productType });
+  purchaseLog('pending_queued', { token: tokenRef(purchase.purchaseToken), productId: purchase.productId, productType });
 }
 
 function removePendingPurchase(purchaseToken: string) {
   const next = readPendingPurchases().filter((purchase) => purchase.purchaseToken !== purchaseToken);
   writePendingPurchases(next);
-  purchaseLog('pending_removed', { purchaseToken });
+  purchaseLog('pending_removed', { token: tokenRef(purchaseToken) });
 }
 
 export async function verifyGooglePlayPurchase(result: PurchaseResult, productType: ProductType): Promise<VerificationResult> {
@@ -481,67 +489,32 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
     const userId = sessionData.session?.user.id;
     if (!userId) throw new Error('Please sign in again before completing purchase verification.');
 
-    purchaseLog('verification_attempt', { purchaseToken: result.purchaseToken, productId: result.productId, orderId: result.orderId, userId, productType });
-    console.log('STEP 2: Sending to backend', result.purchaseToken);
-    console.log('VERIFY FRONTEND REQUEST:', {
-      productId: result.productId,
-      quantity: result.quantity ?? 1,
-      totalAmount: result.totalAmount ?? null,
-      purchaseToken: result.purchaseToken,
-      orderId: result.orderId,
-      purchaseTime: result.purchaseTime,
-      productType,
-      userId,
-    });
+    // Google decides product, quantity and price; the app only says which token to check.
     const { data, error } = await supabase.functions.invoke('verify-payment', {
       body: {
         productId: result.productId,
-        quantity: result.quantity ?? 1,
-        totalAmount: result.totalAmount ?? null,
         purchaseToken: result.purchaseToken,
         orderId: result.orderId,
-        purchaseTime: result.purchaseTime,
         productType,
-        userId,
       },
     });
-
-    console.log('STEP 3: Backend response', data);
-    console.log('VERIFY FRONTEND RAW RESULT:', { data, error });
-    console.log('CREDIT RESULT:', {
-      purchaseToken: result.purchaseToken,
-      creditsAdded: data?.creditsAdded ?? data?.credits_added ?? 0,
-      pendingVerification: Boolean(data?.pendingVerification),
-      fallbackCredited: Boolean(data?.fallbackCredited),
+    const response = (data ?? await readSupabaseErrorPayload(error)) as VerificationResult | null;
+    purchaseLog('verification_result', {
+      token: tokenRef(result.purchaseToken),
+      productId: result.productId,
+      success: response?.success ?? false,
+      status: response?.status,
+      creditsAdded: response?.creditsAdded ?? response?.credits_added,
+      error: response?.error ?? error?.message,
     });
 
-    if (error || data?.success === false) {
-      const message = data?.error || error?.message || 'Purchase verification failed';
-      console.log('WHY PURCHASE IS PENDING:', {
-        purchaseToken: result.purchaseToken,
-        reason: message,
-        functionError: error,
-        backendData: data,
-      });
-      purchaseLog('verification_error', { purchaseToken: result.purchaseToken, productId: result.productId, userId, error: message, data });
-      return { success: true, pending: true, pendingVerification: true };
+    if (response?.success) return response;
+    if (FINAL_REFUSALS.includes(response?.status ?? '')) {
+      refusedPurchases.add(`${userId}:${result.purchaseToken}`);
+      return { ...response, success: false } as VerificationResult;
     }
-
-    if (data?.pending || data?.pendingVerification || Number(data?.creditsAdded ?? data?.credits_added ?? 0) === 0) {
-      console.log('WHY PURCHASE IS PENDING OR ZERO CREDIT:', {
-        purchaseToken: result.purchaseToken,
-        pending: data?.pending,
-        pendingVerification: data?.pendingVerification,
-        creditsAdded: data?.creditsAdded ?? data?.credits_added,
-        alreadyProcessed: data?.alreadyProcessed,
-        duplicate: data?.duplicate,
-        status: data?.status,
-        error: data?.error,
-      });
-    }
-
-    purchaseLog('verification_result', { purchaseToken: result.purchaseToken, productId: result.productId, userId, data });
-    return data as VerificationResult;
+    // Paid at Google, not confirmed by our server yet. Never a success.
+    return { ...response, success: false, pending: true, pendingVerification: true, retryable: true };
   })().finally(() => {
     verificationPromises.delete(result.purchaseToken);
   });
@@ -550,24 +523,17 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
   return promise;
 }
 
-export async function retryVerification(purchase: PurchaseResult, productType: ProductType): Promise<VerificationResult | null> {
-  for (let attempt = 1; attempt <= VERIFICATION_RETRY_ATTEMPTS; attempt += 1) {
-    await delay(VERIFICATION_RETRY_DELAY_MS);
-    const result = await verifyGooglePlayPurchase(purchase, productType).catch((error) => {
-      purchaseLog('verification_retry_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, attempt, error: error instanceof Error ? error.message : String(error) });
-      return null;
-    });
-
-    purchaseLog('verification_retry_result', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, attempt, result });
-    if (result?.success && !result.pending && !result.pendingVerification) {
-      return result;
-    }
-  }
-
-  return null;
+/** Stop asking: the purchase is settled, or Google refused it for good. */
+function isFinalResult(result: VerificationResult | null): result is VerificationResult {
+  return Boolean(result && !result.pending && !result.pendingVerification
+    && (result.success || FINAL_REFUSALS.includes(result.status ?? '')));
 }
 
-export async function processPurchaseFailSafe(purchase: PurchaseResult, productType: ProductType): Promise<{ verified: VerificationResult; consumed: boolean }> {
+/**
+ * Verify, then finish a purchase. `retries` is the number of extra attempts
+ * while the user waits; background recovery passes 0 because it runs again soon.
+ */
+export async function processPurchaseFailSafe(purchase: PurchaseResult, productType: ProductType, retries = VERIFICATION_RETRY_ATTEMPTS): Promise<{ verified: VerificationResult; consumed: boolean }> {
   // Queue immediately so that any crash/network failure before we finish is
   // recovered by startPurchaseRecovery() on the next app open. Google will
   // auto-refund unacknowledged/unconsumed purchases after 3 days, so this
@@ -575,22 +541,20 @@ export async function processPurchaseFailSafe(purchase: PurchaseResult, productT
   queuePendingPurchase(purchase, productType);
 
   // 1. VERIFY + GRANT (backend writes credits / subscription row).
-  let verified: VerificationResult | null = await verifyGooglePlayPurchase(purchase, productType).catch((error) => {
-    purchaseLog('verification_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, error: error instanceof Error ? error.message : String(error) });
+  const attempt = () => verifyGooglePlayPurchase(purchase, productType).catch((error): VerificationResult | null => {
+    purchaseLog('verification_exception', { token: tokenRef(purchase.purchaseToken), productId: purchase.productId, error: error instanceof Error ? error.message : String(error) });
     return null;
   });
-
-  const initialCreditsAdded = Number(verified?.creditsAdded ?? verified?.credits_added ?? 0);
-  const initialCredited = Boolean(verified?.success && (initialCreditsAdded > 0 || verified.fallbackCredited || verified.alreadyProcessed || verified.duplicate));
-
-  if (!initialCredited && (!verified || verified.success === false || verified.pending || verified.pendingVerification)) {
-    const retryResult = await retryVerification(purchase, productType);
-    verified = retryResult ?? verified;
+  let verified = await attempt();
+  for (let retry = 0; retry < retries && !isFinalResult(verified); retry += 1) {
+    await delay(VERIFICATION_RETRY_DELAY_MS);
+    verified = await attempt() ?? verified;
   }
 
-  const finalVerified = verified ?? ({ success: true, pending: true, pendingVerification: true } as VerificationResult);
+  const finalVerified: VerificationResult = verified ?? { success: false, pending: true, pendingVerification: true, retryable: true };
   const creditsAdded = Number(finalVerified.creditsAdded ?? finalVerified.credits_added ?? 0);
   const wasGranted = Boolean(finalVerified.success && (creditsAdded > 0 || finalVerified.fallbackCredited || finalVerified.alreadyProcessed || finalVerified.duplicate));
+  const creditedElsewhere = finalVerified.creditedToPurchasingAccount === true;
 
   // 2. CONSUME (one-time products) ONLY after the backend granted the item.
   // Spec: "After granting the item in the database, immediately call the
@@ -599,16 +563,16 @@ export async function processPurchaseFailSafe(purchase: PurchaseResult, productT
   // the 3-day auto-refund. If we consumed BEFORE the grant confirmed and
   // then the grant failed, we would have no way to recover the purchase.
   let consumed = productType === 'subs'; // n/a for subs, treat as "no-op success"
-  if (productType === 'inapp' && wasGranted) {
+  if (productType === 'inapp' && (wasGranted || creditedElsewhere)) {
     consumed = await consumePurchase(purchase.purchaseToken);
     if (!consumed) {
       // Leave the token in the pending queue; recovery loop will retry consume.
-      purchaseLog('consume_deferred_to_recovery', { purchaseToken: purchase.purchaseToken, productId: purchase.productId });
+      purchaseLog('consume_deferred_to_recovery', { token: tokenRef(purchase.purchaseToken), productId: purchase.productId });
     }
   } else if (productType === 'inapp') {
     // Backend never confirmed the grant — do NOT consume. The purchase stays
     // owned in Play and the recovery loop / RTDN will finish granting later.
-    purchaseLog('consume_skipped_grant_unconfirmed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified: finalVerified });
+    purchaseLog('consume_skipped_grant_unconfirmed', { token: tokenRef(purchase.purchaseToken), productId: purchase.productId, status: finalVerified.status });
   }
 
   // 3. FINALIZE WRITEBACK — durable server-side proof that this token was
@@ -626,17 +590,18 @@ export async function processPurchaseFailSafe(purchase: PurchaseResult, productT
         },
       });
     } catch (err) {
-      purchaseLog('finalize_writeback_failed', { purchaseToken: purchase.purchaseToken, error: err instanceof Error ? err.message : String(err) });
+      purchaseLog('finalize_writeback_failed', { token: tokenRef(purchase.purchaseToken), error: err instanceof Error ? err.message : String(err) });
       // Non-fatal — recovery loop will retry the writeback next pass.
     }
   }
 
-  purchaseLog('purchase_processed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified: finalVerified, consumed, wasGranted });
+  purchaseLog('purchase_processed', { token: tokenRef(purchase.purchaseToken), productId: purchase.productId, status: finalVerified.status, consumed, wasGranted });
 
   // Only clear the recovery queue once the purchase is fully finalized:
   //   - subs: backend confirmed grant (server-side ack has already fired)
   //   - inapp: backend confirmed grant AND client-side consume succeeded
-  if (shouldFinalize) {
+  //   - or the server gave a final refusal, which no retry can change
+  if (shouldFinalize || FINAL_REFUSALS.includes(finalVerified.status ?? '')) {
     removePendingPurchase(purchase.purchaseToken);
   }
 
@@ -648,15 +613,19 @@ export async function recoverPendingPurchases(): Promise<boolean> {
   recoveryRunning = true;
   let changed = false;
   try {
-    const [ownedPurchases, pendingPurchases] = await Promise.all([fetchInAppPurchases(), Promise.resolve(readPendingPurchases())]);
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user?.id;
+    if (!userId) return false;
+    const ownedPurchases = await fetchInAppPurchases();
+    const pendingPurchases = readPendingPurchases();
     const byToken = new Map<string, PendingPurchase | (InAppPurchase & { productType: ProductType; queuedAt: number })>();
     for (const pending of pendingPurchases) byToken.set(pending.purchaseToken, pending);
     for (const owned of ownedPurchases) byToken.set(owned.purchaseToken, { ...owned, productType: 'inapp', queuedAt: Date.now() });
 
     for (const purchase of byToken.values()) {
-      console.log('PENDING PURCHASE:', purchase.purchaseToken);
-      const { verified, consumed } = await processPurchaseFailSafe(purchase, purchase.productType);
-      changed = changed || consumed || Boolean(verified.success && !verified.pending && !verified.pendingVerification);
+      if (refusedPurchases.has(`${userId}:${purchase.purchaseToken}`)) continue;
+      const { verified, consumed } = await processPurchaseFailSafe(purchase, purchase.productType, 0);
+      changed = changed || (purchase.productType === 'inapp' && consumed) || Boolean(verified.success && !verified.pending && !verified.pendingVerification);
     }
   } finally {
     recoveryRunning = false;
@@ -747,16 +716,17 @@ export async function restorePurchases(): Promise<RestorePurchasesResult> {
     ];
     for (const { p, t } of all) {
       try {
-        const { verified } = await processPurchaseFailSafe(p, t);
-        const status = (verified as any)?.status as string | undefined;
-        if (status === 'purchase_token_owned_by_other_user') {
+        const { verified } = await processPurchaseFailSafe(p, t, 0);
+        if (verified.status === 'purchase_token_owned_by_other_user') {
           result.conflicts += 1;
-        } else if (verified?.alreadyProcessed || (verified as any)?.duplicate) {
+        } else if (verified.pending || verified.pendingVerification) {
+          result.errors.push('verification_pending');
+        } else if (verified.alreadyProcessed || verified.duplicate) {
           result.alreadyActive += 1;
-        } else if (verified?.success) {
+        } else if (verified.success) {
           result.restored += 1;
         } else {
-          result.errors.push((verified as any)?.error || 'verification_failed');
+          result.errors.push(verified.error || 'verification_failed');
         }
       } catch (err) {
         result.errors.push(err instanceof Error ? err.message : String(err));

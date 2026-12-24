@@ -107,9 +107,9 @@ export function AppSelect({
   }, [open]);
 
   const triggerClasses = mini
-    ? 'flex items-center justify-between gap-0.5 bg-background text-foreground text-[9px] font-mono px-1.5 py-1 rounded-md border border-border/60 hover:border-primary/40 focus:border-primary/60 transition-all duration-150 min-w-[60px] cursor-pointer select-none'
+    ? 'flex items-center justify-between gap-0.5 bg-background text-foreground text-[10px] font-mono px-1.5 py-1 rounded-md border border-border/60 hover:border-primary/40 focus:border-primary/60 transition-all duration-150 min-w-[60px] cursor-pointer select-none'
     : compact
-    ? 'flex items-center justify-between gap-1 w-full bg-secondary text-foreground text-[9px] font-mono px-2 py-1.5 rounded-lg border border-border/60 hover:border-primary/40 focus:border-primary/60 transition-all duration-150 min-h-[32px] cursor-pointer select-none'
+    ? 'flex items-center justify-between gap-1 w-full bg-secondary text-foreground text-[10px] font-mono px-2 py-1.5 rounded-lg border border-border/60 hover:border-primary/40 focus:border-primary/60 transition-all duration-150 min-h-[32px] cursor-pointer select-none'
     : 'flex items-center justify-between gap-1.5 w-full bg-secondary text-foreground text-[10px] sm:text-xs font-mono px-2.5 py-2 rounded-lg border border-border/60 hover:border-primary/40 focus:border-primary/60 focus:ring-1 focus:ring-primary/20 transition-all duration-150 min-h-[36px] cursor-pointer select-none';
 
   const dropdownClasses = mini
@@ -119,9 +119,9 @@ export function AppSelect({
     : 'absolute z-[100] mt-1.5 w-full min-w-[140px] max-h-64 overflow-y-auto bg-popover border border-border rounded-xl shadow-2xl shadow-black/50 scrollbar-thin';
 
   const itemClasses = mini
-    ? 'flex items-center gap-1 w-full text-left px-2 py-1 text-[9px] font-mono transition-colors duration-100 cursor-pointer'
+    ? 'flex items-center gap-1 w-full text-left px-2 py-1 text-[10px] font-mono transition-colors duration-100 cursor-pointer'
     : compact
-    ? 'flex items-center gap-1.5 w-full text-left px-2.5 py-1.5 text-[9px] font-mono transition-colors duration-100 cursor-pointer'
+    ? 'flex items-center gap-1.5 w-full text-left px-2.5 py-1.5 text-[10px] font-mono transition-colors duration-100 cursor-pointer'
     : 'flex items-center gap-2 w-full text-left px-3 py-2 text-[10px] sm:text-xs transition-colors duration-100 cursor-pointer';
 
   const optionList = (
@@ -144,7 +144,7 @@ export function AppSelect({
 
       <div className="py-0.5">
         {filtered.length === 0 && (
-          <div className={cn('text-muted-foreground text-center', mini ? 'px-2 py-2 text-[8px]' : 'px-3 py-3 text-[10px]')}>
+          <div className={cn('text-muted-foreground text-center', mini ? 'px-2 py-2 text-[10px]' : 'px-3 py-3 text-[10px]')}>
             No results found
           </div>
         )}
@@ -162,7 +162,7 @@ export function AppSelect({
               <Check className={cn('flex-shrink-0 transition-opacity duration-100', mini ? 'w-2.5 h-2.5' : 'w-3 h-3', isSelected ? 'opacity-100 text-primary' : 'opacity-0')} />
               <div className="flex-1 min-w-0">
                 <span className={cn('truncate block', isSelected && 'font-semibold')}>{option.label}</span>
-                {option.sublabel && <span className="text-muted-foreground text-[8px] truncate block">{option.sublabel}</span>}
+                {option.sublabel && <span className="text-muted-foreground text-[10px] truncate block">{option.sublabel}</span>}
               </div>
             </button>
             </React.Fragment>
@@ -171,7 +171,7 @@ export function AppSelect({
       </div>
 
       {searchable && options.length > 10 && (
-        <div className="sticky bottom-0 bg-card border-t border-border/40 px-2 py-1 text-[8px] text-muted-foreground/50 text-center">
+        <div className="sticky bottom-0 bg-card border-t border-border/40 px-2 py-1 text-[10px] text-muted-foreground/50 text-center">
           {filtered.length} of {options.length}
         </div>
       )}

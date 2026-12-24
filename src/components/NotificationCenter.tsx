@@ -1,5 +1,5 @@
 import { Bell, Check, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight, ChevronDown } from 'lucide-react';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications, type NotificationRow } from '@/hooks/useNotifications';
 import { useNavigate } from 'react-router-dom';
@@ -143,9 +143,9 @@ const NotificationItem = memo(function NotificationItem({
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 mb-0.5">
-            <span className={`text-[9px] uppercase tracking-wide font-black ${meta.color}`}>{badge}</span>
-            <span className="text-[9px] text-muted-foreground/60">·</span>
-            <span className="text-[9px] text-muted-foreground/60">{timeAgo(n.created_at)}</span>
+            <span className={`text-[10px] uppercase tracking-wide font-black ${meta.color}`}>{badge}</span>
+            <span className="text-[10px] text-muted-foreground/60">·</span>
+            <span className="text-[10px] text-muted-foreground/60">{timeAgo(n.created_at)}</span>
             <div className="ml-auto flex items-center gap-1.5">
               {change !== null && <span className={`text-[10px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
               {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
@@ -262,7 +262,7 @@ export default function NotificationCenter() {
         <div key={section} className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <p className="text-[10px] font-black uppercase tracking-wide text-muted-foreground">{section}</p>
-            <span className="text-[9px] text-muted-foreground/60">{grouped[section].length}</span>
+            <span className="text-[10px] text-muted-foreground/60">{grouped[section].length}</span>
           </div>
           {grouped[section].map((n) => (
             <SwipeableNotification key={n.id} onDelete={getDeleteCallback(n.id)}>
@@ -295,7 +295,7 @@ export default function NotificationCenter() {
         >
           <Bell className="w-3.5 h-3.5 text-foreground/80" />
           {unread > 0 && (
-            <span className={`absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-[9px] font-bold text-destructive-foreground flex items-center justify-center ${IS_NATIVE ? '' : 'shadow-[0_0_6px_hsl(0_84%_60%/0.4)]'}`}>
+            <span className={`absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground flex items-center justify-center ${IS_NATIVE ? '' : 'shadow-[0_0_6px_hsl(0_84%_60%/0.4)]'}`}>
               {unread > 9 ? '9+' : unread}
             </span>
           )}
@@ -310,7 +310,7 @@ export default function NotificationCenter() {
         <div className="flex items-start justify-between gap-3 pl-4 pr-14 pt-[max(1rem,calc(env(safe-area-inset-top)+0.75rem))] pb-3 border-b border-border/15">
           <div className="flex min-w-0 items-center gap-2 pt-1">
             <Bell className="w-4 h-4 text-primary" />
-            <h2 className="text-sm font-bold text-foreground truncate">Notifications</h2>
+            <SheetTitle className="text-sm font-bold text-foreground truncate">Notifications</SheetTitle>
             {unread > 0 && (
               <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-bold">{unread} new</span>
             )}

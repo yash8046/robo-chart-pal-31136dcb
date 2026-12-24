@@ -2,12 +2,12 @@ import { useAdminRole, AppRole } from '@/hooks/useAdminRole';
 import { useAuth } from '@/contexts/AuthContext';
 import AppSkeleton from '@/components/AppSkeleton';
 import AuthPage from '@/pages/AuthPage';
-import { ShieldAlert, LogOut, Home } from 'lucide-react';
+import { ShieldAlert, LogOut, Home, RefreshCw, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate, Navigate } from 'react-router-dom';
 
 export default function AdminGuard({ children, require }: { children: React.ReactNode; require?: AppRole | AppRole[] }) {
-  const { isAdmin, has, loading } = useAdminRole();
+  const { isAdmin, has, loading, error, retry } = useAdminRole();
   const { user, loading: authLoading, signOut } = useAuth();
   const navigate = useNavigate();
 
@@ -15,6 +15,17 @@ export default function AdminGuard({ children, require }: { children: React.Reac
 
   // Not signed in → use the same auth page as the rest of the app
   if (!user) return <AuthPage />;
+
+  if (error) {
+    return (
+      <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+        <WifiOff className="h-12 w-12 text-muted-foreground" />
+        <h1 className="text-2xl font-semibold">Could not check your access</h1>
+        <p className="max-w-md text-sm text-muted-foreground">The server did not answer. Your admin role has not changed.</p>
+        <Button onClick={retry}><RefreshCw className="mr-2 h-4 w-4" /> Try again</Button>
+      </div>
+    );
+  }
 
   if (!isAdmin) {
     return (

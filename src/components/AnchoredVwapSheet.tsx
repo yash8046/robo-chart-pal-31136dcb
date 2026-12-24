@@ -98,7 +98,7 @@ export default function AnchoredVwapSheet({
                   <div className="flex items-center gap-2 w-full">
                     <Icon className="w-4 h-4" style={{ color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.7)' }} />
                     <span className="text-xs font-semibold flex-1">{title}</span>
-                    {active && <span className="text-[9px] font-bold uppercase" style={{ color: 'hsl(var(--primary))' }}>On</span>}
+                    {active && <span className="text-[10px] font-bold uppercase" style={{ color: 'hsl(var(--primary))' }}>On</span>}
                   </div>
                   <span className="text-[10px] text-muted-foreground leading-tight">{sub}</span>
                 </button>
@@ -222,7 +222,7 @@ export default function AnchoredVwapSheet({
           </SettingRow>
 
           <SettingRow title="Show anchor labels" sub="Tiny ⚓ flag on the anchor candle.">
-            <Switch checked={settings.showAnchorLabels} onCheckedChange={(v) => onSettingsChange({ showAnchorLabels: v })} />
+            <Switch aria-label="Show anchor labels" checked={settings.showAnchorLabels} onCheckedChange={(v) => onSettingsChange({ showAnchorLabels: v })} />
           </SettingRow>
 
         </div>

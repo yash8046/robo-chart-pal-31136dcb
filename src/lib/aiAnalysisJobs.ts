@@ -125,15 +125,6 @@ export async function fetchLatestJob(assetKey: string): Promise<AiAnalysisJobRow
   return (data as AiAnalysisJobRow) ?? null;
 }
 
-export function jobIsValid(job: AiAnalysisJobRow | null): boolean {
-  return (
-    !!job &&
-    job.status === 'completed' &&
-    !!job.expires_at &&
-    new Date(job.expires_at).getTime() > Date.now()
-  );
-}
-
 export interface AnalysisMeta {
   jobId: string;
   generatedAt: number;

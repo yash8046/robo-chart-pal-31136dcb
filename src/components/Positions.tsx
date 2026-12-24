@@ -1,6 +1,5 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useShallow } from 'zustand/react/shallow';
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
@@ -144,11 +143,11 @@ export default function Positions() {
                 </div>
                 <div className="grid grid-cols-2 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
                   <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Avg Price</p>
+                    <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">Avg Price</p>
                     <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(holding.avg_price)}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L / Unit</p>
+                    <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">P&L / Unit</p>
                     <p className={`font-mono text-[11px] font-medium ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                       {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} each
                     </p>
@@ -173,7 +172,6 @@ export default function Positions() {
           {hasOpenOrders && <OpenOrders />}
           {availablePositions.map(pos => {
             const displayQty = pos.displayQuantity;
-            const reserved = pos.reservedQuantity;
             const pnl = (pos.currentPrice - pos.entryPrice) * displayQty;
             const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
               const pnlPerUnit = pos.currentPrice - pos.entryPrice;
@@ -212,15 +210,15 @@ export default function Positions() {
                 {/* Bottom: Entry / Current */}
                 <div className="grid grid-cols-3 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
                   <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
+                    <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
                     <p className="font-mono text-[11px] text-foreground/70 font-medium">{displayQty}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
+                    <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
                     <p className="font-mono text-[11px] text-muted-foreground/60 font-medium">{formatINR(pos.entryPrice)}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L / Unit</p>
+                    <p className="text-[10px] text-muted-foreground/35 uppercase tracking-wider">P&L / Unit</p>
                     <p className={`font-mono text-[11px] font-medium ${pnlPerUnit >= 0 ? 'text-gain' : 'text-loss'}`}>{pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)}</p>
                   </div>
                 </div>

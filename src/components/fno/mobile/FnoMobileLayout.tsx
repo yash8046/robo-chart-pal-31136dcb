@@ -11,7 +11,7 @@
 // reused from existing components. This file is pure UI composition.
 
 import { useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, Loader2, RefreshCw, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import { isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
-import FnoMobileChain from './FnoMobileChain';
 import FnoMobileFutures from './FnoMobileFutures';
 import FnoMobilePositions from './FnoMobilePositions';
 import FnoMobileOrders from './FnoMobileOrders';
@@ -29,14 +28,13 @@ import FnoMobileStrategy from './FnoMobileStrategy';
 import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
 import type { FnoContractItem } from '@/lib/fno/explore';
 
-const RANGES = [5, 10, 15] as const;
 const IV_LABEL: Record<string, string> = {
-  india_vix: 'India VIX', historical_realized: 'Realized σ', fallback: 'IV·fb',
+  india_vix: 'India VIX', historical_realized: 'Realized σ', fallback: 'Estimate',
 };
 
 export interface FnoMobileLayoutProps {
   // Shell state (owned by FnoMarketPage).
-  tab: 'chain' | 'futures' | 'positions' | 'orders' | 'strategy' | 'replay';
+  tab: 'futures' | 'positions' | 'orders' | 'strategy' | 'replay';
   onTabChange: (t: string) => void;
   symbol: string;
   onSymbolChange: (sym: string) => void;
@@ -47,11 +45,8 @@ export interface FnoMobileLayoutProps {
   isLoading: boolean;
   isFetching: boolean;
   onRefresh: () => void;
-  // Chain / expiries / range.
   expiry: string;
   onExpiryChange: (e: string) => void;
-  range: number;
-  onRangeChange: (r: number) => void;
   // Live chain / futures (from hooks).
   liveChain: LiveChainResult;
   liveFutures: LiveFuturesResult;
@@ -59,11 +54,9 @@ export interface FnoMobileLayoutProps {
   replayChildren?: React.ReactNode;
   // Opens the contract quick-action sheet and the existing trade ticket.
   onInspect: (c: FnoContractItem) => void;
-  onInspectOption: (type: 'CE' | 'PE', strike: number) => void;
   onTrade: (t: FnoTicket) => void;
   // Trading settings pills.
   tradingKill: boolean;
-  aiEnabled: boolean;
   // Hide / show "MCX" nav link in header.
   showMcxLink?: boolean;
   change: number | null;
@@ -75,14 +68,13 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
   const {
     tab, onTabChange, symbol, onSymbolChange, instruments, pickerLabel,
     inst, quote, isLoading, isFetching, onRefresh,
-    expiry, onExpiryChange, range, onRangeChange,
-    liveChain, liveFutures, replayChildren, onInspect, onInspectOption, onTrade,
+    expiry, onExpiryChange,
+    liveChain, liveFutures, replayChildren, onInspect, onTrade,
     tradingKill, showMcxLink = true, change, onBack,
   } = props;
 
   const [instSheet, setInstSheet] = useState(false);
   const [expirySheet, setExpirySheet] = useState(false);
-  const [rangeSheet, setRangeSheet] = useState(false);
   const isReplay = tab === 'replay';
   const activeInstrument = useMemo(() => instruments.find(i => i.symbol === symbol), [instruments, symbol]);
 
@@ -91,6 +83,7 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
       className="fno-mobile relative flex min-h-[100dvh] w-full max-w-full flex-col bg-background text-foreground safe-area-top"
       style={{ paddingBottom: 'calc(var(--app-safe-area-inset-bottom) + 72px)' }}
     >
+      <h1 className="sr-only">F&amp;O {tab}</h1>
       {!isReplay && (
         <header className="sticky top-0 z-30 shrink-0 border-b border-border/40 bg-background/95 px-3 pb-2 pt-2 backdrop-blur-xl">
           {/* Row 1: symbol + spot + refresh */}
@@ -140,10 +133,10 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
                 label={quote.marketOpen ? 'Open' : 'Closed'}
               />
             )}
-            <StatusPill
+            {quote && <StatusPill
               tone={liveChain.source === 'live' ? 'gain' : liveChain.source === 'unavailable' ? 'warning' : 'muted'}
               label={liveChain.source === 'live' ? 'Live' : liveChain.source === 'unavailable' ? 'Offline' : 'Model'}
-            />
+            />}
             {quote && <MetaPill label="Lot" value={String(quote.lotSize ?? inst.lotSize)} />}
             {quote && <MetaPill label="IV" value={IV_LABEL[quote.ivSource] ?? 'IV'} />}
             {expiry && <MetaPill label="Exp" value={fmtExpiry(expiry)} />}
@@ -156,8 +149,8 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
             )}
           </div>
 
-          {/* Row 3 (chain/strategy only): expiry + range chips */}
-          {(tab === 'chain' || tab === 'strategy') && quote && (
+          {/* Row 3 (strategy only): expiry */}
+          {tab === 'strategy' && quote && (
             <div className="mt-2 flex items-center gap-1.5">
               <button
                 type="button"
@@ -168,29 +161,17 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
                 <span className="font-mono">{expiry ? fmtExpiry(expiry) : '—'} {expiry ? (isMonthlyExpiry(inst, expiry) ? '· M' : '· W') : ''}</span>
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
               </button>
-              {tab === 'chain' && (
-                <button
-                  type="button"
-                  onClick={() => setRangeSheet(true)}
-                  className="flex min-h-9 items-center gap-1 rounded-lg bg-card/60 px-3 py-1.5 text-xs font-semibold active:scale-[0.98] transition-transform"
-                >
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Strike</span>
-                  <span className="font-mono">±{range}</span>
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                </button>
-              )}
             </div>
           )}
         </header>
       )}
 
-      {/* Tabs — horizontally scrollable so 6 tabs fit on a 320 px screen. */}
+      {/* Tabs — horizontally scrollable so 5 tabs fit on a 320 px screen. */}
       <Tabs value={tab} onValueChange={onTabChange} className="flex min-h-0 flex-1 flex-col">
         <div className={cn(onBack && 'hidden', 'sticky top-[var(--mobile-header-h,0px)] z-20 shrink-0 border-b border-border/40 bg-background/95 backdrop-blur-xl')}>
-          <TabsList className="grid h-auto w-full grid-cols-6 items-center gap-0 rounded-none bg-transparent px-1 py-1">
+          <TabsList className="grid h-auto w-full grid-cols-5 items-center gap-0 rounded-none bg-transparent px-1 py-1">
             {(
               [
-                ['chain', 'Chain'],
                 ['futures', 'Futures'],
                 ['positions', 'Positions'],
                 ['orders', 'Orders'],
@@ -222,23 +203,6 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
 
           {quote && (
             <>
-              <TabsContent value="chain" className="mt-0">
-                <FnoMobileChain
-                  rows={liveChain.rows}
-                  spot={quote.spot}
-                  change={change}
-                  iv={quote.iv}
-                  source={liveChain.source}
-                  sourceMessage={liveChain.message}
-                  expiry={expiry}
-                  symbol={symbol}
-                  onInspect={onInspectOption}
-                  onPick={(type, strike) =>
-                    onTrade({ kind: 'option', optionType: type, strike, expiry, side: 'buy' })
-                  }
-                />
-              </TabsContent>
-
               <TabsContent value="futures" className="mt-0">
                 <FnoMobileFutures
                   quote={quote}
@@ -331,41 +295,6 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
                     )}
                   >
                     {monthly ? 'Monthly' : 'Weekly'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      {/* Strike range picker — bottom sheet */}
-      <Sheet open={rangeSheet} onOpenChange={setRangeSheet}>
-        <SheetContent side="bottom" className="z-[200] rounded-t-3xl border-t border-border/40 px-0">
-          <SheetHeader className="px-5 pb-2">
-            <SheetTitle>Strike Range</SheetTitle>
-          </SheetHeader>
-          <div className="grid grid-cols-3 gap-2 px-4 pb-6">
-            {RANGES.map(r => {
-              const selected = r === range;
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => {
-                    onRangeChange(r);
-                    setRangeSheet(false);
-                  }}
-                  className={cn(
-                    'flex min-h-16 flex-col items-center justify-center rounded-2xl border-2 text-sm font-bold transition-colors active:scale-[0.98]',
-                    selected
-                      ? 'border-primary bg-primary/15 text-primary'
-                      : 'border-border/40 bg-card/40 text-foreground',
-                  )}
-                >
-                  <span className="font-mono text-base">±{r}</span>
-                  <span className="text-[10px] font-normal uppercase tracking-wider text-muted-foreground">
-                    {r * 2 + 1} strikes
                   </span>
                 </button>
               );

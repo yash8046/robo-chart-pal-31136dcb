@@ -59,13 +59,16 @@ function shouldSuppressNativeAppOpenForRoute(): boolean {
   }
 }
 
-/**
- * Tell the native App Open manager that another fullscreen ad
- * (interstitial/rewarded) is on screen, so it never overlaps it.
- */
-export async function setNativeAppOpenSuppressed(suppressed: boolean): Promise<void> {
-  if (!isNative()) return;
-  try { await AppOpenAd.setSuppressed({ suppressed }); } catch {}
+/** Why App Open is held back. Separate reasons, so a closing dialog cannot lift the block of an ad still on screen. */
+const appOpenBlocks = new Set<'overlay' | 'fullscreen' | 'route'>();
+let sentSuppressed: boolean | null = null;
+
+async function blockNativeAppOpen(reason: 'overlay' | 'fullscreen' | 'route', on: boolean): Promise<void> {
+  if (on) appOpenBlocks.add(reason); else appOpenBlocks.delete(reason);
+  const suppressed = appOpenBlocks.size > 0;
+  if (!isNative() || suppressed === sentSuppressed) return;
+  sentSuppressed = suppressed;
+  try { await AppOpenAd.setSuppressed({ suppressed }); } catch { sentSuppressed = null; }
 }
 
 // A resume App Open ad must never slam over an open modal/bottom sheet
@@ -74,16 +77,18 @@ export async function setNativeAppOpenSuppressed(suppressed: boolean): Promise<v
 if (Capacitor.isNativePlatform()) {
   import('@/lib/nativeAdOverlayVisibility')
     .then(({ subscribeAdOverlayHidden }) =>
-      subscribeAdOverlayHidden((hidden) => { void setNativeAppOpenSuppressed(hidden); }),
+      subscribeAdOverlayHidden((hidden) => { void blockNativeAppOpen('overlay', hidden); }),
     )
     .catch(() => {});
 }
 
 
 /** Sync ad-free flag down to the native App Open Ad manager (persists in SharedPreferences). */
+let sentAdFree: boolean | null = null;
 export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
-  if (!isNative()) return;
-  try { await AppOpenAd.setAdFree({ adFree }); } catch {}
+  if (!isNative() || adFree === sentAdFree) return;
+  sentAdFree = adFree;
+  try { await AppOpenAd.setAdFree({ adFree }); } catch { sentAdFree = null; }
 }
 
 /**
@@ -96,7 +101,6 @@ function isEffectivelyAdFree(): boolean {
   if (isFeatureEnabled('ads_global_kill', false)) return true;
   try {
     if (getAdConfig().flags.adsEnabled === false) return true;
-    if (shouldSuppressNativeAppOpenForRoute()) return true;
   } catch {}
   return false;
 }
@@ -105,8 +109,11 @@ async function syncEffectiveAdFree(): Promise<void> {
   await syncAppOpenAdFree(isEffectivelyAdFree());
 }
 
+/** A page without ads only holds App Open back. Reporting it as "ad-free" threw away the loaded ad,
+ *  requested another one later, and was remembered after a restart. */
 export async function syncNativeAppOpenSuppression(): Promise<void> {
   await syncEffectiveAdFree();
+  await blockNativeAppOpen('route', shouldSuppressNativeAppOpenForRoute());
 }
 
 /**
@@ -152,8 +159,20 @@ export interface StartupAdOptions {
 
 let isInitialized = false;
 let listenersRegistered = false;
-let interstitialLoaded = false;
-let rewardedAdLoaded = false;
+/** When each ad was loaded, 0 = none. Google rejects impressions from full-screen ads older than an hour. */
+let interstitialLoadedAt = 0;
+let rewardedLoadedAt = 0;
+const FULLSCREEN_AD_TTL_MS = 55 * 60_000;
+const isFresh = (loadedAt: number) => loadedAt > 0 && Date.now() - loadedAt < FULLSCREEN_AD_TTL_MS;
+/** After a failed load the next request waits, longer each time, instead of asking on every tap. */
+const NO_FILL_BACKOFF_MS = [30_000, 120_000, 600_000];
+let interstitialMisses = 0;
+let interstitialRetryAt = 0;
+/** Longest a finished action may wait for an ad before the moment has passed. */
+const INTERSTITIAL_WAIT_MS = 5_000;
+const REWARDED_WAIT_MS = 12_000;
+/** Settles the reward promise when the ad closes; the plugin itself only answers when a reward was earned. */
+let settleReward: ((earned: boolean) => void) | null = null;
 let interstitialLoadInFlight: Promise<void> | null = null;
 let rewardedLoadInFlight: Promise<void> | null = null;
 let isAnyAdShowing = false;
@@ -335,12 +354,11 @@ const IOS_TEST_AD_UNITS = {
 };
 
 /**
- * iOS debug switch. While the iOS AdMob account/units are being validated the
- * app uses Google's official iOS TEST units (safe: no policy risk, always
- * fills). Flip to `false` for the production release — the production unit IDs
- * below are already the real ones.
+ * iOS debug switch. Store builds must serve real units: "Test Ad" creatives are
+ * placeholder content to App Review (2.1) and earn nothing. For local device
+ * testing build with VITE_IOS_TEST_ADS=1 — never tap your own production ads.
  */
-const IOS_USE_TEST_ADS = true;
+const IOS_USE_TEST_ADS = import.meta.env.VITE_IOS_TEST_ADS === '1';
 
 const isIosNative = (): boolean => {
   try { return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'; }
@@ -413,78 +431,89 @@ function onFullscreenAdClosed() {
     .catch(() => {});
 }
 
-async function waitFor(predicate: () => boolean, timeoutMs: number, intervalMs = 150): Promise<boolean> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (predicate()) return true;
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-  }
-  return predicate();
+/** Waits for a load, but not longer than `ms`. A late ad stays cached for the next opportunity. */
+async function within(ms: number, load: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([load.catch(() => {}), new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); })]);
+  clearTimeout(timer);
 }
+
+const currentRoute = () => (typeof window === 'undefined' ? '' : window.location.hash.split('?')[0]);
 
 function registerListeners() {
   if (listenersRegistered) return;
   listenersRegistered = true;
 
   AdMob.addListener(InterstitialAdPluginEvents.Loaded, () => {
-    interstitialLoaded = true;
+    interstitialLoadedAt = Date.now();
   });
   AdMob.addListener(InterstitialAdPluginEvents.Showed, () => {
     setAnyAdShowing(true);
     recordAdImpression();
   });
   AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
-    interstitialLoaded = false;
-    setNativeAppOpenSuppressed(false);
+    interstitialLoadedAt = 0;
+    void blockNativeAppOpen('fullscreen', false);
     onFullscreenAdClosed();
   });
   AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => {
-    interstitialLoaded = false;
-    setNativeAppOpenSuppressed(false);
+    interstitialLoadedAt = 0;
+    void blockNativeAppOpen('fullscreen', false);
     onFullscreenAdClosed();
   });
   AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, () => {
-    interstitialLoaded = false;
+    interstitialLoadedAt = 0;
   });
 
   AdMob.addListener(RewardAdPluginEvents.Loaded, () => {
-    rewardedAdLoaded = true;
+    rewardedLoadedAt = Date.now();
   });
   AdMob.addListener(RewardAdPluginEvents.Showed, () => {
     setAnyAdShowing(true);
     // Rewarded ads are user-initiated, don't count toward frequency cap
   });
   AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
-    rewardedAdLoaded = false;
-    setNativeAppOpenSuppressed(false);
+    // Some networks report the reward just after the ad closes.
+    const settle = settleReward;
+    setTimeout(() => settle?.(false), 600);
+    rewardedLoadedAt = 0;
+    void blockNativeAppOpen('fullscreen', false);
     onFullscreenAdClosed();
   });
   AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
-    rewardedAdLoaded = false;
-    setNativeAppOpenSuppressed(false);
+    settleReward?.(false);
+    rewardedLoadedAt = 0;
+    void blockNativeAppOpen('fullscreen', false);
     onFullscreenAdClosed();
   });
   AdMob.addListener(RewardAdPluginEvents.FailedToLoad, () => {
-    rewardedAdLoaded = false;
+    rewardedLoadedAt = 0;
   });
 }
 
-let initAdMobInFlight: Promise<void> | null = null;
+let adPolicyWired = false;
+let adSdkStarting: Promise<void> | null = null;
 
 export async function initAdMob(): Promise<void> {
-  if (!isNative() || isInitialized) return;
-  // Re-entrancy guard: two concurrent callers used to run the whole init body
-  // (and AdMob.initialize) twice before `isInitialized` was ever set.
-  if (initAdMobInFlight) return initAdMobInFlight;
-  initAdMobInFlight = initAdMobInternal().finally(() => { initAdMobInFlight = null; });
-  return initAdMobInFlight;
+  if (!isNative()) return;
+  wireAdPolicy();
+  // Paid users on Android get no SDK until they ask for a rewarded ad (startAdSdk). It costs them a hidden
+  // WebView, memory and network calls. refreshAdsForCurrentUser starts it when an account without a plan
+  // signs in. iOS starts its SDK natively, together with the tracking question Apple requires.
+  if (isAdFreeCached() && !isIosNative()) return;
+  await startAdSdk();
 }
 
-async function initAdMobInternal(): Promise<void> {
-  // Don't gate init on ad-free status — always initialise so ads work
-  // immediately when a non-pro user signs in after a pro user.
-  // Per-show checks in canUseAds() still respect ad-free entitlement.
+/** Starts the SDK once; concurrent callers share the same start. */
+function startAdSdk(): Promise<void> {
+  if (!isNative() || isInitialized) return Promise.resolve();
+  adSdkStarting ??= startAdSdkOnce().finally(() => { adSdkStarting = null; });
+  return adSdkStarting;
+}
 
+function wireAdPolicy(): void {
+  if (adPolicyWired) return;
+  adPolicyWired = true;
   // Sync effective ad-free flag to native App Open Ad manager — first from cache (fast),
   // then re-sync after backend resolves (authoritative). Includes the admin Master Ads
   // toggle and the remote `ads_global_kill` flag.
@@ -514,8 +543,9 @@ async function initAdMobInternal(): Promise<void> {
       }
     });
   } catch {}
+}
 
-
+async function startAdSdkOnce(): Promise<void> {
   try {
     // Wait for the native single-path SDK init to finish first. The community
     // plugin calls MobileAds.initialize() on the UI thread; entering it while
@@ -528,8 +558,9 @@ async function initAdMobInternal(): Promise<void> {
       const { waitForAdsSdkReady } = await import('@/lib/nativeAdService');
       await waitForAdsSdkReady();
     }
-    // iOS App Tracking Transparency: the ATT framework is linked (AdMob
-    // links it; Info.plist declares NSUserTrackingUsageDescription), so
+    // iOS App Tracking Transparency: AdsBootstrap.swift asks before starting
+    // the SDK; this is the fallback if that request was dropped. AdMob links
+    // ATT and Info.plist declares NSUserTrackingUsageDescription, so
     // Apple requires us to actually call requestTrackingAuthorization
     // before any tracking data is collected. Without this the reviewer
     // sees the ATT framework in use but no prompt and rejects under
@@ -550,7 +581,6 @@ async function initAdMobInternal(): Promise<void> {
         console.warn('ATT prompt failed:', e?.message);
       }
     }
-    // iOS runs on Google's sample app ID, so force test mode there.
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS || (isIosNative() && IOS_USE_TEST_ADS) });
     isInitialized = true;
     registerListeners();
@@ -565,17 +595,18 @@ export function preloadAds(): void {
 }
 
 export async function refreshAdsForCurrentUser(): Promise<void> {
-  await initAdMob();
-  // Re-evaluate ad-free status (e.g. after sign-in or plan change)
+  // Re-evaluate ad-free status first (e.g. after sign-in or plan change): it decides whether the SDK is needed.
   try {
     await isAdFreeUser();
     await syncEffectiveAdFree();
   } catch {}
+  await initAdMob();
 }
 
 async function loadInterstitialAd(): Promise<void> {
-  if (!canUseAds() || interstitialLoaded) return;
+  if (!canUseAds() || isFresh(interstitialLoadedAt)) return;
   if (interstitialLoadInFlight) return interstitialLoadInFlight;
+  if (Date.now() < interstitialRetryAt) return;
   interstitialLoadInFlight = prepareInterstitialAd().finally(() => { interstitialLoadInFlight = null; });
   return interstitialLoadInFlight;
 }
@@ -587,15 +618,18 @@ async function prepareInterstitialAd(): Promise<void> {
       isTesting: USE_TEST_ADS || (isIosNative() && IOS_USE_TEST_ADS),
     };
     await AdMob.prepareInterstitial(options);
-    interstitialLoaded = true;
+    interstitialLoadedAt = Date.now();
+    interstitialMisses = 0;
   } catch (err: any) {
-    interstitialLoaded = false;
+    interstitialLoadedAt = 0;
+    interstitialRetryAt = Date.now() + NO_FILL_BACKOFF_MS[Math.min(interstitialMisses, NO_FILL_BACKOFF_MS.length - 1)];
+    interstitialMisses += 1;
     console.warn('Interstitial load failed:', err?.message);
   }
 }
 
 async function loadRewardedAd(): Promise<void> {
-  if (!canUseRewardedAds() || rewardedAdLoaded) return;
+  if (!canUseRewardedAds() || isFresh(rewardedLoadedAt)) return;
   if (rewardedLoadInFlight) return rewardedLoadInFlight;
   rewardedLoadInFlight = prepareRewardedAd().finally(() => { rewardedLoadInFlight = null; });
   return rewardedLoadInFlight;
@@ -608,9 +642,9 @@ async function prepareRewardedAd(): Promise<void> {
       isTesting: USE_TEST_ADS || (isIosNative() && IOS_USE_TEST_ADS),
     };
     await AdMob.prepareRewardVideoAd(options);
-    rewardedAdLoaded = true;
+    rewardedLoadedAt = Date.now();
   } catch (err: any) {
-    rewardedAdLoaded = false;
+    rewardedLoadedAt = 0;
     console.warn('Rewarded ad load failed:', err?.message);
   }
 }
@@ -623,35 +657,37 @@ export async function showInterstitialAd(placement: AdPlacement = 'pre_action'):
 
   const decision = engineCanShowAd(placement, { isAdFree: isAdFreeCached() });
   if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+  return presentInterstitial(placement);
+}
 
-  const { global } = getAdConfig();
-  if (global.simulationMode) {
+/**
+ * The one path that loads and shows an interstitial, once the engine has said yes.
+ * If the user has moved to another page or opened a dialog while it loaded, the ad is kept for the next
+ * allowed moment: it must never drop onto something they have since started, and it is not requested twice.
+ */
+async function presentInterstitial(placement: AdPlacement): Promise<AdResult> {
+  if (getAdConfig().global.simulationMode) {
     engineRecord(placement);
     return { granted: true, adShown: true, message: 'simulated' };
   }
-
+  const route = currentRoute();
   try {
-    if (!interstitialLoaded) {
-      await loadInterstitialAd().catch(() => {});
-      const ready = await waitFor(() => interstitialLoaded, 5000);
-      if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
-    }
+    await within(INTERSTITIAL_WAIT_MS, loadInterstitialAd());
+    if (!isFresh(interstitialLoadedAt)) return { granted: true, adShown: false, message: 'not-ready' };
+    if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+    if (currentRoute() !== route || isAdOverlayHidden()) return { granted: true, adShown: false, message: 'moved-on' };
 
     await hideBannersBeforeFullscreen();
-    await setNativeAppOpenSuppressed(true);
-    try {
-      await AdMob.showInterstitial();
-    } finally {
-      await setNativeAppOpenSuppressed(false);
-    }
-    interstitialLoaded = false;
+    await blockNativeAppOpen('fullscreen', true); // lifted by the Dismissed / FailedToShow events
+    await AdMob.showInterstitial();
+    interstitialLoadedAt = 0;
     engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
-    interstitialLoaded = false;
-    setNativeAppOpenSuppressed(false);
+    interstitialLoadedAt = 0;
+    void blockNativeAppOpen('fullscreen', false);
     onFullscreenAdClosed();
-    console.warn('Interstitial show failed:', err?.message);
+    console.warn(`Interstitial (${placement}) show failed:`, err?.message);
     return { granted: true, adShown: false };
   }
 }
@@ -667,6 +703,7 @@ const FEATURE_TO_PLACEMENT: Record<string, AdPlacement> = {
 };
 
 export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
+  await startAdSdk(); // off until now for paid users
   if (!canUseRewardedAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
 
@@ -681,34 +718,35 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
   }
 
   try {
-    if (!rewardedAdLoaded) {
-      await loadRewardedAd().catch(() => {});
-      const ready = await waitFor(() => rewardedAdLoaded, 3500);
-      if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
-    }
+    await within(REWARDED_WAIT_MS, loadRewardedAd());
+    if (!isFresh(rewardedLoadedAt)) return { granted: true, adShown: false, message: 'not-ready' };
 
     await hideBannersBeforeFullscreen();
-    await setNativeAppOpenSuppressed(true);
-    try {
-      await AdMob.showRewardVideoAd();
-    } finally {
-      await setNativeAppOpenSuppressed(false);
-    }
-    rewardedAdLoaded = false;
+    await blockNativeAppOpen('fullscreen', true); // lifted by the Dismissed / FailedToShow events
+    const earned = await new Promise<boolean>((resolve, reject) => {
+      settleReward = resolve;
+      AdMob.showRewardVideoAd().then(() => resolve(true), reject);
+    });
+    rewardedLoadedAt = 0;
     engineRecord(placement);
-    return { granted: true, adShown: true };
+    return earned ? { granted: true, adShown: true } : { granted: false, adShown: true, message: 'closed-early' };
   } catch (err: any) {
-    rewardedAdLoaded = false;
-    setNativeAppOpenSuppressed(false);
+    rewardedLoadedAt = 0;
+    void blockNativeAppOpen('fullscreen', false);
     onFullscreenAdClosed();
     console.warn('Rewarded ad show failed:', err?.message);
     return { granted: true, adShown: false };
+  } finally {
+    settleReward = null;
   }
 }
 
 /** Show an interstitial AFTER a completed action (post-trade, post-backtest). */
 export async function showAdAfterAction(delayMs?: number, placement: AdPlacement = 'post_trade'): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
+  // Callers await this, so find out first whether an ad is possible at all before holding them up.
+  const possible = engineCanShowAd(placement, { isAdFree: isAdFreeCached(), rolled: true });
+  if (!possible.allow) return { granted: true, adShown: false, message: possible.reason };
   const cfgPlacement = getAdConfig().placements[placement];
   const wait = delayMs ?? cfgPlacement?.delayMs ?? 2500;
   await new Promise((resolve) => setTimeout(resolve, wait));
@@ -723,36 +761,10 @@ export async function showAdAfterAction(delayMs?: number, placement: AdPlacement
 // The decision engine still gates final delivery via per-placement + global
 // cooldowns (post_trade has globalCooldown 45s under the normal preset), so
 // this can never produce ad spam — only better coverage.
-const ACTION_AD_STORAGE_KEY = 'algoinsight_action_ad_counter_v1';
-let actionCounter: number = (() => {
-  try { return Number(localStorage.getItem(ACTION_AD_STORAGE_KEY) || 0) || 0; } catch { return 0; }
-})();
-const ACTION_AD_THRESHOLD_DEFAULT = 2;
-
-function getActionAdThreshold(): number {
-  try {
-    const n = getAdConfig().placements.navigation?.navigationThreshold;
-    if (typeof n === 'number' && n >= 1) return n;
-  } catch {}
-  return ACTION_AD_THRESHOLD_DEFAULT;
-}
-
+/** Tries an interstitial after a trade, SIP or paid action; the ad rules decide whether one shows. */
 export function trackActionForAd(_action?: string, delayMs = 1500): void {
   if (!canUseAds()) return;
-  actionCounter += 1;
-  try { localStorage.setItem(ACTION_AD_STORAGE_KEY, String(actionCounter)); } catch {}
-  // Always attempt — the engine's cooldowns + min-gap rules decide whether to
-  // actually show. This guarantees we don't sit silent for hours when the user
-  // is actively trading but the counter hasn't crossed the legacy threshold.
   showAdAfterAction(delayMs, 'post_trade').catch(() => {});
-  if (actionCounter >= getActionAdThreshold()) {
-    actionCounter = 0;
-    try { localStorage.setItem(ACTION_AD_STORAGE_KEY, '0'); } catch {}
-  }
-}
-
-export function getActionAdCounter(): { count: number; threshold: number } {
-  return { count: actionCounter, threshold: getActionAdThreshold() };
 }
 
 // ─── AI Bot interstitial — fires after every 2–3 (randomized) credit-spending requests ───
@@ -849,7 +861,8 @@ export async function showStartupInterstitialAd(options: StartupAdOptions = {}):
   const decision = engineShouldShowStartupAd({ isAdFree: isAdFreeCached() });
   if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
 
-  return showInterstitialAd('startup');
+  if (!canUseAds() || isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
+  return presentInterstitial('startup');
 }
 
 // Track when app went to background for resume ad logic
@@ -877,7 +890,8 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
   const decision = engineShouldShowResumeAd({ isAdFree: isAdFreeCached() });
   if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
 
-  return showInterstitialAd('resume');
+  if (!canUseAds() || isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
+  return presentInterstitial('resume');
 }
 
 // ─── Native App Open Ads ───
@@ -1060,7 +1074,7 @@ export async function showResumeAd(): Promise<AdResult> {
 }
 
 export function isAdReady(): boolean {
-  return interstitialLoaded || rewardedAdLoaded;
+  return isFresh(interstitialLoadedAt) || isFresh(rewardedLoadedAt);
 }
 
 export function isAdsEnabled(): boolean {
@@ -1091,44 +1105,7 @@ export async function trackNavigationForAd(): Promise<void> {
   const decision = engineShouldShowNavAd({ isAdFree: isAdFreeCached() });
   if (!decision.allow) return;
 
-  showNavigationInterstitialAd().catch(() => {});
-}
-
-async function showNavigationInterstitialAd(): Promise<AdResult> {
-  if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
-  if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
-
-  const { global } = getAdConfig();
-  if (global.simulationMode) {
-    engineRecord('navigation');
-    return { granted: true, adShown: true, message: 'simulated' };
-  }
-
-  try {
-    if (!interstitialLoaded) {
-      await loadInterstitialAd().catch(() => {});
-      const ready = await waitFor(() => interstitialLoaded, 5000);
-      if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
-    }
-
-    await hideBannersBeforeFullscreen();
-    await setNativeAppOpenSuppressed(true);
-    try {
-      await AdMob.showInterstitial();
-    } finally {
-      await setNativeAppOpenSuppressed(false);
-    }
-    interstitialLoaded = false;
-    engineRecord('navigation');
-    return { granted: true, adShown: true };
-  } catch (err: any) {
-    interstitialLoaded = false;
-    setNativeAppOpenSuppressed(false);
-    onFullscreenAdClosed();
-    console.warn('Navigation interstitial show failed:', err?.message);
-    loadInterstitialAd().catch(() => {});
-    return { granted: true, adShown: false };
-  }
+  presentInterstitial('navigation').catch(() => {});
 }
 
 // ─── Stock detail page open interstitial (probability-gated) ───
@@ -1136,48 +1113,19 @@ let lastStockDetailAdSymbol: string | null = null;
 export async function trackStockDetailOpenForAd(symbol?: string): Promise<void> {
   if (!canUseAds()) return;
   if (isAnyAdShowing) return;
+  // Opening a stock reports twice (the tap and the page), so one opening must be decided once.
+  if (symbol && lastStockDetailAdSymbol === symbol) return;
 
   const decision = engineCanShowAd('stock_detail_open', { isAdFree: isAdFreeCached() });
+  // A switched-off placement must not use the symbol up, or a later admin change would be missed.
+  if (decision.allow || decision.reason === 'probability') lastStockDetailAdSymbol = symbol ?? null;
   if (!decision.allow) return;
 
-  // Avoid firing twice for repeated mounts of the same symbol, but only after
-  // this placement is actually allowed; a probability-0 config must not mark
-  // the symbol as consumed or hide future admin changes.
-  if (symbol && lastStockDetailAdSymbol === symbol) return;
-  lastStockDetailAdSymbol = symbol ?? null;
-
-  const cfgP = getAdConfig().placements.stock_detail_open;
-  const wait = cfgP?.delayMs ?? 500;
-  setTimeout(async () => {
+  const wait = getAdConfig().placements.stock_detail_open?.delayMs ?? 500;
+  setTimeout(() => {
     if (isAnyAdShowing) return;
-    const liveDecision = engineCanShowAd('stock_detail_open', { isAdFree: isAdFreeCached() });
-    if (!liveDecision.allow) return;
-    const { global } = getAdConfig();
-    if (global.simulationMode) {
-      engineRecord('stock_detail_open');
-      return;
-    }
-    try {
-      if (!interstitialLoaded) {
-        await loadInterstitialAd().catch(() => {});
-        const ready = await waitFor(() => interstitialLoaded, 5000);
-        if (!ready) return;
-      }
-      await hideBannersBeforeFullscreen();
-      await setNativeAppOpenSuppressed(true);
-      try {
-        await AdMob.showInterstitial();
-      } finally {
-        await setNativeAppOpenSuppressed(false);
-      }
-      interstitialLoaded = false;
-      engineRecord('stock_detail_open');
-    } catch (err: any) {
-      interstitialLoaded = false;
-      onFullscreenAdClosed();
-      console.warn('Stock detail interstitial failed:', err?.message);
-      loadInterstitialAd().catch(() => {});
-    }
+    // Rules may have changed during the delay; the dice are not rolled a second time.
+    if (!engineCanShowAd('stock_detail_open', { isAdFree: isAdFreeCached(), rolled: true }).allow) return;
+    presentInterstitial('stock_detail_open').catch(() => {});
   }, wait);
 }
-

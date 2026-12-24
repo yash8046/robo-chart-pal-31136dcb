@@ -1,3 +1,4 @@
+import type { LiveOptionQuote } from './chainRows';
 import type { ChainRow, FutureQuote } from '../../../supabase/functions/_shared/options/chain';
 
 /** One F&O instrument card: an underlying index, a futures contract or an option. */
@@ -21,6 +22,8 @@ export interface FnoContractItem {
   theta?: number | null;
   moneyness?: string | null;
   basis?: number | null;
+  /** The feed's own contract code, when a live row supplied it. */
+  contractId?: string | null;
 }
 
 export const contractKey = (symbol: string, type: FnoContractItem['type'], expiry?: string, strike?: number) =>
@@ -36,12 +39,12 @@ export function absChange(ltp: number, pct: number | null): number | null {
 }
 
 function optionItem(symbol: string, expiry: string, r: ChainRow, side: 'ce' | 'pe'): FnoContractItem | null {
-  const q = r[side];
+  const q: LiveOptionQuote = r[side];
   if (!(q.ltp > 0)) return null;
   const type = side === 'ce' ? 'CE' : 'PE';
   return {
     key: contractKey(symbol, type, expiry, r.strike), symbol, type, strike: r.strike, expiry, ltp: q.ltp, changePct: q.changePct,
-    bid: q.bid, ask: q.ask, oi: q.oi, volume: q.volume, iv: q.iv, delta: q.delta, theta: q.theta, moneyness: q.moneyness,
+    bid: q.bid, ask: q.ask, oi: q.oi, volume: q.volume, iv: q.ivEstimated ? null : q.iv, delta: q.delta, theta: q.theta, moneyness: q.moneyness, contractId: q.contractId,
   };
 }
 
@@ -50,7 +53,7 @@ export function futureContract(symbol: string, f: FutureQuote): FnoContractItem 
   return {
     key: contractKey(symbol, 'FUT', f.expiry), symbol, type: 'FUT', expiry: f.expiry, ltp: f.ltp, changePct: f.changePct,
     bid: f.bid, ask: f.ask, bidQuantity: f.bidQuantity, askQuantity: f.askQuantity,
-    oi: f.oi, volume: f.volume, lotSize: f.lotSize, basis: f.basis,
+    oi: f.oi, volume: f.volume, lotSize: f.lotSize, basis: f.basis, contractId: f.contractId,
   };
 }
 

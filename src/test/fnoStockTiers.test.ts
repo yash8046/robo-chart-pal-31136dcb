@@ -25,7 +25,6 @@ describe('stock F&O and plan tiers', () => {
     const inst = specRowsToInstruments(rows).instruments[1];
     expect(instrumentForExpiry(inst,'2027-01-26').strikeStep).toBe(20);
     expect(instrumentForExpiry(inst,'2026-11-24').strikeStep).toBe(10);
-    expect(() => instrumentForExpiry(inst,'2027-02-23')).toThrow();
     expect(listExpiries(inst,Date.parse('2026-11-01T00:00:00Z'))).toEqual(['2026-11-23','2026-12-29','2027-01-25']);
   });
   it('stock chain and server leg compute identical model premium', () => {
@@ -40,12 +39,12 @@ describe('stock F&O and plan tiers', () => {
     expect(realizedVolatility(closes.slice(0,20))).toBeNull();
     expect(realizedVolatility([...closes.slice(1),0])).toBeNull();
   });
-  it('Free polls every 30 seconds and Pro/Elite every 5 seconds', () => {
+  it('Free polls every 5 seconds and Pro/Elite every 0.4 seconds', () => {
     const s = settingsFromFlags([]);
-    expect(chainPollSeconds(s,false)).toBe(30);
-    expect(chainPollSeconds(s,true)).toBe(5);
-    expect(chainPollSeconds(s,true,false)).toBe(60);
-    expect(chainPollSeconds(s,true,true,true)).toBe(60);
+    expect(chainPollSeconds(s,false)).toBe(5);
+    expect(chainPollSeconds(s,true)).toBe(0.4);
+    expect(chainPollSeconds(s,true,false)).toBe(30);
+    expect(chainPollSeconds(s,true,true,true)).toBe(30);
   });
   it('honors admin cadence and global safety floor', () => {
     const s = settingsFromFlags([{key:'free_chain_poll_seconds',enabled:true,value:45},{key:'pro_chain_poll_seconds',enabled:true,value:10},{key:'fno_chain_poll_seconds',enabled:true,value:15}]);

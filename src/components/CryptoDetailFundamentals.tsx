@@ -97,7 +97,7 @@ export function CryptoDetailFundamentals({
           <div key={item.label} className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
             <div className="flex items-center gap-1.5">
               <item.icon className="w-3 h-3 text-muted-foreground/40" />
-              <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{item.label}</p>
+              <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{item.label}</p>
             </div>
             <p className="font-mono text-sm font-bold text-foreground">{item.value}</p>
           </div>

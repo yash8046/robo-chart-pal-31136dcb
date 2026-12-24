@@ -83,11 +83,11 @@ function ReplayOverridesSection() {
         <div>
           <p className="text-sm font-semibold">Use margin collateral</p>
           <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-            On: locks only Margin% × notional per lot (matches live F&amp;O and the ZeroStake replay).
+            On: locks only Margin% × notional per lot (matches live F&amp;O).
             Off: locks the full contract value (₹17 L per NIFTY lot).
           </p>
         </div>
-        <Switch checked={preferMargin} onCheckedChange={setPreferMargin} />
+        <Switch aria-label="Use margin collateral" checked={preferMargin} onCheckedChange={setPreferMargin} />
       </div>
       <div className="mt-3 flex gap-2">
         <Button onClick={save}><Save className="mr-2 h-4 w-4" />Save</Button>

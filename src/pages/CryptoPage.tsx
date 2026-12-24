@@ -7,7 +7,7 @@ import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { useLiveMarketStore } from '@/stores/liveMarketStore';
 import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate } from 'react-router-dom';
-import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin, BarChart3, ChevronRight } from 'lucide-react';
+import { Star, Briefcase, Compass, Search, Zap, X, BarChart3, ChevronRight } from 'lucide-react';
 import MarketViewTabs from '@/components/home/MarketViewTabs';
 import CryptoPositions from '@/components/CryptoPositions';
 import UpcomingSips from '@/components/UpcomingSips';
@@ -19,9 +19,9 @@ import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import DesktopLayout from '@/components/DesktopLayout';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, formatCashINR } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatCashINR } from '@/lib/exchangeRate';
 import { fetchAllTickers } from '@/lib/binanceApi';
-import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
@@ -152,19 +152,19 @@ function CryptoSummary() {
 
       <div className="grid grid-cols-2 gap-2">
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
+          <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
           <p className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
             {totalPnl >= 0 ? '+' : '-'}{formatCompact(Math.abs(totalPnl))}
           </p>
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Cash available</p>
+          <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Cash available</p>
           <p className="font-mono text-sm font-bold text-foreground/80">
             {formatCashINR(availableCash)}
           </p>
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
+          <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
           <p className="font-mono text-sm font-bold text-warning/80">
             {formatCashINR(cryptoLocked)}
           </p>
@@ -272,6 +272,7 @@ export default function CryptoPage() {
   if (isPhoneLandscape) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
+        <h1 className="sr-only">Crypto</h1>
         <div className="flex-1 flex gap-3 p-3 min-h-0 overflow-y-auto scrollbar-thin">
           <div className="flex-1 flex flex-col gap-4 min-h-0">
             <CryptoSummary />
@@ -288,6 +289,7 @@ export default function CryptoPage() {
   if (isMobile) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
+        <h1 className="sr-only">Crypto</h1>
         <div
           data-ad-safe-zone-top="crypto-home-header"
           className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]"
@@ -312,6 +314,7 @@ export default function CryptoPage() {
                 <NotificationCenter />
                 <button
                   type="button"
+                  aria-label="Profile"
                   onClick={handleProfileClick}
                   className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-95 transition-transform"
                   style={{ background: 'hsl(var(--primary) / 0.15)' }}
@@ -330,7 +333,7 @@ export default function CryptoPage() {
                 searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_12px_hsl(172_66%_50%/0.08)]' : ''
               }`}>
                 <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
-                <input
+                <input aria-label="Search crypto pairs"
                   type="text"
                   placeholder="Search pairs (e.g. BTC, SOL)"
                   value={searchQuery}
@@ -340,7 +343,7 @@ export default function CryptoPage() {
                   className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
                 />
                 {searchQuery && (
-                  <button onClick={() => setSearchQuery('')} className="p-0.5">
+                  <button aria-label="Clear search" onClick={() => setSearchQuery('')} className="p-0.5">
                     <X className="w-3.5 h-3.5 text-muted-foreground/40" />
                   </button>
                 )}
@@ -360,7 +363,7 @@ export default function CryptoPage() {
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-warning/10 border border-border/40">
-                              <span className="text-[9px] font-bold text-foreground/85">{p.baseAsset.slice(0, 3)}</span>
+                              <span className="text-[10px] font-bold text-foreground/85">{p.baseAsset.slice(0, 3)}</span>
                             </div>
                             <div className="min-w-0 text-left">
                               <p className="truncate text-sm font-semibold text-foreground">{p.label}</p>
@@ -450,6 +453,7 @@ export default function CryptoPage() {
   return (
     <DesktopLayout>
       <div className="flex-1 flex flex-col overflow-hidden">
+        <h1 className="sr-only">Crypto</h1>
         {/* ── Header: search + right cluster ── */}
         <div className="flex-shrink-0 px-8 pt-6 pb-4 border-b border-border/10">
           <div className={`flex items-center w-full ${isCompactDesktop ? 'gap-3 flex-wrap' : 'gap-6'}`}>
@@ -458,12 +462,12 @@ export default function CryptoPage() {
                 searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_16px_hsl(172_66%_50%/0.1)]' : ''
               }`}>
                 <Search className="w-5 h-5 text-muted-foreground/40 flex-shrink-0" />
-                <input type="text" placeholder="Search pairs (e.g. BTC, SOL)" value={searchQuery}
+                <input aria-label="Search crypto pairs" type="text" placeholder="Search pairs (e.g. BTC, SOL)" value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
                   className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1" />
-                {searchQuery && <button onClick={() => setSearchQuery('')} className="p-0.5"><X className="w-4 h-4 text-muted-foreground/40" /></button>}
+                {searchQuery && <button aria-label="Clear search" onClick={() => setSearchQuery('')} className="p-0.5"><X className="w-4 h-4 text-muted-foreground/40" /></button>}
               </div>
               {searchFocused && searchQuery && filteredPairs.length > 0 && (
                 <div className="absolute top-full left-0 right-0 mt-1.5 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 z-50 max-h-[360px] overflow-y-auto">
@@ -501,6 +505,7 @@ export default function CryptoPage() {
               <NotificationCenter />
               <button
                 type="button"
+                aria-label="Profile"
                 onClick={handleProfileClick}
                 className="relative flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-transform"
                 style={{ background: 'hsl(var(--primary) / 0.15)' }}

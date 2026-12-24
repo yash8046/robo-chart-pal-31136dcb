@@ -74,6 +74,7 @@ export default function FnoPositions({ marketOpen }: { marketOpen: boolean }) {
   const { awardXP, unlockAchievement, trackFeatureUse } = useGamificationContext();
   const [closingId, setClosingId] = useState<string | null>(null);
   const [exitingAll, setExitingAll] = useState(false);
+  const avail = useUnifiedFnoCash(account.data?.account);
   if (account.isLoading) return <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading practice account…</p>;
   if (account.error) return <div className="p-4 text-sm text-loss">{account.error.message} <Button variant="link" onClick={() => account.refetch()}>Retry</Button></div>;
   if (!account.data) return null;
@@ -105,7 +106,6 @@ export default function FnoPositions({ marketOpen }: { marketOpen: boolean }) {
     else toast.warning(`Exited ${closed}, ${failed} failed`);
   };
   const csv = () => { exportCsv(a.history); trackFeatureUse('export_uses').catch(() => {}); };
-  const avail = useUnifiedFnoCash(a);
   return (
     <div className="space-y-7">
       <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-foreground">Positions</h2><span className="text-[11px] text-muted-foreground">Virtual money</span></div>

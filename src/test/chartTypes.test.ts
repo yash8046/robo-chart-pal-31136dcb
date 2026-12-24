@@ -7,8 +7,8 @@ const amount = { mode: 'amount' as const, reversal: 5, atrPeriod: 14 };
 
 describe('additive chart types', () => {
   beforeEach(() => localStorage.clear());
-  it('retains all eight existing types and adds two persisted selections', () => {
-    expect(CHART_TYPES.map(t => t.value)).toEqual(['candles', 'hollow', 'heikin', 'bars', 'line', 'area', 'baseline', 'renko', 'columns', 'kagi']);
+  it('keeps every chart type, and remembers the selection', () => {
+    expect(CHART_TYPES.map(t => t.value)).toEqual(['candles', 'hollow', 'heikin', 'bars', 'line', 'area', 'baseline', 'renko', 'columns', 'kagi', 'range']);
     for (const type of ['columns', 'kagi'] as const) { saveChartType(type); expect(loadChartType()).toBe(type); }
     localStorage.setItem('algoinsight:chartType', 'invalid');
     expect(loadChartType()).toBe('candles');

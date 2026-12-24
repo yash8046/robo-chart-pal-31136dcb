@@ -41,15 +41,15 @@ export default function FuturesPanel({ quote, board, source, sourceMessage, onTr
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{quote.symbol} {fmtExpiry(f.expiry)} FUT</p>
               <p className="text-xs text-muted-foreground">
-                Lot {f.lotSize} · Basis <span className={f.basis >= 0 ? 'text-gain' : 'text-loss'}>{f.basis >= 0 ? '+' : ''}{f.basis.toFixed(2)}</span>
+                Lot {f.lotSize}{f.ltp > 0 && <> · Basis <span className={f.basis >= 0 ? 'text-gain' : 'text-loss'}>{f.basis >= 0 ? '+' : ''}{f.basis.toFixed(2)}</span></>}
                 {live && oiLabel !== null && <span> · OI {oiLabel}</span>}
                 {live && volLabel !== null && <span> · Vol {volLabel}</span>}
               </p>
             </div>
             <div className="text-right font-mono">
               <p className="text-[10px] text-muted-foreground">{live ? 'Live LTP' : 'Model fair value'}</p>
-              <p className="font-semibold tabular-nums">{inr(f.ltp)}</p>
-              {f.changePct !== null && <p className={`text-xs ${f.changePct >= 0 ? 'text-gain' : 'text-loss'}`}>{f.changePct >= 0 ? '+' : ''}{f.changePct.toFixed(2)}%</p>}
+              <p className="font-semibold tabular-nums">{f.ltp > 0 ? inr(f.ltp) : '—'}</p>
+              {f.ltp > 0 && f.changePct !== null && <p className={`text-xs ${f.changePct >= 0 ? 'text-gain' : 'text-loss'}`}>{f.changePct >= 0 ? '+' : ''}{f.changePct.toFixed(2)}%</p>}
             </div>
             </button>
             <div className="mt-3 flex w-full gap-2 sm:w-auto">

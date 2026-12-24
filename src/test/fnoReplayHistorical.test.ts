@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertReplaySpecs, buildReplayDataset, fmtReplayExpiry, historicalDatasetId, parseReplayDatasetId, REPLAY_PAYLOAD_FORMAT, replayContractLabel, replayMarket, replayStartCursor, REPLAY_WARMUP_BARS, type ReplayUnderlyingPayload } from '../../supabase/functions/_shared/replay/historical';
+import {
+  assertReplaySpecs, buildReplayDataset, fmtReplayExpiry, historicalDatasetId,
+  parseReplayDatasetId, replayContractLabel, replayMarket, replayStartCursor,
+  REPLAY_WARMUP_BARS, type ReplayUnderlyingPayload,
+} from '../../supabase/functions/_shared/replay/historical';
 import { candidateReplayDates, normalizeSessionBars, replayIntervalFor } from '../../supabase/functions/_shared/replay/calendar';
 import { sampleReplayDataset, sampleReplayPayload } from '../../supabase/functions/_shared/replay/fixtures';
 import { applyReplayAction, createReplayLedger, exactReplayBar, replayTimeline } from '../../supabase/functions/_shared/replay/engine';
@@ -104,7 +108,7 @@ describe('historical ingestion helpers', () => {
     const now = at('2026-11-01T06:00:00Z');
     expect(replayIntervalFor('2026-10-30', now)).toBe(60);
     expect(replayIntervalFor('2026-09-20', now)).toBe(300);
-    expect(replayIntervalFor('2026-08-01', now)).toBeNull();
+    expect(replayIntervalFor('2025-10-01', now)).toBeNull();
     expect(replayIntervalFor('2026-11-02', now)).toBeNull();
   });
   it('lists only completed trading sessions, newest first', () => {

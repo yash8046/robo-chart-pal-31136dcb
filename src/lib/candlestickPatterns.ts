@@ -22,7 +22,6 @@
 // ============================================================================
 
 import type { SeriesMarker, Time } from 'lightweight-charts';
-import { getHistoricalEdge } from './candlePatternFollowThrough';
 
 // ---------- Types ------------------------------------------------------------
 
@@ -61,7 +60,6 @@ export interface PatternHit {
     volume: number;
     mtf: number;
   };
-  ctxBucket: string;      // for follow-through bucketing
   invalidation: number;   // price level beyond which pattern is invalidated
   provisional: boolean;
 }
@@ -638,7 +636,6 @@ interface ScoreOut {
   confidence: number;
   relevance: number;
   factors: PatternHit['factors'];
-  ctxBucket: string;
   insight: string;
   invalidation: number;
 }
@@ -743,11 +740,6 @@ function scorePattern(ctx: Ctx, r: Raw): ScoreOut {
   // Relevance multipliers
   if (dir === 'neutral') relevance *= (t === 'range' ? 0.3 : 0.5);
 
-  // Historical edge (rolling localStorage)
-  const ctxBucket = `${t}|${ob !== 0 ? 'ob' : sweep !== 0 ? 'sw' : (srHit && srHit.dist <= 1 ? 'sr' : 'open')}`;
-  const edge = getHistoricalEdge(r.code, ctxBucket);
-  relevance *= edge;
-
   confidence = Math.round(clamp01(confidence) * 100);
   relevance = Math.round(clamp01(relevance) * 100);
 
@@ -771,7 +763,7 @@ function scorePattern(ctx: Ctx, r: Raw): ScoreOut {
   return {
     confidence, relevance,
     factors: { quality, trend: trendF, structure: structureF, sr: srF, volume: volF, mtf: mtfF },
-    ctxBucket, insight, invalidation,
+    insight, invalidation,
   };
 }
 
@@ -900,7 +892,6 @@ export function detectPatternHits(candles: Candle[], opts: DetectOptions = {}): 
       reasons: r.reasons,
       insight: s.insight,
       factors: s.factors,
-      ctxBucket: s.ctxBucket,
       invalidation: s.invalidation,
       provisional,
     });

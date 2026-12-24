@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { trackActionForAd } from '@/lib/adService';
 import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
+import { BINANCE_REST } from '@/lib/binanceApi';
 import StockLogo from '@/components/StockLogo';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
@@ -149,7 +150,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       try {
         if (assetType === 'crypto') {
           const pair = sym.endsWith('USDT') ? sym : `${sym}USDT`;
-          const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+          const r = await fetch(`${BINANCE_REST}/ticker/price?symbol=${pair}`);
           if (!r.ok) return;
           const d = await r.json();
           const usd = Number(d.price) || 0;
@@ -351,7 +352,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
               </p>
               <div className="relative">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 pointer-events-none" />
-                <input
+                <input aria-label="Stock or crypto pair"
                   type="text"
                   value={symbolInput}
                   onChange={e => setSymbolInput(e.target.value.toUpperCase().replace(/[^A-Z0-9.&_^ -]/g, ''))}
@@ -444,7 +445,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
               </button>
               <div className="flex items-baseline gap-1.5 min-w-0">
                 <span className="text-[28px] font-medium text-white/45 leading-none">{currencySymbol}</span>
-                <input
+                <input aria-label="Amount per instalment"
                   ref={amountRef}
                   type="number"
                   inputMode="numeric"
@@ -567,7 +568,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           {sipLimitReached ? (
             <div className="space-y-3">
               <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-amber-500/[0.08] border border-amber-500/20">
-                <Lock className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                <Lock className="w-4 h-4 text-amber-700 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p className="text-[13px] font-semibold text-white">SIP limit reached</p>
                   <p className="text-[11.5px] text-white/55 mt-0.5 leading-snug">

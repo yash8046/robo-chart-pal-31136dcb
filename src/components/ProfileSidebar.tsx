@@ -13,7 +13,7 @@ import { Share } from '@capacitor/share';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayName } from '@/lib/displayName';
-import { PLAY_STORE_URL } from '@/lib/shareAsset';
+import { storeUrlForCurrentPlatform } from '@/lib/shareAsset';
 import { useAdminRole } from '@/hooks/useAdminRole';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -144,29 +144,29 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                   <AchievementIcon name={avatarPreset.icon} className="w-6 h-6 text-primary" />
                 </div>
                 <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary flex items-center justify-center border-2 border-background">
-                  <span className="text-[8px] font-extrabold text-primary-foreground">{level}</span>
+                  <span className="text-[10px] font-extrabold text-primary-foreground">{level}</span>
                 </div>
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <p className="text-sm font-bold text-foreground truncate">{userName}</p>
-                  <span className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[8px] font-extrabold ${planBadgeClass}`}>
+                  <span className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${planBadgeClass}`}>
                     <Crown className="w-2.5 h-2.5" />
                     {planLabel}
                   </span>
                 </div>
                 <p className="text-[10px] text-muted-foreground/50 truncate">{userEmail}</p>
                 {planExpiryLabel && (
-                  <p className={`mt-0.5 text-[9px] font-semibold truncate ${expiryIsUrgent ? 'text-warning' : 'text-muted-foreground/70'}`}>
+                  <p className={`mt-0.5 text-[10px] font-semibold truncate ${expiryIsUrgent ? 'text-warning' : 'text-muted-foreground/70'}`}>
                     {planExpiryLabel}
                   </p>
                 )}
                 <div className="flex items-center gap-1.5 mt-1">
-                  <span className="px-1.5 py-0.5 rounded-full bg-primary/12 text-primary text-[8px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-full bg-primary/12 text-primary text-[10px] font-bold">
                     Level {level}
                   </span>
-                  <span className="text-[8px] text-muted-foreground/40">•</span>
-                  <span className="text-[8px] text-muted-foreground/50 font-semibold">{tag}</span>
+                  <span className="text-[10px] text-muted-foreground/40">•</span>
+                  <span className="text-[10px] text-muted-foreground/50 font-semibold">{tag}</span>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/40 transition-colors" />
@@ -181,10 +181,10 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 />
               </div>
               <div className="flex justify-between mt-0.5">
-                <span className="text-[7px] text-muted-foreground/40 font-mono">
+                <span className="text-[10px] text-muted-foreground/40 font-mono">
                   {Math.max(0, xp).toLocaleString()} / {Math.max(0, xp - xpInLevel + xpToNext).toLocaleString()} XP
                 </span>
-                <span className="text-[7px] text-muted-foreground/40 font-mono">{`${Math.max(0, Math.round(progress))}%`}</span>
+                <span className="text-[10px] text-muted-foreground/40 font-mono">{`${Math.max(0, Math.round(progress))}%`}</span>
               </div>
             </div>
           </button>
@@ -239,14 +239,14 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               const title = 'Algo Insight';
               const text = 'Check out Algo Insight — AI-powered market analysis & paper trading. Download:';
               if (Capacitor.isNativePlatform()) {
-                Share.share({ title, text, url: PLAY_STORE_URL, dialogTitle: 'Share Algo Insight' }).catch(() => {});
+                Share.share({ title, text, url: storeUrlForCurrentPlatform(), dialogTitle: 'Share Algo Insight' }).catch(() => {});
                 return;
               }
               if (typeof navigator !== 'undefined' && (navigator as any).share) {
-                (navigator as any).share({ title, text, url: PLAY_STORE_URL }).catch(() => {});
+                (navigator as any).share({ title, text, url: storeUrlForCurrentPlatform() }).catch(() => {});
                 return;
               }
-              navigator.clipboard.writeText(`${text} ${PLAY_STORE_URL}`)
+              navigator.clipboard.writeText(`${text} ${storeUrlForCurrentPlatform()}`)
                 .then(() => toast.success('Link copied to clipboard'))
                 .catch(() => {});
             }} />
@@ -318,7 +318,7 @@ function QuickStat({ icon, label, value, highlight, valueColor }: {
     >
       <div className="flex justify-center">{icon}</div>
       <p className={`text-xs font-bold font-mono ${valueColor || 'text-foreground'}`}>{value}</p>
-      <p className="text-[7px] text-muted-foreground/50 uppercase tracking-wider">{label}</p>
+      <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">{label}</p>
     </div>
   );
 }

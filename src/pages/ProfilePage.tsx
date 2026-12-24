@@ -1,3 +1,4 @@
+import { APP_VERSION, BUILD_NUMBER } from '@/lib/appVersion';
 import { ArrowLeft, Trophy, Zap, Check, Lock, Flame, ChevronDown, ChevronUp } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -16,8 +17,10 @@ import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { getUserCounter } from '@/lib/userLocalStorage';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import { buildAllTrades } from '@/lib/tradeCounting';
+import { countTradeMarkets, useSymbolDirectory } from '@/lib/tradeMarkets';
 import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import AchievementIcon from '@/components/AchievementIcon';
+import type { AchievementIconName } from '@/lib/achievementIcons';
 import { useAchievementProfit } from '@/hooks/useAchievementProfit';
 
 import AvatarPicker from '@/components/AvatarPicker';
@@ -27,7 +30,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
 import BrandWordmark from '@/components/BrandWordmark';
 
-const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
+const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: AchievementIconName }> = {
   trading: { label: 'Trading', iconName: 'bar-chart-3' },
   market: { label: 'Markets', iconName: 'globe' },
   learning: { label: 'Learning', iconName: 'brain' },
@@ -66,6 +69,7 @@ export default function ProfilePage() {
     if (user) trackFeatureUse('profile_visits').catch(() => {});
   }, [user, trackFeatureUse]);
 
+  const directory = useSymbolDirectory();
   // ─── Compute live progress stats for achievements ───
   const stats: AchievementStats = useMemo(() => {
     // Shared counter: stocks + crypto + SIP (buys and sells) — src/lib/tradeCounting.ts
@@ -85,23 +89,7 @@ export default function ProfilePage() {
     // watermark hasn't loaded yet.
     const totalProfit = Math.max(profitWatermark.highest, liveCurrentProfit);
     const safeWatchlist = watchlist ?? [];
-    const usSymbols = new Set(
-      safeWatchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
-    );
-    const inSymbols = new Set(
-      safeWatchlist.filter(w => w.yahooSymbol?.endsWith('.NS') || w.yahooSymbol?.endsWith('.BO')).map(w => w.symbol)
-    );
-    const isUsSymbol = (sym: string) => {
-      if (usSymbols.has(sym)) return true;
-      if (inSymbols.has(sym)) return false;
-      return /^[A-Z]{1,5}$/.test(sym);
-    };
-    const usMarketTrades = trades.filter(t => isUsSymbol(t.symbol)).length;
-    const inMarketTrades = trades.length - usMarketTrades;
-    const marketsTraded =
-      (inMarketTrades > 0 ? 1 : 0) +
-      (usMarketTrades > 0 ? 1 : 0) +
-      (cryptoTrades.length > 0 ? 1 : 0);
+    const { usMarketTrades, marketsTraded } = countTradeMarkets(trades, cryptoTrades.length, directory);
     const mastery = getOverallMastery();
     const learningTermsMastered = mastery.filter(m => m.mastered).length;
     const learnRaw = getLearningProgress();
@@ -137,7 +125,7 @@ export default function ProfilePage() {
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak, user, level, trackingVersion, profitWatermark.highest]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, directory, streak.currentStreak, user, level, trackingVersion, profitWatermark.highest]);
 
   // Sync live profit up to the server watermark whenever it grows.
   useEffect(() => {
@@ -160,7 +148,7 @@ export default function ProfilePage() {
         {/* ─── Header ─── */}
         <div className="px-4 pt-3 safe-area-top">
           <div className="flex items-center gap-3 mb-4">
-            <Link to="/" className="p-2 -ml-2 rounded-xl hover:bg-muted/20 active:scale-95 transition-transform">
+            <Link aria-label="Back" to="/" className="p-2 -ml-2 rounded-xl hover:bg-muted/20 active:scale-95 transition-transform">
               <ArrowLeft className="w-5 h-5 text-foreground" />
             </Link>
             <h1 className="text-sm font-semibold text-foreground">Profile & Achievements</h1>
@@ -178,15 +166,15 @@ export default function ProfilePage() {
                 <AchievementIcon name={avatarPreset.icon} className="w-6 h-6 text-primary" />
               </div>
               <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary flex items-center justify-center border-2 border-background">
-                <span className="text-[8px] font-extrabold text-primary-foreground">{level}</span>
+                <span className="text-[10px] font-extrabold text-primary-foreground">{level}</span>
               </div>
             </button>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-foreground truncate">{userName}</p>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="px-1.5 py-0.5 rounded-md bg-primary/15 text-primary text-[9px] font-bold">Lvl {level}</span>
-                <span className="text-[9px] text-muted-foreground/50">•</span>
-                <span className="text-[9px] text-muted-foreground/60 font-medium">{tag}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-primary/15 text-primary text-[10px] font-bold">Lvl {level}</span>
+                <span className="text-[10px] text-muted-foreground/50">•</span>
+                <span className="text-[10px] text-muted-foreground/60 font-medium">{tag}</span>
               </div>
             </div>
             {rewardStreak > 0 && (
@@ -194,8 +182,8 @@ export default function ProfilePage() {
                 background: 'linear-gradient(135deg, rgba(251,146,60,0.15), rgba(251,146,60,0.05))',
                 border: '1px solid rgba(251,146,60,0.2)',
               }}>
-                <Flame className="w-3.5 h-3.5 text-orange-400" fill="currentColor" />
-                <span className="text-[10px] font-bold text-orange-400">{rewardStreak}</span>
+                <Flame className="w-3.5 h-3.5 text-orange-700 dark:text-orange-400" fill="currentColor" />
+                <span className="text-[10px] font-bold text-orange-700 dark:text-orange-400">{rewardStreak}</span>
               </div>
             )}
           </div>
@@ -212,7 +200,7 @@ export default function ProfilePage() {
                 }}
               />
             </div>
-            <div className="flex items-center justify-between text-[9px]">
+            <div className="flex items-center justify-between text-[10px]">
               <span className="text-muted-foreground/50 font-mono">
                 {Math.max(0, xp).toLocaleString()} / {Math.max(0, xp - xpInLevel + xpToNext).toLocaleString()} XP
               </span>
@@ -224,8 +212,8 @@ export default function ProfilePage() {
         {/* ─── Summary Pills ─── */}
         <div className="flex gap-2 mx-4 mb-4">
           <SummaryPill icon={<Trophy className="w-3 h-3 text-primary" />} label="Completed" value={`${completedCount}/${totalCount}`} />
-          <SummaryPill icon={<Zap className="w-3 h-3 text-yellow-400" />} label="Total XP" value={xp.toLocaleString()} />
-          <SummaryPill icon={<Flame className="w-3 h-3 text-orange-400" />} label="Streak" value={`${rewardStreak}d`} />
+          <SummaryPill icon={<Zap className="w-3 h-3 text-yellow-700 dark:text-yellow-400" />} label="Total XP" value={xp.toLocaleString()} />
+          <SummaryPill icon={<Flame className="w-3 h-3 text-orange-700 dark:text-orange-400" />} label="Streak" value={`${rewardStreak}d`} />
         </div>
 
         {/* ─── Profile Details (editable) ─── */}
@@ -253,7 +241,7 @@ export default function ProfilePage() {
               }}
             />
           </div>
-          <p className="text-[9px] text-muted-foreground/50 mt-1.5 font-mono">{completedCount} of {totalCount} achievements unlocked</p>
+          <p className="text-[10px] text-muted-foreground/50 mt-1.5 font-mono">{completedCount} of {totalCount} achievements unlocked</p>
         </div>
 
         {/* ─── Achievement Categories (Collapsible) ─── */}
@@ -275,7 +263,7 @@ export default function ProfilePage() {
                   <div className="flex-1 min-w-0 text-left">
                     <div className="flex items-center gap-2">
                       <p className="text-[11px] font-bold text-foreground">{label}</p>
-                      <span className="text-[9px] text-muted-foreground/50 font-mono">{unlocked}/{total}</span>
+                      <span className="text-[10px] text-muted-foreground/50 font-mono">{unlocked}/{total}</span>
                     </div>
                     <div className="relative h-1 rounded-full overflow-hidden mt-1" style={{ background: 'rgba(255,255,255,0.06)' }}>
                       <div
@@ -312,7 +300,7 @@ export default function ProfilePage() {
         {/* ─── App Version ─── */}
         <div className="px-4 pb-6 pt-2">
           <p className="flex items-center justify-center gap-1 text-center text-[10px] text-muted-foreground/40 font-mono">
-            <BrandWordmark /> <span>v5.0 • Build 50</span>
+            <BrandWordmark /> <span>v{APP_VERSION} • Build {BUILD_NUMBER}</span>
           </p>
         </div>
       </div>
@@ -332,7 +320,7 @@ function SummaryPill({ icon, label, value }: { icon: React.ReactNode; label: str
     }}>
       <div className="flex items-center justify-center gap-1 mb-0.5">{icon}</div>
       <p className="text-[11px] font-extrabold text-foreground font-mono">{value}</p>
-      <p className="text-[8px] text-muted-foreground/40 uppercase tracking-wider">{label}</p>
+      <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">{label}</p>
     </div>
   );
 }
@@ -387,7 +375,7 @@ function AchievementCard({ achievement, unlocked, progress }: {
         <p className={`text-[11px] font-bold leading-tight ${unlocked ? 'text-foreground' : 'text-foreground/80'}`}>
           {localizeMoneyText(achievement.title)}
         </p>
-        <p className="text-[9px] text-muted-foreground/60 leading-snug mt-0.5">{localizeMoneyText(achievement.description)}</p>
+        <p className="text-[10px] text-muted-foreground/60 leading-snug mt-0.5">{localizeMoneyText(achievement.description)}</p>
 
         {showBar && (
           <div className="mt-1.5">
@@ -401,17 +389,17 @@ function AchievementCard({ achievement, unlocked, progress }: {
               />
             </div>
             <div className="flex items-center justify-between mt-0.5">
-              <span className="text-[8px] font-mono text-muted-foreground/60">
+              <span className="text-[10px] font-mono text-muted-foreground/60">
                 {formatProgressLabel(progress)}
               </span>
-              <span className="text-[8px] font-bold text-primary/70">{Math.round(progress.percent)}%</span>
+              <span className="text-[10px] font-bold text-primary/70">{Math.round(progress.percent)}%</span>
             </div>
           </div>
         )}
 
         <div className="flex items-center gap-1 mt-1">
           <Zap className="w-2.5 h-2.5 text-primary/60" />
-          <span className="text-[8px] font-bold text-primary/60">+{achievement.xpReward} XP</span>
+          <span className="text-[10px] font-bold text-primary/60">+{achievement.xpReward} XP</span>
         </div>
       </div>
 

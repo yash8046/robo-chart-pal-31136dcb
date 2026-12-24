@@ -66,7 +66,7 @@ export default function TextSizePage() {
         </div>
 
         <p className="text-[10px] text-muted-foreground">
-          This setting is saved on this device. It affects only this app — the system Android / iOS text size still rules everywhere else.
+          This setting is saved on this device. It affects only this app — the system text size still rules everywhere else.
         </p>
       </section>
     </ToolLayout>

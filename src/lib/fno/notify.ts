@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { currentUser } from '@/lib/currentUser';
 import type { OrderEvent } from '../../../supabase/functions/_shared/options/orders';
 
 const URL = '/#/fno?tab=positions';
@@ -7,7 +8,7 @@ const URL = '/#/fno?tab=positions';
 /** Same self-push path as equity limit notifications (category price_alert, dedupe keys). */
 async function sendPush(title: string, body: string, data: Record<string, string>) {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     if (!user?.id) return;
     await supabase.functions.invoke('send-push', { body: { user_ids: [user.id], title, body, category: 'price_alert', ignore_daily_cap: true, data: { url: URL, ...data } } });
   } catch (e) { console.warn('[fno push] failed', e); }

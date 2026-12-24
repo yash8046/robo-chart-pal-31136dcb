@@ -35,7 +35,7 @@ import { PACK_500 } from './indicatorPack500';
 
 // Per-pane scaleMargins. We stack oscillators in their own bottom pane.
 const OSC_MARGINS = { top: 0.72, bottom: 0.02 };
-const VOL_MARGINS = { top: 0.82, bottom: 0 }; // matches existing volume series
+ // matches existing volume series
 
 const mkLine = (chart: IChartApi, color: string, title: string, paneId?: string, dash = false): ISeriesApi<'Line'> => {
   const s = chart.addSeries(LineSeries, {

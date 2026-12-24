@@ -13,24 +13,15 @@
 //     high volatility w/o trend, sideways structure.
 // =============================================================================
 
-import {
-  type OHLCV,
-  calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands,
-  calcADX, calcDMI,
-} from '@/lib/technicalIndicators';
+import { type OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcDMI } from '@/lib/technicalIndicators';
 import {
   type AnalysisOutput, type FactorScores, type FactorWeights, type Bias, type MarketStatus,
   type EngineDiagnostics, type ConfidenceLevel, type RiskLevel, type DirectionLabel,
   type ClassifiedFactors, type ClassifiedFactor, type DataQuality, type DataQualityGate,
-  type InvalidationBlock, type MtfRow, type KeyFactorPair,
-  DEFAULT_WEIGHTS, TIMEFRAME_WEIGHTS, DIRECTIONAL_WEIGHTS, selectWeights,
+  type InvalidationBlock, type MtfRow, type KeyFactorPair, TIMEFRAME_WEIGHTS,
+  selectWeights,
 } from './types';
-import {
-  computeAdaptiveWeights,
-  computeAdaptiveConfidence,
-  filterTimeframesByConviction,
-  type AdaptiveFactorKey,
-} from './marketRegimeClassifier';
+import { computeAdaptiveWeights, computeAdaptiveConfidence, filterTimeframesByConviction } from './marketRegimeClassifier';
 
 
 // ---------- small utils ----------
@@ -764,10 +755,6 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     riskFactors: [],
     commentary: '',
   };
-}
-
-export function biasLabel(b: Bias): string {
-  return b === 'BULLISH' ? 'BULLISH BIAS' : b === 'BEARISH' ? 'BEARISH BIAS' : 'NEUTRAL BIAS';
 }
 
 /**

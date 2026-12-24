@@ -45,6 +45,8 @@ export interface AiJobOptions<T> {
    * the database using server time) is returned without calling the AI.
    */
   force?: boolean;
+  /** False for a stand-in without an AI answer: returned, but never stored or announced. */
+  isAiResult?: (result: T) => boolean;
   /** Called when a still-valid cached analysis was served from the database. */
   onCacheHit?: (row: AiAnalysisJobRow) => void;
   /** Computes the dynamic expiry for the produced analysis. */
@@ -95,19 +97,7 @@ export function runAiJob<T>(
         options.onCacheHit?.(row);
         return row.result as T;
       }
-      if (row && row.error === 'LOCKED') {
-        // A still-valid stored analysis exists but the user could not be
-        // charged for it. Never regenerate (that would hand out a fresh
-        // analysis for free) — surface the credit error instead.
-        toast.error('Not enough credits', {
-          description: 'You need credits to view this AI analysis.',
-        });
-        const err: any = new Error('INSUFFICIENT_CREDITS');
-        err.code = 'INSUFFICIENT_CREDITS';
-        throw err;
-      }
       if (row && row.status === 'completed') {
-
         // Expired/invalid stored analysis — force a brand-new job row.
         const fresh = await startJob({
           assetKey: meta.assetKey,
@@ -135,13 +125,17 @@ export function runAiJob<T>(
         if (serverJobId) await releaseJob(serverJobId, 'Served from cache').catch(() => {});
         return result;
       }
+      if (!result || options.isAiResult?.(result) === false) {
+        if (serverJobId) await releaseJob(serverJobId, 'No AI answer').catch(() => {});
+        return result;
+      }
 
       let persisted = false;
       if (serverJobId && options.computeExpiry) {
         try {
           const expiry = options.computeExpiry(result);
           const row = await completeJob(serverJobId, result, expiry);
-          if (row) {
+          if (row?.status === 'completed') {
             persisted = true;
             options.onPersisted?.(row);
           }
@@ -195,10 +189,6 @@ export function runAiJob<T>(
 
   inflight.set(key, { promise, startedAt: Date.now(), jobId: null });
   return promise;
-}
-
-export function isAiJobInflight(key: string): boolean {
-  return inflight.has(key);
 }
 
 /**

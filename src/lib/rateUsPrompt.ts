@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { isAppleStore, requestAppleReview } from '@/lib/appleBillingService';
 
 const KEY = 'rateUs:v1';
 
@@ -19,6 +20,8 @@ function write(s: State) {
 const DAY = 24 * 60 * 60 * 1000;
 
 function dispatch() {
+  // Apple disallows custom rating prompts (5.6.1): iOS uses the system one.
+  if (isAppleStore()) { void requestAppleReview(); return; }
   try {
     window.dispatchEvent(new CustomEvent('algoinsight:rate-us-show'));
   } catch {}

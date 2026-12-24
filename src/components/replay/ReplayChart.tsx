@@ -1,7 +1,8 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
 import { BarChart3, Crosshair, Minus, TrendingUp, Undo2, Redo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import ChartOverlay from '@/components/ChartOverlay';
 import ChartDrawingTools from '@/components/ChartDrawingTools';
 import IndicatorManagerModal from '@/components/IndicatorManagerModal';
@@ -17,7 +18,7 @@ const BAR_SPACING = 7;
 /** Session times are NSE (IST); the axis must not show the viewer's or UTC clock. */
 const istClock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
 const RIGHT_OFFSET = 6;
-const cssColor = (token: string) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()})`;
+const cssColor = (token: string, alpha = 1) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()} / ${alpha})`;
 const inr = (n: number) => `${n < 0 ? '-' : '+'}₹${Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 // Match the LIVE chart exactly: currency-aware price labels (₹/$) and a
@@ -46,7 +47,7 @@ export interface ChartPosition { id: string; side: 'buy' | 'sell'; lots: number;
 /** A ledger action plotted on the chart: entry or exit at a bar, exits carry the realized P&L. */
 export interface ChartFill { time: number; side: 'buy' | 'sell'; kind: 'entry' | 'exit'; lots: number; pnl?: number }
 
-function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0, fills = [], contextBars = [] }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number; fills?: ChartFill[]; contextBars?: ReplayBar[] }) {
+function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced, positions = [], pnl = null, netLots = 0, fills = [], contextBars = [], timeframeControls }: { dataset: ReplayDataset; contract: ReplayContract; timestamp: number; timeframe: number; userId: string; advanced: boolean; positions?: ChartPosition[]; pnl?: number | null; netLots?: number; fills?: ChartFill[]; contextBars?: ReplayBar[]; /** Phone layout: timeframes share the tool row, so tools collapse to icons. */ timeframeControls?: ReactNode }) {
   const container = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<IChartApi | null>(null);
   const [series, setSeries] = useState<ISeriesApi<'Candlestick'> | null>(null);
@@ -134,11 +135,11 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     // Match LIVE chart: volume bars inherit each candle's direction colour
     // (green for close ≥ open, red for close < open) at 40% alpha so the
     // histogram reinforces the OHLC story instead of a flat gray band.
-    const up = cssColor('--gain');
-    const down = cssColor('--loss');
+    const up = cssColor('--gain', 0.4);
+    const down = cssColor('--loss', 0.4);
     if (changed || bars.length < last.current.length || bars[0]?.time !== last.current.first) {
       const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
-      const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0, color: `${bar.close >= bar.open ? up : down}66` }));
+      const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0, color: bar.close >= bar.open ? up : down }));
       series.setData(priceBars);
       volume.current?.setData(volumeBars);
       // Frame the view once per contract/timeframe (warm-up bars + right gap); afterwards the
@@ -149,7 +150,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
       for (let i = Math.max(0, last.current.length - 1); i < bars.length; i++) {
         const tail = { ...bars[i], time: bars[i].time as Time };
         series.update(tail);
-        if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume, color: `${tail.close >= tail.open ? up : down}66` });
+        if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume, color: tail.close >= tail.open ? up : down });
       }
     }
     last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length, first: bars[0]?.time };
@@ -207,15 +208,17 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     const u2 = subscribeToRate(() => refresh());
     return () => { try { u1(); } catch {} try { u2(); } catch {} };
   }, [api]);
+  const compact = !!timeframeControls;
   return <div className="flex h-full min-h-0 flex-col">
-    <div className="replay-glass flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1">
-      <Button variant="ghost" size="sm" className="min-h-11" onClick={() => setIndicatorsOpen(true)}><BarChart3 />Indicators</Button>
+    <div className={cn('replay-glass flex shrink-0 items-center border-b border-border', compact ? 'px-1' : 'gap-1 overflow-x-auto px-2 py-1')}>
+      {timeframeControls}
+      <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={cn('min-h-11', compact && 'min-w-11 shrink-0')} aria-label="Indicators" onClick={() => setIndicatorsOpen(true)}><BarChart3 />{!compact && 'Indicators'}</Button>
       {advanced ? <ChartDrawingTools activeMode={drawings.drawingMode} onModeChange={drawings.setDrawingMode} drawings={drawings.drawings} onClearAll={drawings.clearAllDrawings} onUndo={drawings.undo} onRedo={drawings.redo} canUndo={drawings.canUndo} canRedo={drawings.canRedo} /> : <>
-        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Crosshair" aria-label="Crosshair" onClick={() => drawings.setDrawingMode('none')}><Crosshair /></Button>
+        {(!compact || drawings.drawingMode !== 'none') && <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Crosshair" aria-label="Crosshair" onClick={() => drawings.setDrawingMode('none')}><Crosshair /></Button>}
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Horizontal level" aria-label="Horizontal level" onClick={() => drawings.setDrawingMode('hline')}><Minus /></Button>
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Trendline" aria-label="Trendline" onClick={() => drawings.setDrawingMode('trendline')}><TrendingUp /></Button>
-        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Undo drawing" aria-label="Undo drawing" disabled={!drawings.canUndo} onClick={drawings.undo}><Undo2 /></Button>
-        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Redo drawing" aria-label="Redo drawing" disabled={!drawings.canRedo} onClick={drawings.redo}><Redo2 /></Button>
+        {(!compact || drawings.canUndo) && <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Undo drawing" aria-label="Undo drawing" disabled={!drawings.canUndo} onClick={drawings.undo}><Undo2 /></Button>}
+        {(!compact || drawings.canRedo) && <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Redo drawing" aria-label="Redo drawing" disabled={!drawings.canRedo} onClick={drawings.redo}><Redo2 /></Button>}
       </>}
     </div>
     <div className="relative min-h-0 flex-1 overscroll-contain touch-none" data-replay-chart>

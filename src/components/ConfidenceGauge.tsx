@@ -119,7 +119,7 @@ export default function ConfidenceGauge({
       }}
     >
       <span
-        className="text-[9px] text-muted-foreground font-mono uppercase tracking-[0.14em] mb-1.5"
+        className="text-[10px] text-muted-foreground font-mono uppercase tracking-[0.14em] mb-1.5"
       >
         {label}
       </span>

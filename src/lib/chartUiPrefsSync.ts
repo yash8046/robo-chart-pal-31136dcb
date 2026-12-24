@@ -7,6 +7,7 @@
  * restores the same layout.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { currentUser } from '@/lib/currentUser';
 import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 import type { DrawingMode } from '@/components/ChartDrawingTools';
 import type { DockItemId } from '@/hooks/useDockOrder';
@@ -64,7 +65,7 @@ function writeLocal(prefs: ChartUiPrefs) {
 
 async function pushNow() {
   if (usesLocalIosPreferences()) return;
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentUser();
   if (!user) return;
   const prefs = readLocal();
   const json = JSON.stringify(prefs);
@@ -87,7 +88,7 @@ let hydrated = false;
 export async function hydrateChartUiPrefs() {
   if (usesLocalIosPreferences()) return;
   if (hydrated) return;
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentUser();
   if (!user) return;
   hydrated = true;
 

@@ -10,7 +10,6 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, X } from 'lucide-react';
 import { loadChartType, saveChartType, type ChartType } from '@/lib/chartTypes';
-import ChartTypeMenu from '@/components/ChartTypeMenu';
 import ExplainChartButton from '@/components/ExplainChartButton';
 import ExplainChartChooser from '@/components/ExplainChartChooser';
 
@@ -18,7 +17,7 @@ import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { supabase } from '@/integrations/supabase/client';
 import { lookupYahooSymbol } from '@/lib/symbolDirectory';
-import { displayStockSymbol } from '@/lib/displaySymbols';
+import { chartStockLabel, displayStockSymbol } from '@/lib/displaySymbols';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 
@@ -369,8 +368,7 @@ function SpotChartsPage() {
   // Suffix display: NIFTY 50 stays bare, US stocks bare, Indian get .NS
   const currentSymbolDisplay = (() => {
     if (mode !== 'stocks') return CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair;
-    if (displayStockSymbol(selectedSymbol) !== selectedSymbol) return displayStockSymbol(selectedSymbol);
-    return marketRegion === 'US' ? selectedSymbol : `${selectedSymbol}.NS`;
+    return chartStockLabel(selectedSymbol, marketRegion);
   })();
   const currentSymbol = currentSymbolDisplay;
 
@@ -419,9 +417,7 @@ function SpotChartsPage() {
     const paneLabel = pane === 1
       ? currentSymbolDisplay
       : mode === 'stocks'
-        ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
-            ? displayStockSymbol(pane2Symbol)
-            : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
+        ? chartStockLabel(pane2Symbol, pane2Region)
         : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair);
     const activePaneTf = pane === 1
       ? activeTf
@@ -523,20 +519,24 @@ function SpotChartsPage() {
       // own safe-area padding) occupies.
       setBottomNavReserve(Math.max(0, Math.round(vh - r.top)));
     };
+    // A live chart changes the page constantly: measure once per burst of changes, and again when the bar stops moving.
+    let pending = 0;
+    const schedule = () => { if (!pending) pending = window.setTimeout(() => { pending = 0; measure(); }, 150); };
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(schedule);
     const nav = document.querySelector('[data-mobile-bottom-nav]') as HTMLElement | null;
     if (nav) ro.observe(nav);
-    const mo = new MutationObserver(measure);
+    document.addEventListener('transitionend', schedule, true);
+    const mo = new MutationObserver(schedule);
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     window.visualViewport?.addEventListener('resize', measure);
     window.addEventListener('resize', measure);
-    const id = window.setInterval(measure, 500);
     return () => {
+      window.clearTimeout(pending);
       ro.disconnect(); mo.disconnect();
+      document.removeEventListener('transitionend', schedule, true);
       window.visualViewport?.removeEventListener('resize', measure);
       window.removeEventListener('resize', measure);
-      window.clearInterval(id);
     };
   }, [fullscreen]);
 
@@ -546,6 +546,7 @@ function SpotChartsPage() {
 
   return (
     <DesktopLayout>
+    <h1 className="sr-only">Charts</h1>
     <div
       className="chart-safe-boundary-debug flex flex-col h-[100dvh] overflow-hidden"
       style={{
@@ -596,7 +597,7 @@ function SpotChartsPage() {
               <div className="absolute top-full left-0 z-[200] w-72 glass-card-strong rounded-xl mt-1 overflow-hidden animate-fade-slide-up">
                 <div className="flex items-center gap-2 px-3 py-3 border-b border-border/20">
                   <Search className="w-3.5 h-3.5 text-muted-foreground/60" />
-                  <input
+                  <input aria-label="Search symbol"
                     autoFocus
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -653,7 +654,7 @@ function SpotChartsPage() {
                               <div className="font-sans font-semibold truncate">{displayStockSymbol(item.symbol)}</div>
                               <div className="text-[10px] text-muted-foreground/60 truncate">{item.name}</div>
                             </div>
-                            <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold flex-shrink-0 ${
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold flex-shrink-0 ${
                               isIndian ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
                             }`}>
                               {isIndian ? '🇮🇳 NSE' : '🇺🇸 US'}

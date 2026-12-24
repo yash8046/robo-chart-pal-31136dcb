@@ -5,4 +5,6 @@ export const STORE_LINKS = {
 } as const;
 
 export const WEB_APP_URL = '/?app=1#/';
-export const GOOGLE_PLAY_URL = STORE_LINKS.google;
+
+/** Opens this app's subscription in the Play Store, where Android users cancel. */
+export const GOOGLE_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions?package=com.algo.insight';

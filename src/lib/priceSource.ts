@@ -163,22 +163,3 @@ function unavailable(symbol: string, at: number): PricedResult {
   };
 }
 
-/** Short display label for the provenance badge next to a price. */
-export function priceSourceLabel(source: PriceSource): string {
-  switch (source) {
-    case 'groww-upstream': return 'Groww';
-    case 'yahoo-finance':  return 'Yahoo';
-    case 'cache':          return 'Cached';
-    case 'unavailable':    return '—';
-  }
-}
-
-/** Tailwind color class for the badge. */
-export function priceSourceColor(source: PriceSource): string {
-  switch (source) {
-    case 'groww-upstream': return 'border-primary/40 bg-primary/10 text-primary';
-    case 'yahoo-finance':  return 'border-warning/40 bg-warning/10 text-warning';
-    case 'cache':          return 'border-border/50 bg-card/40 text-muted-foreground';
-    case 'unavailable':    return 'border-border/50 bg-card/40 text-muted-foreground';
-  }
-}

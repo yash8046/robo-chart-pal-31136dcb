@@ -71,19 +71,19 @@ export default function FnoMobileFutures({ quote, board, source, sourceMessage, 
                 </p>
                 <p className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
                   <span>Lot {f.lotSize}</span>
-                  <span>
+                  {f.ltp > 0 && <span>
                     Basis <span className={cn('font-mono', f.basis >= 0 ? 'text-gain' : 'text-loss')}>
                       {f.basis >= 0 ? '+' : ''}{f.basis.toFixed(2)}
                     </span>
-                  </span>
+                  </span>}
                   {live && oiLabel && <span>OI {oiLabel}</span>}
                   {live && volLabel && <span>Vol {volLabel}</span>}
                 </p>
               </div>
               <div className="text-right font-mono">
-                <p className="text-[9px] uppercase tracking-wider text-muted-foreground">{live ? 'LTP' : 'Fair value'}</p>
-                <p className="text-sm font-bold tabular-nums">{inr(f.ltp)}</p>
-                {f.changePct !== null && (
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{live ? 'LTP' : 'Fair value'}</p>
+                <p className="text-sm font-bold tabular-nums">{f.ltp > 0 ? inr(f.ltp) : '—'}</p>
+                {f.ltp > 0 && f.changePct !== null && (
                   <p className={cn('flex items-center justify-end gap-0.5 text-[11px] font-semibold', positive ? 'text-gain' : 'text-loss')}>
                     {positive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                     {f.changePct >= 0 ? '+' : ''}{f.changePct.toFixed(2)}%

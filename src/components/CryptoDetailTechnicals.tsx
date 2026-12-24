@@ -119,15 +119,15 @@ export function CryptoDetailTechnicals({ pair, interval, adSlot }: { pair: strin
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-gain/10 p-2.5">
-            <p className="text-[9px] font-bold text-gain/80 uppercase tracking-wider">Bullish</p>
+            <p className="text-[10px] font-bold text-gain/80 uppercase tracking-wider">Bullish</p>
             <p className="text-lg font-black text-gain">{counts.bullish}</p>
           </div>
           <div className="rounded-xl bg-muted/20 p-2.5">
-            <p className="text-[9px] font-bold text-muted-foreground/70 uppercase tracking-wider">Neutral</p>
+            <p className="text-[10px] font-bold text-muted-foreground/70 uppercase tracking-wider">Neutral</p>
             <p className="text-lg font-black text-foreground">{counts.neutral}</p>
           </div>
           <div className="rounded-xl bg-loss/10 p-2.5">
-            <p className="text-[9px] font-bold text-loss/80 uppercase tracking-wider">Bearish</p>
+            <p className="text-[10px] font-bold text-loss/80 uppercase tracking-wider">Bearish</p>
             <p className="text-lg font-black text-loss">{counts.bearish}</p>
           </div>
         </div>

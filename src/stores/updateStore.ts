@@ -110,8 +110,3 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   reset: () => set({ severity: 'none', release: null, serverBlocked: false, lastCheckedAt: 0 }),
 }));
 
-/** Helper used by interceptors: blocking when mandatory or server-rejected. */
-export function isUpdateBlocking(): boolean {
-  const { severity, serverBlocked } = useUpdateStore.getState();
-  return serverBlocked || severity === 'mandatory';
-}

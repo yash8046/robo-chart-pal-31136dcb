@@ -88,7 +88,7 @@ export default function IndicatorManagerModal({
               <p className="text-[10px] text-muted-foreground">{indicators.length} active · {INDICATOR_LIBRARY.length} available</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground">
+          <button aria-label="Close" onClick={onClose} className="p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -97,7 +97,7 @@ export default function IndicatorManagerModal({
         <div className="px-4 py-2 flex-shrink-0">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <input
+            <input aria-label="Search indicators"
               type="text"
               placeholder="Search indicators…"
               value={search}
@@ -135,7 +135,7 @@ export default function IndicatorManagerModal({
                   Save current setup ({indicators.length} active)
                 </div>
                 <div className="flex gap-2">
-                  <input
+                  <input aria-label="Template name"
                     type="text"
                     value={tplName}
                     onChange={(e) => setTplName(e.target.value)}
@@ -234,7 +234,7 @@ export default function IndicatorManagerModal({
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-medium text-foreground truncate">{def.label}</span>
                         {activeCount > 0 && (
-                          <span className="text-[8px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded flex-shrink-0">
+                          <span className="text-[10px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded flex-shrink-0">
                             ×{activeCount}
                           </span>
                         )}
@@ -260,7 +260,7 @@ export default function IndicatorManagerModal({
         {/* Active indicators */}
         {indicators.length > 0 && (
           <div className="border-t border-border/30 px-3 py-2 flex-shrink-0 max-h-[40dvh] overflow-y-auto scrollbar-thin">
-            <div className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-1">Active</div>
+            <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 px-1">Active</div>
             <div className="space-y-0.5">
               {indicators.map(ind => {
                 const def = INDICATOR_INDEX[ind.type];
@@ -296,7 +296,7 @@ export default function IndicatorManagerModal({
                       <div className="px-2 pb-2 pt-1 grid grid-cols-2 gap-2 border-t border-border/20">
                         {def.params.map(p => (
                           <label key={p.key} className="block">
-                            <div className="text-[9px] text-muted-foreground mb-0.5">{p.label}</div>
+                            <div className="text-[10px] text-muted-foreground mb-0.5">{p.label}</div>
                             <input
                               type="number"
                               value={ind.params[p.key] ?? p.default}

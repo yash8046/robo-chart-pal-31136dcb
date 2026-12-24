@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Info, X, AlertTriangle, Target, BookOpen } from 'lucide-react';
+import { Info, AlertTriangle, Target, BookOpen } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { getTermEducation, recordTermTap, shouldShowHint, TRADING_TERMS } from '@/lib/tradingEducation';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -82,7 +82,7 @@ export default function InfoButton({ term, size = 12, className = '', showLearni
           <Info style={{ width: size, height: size }} />
         </button>
         {showLearningHint && showHint && createPortal(
-          <div className="fixed -translate-x-1/2 whitespace-nowrap px-2 py-1 rounded bg-primary text-primary-foreground text-[8px] font-medium shadow-lg animate-in fade-in-0 slide-in-from-bottom-2" style={{ top: hintPos.top, left: hintPos.left, zIndex: 2147483647 }}>
+          <div className="fixed -translate-x-1/2 whitespace-nowrap px-2 py-1 rounded bg-primary text-primary-foreground text-[10px] font-medium shadow-lg animate-in fade-in-0 slide-in-from-bottom-2" style={{ top: hintPos.top, left: hintPos.left, zIndex: 2147483647 }}>
             Tap ⓘ to learn
             <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary" />
           </div>,
@@ -137,7 +137,7 @@ export default function InfoButton({ term, size = 12, className = '', showLearni
               <p className="text-[11px] text-foreground leading-relaxed">{education.proTip}</p>
             </div>
 
-            <p className="text-[8px] text-muted-foreground/50 text-center pt-1">
+            <p className="text-[10px] text-muted-foreground/50 text-center pt-1">
               For educational purposes only. Not financial advice.
             </p>
           </div>

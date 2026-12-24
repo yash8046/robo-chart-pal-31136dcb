@@ -1,7 +1,7 @@
 // Pack 300: 100 more indicators — advanced MA family + extended oscillators.
 import type { IndicatorDef } from './indicatorLibrary';
 import type { OHLCV } from './technicalIndicators';
-import { calcSMA, calcEMA, calcRSI, calcATR, calcBollingerBands } from './technicalIndicators';
+import { calcSMA, calcEMA, calcRSI, calcATR } from './technicalIndicators';
 import {
   calcDEMA, calcTEMA, calcALMA, calcKAMA, calcZLEMA, calcT3, calcSMMA, calcLSMA, calcMcGinley,
   calcStochRSI, calcStochastic, calcChandelier, calcBBPercentB, calcBBWidth,

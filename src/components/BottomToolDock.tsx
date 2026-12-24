@@ -220,14 +220,14 @@ export default function BottomToolDock({
     window.visualViewport?.addEventListener('scroll', update);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
-    const id = window.setInterval(update, 500);
+    document.addEventListener('transitionend', update, true); // the bar above or below has finished moving
     return () => {
       ro.disconnect();
       window.visualViewport?.removeEventListener('resize', update);
       window.visualViewport?.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
-      window.clearInterval(id);
+      document.removeEventListener('transitionend', update, true);
     };
   }, [isFullscreen, isLandscapeSmall, isLargeViewport]);
 
@@ -498,7 +498,7 @@ export default function BottomToolDock({
                   <Icon className={`w-[18px] h-[18px] ${id === 'split' && !isLargeViewport ? 'rotate-90' : ''}`} strokeWidth={active ? 2.4 : 2} />
                   {badge != null && (
                     <span
-                      className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
+                      className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center text-white"
                       style={{ background: 'hsl(var(--primary))' }}
                     >
                       {badge > 99 ? '99+' : badge}
@@ -689,7 +689,7 @@ export default function BottomToolDock({
                     <Icon className={`${isLandscapeSmall ? 'w-4 h-4' : 'w-[18px] h-[18px]'} ${id === 'split' && !isLargeViewport ? 'rotate-90' : ''}`} strokeWidth={active ? 2.4 : 2} />
                     {badge != null && (
                       <span
-                        className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
+                        className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center text-white"
                         style={{ background: 'hsl(var(--primary))' }}
                       >
                         {badge > 99 ? '99+' : badge}
@@ -697,7 +697,7 @@ export default function BottomToolDock({
                     )}
                   </div>
                   <span
-                    className={`${isLandscapeSmall ? 'text-[8px]' : 'text-[9px]'} font-medium leading-none tracking-tight`}
+                    className={`${isLandscapeSmall ? 'text-[10px]' : 'text-[10px]'} font-medium leading-none tracking-tight`}
                     style={{ color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.9)' }}
                   >
                     {meta.label}

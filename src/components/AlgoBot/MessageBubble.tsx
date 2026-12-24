@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { User } from 'lucide-react';
 import AlgoBotFace from './AlgoBotFace';
@@ -9,6 +9,11 @@ import RedFlagCard from './cards/RedFlagCard';
 import AiTierBadge from '@/components/AiTierBadge';
 import AlgoReportRenderer, { tryParseReport } from './AlgoReportRenderer';
 import ForensicStatus from './ForensicStatus';
+
+/** Links come from an AI answer, so they open outside the app and never replace the page. */
+const MARKDOWN: Components = {
+  a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer nofollow">{children}</a>,
+};
 
 /**
  * PERF: This bubble re-renders on every streamed token of the *currently
@@ -81,7 +86,7 @@ function MessageBubbleImpl({ msg }: { msg: BotMessage }) {
                 {!msg.streaming && msg.aiTier && msg.aiTier !== 'free' && (
                   <div className="mb-1.5 -mt-0.5"><AiTierBadge tier={msg.aiTier} /></div>
                 )}
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>{msg.content}</ReactMarkdown>
                 {msg.streaming && <span className="inline-block w-1 h-3 bg-primary ml-0.5 animate-pulse rounded-sm" />}
               </div>
             )}

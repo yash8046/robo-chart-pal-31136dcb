@@ -1,5 +1,4 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useState } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
 import {
@@ -22,8 +21,6 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 import { detectSipStockMarket, formatSipExecutionLabel } from '@/lib/sipSchedule';
 import { useUserRegion } from '@/hooks/useUserRegion';
 
-const fmtCompact = (n: number) => formatCompact(n);
-
 const SIP_TYPE_META: Record<string, { icon: any; color: string; label: string }> = {
   fixed: { icon: TrendingUp, color: 'text-primary', label: 'Fixed' },
   smart: { icon: Zap, color: 'text-warning', label: 'Smart' },
@@ -45,15 +42,15 @@ function SipCard({ plan, onToggle, onDelete, userTimeZone }: { plan: SipPlan; on
           <div>
             <p className="text-sm font-bold text-foreground">{displayStockSymbol(plan.symbol)}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="text-[9px] text-muted-foreground/40 capitalize">{plan.asset_type}</span>
+              <span className="text-[10px] text-muted-foreground/40 capitalize">{plan.asset_type}</span>
             </div>
           </div>
         </div>
         <div className="flex gap-1">
-          <button onClick={onToggle} className="p-1.5 rounded-lg hover:bg-muted/50 transition-colors">
+          <button aria-label={isActive ? 'Pause SIP' : 'Resume SIP'} onClick={onToggle} className="p-1.5 rounded-lg hover:bg-muted/50 transition-colors">
             {isActive ? <Pause className="w-3.5 h-3.5 text-warning" /> : <Play className="w-3.5 h-3.5 text-gain" />}
           </button>
-          <button onClick={onDelete} className="p-1.5 rounded-lg hover:bg-muted/50 transition-colors">
+          <button aria-label="Delete SIP" onClick={onDelete} className="p-1.5 rounded-lg hover:bg-muted/50 transition-colors">
             <Trash2 className="w-3.5 h-3.5 text-loss/60" />
           </button>
         </div>
@@ -61,11 +58,11 @@ function SipCard({ plan, onToggle, onDelete, userTimeZone }: { plan: SipPlan; on
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Budget/mo</p>
+          <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">Budget/mo</p>
           <p className="font-mono text-xs font-bold text-foreground">{formatCompact(plan.monthly_budget)}</p>
         </div>
         <div>
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Next execution</p>
+          <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">Next execution</p>
           <p className={`text-xs font-semibold font-mono ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
             {isActive && plan.next_run_at
               ? (() => {
@@ -79,13 +76,13 @@ function SipCard({ plan, onToggle, onDelete, userTimeZone }: { plan: SipPlan; on
           </p>
         </div>
         <div>
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Status</p>
+          <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">Status</p>
           <p className={`text-xs font-semibold ${isActive ? 'text-gain' : 'text-muted-foreground'}`}>
             {isActive ? 'Active' : 'Paused'}
           </p>
         </div>
         <div>
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Started</p>
+          <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">Started</p>
           <p className="text-xs text-muted-foreground font-mono">
             {(() => {
               const isUs = plan.asset_type !== 'crypto' && plan.strategy?.includes('market:US');
@@ -115,9 +112,10 @@ function RecentTransactions() {
     <div className="rounded-2xl bg-card/40 p-4 space-y-3">
       <button
         onClick={() => setExpanded(e => !e)}
-        className="w-full flex items-center justify-between"
+        aria-expanded={expanded}
+        className="flex min-h-8 w-full items-center justify-between"
       >
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">
+        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
           Recent SIP Actions
         </p>
         {txns.length > 5 && (expanded ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/40" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/40" />)}
@@ -126,21 +124,21 @@ function RecentTransactions() {
         {shown.map(tx => (
           <div key={tx.id} className="flex items-center justify-between py-1.5 border-b border-border/10 last:border-0">
             <div className="flex items-center gap-2">
-              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
                 tx.action === 'buy' ? 'bg-gain/10 text-gain' : 'bg-muted/30 text-muted-foreground/60'
               }`}>
                 {tx.action.toUpperCase()}
               </span>
               <div>
                 <p className="text-xs font-semibold text-foreground">{displayStockSymbol(tx.symbol)}</p>
-                <p className="text-[9px] text-muted-foreground/40">{tx.reason?.substring(0, 40)}</p>
+                <p className="text-[10px] text-muted-foreground/40">{tx.reason?.substring(0, 40)}</p>
               </div>
             </div>
             <div className="text-right">
               {tx.action === 'buy' && (
                 <p className="text-xs font-mono font-bold text-foreground">{formatCompact(tx.total)}</p>
               )}
-              <p className="text-[9px] text-muted-foreground/40">
+              <p className="text-[10px] text-muted-foreground/40">
                 {new Date(tx.executed_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
               </p>
             </div>
@@ -154,7 +152,7 @@ function RecentTransactions() {
 export default function SipPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
-  const { data: plans, isLoading } = useSipPlans();
+  const { data: plans, isLoading, isError, refetch } = useSipPlans();
   const toggleStatus = useToggleSipStatus();
   const deleteSip = useDeleteSip();
   const { notification_timezone } = useUserRegion();
@@ -176,7 +174,7 @@ export default function SipPage() {
             <p className="text-[10px] text-muted-foreground/50">Systematic Investment Plan</p>
           </div>
           <div className="flex gap-2">
-            <Button
+            <Button aria-label={showCalc ? 'Hide return calculator' : 'Return calculator'}
               variant="ghost"
               size="icon"
               onClick={() => setShowCalc(c => !c)}
@@ -234,7 +232,13 @@ export default function SipPage() {
         )}
 
         {/* Empty State */}
-        {!isLoading && !plans?.length && !showCalc && (
+        {isError && !plans && (
+          <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-sm text-muted-foreground">Your SIPs could not be loaded.</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>
+          </div>
+        )}
+        {!isLoading && !isError && !plans?.length && !showCalc && (
           <div className="flex flex-col items-center justify-center py-16 space-y-4">
             <div className="p-4 rounded-2xl bg-primary/5">
               <TrendingUp className="w-8 h-8 text-primary/40" />
@@ -256,7 +260,7 @@ export default function SipPage() {
         <RecentTransactions />
 
         {/* Disclaimer */}
-        <p className="text-[9px] text-muted-foreground/30 text-center pb-2">
+        <p className="text-[10px] text-muted-foreground/30 text-center pb-2">
           Virtual money • Not financial advice • No real money involved
         </p>
       </div>

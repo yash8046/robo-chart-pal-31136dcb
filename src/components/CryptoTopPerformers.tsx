@@ -82,7 +82,7 @@ export default function CryptoTopPerformers({ onSelect }: { onSelect?: (symbol: 
               <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
               <span className="text-[13px] font-semibold text-foreground">Watchlist Gainers</span>
             </div>
-            <span className="text-[9px] text-muted-foreground/40 font-mono">Your Picks</span>
+            <span className="text-[10px] text-muted-foreground/40 font-mono">Your Picks</span>
           </div>
           <Grid items={gainers} />
         </div>
@@ -95,7 +95,7 @@ export default function CryptoTopPerformers({ onSelect }: { onSelect?: (symbol: 
               <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
               <span className="text-[13px] font-semibold text-foreground">Watchlist Losers</span>
             </div>
-            <span className="text-[9px] text-muted-foreground/40 font-mono">Your Picks</span>
+            <span className="text-[10px] text-muted-foreground/40 font-mono">Your Picks</span>
           </div>
           <Grid items={losers} />
         </div>

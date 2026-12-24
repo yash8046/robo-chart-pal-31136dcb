@@ -77,7 +77,8 @@ async function openPlayStore() {
 function pickPromo(wasTrade: boolean): 'upgrade' | 'rate' | null {
   const upgradeAvailable = !isAdFreeCached() && !isUpgradeDismissed();
   // Rate prompt only after a buy/sell ad, never after generic ad closes.
-  const rateAvailable = wasTrade && !hasRated();
+  // iOS never shows this one: custom rating prompts are disallowed (5.6.1) and it opens the Play Store.
+  const rateAvailable = wasTrade && !hasRated() && Capacitor.getPlatform() !== 'ios';
   if (upgradeAvailable && rateAvailable) return Math.random() < 0.5 ? 'upgrade' : 'rate';
   if (upgradeAvailable) return 'upgrade';
   if (rateAvailable) return 'rate';

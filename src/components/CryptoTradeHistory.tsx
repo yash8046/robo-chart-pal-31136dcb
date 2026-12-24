@@ -74,7 +74,7 @@ export default function CryptoTradeHistory() {
         <div className="flex items-center gap-2">
           <span className="text-[10px] text-muted-foreground/40 font-mono">{filteredTrades.length} trades</span>
           {trades.length > 0 && (
-            <button onClick={handleExport}
+            <button aria-label="Export trades" onClick={handleExport}
               className="flex items-center gap-1 px-2 py-1 text-[10px] rounded-lg bg-card/40 text-muted-foreground/50 hover:text-foreground/70 active:scale-95 transition-all duration-150">
               {saved ? <Check className="w-3 h-3 text-gain" /> : <Download className="w-3 h-3" />}
             </button>
@@ -103,25 +103,25 @@ export default function CryptoTradeHistory() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-[12px] font-semibold text-foreground/85">{pair?.label || trade.pair}</span>
-                    <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                       trade.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
                     }`}>
                       {trade.side === 'buy' ? 'Buy' : 'Sell'}
                     </span>
                     {trade.mode === 'sip' && (
-                      <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-primary/10 text-primary/80">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-primary/10 text-primary/80">
                         SIP
                       </span>
                     )}
                   </div>
-                  <p className="text-[9px] text-muted-foreground/30 mt-0.5 font-mono">
+                  <p className="text-[10px] text-muted-foreground/30 mt-0.5 font-mono">
                     {new Date(trade.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
                 <div className="text-right ml-3">
                   <p className="text-[11px] font-mono text-foreground/60">{formatINR(trade.price)}</p>
                   {(trade as any).charges !== undefined && (trade as any).charges > 0 && (
-                    <p className="text-[9px] font-mono text-muted-foreground/50">Fee {formatINR((trade as any).charges)}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground/50">Fee {formatINR((trade as any).charges)}</p>
                   )}
                   {trade.pnl !== undefined && (
                     <p className={`text-[11px] font-mono font-semibold ${trade.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
@@ -144,11 +144,11 @@ export default function CryptoTradeHistory() {
                 <div className="min-w-0 flex-1 blur-[5px] opacity-50">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[12px] font-semibold text-foreground/85">{pair?.label || trade.pair}</span>
-                    <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-muted/40 text-muted-foreground/60">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-muted/40 text-muted-foreground/60">
                       {trade.side === 'buy' ? 'Buy' : 'Sell'}
                     </span>
                   </div>
-                  <p className="text-[9px] text-muted-foreground/30 mt-0.5 font-mono">
+                  <p className="text-[10px] text-muted-foreground/30 mt-0.5 font-mono">
                     {new Date(trade.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>

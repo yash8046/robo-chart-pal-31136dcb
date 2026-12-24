@@ -334,9 +334,6 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
 }
 
 // ── Sign in with Apple ──────────────────────────────────────────────────
-/** True only inside the native iOS shell, where StoreKit/ASAuthorization exist. */
-export const isIOSNative = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
-
 /**
  * Native Sign in with Apple (iOS). Uses ASAuthorization via the community
  * plugin and exchanges Apple's identity token with our backend.

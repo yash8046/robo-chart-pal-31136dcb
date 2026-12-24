@@ -29,7 +29,7 @@ const FALLBACK_ENABLED: Record<string, boolean> = {
   email_verification_enabled: true,
   push_notifications_enabled: true,
   experimental_ui: false,
-  model_confidence_gauge: false,
+  model_confidence_gauge: true,
   multi_timeframe_analysis: true,
 };
 
@@ -100,10 +100,7 @@ class FlagStore {
 }
 
 export const flagStore = new FlagStore();
-export const featureFlagDefaults = FALLBACK_ENABLED;
 export const isFeatureEnabled = (key: string, fallback?: boolean) => flagStore.isEnabled(key, fallback);
-export const getFeatureValue = <T = any>(key: string, fallback?: T): T => flagStore.getValue<T>(key, fallback);
-
 // Auto-init
 flagStore.load().then(() => flagStore.startRealtime()).catch(() => {});
 

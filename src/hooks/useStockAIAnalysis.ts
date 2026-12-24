@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence } from '@/lib/technicalIndicators';
+import { type OHLCV, generateRuleBasedSignal, predictNextPrice } from '@/lib/technicalIndicators';
 import { supabase } from '@/integrations/supabase/client';
 import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
 import { getSmartTTL, isOnCooldown, setCooldown, pruneStoredCache } from '@/lib/cacheUtils';
@@ -13,6 +13,7 @@ import { buildAssetKey, fetchLatestJob, jobMeta, type AnalysisMeta, type JobStat
 import { calculateAnalysisExpiry, freshnessState } from '@/lib/analysisExpiry';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { applyLlmKeyFactors, applyLlmTwoSidedFactors } from '@/lib/analysis/keyFactors';
+import { aiErrorMessage, aiPausedError } from '@/lib/aiErrors';
 
 export interface StockAIResult {
   signal: 'buy' | 'sell' | 'hold';
@@ -46,6 +47,8 @@ export interface StockAIResult {
   aiTier?: 'free' | 'standard' | 'advanced' | null;
   modelConfidence?: number;
   timestamp: number;
+  /** Set when no AI answered and this is the technical stand-in: the reason to show. */
+  aiUnavailable?: string;
   /** Deterministic, code-driven analysis. Authoritative for bias and confidence. */
   deterministic?: AnalysisOutput;
 }
@@ -241,7 +244,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
 
         if (isFeatureEnabled('ai_global_kill', false)) {
-          throw new Error('AI disabled');
+          throw aiPausedError();
         }
 
         const pairLabel = yahooSymbol || (marketRegion === 'US' ? symbol : `${symbol}.NS`);
@@ -263,6 +266,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         });
 
         if (fnError) throw fnError;
+        if (aiData?.fallback) throw new Error('The AI service answered without an analysis');
 
         const ensemble = aiData.ensembleSignal;
         const ai = aiData.aiSignal;
@@ -348,8 +352,8 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         return newResult;
       } catch (e: any) {
         console.error(`Stock AI analysis error (${symbol}):`, e);
-        // Deterministic fallback — still persists to cache so the user gets
-        // something on next open even if the AI provider was down.
+        // Technical stand-in for this visit only: storing it would show it as an AI
+        // result later and charge credits for opening it again.
         try {
           const analysisSymbol = yahooSymbol || symbol;
           const symbolIsYahoo = !!yahooSymbol || analysisSymbol.includes('.') || analysisSymbol.startsWith('^');
@@ -392,10 +396,9 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
             volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
                                 : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
             timestamp: Date.now(),
+            aiUnavailable: await aiErrorMessage(e, 'The AI did not answer. This is a technical analysis only.'),
             deterministic,
           };
-          const ttl = getSmartTTL('stock');
-          writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + ttl });
           return fallbackResult;
         } catch {
           throw new Error('Failed to analyze stock data');
@@ -417,6 +420,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         runOnce,
         {
           force,
+          isAiResult: (res) => !(res as StockAIResult).aiUnavailable,
           computeExpiry: (res) => calculateAnalysisExpiry({
             assetClass: 'stock',
             marketRegion,
@@ -442,10 +446,12 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
           },
         },
       );
-      if (outcome) setResult(outcome);
+      if (!outcome) { setJobStatus(null); return; }
+      setResult(outcome);
+      setError(outcome.aiUnavailable ?? null);
       setJobStatus('completed');
-    } catch (e: any) {
-      setError(e?.message || 'Failed to analyze stock data');
+    } catch (e) {
+      setError(await aiErrorMessage(e, "AI Analysis couldn't be completed. Please try again."));
       setJobStatus('failed');
     } finally {
       setLoading(false);

@@ -4,13 +4,14 @@ import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Loader2, Check, X, Ale
 import AnimatedNumber from '@/components/AnimatedNumber';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
-import { useCredits } from '@/hooks/useCredits';
+import { AD_CREDITS_USED_UP, adCreditsUsedUp, useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
 import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases, restorePurchases } from '@/lib/billingService';
-import { isAppleStore, fetchAppleProducts, processAppleTransaction, purchaseAppleProduct, purchaseAppleSubscription, restoreApplePurchases, type AppleProductInfo } from '@/lib/appleBillingService';
+import { isAppleStore, fetchAppleProducts, processAppleTransaction, purchaseAppleProduct, purchaseAppleSubscription, restoreApplePurchases, openAppleManageSubscriptions, type AppleProductInfo } from '@/lib/appleBillingService';
 import { Capacitor } from '@capacitor/core';
-import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@/lib/razorpayService';
+import { cancelRazorpaySubscription, payWithRazorpay, subscribeWithRazorpay } from '@/lib/razorpayService';
+import { GOOGLE_SUBSCRIPTIONS_URL } from '@/lib/storeLinks';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -184,6 +185,7 @@ const CREDIT_PACK_DEFS = [
 const segmentStyles = {
   monthly: 'hsl(var(--primary))',
   purchased: 'hsl(var(--accent-foreground))',
+  bonus: 'hsl(var(--warning))',
 };
 
 const clampPercent = (value: number, max: number) => {
@@ -297,7 +299,7 @@ function PurchaseCelebrationPopup({
 }
 
 export default function CreditsPage() {
-  const { credits, balance, loading, addCredits, addLocalCredits, fetchCredits } = useCredits();
+  const { credits, balance, loading, claimAdCredit, addLocalCredits, fetchCredits } = useCredits();
   const {
     plan,
     subscription,
@@ -308,6 +310,8 @@ export default function CreditsPage() {
   const [adLoading, setAdLoading] = useState(false);
   const [cashAdLoading, setCashAdLoading] = useState(false);
   const [cashConfirmOpen, setCashConfirmOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [forceUpdate, setForceUpdate] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -491,21 +495,25 @@ export default function CreditsPage() {
 
   const handleWatchAd = async () => {
     if (adLoading || loading) return;
+    if (adCreditsUsedUp()) {
+      toast.info(AD_CREDITS_USED_UP);
+      return;
+    }
     setAdLoading(true);
     try {
       try {
         const adResult = await showRewardedAd('Credits');
         if (!adResult.granted || !adResult.adShown) {
-          toast.error('Rewarded ad is not ready. Please try again in a moment.');
+          toast.error(adResult.message === 'closed-early' ? 'Watch the full ad to earn the reward.' : 'Rewarded ad is not ready. Please try again in a moment.');
           return;
         }
       } catch {
         toast.error('Rewarded ad failed to show. Please try again.');
         return;
       }
-      const success = await addCredits(1, 'ad_reward');
-      if (success) toast.success('Earned 1 credit!');
-      else toast.error('Could not add reward credit. Please try again.');
+      const reward = await claimAdCredit();
+      if (reward.ok) toast.success('Earned 1 credit!');
+      else toast.error(reward.message ?? 'Could not add reward credit. Please try again.');
     } catch {
       toast.error('Something went wrong. Try again.');
     } finally {
@@ -528,7 +536,7 @@ export default function CreditsPage() {
       try {
         const adResult = await showRewardedAd('CashBoost');
         if (!adResult.granted || !adResult.adShown) {
-          toast.error('Rewarded ad is not ready. Please try again in a moment.');
+          toast.error(adResult.message === 'closed-early' ? 'Watch the full ad to earn the reward.' : 'Rewarded ad is not ready. Please try again in a moment.');
           return;
         }
       } catch {
@@ -577,18 +585,18 @@ export default function CreditsPage() {
     try {
       // Web users → Razorpay (recurring subscription); native Android → Google Play Billing
       if (!Capacitor.isNativePlatform()) {
-        const res = isSubscriptionProduct(productId)
-          ? await subscribeWithRazorpay(productId)
-          : await payWithRazorpay(productId);
+        const res = await subscribeWithRazorpay(productId);
         if (res.cancelled) return;
+        await fetchCredits();
+        await refetch();
+        if (res.pending) {
+          toast.info('Payment received. Your plan will activate shortly.');
+          return;
+        }
         if (!res.success) {
           toast.error(res.error || 'Payment failed');
           return;
         }
-        // Credits arrive via webhook (subscription.charged). Poll briefly so UI reflects it.
-        await fetchCredits();
-        await refetch();
-        setTimeout(async () => { await fetchCredits(); await refetch(); }, 4000);
         toast.success('Subscription activated.');
         setPurchaseCelebration({
           title: 'Subscription Activated',
@@ -616,29 +624,19 @@ export default function CreditsPage() {
         return;
       }
       const result = await purchaseSubscription(productId, offerToken);
-      if (result) {
+      if (result?.state === 2) {
+        toast.info('Payment pending. Your plan starts once Google confirms it.');
+      } else if (result) {
         const { verified } = await processPurchaseFailSafe(result, 'subs');
         await fetchCredits();
         await refetch();
-        const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-        const monthlyAdded = Number((verified as any)?.monthlyCreditsAdded ?? creditedAmount);
-        if (creditedAmount > 0) {
-          toast.success('Subscription activated.');
-          setPurchaseCelebration({
-            title: 'Subscription Activated',
-            subtitle: 'Your plan is active.',
-          });
-        } else if (verified.duplicate) {
-          toast.success('Subscription already active.');
+        if (verified.pending || verified.pendingVerification) {
+          toast.info('Payment received. Your plan will activate shortly.');
+        } else if (verified.success) {
+          toast.success(verified.duplicate ? 'Subscription already active.' : 'Subscription activated.');
           setPurchaseCelebration({ title: 'Subscription Activated', subtitle: 'Your plan is active.' });
-        } else if (verified.pending || verified.pendingVerification) {
-          toast.info('Payment received. Credits will appear shortly.');
         } else {
-          toast.success('Subscription activated.');
-          setPurchaseCelebration({
-            title: 'Subscription Activated',
-            subtitle: 'Your plan is active.',
-          });
+          toast.error(verified.error || 'Could not verify your Google Play purchase.');
         }
       }
     } catch (error) {
@@ -648,21 +646,41 @@ export default function CreditsPage() {
     }
   };
 
+  // Google Play and the App Store have their own cancel screens; a plan bought
+  // on the website can only be cancelled here.
+  const websitePlanRenews = !Capacitor.isNativePlatform() && plan !== 'starter'
+    && ['active', 'pending'].includes(subscription?.razorpay_subscription_status ?? '')
+    && !subscription?.subscription_cancel_at_cycle_end;
+
+  const handleCancelWebsitePlan = async () => {
+    setCancelling(true);
+    try {
+      const res = await cancelRazorpaySubscription();
+      if (res.success) toast.success('Renewal cancelled. Your plan stays active until the period ends.');
+      else toast.error(res.error || 'Could not cancel the subscription.');
+      await refetch();
+    } catch {
+      toast.error('Could not cancel the subscription. Check your connection and try again.');
+    } finally {
+      setCancelling(false);
+      setCancelOpen(false);
+    }
+  };
+
   const handleTopUp = async (pack: (typeof CREDIT_PACKS)[number]) => {
     if (billingLoading) return;
     if (!pack.priceReady) {
       toast.info('Loading price… please try again in a moment.');
       return;
     }
-    // Use major-unit amount derived from Play micros (or DB on web). Never
-    // parse it back from the formatted localized string.
-    const totalAmount = pack.amountMajor;
     setBillingLoading(pack.productId);
     try {
       // Web users → Razorpay; native Android → Google Play Billing
       if (!Capacitor.isNativePlatform()) {
         const res = await payWithRazorpay(pack.productId);
-        if (res.cancelled) {
+        if (res.cancelled) return;
+        if (res.pending) {
+          toast.info('Payment received. Credits will appear shortly.');
           return;
         }
         if (!res.success) {
@@ -701,40 +719,15 @@ export default function CreditsPage() {
         }
         return;
       }
-      console.log('BUY TAP DEBUG:', { productId: pack.productId, quantity: 1, totalAmount, credits: pack.credits, price: pack.price });
-      console.log('SECOND PURCHASE DEBUG: token source decision', {
-        productId: pack.productId,
-        willReuseOldOwnedPurchase: false,
-        oldPurchaseToken: null,
-        oldOrderId: null,
-      });
-      const result = await purchaseInApp(pack.productId, 1, totalAmount);
-      console.log('STEP 1: Purchase result', result);
-      console.log('Token flow:', {
-        purchaseToken: result?.purchaseToken ?? null,
-        isNew: true,
-        reusedOwnedPurchase: false,
-        alreadyProcessed: false,
-        productId: result?.productId ?? pack.productId,
-        orderId: result?.orderId ?? null,
-      });
+      const result = await purchaseInApp(pack.productId);
       if (!result) return;
+      // Cash and other delayed payments: Google has not taken the money yet.
+      if (result.state === 2) {
+        toast.info('Payment pending. Your credits arrive once Google confirms it.');
+        return;
+      }
 
-      const { verified, consumed } = await processPurchaseFailSafe(result, 'inapp');
-      console.log('FINAL VERIFIED RESULT:', verified);
-      console.log('STEP 3: Backend response', verified);
-      console.log('STEP 4: Consume result', consumed);
-      console.log('Consumption status:', {
-        purchaseToken: result.purchaseToken,
-        consumed,
-      });
-      console.log('Token flow:', {
-        purchaseToken: result.purchaseToken,
-        isNew: true,
-        alreadyProcessed: Boolean(verified.alreadyProcessed || verified.duplicate),
-        creditsAdded: verified.creditsAdded ?? verified.credits_added ?? 0,
-        pending: Boolean(verified.pending || verified.pendingVerification),
-      });
+      const { verified } = await processPurchaseFailSafe(result, 'inapp');
       const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
       const displayedCreditAmount = creditedAmount > 0 ? creditedAmount : pack.credits;
       const hasSuccessfulCredit = verified.success && (creditedAmount > 0 || verified.fallbackCredited || verified.alreadyProcessed || verified.duplicate);
@@ -742,9 +735,6 @@ export default function CreditsPage() {
       if (hasSuccessfulCredit && creditedAmount > 0) {
         addLocalCredits(displayedCreditAmount);
       }
-
-      console.log('UI UPDATE TRIGGERED');
-      console.log('NEW CREDITS:', (credits ?? 0) + (hasSuccessfulCredit && creditedAmount > 0 ? displayedCreditAmount : 0));
 
       if (hasSuccessfulCredit) {
         const purchasedAmount = displayedCreditAmount;
@@ -756,7 +746,7 @@ export default function CreditsPage() {
       } else if (verified.pending || verified.pendingVerification) {
         toast.info('Payment received. Credits will appear shortly.');
       } else {
-        toast.error('Purchase failed. Please contact support.');
+        toast.error(verified.error || 'Purchase failed. Please contact support.');
       }
 
       await new Promise((res) => setTimeout(res, 1000));
@@ -831,13 +821,13 @@ export default function CreditsPage() {
       })()
     : null;
 
-  // Credit Usage breakdown shows only Monthly + Purchased — the Extra
-  // (bonus) bar is a free-signup grant that wasn't meaningful after
-  // the daily-rewards sunset and just added noise.
+  // Bonus credits (rewarded ads, promotions) show only while there are some, so the
+  // parts always add up to the total above. The server spends them in this order.
   const segments = [
-    { key: 'monthly', label: 'Monthly', value: monthlyCreditsRemaining, max: monthlyMax, text: monthlyMax > 0 ? `${monthlyCreditsRemaining}/${monthlyMax}` : `${monthlyCreditsRemaining}` },
-    { key: 'purchased', label: 'Purchased', value: purchasedCredits, max: Math.max(purchasedCredits, 1), text: `${purchasedCredits}` },
-  ] as const;
+    { key: 'monthly' as const, label: 'Monthly', value: monthlyCreditsRemaining, max: monthlyMax, text: monthlyMax > 0 ? `${monthlyCreditsRemaining}/${monthlyMax}` : `${monthlyCreditsRemaining}` },
+    ...(bonusCreditsRemaining > 0 ? [{ key: 'bonus' as const, label: 'Bonus', value: bonusCreditsRemaining, max: bonusCreditsRemaining, text: `${bonusCreditsRemaining}` }] : []),
+    { key: 'purchased' as const, label: 'Purchased', value: purchasedCredits, max: Math.max(purchasedCredits, 1), text: `${purchasedCredits}` },
+  ];
 
   return (
     <DesktopLayout>
@@ -864,6 +854,18 @@ export default function CreditsPage() {
         icon={<Wallet className="h-7 w-7" strokeWidth={2.25} />}
       />
 
+      <ConfirmDialog
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={handleCancelWebsitePlan}
+        title="Cancel renewal?"
+        description="You will not be charged again. Your plan and its credits stay available until the current period ends."
+        confirmLabel="Cancel renewal"
+        cancelLabel="Keep plan"
+        tone="danger"
+        loading={cancelling}
+      />
+
       <div className="flex h-[calc(100dvh-1.75rem)] max-h-[calc(100dvh-1.75rem)] min-h-0 flex-col overflow-hidden overscroll-none">
         <div className="sticky top-0 z-40 md:hidden">
           <TopBar />
@@ -871,7 +873,7 @@ export default function CreditsPage() {
 
         <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]" style={{ scrollbarWidth: 'none' }}>
           <div className="mb-4 flex min-w-0 items-center gap-3">
-            <Link
+            <Link aria-label="Back to profile"
               to="/profile"
               className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border text-muted-foreground transition-all active:scale-95"
               style={{ background: 'hsl(var(--card) / 0.55)', borderColor: 'hsl(var(--border) / 0.55)' }}
@@ -918,9 +920,9 @@ export default function CreditsPage() {
                 <div className="relative z-10">
                 <div className="mt-4 mb-2 flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Credit Usage</span>
-                  <span className="truncate text-[10px] text-muted-foreground/80">Monthly → Purchased</span>
+                  <span className="truncate text-[10px] text-muted-foreground/80">{segments.map((s) => s.label).join(' → ')}</span>
                 </div>
-              <div className="grid grid-cols-2 gap-2 text-[10px]">
+              <div className={`grid gap-2 text-[10px] ${segments.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   {segments.map((segment) => (
                     <div key={segment.key} className="min-w-0 rounded-2xl border px-2.5 py-2.5" style={{ background: 'hsl(var(--background) / 0.36)', borderColor: 'hsl(var(--border) / 0.45)' }}>
                       <div className="mb-2 flex items-center justify-between gap-2">
@@ -1018,7 +1020,7 @@ export default function CreditsPage() {
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {isPaidPlan
                     ? 'Trades sync across devices · realtime market data · monthly credits'
-                    : 'Trades saved in this browser · 5 s market data refresh · AI needs credits'}
+                    : 'Trades saved on this device · 5 s market data refresh · AI needs credits'}
                 </p>
               </div>
               {!isPaidPlan && (
@@ -1058,17 +1060,17 @@ export default function CreditsPage() {
                       }}
                     >
                       {pack.best && (
-                        <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-primary-foreground">
+                        <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-primary-foreground">
                           Popular
                         </span>
                       )}
                       <span className="flex flex-col items-center">
                         <span className="font-mono text-2xl font-black leading-none text-foreground">{pack.credits}</span>
-                        <span className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">credits</span>
+                        <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">credits</span>
                       </span>
                       <span className="mt-2 block text-sm font-extrabold text-foreground">{pack.price}</span>
                       {perCredit && (
-                        <span className="text-[9px] text-muted-foreground">{symbol}{perCredit}/credit</span>
+                        <span className="text-[10px] text-muted-foreground">{symbol}{perCredit}/credit</span>
                       )}
                       <span
                         className={`mt-2 flex h-8 w-full items-center justify-center rounded-2xl text-[11px] font-bold ${pack.best ? 'bg-primary text-primary-foreground' : 'border text-foreground'}`}
@@ -1090,7 +1092,7 @@ export default function CreditsPage() {
               <div className="mb-6 flex flex-col items-center gap-4 text-center">
                 <div className="space-y-1.5">
                   <span
-                    className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
+                    className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
                     style={{ background: 'hsl(var(--background) / 0.5)', borderColor: 'hsl(var(--border) / 0.6)' }}
                   >
                     <Zap className="h-2.5 w-2.5 text-primary" /> Pricing
@@ -1136,7 +1138,7 @@ export default function CreditsPage() {
                   >
                     Yearly
                     <span
-                      className="rounded-full px-1.5 py-px text-[8px] font-black uppercase tracking-wider"
+                      className="rounded-full px-1.5 py-px text-[10px] font-black uppercase tracking-wider"
                       style={{
                         background: billingCycle === 'yearly' ? 'hsl(var(--primary-foreground) / 0.22)' : 'hsl(var(--gain) / 0.18)',
                         color: billingCycle === 'yearly' ? 'hsl(var(--primary-foreground))' : 'hsl(var(--gain))',
@@ -1194,7 +1196,7 @@ export default function CreditsPage() {
                             {tierBadge && (
                               <span
                                 className={cn(
-                                  'rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em]',
+                                  'rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.1em]',
                                   isPopular ? 'text-primary' : 'text-muted-foreground'
                                 )}
                                 style={{
@@ -1209,7 +1211,7 @@ export default function CreditsPage() {
                             )}
                             {p.offerBadge && (
                               <span
-                                className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em] text-muted-foreground"
+                                className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.1em] text-muted-foreground"
                                 style={{ background: 'hsl(var(--muted) / 0.5)' }}
                               >
                                 {p.offerBadge}
@@ -1259,7 +1261,7 @@ export default function CreditsPage() {
                           className="mt-3.5 rounded-xl px-3 py-2.5"
                           style={{ background: 'hsl(var(--muted) / 0.28)', border: '1px solid hsl(var(--border) / 0.45)' }}
                         >
-                          <p className="text-[9.5px] font-black uppercase tracking-[0.12em] text-muted-foreground">
+                          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">
                             {d.upgradeTitle}
                           </p>
                           <ul className="mt-2 flex flex-col gap-1.5">
@@ -1283,7 +1285,7 @@ export default function CreditsPage() {
                           className="mt-3 rounded-xl px-3 py-2.5"
                           style={{ background: 'hsl(var(--muted) / 0.18)', border: '1px dashed hsl(var(--border) / 0.55)' }}
                         >
-                          <p className="text-[9.5px] font-black uppercase tracking-[0.12em] text-muted-foreground">
+                          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">
                             {d.missingTitle}
                           </p>
                           <ul className="mt-2 flex flex-col gap-2">
@@ -1306,7 +1308,7 @@ export default function CreditsPage() {
                                   .getElementById(`plan-card-${targetId}`)
                                   ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                               }}
-                              className="mt-2.5 text-[11px] font-bold text-primary underline-offset-2 transition-opacity hover:underline active:opacity-70"
+                              className="mt-1.5 min-h-8 text-[11px] font-bold text-primary underline-offset-2 transition-opacity hover:underline active:opacity-70"
                             >
                               {d.nextHint}
                             </button>
@@ -1508,6 +1510,24 @@ export default function CreditsPage() {
 
 
             <div className="pt-2">
+              {(isApple || isNative) && (
+                <button
+                  onClick={() => { if (isApple) void openAppleManageSubscriptions(); else window.open(GOOGLE_SUBSCRIPTIONS_URL, '_system'); }}
+                  className="mb-3 flex min-h-11 w-full items-center justify-center rounded-2xl border px-3 text-[12px] font-semibold text-foreground active:scale-[0.98]"
+                  style={{ background: 'hsl(var(--card) / 0.55)', borderColor: 'hsl(var(--border) / 0.55)' }}
+                >
+                  Manage or cancel subscription
+                </button>
+              )}
+              {websitePlanRenews && (
+                <button
+                  onClick={() => setCancelOpen(true)}
+                  className="mb-3 flex min-h-11 w-full items-center justify-center rounded-2xl border px-3 text-[12px] font-semibold text-foreground active:scale-[0.98]"
+                  style={{ background: 'hsl(var(--card) / 0.55)', borderColor: 'hsl(var(--border) / 0.55)' }}
+                >
+                  Cancel subscription renewal
+                </button>
+              )}
               <p className="text-[10px] leading-relaxed text-muted-foreground">
                 Subscriptions (Monthly or Yearly) renew automatically at the price shown for each plan unless
                 cancelled at least 24 hours before the end of the current period. Payment is charged to your

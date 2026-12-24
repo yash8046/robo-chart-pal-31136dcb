@@ -2,11 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, RefreshCw, Sparkles } from 'lucide-react';
 import { IS_NATIVE } from '@/lib/isNative';
 import { haptics } from '@/lib/haptics';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCryptoStore } from '@/stores/cryptoStore';
+import { useLiveMarketStore } from '@/stores/liveMarketStore';
+import { useTradingStore } from '@/stores/tradingStore';
 
 const THRESHOLD = 78;
 const MAX_PULL = 154;
 const DAMPING = 0.48;
 const START_DELTA = 12;
+/** The spinner stays at least long enough to be seen, and never waits on a slow request for longer than this. */
+const SPIN_MIN_MS = 600;
+const SPIN_MAX_MS = 4_000;
+const after = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 function findScrollableAncestor(el: Element | null): HTMLElement {
   let node: Element | null = el;
@@ -28,6 +36,7 @@ function canStartFrom(target: EventTarget | null) {
 }
 
 export default function GlobalPullToRefresh() {
+  const queryClient = useQueryClient();
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const pullRef = useRef(0);
@@ -51,12 +60,24 @@ export default function GlobalPullToRefresh() {
       haptics.success();
       setRefreshing(true);
       commitPull(THRESHOLD);
-      window.dispatchEvent(new CustomEvent('algo:pull-refresh'));
-      window.setTimeout(() => window.location.reload(), 420);
+      // New data for the page on screen. Reloading the document instead restarted the whole app:
+      // sign-in, plans, ads and the native plugins, with several seconds of empty screens.
+      const { stockSubs, markStockNextDue } = useLiveMarketStore.getState();
+      Object.keys(stockSubs).forEach(key => markStockNextDue(key, Date.now()));
+      const fresh = Promise.allSettled([
+        queryClient.invalidateQueries(),
+        useTradingStore.getState().loadFromDB(),
+        useCryptoStore.getState().loadFromDB(),
+      ]);
+      window.dispatchEvent(new CustomEvent('algo:pull-refresh')); // PageTransition remounts the page
+      void Promise.all([after(SPIN_MIN_MS), Promise.race([fresh, after(SPIN_MAX_MS)])]).then(() => {
+        setRefreshing(false);
+        commitPull(0);
+      });
     } else {
       commitPull(0);
     }
-  }, [commitPull]);
+  }, [commitPull, queryClient]);
 
   useEffect(() => {
     const startXRef = { current: 0 };

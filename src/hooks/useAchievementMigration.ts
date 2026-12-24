@@ -12,6 +12,7 @@ import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievemen
 import { useAchievementProfit } from '@/hooks/useAchievementProfit';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { buildAllTrades } from '@/lib/tradeCounting';
+import { countTradeMarkets, useSymbolDirectory } from '@/lib/tradeMarkets';
 import type { TrackingKey } from '@/lib/userLocalStorage';
 
 interface AchievementMigrationArgs {
@@ -43,6 +44,7 @@ export function useAchievementMigration({
   const { trades, positions, watchlist, watchlistLoaded } = useTradingStore(useShallow((s) => ({ trades: s.trades, positions: s.positions, watchlist: s.watchlist, watchlistLoaded: s.watchlistLoaded })));
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore(useShallow((s) => ({ trades: s.trades, positions: s.positions })));
   const profitWatermark = useAchievementProfit();
+  const directory = useSymbolDirectory();
   const { data: sipTransactions = [] } = useSipTransactions();
   const syncingRef = useRef(false);
   const lastAttemptRef = useRef('');
@@ -57,36 +59,7 @@ export function useAchievementMigration({
       sipTransactions,
     });
 
-    // Build a symbol → market map from the watchlist (covers active + previous entries).
-    // A symbol is "US" when its yahoo symbol has no Indian suffix and is not an index.
-    const usSymbols = new Set(
-      watchlist
-        .filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^'))
-        .map(w => w.symbol)
-    );
-    const inSymbols = new Set(
-      watchlist
-        .filter(w => w.yahooSymbol?.endsWith('.NS') || w.yahooSymbol?.endsWith('.BO'))
-        .map(w => w.symbol)
-    );
-
-    // Heuristic fallback: if a trade's symbol isn't in the watchlist, infer market from the symbol shape.
-    // US tickers are typically 1–5 uppercase letters with no dot; Indian symbols often contain digits or are NSE-listed names.
-    const isUsSymbol = (sym: string) => {
-      if (usSymbols.has(sym)) return true;
-      if (inSymbols.has(sym)) return false;
-      return /^[A-Z]{1,5}$/.test(sym); // pure-letter ticker → likely US
-    };
-
-    const usMarketTradesCount = trades.filter(t => isUsSymbol(t.symbol)).length;
-    const inMarketTradesCount = trades.length - usMarketTradesCount;
-    const cryptoTradesCount = cryptoTrades.length;
-
-    // multi_market requires trades in at least 2 different markets (IN / US / Crypto).
-    const marketsTraded =
-      (inMarketTradesCount > 0 ? 1 : 0) +
-      (usMarketTradesCount > 0 ? 1 : 0) +
-      (cryptoTradesCount > 0 ? 1 : 0);
+    const { usMarketTrades, marketsTraded } = countTradeMarkets(trades, cryptoTrades.length, directory);
 
     const mastery = getOverallMastery();
     const learningProgress = getLearningProgress();
@@ -108,8 +81,8 @@ export function useAchievementMigration({
       winningStreak: computeMaxWinStreak(combinedTrades),
       totalProfit: watermarkProfit,
       currentProfit: liveCurrentProfit,
-      usMarketTrades: usMarketTradesCount,
-      cryptoTrades: cryptoTradesCount,
+      usMarketTrades,
+      cryptoTrades: cryptoTrades.length,
       marketsTraded,
       aiInsightUses: gc('ai_insight_uses'),
       backtestUses: gc('backtest_uses'),
@@ -134,7 +107,7 @@ export function useAchievementMigration({
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.longestStreak, user, level, trackingVersion, profitWatermark.highest]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, directory, streak.longestStreak, user, level, trackingVersion, profitWatermark.highest]);
 
   // Push live profit up to the server watermark when it exceeds it.
   // Throttled inside the hook to once every 30s.

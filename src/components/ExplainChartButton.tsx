@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
-import { Sparkles, RefreshCw, X, Info, ChevronDown, ChevronUp, Brain } from 'lucide-react';
+import { Sparkles, X, Info, ChevronDown, ChevronUp, Brain } from 'lucide-react';
 import AiTierBadge from '@/components/AiTierBadge';
 import { supabase } from '@/integrations/supabase/client';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
@@ -10,6 +10,7 @@ import AnalysisSkeleton from '@/components/AnalysisSkeleton';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { aiErrorMessage, aiPayloadMessage } from '@/lib/aiErrors';
 
 interface Props {
   symbol: string;
@@ -56,7 +57,9 @@ export default function ExplainChartButton({ symbol, mode, indicators, timeframe
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 1);
   const { trackFeatureUse } = useGamificationContext();
-  const enabled = useFeatureEnabled('explain_chart_enabled') && !useFeatureEnabled('ai_global_kill');
+  const chartAiOn = useFeatureEnabled('explain_chart_enabled');
+  const aiPaused = useFeatureEnabled('ai_global_kill');
+  const enabled = chartAiOn && !aiPaused;
 
   // Auto-minimize when drawing
   const effectiveMinimized = minimized || (isDrawing && open && !!explanation);
@@ -84,7 +87,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, timeframe
       });
       if (error) throw error;
       if (data?.error) {
-        const message = data.message || data.error || 'Unable to explain chart right now.';
+        const message = aiPayloadMessage(data) ?? 'Unable to explain chart right now.';
         setErrorMessage(message);
         toast.error(message);
         return;
@@ -92,11 +95,9 @@ export default function ExplainChartButton({ symbol, mode, indicators, timeframe
       setExplanation(data.explanation);
       setAiTier(data.aiTier ?? null);
       trackFeatureUse('explain_chart_uses').catch(() => {});
-    } catch (err: any) {
+    } catch (err) {
       console.error('Explain chart error:', err);
-      const message = err?.message?.includes('402')
-        ? 'AI credits are exhausted. Please add funds to continue using AI chart explanations.'
-        : 'Failed to explain chart. Please try again.';
+      const message = await aiErrorMessage(err, 'Failed to explain chart. Please try again.');
       setErrorMessage(message);
       toast.error(message);
       setExplanation(null);
@@ -322,7 +323,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, timeframe
                     {/* Disclaimer */}
                     <div className="flex items-start gap-1.5 pt-2.5 mt-1 border-t border-border/60">
                       <Info className="w-3 h-3 text-foreground/20 mt-0.5 flex-shrink-0" />
-                      <p className="text-[8px] text-foreground/25 leading-relaxed">
+                      <p className="text-[10px] text-foreground/25 leading-relaxed">
                         AI-generated for educational purposes only. Not investment advice.
                       </p>
                     </div>

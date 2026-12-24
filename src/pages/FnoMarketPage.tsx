@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import '@/components/replay/replay.css';
 import OptionChainTable from '@/components/fno/OptionChainTable';
+import FnoChainScreen from '@/components/fno/chain/FnoChainScreen';
 import FuturesPanel from '@/components/fno/FuturesPanel';
 import FnoPositions from '@/components/fno/FnoPositions';
 import FnoOpenOrders from '@/components/fno/FnoOpenOrders';
@@ -38,8 +39,7 @@ import FnoDisabled from '@/components/fno/FnoDisabled';
 import ReplayPanel from '@/components/replay/ReplayPanel';
 
 /** F&O hub: an overview landing plus one dedicated screen per workflow, addressed by ?tab= (old deep links keep working). */
-const RANGES = [5, 10, 15] as const;
-const IV_LABEL: Record<string, string> = { india_vix: 'IV · India VIX', historical_realized: 'IV · realized vol', fallback: 'IV · fallback' };
+const IV_LABEL: Record<string, string> = { india_vix: 'IV · India VIX', historical_realized: 'IV · realized vol', fallback: 'IV · estimate' };
 
 type OrdersTab = 'open' | 'executed' | 'amo' | 'gtt';
 const ORDERS_TABS: Array<{ key: OrdersTab; label: string }> = [
@@ -132,15 +132,17 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const inst = findInstrument(symbol);
   const replay = tab === 'replay';
   // Replay never polls the live underlying: live snapshots stay out of historical sessions.
-  const { data, isLoading, isFetching, refetch } = useFnoQuote(symbol, !replay);
+  // The terminal and strategy builder stay on the practice engine's own quote: it fills their orders.
+  const { data, isLoading, isFetching, refetch } = useFnoQuote(symbol, !replay, { preferExchange: tab === 'overview' || tab === 'chain' || tab === 'futures' });
   const quote = data?.status === 'available' ? data.quote : undefined;
   const [expiryChoice, setExpiry] = useState<string>('');
   const expiry = quote?.expiries.includes(expiryChoice) ? expiryChoice : quote?.expiries[0] ?? '';
-  const [range, setRange] = useState<number>(10);
+  const [{ strikes: range }] = useChainPrefs();
   const [ticket, setTicket] = useState<FnoTicket | null>(null);
   const [quickContract, setQuickContract] = useState<FnoContractItem | null>(null);
   const [pendingQuickTrade, setPendingQuickTrade] = useState<{ symbol: string; ticket: FnoTicket } | null>(null);
   const [basketOpen, setBasketOpen] = useState(false);
+  const [basketMode, setBasketMode] = useState(false);
   const basketCount = useFnoBasket((s) => s.legs.length);
 
   const liveChain = useFnoLiveChain({ symbol, expiry, quote, range, enabled: !replay });
@@ -148,7 +150,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   // Bump the live chain re-render when runtime config version changes so new specs apply.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const rows = useMemo(() => liveChain.rows, [liveChain.rows, version]);
-  const change = quote?.prevClose ? ((quote.spot - quote.prevClose) / quote.prevClose) * 100 : null;
+  const prevClose = quote?.prevClose ?? null;
+  const change = quote && prevClose ? ((quote.spot - prevClose) / prevClose) * 100 : null;
   const hydratedQuick = quickContract?.symbol === symbol
     ? liveContract(quickContract, quickContract.expiry ?? expiry, rows, liveFutures.board) ?? quickContract
     : quickContract;
@@ -180,7 +183,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const inspectOption = (type: 'CE' | 'PE', strike: number) => {
     const seed: FnoContractItem = { key: contractKey(symbol, type, expiry, strike), symbol, type, strike, expiry, ltp: 0, changePct: null };
     const contract = liveContract(seed, expiry, rows, liveFutures.board);
-    if (contract) inspect(contract);
+    // A strike with no trade yet still opens, so its depth can be checked and an order placed.
+    if (contract) inspect(contract); else setQuickContract(seed);
   };
   const quickTrade = (quickTicket: FnoTicket) => {
     if (!quickContract) return;
@@ -199,6 +203,11 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
       next.set('symbol', target.symbol);
       next.set('tab', destination);
       next.set('kind', target.type === 'FUT' ? 'futures' : 'options');
+      // Chart the contract that was tapped, not the at-the-money one. MCX is left out: the terminal
+      // still prices those strikes on another scale.
+      const tapped = destination === 'trade' && (target.type === 'CE' || target.type === 'PE') && target.strike != null && findInstrument(target.symbol)?.exchange !== 'MCX';
+      if (tapped) { next.set('strike', String(target.strike)); next.set('side', target.type); }
+      else { next.delete('strike'); next.delete('side'); }
       next.delete('view');
       return next;
     });
@@ -211,7 +220,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
       sourceMessage={quickContract?.symbol === symbol ? (quickContract.type === 'FUT' ? liveFutures.message : liveChain.message) : undefined}
       onClose={() => setQuickContract(null)}
       onTrade={quickTrade}
-      onOpenChain={() => quickNavigate('chain')}
+      onOpenChain={tab === 'chain' ? undefined : () => quickNavigate('chain')}
       onViewChart={() => quickNavigate('trade')}
     />
   );
@@ -305,13 +314,40 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
     // nav chrome still appears around it.
     return isMobile ? terminal : <DesktopLayout>{terminal}</DesktopLayout>;
   }
+  const back = () => (params.get('from') === 'tools' ? navigate('/tools') : open('overview'));
+  if (isMobile && tab === 'chain') {
+    return (
+      <>
+        <FnoChainScreen
+          symbol={symbol}
+          inst={inst}
+          instruments={instruments}
+          onSymbolChange={pickSymbol}
+          onBack={back}
+          quote={quote}
+          prevClose={prevClose}
+          isLoading={isLoading}
+          unavailableMessage={data?.status === 'unavailable' ? data.message : undefined}
+          onRetry={() => refetch()}
+          expiry={expiry}
+          onExpiryChange={setExpiry}
+          liveChain={liveChain}
+          onPick={inspectOption}
+          tradingKill={settings.tradingKill}
+          aiEnabled={settings.aiEnabled}
+        />
+        <FnoTradeSheet ticket={ticket} quote={quote} onClose={() => setTicket(null)} />
+        {contractSheet}
+      </>
+    );
+  }
   if (isMobile && wantsTabs) {
     return (
       <>
         <FnoMobileLayout
-          tab={tab as 'chain' | 'futures' | 'positions' | 'orders' | 'strategy' | 'replay'}
+          tab={tab as 'futures' | 'positions' | 'orders' | 'strategy' | 'replay'}
           onTabChange={v => set({ tab: v })}
-          onBack={() => (params.get('from') === 'tools' ? navigate('/tools') : open('overview'))}
+          onBack={back}
           symbol={symbol}
           onSymbolChange={v => { setExpiry(''); set({ symbol: v }); }}
           instruments={instruments}
@@ -323,8 +359,6 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
           onRefresh={() => refetch()}
           expiry={expiry}
           onExpiryChange={setExpiry}
-          range={range}
-          onRangeChange={setRange}
           liveChain={{ ...liveChain, rows }}
           liveFutures={liveFutures}
           replayChildren={replay ? (
@@ -336,10 +370,8 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
             />
           ) : null}
           onInspect={inspect}
-          onInspectOption={inspectOption}
           onTrade={setTicket}
           tradingKill={settings.tradingKill}
-          aiEnabled={settings.aiEnabled}
           showMcxLink={!marketFilter}
           change={change}
         />
@@ -354,7 +386,6 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
   const quickAdd = (type: 'CE' | 'PE', strike: number, side: 'buy' | 'sell', ltp: number) => {
     const r = addQuickLeg({ symbol, expiry, kind: 'option', optionType: type, strike, side, snapPrice: ltp });
     if (!r.ok) toast.error(r.reason ?? 'Could not add to basket');
-    else toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} ${strike} ${type} added`);
   };
 
   return (
@@ -370,7 +401,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
               {change !== null && <span className={cn('font-mono text-xs tabular-nums', change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-muted-foreground')}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</span>}
             </div>}
             <div className="ml-auto flex items-center gap-2">
-              {!replay && <FnoStatus tone={liveChain.source === 'live' ? 'gain' : liveChain.source === 'unavailable' ? 'warning' : 'muted'}>{liveChain.source === 'live' ? `Live · ${liveChain.providerName ?? 'feed'}` : liveChain.source === 'unavailable' ? 'Feed offline' : 'Model prices'}</FnoStatus>}
+              {!replay && <FnoStatus tone={liveChain.source === 'live' ? 'gain' : liveChain.source === 'unavailable' ? 'warning' : 'muted'}>{liveChain.source === 'live' ? 'Live' : liveChain.source === 'unavailable' ? 'Feed offline' : liveChain.loading ? 'Loading prices' : 'Model prices'}</FnoStatus>}
               {quote && !replay && <FnoStatus tone={quote.marketOpen ? 'gain' : 'warning'}>{quote.marketOpen ? 'Market open' : 'Market closed'}</FnoStatus>}
               {quote && !replay && <span className="text-[11px] text-muted-foreground">{IV_LABEL[quote.ivSource] ?? 'IV'} · {quote.asOf > 0 ? new Date(quote.asOf).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' IST' : 'time unavailable'}</span>}
               {settings.tradingKill && <FnoStatus tone="warning">Orders paused</FnoStatus>}
@@ -397,23 +428,23 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
               <div className="mb-3 flex flex-wrap items-center gap-3">
                 <div className="mr-auto"><h2 className="text-base font-semibold">{sectionMeta?.label}</h2><p className="text-xs text-muted-foreground">{sectionMeta?.hint}{quote ? ` · Lot ${quote.lotSize ?? inst.lotSize}` : ''}</p></div>
                 {tab === 'chain' && settings.aiEnabled && expiry && <FnoExplainButton label="Explain this chain" payload={{ mode: 'chain', symbol, expiry }} />}
-                {tab === 'chain' && <ChainSettingsGear expiry={expiry} />}
+                {tab === 'chain' && <button type="button" onClick={() => setBasketMode(v => !v)} aria-pressed={basketMode} className={cn('flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-medium', basketMode ? 'border-gain/60 bg-gain/10 text-gain' : 'border-border/60 text-muted-foreground hover:text-foreground')}><ShoppingBasket className="h-4 w-4" />Basket</button>}
+                {tab === 'chain' && <ChainSettingsGear />}
               </div>
               {showExpiries && <div className="mb-3 flex items-center gap-3">
                 <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-thin pb-0.5" role="group" aria-label="Expiry">
                   {quote.expiries.map(e => <button key={e} type="button" aria-pressed={e === expiry} onClick={() => setExpiry(e)} className={cn('min-h-10 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors', e === expiry ? 'border-primary/60 bg-primary/10 text-primary' : 'border-border/60 text-muted-foreground hover:text-foreground')}>{fmtExpiry(e)}<span className="ml-1 opacity-60">{isMonthlyExpiry(inst, e) ? 'M' : 'W'}</span></button>)}
                 </div>
-                {tab === 'chain' && <div className="flex shrink-0 rounded-full bg-muted/40 p-0.5" role="group" aria-label="Strikes around ATM">{RANGES.map(r => <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)} className={cn('min-h-9 rounded-full px-3 text-xs font-medium', r === range ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>±{r}</button>)}</div>}
               </div>}
               {isLoading && <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading {symbol}…</p>}
               {data?.status === 'unavailable' && (tab === 'chain' || tab === 'futures' || tab === 'strategy') && <p className="py-4 text-sm text-warning">{data.message} Retrying in {data.retryAfterSeconds}s.</p>}
-              <ChainTableShell tab={tab}>
-                {quote && tab === 'chain' && <OptionChainTable rows={rows} spot={quote.spot} change={change} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} onPick={inspectOption} onQuickAdd={quickAdd} />}
+              <div className="overflow-clip rounded-2xl border border-border/60 bg-card">
+                {quote && tab === 'chain' && <OptionChainTable rows={rows} analytics={liveChain.analytics} spot={liveChain.spot ?? quote.spot} change={change} changePoints={prevClose ? (liveChain.spot ?? quote.spot) - prevClose : null} iv={quote.iv} source={liveChain.source} sourceMessage={liveChain.message} loading={liveChain.loading} oiMultiplier={inst.exchange === 'MCX' ? 1 : quote.lotSizesByExpiry?.[expiry] ?? quote.lotSize} basket={basketMode} onPick={inspectOption} onQuickAdd={quickAdd} />}
                 {quote && tab === 'futures' && <FuturesPanel quote={quote} board={liveFutures.board} source={liveFutures.source} sourceMessage={liveFutures.message} onInspect={inspect} onTrade={setTicket} />}
                 {quote && tab === 'strategy' && expiry && <OptionStrategyBuilder key={`${symbol}-${expiry}`} quote={quote} expiry={expiry} />}
                 {tab === 'positions' && <FnoPositions marketOpen={!!quote?.marketOpen} />}
                 {tab === 'orders' && <FnoOrdersTab marketOpen={!!quote?.marketOpen} />}
-              </ChainTableShell>
+              </div>
               {(tab === 'chain' || tab === 'futures') && <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
                 {liveChain.source === 'live'
                   ? `Live option chain via ${liveChain.providerName ?? 'provider'}. Greeks are Black-Scholes using the live IV. Fills remain at the server's model price.`
@@ -446,7 +477,7 @@ export default function FnoMarketPage({ marketFilter, defaultSymbol, pickerLabel
 // ZeroStake-parity entry point for the chain settings sheet (Layout + Columns).
 // Rendered on the Option Chain tool page next to the Explain button. Hosts
 // the sheet locally so the page doesn't have to carry extra state.
-function ChainSettingsGear({ expiry }: { expiry: string }) {
+function ChainSettingsGear() {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -458,19 +489,7 @@ function ChainSettingsGear({ expiry }: { expiry: string }) {
       >
         <Settings2 className="h-4 w-4" />
       </button>
-      <FnoChainSettingsSheet open={open} onOpenChange={setOpen} expiry={expiry} />
+      <FnoChainSettingsSheet open={open} onOpenChange={setOpen} />
     </>
-  );
-}
-
-// Chain shell — wraps OptionChainTable with the live zoom from chainPrefs so
-// the ⚙️ Zoom slider actually takes effect on the Tools → Option Chain page.
-function ChainTableShell({ tab, children }: { tab: string; children: React.ReactNode }) {
-  const [prefs] = useChainPrefs();
-  const style: React.CSSProperties | undefined = tab === 'chain' ? { fontSize: `${prefs.zoom}%` } : undefined;
-  return (
-    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card" style={style}>
-      {children}
-    </div>
   );
 }

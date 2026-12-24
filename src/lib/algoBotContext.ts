@@ -1,3 +1,4 @@
+import { BINANCE_REST } from '@/lib/binanceApi';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
@@ -277,7 +278,7 @@ async function fetchSipCurrentPriceInr(symbol: string, assetType: string, market
   try {
     if (assetType === 'crypto') {
       const pair = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
-      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+      const r = await fetch(`${BINANCE_REST}/ticker/price?symbol=${pair}`);
       if (!r.ok) return 0;
       const d = await r.json();
       const usdPrice = Number(d.price) || 0;

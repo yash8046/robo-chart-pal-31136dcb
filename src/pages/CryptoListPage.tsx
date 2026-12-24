@@ -1,6 +1,5 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatMoneyINR } from '@/lib/exchangeRate';
 import { useShallow } from 'zustand/react/shallow';
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useMemo } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -72,7 +71,7 @@ export default function CryptoListPage() {
   return (
     <main className="min-h-[100dvh] bg-background pb-28">
       <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/30 bg-background/95 px-4 pb-3 pt-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.75rem))] backdrop-blur-xl">
-        <button type="button" onClick={() => navigate(-1)} className="rounded-full p-2 active:scale-95">
+        <button aria-label="Back" type="button" onClick={() => navigate(-1)} className="rounded-full p-2 active:scale-95">
           <ArrowLeft className="h-5 w-5 text-foreground" />
         </button>
         <div>

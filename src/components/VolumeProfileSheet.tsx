@@ -175,7 +175,7 @@ export default function VolumeProfileSheet({
                     }`}
                   >
                     {s}
-                    <span className="ml-1 text-[9px] opacity-60">ATR/{SENSITIVITY_DIVISOR[s]}</span>
+                    <span className="ml-1 text-[10px] opacity-60">ATR/{SENSITIVITY_DIVISOR[s]}</span>
                   </button>
                 ))}
               </div>
@@ -187,7 +187,7 @@ export default function VolumeProfileSheet({
                 <span className="text-xs">Value Area %</span>
                 <span className="text-xs font-mono">{selected.valueAreaPct}%</span>
               </div>
-              <input
+              <input aria-label="Value area"
                 type="range" min={50} max={95} step={1}
                 value={selected.valueAreaPct}
                 onChange={(e) => onUpdate(selected.id, { valueAreaPct: Number(e.target.value) })}
@@ -201,7 +201,7 @@ export default function VolumeProfileSheet({
                 <span className="text-xs">Profile width</span>
                 <span className="text-xs font-mono">{selected.widthPct}%</span>
               </div>
-              <input
+              <input aria-label="Profile width"
                 type="range" min={10} max={50} step={1}
                 value={selected.widthPct}
                 onChange={(e) => onUpdate(selected.id, { widthPct: Number(e.target.value) })}

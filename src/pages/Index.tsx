@@ -5,7 +5,7 @@ import { formatPrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X, BarChart3, CandlestickChart } from 'lucide-react';
+import { Search, Zap, Star, Briefcase, Compass, ChevronRight, X, BarChart3, CandlestickChart } from 'lucide-react';
 import MarketViewTabs from '@/components/home/MarketViewTabs';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -15,7 +15,6 @@ import ExploreStocks from '@/components/ExploreStocks';
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
-import OpenOrders from '@/components/OpenOrders';
 import UpcomingSips from '@/components/UpcomingSips';
 import TradeHistory from '@/components/TradeHistory';
 import TradePanel from '@/components/TradePanel';
@@ -24,7 +23,6 @@ import TopPerformers from '@/components/TopPerformers';
 import { useWatchlistQuotes } from '@/hooks/useWatchlistQuotes';
 
 import MarketClosedBanner from '@/components/MarketClosedBanner';
-import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
 import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
@@ -43,8 +41,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 import { useFeatureEnabled } from '@/lib/featureFlags';
-import BrandLogo from '@/components/BrandLogo';
-import BrandWordmark from '@/components/BrandWordmark';
 import HomeHeaderBar from '@/components/home/HomeHeaderBar';
 
 interface MasterStock {
@@ -146,10 +142,8 @@ const Index = () => {
   const isLowCredits = credits !== null && credits <= 4;
   const userRegion = useUserRegion();
   
-  const needsOnboarding = !userRegion.loading && !userRegion.region_chosen_at && trades.length === 0 && positions.length === 0;
 
   useEffect(() => {
-    loadFromDB();
     if (Capacitor.isNativePlatform()) {
       import('@capacitor/screen-orientation').then(({ ScreenOrientation }) => {
         ScreenOrientation.lock({ orientation: 'portrait' }).catch(() => {});
@@ -296,6 +290,7 @@ const Index = () => {
     return (
       <DesktopLayout>
         <div className="flex-1 flex flex-col h-full overflow-hidden">
+          <h1 className="sr-only">Stocks</h1>
           {/* ── Header ── */}
           <div className="flex-shrink-0 px-8 pt-6 pb-4 border-b border-border/10">
             <div className={`flex items-center w-full ${isCompactDesktop ? 'gap-3 flex-wrap' : 'gap-6'}`}>
@@ -305,7 +300,7 @@ const Index = () => {
                   searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_16px_hsl(172_66%_50%/0.1)]' : ''
                 }`}>
                   <Search className="w-5 h-5 text-muted-foreground/40 flex-shrink-0" />
-                  <input
+                  <input aria-label="Search stocks"
                     type="text"
                     placeholder="Search stocks (e.g. Reliance, Tesla)"
                     value={searchQuery}
@@ -315,7 +310,7 @@ const Index = () => {
                     className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
                   />
                   {searchQuery && (
-                    <button onClick={() => setSearchQuery('')} className="p-0.5">
+                    <button aria-label="Clear search" onClick={() => setSearchQuery('')} className="p-0.5">
                       <X className="w-4 h-4 text-muted-foreground/40" />
                     </button>
                   )}
@@ -333,7 +328,7 @@ const Index = () => {
                             <div className="text-left min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <p className="text-[13px] font-semibold text-foreground">{displayStockSymbol(stock.symbol)}</p>
-                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-muted-foreground/60">
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-muted-foreground/60">
                                   {isUS ? '🇺🇸 US' : '🇮🇳 NSE'}
                                 </span>
                               </div>
@@ -369,6 +364,7 @@ const Index = () => {
                 <NotificationCenter />
                 <button
                   type="button"
+                  aria-label="Profile"
                   onClick={handleProfileClick}
                   className="relative flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-transform"
                   style={{ background: 'hsl(var(--primary) / 0.15)' }}
@@ -442,6 +438,7 @@ const Index = () => {
   if (isPhoneLandscape) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
+        <h1 className="sr-only">Stocks</h1>
         <div className="flex-1 flex gap-1 p-1.5 min-h-0 overflow-y-auto scrollbar-thin">
           <div className="flex-1 flex flex-col gap-3">
             <PortfolioSummary />
@@ -458,7 +455,7 @@ const Index = () => {
 
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-      
+      <h1 className="sr-only">Stocks</h1>
       <div
         data-ad-safe-zone-top="stocks-home-header"
         className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]"
@@ -473,7 +470,7 @@ const Index = () => {
               searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_12px_hsl(172_66%_50%/0.08)]' : ''
             }`}>
               <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
-              <input
+              <input aria-label="Search stocks"
                 type="text"
                 placeholder="Search stocks (e.g. Reliance, Tesla)"
                 value={searchQuery}
@@ -483,7 +480,7 @@ const Index = () => {
                 className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="p-0.5">
+                <button aria-label="Clear search" onClick={() => setSearchQuery('')} className="p-0.5">
                   <X className="w-3.5 h-3.5 text-muted-foreground/40" />
                 </button>
               )}
@@ -506,7 +503,7 @@ const Index = () => {
                           <div className="text-left min-w-0">
                             <div className="flex items-center gap-1.5">
                               <p className="text-[13px] font-semibold text-foreground">{displayStockSymbol(stock.symbol)}</p>
-                              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-muted-foreground/60">
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-muted-foreground/60">
                                 {isUS ? '🇺🇸 US' : '🇮🇳 NSE'}
                               </span>
                             </div>

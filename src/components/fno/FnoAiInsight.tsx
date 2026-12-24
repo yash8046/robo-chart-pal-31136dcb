@@ -11,7 +11,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import type { LegSpec } from '../../../supabase/functions/_shared/options/strategy';
 import type { GeneratedStrategy, InsightOutput } from '../../../supabase/functions/_shared/options/aiFacts';
-import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
+import { aiErrorMessage } from '@/lib/aiErrors';
 import { gateAi } from '@/lib/aiGate';
 
 const DISCLAIMER = 'AI Insight — observations only, not investment advice. Based on model prices, not exchange quotes.';
@@ -23,10 +23,7 @@ type Payload = { mode: 'chain'; symbol: string; expiry: string } | { mode: 'stra
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   if (!gateAi('AI Insight')) throw new Error('Claim account to use AI insights.');
   const { data, error } = await supabase.functions.invoke('fno-ai-insight', { body });
-  if (error) {
-    const payload = await readSupabaseErrorPayload(error);
-    throw new Error(payload?.error === 'INSUFFICIENT_CREDITS' ? 'Not enough credits.' : payload?.error ?? error.message);
-  }
+  if (error) throw new Error(await aiErrorMessage(error, 'AI Insight is unavailable right now. Please try again.'));
   if (data?.error) throw new Error(data.error);
   if (data?.status === 'unavailable') throw new Error(data.message);
   return data as T;
@@ -108,7 +105,7 @@ export function FnoViewGenerator({ symbol, expiry, onLegs }: { symbol: string; e
   return (
     <div className="space-y-2">
       <h2 className="text-sm font-semibold">Describe a view</h2>
-      <Textarea value={view} onChange={e => setView(e.target.value)} rows={2} maxLength={400} placeholder="e.g. I expect NIFTY to stay in a range until expiry with lower volatility" className="resize-none rounded-xl text-sm" />
+      <Textarea aria-label="Your market view" value={view} onChange={e => setView(e.target.value)} rows={2} maxLength={400} placeholder="e.g. I expect NIFTY to stay in a range until expiry with lower volatility" className="resize-none rounded-xl text-sm" />
       <Button variant="outline" className="min-h-11 w-full rounded-full" disabled={loading || view.trim().length < 8} onClick={run}>{loading ? <Loader2 className="animate-spin" /> : <Wand2 />}Generate starting point · {gate.creditCost} credits</Button>
       <p className="text-[10px] text-muted-foreground">AI Insight produces a starting point for your own review, not a recommendation.</p>
       <LowCreditsPopup open={gate.showLowCreditsPopup} credits={gate.credits} needed={gate.creditCost} onWatchAd={gate.handleWatchAd} onClose={gate.dismissPopup} />

@@ -3,7 +3,7 @@
 // This is a DECISION SUPPORT TOOL, not a DECISION MAKING SYSTEM.
 
 import type { OHLCV } from './technicalIndicators';
-import { calcRSI, calcMACD, calcEMA, calcBollingerBands, calcSMA } from './technicalIndicators';
+import { calcRSI, calcMACD, calcEMA, calcBollingerBands } from './technicalIndicators';
 
 export type SignalType = 'Bullish' | 'Bearish' | 'Neutral';
 

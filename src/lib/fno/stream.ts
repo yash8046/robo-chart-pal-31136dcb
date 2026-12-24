@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fnoStreamUrl } from './liveClient';
 import { useSupabaseAccessToken } from '@/hooks/useSupabaseAccessToken';
+import { usePageVisible } from '@/hooks/usePageVisible';
 import type { Contract } from '../../../supabase/functions/_shared/fno/model';
 
 export interface StreamSnapshot {
@@ -34,8 +35,6 @@ export interface StreamUnavailable {
 
 export type StreamResult = StreamSnapshot | StreamUnavailable | null;
 
-const streamEndpoint = fnoStreamUrl;
-
 interface Options {
   symbol: string;
   expiry?: string;
@@ -55,6 +54,7 @@ export function useFnoStream({ symbol, expiry, kind, cadenceMs, enabled }: Optio
   const wsRef = useRef<WebSocket | null>(null);
   const retryRef = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
   const accessToken = useSupabaseAccessToken();
+  const visible = usePageVisible();
 
   useEffect(() => {
     if (!enabled || !symbol) {
@@ -66,6 +66,8 @@ export function useFnoStream({ symbol, expiry, kind, cadenceMs, enabled }: Optio
       setSnapshot(null);
       return;
     }
+
+    if (!visible) return; // app in background: keep the last value, reconnect on return
 
     let cancelled = false;
     const connect = () => {
@@ -150,7 +152,7 @@ export function useFnoStream({ symbol, expiry, kind, cadenceMs, enabled }: Optio
       try { ws?.close(); } catch {}
       wsRef.current = null;
     };
-  }, [symbol, expiry, kind, cadenceMs, enabled, accessToken]);
+  }, [symbol, expiry, kind, cadenceMs, enabled, accessToken, visible]);
 
   return snapshot;
 }

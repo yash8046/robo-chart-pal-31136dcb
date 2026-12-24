@@ -8,6 +8,8 @@ import { usePersonalization } from '@/hooks/usePersonalization';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { getLastQuote, setLastQuote } from '@/lib/lastPriceCache';
+import { useLiveStockPrices } from '@/hooks/useLivePrice';
+import { US_STOCK_SET } from '@/data/usStockUniverse';
 
 type ListMode = 'recommendations' | 'gainers' | 'losers' | 'us-market';
 
@@ -97,7 +99,15 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
   const params = new URLSearchParams(location.search);
   const requestedType = params.get('type') === 'losers' ? 'losers' : config.type;
 
-  const recommendationStocks = useMemo(() => recommendations.map((stock) => toGridStock(stock, '₹')), [recommendations]);
+  const recommendationStocks = useMemo(() => recommendations.map((stock) => toGridStock(stock, US_STOCK_SET.has(stock.symbol.toUpperCase()) ? '$' : '₹')), [recommendations]);
+  const liveEntries = useMemo(() => mode !== 'recommendations' ? [] : recommendationStocks.map((stock) => {
+    const isUs = stock.currency === '$';
+    return {
+      key: stock.symbol.toUpperCase(),
+      meta: { yahooSymbol: isUs ? stock.symbol : `${stock.symbol}.NS`, region: (isUs ? 'US' : 'IN') as 'US' | 'IN' },
+    };
+  }), [mode, recommendationStocks]);
+  const livePrices = useLiveStockPrices(liveEntries);
 
   // Synchronously seed state from cache so the very first paint shows real
   // values — no skeleton flash on revisit.
@@ -116,18 +126,10 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
     ? `US ${requestedType === 'losers' ? 'Top Losers' : 'Top Gainers'}`
     : config.title;
 
-  if (mode === 'us-market' && !usMarketEnabled) {
-    return (
-      <main className="grid min-h-[100dvh] place-items-center bg-background px-6 text-center">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">404</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Page not found</p>
-        </div>
-      </main>
-    );
-  }
+  const unavailable = mode === 'us-market' && !usMarketEnabled;
 
   useEffect(() => {
+    if (unavailable) return;
     if (mode === 'recommendations') {
       setStocks(recommendationStocks);
       setLoading(false);
@@ -160,13 +162,23 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
 
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.market, mode, recommendationStocks, requestedType, cacheKey]);
+  }, [config.market, mode, recommendationStocks, requestedType, cacheKey, unavailable]);
 
+  if (unavailable) {
+    return (
+      <main className="grid min-h-[100dvh] place-items-center bg-background px-6 text-center">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">404</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Page not found</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-[100dvh] bg-background pb-28">
       <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/30 bg-background/95 px-4 pb-3 pt-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.75rem))] backdrop-blur-xl">
-        <button type="button" onClick={() => navigate(-1)} className="rounded-full p-2 active:scale-95">
+        <button type="button" onClick={() => navigate(-1)} aria-label="Back" className="rounded-full p-2 active:scale-95">
           <ArrowLeft className="h-5 w-5 text-foreground" />
         </button>
         <div>
@@ -181,7 +193,10 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
             <div key={index} className="h-[68px] animate-pulse rounded-2xl glass-surface" />
           ))
         ) : (
-          stocks.map((stock) => (
+          stocks.map((stock) => {
+            const live = livePrices[stock.symbol.toUpperCase()];
+            return live && live.price > 0 ? { ...stock, price: live.price, change: live.changePct ?? stock.change } : stock;
+          }).map((stock) => (
             <StockListRow key={stock.symbol} stock={stock} onClick={() => navigate(`/stock/${stock.symbol}`)} />
           ))
         )}

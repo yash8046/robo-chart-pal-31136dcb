@@ -341,7 +341,3 @@ async function loadYahooFinanceData(
   return result;
 }
 
-/** Clear all cached Yahoo Finance data */
-export function clearYahooCache() {
-  dataCache.clear();
-}

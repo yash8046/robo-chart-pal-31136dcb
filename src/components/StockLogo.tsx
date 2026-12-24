@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, memo } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { fallbackMarker, isFallback, isFreshFallback, LOGO_ASSET_VERSION, seedLogo, storedLogoUrl } from '@/lib/logoStore';
 import metalGoldImg from '@/assets/metal-gold.jpg';
 import metalSilverImg from '@/assets/metal-silver.jpg';
 import metalPalladiumImg from '@/assets/metal-palladium.jpg';
@@ -250,23 +250,9 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v24';
-/**
- * Single logo asset version for the whole app (stocks + crypto).
- *
- * Bump this whenever a logo file in Storage / `public/stock-logos` is replaced.
- * It does two jobs, so no separate cache system is needed:
- *   1. it is appended to every Storage URL (`?v=`) → the HTTP/WebView cache
- *      cannot serve the previous image bytes;
- *   2. it is stamped into the persisted resolution map below → stale entries
- *      (including sticky `__fallback__` results) are dropped on first load, so
- *      existing users pick up an updated logo without clearing app storage.
- */
-export const LOGO_ASSET_VERSION = '20260917-logo-refresh';
 const STORAGE_ASSET_VERSION = LOGO_ASSET_VERSION;
 /** Version marker stored alongside the symbol→URL entries under STORAGE_KEY. */
 const VERSION_FIELD = '__logoVersion';
-const BUCKET = 'stock-logos';
-const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
   TATASTEEL: '/stock-logos/TATASTEEL.png',
   TATAINVEST: '/stock-logos/TATAINVEST.png',
@@ -335,38 +321,16 @@ function getInitials(symbol: string, name?: string): string {
   return cleanSymbol(symbol).slice(0, 2);
 }
 
-// Public URLs for a symbol — Storage may host any of svg/png/jpg/webp depending on source
-function versionStorageUrl(url: string, sym: string): string {
-  return `${url}?v=${encodeURIComponent(`${STORAGE_ASSET_VERSION}-${sym}`)}`;
+/** Bundled artwork, then the one stored file for this symbol (none is requested when nothing is stored). */
+function sourcesFor(sym: string): string[] {
+  const local = LOCAL_MANUAL_LOGOS[sym];
+  const cached = resolved[sym];
+  return [...new Set([
+    !isFallback(cached) && cached,
+    local && `${local}?v=${encodeURIComponent(`${STORAGE_ASSET_VERSION}-${sym}`)}`,
+    storedLogoUrl(sym),
+  ].filter((url): url is string => !!url))];
 }
-
-function storageUrlsFor(sym: string): string[] {
-  const localManualLogo = LOCAL_MANUAL_LOGOS[sym];
-  const localUrls = localManualLogo ? [versionStorageUrl(localManualLogo, sym)] : [];
-
-  if (sym === 'BAJFINANCE') {
-    return [...localUrls, ...[`${sym}.svg`, `${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.png`, `${sym}.jpg`, `${sym}.webp`, `logos/${sym}.jpg`, `logos/${sym}.webp`].map(
-      path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
-    )];
-  }
-
-  const rootPaths = [`${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`];
-  const logoPaths = [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
-  const paths = ROOT_STORAGE_PRIORITY_SYMBOLS.has(sym) ? [...rootPaths, ...logoPaths] : [...logoPaths, ...rootPaths];
-
-  return [...localUrls, ...paths.map(
-    path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
-  )];
-}
-function legacyStorageUrlsFor(sym: string): string[] {
-  return ['svg', 'png', 'jpg', 'webp'].map(
-    ext => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(`${sym}.${ext}`).data.publicUrl, sym)
-  );
-}
-const STORAGE_STAGE_COUNT = 8;
-
-// Track in-flight on-demand server seeds (Firecrawl + Wikipedia)
-const serverSeedRequested = new Set<string>();
 
 const MANUAL_LOGO_SYMBOLS = new Set([
   'NVDA', 'AMZN', 'BHARTIARTL', 'RELIANCE', 'TCS', 'INFY', 'TATAMOTORS', 'KOTAKBANK', 'NTPC', 'TITAN',
@@ -383,31 +347,12 @@ const MANUAL_LOGO_SYMBOLS = new Set([
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
   if (MANUAL_LOGO_SYMBOLS.has(sym)) return;
-  if (serverSeedRequested.has(sym)) return;
-  serverSeedRequested.add(sym);
-  try {
-    // seed-logo requires a valid signed-in session; skip otherwise (avoids 401s).
-    const { data: sess } = await supabase.auth.getSession();
-    const token = sess?.session?.access_token;
-    const exp = sess?.session?.expires_at ?? 0;
-    if (!token || exp * 1000 < Date.now() + 5000) {
-      serverSeedRequested.delete(sym);
-      return;
-    }
-    const { data, error } = await supabase.functions.invoke('seed-logo', {
-      body: { symbol: sym, domain, name, assetType: 'stock' },
-    });
-    if (error) return;
-    if (data?.success) {
-      // Bust cached fallback so the component re-renders and picks up Storage URL
-      delete resolved[sym];
-      persist();
-      // Force a reload across all mounted instances of this symbol via storage event
-      window.dispatchEvent(new CustomEvent('stock-logo-seeded', { detail: { sym } }));
-    }
-  } catch {
-    // best-effort
-  }
+  const url = await seedLogo(sym, { symbol: sym, domain: domain ?? undefined, name, assetType: 'stock' });
+  if (!url) return;
+  resolved[sym] = url;
+  persist();
+  // Every mounted instance of this symbol switches to the stored image.
+  window.dispatchEvent(new CustomEvent('stock-logo-seeded', { detail: { sym } }));
 }
 
 // Premium gradient palette — soft, modern, distinct per symbol
@@ -1338,6 +1283,37 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
 }
 
 
+// ---- Top-priority built-ins: only V/VISA + the 50 newly-added wordmarks.
+// Older built-ins (sbi, tsla, apple, nvda, msft, ...) stay in the FALLBACK
+// slot below so their real fetched image logos win when available.
+const TOP_PRIORITY_BUILTINS = new Set<BuiltInLogoKind>([
+  'mahindra', 'meta', 'visa',
+  'aal','dal','ual','luv','ba','jpm','bac','wfc','gs','ms','axp','mastercard',
+  'pypl','coin','hood','sofi','pltr','snow','crm','adbe','orcl','csco','ibm',
+  'intc','amd','qcom','avgo','ko','pep','wmt','cost','tgt','hd','nke','sbux',
+  'mcd','dis','spot','uber','jnj','pfe','lly','unh','cvs','baba','tsm',
+  'paytm','irctc','lici','nykaa',
+  // batch 2
+  'ge','ford','gm','att','vz','tmus','cmcsa','xom','cvx','cop','oxy',
+  'blk','schw','citi','usb','pnc','brkb','cat','deere','hon','rtx','lmt','noc','mmm',
+  'dg','dltr','kr','mdlz','mo','pm','cl','el',
+  'abt','mrk','bmy','amgn','gild','dhr','tmo','abbv','amt','pld',
+  'btc','eth','bnb','sol','doge','xrp','ada','matic',
+  // batch 3
+  'ultracem','britannia','hero','eicher','tvs','motherson','indusind','indigo','irfc','jiofin',
+  'suzlon','dixon','adanigreen','adaniports','adanipower','gail','ioc','bpcl','hpcl','dabur',
+  'marico','godrejcp','pidilite','havells','siemens','bhel','bel','hal','muthoot','bob',
+  'pnb','canbk','yesbank','idfc','hdfclife','sbilife',
+  'shop','sq','abnb','dash','rblx','zm','ddog','roku','snap','pins','lyft','net','crwd','mdb',
+  // Tata group wordmarks
+  'tatasteel','tatainvest',
+  // Brands whose favicon/storage logos resolve to blank white tiles
+  'asianpaint',
+
+  // Precious metals — always use the bundled premium artwork, never storage favicons
+  'gold','silver','palladium','platinum',
+]);
+
 interface Props {
   symbol: string;
   name?: string;
@@ -1352,23 +1328,21 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
   const fallbackGradient = pickGradient(sym + (name || ''));
   const fallbackInitials = getInitials(symbol, name);
 
-  // Prioritized sources: Storage-hosted image only. External favicon hosts are
-  // intentionally excluded because Android WebViews frequently block them.
-  const sources = useMemo(() => {
-    return [...new Set([...storageUrlsFor(sym), ...legacyStorageUrlsFor(sym)])];
-  }, [sym]);
+  const [reloadKey, setReloadKey] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadKey re-reads `resolved` after a seed
+  const sources = useMemo(() => sourcesFor(sym), [sym, reloadKey]);
 
   const cached = resolved[sym];
-  const cachedIsFallback = cached === '__fallback__';
+  const cachedIsFallback = isFreshFallback(cached);
   const cachedIndex = cached && !cachedIsFallback ? sources.indexOf(cached) : -1;
   const hasResolvedUrl = cachedIndex >= 0;
+  const usesBuiltIn = !!builtInLogo && TOP_PRIORITY_BUILTINS.has(builtInLogo);
 
   const [stage, setStage] = useState<number>(
     cachedIsFallback ? sources.length : (hasResolvedUrl ? cachedIndex : 0)
   );
   // If we already know the URL works, start fully loaded — no skeleton, no fade.
   const [loaded, setLoaded] = useState(hasResolvedUrl);
-  const [reloadKey, setReloadKey] = useState(0);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
 
@@ -1392,11 +1366,9 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
     return () => window.removeEventListener('stock-logo-seeded', onSeeded);
   }, [sym]);
 
-  // If we previously cached as fallback, kick off a server seed once.
+  // Nothing stored for this symbol: ask the server to find one (at most weekly).
   useEffect(() => {
-    if (cachedIsFallback && (domain || name)) {
-      requestServerSeed(sym, domain, name);
-    }
+    if (!sources.length && !usesBuiltIn && (domain || name)) requestServerSeed(sym, domain, name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1412,48 +1384,16 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
     `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
     `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
 
-  // ---- Top-priority built-ins: only V/VISA + the 50 newly-added wordmarks.
-  // Older built-ins (sbi, tsla, apple, nvda, msft, ...) stay in the FALLBACK
-  // slot below so their real fetched image logos win when available.
-  const TOP_PRIORITY_BUILTINS = new Set<BuiltInLogoKind>([
-    'mahindra', 'meta', 'visa',
-    'aal','dal','ual','luv','ba','jpm','bac','wfc','gs','ms','axp','mastercard',
-    'pypl','coin','hood','sofi','pltr','snow','crm','adbe','orcl','csco','ibm',
-    'intc','amd','qcom','avgo','ko','pep','wmt','cost','tgt','hd','nke','sbux',
-    'mcd','dis','spot','uber','jnj','pfe','lly','unh','cvs','baba','tsm',
-    'paytm','irctc','lici','nykaa',
-    // batch 2
-    'ge','ford','gm','att','vz','tmus','cmcsa','xom','cvx','cop','oxy',
-    'blk','schw','citi','usb','pnc','brkb','cat','deere','hon','rtx','lmt','noc','mmm',
-    'dg','dltr','kr','mdlz','mo','pm','cl','el',
-    'abt','mrk','bmy','amgn','gild','dhr','tmo','abbv','amt','pld',
-    'btc','eth','bnb','sol','doge','xrp','ada','matic',
-    // batch 3
-    'ultracem','britannia','hero','eicher','tvs','motherson','indusind','indigo','irfc','jiofin',
-    'suzlon','dixon','adanigreen','adaniports','adanipower','gail','ioc','bpcl','hpcl','dabur',
-    'marico','godrejcp','pidilite','havells','siemens','bhel','bel','hal','muthoot','bob',
-    'pnb','canbk','yesbank','idfc','hdfclife','sbilife',
-    'shop','sq','abnb','dash','rblx','zm','ddog','roku','snap','pins','lyft','net','crwd','mdb',
-    // Tata group wordmarks
-    'tatasteel','tatainvest',
-    // Brands whose favicon/storage logos resolve to blank white tiles
-    'asianpaint',
-
-    // Precious metals — always use the bundled premium artwork, never storage favicons
-    'gold','silver','palladium','platinum',
-  ]);
-  if (builtInLogo && TOP_PRIORITY_BUILTINS.has(builtInLogo)) {
+  if (usesBuiltIn) {
     return (
       <div
         className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
         aria-label={name || symbol}
       >
-        <BuiltInLogoMark kind={builtInLogo} />
+        <BuiltInLogoMark kind={builtInLogo!} />
       </div>
     );
   }
-
-
 
   // ---- Image attempt ---------------------------------------------------
   if (stage < sources.length) {
@@ -1485,7 +1425,8 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
           height={renderPx}
           loading="eager"
           decoding={isKnownGood ? 'sync' : 'async'}
-          fetchPriority={isKnownGood ? 'high' : 'auto'}
+          // React 18 only forwards the lowercase attribute to the DOM.
+          {...{ fetchpriority: isKnownGood ? 'high' : 'auto' }}
           draggable={false}
           className={`relative w-full h-full object-contain p-[2px] ${isKnownGood ? '' : 'transition-opacity duration-150'} ${showImage ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
@@ -1507,7 +1448,7 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
             const next = stage + 1;
             setStage(next);
             if (next >= sources.length) {
-              resolved[sym] = '__fallback__';
+              resolved[sym] = fallbackMarker();
               persist();
               if (domain || name) requestServerSeed(sym, domain, name);
             }

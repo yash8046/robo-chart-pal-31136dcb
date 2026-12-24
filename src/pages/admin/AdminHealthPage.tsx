@@ -1,332 +1,112 @@
-import { useEffect, useState, useCallback } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { AdminError, AdminPageHeader, RefreshButton } from '@/components/admin/AdminPage';
+import { useAdminList } from '@/components/admin/useAdminList';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { RefreshCw, Activity, Database, Zap, Bell, AlertCircle, CheckCircle2, Users } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { errorMessage } from '@/lib/adminRequests';
 import { cn } from '@/lib/utils';
 
-interface FnUsage {
-  function_name: string;
-  total: number;
-  success: number;
-  errors: number;
-  avg_latency: number;
-}
+type Active = { active_5m: number; active_1h: number; active_24h: number; total: number };
+type Reach = { tokens: number; users: number; broadcasts_24h: number };
+type Ai = { totals: { calls: number; tokens: number; errors: number; avg_latency_ms: number }; by_function: { function_name: string; calls: number; errors: number }[] };
+type Run = { id: string; started_at: string; status: string; pending_count: number; filled_count: number; failed_count: number; error_count: number; error: string | null };
+type Level = 'good' | 'warn' | 'bad' | 'unknown';
 
-interface RunSummary {
-  id: string;
-  started_at: string;
-  finished_at: string | null;
-  status: string;
-  pending_count: number;
-  triggered_count: number;
-  filled_count: number;
-  failed_count: number;
-  error_count: number;
-  source: string;
-  error: string | null;
-}
-
-const since24h = () => new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+const REFRESH_MS = 60_000;
+/** Order filling is scheduled every 5 minutes; a longer silence means it has stopped. */
+const RUN_LATE_MIN = 15;
+const AI_DAY = { _days: 1 };
+const count = (n?: number | null) => (n == null ? '—' : n.toLocaleString('en-IN'));
+const ago = (minutes: number) => (minutes < 1 ? 'just now' : minutes < 60 ? `${Math.floor(minutes)} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`);
 
 export default function AdminHealthPage() {
-  const [loading, setLoading] = useState(true);
-  const [fnUsage, setFnUsage] = useState<FnUsage[]>([]);
-  const [runs, setRuns] = useState<RunSummary[]>([]);
-  const [broadcastCount, setBroadcastCount] = useState(0);
-  const [tokenCount, setTokenCount] = useState(0);
-  const [aiTotals, setAiTotals] = useState({ total: 0, errors: 0, tokens: 0 });
-  const [cronTotals, setCronTotals] = useState({ total: 0, filled: 0, errors: 0 });
-  const [activeUsers, setActiveUsers] = useState<{ active_5m: number; active_1h: number; active_24h: number; total: number } | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const active = useAdminList<Active>('admin_active_users_stats');
+  const reach = useAdminList<Reach>('admin_push_reach');
+  const ai = useAdminList<Ai>('admin_ai_usage_summary', AI_DAY);
+  const [runs, setRuns] = useState<Run[] | null>(null);
+  const [runsError, setRunsError] = useState<string | null>(null);
+  const [runsLoading, setRunsLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
 
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const cutoff = since24h();
-
-      const [aiRes, runRes, runs24hRes, bcRes, tokRes, activeRes] = await Promise.all([
-        supabase
-          .from('ai_usage')
-          .select('function_name,status,latency_ms,total_tokens')
-          .gte('created_at', cutoff)
-          .limit(2000),
-        supabase
-          .from('order_execution_runs')
-          .select('id,started_at,finished_at,status,pending_count,triggered_count,filled_count,failed_count,error_count,source,error')
-          .order('started_at', { ascending: false })
-          .limit(10),
-        supabase
-          .from('order_execution_runs')
-          .select('id,status,error_count,filled_count,triggered_count', { count: 'exact' })
-          .gte('started_at', cutoff)
-          .limit(5000),
-        supabase
-          .from('broadcast_notifications')
-          .select('id', { count: 'exact', head: true })
-          .gte('created_at', cutoff),
-        supabase
-          .from('device_tokens')
-          .select('id', { count: 'exact', head: true }),
-        (supabase as any).rpc('admin_active_users_stats'),
-      ]);
-
-
-      if (aiRes.error) throw aiRes.error;
-      if (runRes.error) throw runRes.error;
-
-      // Aggregate ai_usage by function
-      const map = new Map<string, FnUsage>();
-      let total = 0, errors = 0, tokens = 0;
-      for (const r of (aiRes.data || [])) {
-        const fn = r.function_name || 'unknown';
-        const cur = map.get(fn) || { function_name: fn, total: 0, success: 0, errors: 0, avg_latency: 0 };
-        cur.total += 1;
-        if (r.status === 'success') cur.success += 1;
-        else cur.errors += 1;
-        cur.avg_latency += r.latency_ms || 0;
-        map.set(fn, cur);
-        total += 1;
-        if (r.status !== 'success') errors += 1;
-        tokens += r.total_tokens || 0;
-      }
-      const aggregated = Array.from(map.values())
-        .map((f) => ({ ...f, avg_latency: f.total ? Math.round(f.avg_latency / f.total) : 0 }))
-        .sort((a, b) => b.total - a.total);
-
-      setFnUsage(aggregated);
-      setAiTotals({ total, errors, tokens });
-      setRuns((runRes.data as RunSummary[]) || []);
-
-      // Aggregate cron edge function activity from order_execution_runs (real backend work)
-      const cronRows = (runs24hRes.data as Array<{ status: string; error_count: number; filled_count: number }>) || [];
-      const cronTotal = runs24hRes.count ?? cronRows.length;
-      const cronFilled = cronRows.reduce((sum, r) => sum + (r.filled_count || 0), 0);
-      const cronErrors = cronRows.reduce(
-        (sum, r) => sum + (r.error_count || 0) + (r.status === 'failed' ? 1 : 0),
-        0,
-      );
-      setCronTotals({ total: cronTotal, filled: cronFilled, errors: cronErrors });
-
-      setBroadcastCount(bcRes.count || 0);
-      setTokenCount(tokRes.count || 0);
-      if (!activeRes?.error && activeRes?.data) {
-        setActiveUsers(activeRes.data as any);
-      }
-      setUpdatedAt(new Date());
-
-    } catch (e: any) {
-      setErrorMsg(e?.message || 'Failed to load health metrics');
-    } finally {
-      setLoading(false);
-    }
+  const loadRuns = useCallback(async () => {
+    setRunsLoading(true);
+    const { data, error } = await supabase.from('order_execution_runs')
+      .select('id,started_at,status,pending_count,filled_count,failed_count,error_count,error')
+      .gte('started_at', new Date(Date.now() - 864e5).toISOString()).order('started_at', { ascending: false }).limit(500);
+    if (error) setRunsError(errorMessage(error)); else { setRuns(data as Run[]); setRunsError(null); }
+    setNow(Date.now());
+    setRunsLoading(false);
   }, []);
-
+  const { load: loadActive } = active; const { load: loadReach } = reach; const { load: loadAi } = ai;
+  const refresh = useCallback(() => { void loadActive(); void loadReach(); void loadAi(); void loadRuns(); }, [loadActive, loadReach, loadAi, loadRuns]);
+  useEffect(() => { void loadRuns(); }, [loadRuns]);
   useEffect(() => {
-    load();
-    const t = setInterval(load, 30_000);
-    return () => clearInterval(t);
-  }, [load]);
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
 
-  const dbHealthy = !errorMsg;
-  const edgeErrorRate = aiTotals.total > 0 ? (aiTotals.errors / aiTotals.total) * 100 : 0;
-  const edgeHealthy = edgeErrorRate < 10;
-  const lastRun = runs[0];
-  const ordersHealthy = !lastRun || lastRun.status !== 'failed';
+  const last = runs?.[0];
+  const silent = last ? (now - Date.parse(last.started_at)) / 60_000 : Infinity;
+  const withErrors = runs?.filter((r) => r.error_count > 0 || r.failed_count > 0 || r.status === 'failed').length ?? 0;
+  const filled = runs?.reduce((sum, r) => sum + r.filled_count, 0) ?? 0;
+  const t = ai.data?.totals;
+  const aiRate = t?.calls ? (t.errors / t.calls) * 100 : 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">System Health</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Live operational metrics · last 24h{updatedAt ? ` · updated ${updatedAt.toLocaleTimeString()}` : ''}
-          </p>
-        </div>
-        <Button onClick={load} variant="outline" size="sm" disabled={loading}>
-          <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} /> Refresh
-        </Button>
+    <div className="space-y-4">
+      <AdminPageHeader title="System health" description="What ran in the last 24 hours. Updates every minute while this page is open.">
+        <RefreshButton onClick={refresh} loading={active.loading || reach.loading || ai.loading || runsLoading} />
+      </AdminPageHeader>
+      <AdminError message={active.error ?? reach.error ?? ai.error ?? runsError} onRetry={refresh} />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Status title="Order filling" level={!runs ? 'unknown' : silent > RUN_LATE_MIN ? 'bad' : last?.status === 'failed' ? 'bad' : withErrors ? 'warn' : 'good'}
+          value={!runs ? '—' : !last ? 'Did not run' : silent > RUN_LATE_MIN ? 'Stopped' : last.status === 'failed' ? 'Last run failed' : withErrors ? 'Runs with errors' : 'Works'}>
+          {last ? `Last run ${ago(silent)}. ${count(filled)} orders filled. ${count(withErrors)} of ${count(runs?.length)} runs had errors.` : runs && 'No run in the last 24 hours.'}
+          {withErrors > 0 && <> <Link to="/admin/diagnostics" className="text-primary hover:underline">See the orders</Link></>}
+        </Status>
+        <Status title="AI features" level={!t ? 'unknown' : aiRate > 10 ? 'bad' : aiRate > 0 ? 'warn' : 'good'} value={!t ? '—' : !t.calls ? 'Not used' : aiRate ? `${aiRate.toFixed(1)}% not successful` : 'Works'}>
+          {t && (t.calls ? `${count(t.calls)} requests, ${(t.avg_latency_ms / 1000).toFixed(1)} s on average.` : 'No request in the last 24 hours.')}
+        </Status>
+        <Status title="Push notifications" level={!reach.data ? 'unknown' : reach.data.tokens ? 'good' : 'warn'} value={reach.data ? `${count(reach.data.users)} users` : '—'}>
+          {reach.data && `${count(reach.data.tokens)} devices can receive them. ${count(reach.data.broadcasts_24h)} sent to everyone today.`}
+        </Status>
       </div>
 
-      {errorMsg && (
-        <Card className="border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          <div className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{errorMsg}</div>
-        </Card>
-      )}
-
-      {/* Active users (realtime) */}
-      <Card className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold">Active Users</h2>
-            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-500">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              </span>
-              live · 30s
-            </span>
-          </div>
-          <Badge variant="outline" className="text-xs">
-            {(activeUsers?.total ?? 0).toLocaleString('en-GB')} total
-          </Badge>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <ActiveStat label="Right now (5m)" value={activeUsers?.active_5m ?? 0} tone="green" />
-          <ActiveStat label="Last hour" value={activeUsers?.active_1h ?? 0} tone="blue" />
-          <ActiveStat label="Last 24 hours" value={activeUsers?.active_24h ?? 0} tone="violet" />
-        </div>
-        <p className="mt-3 text-[11px] text-muted-foreground">
-          Counts unique accounts whose last sign-in falls within each window.
-        </p>
+      <Card className="border-border/50 bg-muted/30 p-4">
+        <h2 className="mb-3 text-sm font-semibold">Users in the app</h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {([['Last 5 minutes', active.data?.active_5m], ['Last hour', active.data?.active_1h], ['Last 24 hours', active.data?.active_24h], ['All accounts', active.data?.total]] as const).map(([label, value]) => (
+            <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 text-xl font-semibold tabular-nums">{count(value)}</dd></div>
+          ))}
+        </dl>
       </Card>
 
-      {/* Top status grid */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatusCard
-          icon={Database}
-          title="Database"
-          value={dbHealthy ? 'Operational' : 'Degraded'}
-          healthy={dbHealthy}
-          sub={`${tokenCount.toLocaleString('en-GB')} push tokens registered`}
-        />
-        <StatusCard
-          icon={Zap}
-          title="Edge Functions (Cron)"
-          value={`${cronTotals.total.toLocaleString('en-GB')} runs`}
-          healthy={cronTotals.errors === 0}
-          sub={`${cronTotals.filled} orders filled · ${cronTotals.errors} errors`}
-        />
-        <StatusCard
-          icon={Activity}
-          title="AI Gateway"
-          value={aiTotals.total === 0 ? 'Idle' : `${edgeErrorRate.toFixed(1)}% errors`}
-          healthy={edgeHealthy}
-          sub={`${aiTotals.total.toLocaleString('en-GB')} calls · ${aiTotals.tokens.toLocaleString('en-GB')} tokens`}
-        />
-
-        <StatusCard
-          icon={Bell}
-          title="Push Broadcasts"
-          value={`${broadcastCount} sent`}
-          healthy={true}
-          sub="Last 24 hours"
-        />
-      </div>
-
-      {/* AI function breakdown (Lovable AI gateway only) */}
-      <Card className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">AI Function Activity (24h)</h2>
-          <Badge variant="outline" className="text-xs">{fnUsage.length} active</Badge>
-        </div>
-        {fnUsage.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            No AI calls in the last 24 hours. Scheduled edge function activity (limit orders, notifications, etc.) is shown above and in the runs list below.
-          </p>
-
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-border text-left text-muted-foreground">
-                  <th className="py-2 pr-4 font-medium">Function</th>
-                  <th className="py-2 pr-4 font-medium">Calls</th>
-                  <th className="py-2 pr-4 font-medium">Success</th>
-                  <th className="py-2 pr-4 font-medium">Errors</th>
-                  <th className="py-2 pr-4 font-medium">Error %</th>
-                  <th className="py-2 pr-4 font-medium">Avg ms</th>
-                </tr>
-              </thead>
-              <tbody>
-                {fnUsage.map((f) => {
-                  const errPct = f.total ? (f.errors / f.total) * 100 : 0;
-                  return (
-                    <tr key={f.function_name} className="border-b border-border/50 last:border-0">
-                      <td className="py-2 pr-4 font-mono text-foreground">{f.function_name}</td>
-                      <td className="py-2 pr-4">{f.total}</td>
-                      <td className="py-2 pr-4 text-emerald-500">{f.success}</td>
-                      <td className={cn('py-2 pr-4', f.errors > 0 ? 'text-destructive' : 'text-muted-foreground')}>{f.errors}</td>
-                      <td className={cn('py-2 pr-4', errPct > 10 ? 'text-destructive' : errPct > 0 ? 'text-amber-500' : 'text-muted-foreground')}>
-                        {errPct.toFixed(1)}%
-                      </td>
-                      <td className="py-2 pr-4 text-muted-foreground">{f.avg_latency}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {/* Recent order execution runs */}
-      <Card className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Recent Order Execution Runs</h2>
-          <Badge variant="outline" className="text-xs">last 10</Badge>
-        </div>
-        {runs.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No execution runs recorded yet.</p>
-        ) : (
-          <div className="space-y-2">
-            {runs.map((r) => {
-              const ok = r.status === 'success' || r.status === 'completed';
-              return (
-                <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/20 p-3 text-xs">
-                  {ok ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <AlertCircle className="h-4 w-4 text-amber-500" />}
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-foreground">{new Date(r.started_at).toLocaleString('en-GB')}</span>
-                      <Badge variant="outline" className="h-4 px-1.5 text-[10px]">{r.source}</Badge>
-                      <Badge variant="outline" className={cn('h-4 px-1.5 text-[10px]', ok ? 'text-emerald-500' : 'text-amber-500')}>{r.status}</Badge>
-                    </div>
-                    <div className="mt-1 text-muted-foreground">
-                      pending {r.pending_count} · triggered {r.triggered_count} · filled {r.filled_count} · failed {r.failed_count} · errors {r.error_count}
-                    </div>
-                    {r.error && <div className="mt-1 truncate text-destructive">{r.error}</div>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      <Card className="border-border/50 bg-muted/30">
+        <h2 className="px-4 pt-4 text-sm font-semibold">Latest order runs</h2>
+        {!runs?.length ? <p className="p-8 text-center text-sm text-muted-foreground">{runsLoading ? 'Loading…' : runsError ? 'Could not load the runs.' : 'No run in the last 24 hours.'}</p> : (
+          <ul className="mt-2 divide-y divide-border/50">
+            {runs.slice(0, 10).map((r) => (
+              <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-2.5 text-xs">
+                <span className="font-medium tabular-nums">{new Date(r.started_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="text-muted-foreground">{r.pending_count} waiting, {r.filled_count} filled{r.failed_count > 0 && `, ${r.failed_count} failed`}{r.error_count > 0 && <span className="text-warning">, {r.error_count} without a price or with an error</span>}</span>
+                {r.error && <span className="basis-full break-words text-destructive">{r.error}</span>}
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </div>
   );
 }
 
-function StatusCard({ icon: Icon, title, value, healthy, sub }: {
-  icon: any; title: string; value: string; healthy: boolean; sub: string;
-}) {
+function Status({ title, value, level, children }: { title: string; value: string; level: Level; children?: ReactNode }) {
   return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Icon className="h-3.5 w-3.5" /> {title}
-        </div>
-        <span className={cn('h-2 w-2 rounded-full', healthy ? 'bg-emerald-500' : 'bg-amber-500')} />
-      </div>
-      <div className={cn('mt-2 text-lg font-semibold capitalize', healthy ? 'text-foreground' : 'text-amber-500')}>{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
+    <Card className="border-border/50 bg-muted/30 p-4">
+      <h2 className="text-xs text-muted-foreground">{title}</h2>
+      <p className={cn('mt-1 text-lg font-semibold', { good: 'text-gain', warn: 'text-warning', bad: 'text-destructive', unknown: '' }[level])}>{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{children}</p>
     </Card>
-  );
-}
-
-function ActiveStat({ label, value, tone }: { label: string; value: number; tone: 'green' | 'blue' | 'violet' }) {
-  const toneClass =
-    tone === 'green' ? 'text-emerald-500' : tone === 'blue' ? 'text-sky-500' : 'text-violet-500';
-  return (
-    <div className="rounded-md border border-border bg-muted/20 p-3">
-      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className={cn('mt-1 text-2xl font-semibold tabular-nums', toneClass)}>
-        {value.toLocaleString('en-GB')}
-      </div>
-    </div>
   );
 }

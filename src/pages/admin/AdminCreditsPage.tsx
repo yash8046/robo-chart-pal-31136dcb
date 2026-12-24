@@ -1,256 +1,192 @@
-import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { Card } from '@/components/ui/card';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Loader2, Search } from 'lucide-react';
+import { AdminError, AdminPageHeader, RefreshButton } from '@/components/admin/AdminPage';
+import { listUsers, type UserRow } from '@/components/admin/adminUsers';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { toast } from '@/hooks/use-toast';
-import { CreditCard, TrendingUp, Gift, ShoppingBag, Users, Plus, Minus, Search } from 'lucide-react';
+import { useAdminRole } from '@/hooks/useAdminRole';
+import { adminRpc, errorMessage } from '@/lib/adminRequests';
+import { planLabel } from '@/lib/planNames';
 
 type Summary = {
-  total_users: number; total_daily: number; total_monthly: number;
-  total_bonus: number; total_purchased: number; used_today: number; used_month: number;
-  plans: { plan: string; users: number }[];
+  total_users: number; total_daily: number; total_monthly: number; total_bonus: number; total_purchased: number;
+  used_today: number; used_month: number; plans: { plan: string; users: number }[];
 };
-type TopUser = { id: string; email: string; full_name: string | null; plan: string; total_credits: number; used?: number };
-type SearchUser = { id: string; email: string; full_name: string | null; plan?: string | null };
+type Holder = Pick<UserRow, 'id' | 'email' | 'full_name' | 'plan' | 'total_credits'>;
+
+const count = (n: number | undefined) => (n == null ? '—' : Number(n).toLocaleString('en-IN'));
 
 export default function AdminCreditsPage() {
+  const { isSuperAdmin, has } = useAdminRole();
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [top, setTop] = useState<TopUser[]>([]);
+  const [top, setTop] = useState<Holder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [grant, setGrant] = useState<{ id: string; email: string; full_name: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Holder | null>(null);
 
-  // Search any user (not just top holders) to grant/deduct credits
-  const [search, setSearch] = useState('');
-  const [searchResults, setSearchResults] = useState<SearchUser[]>([]);
-  const [searching, setSearching] = useState(false);
-
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    const [s, t] = await Promise.all([
-      (supabase as any).rpc('admin_credits_summary'),
-      (supabase as any).rpc('admin_top_credit_users', { _limit: 25 }),
-    ]);
-    if (s.error) toast({ title: 'Failed to load summary', description: s.error.message, variant: 'destructive' });
-    else setSummary(s.data);
-    if (t.error) toast({ title: 'Failed to load users', description: t.error.message, variant: 'destructive' });
-    else setTop(t.data || []);
+    try {
+      const [totals, holders] = await Promise.all([
+        adminRpc<Summary>('admin_credits_summary'),
+        adminRpc<Holder[] | null>('admin_top_credit_users', { _limit: 25 }),
+      ]);
+      setSummary(totals);
+      setTop(holders ?? []);
+      setError(null);
+    } catch (e) { setError(errorMessage(e)); }
     setLoading(false);
-  };
-  useEffect(() => { load(); }, []);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
 
-  // Debounced user search via admin_list_users
-  useEffect(() => {
-    const q = search.trim();
-    if (q.length < 2) { setSearchResults([]); return; }
-    setSearching(true);
-    const handle = setTimeout(async () => {
-      const { data, error } = await (supabase as any).rpc('admin_list_users', { _search: q, _limit: 10, _offset: 0 });
-      setSearching(false);
-      if (error) { toast({ title: 'Search failed', description: error.message, variant: 'destructive' }); return; }
-      setSearchResults(Array.isArray(data) ? data : []);
-    }, 300);
-    return () => clearTimeout(handle);
-  }, [search]);
+  const tiles: [string, number | undefined][] = [
+    ['Daily credits left', summary?.total_daily], ['Monthly credits left', summary?.total_monthly],
+    ['Bonus credits left', summary?.total_bonus], ['Bought credits left', summary?.total_purchased],
+    ['Used today', summary?.used_today], ['Used this month', summary?.used_month],
+    ['Accounts with a balance', summary?.total_users],
+  ];
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Credits Management</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Issued allowances, current usage, and per-user adjustments.</p>
-      </div>
+      <AdminPageHeader title="Credits" description="What users hold, what they use, and changes for one person."><RefreshButton onClick={load} loading={loading} /></AdminPageHeader>
+      <AdminError message={error} onRetry={load} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat icon={Users} label="Active Users" value={summary?.total_users ?? '—'} />
-        <Stat icon={CreditCard} label="Daily Pool" value={summary?.total_daily ?? '—'} />
-        <Stat icon={TrendingUp} label="Monthly Pool" value={summary?.total_monthly ?? '—'} />
-        <Stat icon={Gift} label="Bonus Pool" value={summary?.total_bonus ?? '—'} />
-        <Stat icon={ShoppingBag} label="Purchased" value={summary?.total_purchased ?? '—'} />
-        <Stat icon={Minus} label="Used Today" value={summary?.used_today ?? '—'} />
-        <Stat icon={Minus} label="Used (month)" value={summary?.used_month ?? '—'} />
-        <Stat icon={Users} label="Plans" value={summary?.plans?.length ?? '—'} />
+        {tiles.map(([label, value]) => (
+          <Card key={label} className="border-border/50 bg-card/40 p-3">
+            <div className="text-xs text-muted-foreground">{label}</div>
+            <div className="mt-1 text-lg font-semibold tabular-nums">{count(value)}</div>
+          </Card>
+        ))}
       </div>
 
-      {summary?.plans && summary.plans.length > 0 && (
+      {!!summary?.plans?.length && (
         <Card className="border-border/50 bg-card/40 p-4">
-          <div className="mb-3 text-sm font-medium">Plan distribution</div>
+          <h2 className="mb-3 text-sm font-medium">Accounts by plan</h2>
           <div className="flex flex-wrap gap-2">
-            {summary.plans.map((p) => (
-              <div key={p.plan} className="rounded-md border border-border/50 bg-muted/30 px-3 py-1.5 text-xs">
-                <span className="font-medium capitalize">{p.plan}</span>
-                <span className="ml-2 text-muted-foreground">{p.users} users</span>
-              </div>
-            ))}
+            {summary.plans.map((p) => <Badge key={p.plan} variant="outline" className="px-3 py-1.5 text-xs font-normal"><span className="font-medium">{planLabel(p.plan)}</span><span className="ml-2 tabular-nums text-muted-foreground">{count(p.users)}</span></Badge>)}
           </div>
         </Card>
       )}
 
-      {/* Search any user to adjust their credits */}
-      <Card className="border-border/50 bg-card/40 p-4">
-        <div className="mb-2 text-sm font-medium">Adjust any user's credits</div>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by email or name (min 2 chars)…"
-            className="pl-9"
-          />
-        </div>
-        {search.trim().length >= 2 && (
-          <div className="mt-2 max-h-60 overflow-auto rounded-md border border-border/50 bg-background">
-            {searching ? (
-              <div className="p-3 text-xs text-muted-foreground">Searching…</div>
-            ) : searchResults.length === 0 ? (
-              <div className="p-3 text-xs text-muted-foreground">No matches.</div>
-            ) : searchResults.map((u) => (
-              <button
-                key={u.id}
-                onClick={() => setGrant({ id: u.id, email: u.email, full_name: u.full_name })}
-                className="flex w-full items-center justify-between gap-3 border-b border-border/40 px-3 py-2 text-left last:border-b-0 hover:bg-muted/40"
-              >
+      {isSuperAdmin && <FindUser onPick={setEditing} />}
+
+      <Card className="overflow-hidden border-border/50 bg-card/40">
+        <h2 className="border-b border-border/50 px-4 py-3 text-sm font-medium">Largest balances</h2>
+        {top.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading…' : error ? 'Could not load the balances.' : 'Nobody has credits yet.'}</p> : (
+          <ul className="divide-y divide-border/50">
+            {top.map((u) => (
+              <li key={u.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm">{u.full_name || u.email}</div>
-                  <div className="truncate text-xs text-muted-foreground">{u.email}{u.plan ? ` · ${u.plan}` : ''}</div>
+                  {has(['admin', 'moderator', 'support'])
+                    ? <Link to={`/admin/users?user=${u.id}&q=${encodeURIComponent(u.email)}`} className="block truncate text-sm font-medium hover:text-primary">{u.full_name || u.email}</Link>
+                    : <span className="block truncate text-sm font-medium">{u.full_name || u.email}</span>}
+                  <div className="truncate text-xs text-muted-foreground">{u.email}, {planLabel(u.plan)}</div>
                 </div>
-                <Plus className="h-3.5 w-3.5 text-primary" />
-              </button>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="text-sm font-semibold tabular-nums">{count(Math.max(0, u.total_credits))}</span>
+                  {isSuperAdmin && <Button size="sm" variant="outline" onClick={() => setEditing(u)} aria-label={`Change the credits of ${u.email}`}>Change</Button>}
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </Card>
 
-      <Card className="border-border/50 bg-card/40">
-        <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
-          <div className="text-sm font-medium">Top credit holders</div>
-          <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
-        </div>
-        <div className="divide-y divide-border/50">
-          {top.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading…' : 'No data.'}</div>
-          ) : top.map((u) => {
-            const available = Math.max(0, u.total_credits || 0);
-            return (
-              <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">{u.full_name || u.email}</div>
-                  <div className="truncate text-xs text-muted-foreground">{u.email} · {u.plan}</div>
-                </div>
-                <div className="flex items-center gap-3 text-right">
-                  <div>
-                    <div className="text-sm font-semibold">{available}<span className="ml-1 text-[10px] font-normal text-muted-foreground">available</span></div>
-                    <div className="text-[10px] text-muted-foreground">Live app balance</div>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => setGrant({ id: u.id, email: u.email, full_name: u.full_name })}>
-                    <Plus className="h-3.5 w-3.5" /> Adjust
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      {grant && <GrantDialog user={grant} onClose={(refresh) => { setGrant(null); if (refresh) load(); }} />}
+      {editing && <ChangeCredits key={editing.id} user={editing} onClose={(changed) => { setEditing(null); if (changed) void load(); }} />}
     </div>
   );
 }
 
-function Stat({ icon: Icon, label, value }: { icon: any; label: string; value: any }) {
+function FindUser({ onPick }: { onPick: (user: Holder) => void }) {
+  const [search, setSearch] = useState('');
+  const [result, setResult] = useState<{ query: string; rows: UserRow[]; error?: string } | null>(null);
+  const query = search.trim();
+  useEffect(() => {
+    if (query.length < 2) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      listUsers({ search: query, limit: 10 }).then(
+        ({ rows }) => { if (active) setResult({ query, rows }); },
+        (e) => { if (active) setResult({ query, rows: [], error: errorMessage(e) }); },
+      );
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [query]);
+
+  const current = result?.query === query ? result : null;
   return (
-    <Card className="flex items-center gap-3 border-border/50 bg-card/40 p-3">
-      <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/10 text-primary"><Icon className="h-4 w-4" /></div>
-      <div className="min-w-0">
-        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-        <div className="truncate text-lg font-semibold">{value}</div>
+    <Card className="border-border/50 bg-card/40 p-4">
+      <Label htmlFor="credit-user" className="text-sm font-medium">Give or take credits</Label>
+      <div className="relative mt-2">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input id="credit-user" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a user by email or name" className="pl-9" />
       </div>
+      {query.length >= 2 && (
+        <div className="mt-2 max-h-72 overflow-auto rounded-md border border-border/50" aria-live="polite">
+          {!current ? <p className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching</p>
+            : current.error ? <p className="p-3 text-xs text-destructive">{current.error}</p>
+            : current.rows.length === 0 ? <p className="p-3 text-xs text-muted-foreground">No user matches.</p>
+            : current.rows.map((u) => (
+              <button key={u.id} type="button" onClick={() => onPick(u)} className="flex w-full items-center justify-between gap-3 border-b border-border/40 px-3 py-2 text-left last:border-b-0 hover:bg-muted/40">
+                <span className="min-w-0"><span className="block truncate text-sm">{u.full_name || u.email}</span><span className="block truncate text-xs text-muted-foreground">{u.email}, {planLabel(u.plan)}</span></span>
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{count(u.total_credits)} credits</span>
+              </button>
+            ))}
+        </div>
+      )}
     </Card>
   );
 }
 
-function GrantDialog({ user, onClose }: { user: { id: string; email: string; full_name: string | null }; onClose: (refresh?: boolean) => void }) {
-  const [mode, setMode] = useState<'grant' | 'deduct'>('grant');
-  // Keep raw string so user can clear input without it snapping to 0
-  const [amountStr, setAmountStr] = useState('50');
+function ChangeCredits({ user, onClose }: { user: Holder; onClose: (changed: boolean) => void }) {
+  const [mode, setMode] = useState<'give' | 'take'>('give');
+  const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
-
-  const magnitude = useMemo(() => {
-    const n = parseInt(amountStr, 10);
-    return Number.isFinite(n) ? Math.abs(n) : 0;
-  }, [amountStr]);
-  const signedAmount = mode === 'deduct' ? -magnitude : magnitude;
+  const value = Number(amount) || 0;
+  const tooMany = mode === 'take' && value > user.total_credits;
 
   const submit = async () => {
-    if (magnitude === 0) {
-      toast({ title: 'Enter an amount greater than zero', variant: 'destructive' });
-      return;
-    }
     setSaving(true);
-    const { data, error } = await (supabase as any).rpc('admin_grant_credits', { _user_id: user.id, _amount: signedAmount, _reason: reason || null });
-    setSaving(false);
-    if (error) return toast({ title: 'Adjustment failed', description: error.message, variant: 'destructive' });
-    const nextTotal = data?.balance?.total;
-    toast({
-      title: signedAmount > 0 ? `Granted ${magnitude} credits` : `Deducted ${magnitude} credits`,
-      description: typeof nextTotal === 'number' ? `New app balance: ${nextTotal}` : undefined,
-    });
-    onClose(true);
+    try {
+      const data = await adminRpc<{ balance?: { total?: number } }>('admin_grant_credits', { _user_id: user.id, _amount: mode === 'take' ? -value : value, _reason: reason.trim() || null });
+      toast({ title: `${mode === 'give' ? 'Gave' : 'Took'} ${count(value)} credits`, description: `${user.email} now has ${count(data?.balance?.total)}.` });
+      onClose(true);
+    } catch (e) {
+      toast({ title: 'Credits not changed', description: errorMessage(e), variant: 'destructive' });
+      setSaving(false);
+    }
   };
 
   return (
-    <Dialog open onOpenChange={() => onClose()}>
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(false); }}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Adjust credits · {user.full_name || user.email}</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          {/* Explicit grant / deduct toggle so users don't have to type a minus sign */}
+        <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-4">
+          <DialogHeader><DialogTitle>Change credits</DialogTitle><DialogDescription>{user.full_name ? `${user.full_name}, ` : ''}{user.email}. Balance {count(user.total_credits)}.</DialogDescription></DialogHeader>
           <div className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === 'grant' ? 'default' : 'outline'}
-              onClick={() => setMode('grant')}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5" /> Grant
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === 'deduct' ? 'default' : 'outline'}
-              onClick={() => setMode('deduct')}
-            >
-              <Minus className="mr-1 h-3.5 w-3.5" /> Deduct
-            </Button>
+            {(['give', 'take'] as const).map((m) => <Button key={m} type="button" size="sm" variant={mode === m ? 'secondary' : 'outline'} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === 'give' ? 'Give' : 'Take away'}</Button>)}
           </div>
-          <label className="block">
-            <span className="mb-1 block text-xs text-muted-foreground">Amount of credits</span>
-            <Input
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={amountStr}
-              onChange={(e) => {
-                // Strip everything except digits, allow empty so user can retype
-                const cleaned = e.target.value.replace(/[^0-9]/g, '');
-                setAmountStr(cleaned);
-              }}
-              placeholder="50"
-            />
-            <span className="mt-1 block text-[11px] text-muted-foreground">
-              Will {mode === 'grant' ? 'add' : 'remove'} <span className="font-medium text-foreground">{magnitude}</span> credits.
-            </span>
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-muted-foreground">Reason (optional, audited)</span>
-            <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Promo, refund, support…" />
-          </label>
-        </div>
-        <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" onClick={() => onClose()}>Cancel</Button>
-          <Button size="sm" onClick={submit} disabled={saving || magnitude === 0}>
-            {saving ? 'Saving…' : (mode === 'grant' ? 'Grant credits' : 'Deduct credits')}
-          </Button>
-        </DialogFooter>
+          <div className="space-y-1.5">
+            <Label htmlFor="credit-amount">Credits</Label>
+            <Input id="credit-amount" autoFocus inputMode="numeric" value={amount} aria-invalid={tooMany} onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="For example 50" />
+            <p className={tooMany ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>{tooMany ? 'The user does not have that many.' : mode === 'give' ? 'Added as bonus credits, valid for up to a year.' : 'Taken from bonus credits first, then daily, monthly and bought ones.'}</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="credit-reason">Reason for the audit log (optional)</Label>
+            <Input id="credit-reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => onClose(false)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={saving || value === 0 || tooMany}>{saving && <Loader2 className="h-4 w-4 animate-spin" />}{mode === 'give' ? 'Give' : 'Take'} {value ? count(value) : ''} credits</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

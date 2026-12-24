@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Info, Loader2, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   findInstrument,
@@ -241,7 +240,7 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
             >
               <Minus className="mx-auto h-4 w-4" />
             </button>
-            <input
+            <input aria-label="Lots"
               type="number"
               min={1}
               max={200}
@@ -270,7 +269,7 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
             {orderType === 'limit' ? 'Limit Price' : 'Market Price'}
           </label>
           {orderType === 'limit' ? (
-            <Input
+            <Input aria-label="Limit price"
               inputMode="decimal"
               value={limit}
               onChange={e => setLimit(e.target.value)}
@@ -353,7 +352,7 @@ export default function FnoTerminalOrderTicket({ ticket, quote, symbolLabel, onF
 function Cell({ label, value, tone }: { label: string; value: string; tone?: 'loss' }) {
   return (
     <div>
-      <p className="truncate text-[9px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className={cn('mt-0.5 truncate font-mono text-xs font-bold tabular-nums', tone === 'loss' ? 'text-loss' : 'text-foreground')}>
         {value}
       </p>

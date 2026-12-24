@@ -4,6 +4,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
 import { filterTimeframesByConviction } from '@/lib/analysis/marketRegimeClassifier';
 import type { OHLCV } from '@/lib/technicalIndicators';
+import { getMarketStatus, getNextTradingDay } from '@/lib/tradingCalendar';
 
 type TFKey = '5m' | '15m' | '30m' | '1H' | '2H' | '4H' | '1D' | '1W' | '1M' | '3M' | '6M' | '1Y';
 
@@ -73,9 +74,9 @@ function GlassCard({ children, className = '', glow }: { children: React.ReactNo
 
 type SessionState = {
   isOpen: boolean;
-  reason: 'open' | 'weekend' | 'after-hours' | 'pre-market';
-  nextSessionLabel: string; // e.g. "Monday"
-  daysUntilNext: number;
+  reason: 'open' | 'weekend' | 'holiday' | 'after-hours' | 'pre-market';
+  /** Day of the next open, e.g. "Monday". */
+  nextSessionLabel: string;
   bannerText: string;
 };
 
@@ -84,49 +85,37 @@ function getMarketSession(region: 'IN' | 'US'): SessionState {
   // Convert to market local time
   const tz = region === 'IN' ? 'Asia/Kolkata' : 'America/New_York';
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+    timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
   }).formatToParts(now);
-  const wd = parts.find(p => p.type === 'weekday')?.value || 'Mon';
   const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
   const minute = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
   const mins = hour * 60 + minute;
-  const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-  const dow = dayMap[wd] ?? now.getDay();
-
   // Market hours (local)
   const open = region === 'IN' ? 9 * 60 + 15 : 9 * 60 + 30;   // 9:15 IST or 9:30 ET
   const close = region === 'IN' ? 15 * 60 + 30 : 16 * 60;     // 15:30 IST or 16:00 ET
 
-  const isWeekend = dow === 0 || dow === 6;
-  let isOpen = false;
+  const day = getMarketStatus(region);
   let reason: SessionState['reason'] = 'after-hours';
-  if (isWeekend) reason = 'weekend';
+  if (day.reason !== 'open') reason = day.reason;
   else if (mins < open) reason = 'pre-market';
-  else if (mins >= open && mins < close) { isOpen = true; reason = 'open'; }
-  else reason = 'after-hours';
+  else if (mins < close) reason = 'open';
 
-  // Days until next trading session (Mon–Fri)
-  let daysUntilNext = 0;
-  if (!isOpen) {
-    if (reason === 'after-hours') daysUntilNext = dow === 5 ? 3 : 1;
-    else if (reason === 'pre-market') daysUntilNext = 0;
-    else if (dow === 6) daysUntilNext = 2; // Sat -> Mon
-    else if (dow === 0) daysUntilNext = 1; // Sun -> Mon
-  }
-  const nextDow = (dow + (daysUntilNext || 0)) % 7;
-  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const nextSessionLabel = daysUntilNext === 0 && reason === 'pre-market' ? 'later today' : dayNames[nextDow];
+  // Holidays are skipped, so the banner names the day the market really opens.
+  const nextSessionLabel = reason === 'pre-market' ? 'today' : new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' })
+    .format(getNextTradingDay(now.getTime() + 86_400_000, region));
 
   let bannerText = '';
   if (reason === 'weekend') {
-    bannerText = `Market is closed for the weekend. Intraday timeframes (15m · 1H · 4H) reflect Friday's last session — ${nextSessionLabel}'s open can gap or reverse on fresh news. Treat short-timeframe bias as stale until the bell.`;
+    bannerText = `Market is closed for the weekend. Intraday timeframes (15m · 1H · 4H) reflect the last session — ${nextSessionLabel}'s open can gap or reverse on fresh news. Treat short-timeframe bias as stale until the bell.`;
+  } else if (reason === 'holiday') {
+    bannerText = `Market is closed today (${day.holidayName}). Intraday timeframes show the last session; ${nextSessionLabel}'s open could differ.`;
   } else if (reason === 'after-hours') {
     bannerText = `Market is closed for the day. Intraday timeframes may not reflect overnight news; ${nextSessionLabel}'s open could differ.`;
   } else if (reason === 'pre-market') {
     bannerText = `Pre-market hours. Intraday timeframes show the previous session — wait for the open for fresh intraday structure.`;
   }
 
-  return { isOpen, reason, nextSessionLabel, daysUntilNext, bannerText };
+  return { isOpen: reason === 'open', reason, nextSessionLabel, bannerText };
 }
 
 const INTRADAY_KEYS: TFKey[] = ['5m', '15m', '30m', '1H', '2H', '4H'];
@@ -257,7 +246,7 @@ export default function MultiTimeframeAnalysis({
         </div>
         {consensus && (
           <span
-            className={`text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${consensusColor.text}`}
+            className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${consensusColor.text}`}
             style={{
               background: `${consensusColor.glow}14`,
               border: `1px solid ${consensusColor.glow}33`,
@@ -284,21 +273,21 @@ export default function MultiTimeframeAnalysis({
                 : session.reason === 'after-hours' ? 'After Hours · Market Closed'
                 : 'Pre-Market'}
             </div>
-            <p className="text-[9px] text-foreground/75 leading-relaxed">{session.bannerText}</p>
+            <p className="text-[10px] text-foreground/75 leading-relaxed">{session.bannerText}</p>
           </div>
         </div>
       )}
 
       {/* Adaptive filter caption */}
       {allReadyCount > 0 && (
-        <div className="flex items-center justify-between px-1 text-[9px] text-muted-foreground/80">
+        <div className="flex items-center justify-between px-1 text-[10px] text-muted-foreground/80">
           <span>
             Showing <span className="text-foreground/90 font-semibold">{tfsToRender.length}</span> of {TIMEFRAMES.length} timeframes
             {!showAllTfs && ' — filtered to strongest signal/agreement'}
           </span>
           <button
             onClick={() => setShowAllTfs(s => !s)}
-            className="text-[9px] font-semibold text-primary hover:underline active:scale-95"
+            className="text-[10px] font-semibold text-primary hover:underline active:scale-95"
           >
             {showAllTfs ? 'Show filtered' : `Show all ${TIMEFRAMES.length}`}
           </button>
@@ -325,22 +314,22 @@ export default function MultiTimeframeAnalysis({
             >
               <div className="flex-shrink-0 w-12">
                 <div className="text-[11px] font-bold text-foreground">{tf.key}</div>
-                <div className="text-[8px] text-muted-foreground/60 uppercase tracking-wider">{tf.horizon}</div>
+                <div className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">{tf.horizon}</div>
               </div>
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <div className="text-[9px] text-muted-foreground/70 leading-tight truncate">
+                  <div className="text-[10px] text-muted-foreground/70 leading-tight truncate">
                     {tf.audience}
                   </div>
                   {isStrongest && (
-                    <span className="flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30 text-[7px] font-bold text-primary uppercase tracking-wider">
+                    <span className="flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30 text-[10px] font-bold text-primary uppercase tracking-wider">
                       <Sparkles className="w-2 h-2" /> Strongest
                     </span>
                   )}
                 </div>
                 {!session.isOpen && INTRADAY_KEYS.includes(tf.key) && (
-                  <div className="text-[8px] text-warning/80 font-semibold mt-0.5">
+                  <div className="text-[10px] text-warning/80 font-semibold mt-0.5">
                     May shift at {session.nextSessionLabel}'s open
                   </div>
                 )}
@@ -349,11 +338,11 @@ export default function MultiTimeframeAnalysis({
               {row.loading ? (
                 <RefreshCw className="w-3 h-3 text-muted-foreground/40 animate-spin" />
               ) : row.error ? (
-                <span className="text-[9px] text-muted-foreground/50">{row.error}</span>
+                <span className="text-[10px] text-muted-foreground/50">{row.error}</span>
               ) : (
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   {row.counts && (
-                    <span className="text-[8px] font-mono text-muted-foreground/60">
+                    <span className="text-[10px] font-mono text-muted-foreground/60">
                       {row.counts.bullish}/{row.counts.bearish}
                     </span>
                   )}
@@ -365,7 +354,7 @@ export default function MultiTimeframeAnalysis({
                     }}
                   >
                     <Icon className={`w-2.5 h-2.5 ${color.text}`} />
-                    <span className={`text-[9px] font-bold ${color.text}`}>{row.summary}</span>
+                    <span className={`text-[10px] font-bold ${color.text}`}>{row.summary}</span>
                   </div>
                 </div>
               )}
@@ -393,16 +382,16 @@ export default function MultiTimeframeAnalysis({
             <div key={tf.key} className="flex items-start gap-2.5 px-3 py-2 rounded-xl bg-foreground/[0.025]">
               <div className="flex-shrink-0 w-12">
                 <div className="text-[10px] font-bold text-foreground">{tf.key}</div>
-                <div className="text-[8px] text-muted-foreground/60 uppercase tracking-wider">{tf.horizon}</div>
+                <div className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">{tf.horizon}</div>
               </div>
-              <p className="text-[9px] text-foreground/75 leading-relaxed flex-1">
+              <p className="text-[10px] text-foreground/75 leading-relaxed flex-1">
                 {tfDescription(tf.key)}
               </p>
             </div>
           ))}
 
           <div className="px-3 py-2 rounded-xl bg-primary/[0.06] border border-primary/15">
-            <p className="text-[9px] text-foreground/80 leading-relaxed">
+            <p className="text-[10px] text-foreground/80 leading-relaxed">
               <span className="font-bold text-primary">Pro tip:</span> Strong setups usually show alignment across at
               least 2–3 timeframes. Use a higher timeframe to define the underlying bias, then a lower one for timing.
               Conflicting timeframes signal indecision — wait for clarity.
@@ -411,7 +400,7 @@ export default function MultiTimeframeAnalysis({
         </div>
       )}
 
-      <p className="text-[8px] text-muted-foreground/50 leading-relaxed pt-1">
+      <p className="text-[10px] text-muted-foreground/50 leading-relaxed pt-1">
         Observational only — derived from indicator aggregates per timeframe. Not financial advice.
       </p>
     </GlassCard>

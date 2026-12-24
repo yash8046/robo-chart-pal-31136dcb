@@ -89,7 +89,7 @@ export default function UpcomingSips({ market }: { market: 'stock' | 'crypto' })
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-semibold text-foreground">{p.symbol}</span>
-                  <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">
+                  <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
                     SIP
                   </span>
                 </div>

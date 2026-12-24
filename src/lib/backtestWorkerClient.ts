@@ -70,11 +70,3 @@ export function runCustomStrategyAsync(
   });
 }
 
-export function terminateBacktestWorker() {
-  if (worker) {
-    try { worker.terminate(); } catch {}
-    worker = null;
-    pending.forEach((p) => p.reject(new Error('Worker terminated')));
-    pending.clear();
-  }
-}

@@ -7,7 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { contractLabel } from '../../../../supabase/functions/_shared/options/orders';
-import { fmtExpiry, inr, useFnoAccount, type FnoOrder } from '@/lib/fno/api';
+import { fmtExpiry, useFnoAccount } from '@/lib/fno/api';
 import FnoOpenOrders from '@/components/fno/FnoOpenOrders';
 
 type Filter = 'all' | 'pending' | 'executed' | 'cancelled';
@@ -25,23 +25,8 @@ export default function FnoMobileOrders({ marketOpen }: { marketOpen: boolean })
   const account = useFnoAccount();
   const [filter, setFilter] = useState<Filter>('all');
 
-  if (account.isLoading)
-    return (
-      <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading orders…
-      </p>
-    );
-  if (account.error)
-    return (
-      <div className="p-4 text-sm text-loss">
-        {account.error.message}{' '}
-        <Button variant="link" onClick={() => account.refetch()}>
-          Retry
-        </Button>
-      </div>
-    );
-  if (!account.data) return null;
-  const orders = account.data.orders ?? [];
+  const saved = account.data?.orders;
+  const orders = useMemo(() => saved ?? [], [saved]);
 
   const counts = useMemo(
     () => ({
@@ -59,6 +44,23 @@ export default function FnoMobileOrders({ marketOpen }: { marketOpen: boolean })
     if (filter === 'executed') return orders.filter(o => o.status === 'filled' || o.status === 'partially_filled');
     return orders.filter(o => o.status === 'cancelled' || o.status === 'rejected');
   }, [orders, filter]);
+
+  if (account.isLoading)
+    return (
+      <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading orders…
+      </p>
+    );
+  if (account.error)
+    return (
+      <div className="p-4 text-sm text-loss">
+        {account.error.message}{' '}
+        <Button variant="link" onClick={() => account.refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  if (!account.data) return null;
 
   return (
     <div className="space-y-3 px-3 pt-3">

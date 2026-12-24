@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -14,18 +14,15 @@ async function fetchRoles(userId: string): Promise<AppRole[]> {
   if (inflight.has(userId)) return inflight.get(userId)!;
   const p = (async () => {
     try {
-      const { data, error } = await (supabase as any).rpc('current_user_roles');
+      const { data, error } = await supabase.rpc('current_user_roles');
       if (error) throw error;
       const roles: AppRole[] = Array.isArray(data)
-        ? data.map((r: any) => (typeof r === 'string' ? r : r.current_user_roles))
+        ? (data as (AppRole | { current_user_roles: AppRole })[]).map((r) => (typeof r === 'string' ? r : r.current_user_roles))
         : [];
       // Only cache on a successful response — never cache a network-failure empty result,
       // otherwise an Android cold-start blip would lock admin out until app restart.
       rolesCache.set(userId, roles);
       return roles;
-    } catch (e) {
-      console.warn('[useAdminRole] fetch failed, will retry next mount:', e);
-      return [];
     } finally {
       inflight.delete(userId);
     }
@@ -39,30 +36,38 @@ export function useAdminRole() {
   const cached = user?.id ? rolesCache.get(user.id) : undefined;
   const [roles, setRoles] = useState<AppRole[]>(cached ?? []);
   const [loading, setLoading] = useState(!cached);
+  // A failed lookup is not the same as "no roles": the guard offers a retry.
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
       rolesCache.clear();
       setRoles([]);
+      setError(false);
       setLoading(false);
       return;
     }
     const cachedNow = rolesCache.get(user.id);
     if (cachedNow) {
       setRoles(cachedNow);
+      setError(false);
       setLoading(false);
       return;
     }
     let cancelled = false;
     setLoading(true);
-    fetchRoles(user.id).then((r) => {
-      if (cancelled) return;
-      setRoles(r);
-      setLoading(false);
-    });
+    fetchRoles(user.id).then(
+      (r) => { if (!cancelled) { setRoles(r); setError(false); } },
+      (e) => {
+        console.warn('[useAdminRole] role lookup failed', e);
+        if (!cancelled) { setRoles([]); setError(true); }
+      },
+    ).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [user, authLoading]);
+  }, [user, authLoading, attempt]);
 
   const isAdmin = roles.length > 0;
   const isSuperAdmin = roles.includes('super_admin');
@@ -72,5 +77,5 @@ export function useAdminRole() {
     return roles.includes(r);
   };
 
-  return { roles, isAdmin, isSuperAdmin, has, loading };
+  return { roles, isAdmin, isSuperAdmin, has, loading, error, retry };
 }

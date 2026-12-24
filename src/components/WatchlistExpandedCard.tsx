@@ -90,7 +90,7 @@ function NoteEditor({ symbol }: { symbol: string }) {
 
   return (
     <div className="rounded-2xl border border-border bg-card/40 p-3 space-y-2">
-      <textarea
+      <textarea aria-label="Watchlist note"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         placeholder="Why are you watching this? Target, stop, thesis…"

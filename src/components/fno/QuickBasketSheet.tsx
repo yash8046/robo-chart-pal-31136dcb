@@ -6,15 +6,18 @@
 // swipe to execute — all legs open sequentially through `account.open`.
 
 import { useMemo, useRef, useState } from 'react';
-import { ChevronRight, Loader2, Minus, Plus, Trash2, X } from 'lucide-react';
+import { ChevronRight, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { fmtExpiry, inr, useFnoAccount } from '@/lib/fno/api';
-import { useFnoBasket, type BasketLeg } from '@/lib/fno/basket';
+import { useQueryClient } from '@tanstack/react-query';
+import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuoteResult } from '@/lib/fno/api';
+import { basketRequired, legUnits, needsMargin, useFnoBasket, type BasketLeg } from '@/lib/fno/basket';
+import { sessionOpenFor } from '@/lib/fno/session';
+import { amoMarketLimit } from '@/lib/fno/terminalFormat';
 import { useSpanMargin, zerodhaExchange, zerodhaScrip, type SpanLeg } from '@/lib/fno/spanMargin';
-import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
+import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
 import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 
 interface Props {
@@ -29,55 +32,71 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
 
   const avail = useUnifiedFnoCash(account.data?.account ?? null);
 
-  // Build SpanLeg[] for the whole basket so Zerodha applies spread benefits.
+  // Bought options only cost their premium, so margin is asked for the other legs alone.
+  const marginLegs = useMemo(() => legs.filter(needsMargin), [legs]);
   const spanLegs = useMemo<SpanLeg[] | null>(() => {
-    if (!legs.length) return null;
-    const out: SpanLeg[] = [];
-    for (const l of legs) {
-      const inst = findInstrument(l.symbol);
-      if (!inst) return null;
-      const perExpiry = instrumentForExpiry(inst, l.expiry);
-      const kind = inst.kind as 'index' | 'stock' | 'commodity' | 'currency';
-      out.push({
+    const out = marginLegs.flatMap((l): SpanLeg[] => {
+      const kind = findInstrument(l.symbol)?.kind;
+      const qty = legUnits(l);
+      if (!kind || qty === null) return [];
+      return [{
         exchange: zerodhaExchange(l.symbol, kind),
         product: l.kind === 'future' ? 'FUT' : 'OPT',
         scrip: zerodhaScrip(l.symbol, l.expiry),
         option_type: l.kind === 'option' ? l.optionType : undefined,
         strike_price: l.kind === 'option' ? l.strike : undefined,
-        qty: l.lots * perExpiry.lotSize,
+        qty,
         trade: l.side,
         symbol: l.symbol,
         expiry: l.expiry,
-      });
-    }
-    return out;
-  }, [legs]);
+      }];
+    });
+    return out.length && out.length === marginLegs.length ? out : null;
+  }, [marginLegs]);
 
-  const span = useSpanMargin(spanLegs);
-  const estRequired = span.data?.total.total ?? 0;
-  const remaining = avail != null ? avail - estRequired : null;
+  const span = useSpanMargin(open ? spanLegs : null);
+  const client = useQueryClient();
+  const margins = new Map(marginLegs.map((l, i) => [l.id, span.data?.per_leg[i]?.total ?? 0]));
+  const estRequired = basketRequired(legs, margins, symbol => {
+    const cached = client.getQueryData<FnoQuoteResult>(['fno-quote', symbol]);
+    return cached?.status === 'available' ? marketInputs(cached.quote) : null;
+  });
+  const remaining = avail != null && estRequired != null ? avail - estRequired : null;
   const insufficient = remaining != null && remaining < 0;
+  const priceMissing = legs.some(l => l.orderType === 'limit' && !((l.limitPrice ?? 0) > 0));
+  const afterHours = legs.length > 0 && legs.some(l => !sessionOpenFor(l.symbol));
 
-  // Submit legs one at a time — each groups into its own position (ZS parity).
-  // Open as spread combos later; today the ledger validates 1 leg per open
-  // call and the user wants each leg to show independently in positions.
+  /** One leg through the same server-priced paths the order ticket uses. */
+  const place = (l: BasketLeg) => {
+    const base = { symbol: l.symbol, expiry: l.expiry };
+    const leg = { kind: l.kind, optionType: l.optionType, strike: l.strike, side: l.side, lots: l.lots };
+    const marketOpen = sessionOpenFor(l.symbol);
+    if (l.orderType === 'limit') {
+      return account.placeLimit.mutateAsync({ ...base, leg, limitPrice: l.limitPrice!, timeInForce: marketOpen ? l.validity : 'DAY', amo: !marketOpen });
+    }
+    if (marketOpen) return account.open.mutateAsync({ ...base, legs: [leg] });
+    const tick = findInstrument(l.symbol)?.tickSize ?? 0.05;
+    return account.placeLimit.mutateAsync({ ...base, leg, limitPrice: amoMarketLimit(l.side, l.kind, l.snapPrice, tick), timeInForce: 'DAY', amo: true });
+  };
+
+  // Each leg becomes its own position. A leg leaves the basket as soon as the server takes it,
+  // so trying again after an error can never place the earlier legs twice.
   const execute = async () => {
-    if (!legs.length || sending || insufficient) return;
+    if (!legs.length || sending || insufficient || priceMissing) return;
     setSending(true);
+    const total = legs.length;
+    let sent = 0;
     try {
       for (const l of legs) {
-        // Use the account mutation's imperative mutateAsync so errors surface.
-        await account.open.mutateAsync({
-          symbol: l.symbol,
-          expiry: l.expiry,
-          legs: [{ kind: l.kind, optionType: l.optionType, strike: l.strike, side: l.side, lots: l.lots }],
-        });
+        await place(l);
+        removeLeg(l.id);
+        sent += 1;
       }
-      toast.success(`${legs.length} leg${legs.length > 1 ? 's' : ''} executed`);
-      clear();
+      toast.success(`${total} order${total > 1 ? 's' : ''} ${afterHours ? 'queued for the next session' : 'sent'}`);
       onOpenChange(false);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Basket execution failed');
+      const why = e instanceof Error ? e.message : 'The order could not be placed.';
+      toast.error(sent ? `${sent} of ${total} orders placed. ${why}` : why);
     } finally {
       setSending(false);
     }
@@ -85,9 +104,9 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="flex max-h-[92dvh] flex-col rounded-t-3xl p-0">
+      <SheetContent side="bottom" className="z-[210] flex max-h-[92dvh] flex-col rounded-t-3xl p-0">
         <SheetHeader className="shrink-0 border-b border-border/40 px-4 py-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between pr-12">
             <SheetTitle className="flex items-baseline gap-2 text-left text-lg">
               Quick Basket
               {legs.length > 0 && (
@@ -100,21 +119,12 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 text-loss hover:bg-loss/10"
+                className="h-11 w-11 text-loss hover:bg-loss/10"
                 disabled={!legs.length || sending}
                 onClick={clear}
                 aria-label="Clear basket"
               >
                 <Trash2 className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9"
-                onClick={() => onOpenChange(false)}
-                aria-label="Close basket"
-              >
-                <X className="h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -142,7 +152,8 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
                   onRemove={() => removeLeg(leg.id)}
                   onLots={(lots) => updateLeg(leg.id, { lots: Math.max(1, Math.min(50, lots)) })}
                   onValidity={(validity) => updateLeg(leg.id, { validity })}
-                  onOrderType={(orderType) => updateLeg(leg.id, { orderType })}
+                  onOrderType={(orderType) => updateLeg(leg.id, { orderType, ...(orderType === 'limit' && !leg.limitPrice ? { limitPrice: leg.snapPrice } : {}) })}
+                  onLimitPrice={(limitPrice) => updateLeg(leg.id, { limitPrice })}
                 />
               ))}
 
@@ -151,11 +162,11 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
                 <div className="flex items-baseline justify-between">
                   <span className="text-muted-foreground">Final required:</span>
                   <span className="font-mono font-semibold tabular-nums">
-                    {span.isFetching ? '…' : inr(estRequired, 0)}
+                    {estRequired != null ? inr(estRequired, 0) : span.isFetching ? '…' : '—'}
                     <span className="ml-1 text-[10px] font-normal text-muted-foreground">(Est.)</span>
                   </span>
                 </div>
-                {avail != null && (
+                {avail != null && estRequired != null && (
                   <div className="mt-1 flex items-baseline justify-between text-[11px] text-muted-foreground tabular-nums">
                     <span>Funds:</span>
                     <span>
@@ -170,14 +181,15 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
                   </div>
                 )}
               </div>
+              {afterHours && <p className="text-[11px] leading-snug text-muted-foreground">The market is closed. These orders wait and are placed when it opens.</p>}
             </div>
 
             {/* Swipe-to-execute */}
-            <div className="shrink-0 border-t border-border/40 bg-background/95 p-4">
+            <div className="shrink-0 border-t border-border/40 bg-background/95 p-4 pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">
               <SwipeToExecute
                 sending={sending}
-                disabled={insufficient || sending}
-                label={insufficient ? 'INSUFFICIENT FUNDS' : sending ? 'EXECUTING…' : 'SWIPE TO EXECUTE'}
+                disabled={insufficient || sending || priceMissing}
+                label={insufficient ? 'Not enough funds' : priceMissing ? 'Enter a limit price' : sending ? 'Placing orders…' : afterHours ? 'Swipe to queue orders' : 'Swipe to place orders'}
                 onExecute={execute}
               />
             </div>
@@ -206,12 +218,14 @@ function LegCard({
   onLots,
   onValidity,
   onOrderType,
+  onLimitPrice,
 }: {
   leg: BasketLeg;
   onRemove: () => void;
   onLots: (n: number) => void;
   onValidity: (v: BasketLeg['validity']) => void;
   onOrderType: (t: BasketLeg['orderType']) => void;
+  onLimitPrice: (price: number | undefined) => void;
 }) {
   const label = leg.kind === 'future'
     ? `${leg.symbol} ${fmtExpiry(leg.expiry)} FUT`
@@ -233,19 +247,22 @@ function LegCard({
             {leg.lots} Lot{leg.lots > 1 ? 's' : ''} · {inr(leg.snapPrice, 2)}
           </p>
         </div>
-        <Button variant="ghost" size="icon" className="h-8 w-8 text-loss hover:bg-loss/10" onClick={onRemove} aria-label="Remove leg">
+        <Button variant="ghost" size="icon" className="h-10 w-10 text-loss hover:bg-loss/10" onClick={onRemove} aria-label="Remove leg">
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Chip
-          label={leg.validity === 'DAY' ? 'DAY' : leg.validity === 'IOC' ? 'IOC' : 'Till Expiry'}
-          onClick={() => onValidity(leg.validity === 'EXPIRY' ? 'DAY' : leg.validity === 'DAY' ? 'IOC' : 'EXPIRY')}
-        />
-        <Chip
           label={leg.orderType === 'market' ? 'Market' : 'Limit'}
+          hint="order type"
           onClick={() => onOrderType(leg.orderType === 'market' ? 'limit' : 'market')}
         />
+        {leg.orderType === 'limit' && (
+          <>
+            <Chip label={leg.validity} hint="validity" onClick={() => onValidity(leg.validity === 'DAY' ? 'IOC' : 'DAY')} />
+            <LimitInput value={leg.limitPrice} onChange={onLimitPrice} />
+          </>
+        )}
         <div className="ml-auto">
           <LotsStepper value={leg.lots} onChange={onLots} compact />
         </div>
@@ -254,15 +271,37 @@ function LegCard({
   );
 }
 
-function Chip({ label, onClick }: { label: string; onClick: () => void }) {
+function Chip({ label, hint, onClick }: { label: string; hint: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="rounded-full border border-border/60 bg-background/60 px-3 py-1 text-[11px] font-medium text-muted-foreground active:scale-95"
+      aria-label={`${label}, change ${hint}`}
+      className="min-h-9 rounded-full border border-border/60 bg-background/60 px-3.5 text-xs font-medium text-foreground active:scale-95"
     >
       {label}
     </button>
+  );
+}
+
+function LimitInput({ value, onChange }: { value: number | undefined; onChange: (price: number | undefined) => void }) {
+  const [text, setText] = useState(value ? String(value) : '');
+  return (
+    <label className="flex min-h-9 items-center gap-1 rounded-full border border-border/60 bg-background/60 px-3 text-xs">
+      ₹
+      <input
+        value={text}
+        inputMode="decimal"
+        aria-label="Limit price"
+        className="w-16 bg-transparent font-mono tabular-nums outline-none"
+        onChange={e => {
+          const next = e.target.value.replace(/[^0-9.]/g, '');
+          setText(next);
+          const price = Number(next);
+          onChange(next && Number.isFinite(price) && price > 0 ? price : undefined);
+        }}
+      />
+    </label>
   );
 }
 
@@ -337,10 +376,12 @@ function SwipeToExecute({
     <div
       ref={track}
       role="button"
+      tabIndex={0}
       aria-disabled={disabled}
       aria-label={label}
+      onKeyDown={(e) => { if (e.key === 'Enter' && !disabled) { e.preventDefault(); onExecute(); } }}
       className={cn(
-        'relative h-14 w-full select-none overflow-hidden rounded-2xl border border-gain/40',
+        'relative h-14 w-full touch-none select-none overflow-hidden rounded-2xl border border-gain/40',
         disabled ? 'bg-muted/20 opacity-70' : 'bg-gradient-to-r from-gain/20 to-gain/10 shadow-inner',
       )}
       onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); begin(e.clientX); }}
@@ -350,7 +391,7 @@ function SwipeToExecute({
     >
       <div
         className={cn(
-          'pointer-events-none absolute inset-0 grid place-items-center text-sm font-bold tracking-wider',
+          'pointer-events-none absolute inset-0 grid place-items-center text-sm font-semibold',
           disabled ? 'text-muted-foreground' : 'text-gain',
         )}
       >

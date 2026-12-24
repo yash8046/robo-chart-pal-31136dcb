@@ -1,6 +1,5 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatMoneyINR } from '@/lib/exchangeRate';
 import { useShallow } from 'zustand/react/shallow';
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useMemo } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useLiveCryptoPrices } from '@/hooks/useLivePrice';

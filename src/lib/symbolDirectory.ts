@@ -119,8 +119,3 @@ export async function lookupYahooSymbols(symbols: string[]): Promise<Map<string,
   return out;
 }
 
-/** Clears the cached directory (used by admin screens after editing stocks). */
-export function invalidateSymbolDirectory() {
-  memory = null;
-  try { localStorage.removeItem(STORAGE_KEY); } catch {}
-}

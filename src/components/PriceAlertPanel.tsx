@@ -62,7 +62,7 @@ export default function PriceAlertPanel({
         >
           {hasTriggered ? <BellRing className="w-3.5 h-3.5 animate-pulse" /> : <Bell className="w-3.5 h-3.5" />}
           {alerts.length > 0 && (
-            <span className="bg-primary/20 text-primary text-[9px] px-1 rounded">{activeAlerts.length}</span>
+            <span className="bg-primary/20 text-primary text-[10px] px-1 rounded">{activeAlerts.length}</span>
           )}
           <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
@@ -160,7 +160,7 @@ export default function PriceAlertPanel({
 
                 <div className="flex items-center gap-2">
                   <div className="flex-1 relative">
-                    <input
+                    <input aria-label="Alert price"
                       type="number"
                       inputMode="decimal"
                       value={price}

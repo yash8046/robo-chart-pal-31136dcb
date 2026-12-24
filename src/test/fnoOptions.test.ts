@@ -75,7 +75,8 @@ describe('strategy analysis', () => {
     const legs = priced('Iron Condor');
     const m = requiredMargin(legs, 65, '2026-11-03', market);
     expect(m).toBeCloseTo(analyzeStrategy(legs, 65, '2026-11-03', market).maxLoss!, 1);
-    expect(requiredMargin(priced('Short Put'), 65, '2026-11-03', market)).toBeCloseTo(23000 * 65 * 0.12, 0);
+    // Index default margin is 0.114 (tuned to Groww/ZS at lot 65 — see ledger.ts).
+    expect(requiredMargin(priced('Short Put'), 65, '2026-11-03', market)).toBeCloseTo(23000 * 65 * 0.114, 0);
   });
 });
 
@@ -92,7 +93,7 @@ describe('practice ledger', () => {
   });
   it('blocks margin on a short option and rejects when funds are insufficient', () => {
     const opened = openFnoPosition(createFnoAccount(1_000_000), { id: 'p1', inst: NIFTY, expiry: '2026-11-03', legs: [leg({ side: 'sell' })], market });
-    expect(opened.blocked).toBeCloseTo(23000 * 65 * 0.12, 0);
+    expect(opened.blocked).toBeCloseTo(23000 * 65 * 0.114, 0);
     expect(() => openFnoPosition(createFnoAccount(50_000), { id: 'p1', inst: NIFTY, expiry: '2026-11-03', legs: [leg({ side: 'sell' })], market })).toThrow(/Not enough/);
   });
   it('settles options at intrinsic value on expiry', () => {

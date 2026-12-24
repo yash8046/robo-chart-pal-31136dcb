@@ -104,7 +104,7 @@ export default function ChartSmartPanel({
               <p className="text-[10px] text-muted-foreground">Auto drawings · Bar replay</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground flex-shrink-0">
+          <button aria-label="Close" onClick={onClose} className="p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground flex-shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -127,7 +127,7 @@ export default function ChartSmartPanel({
                 <Sparkles className="w-3 h-3" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80">
+                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80">
                   Applying to
                 </div>
                 <div className="text-[12px] font-semibold text-foreground truncate">
@@ -240,7 +240,7 @@ export default function ChartSmartPanel({
                 <span>Bar {replay.index + 1} / {replay.total}</span>
                 <span>{pct.toFixed(0)}%</span>
               </div>
-              <input
+              <input aria-label="Replay position"
                 type="range"
                 min={0}
                 max={Math.max(0, replay.total - 1)}

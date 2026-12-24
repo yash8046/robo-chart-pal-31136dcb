@@ -98,11 +98,11 @@ export default function ReplaySettingsSheet({ open, onOpenChange, value, onChang
             <div className="min-w-0">
               <p className="text-sm font-semibold">Use margin collateral</p>
               <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                On: locks only Margin% × notional per lot (ZeroStake-style, matches live F&O).
+                On: locks only Margin% × notional per lot (matches live F&O).
                 Off: locks the full contract value (₹17 L per NIFTY lot) — eats cash fast.
               </p>
             </div>
-            <Switch checked={preferMargin} onCheckedChange={setPreferMargin} />
+            <Switch aria-label="Prefer margin orders" checked={preferMargin} onCheckedChange={setPreferMargin} />
           </section>
 
           <div className="flex items-start gap-2 rounded-xl border border-border/30 bg-muted/20 p-3 text-[11px] text-muted-foreground">

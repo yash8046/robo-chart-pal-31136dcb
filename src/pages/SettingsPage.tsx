@@ -12,13 +12,16 @@ import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
 
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, setActiveCurrency } from '@/lib/exchangeRate';
+import { useTradingStore } from '@/stores/tradingStore';
 import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const region = useUserRegion();
+  const guestMarket = useTradingStore((s) => s.marketRegion);
+  const currentRegion: UserRegion = user ? region.user_region : guestMarket === 'US' ? 'GLOBAL' : 'INDIA';
   const [confirmSwitch, setConfirmSwitch] = useState<UserRegion | null>(null);
   const [switching, setSwitching] = useState(false);
   const [previewRate, setPreviewRate] = useState<number | null>(null);
@@ -116,7 +119,16 @@ export default function SettingsPage() {
   };
 
   const switchRegion = async (next: UserRegion) => {
-    if (!user) return;
+    if (!user) {
+      // Guests have no profile row: save the choice where GuestRegionPicker does.
+      // Balance is stored in INR and shown at the fixed peg, so it stays as is.
+      const market = next === 'GLOBAL' ? 'US' : 'IN';
+      useTradingStore.getState().setMarketRegion(market);
+      setActiveCurrency(next === 'GLOBAL' ? 'USD' : 'INR');
+      try { localStorage.setItem('algoinsight_guest_region_chosen', market); } catch { /* noop */ }
+      setConfirmSwitch(null);
+      return;
+    }
     setSwitching(true);
     try {
       const newCurrency: 'INR' | 'USD' = next === 'GLOBAL' ? 'USD' : 'INR';
@@ -171,7 +183,7 @@ export default function SettingsPage() {
       <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
         <div className="md:hidden"><TopBar /></div>
         <div className="flex items-center gap-3 border-b border-border/30 px-4 py-3">
-          <button onClick={() => navigate(-1)} className="grid h-10 w-10 place-items-center rounded-2xl bg-card/60 active:scale-95">
+          <button aria-label="Back" onClick={() => navigate(-1)} className="grid h-10 w-10 place-items-center rounded-2xl bg-card/60 active:scale-95">
             <ArrowLeft className="h-5 w-5 text-muted-foreground" />
           </button>
           <h1 className="text-lg font-black text-foreground">Settings</h1>
@@ -201,7 +213,7 @@ export default function SettingsPage() {
                 { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  bal: '₹1,00,00,000', curr: '₹ INR' },
                 { v: 'GLOBAL', emoji: '🌍', title: 'Global',  bal: '$100,000',  curr: '$ USD' },
               ] as const).map(opt => {
-                const active = region.user_region === opt.v;
+                const active = currentRegion === opt.v;
                 return (
                   <button
                     key={opt.v}
@@ -212,11 +224,11 @@ export default function SettingsPage() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xl">{opt.emoji}</span>
-                      {active && <span className="px-1.5 py-0.5 rounded-md bg-primary/20 text-primary text-[8px] font-extrabold">CURRENT</span>}
+                      {active && <span className="px-1.5 py-0.5 rounded-md bg-primary/20 text-primary text-[10px] font-extrabold">CURRENT</span>}
                     </div>
                     <p className="text-sm font-bold text-foreground mt-2">{opt.title}</p>
                     <p className="text-[10px] text-muted-foreground/70 font-mono mt-0.5">{opt.bal}</p>
-                    <p className="text-[9px] text-muted-foreground/50 mt-0.5">{opt.curr}</p>
+                    <p className="text-[10px] text-muted-foreground/50 mt-0.5">{opt.curr}</p>
                   </button>
                 );
               })}
@@ -230,7 +242,7 @@ export default function SettingsPage() {
           <NotificationsMarketsSection />
 
           {/* ─── Notification Categories ─── */}
-          <section className="px-4 pt-6">
+          {user && <section className="px-4 pt-6">
             <div className="rounded-2xl p-4 space-y-2.5 bg-card border border-border">
 
               <p className="text-[11px] font-bold text-foreground mb-1">Notification types</p>
@@ -238,9 +250,10 @@ export default function SettingsPage() {
                 <div key={c.key} className="flex items-center justify-between gap-3 py-1">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold text-foreground">{c.label}</p>
-                    <p className="text-[9px] text-muted-foreground/60 leading-snug">{c.desc}</p>
+                    <p className="text-[10px] text-muted-foreground/60 leading-snug">{c.desc}</p>
                   </div>
                   <Switch
+                    aria-label={c.label}
                     checked={!!prefs[c.key]}
                     onCheckedChange={(v) => updatePref(c.key, v)}
                   />
@@ -248,7 +261,7 @@ export default function SettingsPage() {
                 </div>
               ))}
             </div>
-          </section>
+          </section>}
 
           {/* ─── Account & Data (deletion) ─── */}
           <DeleteAccountSection />

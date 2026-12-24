@@ -208,7 +208,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-muted-foreground">SMC</span>
-              <Switch checked={settings.enabled} onCheckedChange={(v) => onChange({ ...clone(settings), enabled: v })} />
+              <Switch aria-label="Smart Money Concepts" checked={settings.enabled} onCheckedChange={(v) => onChange({ ...clone(settings), enabled: v })} />
             </div>
           </div>
         </div>
@@ -230,7 +230,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
                     }}>
                     <div className="flex items-center gap-1.5">
                       <div className="text-[12px] font-semibold text-foreground">{p.label}</div>
-                      {p.recommended && <span className="text-[8.5px] px-1 py-0.5 rounded bg-primary/15 text-primary font-medium">REC</span>}
+                      {p.recommended && <span className="text-[10px] px-1 py-0.5 rounded bg-primary/15 text-primary font-medium">REC</span>}
                     </div>
                     <div className="text-[10px] text-muted-foreground mt-0.5 truncate">{p.experienceLevel}</div>
                   </button>
@@ -427,23 +427,6 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
             <SwitchRow label="Ignore weak signals" checked={a.ignoreWeak ?? true} onChange={v => updateAdv({ ignoreWeak: v })} />
             <SwitchRow label="Only high-probability signals" checked={a.onlyHighProb ?? false}
               onChange={v => updateAdv({ onlyHighProb: v, minConfidence: v ? 70 : (a.minConfidence ?? 40) })} />
-            {a.showAdvanced && (
-              <>
-                <div className="rounded-md px-2 py-2" style={{ background: 'hsl(var(--foreground) / 0.03)' }}>
-                  <div className="flex items-center justify-between">
-                    <div className="text-[11.5px] text-foreground/70">MTF confirmation</div>
-                    <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 font-medium">Coming soon</span>
-                  </div>
-                  <div className="text-[10px] text-muted-foreground mt-0.5">Higher-timeframe candles are not yet piped through to the detector.</div>
-                </div>
-                <div className="rounded-md px-2 py-2" style={{ background: 'hsl(var(--foreground) / 0.03)' }}>
-                  <div className="flex items-center justify-between">
-                    <div className="text-[11.5px] text-foreground/70">Higher-timeframe bias filter</div>
-                    <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 font-medium">Coming soon</span>
-                  </div>
-                </div>
-              </>
-            )}
           </Section>
 
           {/* PERFORMANCE */}
@@ -503,7 +486,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
           {/* PROFILES */}
           <Section id="profiles" icon={<Save className="w-4 h-4" />} title="Saved Profiles" subtitle={`${profiles.length} / ${MAX_PROFILES} saved`} openSection={openSection} setOpenSection={setOpenSection}>
             <div className="flex gap-2">
-              <input
+              <input aria-label="Profile name"
                 value={profileNameDraft}
                 onChange={e => setProfileNameDraft(e.target.value)}
                 placeholder="Profile name"
@@ -523,7 +506,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
                     style={{ background: settings.activeProfileId === p.id ? 'hsl(var(--primary) / 0.08)' : 'hsl(var(--foreground) / 0.03)' }}>
                     <button onClick={() => onApplyProfile(p)} className="flex-1 text-left min-w-0">
                       <div className="text-[12px] font-medium text-foreground truncate">{p.name}</div>
-                      <div className="text-[9.5px] text-muted-foreground truncate">
+                      <div className="text-[10px] text-muted-foreground truncate">
                         {p.basePreset ? `Based on ${p.basePreset}` : 'Custom'} · {new Date(p.updatedAt).toLocaleDateString()}
                       </div>
                     </button>
@@ -623,7 +606,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
             <div className="text-[11.5px] text-muted-foreground/90 mb-3">
               Save your current toggles & advanced settings as a reusable profile.
             </div>
-            <input
+            <input aria-label="Profile name"
               autoFocus
               value={saveModalName}
               onChange={(e) => { setSaveModalName(e.target.value); setSaveModalError(null); }}
@@ -697,7 +680,7 @@ function SwitchRow({ label, help, checked, onChange }: { label: string; help?: s
         <span className="text-[12px] text-foreground truncate">{label}</span>
         {help && <InfoDot text={help} />}
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Switch aria-label={label} checked={checked} onCheckedChange={onChange} />
     </div>
   );
 }
@@ -743,7 +726,7 @@ function Slider({ label, help, suffix = '', min, max, step, value, onChange, dis
         </div>
         <div className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-foreground/8 text-foreground/80">{display}{suffix}</div>
       </div>
-      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled}
+      <input aria-label={label} type="range" min={min} max={max} step={step} value={value} disabled={disabled}
         onChange={e => onChange(Number(e.target.value))}
         className="w-full accent-primary disabled:opacity-50" />
     </div>

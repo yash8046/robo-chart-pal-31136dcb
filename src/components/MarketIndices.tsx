@@ -26,11 +26,6 @@ const INDEX_UPSTREAM_BY_YAHOO: Record<string, { underlying: string }> = {
   '^BSEBANK':  { underlying: 'BANKEX' },
 };
 
-// Reverse lookup for the WS push path (the upstream underlying → the tile's Yahoo key).
-const YAHOO_BY_UNDERLYING: Record<string, string> = Object.fromEntries(
-  Object.entries(INDEX_UPSTREAM_BY_YAHOO).map(([yahoo, { underlying }]) => [underlying, yahoo]),
-);
-
 // True while NSE regular session is live (Mon-Fri 09:15-15:30 IST). Used
 // to gate index-ticker polling so a weekend tab doesn't hammer the server
 // for prices that are never going to change.
@@ -90,7 +85,6 @@ const US_PLACEHOLDERS: MarketTickerItem[] = [
   { name: 'SILVER /g', symbol: 'SI=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
 ];
 
-const INDEX_CACHE_TTL_MS = 60_000;
 // Yahoo-side refresh for US indices + metals. The Indian ticker no longer
 // polls here — it runs off the WS push + batched HTTP fallback below. Yahoo
 // rate-limits aggressive polling so we keep this on the slow side.
@@ -138,8 +132,6 @@ function storeIndices(region: 'IN' | 'US', entry: { items: MarketTickerItem[]; u
 
 const cachedIndices: Record<'IN' | 'US', { items: MarketTickerItem[]; updatedAt: number } | null> =
   typeof window !== 'undefined' ? loadStoredIndices() : { IN: null, US: null };
-const indicesRequests: Record<'IN' | 'US', Promise<MarketTickerItem[]> | null> = { IN: null, US: null };
-
 
 const parseMarketNumber = (value: number | string | undefined) => {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
@@ -253,6 +245,8 @@ function MarketTickerSkeleton() {
 }
 
 const RESUME_AFTER_MS = 2_000;
+/** Smallest movement of the strip the eye can follow. */
+const TICKER_STEP_PX = 0.5;
 
 export function MarketTicker({
   items,
@@ -278,23 +272,36 @@ export function MarketTicker({
     const el = scrollerRef.current;
     if (!el || loading || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     let raf = 0;
+    let timer = 0;
     let last = performance.now();
     let pos = el.scrollLeft;
+    let written = pos;
+    let width = 0;
+    const copy = el.firstElementChild as HTMLElement | null;
+    const measure = () => { width = copy?.offsetWidth ?? 0; };
     const frame = (now: number) => {
       const dt = Math.min(now - last, 100);
       last = now;
-      const width = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
       // Any position we did not set ourselves is the user scrolling.
-      if (Math.abs(el.scrollLeft - pos) > 2) { pos = el.scrollLeft; holdUntil.current = now + RESUME_AFTER_MS; }
+      if (Math.abs(el.scrollLeft - written) > 2) { pos = written = el.scrollLeft; holdUntil.current = now + RESUME_AFTER_MS; }
       if (width > 0 && now >= holdUntil.current && !dragState.current.active) {
         pos += (width * dt) / (speedSeconds * 1000);
         if (pos >= width) pos -= width;
-        el.scrollLeft = pos;
+        if (Math.abs(pos - written) >= TICKER_STEP_PX) { el.scrollLeft = pos; written = pos; }
       }
-      raf = requestAnimationFrame(frame);
+      // Sleep until the next visible step: asking for every frame redraws the whole screen 120 times a second.
+      const wait = now < holdUntil.current || !width ? 100 : ((TICKER_STEP_PX - Math.abs(pos - written)) * speedSeconds * 1000) / width;
+      timer = window.setTimeout(() => { raf = requestAnimationFrame(frame); }, Math.min(100, wait - 8));
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    const run = () => { stop(); last = performance.now(); raf = requestAnimationFrame(frame); };
+    const stop = () => { window.clearTimeout(timer); cancelAnimationFrame(raf); };
+    measure();
+    const size = 'ResizeObserver' in window && copy ? new ResizeObserver(measure) : null;
+    if (copy) size?.observe(copy);
+    // Scrolled out of view, the strip has nothing to move for.
+    const seen = 'IntersectionObserver' in window ? new IntersectionObserver(([e]) => (e.isIntersecting ? run() : stop())) : null;
+    if (seen) seen.observe(el); else run();
+    return () => { stop(); size?.disconnect(); seen?.disconnect(); };
   }, [loading, speedSeconds]);
 
   const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
@@ -343,6 +350,8 @@ export function MarketTicker({
             {items.map((item) => {
               const changeValue = parseMarketNumber(item.changePercent);
               const isPositive = changeValue >= 0;
+              // Without a price the change is unknown, not zero.
+              const known = parseMarketNumber(item.price) > 0;
               return (
                 <button
                   key={item.symbol}
@@ -353,9 +362,9 @@ export function MarketTicker({
                 >
                   <span className="text-[12px] font-medium text-muted-foreground">{item.name}</span>
                   <PriceFlashCell item={item} />
-                  <span className={`rounded-md px-1.5 py-[2px] font-mono text-[12px] font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+                  {known && <span className={`rounded-md px-1.5 py-[2px] font-mono text-[12px] font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                     {formatChangePercent(item.changePercent)}
-                  </span>
+                  </span>}
                 </button>
               );
             })}

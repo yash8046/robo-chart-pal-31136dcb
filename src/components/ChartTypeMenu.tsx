@@ -112,7 +112,7 @@ export default function ChartTypeMenu({
   }, [open]);
 
   const triggerCls = variant === 'dock'
-    ? `flex flex-col items-center justify-center flex-shrink-0 rounded-[10px] active:scale-95 transition-transform ${className}`
+    ? `flex flex-col items-center justify-center gap-0.5 p-0 flex-shrink-0 rounded-[10px] active:scale-95 transition-transform [&_svg]:size-[18px] ${className}`
     : `h-7 px-2 rounded-md flex items-center gap-1 text-[10px] font-semibold transition-colors active:scale-90 ${className}`;
 
   const triggerStyle = variant === 'dock'
@@ -147,7 +147,7 @@ export default function ChartTypeMenu({
         {variant === 'dock' ? (
           <>
             <CurrentIcon className="w-[18px] h-[18px]" />
-            <span className="mt-0.5 text-[9px] font-semibold tracking-wide uppercase opacity-80">
+            <span className="text-[10px] font-medium leading-none tracking-tight text-muted-foreground/90">
               {current.short}
             </span>
           </>
@@ -177,10 +177,10 @@ export default function ChartTypeMenu({
           }}
         >
           <div className="px-2 py-1.5 flex items-center justify-between">
-            <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80">
+            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80">
               Chart Type
             </span>
-            <span className="text-[9px] text-muted-foreground/60">{CHART_TYPES.length}</span>
+            <span className="text-[10px] text-muted-foreground/60">{CHART_TYPES.length}</span>
           </div>
           <div className="h-px mx-1 mb-1" style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--border-color)), transparent)' }} />
           <div className="flex flex-col gap-0.5">

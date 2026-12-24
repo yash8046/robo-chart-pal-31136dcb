@@ -70,8 +70,11 @@ async function flush() {
   if (!buffer.length) return;
   const items = buffer.splice(0, buffer.length);
   try {
-    const { data: { user } } = await supabase.auth.getUser();
-    const payload = items.map((e) => ({ ...e, user_id: user?.id ?? null }));
+    // Local session read: no auth request per flush. Only signed-in users may
+    // insert, so guest events are dropped instead of failing with a 401.
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const payload = items.map((e) => ({ ...e, user_id: session.user.id }));
     await (supabase as any).from('analytics_events').insert(payload);
   } catch {
     // If insert fails, drop silently to avoid runaway buffer.

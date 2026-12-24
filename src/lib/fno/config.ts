@@ -50,6 +50,17 @@ export function useFnoSettings(): FnoSettings {
   }, [flags]);
 }
 
+async function loadTradingHolidays(): Promise<boolean> {
+  const { data, error } = await supabase.from('trading_holidays').select('holiday_date,exchange,name,is_full_day').eq('exchange', 'NSE');
+  if (!error) setIndianHolidays(holidayRowsToMap(data as HolidayRow[]));
+  return !error;
+}
+
+/** Applies the admin-managed Indian holidays app-wide. True once tried; the built-in list stays when it fails. */
+export function useTradingHolidays(): boolean {
+  return useQuery({ queryKey: ['trading-holidays'], staleTime: 60 * 60_000, retry: 1, queryFn: loadTradingHolidays }).isFetched;
+}
+
 let configVersion = 0;
 const listeners = new Set<(v: number) => void>();
 
@@ -66,12 +77,11 @@ export function useFnoRuntimeConfig(): { instruments: FnoInstrument[]; ready: bo
     refetchInterval: 5 * 60_000,
     refetchIntervalInBackground: false,
     queryFn: async () => {
-      const [specs, holidays] = await Promise.all([
+      const [specs] = await Promise.all([
         supabase.from('fno_instrument_specs').select('*'),
-        supabase.from('trading_holidays').select('holiday_date,exchange,name,is_full_day').eq('exchange', 'NSE'),
+        loadTradingHolidays(),
       ]);
       if (!specs.error) setFnoInstruments(specs.data as unknown as FnoInstrumentSpecRow[]);
-      if (!holidays.error) setIndianHolidays(holidayRowsToMap(holidays.data as HolidayRow[]));
       configVersion += 1;
       listeners.forEach(l => l(configVersion));
       return configVersion;

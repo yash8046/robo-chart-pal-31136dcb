@@ -37,7 +37,6 @@ type Renderer = (candles: OHLCV[], p: Record<string, number>, color: string) => 
 const closesOf = (c: OHLCV[]) => c.map(x => x.close);
 const highsOf  = (c: OHLCV[]) => c.map(x => x.high);
 const lowsOf   = (c: OHLCV[]) => c.map(x => x.low);
-const opensOf  = (c: OHLCV[]) => c.map(x => x.open);
 const volsOf   = (c: OHLCV[]) => c.map(x => (x as any).volume ?? 0);
 
 function rollingMax(arr: number[], n: number): number[] {
@@ -58,22 +57,6 @@ function rollingMin(arr: number[], n: number): number[] {
   }
   return out;
 }
-function rollingSum(arr: number[], n: number): number[] {
-  const out = new Array(arr.length).fill(NaN);
-  let s = 0;
-  for (let i = 0; i < arr.length; i++) {
-    s += arr[i] || 0;
-    if (i >= n) s -= arr[i - n] || 0;
-    if (i >= n - 1) out[i] = s;
-  }
-  return out;
-}
-const sub = (a: number[], b: number[]) => a.map((v, i) => v - b[i]);
-const div = (a: number[], b: number[]) => a.map((v, i) => (b[i] ? v / b[i] : NaN));
-const mul = (a: number[], k: number) => a.map(v => v * k);
-const addK = (a: number[], k: number) => a.map(v => v + k);
-const pct = (a: number[], b: number[]) => a.map((v, i) => (b[i] ? ((v - b[i]) / b[i]) * 100 : NaN));
-
 // ── builders for compact preset families ─────────────────────────
 const mkLengthPreset = (
   type: string, short: string, label: string, period: number, color: string,

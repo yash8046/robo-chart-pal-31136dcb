@@ -5,15 +5,11 @@ import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { cryptoStoredPriceToUsd, useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
-import { useSipPlans, useSellSipUnits } from '@/hooks/useSipData';
+import { useSipPlans } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
-import {
-  TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
-  FlaskConical, ArrowUpRight, ArrowDownRight, ChevronRight,
-  Wallet, Target, Trophy, Activity, Calendar, Download,
-} from 'lucide-react';
+import { BarChart3, Bitcoin, ArrowUpRight, ArrowDownRight, ChevronRight, Target, Activity, Calendar, Download } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
 import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,6 +19,7 @@ import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
+import { Button } from '@/components/ui/button';
 import SipSellInlineButton from '@/components/SipSellInlineButton';
 import OpenOrders from '@/components/OpenOrders';
 import CryptoOpenOrders from '@/components/CryptoOpenOrders';
@@ -30,17 +27,15 @@ import FnoPortfolioOrders from '@/components/fno/FnoPortfolioOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatINR, formatCompactINR as formatCompact, formatCashINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
-import { getMarketStatus } from '@/lib/tradingCalendar';
-import { isMarketOpenNow, formatSipExecutionLabel, detectSipStockMarket } from '@/lib/sipSchedule';
-import { AlertTriangle, Clock, Lock } from 'lucide-react';
+import { formatSipExecutionLabel, detectSipStockMarket } from '@/lib/sipSchedule';
+import { Lock } from 'lucide-react';
 
 
 export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
   useActiveCurrency();
-  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders } = useTradingStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, watchlist: s.watchlist, loadFromDB: s.loadFromDB, balance: s.balance, initialBalance: s.initialBalance, limitOrders: s.limitOrders })));
+  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders, accountLoadFailed } = useTradingStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, watchlist: s.watchlist, loadFromDB: s.loadFromDB, balance: s.balance, initialBalance: s.initialBalance, limitOrders: s.limitOrders, accountLoadFailed: s.accountLoadFailed })));
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, limitOrders: cryptoLimitOrders } = useCryptoStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, loadFromDB: s.loadFromDB, usdToInr: s.usdToInr, limitOrders: s.limitOrders })));
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
@@ -104,7 +99,8 @@ export default function Portfolio() {
   const totalTrades = executedTrades + openPositionsCount + pendingOrdersCount;
   const winTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) > 0).length;
   const loseTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) < 0).length;
-  const winRate = totalTrades > 0 ? ((winTrades / (winTrades + loseTrades || 1)) * 100) : 0;
+  const closedTrades = winTrades + loseTrades;
+  const winRate = closedTrades > 0 ? (winTrades / closedTrades) * 100 : 0;
 
   // Free plan: only the last 7 days of trades are viewable/exportable (same rule as TradeHistory).
   const historyCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -122,6 +118,7 @@ export default function Portfolio() {
   return (
     <DesktopLayout>
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
+      <h1 className="sr-only">Portfolio</h1>
       <div className="md:hidden"><TopBar /></div>
 
 
@@ -149,31 +146,31 @@ export default function Portfolio() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {/* P&L */}
             <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
-              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">P&L</p>
+              <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider">P&L</p>
               <p className={`font-mono text-base font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                 {totalPnl >= 0 ? '+' : ''}{formatCompact(totalPnl)}
               </p>
             </div>
             {/* Win Rate */}
             <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
-              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Win Rate</p>
-              <p className={`font-mono text-base font-bold ${winRate >= 50 ? 'text-gain' : totalTrades > 0 ? 'text-loss' : 'text-muted-foreground'}`}>
-                {totalTrades > 0 ? `${winRate.toFixed(0)}%` : '—'}
+              <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider">Win Rate</p>
+              <p className={`font-mono text-base font-bold ${closedTrades === 0 ? 'text-muted-foreground' : winRate >= 50 ? 'text-gain' : 'text-loss'}`}>
+                {closedTrades > 0 ? `${winRate.toFixed(0)}%` : '—'}
               </p>
               {totalTrades > 0 && (
-                <p className="text-[9px] text-muted-foreground/40 font-mono">{winTrades}W · {loseTrades}L</p>
+                <p className="text-[10px] text-muted-foreground/40 font-mono">{winTrades}W · {loseTrades}L</p>
               )}
             </div>
             {/* Available Cash */}
             <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
-              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider leading-tight">Cash available</p>
+              <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider leading-tight">Cash available</p>
               <p className="font-mono text-base font-bold text-foreground">
                 {formatCashINR(availableCash)}
               </p>
             </div>
             {/* Invested */}
             <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
-              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Invested</p>
+              <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider">Invested</p>
               <p className="font-mono text-base font-bold text-foreground">
                 {formatCompact(totalInvested)}
               </p>
@@ -233,7 +230,7 @@ export default function Portfolio() {
               <Calendar className="w-3 h-3" />
               SIPs
               {sipPlans && sipPlans.length > 0 && (
-                <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono ${
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                    activeTab === 'sips' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
                 }`}>
                   {sipPlans.filter(p => p.status === 'active').length}
@@ -282,7 +279,6 @@ export default function Portfolio() {
                 <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/50 border border-border/30">
                   {availablePositions.map(pos => {
                     const displayQty = pos.displayQuantity;
-                    const reserved = pos.reservedQuantity;
                     const pnl = (pos.currentPrice - pos.entryPrice) * displayQty;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     const pnlPerUnit = pos.currentPrice - pos.entryPrice;
@@ -305,7 +301,7 @@ export default function Portfolio() {
                                     Groww = primary, Yahoo = fallback, —
                                     = neither reachable. */}
                                 {pos.priceSource && pos.priceSource !== 'unavailable' && (
-                                  <span className={`inline-block rounded-full border px-1.5 py-0.5 text-[8px] font-semibold tracking-wider leading-none ${
+                                  <span className={`inline-block rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tracking-wider leading-none ${
                                     pos.priceSource === 'groww-upstream'
                                       ? 'border-primary/40 bg-primary/10 text-primary'
                                       : 'border-warning/40 bg-warning/10 text-warning'
@@ -763,13 +759,13 @@ export default function Portfolio() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[12px] font-semibold text-foreground/85">{isCryptoTrade ? t.symbol : displayStockSymbol(t.symbol)}</span>
-                        <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                           t.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
                         }`}>
                           {t.side === 'buy' ? 'Buy' : 'Sell'}
                         </span>
                       </div>
-                      <p className="text-[9px] text-muted-foreground/35 mt-0.5 font-mono">
+                      <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
                         {new Date(t.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
                       </p>
                     </div>
@@ -794,11 +790,11 @@ export default function Portfolio() {
                     <div className="min-w-0 flex-1 blur-[5px] opacity-50">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[12px] font-semibold text-foreground/85">{t.market === 'Crypto' ? t.symbol : displayStockSymbol(t.symbol)}</span>
-                        <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-muted/40 text-muted-foreground/60">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-muted/40 text-muted-foreground/60">
                           {t.side === 'buy' ? 'Buy' : 'Sell'}
                         </span>
                       </div>
-                      <p className="text-[9px] text-muted-foreground/35 mt-0.5 font-mono">
+                      <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
                         {new Date(t.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
                       </p>
                     </div>
@@ -830,13 +826,19 @@ export default function Portfolio() {
         )}
 
         {/* Empty state */}
-        {activeTab === 'positions' && !hasHoldings && recentTrades.length === 0 && lockedTrades.length === 0 && (
+        {activeTab === 'positions' && !hasHoldings && recentTrades.length === 0 && accountLoadFailed && (
+          <div role="alert" className="mx-4 mt-4 space-y-3 rounded-2xl border border-border/30 bg-card/60 p-8 text-center">
+            <p className="text-sm text-muted-foreground">Your portfolio could not be loaded.</p>
+            <Button variant="outline" size="sm" onClick={() => loadStockDB()}>Try again</Button>
+          </div>
+        )}
+        {activeTab === 'positions' && !hasHoldings && recentTrades.length === 0 && lockedTrades.length === 0 && !accountLoadFailed && (
           <div className="mx-4 mt-4 rounded-2xl bg-card/60 p-8 text-center space-y-4 border border-border/30">
             <Target className="w-14 h-14 text-muted-foreground/15 mx-auto" />
             <div>
               <p className="text-sm font-semibold text-foreground/80">Start Your Trading Journey</p>
               <p className="text-[11px] text-muted-foreground/40 mt-1.5 leading-relaxed">
-                Practice with ₹1,00,00,000 virtual cash — zero risk
+                Practice with {formatCashINR(initialBalance)} virtual cash — zero risk
               </p>
             </div>
             <div className="flex items-center justify-center gap-3 pt-1">
@@ -869,42 +871,6 @@ export default function Portfolio() {
       />
     </div>
     </DesktopLayout>
-  );
-}
-
-function SipSellButton({ holdingId, quantity, price, hasUnits }: { holdingId: string; quantity: number; price: number; hasUnits: boolean }) {
-  const sellSipUnits = useSellSipUnits();
-  const [confirming, setConfirming] = useState(false);
-
-  if (!hasUnits) return null;
-
-  if (confirming) {
-    return (
-      <div className="flex items-center gap-1">
-        <button
-          onClick={() => { sellSipUnits.mutate({ holdingId, quantity, price }); setConfirming(false); }}
-          disabled={sellSipUnits.isPending}
-          className="px-2 py-1 rounded-lg bg-loss/15 text-[9px] font-bold text-loss active:scale-90 transition-all"
-        >
-          {sellSipUnits.isPending ? 'Selling…' : 'Confirm'}
-        </button>
-        <button
-          onClick={() => setConfirming(false)}
-          className="px-2 py-1 rounded-lg bg-muted/30 text-[9px] font-bold text-muted-foreground active:scale-90 transition-all"
-        >
-          Cancel
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <button
-      onClick={() => setConfirming(true)}
-      className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80"
-    >
-      Sell
-    </button>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useCallback, useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { setBackendAdFreeCached } from '@/lib/billingService';
@@ -14,6 +14,9 @@ export type PlanType = 'starter' | 'starter_plus' | 'trader' | 'pro';
 export interface Subscription {
   plan: PlanType;
   billing_cycle_end: string | null;
+  /** Set only for plans bought on the website. */
+  razorpay_subscription_status: string | null;
+  subscription_cancel_at_cycle_end: boolean;
   /** Remaining credits, mirrored from the canonical ledger. */
   daily_credits: number;
   monthly_credits: number;
@@ -160,11 +163,12 @@ let inflightUserId: string | null = null;
 
 /** Canonical credit ledger row. Remaining amounts, already reset nightly server-side. */
 async function fetchBalance(userId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('user_credit_balances')
     .select('daily_credits, monthly_credits, topup_credits, bonus_credits, bonus_expires_at')
     .eq('user_id', userId)
     .maybeSingle();
+  if (error) throw error;
   const bonusAlive = !data?.bonus_expires_at || new Date(data.bonus_expires_at) > new Date();
   return {
     daily_credits: data?.daily_credits ?? 0,
@@ -174,6 +178,20 @@ async function fetchBalance(userId: string) {
     bonus_credits_expiry: data?.bonus_expires_at ?? null,
   };
 }
+
+/** Last plan and credits seen on this device, shown while the server is unreachable. */
+const SAVED_KEY = 'algoinsight.subscription:';
+function readSaved(userId: string): Subscription | null {
+  try { return JSON.parse(localStorage.getItem(SAVED_KEY + userId) ?? 'null'); } catch { return null; }
+}
+
+/** Display only: the server ends plans itself and refuses plan changes coming from the app. */
+function withoutLapsedPlan<T extends { plan: string; billing_cycle_end: string | null }>(row: T): T {
+  const lapsed = row.plan !== 'starter' && (!row.billing_cycle_end || new Date(row.billing_cycle_end) <= new Date());
+  return lapsed ? { ...row, plan: 'starter' } : row;
+}
+
+const PLAN_COLUMNS = 'plan, billing_cycle_end, razorpay_subscription_status, subscription_cancel_at_cycle_end';
 
 async function fetchSubscriptionFor(userId: string) {
   // A fetch already running for a DIFFERENT user must never satisfy this one —
@@ -187,7 +205,7 @@ async function fetchSubscriptionFor(userId: string) {
 
       const { data, error } = await supabase
         .from('user_subscriptions')
-        .select('plan, billing_cycle_end')
+        .select(PLAN_COLUMNS)
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -197,35 +215,26 @@ async function fetchSubscriptionFor(userId: string) {
         const { data: created, error: insertError } = await supabase
           .from('user_subscriptions')
           .insert({ user_id: userId, plan: 'starter' })
-          .select('plan, billing_cycle_end')
+          .select(PLAN_COLUMNS)
           .single();
         if (insertError) await recoverBadSession(insertError);
         planRow = created ?? null;
       }
 
       if (planRow) {
-        const now = new Date();
-        const billingEndsAt = planRow.billing_cycle_end ? new Date(planRow.billing_cycle_end) : null;
-        const lapsed = planRow.plan !== 'starter' && (!billingEndsAt || billingEndsAt <= now);
-
-        if (lapsed) {
-          const { data: downgraded } = await supabase
-            .from('user_subscriptions')
-            .update({ plan: 'starter' })
-            .eq('user_id', userId)
-            .select('plan, billing_cycle_end')
-            .single();
-          planRow = downgraded ?? { ...planRow, plan: 'starter' };
-        }
-
         const balance = await fetchBalance(userId);
-        const merged = { ...planRow, ...balance } as unknown as Subscription;
+        const merged = { ...withoutLapsedPlan(planRow), ...balance } as unknown as Subscription;
         setStore({ subscription: merged, userId });
+        try { localStorage.setItem(SAVED_KEY + userId, JSON.stringify(merged)); } catch { /* storage full */ }
         setBackendAdFreeCached(merged.plan === 'pro' || merged.plan === 'trader', userId);
       }
     } catch (e) {
       await recoverBadSession(e);
     } finally {
+      if (storeState.userId !== userId || !storeState.subscription) {
+        const saved = readSaved(userId);
+        if (saved) setStore({ subscription: withoutLapsedPlan(saved), userId });
+      }
       setStore({ loading: false });
       inflight = null;
       inflightUserId = null;

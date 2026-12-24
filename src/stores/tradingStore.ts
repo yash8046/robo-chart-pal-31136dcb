@@ -3,6 +3,8 @@ import { paperTrade, PaperTradeError } from '@/lib/paperTradeApi';
 import { persist } from 'zustand/middleware';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { coalesce } from '@/lib/coalesce';
+import { currentUser } from '@/lib/currentUser';
 import { lookupYahooSymbols } from '@/lib/symbolDirectory';
 import { loadCanonicalName, resolveDisplayName, firstNameOf } from '@/lib/displayName';
 import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr, formatInCurrency, getCachedUsdToInrRate } from '@/lib/exchangeRate';
@@ -10,17 +12,11 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isFeatureEnabled } from '@/lib/featureFlags';
-import { calculateCharges, calculateRealizedPnL, setExitChargeUsdInr, type ChargeMarket } from '@/lib/tradingCharges';
+import { setExitChargeUsdInr } from '@/lib/tradingCharges';
 import { isGuestMode, requireAuth } from '@/lib/guestMode';
-import { isLocalOnlyPlan } from '@/lib/localDb/storeAdapter';
-import {
-  ensureLocalBalance,
-  listLocalPositions,
-  listLocalTrades,
-  placeLocalMarketBuy,
-  placeLocalMarketSell,
-  currentUserId as localUserId,
-} from '@/lib/localDb/tradingRepo';
+import { tradingLedger } from '@/lib/localDb/storeAdapter';
+import { moveToCloudLedger } from '@/lib/localDb/upgradeSync';
+import { ensureLocalBalance, listLocalPositions, listLocalTrades, placeLocalMarketBuy, placeLocalMarketSell } from '@/lib/localDb/tradingRepo';
 import { GUEST_USER_ID } from '@/lib/localDb/schema';
 
 // Notifications/toasts: format amounts in the user's account currency
@@ -42,7 +38,7 @@ const formatOrderPrice = (inrVal: number, priceCurrency?: 'INR' | 'USD', fxAtPla
 
 async function getFirstName(): Promise<string> {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     if (!user) return 'there';
     await loadCanonicalName(user);
     return firstNameOf(resolveDisplayName(user), 'there');
@@ -58,7 +54,7 @@ async function sendPush(args: {
   data: Record<string, string>;
 }) {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     if (!user?.id) return;
     await supabase.functions.invoke('send-push', {
       body: {
@@ -304,6 +300,20 @@ subscribeToRate((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); })
 
 const SIMULATION_INITIAL_BALANCE = 10000000;
 
+/**
+ * A market order placed while the exchange is closed: it waits as a limit order at
+ * the last price and fills at the live price a few minutes after the next open. The
+ * server skips holidays and ends the order with that session.
+ */
+function queuedMarketOrder(yahooSymbol?: string, region?: 'IN' | 'US') {
+  const opensAt = getMarketSession(yahooSymbol, yahooSymbol ? undefined : region).nextOpen;
+  return {
+    allowMarketFallback: true,
+    timeoutAtOverride: new Date(opensAt + 5 * 60_000).toISOString(),
+    expiresAtOverride: null,
+  };
+}
+
 
 
 interface TradingState {
@@ -320,11 +330,13 @@ interface TradingState {
   currentChartPrice: number;
   currentChartPriceUpdatedAt: number;
   marketRegion: 'IN' | 'US';
-  /** Outcome of the most recent executeTrade / closePosition call. UI reads this
+  /** Outcome of the most recent executeTrade call. UI reads this
    * to differentiate between an immediate fill and a queued-for-next-session
    * order (e.g. weekend, after-hours, public holiday). Cleared at the start of
    * every trade attempt. */
   lastTradeOutcome: null | { ok: boolean; queued: boolean; reason?: 'closed' | 'holiday' | 'weekend' };
+  /** The last load failed: what is shown is the saved copy, or nothing yet. */
+  accountLoadFailed: boolean;
   setSelectedSymbol: (symbol: string) => void;
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US', opts?: { convertBalance?: boolean }) => void;
@@ -333,7 +345,6 @@ interface TradingState {
   placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null; timeoutAtOverride?: string | null }) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
-  closePosition: (positionId: string) => Promise<boolean>;
   placeBracketOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, entryPrice: number, quantity: number, stopLossPrice: number, targetPrice: number) => Promise<boolean>;
   modifySlTp: (orderId: string, newPrice: number) => Promise<boolean>;
   updatePrice: (symbol: string, price: number, prevClose: number, source?: 'groww-upstream' | 'yahoo-finance' | 'cache' | 'unavailable') => void;
@@ -345,8 +356,7 @@ interface TradingState {
 
 
 async function getUserId(): Promise<string | null> {
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
+  return (await currentUser())?.id ?? null;
 }
 
 export const useTradingStore = create<TradingState>()(persist((set, get) => ({
@@ -364,6 +374,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   currentChartPriceUpdatedAt: 0,
   marketRegion: 'IN',
   lastTradeOutcome: null,
+  accountLoadFailed: false,
 
   setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol, currentChartPrice: 0, currentChartPriceUpdatedAt: 0 }),
   setSelectedTimeframe: (tf) => set({ selectedTimeframe: tf }),
@@ -462,18 +473,13 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     }
   },
 
-  loadFromDB: async () => {
+  loadFromDB: coalesce(async () => {
     try {
-      const { data: authData } = await supabase.auth.getUser();
-      const authedUid = authData.user?.id ?? null;
-      let planForBranch: string | null = null;
-      if (authedUid) {
-        try {
-          const { data: subData } = await supabase.from('user_subscriptions').select('plan').eq('user_id', authedUid).maybeSingle();
-          planForBranch = (subData?.plan as string | null) ?? null;
-        } catch {}
-      }
-      const localMode = !authedUid || isGuestMode() || isLocalOnlyPlan(planForBranch);
+      const authedUid = (await currentUser())?.id ?? null;
+      // Signed in but the server is unreachable: keep the cached account rather
+      // than replacing it with the guest ledger.
+      if (!authedUid && !isGuestMode()) return;
+      const localMode = await tradingLedger(authedUid) === 'device';
       if (localMode) {
         const localUid = authedUid ?? GUEST_USER_ID;
         const [bal, positions, trades] = await Promise.all([
@@ -509,6 +515,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             netAmount: t.net_amount,
             mode: t.mode,
           })),
+          accountLoadFailed: false,
         });
         return;
       }
@@ -516,12 +523,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       const userId = authedUid;
       if (!userId) return;
 
-      const { data: balData } = await supabase
+      // A failed request throws, so the cached account stays instead of turning empty.
+      const { data: balData, error: balError } = await supabase
         .from('portfolio_balance')
         .select('*')
         .eq('market', 'stock')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
+      if (balError) throw balError;
       if (balData) {
         set({
           balance: Number(balData.balance),
@@ -530,11 +539,12 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         });
       }
 
-      const { data: posData } = await supabase
+      const { data: posData, error: posError } = await supabase
         .from('paper_positions')
         .select('*')
         .eq('market', 'stock')
         .eq('user_id', userId);
+      if (posError) throw posError;
       if (posData) {
         const symbols = Array.from(new Set(posData.map((p: any) => p.symbol).filter(Boolean)));
         // Cached symbol directory — position refreshes (every 30s) no longer
@@ -561,7 +571,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         });
       }
 
-      const [{ data: tradeData }, { data: sipTxData }] = await Promise.all([
+      const [{ data: tradeData, error: tradeError }, { data: sipTxData, error: sipError }] = await Promise.all([
         supabase
           .from('paper_trades')
           .select('*')
@@ -575,6 +585,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           .eq('status', 'success')
           .order('executed_at', { ascending: false }),
       ]);
+
+      if (tradeError || sipError) throw tradeError ?? sipError;
 
       const baseTrades = (tradeData ?? []).map((t: any) => ({
         id: t.id,
@@ -681,10 +693,12 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           });
         }
       }
+      set({ accountLoadFailed: false });
     } catch (e) {
       console.error('Failed to load from DB:', e);
+      set({ accountLoadFailed: true });
     }
-  },
+  }),
 
   updatePrice: (symbol, price, prevClose, source) => {
     const state = get();
@@ -745,25 +759,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     set({ lastTradeOutcome: null });
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
 
-    // Guest + free paths run entirely on-device via the Dexie repo.
-    // Paid plans continue to use the Supabase paper-trade edge function
-    // for cloud-synced state. Plan check uses the cached subscription
-    // row via usePaperTradingPlan() mirror (isLocalOnlyPlan accepts
-    // null and treats it as free).
-    const { data: authData } = await supabase.auth.getUser();
-    const authedUid = authData.user?.id ?? null;
-    // Resolve plan once per call; the sync-guard is intentionally
-    // optimistic — a stale 'free' verdict routes to local (safe to
-    // migrate up on next upgrade sync), a stale 'paid' verdict routes
-    // to server (safe, worst case the user re-trades after an outage).
-    let planForBranch: string | null = null;
-    if (authedUid) {
-      try {
-        const { data: subData } = await supabase.from('user_subscriptions').select('plan').eq('user_id', authedUid).maybeSingle();
-        planForBranch = (subData?.plan as string | null) ?? null;
-      } catch { planForBranch = null; }
-    }
-    const localMode = !authedUid || isGuestMode() || isLocalOnlyPlan(planForBranch);
+    // Guests and free accounts without cloud trades trade on this device; all others
+    // in the cloud. An unreachable account throws rather than picking one.
+    const authedUid = (await currentUser())?.id ?? null;
+    const localMode = await tradingLedger(authedUid) === 'device';
 
     if (localMode) {
       // On-device path: skip auth gate, run live price through Yahoo
@@ -839,8 +838,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       // Note: the limit price stored is in the native quote currency for buys, INR for sells/buys via RPC.
       // place_limit_buy_order locks `_limit_price * _quantity` against INR balance, so pass INR price.
       const placed = side === 'buy'
-        ? await get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null, timeoutAtOverride: null })
-        : await get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null, timeoutAtOverride: null });
+        ? await get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, queuedMarketOrder(fetchSymbol, state.marketRegion))
+        : await get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, queuedMarketOrder(fetchSymbol, state.marketRegion));
       // Tell the UI this was queued (and why) instead of executed.
       const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
         ? 'holiday'
@@ -856,20 +855,17 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     // The server fetches the live price, re-checks market hours and available
     // cash (excluding cash reserved for pending orders) and records the trade.
-    // Intraday sells may exceed held quantity (short-sell via pt_market_sell
-    // which opens a short at 25% margin); delivery sells still block on
-    // insufficient holdings client-side so the user gets instant feedback.
     const pos = side === 'sell' ? state.positions.find(p => p.symbol === symbol) : undefined;
     if (side === 'sell' && product === 'delivery' && (!pos || quantity > pos.quantity)) return false;
-    // Short-sell path: no position_id so the server opens a new short row
-    // (pt_market_sell requires a symbol + null position_id for the short
-    // branch). A partial sell of held + short is handled server-side.
-    const willShort = side === 'sell' && product === 'intraday' && (!pos || quantity > pos.quantity);
+    // Only the on-device ledger can open short positions.
+    if (side === 'sell' && (!pos || quantity > pos.quantity)) {
+      throw new Error(`Short selling is not available for your cloud account. You can sell up to ${pos?.quantity ?? 0} shares.`);
+    }
     let res;
     try {
       res = await paperTrade({
         action: 'stock_market', side, symbol, yahoo_symbol: fetchSymbol || null, quantity,
-        position_id: willShort ? null : (pos?.id ?? null), trade_id: crypto.randomUUID(),
+        position_id: pos?.id ?? null, trade_id: crypto.randomUUID(),
         product,
       });
     } catch (e) {
@@ -888,6 +884,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
     const userId = await getUserId();
     if (!userId) return false;
+    await moveToCloudLedger(userId);
 
     const tif = options?.timeInForce || 'DAY';
     const fallback = !!options?.allowMarketFallback;
@@ -962,6 +959,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
     const userId = await getUserId();
     if (!userId) return false;
+    await moveToCloudLedger(userId);
 
     const tif = options?.timeInForce || 'DAY';
     const fallback = !!options?.allowMarketFallback;
@@ -1272,44 +1270,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     }
   },
 
-  closePosition: async (positionId) => {
-    set({ lastTradeOutcome: null });
-    const userId = await getUserId();
-    if (!userId) return false;
-
-    const state = get();
-    const pos = state.positions.find(p => p.id === positionId);
-    if (!pos) return false;
-    const data = await fetchYahooFinanceData(pos.yahooSymbol || pos.symbol, 'SD_1D', false, undefined, true, !!pos.yahooSymbol);
-    const sessionOpen = isStockMarketOpen(pos.yahooSymbol || data.symbol);
-    const isHoliday = sessionOpen && isLikelyMarketHoliday(data, pos.yahooSymbol || data.symbol);
-    if (!sessionOpen || isHoliday) {
-      const last = lastKnownStockPrice(data);
-      if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
-      const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
-      const lastInr = isUS ? last.price * latestUsdToInr : last.price;
-      const placed = await get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity, { expiresAtOverride: null, timeoutAtOverride: null });
-      const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
-        ? 'holiday'
-        : (() => {
-            const wk = new Date().toLocaleString('en-US', { weekday: 'short', timeZone: isIndianYahooSymbol(pos.yahooSymbol) ? 'Asia/Kolkata' : 'America/New_York' });
-            return (wk === 'Sat' || wk === 'Sun') ? 'weekend' : 'closed';
-          })();
-      set({ lastTradeOutcome: { ok: placed, queued: placed, reason } });
-      return placed;
-    }
-    const res = await paperTrade({ action: 'stock_close', position_id: positionId, trade_id: crypto.randomUUID() });
-    logTradePrice({ market: 'stock', symbol: pos.symbol, side: 'sell', price: Number(res.price), timestamp: Date.now(), source: 'live-api' });
-    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: Number(res.balance) } }));
-    await get().loadFromDB();
-    set({ lastTradeOutcome: { ok: true, queued: false } });
-    return true;
-  },
-
   placeBracketOrder: async (symbol, yahooSymbol, stockName, _entryPrice, quantity, stopLossPrice, targetPrice) => {
     if (!requireAuth('Bracket Orders', 'Sign in to place bracket orders.')) return false;
     const userId = await getUserId();
     if (!userId) return false;
+    await moveToCloudLedger(userId);
     // Server prices the entry itself; only the user's SL/TP levels are sent.
     await paperTrade({
       action: 'stock_bracket', symbol, yahoo_symbol: yahooSymbol || null, stock_name: stockName || symbol,

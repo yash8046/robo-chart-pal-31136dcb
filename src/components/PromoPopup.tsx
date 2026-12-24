@@ -280,7 +280,7 @@ function CountdownPills({ parts }: { parts: { d: number; h: number; m: number; s
           key={i}
           className="inline-flex items-baseline gap-0.5 px-1.5 py-0.5 rounded-md bg-secondary border border-border text-foreground font-mono text-[11px] tabular-nums"
         >
-          {pad(p.v)}<span className="text-foreground/40 text-[9px]">{p.l}</span>
+          {pad(p.v)}<span className="text-foreground/40 text-[10px]">{p.l}</span>
         </span>
       ))}
     </div>

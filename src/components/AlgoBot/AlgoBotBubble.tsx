@@ -1,3 +1,4 @@
+import { usePageVisible } from '@/hooks/usePageVisible';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -19,7 +20,7 @@ const AlgoBotPanel = lazy(() =>
 
 // Charts is a focused trading workspace — the bubble was overlapping the
 // floating drawing toolbar / edit toolbar, so we hide it there entirely.
-const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin', '/charts', '/fno'];
+const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin', '/charts', '/fno', '/mcx'];
 const CHARTS_ROUTES: string[] = [];
 
 export default function AlgoBotBubble() {
@@ -31,12 +32,7 @@ export default function AlgoBotBubble() {
   // Continuous CSS animations keep the compositor (and on Adreno devices the
   // GPU) busy even when the app is not on screen. Pause every looping effect
   // while the document is hidden.
-  const [pageVisible, setPageVisible] = useState(!document.hidden);
-  useEffect(() => {
-    const onVis = () => setPageVisible(!document.hidden);
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
-  }, []);
+  const pageVisible = usePageVisible();
   const { user, isGuest } = useAuth();
   const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
@@ -46,6 +42,7 @@ export default function AlgoBotBubble() {
   useEffect(() => {
     const sync = () => setSheetOpen(
       document.body.classList.contains('sheet-open') ||
+      document.body.classList.contains('fno-terminal-open') ||
       document.body.classList.contains('guided-tour-active') ||
       document.body.classList.contains('promo-open')
     );
@@ -116,7 +113,8 @@ export default function AlgoBotBubble() {
           {!onChartsPage && pageVisible && (
             <span
               className="absolute inset-0 rounded-full bg-primary/30 animate-ping"
-              style={{ animationDuration: '2.4s' }}
+              // A few pulses to be noticed; an endless one keeps the screen redrawing on every page.
+              style={{ animationDuration: '2.4s', animationIterationCount: 3, animationFillMode: 'forwards' }}
             />
           )}
           {/* Tap burst ring — expands & fades on every press */}

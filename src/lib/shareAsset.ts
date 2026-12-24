@@ -44,11 +44,6 @@ export function buildShareUrl(kind: ShareKind, id: string): string {
 }
 
 
-/** Deep link that opens the installed app directly. */
-export function buildAppLink(kind: ShareKind, id: string): string {
-  return `${APP_SCHEME}://${kind}/${encodeURIComponent(id)}`;
-}
-
 interface ShareArgs {
   kind: ShareKind;
   /** Symbol/pair, e.g. RELIANCE.NS or BTCUSDT */

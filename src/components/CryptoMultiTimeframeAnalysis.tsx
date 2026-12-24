@@ -188,7 +188,7 @@ export default function CryptoMultiTimeframeAnalysis({
         </div>
         {consensus && (
           <span
-            className={`text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${consensusColor.text}`}
+            className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${consensusColor.text}`}
             style={{
               background: `${consensusColor.glow}14`,
               border: `1px solid ${consensusColor.glow}33`,
@@ -200,14 +200,14 @@ export default function CryptoMultiTimeframeAnalysis({
       </div>
 
       {allReadyCount > 0 && (
-        <div className="flex items-center justify-between px-1 text-[9px] text-muted-foreground/80">
+        <div className="flex items-center justify-between px-1 text-[10px] text-muted-foreground/80">
           <span>
             Showing <span className="text-foreground/90 font-semibold">{tfsToRender.length}</span> of {TIMEFRAMES.length} timeframes
             {!showAllTfs && ' — filtered to strongest signal/agreement'}
           </span>
           <button
             onClick={() => setShowAllTfs(s => !s)}
-            className="text-[9px] font-semibold text-primary hover:underline active:scale-95"
+            className="text-[10px] font-semibold text-primary hover:underline active:scale-95"
           >
             {showAllTfs ? 'Show filtered' : `Show all ${TIMEFRAMES.length}`}
           </button>
@@ -233,16 +233,16 @@ export default function CryptoMultiTimeframeAnalysis({
             >
               <div className="flex-shrink-0 w-12">
                 <div className="text-[11px] font-bold text-foreground">{tf.key}</div>
-                <div className="text-[8px] text-muted-foreground/60 uppercase tracking-wider">{tf.horizon}</div>
+                <div className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">{tf.horizon}</div>
               </div>
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <div className="text-[9px] text-muted-foreground/70 leading-tight truncate">
+                  <div className="text-[10px] text-muted-foreground/70 leading-tight truncate">
                     {tf.audience}
                   </div>
                   {isStrongest && (
-                    <span className="flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30 text-[7px] font-bold text-primary uppercase tracking-wider">
+                    <span className="flex-shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/15 border border-primary/30 text-[10px] font-bold text-primary uppercase tracking-wider">
                       <Sparkles className="w-2 h-2" /> Strongest
                     </span>
                   )}
@@ -252,11 +252,11 @@ export default function CryptoMultiTimeframeAnalysis({
               {row.loading ? (
                 <RefreshCw className="w-3 h-3 text-muted-foreground/40 animate-spin" />
               ) : row.error ? (
-                <span className="text-[9px] text-muted-foreground/50">{row.error}</span>
+                <span className="text-[10px] text-muted-foreground/50">{row.error}</span>
               ) : (
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   {row.counts && (
-                    <span className="text-[8px] font-mono text-muted-foreground/60">
+                    <span className="text-[10px] font-mono text-muted-foreground/60">
                       {row.counts.bullish}/{row.counts.bearish}
                     </span>
                   )}
@@ -268,7 +268,7 @@ export default function CryptoMultiTimeframeAnalysis({
                     }}
                   >
                     <Icon className={`w-2.5 h-2.5 ${color.text}`} />
-                    <span className={`text-[9px] font-bold ${color.text}`}>{row.summary}</span>
+                    <span className={`text-[10px] font-bold ${color.text}`}>{row.summary}</span>
                   </div>
                 </div>
               )}
@@ -295,16 +295,16 @@ export default function CryptoMultiTimeframeAnalysis({
             <div key={tf.key} className="flex items-start gap-2.5 px-3 py-2 rounded-xl bg-foreground/[0.025]">
               <div className="flex-shrink-0 w-12">
                 <div className="text-[10px] font-bold text-foreground">{tf.key}</div>
-                <div className="text-[8px] text-muted-foreground/60 uppercase tracking-wider">{tf.horizon}</div>
+                <div className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">{tf.horizon}</div>
               </div>
-              <p className="text-[9px] text-foreground/75 leading-relaxed flex-1">
+              <p className="text-[10px] text-foreground/75 leading-relaxed flex-1">
                 {tfDescription(tf.key)}
               </p>
             </div>
           ))}
 
           <div className="px-3 py-2 rounded-xl bg-primary/[0.06] border border-primary/15">
-            <p className="text-[9px] text-foreground/80 leading-relaxed">
+            <p className="text-[10px] text-foreground/80 leading-relaxed">
               <span className="font-bold text-primary">Pro tip:</span> Crypto trades 24/7, so timeframe alignment matters more than session timing.
               Strong setups usually show alignment across 2–3 timeframes. Use a higher TF for bias, a lower one for timing.
             </p>
@@ -312,7 +312,7 @@ export default function CryptoMultiTimeframeAnalysis({
         </div>
       )}
 
-      <p className="text-[8px] text-muted-foreground/50 leading-relaxed pt-1">
+      <p className="text-[10px] text-muted-foreground/50 leading-relaxed pt-1">
         Observational only — derived from indicator aggregates per timeframe. Not financial advice.
       </p>
     </GlassCard>

@@ -6,6 +6,7 @@ import { initAdMob, suppressAdsFor, recordAppBackgrounded } from "./lib/adServic
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { initAdConfigRemote } from "./services/adConfigRemote";
 import { installFetchInterceptor } from "./lib/fetchInterceptor";
+import { applyNativeStartMode } from "./lib/guestMode";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 
@@ -29,19 +30,9 @@ if (Capacitor.isNativePlatform()) {
   const platform = Capacitor.getPlatform();
   if (platform === 'android') document.documentElement.classList.add('is-android');
   if (platform === 'ios') document.documentElement.classList.add('is-ios');
-  // Native (Android/iOS) must land on the stocks dashboard on cold start,
-  // never on the login page. Flip the guest-mode flag BEFORE React mounts —
-  // AuthProvider's useState and ProtectedRoute read `isGuestMode()`
-  // synchronously, so flipping it here guarantees the very first render
-  // sees `isGuest=true` and skips <AuthPage/>. A real sign-in clears the
-  // flag via AuthContext's `user` effect, so this doesn't affect returning
-  // signed-in users.
-  try {
-    if (localStorage.getItem('algoinsight_guest_mode') !== '1') {
-      localStorage.setItem('algoinsight_guest_mode', '1');
-      localStorage.setItem('algoinsight_seen_before', '1');
-    }
-  } catch {}
+  // Must run BEFORE React mounts: AuthProvider's useState and ProtectedRoute
+  // read `isGuestMode()` synchronously on the very first render.
+  applyNativeStartMode();
 }
 
 if (window.location.pathname.startsWith('/admin') && !window.location.hash) {

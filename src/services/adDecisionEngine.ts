@@ -18,7 +18,6 @@ import {
   type PlacementConfig,
 } from '@/config/adSystem';
 import { isFeatureEnabled } from '@/lib/featureFlags';
-import { isGuestMode } from '@/lib/guestMode';
 
 export interface DecisionResult {
   allow: boolean;
@@ -151,8 +150,9 @@ function logTrigger(placement: AdPlacement) {
 export function beginCriticalAction() { criticalActionDepth++; }
 export function endCriticalAction() { criticalActionDepth = Math.max(0, criticalActionDepth - 1); }
 
-/** Returns whether an ad is allowed RIGHT NOW for the given placement. */
-export function canShowAd(placement: AdPlacement, opts: { isAdFree?: boolean } = {}): DecisionResult {
+/** Returns whether an ad is allowed RIGHT NOW for the given placement.
+ *  `rolled`: the probability was already drawn for this opportunity, so do not draw again. */
+export function canShowAd(placement: AdPlacement, opts: { isAdFree?: boolean; rolled?: boolean } = {}): DecisionResult {
   const { flags, global, placements } = getAdConfig();
   const cfg = placements[placement];
   if (!cfg) return { allow: false, reason: 'unknown-placement' };
@@ -196,7 +196,7 @@ export function canShowAd(placement: AdPlacement, opts: { isAdFree?: boolean } =
   if (!isRewarded && (cfg.probability ?? 0) <= 0) {
     logSkip(placement, 'probability-zero'); return { allow: false, reason: 'probability-zero' };
   }
-  if (!isRewarded && cfg.probability < 1 && Math.random() >= cfg.probability) {
+  if (!isRewarded && !opts.rolled && cfg.probability < 1 && Math.random() >= cfg.probability) {
     logSkip(placement, 'probability'); return { allow: false, reason: 'probability' };
   }
 
@@ -259,9 +259,6 @@ export function recordImpression(placement: AdPlacement) {
 // ─── Specialised helpers ─────────────────────────────────────────────────
 export function shouldShowStartupAd(opts?: { isAdFree?: boolean }) { return canShowAd('startup', opts); }
 export function shouldShowResumeAd(opts?: { isAdFree?: boolean })  { return canShowAd('resume', opts); }
-export function shouldShowTradeAd(opts?: { isAdFree?: boolean })   { return canShowAd('post_trade', opts); }
-export function shouldShowPreActionAd(opts?: { isAdFree?: boolean }) { return canShowAd('pre_action', opts); }
-
 /** Track a navigation. Returns a decision to show a navigation interstitial. */
 export function shouldShowNavigationAd(opts?: { isAdFree?: boolean }): DecisionResult {
   const { placements } = getAdConfig();

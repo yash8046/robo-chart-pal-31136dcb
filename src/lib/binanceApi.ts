@@ -8,8 +8,10 @@ export interface BinanceCandle {
   volume: number;
 }
 
-const BINANCE_REST = 'https://api.binance.com/api/v3';
-const BINANCE_WS = 'wss://stream.binance.com:9443/ws';
+// Binance's public market-data-only hosts. The main api/stream.binance.com hosts
+// are unreachable on some networks and regions, which left every crypto screen empty.
+export const BINANCE_REST = 'https://data-api.binance.vision/api/v3';
+const BINANCE_WS = 'wss://data-stream.binance.vision/ws';
 const klineCache = new Map<string, { candles: BinanceCandle[]; ts: number }>();
 const klineRequests = new Map<string, Promise<BinanceCandle[]>>();
 
@@ -238,6 +240,8 @@ export interface MiniTick {
 export function connectAllMiniTickerWebSocket(
   onBatch: (ticks: MiniTick[]) => void,
   onError?: (err: Event) => void,
+  /** Every message lists the whole market; symbols refused here are skipped before parsing. */
+  accept: (symbol: string) => boolean = () => true,
 ): () => void {
   let ws: WebSocket | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -250,7 +254,7 @@ export function connectAllMiniTickerWebSocket(
       try {
         const arr = JSON.parse(event.data);
         if (!Array.isArray(arr)) return;
-        const ticks: MiniTick[] = arr.map((d: any) => ({
+        const ticks: MiniTick[] = arr.filter((d: any) => accept(String(d.s))).map((d: any) => ({
           symbol: String(d.s),
           lastPrice: parseFloat(d.c),
           open: parseFloat(d.o),

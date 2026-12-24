@@ -17,11 +17,12 @@ import { trackUpdateEvent } from '@/lib/updateAnalytics';
 import { useUpdateCheck } from '@/hooks/useUpdateCheck';
 import { AlertTriangle, ArrowUpCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { STORE_LINKS } from '@/lib/storeLinks';
 import { isTourActive, subscribeTourActive } from '@/lib/tourState';
 
 const DEFAULT_STORE_URLS: Record<string, string> = {
   android: 'https://play.google.com/store/apps/details?id=com.algo.insight',
-  ios: 'https://apps.apple.com/app/algo-insight/id0',
+  ios: STORE_LINKS.apple,
   web: 'https://www.algoinsight.in',
 };
 

@@ -22,3 +22,9 @@ export function displayStockSymbol(symbol?: string, fallback?: string) {
   const cleaned = symbol.replace(/\.NS$|\.BO$/i, '').toUpperCase();
   return INDEX_DISPLAY_NAMES[symbol] || INDEX_DISPLAY_NAMES[cleaned] || fallback || symbol;
 }
+
+/** Name with its exchange ending for chart headers: "TCS" -> "TCS.NS"; names that already have one, indices and US tickers stay as they are. */
+export function chartStockLabel(symbol: string, region: string) {
+  const name = displayStockSymbol(symbol);
+  return name !== symbol || region === 'US' || /\.(NS|BO)$/i.test(symbol) ? name : `${symbol}.NS`;
+}

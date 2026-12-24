@@ -16,29 +16,31 @@ import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import './admin.css';
 
+// `require` mirrors role_permissions in the database and the routes in App.tsx;
+// the database is what actually enforces access.
 const NAV: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean; require?: AppRole | AppRole[] }> = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admin/analytics', label: 'Product Analytics', icon: BarChart3, require: ['admin', 'analyst'] },
+  { to: '/admin/analytics', label: 'Analytics', icon: BarChart3, require: ['admin', 'analyst'] },
   { to: '/admin/statistics', label: 'Statistics', icon: PieChart, require: ['admin', 'analyst'] },
   { to: '/admin/users', label: 'Users', icon: Users, require: ['admin', 'moderator', 'support'] },
-  { to: '/admin/flags', label: 'Feature Flags', icon: Flag, require: 'admin' },
-  { to: '/admin/fno', label: 'F&O Controls', icon: GitBranch, require: 'admin' },
-  { to: '/admin/ai', label: 'AI Control', icon: Brain, require: ['admin', 'analyst'] },
-  { to: '/admin/ai-models', label: 'AI Models', icon: Cpu, require: 'super_admin' },
+  { to: '/admin/flags', label: 'Feature flags', icon: Flag, require: 'admin' },
+  { to: '/admin/fno', label: 'F&O controls', icon: GitBranch, require: 'admin' },
+  { to: '/admin/ai', label: 'AI usage', icon: Brain, require: ['admin', 'analyst'] },
+  { to: '/admin/ai-models', label: 'AI models', icon: Cpu, require: 'super_admin' },
   { to: '/admin/credits', label: 'Credits', icon: CreditCard, require: 'admin' },
-  { to: '/admin/pricing', label: 'Regional Pricing', icon: CreditCard, require: 'admin' },
-  { to: '/admin/ads', label: 'Ad Monetization', icon: Megaphone, require: 'admin' },
-  { to: '/admin/promos', label: 'Promo Popups', icon: Megaphone, require: 'admin' },
+  { to: '/admin/pricing', label: 'Regional prices', icon: CreditCard, require: 'admin' },
+  { to: '/admin/ads', label: 'Ads', icon: Megaphone, require: 'admin' },
+  { to: '/admin/promos', label: 'Promos', icon: Megaphone, require: 'admin' },
   { to: '/admin/revenue', label: 'Revenue', icon: BarChart3, require: ['admin', 'analyst'] },
-  { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical, require: ['admin', 'analyst'] },
-  { to: '/admin/notifications', label: 'Broadcasts', icon: Bell, require: ['admin', 'moderator'] },
-  { to: '/admin/notification-schedules', label: 'Notification Schedules', icon: Clock, require: 'super_admin' },
-  { to: '/admin/security', label: 'Security & Audit', icon: Shield, require: ['admin', 'moderator'] },
-  { to: '/admin/deletions', label: 'Account Deletions', icon: Trash2, require: ['admin', 'moderator', 'support'] },
-  { to: '/admin/health', label: 'System Health', icon: Activity, require: ['admin', 'analyst'] },
-  { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound, require: 'super_admin' },
-  { to: '/admin/updates', label: 'App Updates', icon: ArrowUpCircle, require: 'admin' },
-  { to: '/admin/diagnostics', label: 'Order Diagnostics', icon: Settings, require: ['admin', 'support'] },
+  { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical, require: 'admin' },
+  { to: '/admin/notifications', label: 'Broadcasts', icon: Bell, require: ['admin', 'support'] },
+  { to: '/admin/notification-schedules', label: 'Notification schedules', icon: Clock, require: 'super_admin' },
+  { to: '/admin/security', label: 'Security', icon: Shield, require: ['admin', 'moderator', 'support'] },
+  { to: '/admin/deletions', label: 'Account deletions', icon: Trash2, require: ['admin', 'moderator', 'support'] },
+  { to: '/admin/health', label: 'System health', icon: Activity, require: 'admin' },
+  { to: '/admin/api-keys', label: 'API keys', icon: KeyRound, require: 'super_admin' },
+  { to: '/admin/updates', label: 'App updates', icon: ArrowUpCircle, require: 'admin' },
+  { to: '/admin/diagnostics', label: 'Order diagnostics', icon: Settings, require: 'admin' },
 ];
 const GROUPS = [
   { label: 'Overview', paths: ['/admin', '/admin/analytics', '/admin/statistics', '/admin/users'] },
@@ -59,6 +61,11 @@ export default function AdminLayout() {
 
   useEffect(() => { preloadAdminChunks(); }, []);
   useEffect(() => { setOpen(false); }, [location.pathname]);
+  // The menu is longer than the screen: keep the current page's entry visible, also once the
+  // staff roles have loaded and the full menu appears.
+  useEffect(() => {
+    document.querySelector('.admin-nav-link[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [location.pathname, roles.length]);
   useEffect(() => {
     const root = document.querySelector('.admin-shell');
     if (!root) return;

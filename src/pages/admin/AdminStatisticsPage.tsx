@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Users, UserPlus, Globe, IndianRupee, Activity, Sparkles,
-  RefreshCw, PieChart as PieIcon, MapPin, Flame, BarChart3, Trophy, TrendingDown, Clock,
+  PieChart as PieIcon, MapPin, Flame, BarChart3, Trophy, TrendingDown, Clock,
   ChevronLeft, ChevronRight, Crown,
 } from 'lucide-react';
 import {
@@ -13,8 +12,10 @@ import {
   CartesianGrid, BarChart, Bar, PieChart, Pie, Cell,
 } from 'recharts';
 import { cn } from '@/lib/utils';
-import { useNavigate } from 'react-router-dom';
-
+import { Link } from 'react-router-dom';
+import { AdminError, AdminPageHeader, RefreshButton } from '@/components/admin/AdminPage';
+import { useAdminRole } from '@/hooks/useAdminRole';
+import { adminRpc } from '@/lib/adminRequests';
 
 /* ──────────────────────────────── types ──────────────────────────────── */
 
@@ -74,18 +75,18 @@ const PALETTE = [
   'hsl(217 91% 60%)', // blue
 ];
 
-const fmtInt = (n: number) => (n ?? 0).toLocaleString('en-IN');
-const fmtINR = (n: number) =>
-  '₹' + Math.round(n ?? 0).toLocaleString('en-IN');
+const fmtInt = (n: number | null | undefined) => (n == null ? '—' : Math.round(Number(n)).toLocaleString('en-IN'));
 
 /* ──────────────────────────────── page ──────────────────────────────── */
 
 export default function AdminStatisticsPage() {
-  const navigate = useNavigate();
+  // The leaderboards show names and emails; the database gives them to admins only.
+  const showPeople = useAdminRole().has('admin');
   const [data, setData] = useState<Stats | null>(null);
   const [boards, setBoards] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [boardsErr, setBoardsErr] = useState<string | null>(null);
   const PAGE_SIZE = 10;
   const [pages, setPages] = useState<Record<string, number>>({
     most_active_app: 0, most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, top_levels: 0, top_streaks: 0, recent_trades: 0,
@@ -96,18 +97,19 @@ export default function AdminStatisticsPage() {
     return (arr || []).slice(start, start + PAGE_SIZE);
   };
 
-  const load = async () => {
-    setLoading(true); setErr(null);
-    const [{ data, error }, { data: lb }] = await Promise.all([
-      (supabase as any).rpc('admin_statistics_overview'),
-      (supabase as any).rpc('admin_trading_leaderboards'),
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [main, people] = await Promise.allSettled([
+      adminRpc<Stats>('admin_statistics_overview'),
+      showPeople ? adminRpc('admin_trading_leaderboards') : Promise.resolve(null),
     ]);
-    if (error) setErr(error.message);
-    else setData(data as Stats);
-    if (lb) setBoards(lb);
+    if (main.status === 'fulfilled') setData(main.value);
+    if (people.status === 'fulfilled' && people.value) setBoards(people.value);
+    setErr(main.status === 'rejected' ? main.reason.message : null);
+    setBoardsErr(people.status === 'rejected' ? people.reason.message : null);
     setLoading(false);
-  };
-  useEffect(() => { load(); }, []);
+  }, [showPeople]);
+  useEffect(() => { void load(); }, [load]);
 
   const ageSlices = useMemo<Slice[]>(
     () => (data?.age_groups ?? []).map((r) => ({ label: r.bucket, count: r.users })),
@@ -115,47 +117,24 @@ export default function AdminStatisticsPage() {
   );
   const ageTotal = useMemo(() => ageSlices.reduce((s, r) => s + (r.count || 0), 0), [ageSlices]);
 
-
-
-
   const onboardingRate = useMemo(() => {
-    if (!data?.overview.onboarded_total) return 0;
+    if (!data?.overview.onboarded_total) return null;
     return Math.round((data.overview.onboarded / data.overview.onboarded_total) * 100);
   }, [data]);
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Statistics</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Product analytics: users, demographics, geography, activity, revenue.
-            {data?.generated_at && (
-              <span className="ml-2 text-[11px] text-muted-foreground/60">
-                · refreshed {new Date(data.generated_at).toLocaleTimeString()}
-              </span>
-            )}
-          </p>
-        </div>
-        <Button size="sm" variant="outline" onClick={load} disabled={loading}>
-          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
-      </div>
-
-      {err && (
-        <Card className="p-4 border-destructive/40 bg-destructive/5 text-sm text-destructive">
-          {err}
-        </Card>
-      )}
+      <AdminPageHeader title="Statistics" description={data?.generated_at ? `Updated ${new Date(data.generated_at).toLocaleTimeString('en-GB')}` : 'Who uses the app, from where, and what they do'}>
+        <RefreshButton onClick={load} loading={loading} />
+      </AdminPageHeader>
+      <AdminError message={err} onRetry={load} />
 
       {/* ───── KPI strip ───── */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <KpiCard icon={Users}     label="Total users"    value={fmtInt(data?.overview.total_users ?? 0)} sub={`${fmtInt(data?.overview.new_7d ?? 0)} new this week`} />
-        <KpiCard icon={UserPlus}  label="New (24h)"      value={fmtInt(data?.overview.new_24h ?? 0)}    sub={`${fmtInt(data?.overview.new_30d ?? 0)} in last 30 days`} />
-        <KpiCard icon={Activity}  label="DAU / WAU / MAU" value={`${fmtInt(data?.overview.dau ?? 0)} · ${fmtInt(data?.overview.wau ?? 0)} · ${fmtInt(data?.overview.mau ?? 0)}`} sub={`Real app usage · ${fmtInt(data?.overview.traders_30d ?? 0)} traded (30d)`} />
-        <KpiCard icon={Sparkles}  label="Onboarded"      value={`${onboardingRate}%`} sub={`${fmtInt(data?.overview.onboarded ?? 0)} of ${fmtInt(data?.overview.onboarded_total ?? 0)}`} />
+        <KpiCard icon={Users}     label="Total users"    value={fmtInt(data?.overview.total_users)} sub={`${fmtInt(data?.overview.new_7d)} new this week`} />
+        <KpiCard icon={UserPlus}  label="New (24h)"      value={fmtInt(data?.overview.new_24h)}    sub={`${fmtInt(data?.overview.new_30d)} in last 30 days`} />
+        <KpiCard icon={Activity}  label="Active: day, week, month" value={`${fmtInt(data?.overview.dau)} · ${fmtInt(data?.overview.wau)} · ${fmtInt(data?.overview.mau)}`} sub={`${fmtInt(data?.overview.traders_30d)} traded in 30 days`} />
+        <KpiCard icon={Sparkles}  label="Onboarded"      value={onboardingRate == null ? '—' : `${onboardingRate}%`} sub={`${fmtInt(data?.overview.onboarded)} of ${fmtInt(data?.overview.onboarded_total)}`} />
       </section>
 
 
@@ -163,30 +142,28 @@ export default function AdminStatisticsPage() {
       <section className="space-y-3">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold tracking-tight">
-            Today · {data?.overview.stats_day ?? '—'}
-            <span className="ml-2 text-[11px] font-normal text-muted-foreground">
-              ({data?.overview.stats_timezone ?? 'Asia/Kolkata'} day boundary)
-            </span>
+            Today, {data?.overview.stats_day ?? '—'}
+            <span className="ml-2 text-[11px] font-normal text-muted-foreground">midnight to midnight, India time</span>
           </h2>
           {data?.activity_computed_at && (
             <span className="text-[11px] text-muted-foreground/70">
-              snapshot updated {new Date(data.activity_computed_at).toLocaleTimeString()}
+              counted at {new Date(data.activity_computed_at).toLocaleTimeString()}
             </span>
           )}
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <KpiCard icon={Activity} label="Active users (today)" value={fmtInt(data?.overview.dau_today ?? 0)} sub="Opened / used the app" />
-          <KpiCard icon={UserPlus} label="New users (today)" value={fmtInt(data?.overview.new_today ?? 0)} sub="First-time signups" />
-          <KpiCard icon={Users} label="Returning (today)" value={fmtInt(data?.overview.returning_today ?? 0)} sub="Active, signed up earlier" />
-          <KpiCard icon={Flame} label="Reward claimers" value={fmtInt(data?.overview.reward_claimers_today ?? 0)} sub="Unique users" />
-          <KpiCard icon={Sparkles} label="Reward claims" value={fmtInt(data?.overview.reward_claims_today ?? 0)} sub="Total claims" />
+          <KpiCard icon={Activity} label="Active users (today)" value={fmtInt(data?.overview.dau_today)} sub="Used the app" />
+          <KpiCard icon={UserPlus} label="New users (today)" value={fmtInt(data?.overview.new_today)} sub="First-time signups" />
+          <KpiCard icon={Users} label="Returning (today)" value={fmtInt(data?.overview.returning_today)} sub="Active, signed up earlier" />
+          <KpiCard icon={Flame} label="Reward claimers" value={fmtInt(data?.overview.reward_claimers_today)} sub="Unique users" />
+          <KpiCard icon={Sparkles} label="Reward claims" value={fmtInt(data?.overview.reward_claims_today)} sub="Total claims" />
         </div>
       </section>
 
       {/* ───── Daily activity vs reward claims ───── */}
-      <ChartCard title="Active users vs reward claimers · last 30 days" icon={Activity}>
+      <ChartCard title="Active users and reward claimers, last 30 days" icon={Activity}>
         {(data?.activity_daily?.length ?? 0) === 0 ? (
-          <Empty>No activity snapshots yet</Empty>
+          <Empty>{loading ? 'Loading…' : 'No activity recorded yet'}</Empty>
         ) : (
           <div className="w-full" style={{ height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -211,7 +188,7 @@ export default function AdminStatisticsPage() {
       </ChartCard>
 
       {/* ───── Growth ───── */}
-      <ChartCard title="Signups · last 30 days" icon={UserPlus}>
+      <ChartCard title="Signups, last 30 days" icon={UserPlus}>
         <div className="w-full" style={{ height: 240 }}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data?.signups_daily ?? []} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
@@ -235,7 +212,7 @@ export default function AdminStatisticsPage() {
       <section className="grid gap-3 md:grid-cols-2">
         <ChartCard title="Users by country" icon={MapPin}>
           {(data?.by_country?.length ?? 0) === 0 ? (
-            <Empty>No country data yet</Empty>
+            <Empty>{loading ? 'Loading…' : 'No country data yet'}</Empty>
           ) : (
             <div className="w-full" style={{ height: 260 }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -317,10 +294,20 @@ export default function AdminStatisticsPage() {
 
 
 
+      {/* ───── Money ───── */}
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <KpiCard icon={IndianRupee} label="Revenue this month" value={data ? `₹${fmtInt(data.revenue.mtd_inr)}` : '—'} sub={data ? `₹${fmtInt(data.revenue.lifetime_inr)} all time` : undefined} />
+        <KpiCard icon={IndianRupee} label="Purchases in 30 days" value={fmtInt(data?.revenue.purchases_30d)} />
+        <KpiCard icon={Crown} label="Average level" value={data ? String(data.engagement.avg_level) : '—'} sub={`${fmtInt(data?.engagement.lvl_10_plus)} users at level 10 or higher`} />
+        <KpiCard icon={Sparkles} label="Credits held by users" value={fmtInt(data?.credits.outstanding)} />
+      </section>
+
+      {showPeople && <>
+      <AdminError message={boardsErr} onRetry={load} />
       {/* ───── Trading leaderboards ───── */}
       <section className="grid gap-3 md:grid-cols-2">
         <LeaderCard
-          title="Most Active Users · app usage (30d)" icon={Activity} accent="text-cyan-400" empty="No activity yet."
+          title="Most active users (30d)" icon={Activity} accent="text-primary" empty={boardsErr ? 'Could not load.' : boards ? 'No activity yet.' : 'Loading…'}
           page={pages.most_active_app} pageSize={PAGE_SIZE} total={(boards?.most_active_app || []).length}
           onPageChange={(n) => setPage('most_active_app', n)}
         >
@@ -339,7 +326,7 @@ export default function AdminStatisticsPage() {
         </LeaderCard>
 
         <LeaderCard
-          title="Most Active Traders (30d)" icon={Flame} accent="text-orange-400" empty="No trades yet."
+          title="Most active traders (30d)" icon={Flame} accent="text-warning" empty={boardsErr ? 'Could not load.' : boards ? 'No trades yet.' : 'Loading…'}
           page={pages.most_active} pageSize={PAGE_SIZE} total={(boards?.most_active || []).length}
           onPageChange={(n) => setPage('most_active', n)}
         >
@@ -359,7 +346,7 @@ export default function AdminStatisticsPage() {
         </LeaderCard>
 
         <LeaderCard
-          title="Most Traded Symbols (30d)" icon={BarChart3} accent="text-violet-400" empty="No symbol data."
+          title="Most traded symbols (30d)" icon={BarChart3} accent="text-primary" empty={boardsErr ? 'Could not load.' : boards ? 'No symbol data.' : 'Loading…'}
           page={pages.top_symbols} pageSize={PAGE_SIZE} total={(boards?.top_symbols || []).length}
           onPageChange={(n) => setPage('top_symbols', n)}
         >
@@ -376,7 +363,7 @@ export default function AdminStatisticsPage() {
         </LeaderCard>
 
         <LeaderCard
-          title="Top Profit Makers" icon={Trophy} accent="text-emerald-400" empty="No profitable users yet."
+          title="Largest profits" icon={Trophy} accent="text-gain" empty={boardsErr ? 'Could not load.' : boards ? 'No profitable users yet.' : 'Loading…'}
           page={pages.top_profit} pageSize={PAGE_SIZE} total={(boards?.top_profit || []).length}
           onPageChange={(n) => setPage('top_profit', n)}
         >
@@ -396,7 +383,7 @@ export default function AdminStatisticsPage() {
         </LeaderCard>
 
         <LeaderCard
-          title="Top Loss Makers" icon={TrendingDown} accent="text-rose-400" empty="No losses recorded."
+          title="Largest losses" icon={TrendingDown} accent="text-loss" empty={boardsErr ? 'Could not load.' : boards ? 'No losses recorded.' : 'Loading…'}
           page={pages.top_loss} pageSize={PAGE_SIZE} total={(boards?.top_loss || []).length}
           onPageChange={(n) => setPage('top_loss', n)}
         >
@@ -416,7 +403,7 @@ export default function AdminStatisticsPage() {
         </LeaderCard>
 
         <LeaderCard
-          title="Top Level Users" icon={Crown} accent="text-amber-400" empty="No leveled users yet."
+          title="Highest levels" icon={Crown} accent="text-warning" empty={boardsErr ? 'Could not load.' : boards ? 'No leveled users yet.' : 'Loading…'}
           page={pages.top_levels} pageSize={PAGE_SIZE} total={(boards?.top_levels || []).length}
           onPageChange={(n) => setPage('top_levels', n)}
         >
@@ -435,7 +422,7 @@ export default function AdminStatisticsPage() {
         </LeaderCard>
 
         <LeaderCard
-          title="Top Active Daily Streaks" icon={Flame} accent="text-orange-400" empty="No active streaks yet."
+          title="Longest current streaks" icon={Flame} accent="text-warning" empty={boardsErr ? 'Could not load.' : boards ? 'No active streaks yet.' : 'Loading…'}
           page={pages.top_streaks} pageSize={PAGE_SIZE} total={(boards?.top_streaks || []).length}
           onPageChange={(n) => setPage('top_streaks', n)}
         >
@@ -447,9 +434,9 @@ export default function AdminStatisticsPage() {
               rank={pages.top_streaks * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
-              value={`🔥 ${r.current_streak}d`}
+              value={`${r.current_streak} days`}
               valueTone="pos"
-              hint={`Best ${r.longest_streak}d · last ${r.last_login_date}`}
+              hint={`Best ${r.longest_streak} days, last ${r.last_login_date}`}
             />
           ))}
         </LeaderCard>
@@ -465,7 +452,7 @@ export default function AdminStatisticsPage() {
         {/* Mobile: premium trade cards */}
         <div className="md:hidden space-y-2.5">
           {(boards?.recent_trades || []).length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">No trades yet.</div>
+            <div className="py-6 text-center text-sm text-muted-foreground">{boardsErr ? 'Could not load.' : boards ? 'No trades yet.' : 'Loading…'}</div>
           ) : paginate(boards?.recent_trades || [], 'recent_trades').map((t: any) => {
             const isLong = t.side === 'buy';
             // Realized P&L only applies to closing (sell) trades. Buys open a position → always show "—".
@@ -482,7 +469,7 @@ export default function AdminStatisticsPage() {
                 {/* Top row: user + market */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div onClick={() => { const h = userDetailHref(t.user_id, t.email); if (h) navigate(h); }} className="cursor-pointer hover:underline truncate text-[13px] font-semibold leading-tight">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
+                    <UserLink trade={t} className="block truncate text-[13px] font-semibold leading-tight hover:underline" />
                     <div className="truncate text-[11px] text-muted-foreground/80">{t.email}</div>
                   </div>
                   <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">{t.market}</span>
@@ -491,7 +478,7 @@ export default function AdminStatisticsPage() {
                 <div className="mt-2.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-mono text-[15px] font-bold tracking-tight">{t.symbol}</span>
-                    <Badge variant="outline" className={cn('uppercase text-[10px] px-1.5 py-0', isLong ? 'border-emerald-500/40 text-emerald-400 bg-emerald-500/5' : 'border-rose-500/40 text-rose-400 bg-rose-500/5')}>
+                    <Badge variant="outline" className={cn('uppercase text-[10px] px-1.5 py-0', isLong ? 'border-emerald-500/40 text-gain bg-emerald-500/5' : 'border-rose-500/40 text-loss bg-rose-500/5')}>
                       {sideLabel}
                     </Badge>
                   </div>
@@ -501,8 +488,8 @@ export default function AdminStatisticsPage() {
                 <div className={cn(
                   'mt-2 font-mono text-[18px] font-bold tabular-nums',
                   pnl === null && 'text-muted-foreground',
-                  pnl !== null && pnl > 0 && 'text-emerald-400',
-                  pnl !== null && pnl < 0 && 'text-rose-400',
+                  pnl !== null && pnl > 0 && 'text-gain',
+                  pnl !== null && pnl < 0 && 'text-loss',
                 )}>{pnl === null ? '—' : `${pnl >= 0 ? '+' : ''}₹${fmtInt(pnl)}`}</div>
                 {/* Bottom: entry + when */}
                 <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-2 text-[11px]">
@@ -530,14 +517,14 @@ export default function AdminStatisticsPage() {
             </thead>
             <tbody>
               {(boards?.recent_trades || []).length === 0 ? (
-                <tr><td colSpan={7} className="px-2 py-6 text-center text-muted-foreground">No trades yet.</td></tr>
+                <tr><td colSpan={7} className="px-2 py-6 text-center text-muted-foreground">{boardsErr ? 'Could not load.' : boards ? 'No trades yet.' : 'Loading…'}</td></tr>
               ) : paginate(boards?.recent_trades || [], 'recent_trades').map((t: any) => {
                 // Realized P&L only applies to closing (sell) trades. Buys open a position → always show "—".
                 const pnl = t.side === 'buy' || t.realized_pnl == null ? null : Number(t.realized_pnl);
                 return (
                   <tr key={t.id} className="border-b border-border/50 last:border-0">
                     <td className="px-2 py-2">
-                      <div onClick={() => { const h = userDetailHref(t.user_id, t.email); if (h) navigate(h); }} className="cursor-pointer hover:underline truncate font-medium">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
+                      <UserLink trade={t} className="block truncate font-medium hover:underline" />
                       <div className="truncate text-xs text-muted-foreground">{t.email}</div>
                     </td>
                     <td className="px-2 py-2">
@@ -545,7 +532,7 @@ export default function AdminStatisticsPage() {
                       <div className="text-xs text-muted-foreground">{t.market}</div>
                     </td>
                     <td className="px-2 py-2">
-                      <Badge variant="outline" className={cn('uppercase', t.side === 'buy' ? 'border-emerald-500/30 text-emerald-400' : 'border-rose-500/30 text-rose-400')}>
+                      <Badge variant="outline" className={cn('uppercase', t.side === 'buy' ? 'border-emerald-500/30 text-gain' : 'border-rose-500/30 text-loss')}>
                         {t.side === 'buy' ? 'Buy' : 'Sell'}
                       </Badge>
                     </td>
@@ -554,8 +541,8 @@ export default function AdminStatisticsPage() {
                     <td className={cn(
                       'px-2 py-2 text-right tabular-nums',
                       pnl === null && 'text-muted-foreground',
-                      pnl !== null && pnl > 0 && 'text-emerald-400',
-                      pnl !== null && pnl < 0 && 'text-rose-400',
+                      pnl !== null && pnl > 0 && 'text-gain',
+                      pnl !== null && pnl < 0 && 'text-loss',
                     )}>{pnl === null ? '—' : `${pnl >= 0 ? '+' : ''}₹${fmtInt(pnl)}`}</td>
                     <td className="px-2 py-2 text-right text-xs text-muted-foreground">{timeAgo(t.created_at)}</td>
                   </tr>
@@ -571,7 +558,7 @@ export default function AdminStatisticsPage() {
           onPageChange={(n) => setPage('recent_trades', n)}
         />
       </Card>
-
+      </>}
     </div>
   );
 }
@@ -630,7 +617,13 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
   );
 }
 
-export function userDetailHref(userId?: string | null, email?: string | null) {
+function UserLink({ trade, className }: { trade: { user_id?: string | null; email?: string | null; full_name?: string | null }; className: string }) {
+  const href = userDetailHref(trade.user_id, trade.email);
+  const name = trade.full_name || trade.email || (trade.user_id || '').slice(0, 8);
+  return href ? <Link to={href} className={className}>{name}</Link> : <span className={className}>{name}</span>;
+}
+
+function userDetailHref(userId?: string | null, email?: string | null) {
   if (!userId) return null;
   const p = new URLSearchParams({ user: userId });
   if (email) p.set('q', email);
@@ -638,22 +631,16 @@ export function userDetailHref(userId?: string | null, email?: string | null) {
 }
 
 function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone, userId, email }: any) {
-  const toneClass = (t?: string) => t === 'pos' ? 'text-emerald-400' : t === 'neg' ? 'text-rose-400' : 'text-foreground';
-  const navigate = useNavigate();
+  const toneClass = (t?: string) => t === 'pos' ? 'text-gain' : t === 'neg' ? 'text-loss' : 'text-foreground';
   const href = userDetailHref(userId, email ?? (typeof sub === 'string' && sub.includes('@') ? sub : null));
-  return (
-    <div
-      className={cn('flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40', href && 'cursor-pointer')}
-      role={href ? 'button' : undefined}
-      tabIndex={href ? 0 : undefined}
-      onClick={href ? () => navigate(href) : undefined}
-      onKeyDown={href ? (e) => { if (e.key === 'Enter') navigate(href); } : undefined}
-    >
+  const rowClass = 'flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-muted/40';
+  const content = (
+    <>
       <div className={cn(
         'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold',
-        rank === 1 ? 'bg-amber-500/20 text-amber-400'
+        rank === 1 ? 'bg-amber-500/20 text-warning'
         : rank === 2 ? 'bg-slate-400/20 text-slate-300'
-        : rank === 3 ? 'bg-orange-700/20 text-orange-400'
+        : rank === 3 ? 'bg-orange-700/20 text-warning'
         : 'bg-muted/40 text-muted-foreground',
       )}>{rank}</div>
       <div className="min-w-0 flex-1 overflow-hidden">
@@ -664,8 +651,9 @@ function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone, userId, 
         <div className={cn('truncate text-sm font-semibold tabular-nums', toneClass(valueTone))}>{value}</div>
         {hint && <div className={cn('truncate text-[10px] tabular-nums', toneClass(hintTone) === 'text-foreground' ? 'text-muted-foreground' : toneClass(hintTone))}>{hint}</div>}
       </div>
-    </div>
+    </>
   );
+  return href ? <Link to={href} className={rowClass}>{content}</Link> : <div className={rowClass}>{content}</div>;
 }
 
 /* ──────────────────────────────── building blocks ──────────────────────────────── */

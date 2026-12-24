@@ -3,7 +3,8 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
-import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { applyNativeStartMode, isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { forgetSavedSession, readSavedSession } from '@/lib/savedSession';
 import { setActiveCurrency } from '@/lib/exchangeRate';
 import { setSmcStorageUserId } from '@/lib/smcStorage';
 import { setLearningStorageUserId } from '@/lib/tradingEducation';
@@ -12,6 +13,8 @@ import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 import { Capacitor } from '@capacitor/core';
 
 interface AuthContextType {
+  /** Set without a `session` when the app started while the server could not be
+   *  reached: the device's account, shown until its session can be checked. */
   user: User | null;
   session: Session | null;
   loading: boolean;
@@ -79,7 +82,7 @@ function resetUserScopedState() {
     localStorage.removeItem('algoinsight_pinned_tools');
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
-      if (key && key.startsWith('chart_drawings')) localStorage.removeItem(key);
+      if (key && (key.startsWith('chart_drawings') || key.startsWith('algoinsight.subscription:'))) localStorage.removeItem(key);
     }
   } catch {}
 
@@ -168,20 +171,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isGuest, setIsGuest] = useState<boolean>(() => {
     // Native (Android/iOS) must land on the stocks dashboard on cold
-    // start, never on the login page. Flip guest mode synchronously so
-    // the very first render of ProtectedRoute already sees isGuest=true
-    // — otherwise Supabase's INITIAL_SESSION event sets loading=false
-    // with user=null before the getSession() promise resolves, and the
-    // app briefly renders <AuthPage/>.
-    try {
-      if (isGuestMode()) return true;
-      if (Capacitor.isNativePlatform()) {
-        setGuestMode(true);
-        try { localStorage.setItem('algoinsight_seen_before', '1'); } catch {}
-        return true;
-      }
-    } catch {}
-    return false;
+    // start, never on the login page. Settle guest mode synchronously so
+    // the very first render of ProtectedRoute already sees it.
+    if (Capacitor.isNativePlatform()) applyNativeStartMode();
+    return isGuestMode();
   });
 
   // Keep React state in sync with the guestMode flag (changed from other modules).
@@ -238,11 +231,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let readyUserId: string | null = null;
     let disposed = false;
     let authRevision = 0;
+    // Account shown from the saved session, not yet confirmed by the server.
+    let restoredUserId: string | null = null;
+    let signedInOnce = false;
+
+    const markReady = (userId: string | null) => {
+      readyUserId = userId;
+      restoredUserId = null;
+      if (userId) signedInOnce = true;
+    };
+
+    /**
+     * "No session" at startup while one is still saved means its token could
+     * not be refreshed. Keep that account on screen without a `session`; the
+     * auth client keeps retrying and reports TOKEN_REFRESHED or SIGNED_OUT.
+     */
+    const restoreSavedUser = (): boolean => {
+      const saved = readSavedSession();
+      if (!saved) return false;
+      prevUserId = restoredUserId = saved.user.id;
+      setSmcStorageUserId(prevUserId);
+      setLearningStorageUserId(prevUserId);
+      setUser(saved.user);
+      setLoading(false);
+      return true;
+    };
+
+    // On NATIVE (Android/iOS) every signed-out boot — first launch or any
+    // subsequent one after sign-out / expired token — enters client-side
+    // guest mode so the user lands on the stocks dashboard, never the
+    // login page. Trades, watchlist and positions go through the existing
+    // local Dexie store (src/lib/localDb). AI features prompt sign-in via
+    // the aiGate helper. On a plan upgrade the local state is synced to
+    // the cloud by upgradeSync.ts.
+    // On WEB we still keep the public landing page for Google
+    // verification + SEO; guest mode kicks in from ProtectedRoute when
+    // the visitor opens a specific content route.
+    const enterGuestIfSignedOutBoot = () => {
+      if (signedInOnce || isGuestMode() || !Capacitor.isNativePlatform()) return;
+      setGuestMode(true);
+      setIsGuest(true);
+    };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (disposed) return;
       const revision = ++authRevision;
+      if (event === 'INITIAL_SESSION' && !session && restoreSavedUser()) return;
       const newUserId = session?.user?.id ?? null;
+      const recovered = !!newUserId && newUserId === restoredUserId;
       // Supabase can emit SIGNED_IN again when an existing session regains focus.
       // This is revalidation, not a new login: keep the mounted route and state.
       if (event === 'SIGNED_IN' && newUserId && newUserId === readyUserId) {
@@ -278,7 +314,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)
-      if (event === 'SIGNED_IN' && newUserId) {
+      if (event === 'SIGNED_IN' && newUserId && !recovered) {
         setLoading(true);
         // Claim the id SYNCHRONOUSLY: a second auth event can arrive before the
         // deferred work below runs, and a stale prevUserId there would either
@@ -296,7 +332,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error('[Auth] Account setup reconciliation failed', error);
           }
           if (disposed || revision !== authRevision) return;
-          readyUserId = newUserId;
+          markReady(newUserId);
           setSession(session);
           setUser(session?.user ?? null);
           setLoading(false);
@@ -342,15 +378,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       prevUserId = newUserId;
-      readyUserId = newUserId;
+      if (!newUserId) enterGuestIfSignedOutBoot();
+      markReady(newUserId);
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+
+      // The connection is back for an account restored offline: run the server
+      // checks the start could not, then replace what its screens failed to load.
+      // Deferred like the sign-in work above to avoid auth deadlocks.
+      if (recovered) {
+        setTimeout(async () => {
+          if (disposed || await enforceBanIfNeeded()) return;
+          if (disposed || readyUserId !== newUserId) return;
+          import('@/lib/adService').then(m => m.setAuthenticatedForAds(true)).catch(() => {});
+          void useTradingStore.getState().loadFromDB();
+          void useCryptoStore.getState().loadFromDB();
+        }, 0);
+      }
     });
 
     const initialRevision = authRevision;
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (disposed || authRevision !== initialRevision) return;
+      if (!session && restoreSavedUser()) return;
       prevUserId = session?.user?.id ?? null;
       setSmcStorageUserId(prevUserId);
       setLearningStorageUserId(prevUserId);
@@ -371,37 +422,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // On NATIVE (Android/iOS) every signed-out boot — first launch or any
-      // subsequent one after sign-out / expired token — enters client-side
-      // guest mode so the user lands on the stocks dashboard, never the
-      // login page. Trades, watchlist and positions go through the existing
-      // local Dexie store (src/lib/localDb). AI features prompt sign-in via
-      // the aiGate helper. On a plan upgrade the local state is synced to
-      // the cloud by upgradeSync.ts.
-      // On WEB we still keep the public landing page for Google
-      // verification + SEO; guest mode kicks in from ProtectedRoute when
-      // the visitor opens a specific content route.
-      try {
-        const seen = localStorage.getItem('algoinsight_seen_before');
-        const { Capacitor } = await import('@capacitor/core');
-        const isNative = Capacitor.isNativePlatform();
-        if (!session?.user && !isGuestMode() && isNative) {
-          setGuestMode(true);
-          setIsGuest(true);
-          if (!seen) localStorage.setItem('algoinsight_seen_before', '1');
-        } else if (session?.user && !seen) {
-          localStorage.setItem('algoinsight_seen_before', '1');
-        }
-      } catch {}
+      if (!session?.user) enterGuestIfSignedOutBoot();
+      else try { localStorage.setItem('algoinsight_seen_before', '1'); } catch {}
 
       import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!session?.user)).catch(() => {});
-      if (disposed || authRevision !== initialRevision) return;
-      readyUserId = session?.user?.id ?? null;
+      markReady(session?.user?.id ?? null);
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
     }).catch(() => {
-      if (!disposed && authRevision === initialRevision) setLoading(false);
+      if (disposed || authRevision !== initialRevision || restoreSavedUser()) return;
+      enterGuestIfSignedOutBoot();
+      setLoading(false);
     });
 
     return () => { disposed = true; subscription.unsubscribe(); };
@@ -411,8 +443,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // SIGNED_IN, so registration must also run on cold start and on app resume.
   // Without this, a token dropped by FCM rotation / server stale-cleanup is
   // never re-created and the user gets in-app notifications but no push.
+  // Waits for a session: without one these calls would run as a visitor, and an
+  // account restored offline needs them once its connection returns.
+  const confirmedUserId = session ? user?.id : undefined;
   useEffect(() => {
-    const uid = user?.id;
+    const uid = confirmedUserId;
     if (!uid) return;
     let disposed = false;
     let removeResume: (() => void) | null = null;
@@ -444,7 +479,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
 
     return () => { disposed = true; removeResume?.(); };
-  }, [user?.id]);
+  }, [confirmedUserId]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -480,6 +515,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const currentUserId = user?.id;
+    // The auth client refuses to sign out while it cannot refresh the token,
+    // which would bring an account restored offline back on the next start.
+    if (!session) forgetSavedSession();
     await import('@/lib/pushNotifications').then(m => m.detachPushNotifications(currentUserId)).catch(() => {});
     supabase.removeAllChannels();
     resetUserScopedState();
@@ -495,7 +533,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setGuestMode(false);
       }
     } catch { setGuestMode(false); }
-  }, [user?.id]);
+  }, [user?.id, session]);
 
   // Guest users have no server session; everything is local-only. The
   // `isAnonymous` field is kept for API stability but will stay false in

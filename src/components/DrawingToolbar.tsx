@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Copy, Trash2, X, Lock, Unlock, Eye, EyeOff,
-  Palette, Minus, Droplet, Plus, Star,
-} from 'lucide-react';
+import { Copy, Trash2, X, Lock, Unlock, Eye, EyeOff, Droplet, Star } from 'lucide-react';
 
 const PALETTE = [
   '#22c55e', '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6',
@@ -111,7 +108,7 @@ export default function DrawingToolbar({
           </div>
           <div className="flex items-center gap-1.5">
             {LINE_WIDTHS.map(w => (
-              <button
+              <button aria-label={`Line width ${w}`}
                 key={w}
                 onClick={() => onLineWidthChange(w)}
                 className={[
@@ -142,7 +139,7 @@ export default function DrawingToolbar({
           </div>
           <div className="flex items-center gap-3">
             <Droplet className="w-3.5 h-3.5 text-foreground/50" />
-            <input
+            <input aria-label="Opacity"
               type="range"
               min={5} max={100} step={5}
               value={Math.round(opacity * 100)}

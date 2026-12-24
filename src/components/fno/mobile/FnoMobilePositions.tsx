@@ -99,7 +99,7 @@ function PositionCard({
             <p className={cn('font-mono text-base font-bold tabular-nums', mtm === null ? 'text-muted-foreground' : pnlCls(mtm))}>
               {mtm === null ? '—' : inr(mtm)}
             </p>
-            <p className="text-[9px] uppercase tracking-wider text-muted-foreground">MTM</p>
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">MTM</p>
           </div>
           <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
         </div>
@@ -147,6 +147,7 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
   const [closingId, setClosingId] = useState<string | null>(null);
   const [exitingAll, setExitingAll] = useState(false);
   const [filter, setFilter] = useState<'open' | 'closed'>('open');
+  const avail = useUnifiedFnoCash(account.data?.account);
 
   if (account.isLoading)
     return (
@@ -165,7 +166,6 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
     );
   if (!account.data) return null;
   const a = account.data.account;
-  const avail = useUnifiedFnoCash(a);
   const realized = a.history.reduce((s, h) => s + h.realized, 0);
   const openPositionsMtmLabel = inr(realized, 0);
 
@@ -347,7 +347,7 @@ export default function FnoMobilePositions({ marketOpen }: { marketOpen: boolean
 function SummaryCell({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="mt-0.5 truncate font-mono text-xs font-bold tabular-nums">{value}</p>
     </div>
   );

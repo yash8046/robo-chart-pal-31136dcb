@@ -24,13 +24,6 @@ i18n
     returnEmptyString: false,
   });
 
-/** Programmatically change UI language and persist it. */
-export async function setAppLanguage(code: LangCode): Promise<void> {
-  try { localStorage.setItem(LANG_STORAGE_KEY, code); } catch {}
-  await i18n.changeLanguage(code);
-  try { document.documentElement.lang = code; } catch {}
-}
-
 /** Current 2-letter language code (e.g. 'en', 'hi'). */
 export function getCurrentLang(): LangCode {
   const raw = (i18n.resolvedLanguage || i18n.language || 'en').slice(0, 2).toLowerCase();

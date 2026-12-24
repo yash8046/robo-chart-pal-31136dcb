@@ -379,19 +379,6 @@ export function getAdConfig(): AdSystemConfig {
 // Future remote-config interfaces (Firebase / Supabase / custom API)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function syncAdConfig(): Promise<void> {
-  // Hook for admin panel push — currently no-op. Wire to Supabase/RemoteConfig later.
-}
-
-export async function loadRemoteAdConfig(): Promise<Partial<AdSystemConfig> | null> {
-  // Placeholder — return null until backend table is wired.
-  return null;
-}
-
-export function updatePlacementConfig(placement: AdPlacement, patch: Partial<PlacementConfig>) {
-  useAdSystem.getState().updatePlacement(placement, patch);
-}
-
 export function updateFeatureFlag(key: keyof FeatureFlags, value: boolean) {
   useAdSystem.getState().updateFeatureFlag(key, value);
 }
@@ -400,34 +387,3 @@ export function updateFeatureFlag(key: keyof FeatureFlags, value: boolean) {
 // Estimated monetization intensity (for UI preview)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function estimateMonetizationIntensity(cfg: AdSystemConfig = getAdConfig()): {
-  score: number; // 0..100
-  label: 'Minimal Ads' | 'Balanced' | 'High Monetization' | 'Very Aggressive';
-} {
-  if (!cfg.flags.adsEnabled) return { score: 0, label: 'Minimal Ads' };
-
-  let score = 0;
-  const intersts = (['startup', 'resume', 'navigation', 'post_trade', 'pre_action'] as AdPlacement[])
-    .filter((k) => cfg.placements[k].enabled);
-  score += intersts.length * 10;
-
-  // Cooldown contribution (lower cd → higher intensity)
-  const avgCd = intersts.reduce((s, k) => s + cfg.placements[k].cooldownSeconds, 0) / Math.max(1, intersts.length);
-  score += Math.max(0, 30 - Math.min(30, avgCd / 4));
-
-  // Probability contribution
-  const avgProb = intersts.reduce((s, k) => s + cfg.placements[k].probability, 0) / Math.max(1, intersts.length);
-  score += avgProb * 20;
-
-  // Session cap contribution
-  score += Math.min(20, cfg.global.maxAdsPerSession / 3);
-
-  score = Math.max(0, Math.min(100, Math.round(score)));
-
-  let label: 'Minimal Ads' | 'Balanced' | 'High Monetization' | 'Very Aggressive' = 'Minimal Ads';
-  if (score >= 75) label = 'Very Aggressive';
-  else if (score >= 50) label = 'High Monetization';
-  else if (score >= 25) label = 'Balanced';
-
-  return { score, label };
-}

@@ -31,5 +31,6 @@ it('retains the F&O margin snapshot between queued placement and server fill',()
   const placed=placeLimitOrder(createFnoAccount(1000000),[],{id:crypto.randomUUID(),inst,expiry:'2026-11-17',leg:{kind:'future',side:'buy',lots:1},limitPrice:30000,timeInForce:'DAY',market},{nowMs:now,market:()=>market,marginPct:0.2});
   expect(placed.orders[0].metadata.marginPct).toBe(0.2);
   const filled=runOrderBook(placed.account,placed.orders,{nowMs:later,market:()=>({...market,nowMs:later}),marginPct:0.05});
-  expect(filled.orders[0].status).toBe('filled');expect(filled.account.positions[0].margin).toBe(24000*65*0.2);
+  expect(filled.orders[0].status).toBe('filled');// The 20% rate from placement (not 5%), on the fill price, with the 0.32% buy-side cushion.
+  expect(filled.account.positions[0].margin).toBeCloseTo(filled.orders[0].executed_price!*65*0.2*1.0032,1);
 });

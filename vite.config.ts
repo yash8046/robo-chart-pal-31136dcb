@@ -37,6 +37,19 @@ export default defineConfig(({ mode }) => {
     buildNumberFromPkg;
 
 
+  // iOS versions independently of Android. Comparing an iOS release row with the
+  // Android versionCode could lock current iOS users behind "Update required".
+  const pbxproj = (() => {
+    try {
+      return fs.readFileSync(path.resolve(__dirname, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
+    } catch {
+      return "";
+    }
+  })();
+  const iosVersion = pbxproj.match(/MARKETING_VERSION = ([\d.]+);/)?.[1] || appVersion;
+  const iosBuildNumber =
+    Number.parseInt(pbxproj.match(/CURRENT_PROJECT_VERSION = (\d+);/)?.[1] || "", 10) || buildNumber;
+
   return {
     // Web builds MUST use an absolute base: SEO pages live on nested paths
     // (/crypto-asset/bitcoin), and a relative './' base makes the browser look
@@ -64,6 +77,8 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
       __BUILD_NUMBER__: JSON.stringify(buildNumber),
+      __IOS_APP_VERSION__: JSON.stringify(iosVersion),
+      __IOS_BUILD_NUMBER__: JSON.stringify(iosBuildNumber),
       __NATIVE_BUILD__: JSON.stringify(env.CAP_BUILD === '1'),
     },
   };

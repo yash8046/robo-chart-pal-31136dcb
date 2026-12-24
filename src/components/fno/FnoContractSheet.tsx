@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { absChange, contractName, isWatched, readContractNote, toggleWatch, writeContractNote, type FnoContractItem } from '@/lib/fno/explore';
 import { fmtExpiry, inr } from '@/lib/fno/api';
 import { fnoContractCode } from '@/lib/fno/contractCode';
-import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
+import { findInstrument, isMonthlyExpiry } from '../../../supabase/functions/_shared/options/instruments';
 import FnoDepthInline from './FnoDepthInline';
 import type { FnoDepthExchange } from '@/lib/stocks/stocksApi';
 import type { FnoTicket } from './FnoTradeSheet';
@@ -51,13 +51,16 @@ interface Props {
   sourceMessage?: string;
   onClose: () => void;
   onTrade: (ticket: FnoTicket) => void;
-  onOpenChain: () => void;
+  /** Left out on the chain itself, where the button would lead nowhere. */
+  onOpenChain?: () => void;
   onViewChart: () => void;
 }
 
 const compact = (value: number | null | undefined) => value == null || !Number.isFinite(value)
   ? null
-  : Math.abs(value) >= 1e5
+  : Math.abs(value) >= 1e7
+    ? `${(value / 1e7).toFixed(2)}Cr`
+    : Math.abs(value) >= 1e5
     ? `${(value / 1e5).toFixed(2)}L`
     : Math.abs(value) >= 1000
       ? `${(value / 1000).toFixed(2)}K`
@@ -77,7 +80,8 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
   const [note, setNote] = useState('');
   const [draft, setDraft] = useState('');
   const [editingNote, setEditingNote] = useState(false);
-  const [depthOpen, setDepthOpen] = useState(false);
+  // Open from the start: the order book is what a tapped premium is checked against.
+  const [depthOpen, setDepthOpen] = useState(true);
   const drag = useRef<{ startY: number; lastY: number; moved: boolean } | null>(null);
 
   useEffect(() => {
@@ -136,16 +140,20 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
     setDragOffset(0);
   };
 
+  const inst = findInstrument(contract.symbol);
+  // The feed's own code first. The rebuilt one is for saved contracts whose chain is not loaded,
+  // and must know a monthly expiry: those are coded by month name, weeklies by date.
   const depthContractId = contract.expiry && contract.type !== 'IDX'
-    ? fnoContractCode({
+    ? contract.contractId ?? fnoContractCode({
         symbol: contract.symbol,
         type: contract.type,
         expiry: contract.expiry,
         strike: contract.strike ?? null,
+        monthly: !!inst && isMonthlyExpiry(inst, contract.expiry),
+        mcx: inst?.exchange === 'MCX',
       })
     : null;
   const depthExchange: FnoDepthExchange = (() => {
-    const inst = findInstrument(contract.symbol);
     if (inst?.exchange === 'MCX') return 'MCX';
     if (inst?.exchange === 'BSE') return 'BSE';
     return 'NSE';
@@ -191,7 +199,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
                 <div className="min-w-0 flex-1">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <span className={cn('rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em]', contract.type === 'CE' ? 'bg-gain/12 text-gain' : contract.type === 'PE' ? 'bg-loss/12 text-loss' : 'bg-primary/12 text-primary')}>{typeLabel(contract.type)}</span>
-                    <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-semibold', live ? 'bg-gain/10 text-gain' : 'bg-muted/60 text-muted-foreground')}>{live ? 'Live price' : source === 'model' ? 'Model value' : source === 'unavailable' ? 'Feed unavailable' : 'Saved price'}</span>
+                    <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', live ? 'bg-gain/10 text-gain' : 'bg-muted/60 text-muted-foreground')}>{live ? 'Live price' : source === 'model' ? 'Model value' : source === 'unavailable' ? 'Feed unavailable' : 'Saved price'}</span>
                   </div>
                   <SheetTitle className="truncate text-[17px] font-semibold tracking-tight">{title}</SheetTitle>
                   <SheetDescription className="mt-1 text-[11px]">
@@ -217,7 +225,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
 
           <div className="mt-4 flex items-end justify-between gap-3 rounded-2xl bg-card/50 p-4 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5">
             <div>
-              <p className="text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">{live ? 'Last traded price' : 'Contract price'}</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">{live ? 'Last traded price' : 'Contract price'}</p>
               <p className="mt-1 font-mono text-[32px] font-semibold leading-none tabular-nums tracking-tight text-foreground">{contract.ltp > 0 ? inr(contract.ltp) : '—'}</p>
             </div>
             <div className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums', positive ? 'bg-gain/15 text-gain' : negative ? 'bg-loss/15 text-loss' : 'bg-muted/50 text-muted-foreground')}>
@@ -226,13 +234,13 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          {(contract.bid != null || contract.ask != null) && <div className="mt-3 grid grid-cols-2 gap-2">
             <DepthCard label="Bid" price={contract.bid} quantity={contract.bidQuantity} tone="gain" />
             <DepthCard label="Ask" price={contract.ask} quantity={contract.askQuantity} tone="loss" />
-          </div>
+          </div>}
 
           <div className="mt-3 grid grid-cols-2 gap-2">
-            {contract.type !== 'FUT' && <ActionButton icon={ListOrdered} label="Option Chain" onClick={() => { onClose(); onOpenChain(); }} />}
+            {contract.type !== 'FUT' && onOpenChain && <ActionButton icon={ListOrdered} label="Option Chain" onClick={() => { onClose(); onOpenChain(); }} />}
             <ActionButton icon={BarChart3} label="View Chart" onClick={() => { onClose(); onViewChart(); }} />
             {contract.type !== 'IDX' && contract.expiry && (
               <button
@@ -252,16 +260,6 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
           {depthOpen && contract.type !== 'IDX' && contract.expiry && (
             <div
               id="fno-depth-section"
-              ref={(el) => {
-                // Auto-scroll into view when it first renders — the sticky
-                // Buy/Sell bar at the bottom of the sheet was covering the
-                // expanded depth so users couldn't see it without manual
-                // scroll. `block: "center"` also pulls it clear of the
-                // sticky actions row above.
-                if (el) {
-                  requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-                }
-              }}
               className="mt-3 rounded-2xl bg-card/50 p-3 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5"
             >
               <FnoDepthInline contractId={depthContractId} exchange={depthExchange} />
@@ -325,8 +323,8 @@ function ActionButton({ icon: Icon, label, onClick }: { icon: typeof BarChart3; 
 
 function ContractFacts({ contract }: { contract: FnoContractItem }) {
   const facts = [
-    { label: 'Open interest', value: compact(contract.oi) },
-    { label: 'Volume', value: compact(contract.volume) },
+    { label: 'OI, contracts', value: compact(contract.oi) },
+    { label: 'Volume, units', value: compact(contract.volume) },
     { label: 'Lot size', value: compact(contract.lotSize) },
     { label: 'IV', value: contract.iv == null ? null : `${(contract.iv * 100).toFixed(1)}%` },
     { label: 'Delta', value: contract.delta == null ? null : contract.delta.toFixed(2) },
@@ -335,5 +333,5 @@ function ContractFacts({ contract }: { contract: FnoContractItem }) {
     { label: 'Basis', value: contract.basis == null ? null : `${contract.basis > 0 ? '+' : ''}${contract.basis.toFixed(2)}` },
   ].filter((fact): fact is { label: string; value: string } => fact.value != null);
   if (!facts.length) return null;
-  return <div className="mt-4"><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Contract details</h3><dl className="grid grid-cols-3 gap-2">{facts.map(fact => <div key={fact.label} className="rounded-xl bg-card/40 p-2.5 ring-1 ring-white/5"><dt className="text-[9px] text-muted-foreground/70">{fact.label}</dt><dd className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-foreground">{fact.value}</dd></div>)}</dl></div>;
+  return <div className="mt-4"><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Contract details</h3><dl className="grid grid-cols-3 gap-2">{facts.map(fact => <div key={fact.label} className="rounded-xl bg-card/40 p-2.5 ring-1 ring-white/5"><dt className="text-[10px] text-muted-foreground/70">{fact.label}</dt><dd className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-foreground">{fact.value}</dd></div>)}</dl></div>;
 }

@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { currentUser } from '@/lib/currentUser';
 import { APP_VERSION, BUILD_NUMBER, PLATFORM } from '@/lib/appVersion';
 import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
@@ -21,7 +22,7 @@ export async function trackUpdateEvent(
 ) {
   if (usesLocalIosPreferences()) return;
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     await (supabase as any).from('app_update_events').insert({
       user_id: user?.id ?? null,
       event,

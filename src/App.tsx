@@ -137,7 +137,6 @@ const adminImports = {
   users: () => import("./pages/admin/AdminUsersPage.tsx"),
   flags: () => import("./pages/admin/AdminFlagsPage.tsx"),
   experiments: () => import("./pages/admin/AdminExperimentsPage.tsx"),
-  placeholder: () => import("./pages/admin/AdminPlaceholderPage.tsx"),
   ai: () => import("./pages/admin/AdminAIPage.tsx"),
   aiModels: () => import("./pages/admin/AdminAIModelsPage.tsx"),
   broadcasts: () => import("./pages/admin/AdminBroadcastsPage.tsx"),
@@ -152,7 +151,6 @@ const adminImports = {
   statistics: () => import("./pages/admin/AdminStatisticsPage.tsx"),
   analytics: () => import("./pages/admin/AdminAnalyticsPage.tsx"),
   promos: () => import("./pages/admin/AdminPromosPage.tsx"),
-  
   pricing: () => import("./pages/admin/AdminPricingPage.tsx"),
   updates: () => import("./pages/admin/AdminUpdatesPage.tsx"),
 };
@@ -172,7 +170,6 @@ const AdminDashboardPage = lazyWithRetry(adminImports.dashboard);
 const AdminUsersPage = lazyWithRetry(adminImports.users);
 const AdminFlagsPage = lazyWithRetry(adminImports.flags);
 const AdminExperimentsPage = lazyWithRetry(adminImports.experiments);
-const AdminPlaceholderPage = lazyWithRetry(adminImports.placeholder);
 const AdminAIPage = lazyWithRetry(adminImports.ai);
 const AdminAIModelsPage = lazyWithRetry(adminImports.aiModels);
 const AdminBroadcastsPage = lazyWithRetry(adminImports.broadcasts);
@@ -604,25 +601,25 @@ const App = () => {
                 <Route path="statistics" element={<AdminGuard require={["admin", "analyst"]}><AdminStatisticsPage /></AdminGuard>} />
                 <Route path="analytics" element={<AdminGuard require={["admin", "analyst"]}><AdminAnalyticsPage /></AdminGuard>} />
                 <Route path="users" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminUsersPage /></AdminGuard>} />
-                <Route path="user-regions" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminUsersPage /></AdminGuard>} />
+                <Route path="user-regions" element={<Navigate to="/admin/users" replace />} />
                 <Route path="pricing" element={<AdminGuard require="admin"><AdminPricingPage /></AdminGuard>} />
                 <Route path="flags" element={<AdminGuard require="admin"><AdminFlagsPage /></AdminGuard>} />
                 <Route path="fno" element={<AdminGuard require="admin"><AdminFnoPage /></AdminGuard>} />
                 <Route path="ai" element={<AdminGuard require={["admin", "analyst"]}><AdminAIPage /></AdminGuard>} />
                 <Route path="credits" element={<AdminGuard require="admin"><AdminCreditsPage /></AdminGuard>} />
                 <Route path="revenue" element={<AdminGuard require={["admin", "analyst"]}><AdminRevenuePage /></AdminGuard>} />
-                <Route path="experiments" element={<AdminGuard require={["admin", "analyst"]}><AdminExperimentsPage /></AdminGuard>} />
-                <Route path="notifications" element={<AdminGuard require={["admin", "moderator"]}><AdminBroadcastsPage /></AdminGuard>} />
-                <Route path="security" element={<AdminGuard require={["admin", "moderator"]}><AdminSecurityPage /></AdminGuard>} />
+                <Route path="experiments" element={<AdminGuard require="admin"><AdminExperimentsPage /></AdminGuard>} />
+                <Route path="notifications" element={<AdminGuard require={["admin", "support"]}><AdminBroadcastsPage /></AdminGuard>} />
+                <Route path="security" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminSecurityPage /></AdminGuard>} />
                 <Route path="deletions" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminDeletionsPage /></AdminGuard>} />
-                <Route path="health" element={<AdminGuard require={["admin", "analyst"]}><AdminHealthPage /></AdminGuard>} />
+                <Route path="health" element={<AdminGuard require="admin"><AdminHealthPage /></AdminGuard>} />
                 <Route path="ads" element={<AdminGuard require="admin"><AdminAdsPage /></AdminGuard>} />
                 <Route path="promos" element={<AdminGuard require="admin"><AdminPromosPage /></AdminGuard>} />
                 <Route path="api-keys" element={<AdminGuard require="super_admin"><AdminApiKeysPage /></AdminGuard>} />
                 <Route path="notification-schedules" element={<AdminGuard require="super_admin"><AdminNotificationsPage /></AdminGuard>} />
                 <Route path="ai-models" element={<AdminGuard require="super_admin"><AdminAIModelsPage /></AdminGuard>} />
                 <Route path="updates" element={<AdminGuard require="admin"><AdminUpdatesPage /></AdminGuard>} />
-                <Route path="diagnostics" element={<AdminGuard require={["admin", "support"]}><AdminDiagnosticsPage /></AdminGuard>} />
+                <Route path="diagnostics" element={<AdminGuard require="admin"><AdminDiagnosticsPage /></AdminGuard>} />
               </Route>
               <Route path="/disclaimer" element={<DisclaimerPage />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />

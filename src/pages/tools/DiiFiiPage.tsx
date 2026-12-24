@@ -14,8 +14,8 @@ import { useQuery } from '@tanstack/react-query';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, ReferenceLine } from 'recharts';
 import ToolLayout from '@/components/tools/ToolLayout';
 import { supabase } from '@/integrations/supabase/client';
+import ToolErrorNotice from '@/components/tools/ToolErrorNotice';
 import { toolErrorMessage } from '@/lib/tools/errors';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 type CashFlow = { date: string; fiiNet: number; diiNet: number; fiiBuy: number; fiiSell: number; diiBuy: number; diiSell: number; niftyClose?: number; niftyChangePct?: number };
@@ -70,10 +70,7 @@ export default function DiiFiiPage() {
         )}
 
         {(q.error || q.data?.status === 'unavailable') && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
-            <span>{q.data?.message ?? (q.error instanceof Error ? q.error.message : 'Source unavailable.')}</span>
-            <Button variant="outline" size="sm" className="min-h-11" onClick={() => q.refetch()}>Retry</Button>
-          </div>
+          <ToolErrorNotice message={q.data?.message ?? (q.error instanceof Error ? q.error.message : 'Source unavailable.')} onRetry={() => q.refetch()} />
         )}
 
         {q.data?.status === 'ok' && (segment === 'cash'

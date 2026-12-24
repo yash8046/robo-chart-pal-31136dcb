@@ -258,7 +258,7 @@ export default function CryptoDetailPage() {
     <div className="flex flex-col h-[100dvh] bg-background">
       {/* Header */}
       <div data-ad-safe-zone-top="crypto-detail-header" className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
-        <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
+        <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
           <ArrowLeft className="w-5 h-5 text-foreground" />
         </button>
         <CryptoLogo baseAsset={pairInfo?.baseAsset || pair.replace(/USDT$/, '')} size={36} />
@@ -458,7 +458,7 @@ export default function CryptoDetailPage() {
                       <div key={item.label} className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
                         <div className="flex items-center gap-1.5">
                           <item.icon className="w-3 h-3 text-muted-foreground/40" />
-                          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{item.label}</p>
+                          <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{item.label}</p>
                         </div>
                         <p className="font-mono text-sm font-bold text-foreground">{item.value}</p>
                       </div>

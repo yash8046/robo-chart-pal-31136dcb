@@ -20,7 +20,8 @@ export default function BrandLogo({
       // element one frame before the pixels arrive, so the splash showed
       // an empty rounded frame for a beat before the logo popped in.
       decoding={priority ? 'sync' : 'async'}
-      fetchPriority={priority ? 'high' : 'auto'}
+      // React 18 only forwards the lowercase attribute to the DOM.
+      {...{ fetchpriority: priority ? 'high' : 'auto' }}
     />
   );
 }

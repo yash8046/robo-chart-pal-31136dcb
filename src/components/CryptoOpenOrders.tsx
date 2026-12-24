@@ -82,16 +82,16 @@ export default function CryptoOpenOrders() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className="truncate text-[13px] font-bold text-foreground">{pair?.label || o.pair}</p>
-                        <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${isBuy ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+                        <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${isBuy ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                           {isBuy ? 'Buy' : 'Sell'}
                         </span>
-                        <span className="rounded-md bg-muted/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">LIMIT</span>
+                        <span className="rounded-md bg-muted/30 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">LIMIT</span>
                       </div>
                       <p className="truncate text-[10px] font-medium text-muted-foreground/50">{baseAsset}</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <span className="flex items-center gap-1 rounded-md bg-muted/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">
+                    <span className="flex items-center gap-1 rounded-md bg-muted/30 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
                       <Hourglass className="h-2.5 w-2.5" />
                       Waiting to hit target
                     </span>
@@ -108,7 +108,7 @@ export default function CryptoOpenOrders() {
 
                 <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                   <div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Limit' : 'Target'}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Limit' : 'Target'}</p>
                     {/* Crypto limit prices are anchored in USD — render via the live FX rate
                         so the displayed value EXACTLY matches what the user typed (was
                         previously routed through the fixed 1USD=100INR account peg, which
@@ -116,11 +116,11 @@ export default function CryptoOpenOrders() {
                     <p className="font-mono text-[11px] font-bold text-foreground/80">{formatPrice(o.limitPriceUsd, 'USD')}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
                     <p className="font-mono text-[11px] font-bold text-foreground/80">{o.quantity}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Cash on Hold' : 'Crypto on Hold'}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Cash on Hold' : 'Crypto on Hold'}</p>
                     <p className="font-mono text-[11px] font-bold text-warning/80">
                       {isBuy ? formatPrice(o.limitPriceUsd * o.quantity, 'USD') : `${o.quantity} ${baseAsset}`}
                     </p>
@@ -159,8 +159,8 @@ export default function CryptoOpenOrders() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-[13px] font-bold text-foreground">{pair?.label || g.pair}</p>
-                      <span className="rounded-md bg-gain/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gain">Buy</span>
-                      <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">BRACKET</span>
+                      <span className="rounded-md bg-gain/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gain">Buy</span>
+                      <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">BRACKET</span>
                     </div>
                     <p className="truncate text-[10px] font-medium text-muted-foreground/50">
                       {parentPending ? 'Waiting to fill entry' : 'Position open · SL/TP armed'}
@@ -179,11 +179,11 @@ export default function CryptoOpenOrders() {
 
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Entry</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">Entry</p>
                   <p className="font-mono text-[11px] font-bold text-foreground/80">{g.parent?.limitPriceUsd ? formatPrice(g.parent.limitPriceUsd, 'USD') : '—'}</p>
                 </div>
                 <div>
-                  <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-loss/70">
+                  <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-loss/70">
                     <ShieldAlert className="h-2.5 w-2.5" /> SL
                   </p>
                   <p className="font-mono text-[11px] font-bold text-loss/85">{g.sl?.limitPriceUsd || g.parent?.stopLossPriceUsd
@@ -191,7 +191,7 @@ export default function CryptoOpenOrders() {
                     : '—'}</p>
                 </div>
                 <div>
-                  <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-gain/70">
+                  <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-gain/70">
                     <Target className="h-2.5 w-2.5" /> TP
                   </p>
                   <p className="font-mono text-[11px] font-bold text-gain/85">{g.tp?.limitPriceUsd || g.parent?.targetPriceUsd
@@ -199,11 +199,11 @@ export default function CryptoOpenOrders() {
                     : '—'}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
                   <p className="font-mono text-[11px] font-bold text-foreground/80">{repr.quantity}</p>
                 </div>
                 <div className="col-span-2">
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/35">
                     {parentPending ? 'Cash on Hold' : 'Status'}
                   </p>
                   <p className="font-mono text-[11px] font-bold text-warning/80">

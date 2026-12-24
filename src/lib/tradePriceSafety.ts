@@ -1,4 +1,5 @@
 import type { YahooResponse } from '@/lib/yahooFinance';
+import { getNextTradingDay, isTradingDay, startOfDayUtcInZone, ymdLocal, type MarketRegion } from '@/lib/tradingCalendar';
 
 const INDIAN_INDICES = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
 
@@ -33,6 +34,14 @@ export function isIndianYahooSymbol(yahooSymbol?: string) {
   return !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.has(yahooSymbol));
 }
 
+/** Opening and closing time of the session on the exchange's calendar day at `ts`. */
+function sessionTimes(ts: number, market: MarketRegion) {
+  const [year, month, day] = ymdLocal(ts, market).split('-').map(Number);
+  const midnight = startOfDayUtcInZone(year, month - 1, day, market === 'IN' ? 'Asia/Kolkata' : 'America/New_York');
+  const [open, close] = market === 'IN' ? [9 * 60 + 15, 15 * 60 + 30] : [9 * 60 + 30, 16 * 60];
+  return { open: midnight + open * 60_000, close: midnight + close * 60_000 };
+}
+
 function isStockMarketOpenAt(timestamp: number, yahooSymbol?: string, region?: 'IN' | 'US') {
   const isIN = region === 'IN' || isIndianYahooSymbol(yahooSymbol);
   const zone = isIN ? 'Asia/Kolkata' : 'America/New_York';
@@ -54,42 +63,28 @@ export function isStockMarketOpen(yahooSymbol?: string, region?: 'IN' | 'US') {
  * `nextClose > now`. Used by the order engine to set DAY-order expiry and the
  * post-open timeout window for fallback execution.
  *
- * 1-minute step is plenty given the watcher polls every 30s and we look up to
- * 5 days ahead to cover weekends.
+ * Exchange holidays are skipped, so an order queued before one waits for the real
+ * next session.
  */
 export function getMarketSession(yahooSymbol?: string, region?: 'IN' | 'US'): {
   isOpen: boolean;
   nextOpen: number;
   nextClose: number;
 } {
-  const STEP_MS = 60_000;
-  const MAX_STEPS = 5 * 24 * 60; // 5 days
   const now = Date.now();
-  const isOpen = isStockMarketOpenAt(now, yahooSymbol, region);
+  const market: MarketRegion = region === 'IN' || isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US';
+  const isOpen = isStockMarketOpenAt(now, yahooSymbol, region) && isTradingDay(now, market);
 
-  let nextOpen = now;
-  let nextClose = now + 60_000;
-
-  if (isOpen) {
-    let t = now;
-    for (let i = 0; i < MAX_STEPS; i++) {
-      t += STEP_MS;
-      if (!isStockMarketOpenAt(t, yahooSymbol, region)) { nextClose = t; break; }
-    }
-  } else {
-    let t = now;
-    for (let i = 0; i < MAX_STEPS; i++) {
-      t += STEP_MS;
-      if (isStockMarketOpenAt(t, yahooSymbol, region)) { nextOpen = t; break; }
-    }
-    let c = nextOpen;
-    for (let i = 0; i < MAX_STEPS; i++) {
-      c += STEP_MS;
-      if (!isStockMarketOpenAt(c, yahooSymbol, region)) { nextClose = c; break; }
-    }
-  }
-
-  return { isOpen, nextOpen, nextClose };
+  const today = sessionTimes(now, market);
+  // Today's session counts until it closes; after that, or on a closed day, the next one does.
+  const session = isTradingDay(now, market) && (isOpen || now < today.close)
+    ? today
+    : sessionTimes(getNextTradingDay(now + 86_400_000, market), market);
+  return {
+    isOpen,
+    nextOpen: isOpen ? now : session.open,
+    nextClose: Math.max(session.close, now + 60_000),
+  };
 }
 
 /**

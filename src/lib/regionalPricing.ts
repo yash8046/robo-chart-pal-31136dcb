@@ -6,13 +6,6 @@ export type PlanCode = 'basic' | 'pro' | 'elite';
 export type CreditPackCode = 'credits_25' | 'credits_60' | 'credits_150';
 export type BillingPeriod = 'monthly' | 'yearly' | 'one_time';
 
-/** Internal Razorpay/Play product IDs (legacy, kept for compatibility). */
-export const PLAN_PRODUCT_IDS: Record<PlanCode, { monthly: string; yearly: string }> = {
-  basic: { monthly: 'algo_99', yearly: 'base_yearly' },
-  pro:   { monthly: 'algo_299', yearly: 'pro_yearly' },
-  elite: { monthly: 'algo_499', yearly: 'elite_yearly' },
-};
-
 /** Map our internal PlanCode to the existing `useSubscription` PlanType. */
 export const PLAN_CODE_TO_SUBSCRIPTION: Record<PlanCode, 'starter_plus' | 'trader' | 'pro'> = {
   basic: 'starter_plus',
@@ -24,11 +17,6 @@ export const PLAN_LABELS: Record<PlanCode, string> = {
   basic: 'Basic',
   pro:   'Pro',
   elite: 'Elite',
-};
-
-export const PLAN_TAGLINES: Partial<Record<PlanCode, string>> = {
-  pro:   'Most Popular',
-  elite: 'Best for Serious Traders',
 };
 
 export interface PlanPrice {
@@ -67,10 +55,3 @@ export function formatLocalPrice(amount: number, symbol: string, currency: strin
   return symbol.length > 1 ? `${symbol} ${formatted}` : `${symbol}${formatted}`;
 }
 
-/** Compute yearly savings (%) given a monthly price and yearly price. */
-export function computeYearlySavings(monthly: number, yearly: number): number {
-  if (monthly <= 0 || yearly <= 0) return 0;
-  const fullYear = monthly * 12;
-  if (yearly >= fullYear) return 0;
-  return Math.round(((fullYear - yearly) / fullYear) * 100);
-}

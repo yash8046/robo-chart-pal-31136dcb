@@ -26,6 +26,22 @@ const DEFAULT_STATE: UserRegionState = {
   notification_timezone: 'Asia/Kolkata',
 };
 
+// Several parts of the app mount this hook together at start-up; they share one read.
+let pendingProfile: { userId: string; read: Promise<{ data: any }> } | null = null;
+function readRegionProfile(userId: string): Promise<{ data: any }> {
+  if (pendingProfile?.userId === userId) return pendingProfile.read;
+  const entry = {
+    userId,
+    read: Promise.resolve((supabase as any)
+      .from('profiles')
+      .select('user_region, display_currency, region_chosen_at, notification_markets, notification_timezone')
+      .eq('id', userId)
+      .maybeSingle()).finally(() => { if (pendingProfile === entry) pendingProfile = null; }) as Promise<{ data: any }>,
+  };
+  pendingProfile = entry;
+  return entry.read;
+}
+
 export function useUserRegion() {
   const { user } = useAuth();
   const [state, setState] = useState<UserRegionState>(DEFAULT_STATE);
@@ -45,11 +61,7 @@ export function useUserRegion() {
       setLoading(false);
       return;
     }
-    const { data } = await (supabase as any)
-      .from('profiles')
-      .select('user_region, display_currency, region_chosen_at, notification_markets, notification_timezone')
-      .eq('id', user.id)
-      .maybeSingle();
+    const { data } = await readRegionProfile(user.id);
     if (data) {
       const userRegion = (data.user_region as UserRegion) || 'INDIA';
       const displayCurrency: DisplayCurrency = userRegion === 'GLOBAL' ? 'USD' : 'INR';
@@ -100,6 +112,7 @@ export function useUserRegion() {
     }
     setState(next);
     if (patch.display_currency) setActiveCurrency(patch.display_currency);
+    pendingProfile = null; // a read started before this change would bring the old choice back
     await (supabase as any).from('profiles').update(patch).eq('id', user.id);
   }, [user, state]);
 

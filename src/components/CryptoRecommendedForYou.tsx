@@ -57,7 +57,7 @@ function CryptoCard({ crypto, spark, onClick }: { crypto: CryptoCardItem; spark?
         <div className="min-w-0 flex-1">
           <p className="truncate text-[16px] font-bold text-foreground">{formatPrice(crypto.price)}</p>
           <p className={`mt-1 truncate text-[12px] font-semibold ${crypto.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-            {crypto.changePercent >= 0 ? '+' : ''}{crypto.changePercent.toFixed(2)}%
+            {crypto.price > 0 ? `${crypto.changePercent >= 0 ? '+' : ''}${crypto.changePercent.toFixed(2)}%` : '—'}
             {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
               <span className="ml-1 text-[10px] font-bold opacity-80">
                 ({changeAmount >= 0 ? '+' : ''}{formatMoneyINR(Math.abs(changeAmount), { decimals: 2 })})

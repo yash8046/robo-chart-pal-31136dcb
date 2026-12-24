@@ -4,6 +4,7 @@ import { bumpCounter } from '@/lib/trackCounter';
 import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
+import { currentUser } from '@/lib/currentUser';
 import { getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
@@ -193,7 +194,7 @@ export default function TradePanel() {
 
   const handleAddToWatchlist = async () => {
     setAddingToWatchlist(true);
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     if (!user) { setAddingToWatchlist(false); return; }
     await supabase.from('user_watchlist').insert({ user_id: user.id, symbol: selectedSymbol });
     await loadUserWatchlist();
@@ -253,7 +254,7 @@ export default function TradePanel() {
             <BookmarkCheck className="w-3 h-3" />
           </span>
         ) : (
-          <button onClick={handleAddToWatchlist} disabled={addingToWatchlist}
+          <button aria-label="Add to watchlist" onClick={handleAddToWatchlist} disabled={addingToWatchlist}
             className="flex items-center gap-1 text-[10px] text-primary/60 hover:text-primary font-medium transition-colors disabled:opacity-50">
             <BookmarkPlus className="w-3.5 h-3.5" />
           </button>
@@ -264,7 +265,7 @@ export default function TradePanel() {
         {/* Sim badge */}
         <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-warning/5">
           <FlaskConical className="w-2.5 h-2.5 text-warning/50" />
-          <span className="text-[9px] text-warning/50 font-medium">Virtual Money</span>
+          <span className="text-[10px] text-warning/50 font-medium">Virtual Money</span>
         </div>
 
         {/* Buy / Sell side selector */}
@@ -322,7 +323,7 @@ export default function TradePanel() {
         {orderType === 'limit' && side === 'buy' && (
           <div>
             <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price</label>
-            <input
+            <input aria-label="Limit price"
               type="number" min="0" step="0.01" value={limitPrice}
               onChange={e => setLimitPrice(e.target.value)}
               placeholder="Buy when price reaches this"
@@ -339,7 +340,7 @@ export default function TradePanel() {
                 <Shield className="w-3 h-3 text-loss/70" />
                 <label className="text-[10px] text-loss/70 uppercase tracking-wider font-medium">Stop Loss</label>
               </div>
-              <input
+              <input aria-label="Stop-loss price"
                 type="number" min="0" step="0.01" value={stopLossPrice}
                 onChange={e => setStopLossPrice(e.target.value)}
                 placeholder="Exit if price falls to..."
@@ -347,10 +348,10 @@ export default function TradePanel() {
               />
               {slValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
-                  <span className="text-[9px] text-muted-foreground/40">
+                  <span className="text-[10px] text-muted-foreground/40">
                     {bracketCalc.slLabel}
                   </span>
-                  <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
+                  <span className={`text-[10px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
                     {formatSignedINR(slPnl)}
                   </span>
                 </div>
@@ -358,7 +359,7 @@ export default function TradePanel() {
               {slValue > 0 && price > 0 && !bracketCalc.validSL && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">Stop loss must be below entry price</span>
+                  <span className="text-[10px] text-warning">Stop loss must be below entry price</span>
                 </div>
               )}
             </div>
@@ -368,7 +369,7 @@ export default function TradePanel() {
                 <Target className="w-3 h-3 text-gain/70" />
                 <label className="text-[10px] text-gain/70 uppercase tracking-wider font-medium">Target Profit</label>
               </div>
-              <input
+              <input aria-label="Target price"
                 type="number" min="0" step="0.01" value={targetPrice}
                 onChange={e => setTargetPrice(e.target.value)}
                 placeholder="Exit if price rises to..."
@@ -376,10 +377,10 @@ export default function TradePanel() {
               />
               {tpValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
-                  <span className="text-[9px] text-muted-foreground/40">
+                  <span className="text-[10px] text-muted-foreground/40">
                     {bracketCalc.tpLabel}
                   </span>
-                  <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
+                  <span className={`text-[10px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
                     {formatSignedINR(tpPnl)}
                   </span>
                 </div>
@@ -387,7 +388,7 @@ export default function TradePanel() {
               {tpValue > 0 && price > 0 && !bracketCalc.validTP && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">Target profit must be above entry price</span>
+                  <span className="text-[10px] text-warning">Target profit must be above entry price</span>
                 </div>
               )}
             </div>
@@ -395,7 +396,7 @@ export default function TradePanel() {
             {/* Risk:Reward ratio */}
             {bracketCalc.risk > 0 && (
               <div className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-card/30">
-                <span className="text-[9px] text-muted-foreground/50 uppercase tracking-wider">Risk : Reward</span>
+                <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Risk : Reward</span>
                 <span className={`text-[10px] font-mono font-bold ${bracketCalc.reward / bracketCalc.risk >= 2 ? 'text-gain' : bracketCalc.reward / bracketCalc.risk >= 1 ? 'text-warning' : 'text-loss'}`}>
                   {bracketCalc.riskReward}
                 </span>
@@ -409,12 +410,12 @@ export default function TradePanel() {
           <div className="flex items-center justify-between">
             <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Quantity</label>
             {heldQty > 0 && side === 'sell' && (
-              <button onClick={setMaxSell} className="text-[9px] text-primary/60 hover:text-primary font-mono transition-colors">
+              <button onClick={setMaxSell} className="text-[10px] text-primary/60 hover:text-primary font-mono transition-colors">
                 Held: {heldQty} (Max)
               </button>
             )}
           </div>
-          <input type="number" min="1" step="1" value={quantity}
+          <input aria-label="Quantity" type="number" min="1" step="1" value={quantity}
             onChange={e => setQuantity(e.target.value)}
             className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all" />
         </div>

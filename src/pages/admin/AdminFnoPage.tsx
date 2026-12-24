@@ -1,184 +1,285 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertOctagon, CalendarPlus, Loader2, Save, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2, Search, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { flagStore, useAllFlags, type FeatureFlag } from '@/lib/featureFlags';
-import { Card } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { toast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
-import { clampMarginPct, clampPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 import type { Database } from '@/integrations/supabase/types';
+import { needsConfirm, saveFlag } from '@/components/admin/adminFlags';
+import { AdminError, AdminPageHeader } from '@/components/admin/AdminPage';
+import { useConfirm } from '@/components/admin/useConfirm';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { toast } from '@/hooks/use-toast';
+import { errorMessage, savedRows } from '@/lib/adminRequests';
+import { useAllFlags, type FeatureFlag } from '@/lib/featureFlags';
+import { cn } from '@/lib/utils';
+import { parseContractMonths } from '../../../supabase/functions/_shared/options/instruments';
 
 type Spec = Database['public']['Tables']['fno_instrument_specs']['Row'];
 type Holiday = Database['public']['Tables']['trading_holidays']['Row'];
+type Months = ReturnType<typeof parseContractMonths>;
 
 const SWITCHES = [
-  { key: 'fno_enabled', title: 'F&O section', hint: 'Show or hide the whole F&O area in the app.' },
-  { key: 'fno_trading_kill', title: 'Trading kill switch', hint: 'ON blocks new F&O practice orders; chain and positions stay visible.', danger: true },
-  { key: 'fno_ai_enabled', title: 'F&O AI Insight', hint: 'Explain chain / strategy and the view generator.' },
-] as const;
-const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-const today = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  { key: 'fno_enabled', title: 'F&O section', hint: 'Shows the F&O area in the app.' },
+  { key: 'fno_trading_kill', title: 'Stop new orders', hint: 'While on, nobody can place a new F&O practice order. The chain and open positions stay visible.' },
+  { key: 'fno_ai_enabled', title: 'F&O AI Insight', hint: 'Explains the chain and strategies.' },
+];
+// min and max are what the server accepts; it moves anything else to the nearest limit.
+const NUMBERS = [
+  { key: 'free_chain_poll_seconds', title: 'Chain refresh, Free and Basic', unit: 'seconds', min: 0.1, max: 120 },
+  { key: 'pro_chain_poll_seconds', title: 'Chain refresh, Pro and Elite', unit: 'seconds', min: 0.1, max: 120 },
+  { key: 'fno_chain_poll_seconds', title: 'Fastest refresh for anyone', unit: 'seconds', min: 0.1, max: 120 },
+  { key: 'fno_degraded_poll_seconds', title: 'Refresh when closed or data is delayed', unit: 'seconds', min: 0.1, max: 120 },
+  { key: 'fno_margin_pct', title: 'Margin for futures and sold options', unit: '%', min: 3, max: 50 },
+  { key: 'fno_free_replay_dates', title: 'Replay days on Free', unit: 'days', min: 1, max: 100, whole: true },
+];
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const indiaToday = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const failed = (title: string, e: unknown) => toast({ title, description: errorMessage(e), variant: 'destructive' });
 
-async function updateFlag(flag: FeatureFlag, patch: Partial<Pick<FeatureFlag, 'enabled' | 'value'>>) {
-  const next = { ...flag, ...patch, updated_at: new Date().toISOString() };
-  flagStore.upsertLocal(next);
-  const { error } = await supabase.from('feature_flags').update(patch).eq('key', flag.key);
-  if (error) { flagStore.upsertLocal(flag); toast({ title: 'Save failed', description: error.message, variant: 'destructive' }); return false; }
-  toast({ title: `${flag.name} updated` });
-  return true;
+export default function AdminFnoPage() {
+  return (
+    <div className="space-y-4">
+      <AdminPageHeader title="F&O controls" description="Switches, contract details and market holidays. Open apps follow within seconds, the server within a minute." />
+      <Switches />
+      <Instruments />
+      <Holidays />
+    </div>
+  );
 }
 
 function Switches() {
   const flags = useAllFlags();
-  const poll = flags['fno_chain_poll_seconds'], margin = flags['fno_margin_pct'];
-  const [pollV, setPollV] = useState(''), [marginV, setMarginV] = useState('');
-  useEffect(() => { if (poll) setPollV(String(clampPollSeconds(poll.value))); }, [poll?.value]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (margin) setMarginV(String(Math.round(clampMarginPct(margin.value) * 1000) / 10)); }, [margin?.value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { confirm, dialog } = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const toggle = async (flag: FeatureFlag, title: string, hint: string, enabled: boolean) => {
+    if (needsConfirm(flag, enabled) && await confirm({ title: `Turn ${enabled ? 'on' : 'off'} "${title}"?`, description: `${hint} This changes every open app within seconds.`, confirmLabel: enabled ? 'Turn on' : 'Turn off', destructive: true }) === null) return;
+    setBusy(true);
+    try { await saveFlag(flag, { enabled }); toast({ title: `${title} is ${enabled ? 'on' : 'off'}` }); } catch (e) { failed('Not changed', e); }
+    setBusy(false);
+  };
   return (
-    <Card className="space-y-3 border-border/50 bg-muted/30 p-4">
+    <Card className="border-border/50 bg-muted/30 p-4">
       <h2 className="font-semibold">Switches</h2>
-      {SWITCHES.map(s => {
-        const f = flags[s.key];
-        return (
-          <div key={s.key} className={cn('flex items-center justify-between gap-3 rounded-md border px-3 py-3', 'danger' in s && f?.enabled ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-muted/30')}>
-            <div className="min-w-0"><p className="flex items-center gap-2 text-sm font-semibold">{'danger' in s && <AlertOctagon className="h-3.5 w-3.5 text-destructive" />}{s.title}</p><p className="text-xs text-muted-foreground">{s.hint}</p></div>
-            {f ? <Switch checked={f.enabled} onCheckedChange={v => updateFlag(f, { enabled: v })} aria-label={s.title} /> : <span className="text-xs text-muted-foreground">missing</span>}
-          </div>
-        );
-      })}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 rounded-md border border-border bg-muted/30 p-3 text-sm"><span className="font-semibold">Chain refresh (seconds)</span><span className="block text-xs text-muted-foreground">During market hours, 3–120.</span>
-          <div className="flex gap-2"><Input inputMode="numeric" value={pollV} onChange={e => setPollV(e.target.value)} className="bg-transparent font-mono" /><Button size="sm" className="h-10" disabled={!poll} onClick={() => poll && updateFlag(poll, { value: clampPollSeconds(pollV) })}><Save className="h-3.5 w-3.5" />Save</Button></div>
-        </label>
-        <label className="space-y-1 rounded-md border border-border bg-muted/30 p-3 text-sm"><span className="font-semibold">Margin %</span><span className="block text-xs text-muted-foreground">Short options / futures estimate, 3–50%.</span>
-          <div className="flex gap-2"><Input inputMode="decimal" value={marginV} onChange={e => setMarginV(e.target.value)} className="bg-transparent font-mono" /><Button size="sm" className="h-10" disabled={!margin} onClick={() => margin && updateFlag(margin, { value: Math.round(clampMarginPct(marginV) * 1000) / 10 })}><Save className="h-3.5 w-3.5" />Save</Button></div>
-        </label>
-      </div>
-      <p className="text-xs text-muted-foreground">Changes reach open apps within seconds and the backend within a minute. No release needed.</p>
-      <div className="grid gap-3 sm:grid-cols-2">{[
-        ['free_chain_poll_seconds', 'Free chain refresh (seconds)'],
-        ['pro_chain_poll_seconds', 'Pro / Elite chain refresh (seconds)'],
-        ['fno_degraded_poll_seconds', 'Degraded refresh (seconds)'],
-        ['fno_free_replay_dates', 'Free replay dates'],
-      ].map(([key, label]) => <NumericFlag key={key} flag={flags[key]} label={label} dates={key === 'fno_free_replay_dates'} />)}</div>
+      <ul className="mt-2 divide-y divide-border/50">
+        {SWITCHES.map(({ key, title, hint }) => {
+          const flag = flags[key];
+          return (
+            <li key={key} className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0"><p className={cn('text-sm font-medium', key === 'fno_trading_kill' && flag?.enabled && 'text-destructive')}>{title}</p><p className="text-xs text-muted-foreground">{hint}</p></div>
+              {flag ? <Switch checked={flag.enabled} disabled={busy} onCheckedChange={(v) => toggle(flag, title, hint, v)} aria-label={title} /> : <span className="text-xs text-muted-foreground">Not set up</span>}
+            </li>
+          );
+        })}
+        {NUMBERS.map((n) => <NumberSetting key={n.key} setting={n} flag={flags[n.key]} />)}
+      </ul>
+      {dialog}
     </Card>
   );
 }
 
-function NumericFlag({ flag, label, dates }: { flag?: FeatureFlag; label: string; dates: boolean }) {
-  const [value, setValue] = useState(String(flag?.value ?? ''));
-  useEffect(() => setValue(String(flag?.value ?? '')), [flag?.value]);
-  return <label className="space-y-1 text-sm"><span>{label}</span><div className="flex gap-2"><Input aria-label={label} type="number" min={dates ? 1 : 3} max={dates ? 100 : 120} value={value} onChange={e => setValue(e.target.value)} /><Button size="icon" aria-label={`Save ${label}`} disabled={!flag} onClick={() => flag && updateFlag(flag, { value: dates ? Math.min(100, Math.max(1, Math.round(Number(value) || 2))) : clampPollSeconds(value) })}><Save className="h-4 w-4" /></Button></div></label>;
-}
-
-function SpecRow({ spec }: { spec: Spec }) {
-  const qc = useQueryClient();
-  const [d, setD] = useState(spec);
-  useEffect(() => setD(spec), [spec]);
-  const dirty = JSON.stringify(d) !== JSON.stringify(spec);
-  const save = useMutation({
-    mutationFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      const { error } = await supabase.from('fno_instrument_specs').update({
-        lot_size: Number(d.lot_size), strike_step: Number(d.strike_step), tick_size: Number(d.tick_size), expiry_weekday: Number(d.expiry_weekday),
-        weekly_expiry: d.weekly_expiry, is_active: d.is_active, review_due: d.review_due || null, notes: d.notes, updated_at: new Date().toISOString(), updated_by: user?.id ?? null,
-        contract_months: d.contract_months,
-      }).eq('symbol', spec.symbol);
-      if (error) throw error;
-    },
-    onSuccess: () => { toast({ title: `${spec.symbol} saved` }); void qc.invalidateQueries({ queryKey: ['admin-fno-specs'] }); void qc.invalidateQueries({ queryKey: ['fno-runtime-config'] }); },
-    onError: (e: Error) => toast({ title: 'Save failed', description: e.message, variant: 'destructive' }),
-  });
-  const overdue = !!d.review_due && d.review_due < today();
-  const num = (k: 'lot_size' | 'strike_step' | 'tick_size') => <Input inputMode="decimal" value={String(d[k])} onChange={e => setD({ ...d, [k]: e.target.value as unknown as number })} className="h-9 w-20 bg-transparent px-2 font-mono text-xs" aria-label={`${spec.symbol} ${k}`} />;
+function NumberSetting({ setting: s, flag }: { setting: typeof NUMBERS[number]; flag?: FeatureFlag }) {
+  const saved = flag?.value == null ? '' : String(flag.value);
+  const [text, setText] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => setText(saved), [saved]);
+  const value = Number(text);
+  const valid = text.trim() !== '' && Number.isFinite(value) && value >= s.min && value <= s.max && (!s.whole || Number.isInteger(value));
+  const save = async () => {
+    if (!flag) return;
+    setSaving(true);
+    try { await saveFlag(flag, { value }); toast({ title: 'Saved', description: `${s.title}: ${value} ${s.unit}` }); } catch (e) { failed('Not saved', e); }
+    setSaving(false);
+  };
   return (
-    <tr className="border-t border-border/50 align-middle">
-      <td className="py-2 pr-2"><p className="font-mono text-xs font-semibold">{spec.symbol}</p><p className="text-[10px] text-muted-foreground">{spec.exchange} · {spec.name}</p>{spec.kind === 'stock' && <textarea aria-label={`${spec.symbol} contract months`} className="mt-1 h-20 w-64 rounded-md border border-border bg-background p-1 font-mono text-xs" defaultValue={JSON.stringify(d.contract_months)} onBlur={e => { try { const months = JSON.parse(e.target.value); if (months && typeof months === 'object' && !Array.isArray(months)) setD({ ...d, contract_months: months }); } catch { toast({ title: 'Invalid contract month values', variant: 'destructive' }); } }} />}{spec.source_url && <a href={spec.source_url} target="_blank" rel="noreferrer" className="block text-xs text-primary">NSE source</a>}</td>
-      <td className="pr-2">{num('lot_size')}</td>
-      <td className="pr-2">{num('strike_step')}</td>
-      <td className="pr-2">{num('tick_size')}</td>
-      <td className="pr-2"><select value={d.expiry_weekday} onChange={e => setD({ ...d, expiry_weekday: Number(e.target.value) })} className="h-9 rounded-md border border-border bg-transparent px-1 text-xs" aria-label={`${spec.symbol} expiry weekday`}>{[1, 2, 3, 4, 5].map(w => <option key={w} value={w}>{WEEKDAYS[w]}</option>)}</select></td>
-      <td className="pr-2"><Switch checked={d.weekly_expiry} onCheckedChange={v => setD({ ...d, weekly_expiry: v })} aria-label={`${spec.symbol} weekly expiry`} /></td>
-      <td className="pr-2"><Switch checked={d.is_active} onCheckedChange={v => setD({ ...d, is_active: v })} aria-label={`${spec.symbol} active`} /></td>
-      <td className="pr-2"><Input type="date" value={d.review_due ?? ''} onChange={e => setD({ ...d, review_due: e.target.value })} className={cn('h-9 w-36 bg-transparent px-2 text-xs', overdue && 'border-warning text-warning')} aria-label={`${spec.symbol} review due`} /></td>
-      <td><Button size="sm" className="h-9" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}Save</Button></td>
-    </tr>
+    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div className="min-w-[11rem] flex-1">
+        <Label htmlFor={s.key} className="text-sm font-medium">{s.title}</Label>
+        <p className={cn('text-xs', flag && !valid && text !== saved ? 'text-destructive' : 'text-muted-foreground')}>{flag ? `${s.min} to ${s.max} ${s.unit}` : 'Not set up'}</p>
+      </div>
+      <div className="flex gap-2">
+        <Input id={s.key} type="number" inputMode="decimal" min={s.min} max={s.max} step="any" disabled={!flag} value={text} aria-invalid={!valid} onChange={(e) => setText(e.target.value)} className="w-24 tabular-nums" />
+        <Button size="sm" variant="outline" className="h-10" disabled={!flag || !valid || text === saved || saving} onClick={save}>{saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save</Button>
+      </div>
+    </li>
   );
 }
 
 function Instruments() {
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin-fno-specs'], queryFn: async () => { const { data, error } = await supabase.from('fno_instrument_specs').select('*').order('sort_order'); if (error) throw error; return data as Spec[]; } });
-  const overdue = (data ?? []).filter(s => s.review_due && s.review_due < today()).length;
+  const [search, setSearch] = useState('');
+  const [onlyDue, setOnlyDue] = useState(false);
+  const [limit, setLimit] = useState(30);
+  const [editing, setEditing] = useState<Spec | null>(null);
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['admin-fno-specs'],
+    queryFn: async () => { const { data, error } = await supabase.from('fno_instrument_specs').select('*').order('sort_order'); if (error) throw error; return data as Spec[]; },
+  });
+  const today = indiaToday();
+  const isDue = (s: Spec) => !!s.review_due && s.review_due < today;
+  const dueCount = (data ?? []).filter(isDue).length;
+  const q = search.trim().toLowerCase();
+  const list = (data ?? []).filter((s) => (!onlyDue || isDue(s)) && (!q || s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)));
   return (
-    <Card className="space-y-3 border-border/50 bg-muted/30 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Instruments & lot sizes</h2>{overdue > 0 && <Badge className="bg-warning/20 text-warning">{overdue} due for review against the latest exchange circular</Badge>}</div>
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
-      {data && <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
-        <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1">Instrument</th><th>Lot</th><th>Strike step</th><th>Tick</th><th>Expiry day</th><th>Weekly</th><th>Active</th><th>Review due</th><th /></tr></thead>
-        <tbody>{data.map(s => <SpecRow key={s.symbol} spec={s} />)}</tbody>
-      </table></div>}
-      <p className="text-xs text-muted-foreground">Lot-size changes apply to new orders; open positions keep the lot size they were opened with.</p>
+    <Card className="border-border/50 bg-muted/30 p-4">
+      <h2 className="font-semibold">Contracts and lot sizes</h2>
+      <p className="mb-3 mt-1 text-xs text-muted-foreground">A new lot size applies to new orders. Open positions keep the lot size they were opened with.</p>
+      <AdminError message={error ? errorMessage(error) : null} onRetry={() => void refetch()} />
+      {isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>}
+      {data && <>
+        <div className="mb-2 flex flex-wrap gap-2">
+          <div className="relative min-w-[12rem] flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(30); }} placeholder={`Search ${data.length} contracts`} aria-label="Search contracts" className="pl-9" />
+          </div>
+          <Button variant={onlyDue ? 'secondary' : 'outline'} aria-pressed={onlyDue} onClick={() => { setOnlyDue(!onlyDue); setLimit(30); }}>Due for a check ({dueCount})</Button>
+        </div>
+        <ul className="divide-y divide-border/50">
+          {list.slice(0, limit).map((s) => (
+            <li key={s.symbol} className="flex items-center justify-between gap-3 py-2.5">
+              <div className="min-w-0">
+                <div className="text-sm font-medium">{s.symbol} <span className="text-xs font-normal text-muted-foreground">{s.exchange}</span>{!s.is_active && <Badge variant="outline" className="ml-2 text-[10px] font-normal">Hidden</Badge>}</div>
+                <p className="text-xs text-muted-foreground">Lot {s.lot_size}, strikes every {s.strike_step}, expires {WEEKDAYS[s.expiry_weekday - 1]}{s.weekly_expiry ? ' each week' : ' each month'}</p>
+                {isDue(s) && <p className="text-xs text-warning">Check was due {day(s.review_due!)}</p>}
+              </div>
+              <Button size="sm" variant="outline" onClick={() => setEditing(s)} aria-label={`Edit ${s.symbol}`}>Edit</Button>
+            </li>
+          ))}
+          {list.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">No contract matches.</li>}
+        </ul>
+        {list.length > limit && <Button variant="outline" className="mt-3 w-full" onClick={() => setLimit(limit + 60)}>Show more ({list.length - limit} left)</Button>}
+      </>}
+      {editing && <SpecEditor spec={editing} onClose={() => setEditing(null)} />}
     </Card>
+  );
+}
+
+const positive = (text: string) => text.trim() !== '' && Number.isFinite(Number(text)) && Number(text) > 0;
+const validLot = (text: string) => positive(text) && Number.isInteger(Number(text)) && Number(text) <= 100_000;
+const steps = (text: string) => text.split(/[\s,]+/).filter(Boolean).map(Number);
+
+function SpecEditor({ spec, onClose }: { spec: Spec; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState({ lot_size: String(spec.lot_size), strike_step: String(spec.strike_step), tick_size: String(spec.tick_size), expiry_weekday: spec.expiry_weekday, weekly_expiry: spec.weekly_expiry, is_active: spec.is_active, review_due: spec.review_due ?? '' });
+  const savedMonths = useMemo<Months>(() => parseContractMonths(spec.contract_months), [spec]);
+  const [months, setMonths] = useState(() => Object.entries(savedMonths).sort().map(([month, m]) => ({ month, lot: String(m.lot_size), steps: (m.strike_steps?.length ? m.strike_steps : [m.strike_step]).join(', ') })));
+  const [saving, setSaving] = useState(false);
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  const monthValid = (m: typeof months[number]) => validLot(m.lot) && steps(m.steps).length > 0 && steps(m.steps).every((n) => Number.isFinite(n) && n > 0);
+  const valid = validLot(form.lot_size) && positive(form.strike_step) && positive(form.tick_size) && months.every(monthValid);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const contract_months = Object.fromEntries(months.map((m) => { const all = steps(m.steps); return [m.month, { lot_size: Number(m.lot), strike_step: Math.min(...all), strike_steps: all }]; }));
+      await savedRows(supabase.from('fno_instrument_specs').update({
+        lot_size: Number(form.lot_size), strike_step: Number(form.strike_step), tick_size: Number(form.tick_size), expiry_weekday: form.expiry_weekday,
+        weekly_expiry: form.weekly_expiry, is_active: form.is_active, review_due: form.review_due || null, updated_at: new Date().toISOString(), updated_by: user?.id ?? null,
+        ...(months.length && { contract_months }),
+      }).eq('symbol', spec.symbol).select('symbol'));
+      toast({ title: `${spec.symbol} saved` });
+      void qc.invalidateQueries({ queryKey: ['admin-fno-specs'] });
+      void qc.invalidateQueries({ queryKey: ['fno-runtime-config'] });
+      onClose();
+    } catch (e) { failed('Contract not saved', e); setSaving(false); }
+  };
+  const numberField = (key: 'lot_size' | 'strike_step' | 'tick_size', label: string, ok: boolean) => (
+    <div className="space-y-1.5"><Label htmlFor={`spec-${key}`}>{label}</Label><Input id={`spec-${key}`} type="number" inputMode="decimal" min={0} step="any" value={form[key]} aria-invalid={!ok} onChange={(e) => set({ [key]: e.target.value })} className={cn(!ok && '!border-destructive')} /></div>
+  );
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader><DialogTitle>{spec.symbol}</DialogTitle><DialogDescription>{spec.name}, {spec.exchange}{spec.source_url && /^https:\/\//.test(spec.source_url) && <>. <a href={spec.source_url} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">Exchange file</a></>}</DialogDescription></DialogHeader>
+        <div className="grid grid-cols-3 gap-3">
+          {numberField('lot_size', 'Lot size', validLot(form.lot_size))}
+          {numberField('strike_step', 'Strike step', positive(form.strike_step))}
+          {numberField('tick_size', 'Price step', positive(form.tick_size))}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5"><Label htmlFor="spec-expiry">Expiry day</Label><select id="spec-expiry" value={form.expiry_weekday} onChange={(e) => set({ expiry_weekday: Number(e.target.value) })} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm">{WEEKDAYS.map((w, i) => <option key={w} value={i + 1}>{w}</option>)}</select></div>
+          <div className="space-y-1.5"><Label htmlFor="spec-review">Check again on</Label><Input id="spec-review" type="date" value={form.review_due} onChange={(e) => set({ review_due: e.target.value })} /></div>
+        </div>
+        <label className="flex items-center justify-between gap-3 text-sm">Has weekly expiries<Switch checked={form.weekly_expiry} onCheckedChange={(v) => set({ weekly_expiry: v })} /></label>
+        <label className="flex items-center justify-between gap-3 text-sm">Shown in the app<Switch checked={form.is_active} onCheckedChange={(v) => set({ is_active: v })} /></label>
+        {months.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">By contract month</legend>
+            <p className="text-xs text-muted-foreground">These win over the values above for that month. Separate several strike steps with commas.</p>
+            {months.map((m, i) => (
+              <div key={m.month} className="grid grid-cols-[5rem_1fr_1.4fr] items-center gap-2 text-sm">
+                <span className="tabular-nums">{m.month}</span>
+                <Input inputMode="numeric" aria-label={`Lot size in ${m.month}`} value={m.lot} aria-invalid={!validLot(m.lot)} onChange={(e) => setMonths(months.map((x, j) => (j === i ? { ...x, lot: e.target.value } : x)))} className={cn(!validLot(m.lot) && '!border-destructive')} />
+                <Input aria-label={`Strike steps in ${m.month}`} value={m.steps} aria-invalid={!monthValid(m)} onChange={(e) => setMonths(months.map((x, j) => (j === i ? { ...x, steps: e.target.value } : x)))} className={cn(!monthValid(m) && '!border-destructive')} />
+              </div>
+            ))}
+          </fieldset>
+        )}
+        <DialogFooter className="gap-2"><Button variant="outline" size="sm" disabled={saving} onClick={onClose}>Cancel</Button><Button size="sm" disabled={!valid || saving} onClick={save}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function Holidays() {
   const qc = useQueryClient();
+  const { confirm, dialog } = useConfirm();
   const [form, setForm] = useState({ date: '', exchange: 'NSE', name: '' });
-  const { data } = useQuery({ queryKey: ['admin-holidays'], queryFn: async () => { const { data, error } = await supabase.from('trading_holidays').select('*').gte('holiday_date', `${new Date().getFullYear() - 1}-01-01`).order('holiday_date'); if (error) throw error; return data as Holiday[]; } });
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['admin-holidays'] }); void qc.invalidateQueries({ queryKey: ['fno-runtime-config'] }); };
-  const add = useMutation({
-    mutationFn: async () => {
+  const [busy, setBusy] = useState(false);
+  const today = indiaToday();
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['admin-holidays'],
+    queryFn: async () => { const { data, error } = await supabase.from('trading_holidays').select('*').gte('holiday_date', indiaToday()).order('holiday_date'); if (error) throw error; return data as Holiday[]; },
+  });
+  const change = async (done: string, action: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await action();
+      toast({ title: done });
+      void qc.invalidateQueries({ queryKey: ['admin-holidays'] });
+      void qc.invalidateQueries({ queryKey: ['fno-runtime-config'] });
+      return true;
+    } catch (e) { failed('Holiday not changed', e); return false; } finally { setBusy(false); }
+  };
+  const duplicate = data?.some((h) => h.holiday_date === form.date && h.exchange === form.exchange);
+  const weekend = !!form.date && [0, 6].includes(new Date(`${form.date}T00:00:00Z`).getUTCDay());
+  const add = async () => {
+    const ok = await change('Holiday added', async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      const { error } = await supabase.from('trading_holidays').insert({ holiday_date: form.date, exchange: form.exchange, name: form.name.trim(), updated_by: user?.id ?? null });
-      if (error) throw error;
-    },
-    onSuccess: () => { toast({ title: 'Holiday added' }); setForm(f => ({ ...f, date: '', name: '' })); refresh(); },
-    onError: (e: Error) => toast({ title: 'Add failed', description: e.message, variant: 'destructive' }),
-  });
-  const remove = useMutation({
-    mutationFn: async (h: Holiday) => { const { error } = await supabase.from('trading_holidays').delete().eq('holiday_date', h.holiday_date).eq('exchange', h.exchange); if (error) throw error; },
-    onSuccess: () => { toast({ title: 'Holiday removed' }); refresh(); },
-    onError: (e: Error) => toast({ title: 'Remove failed', description: e.message, variant: 'destructive' }),
-  });
-  const t = today();
-  const upcoming = (data ?? []).filter(h => h.holiday_date >= t);
+      await savedRows(supabase.from('trading_holidays').insert({ holiday_date: form.date, exchange: form.exchange, name: form.name.trim(), updated_by: user?.id ?? null }).select('holiday_date'));
+    });
+    if (ok) setForm((f) => ({ ...f, date: '', name: '' }));
+  };
+  const remove = async (h: Holiday) => {
+    if (await confirm({ title: `Remove ${h.name}?`, description: `${h.exchange} is then treated as open on ${day(h.holiday_date)}, and expiry dates around it can move.`, confirmLabel: 'Remove holiday', destructive: true }) === null) return;
+    await change('Holiday removed', () => savedRows(supabase.from('trading_holidays').delete().eq('holiday_date', h.holiday_date).eq('exchange', h.exchange).select('holiday_date')));
+  };
   return (
-    <Card className="space-y-3 border-border/50 bg-muted/30 p-4">
-      <h2 className="font-semibold">Trading holidays</h2>
-      <div className="grid gap-2 sm:grid-cols-[160px_100px_minmax(0,1fr)_auto]">
-        <Input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} className="bg-transparent" aria-label="Holiday date" />
-        <select value={form.exchange} onChange={e => setForm({ ...form, exchange: e.target.value })} className="h-10 rounded-md border border-border bg-transparent px-2 text-sm" aria-label="Exchange">{['NSE', 'BSE', 'NYSE'].map(x => <option key={x}>{x}</option>)}</select>
-        <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Holiday name" maxLength={80} className="bg-transparent" aria-label="Holiday name" />
-        <Button disabled={!form.date || !form.name.trim() || add.isPending} onClick={() => add.mutate()}><CalendarPlus className="h-4 w-4" />Add</Button>
-      </div>
-      <p className="text-xs text-muted-foreground">NSE full-day holidays drive F&O sessions, expiry shifts (e.g. a Tuesday holiday moves expiry to Monday) and settlement.</p>
+    <Card className="border-border/50 bg-muted/30 p-4">
+      <h2 className="font-semibold">Market holidays</h2>
+      <p className="mb-3 mt-1 text-xs text-muted-foreground">NSE holidays close F&O for the day and move expiries that fall on them to the trading day before.</p>
+      <form className="grid gap-2 sm:grid-cols-[160px_100px_minmax(0,1fr)_auto]" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+        <Input type="date" min={today} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} aria-label="Holiday date" />
+        <select value={form.exchange} onChange={(e) => setForm({ ...form, exchange: e.target.value })} className="h-10 rounded-md border border-border bg-background px-2 text-sm" aria-label="Exchange">{['NSE', 'BSE', 'NYSE'].map((x) => <option key={x}>{x}</option>)}</select>
+        <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name of the holiday" maxLength={80} aria-label="Name of the holiday" />
+        <Button type="submit" disabled={!form.date || form.date < today || !form.name.trim() || duplicate || busy}>Add</Button>
+      </form>
+      {(duplicate || weekend) && <p className="mt-2 text-xs text-warning">{duplicate ? 'This day is in the list already.' : 'This is a weekend, so the market is closed anyway.'}</p>}
+      <div className="mt-3"><AdminError message={error ? errorMessage(error) : null} onRetry={() => void refetch()} /></div>
       <ul className="divide-y divide-border/50 text-sm">
-        {upcoming.map(h => (
-          <li key={`${h.holiday_date}-${h.exchange}`} className="flex items-center justify-between gap-2 py-2">
-            <span className="min-w-0"><span className="font-mono text-xs">{h.holiday_date}</span> <Badge variant="outline" className="ml-1 h-5 px-1.5 text-[10px]">{h.exchange}</Badge> <span className="ml-1">{h.name}</span></span>
-            <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={`Remove ${h.name}`} onClick={() => remove.mutate(h)}><Trash2 className="h-4 w-4" /></Button>
+        {data?.map((h) => (
+          <li key={`${h.holiday_date}-${h.exchange}`} className="flex items-center justify-between gap-2 py-1.5">
+            <span className="min-w-0"><span className="font-medium">{h.name}</span><span className="block text-xs text-muted-foreground">{day(h.holiday_date)}, {h.exchange}</span></span>
+            <Button variant="ghost" size="icon" disabled={busy} aria-label={`Remove ${h.name} on ${day(h.holiday_date)}`} onClick={() => remove(h)}><Trash2 className="h-4 w-4" /></Button>
           </li>
         ))}
-        {upcoming.length === 0 && <li className="py-2 text-muted-foreground">No upcoming holidays recorded.</li>}
+        {!error && !data?.length && <li className="py-4 text-center text-muted-foreground">{isLoading ? 'Loading…' : 'No holidays ahead. Add the next exchange calendar.'}</li>}
       </ul>
+      {dialog}
     </Card>
-  );
-}
-
-export default function AdminFnoPage() {
-  return (
-    <div className="space-y-4">
-      <div><h1 className="text-2xl font-semibold tracking-tight">F&O Controls</h1><p className="mt-1 text-sm text-muted-foreground">Switches, contract specs and the holiday calendar — live without an app release.</p></div>
-      <Switches />
-      <Instruments />
-      <Holidays />
-    </div>
   );
 }

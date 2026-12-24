@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { haptics } from '@/lib/haptics';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { supabase } from '@/integrations/supabase/client';
+import { currentUser } from '@/lib/currentUser';
 
 export interface PriceAlert {
   id: string;
@@ -82,7 +83,7 @@ export function usePriceAlerts() {
             : `Now at ${currentPrice.toFixed(2)}, under your ${alert.price.toFixed(2)} level. Tap to see what's happening.`;
           (async () => {
             try {
-              const { data: { user } } = await supabase.auth.getUser();
+              const user = await currentUser();
               if (user?.id) {
                 await supabase.functions.invoke('send-push', {
                   body: {

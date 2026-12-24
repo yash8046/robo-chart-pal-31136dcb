@@ -117,7 +117,7 @@ export default function DrawingToolsSheet({
             }}>
             Redo
           </button>
-          <button onClick={onClose}
+          <button aria-label="Close" onClick={onClose}
             className="w-6 h-6 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 ml-1"
             style={{
               background: 'hsl(var(--foreground) / 0.06)',
@@ -138,7 +138,7 @@ export default function DrawingToolsSheet({
             className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 transition-colors duration-150"
             style={{ color: searchFocused ? 'hsl(var(--primary) / 0.7)' : 'hsl(var(--foreground) / 0.25)' }}
           />
-          <input
+          <input aria-label="Search drawing tools"
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -156,7 +156,7 @@ export default function DrawingToolsSheet({
             }}
           />
           {search && (
-            <button onClick={() => setSearch('')}
+            <button aria-label="Clear search" onClick={() => setSearch('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors duration-150"
               style={{ color: 'hsl(var(--foreground) / 0.3)' }}>
               <X className="w-3.5 h-3.5" />
@@ -211,7 +211,7 @@ export default function DrawingToolsSheet({
         {recents.length > 0 && !search && (
           <div className="mb-3">
             <p
-              className="text-[9px] font-bold uppercase tracking-[0.08em] px-1 mb-1.5"
+              className="text-[10px] font-bold uppercase tracking-[0.08em] px-1 mb-1.5"
               style={{ color: 'hsl(var(--foreground) / 0.3)' }}
             >
               Recently used
@@ -222,7 +222,7 @@ export default function DrawingToolsSheet({
                 const active = drawingMode === tool.mode;
                 return (
                   <button key={`${tool.mode}-${tool.label}`} onClick={() => selectTool(tool.mode)}
-                    className="flex flex-col items-center gap-1 px-3 py-2 rounded-xl text-[9px] font-medium flex-shrink-0 min-w-[60px] transition-all duration-150 active:scale-95"
+                    className="flex flex-col items-center gap-1 px-3 py-2 rounded-xl text-[10px] font-medium flex-shrink-0 min-w-[60px] transition-all duration-150 active:scale-95"
                     style={{
                       background: active
                         ? 'hsl(var(--primary) / 0.1)'

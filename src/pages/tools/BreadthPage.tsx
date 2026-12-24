@@ -14,8 +14,8 @@ import ToolLayout from '@/components/tools/ToolLayout';
 import MarketSwitch from '@/components/tools/MarketSwitch';
 import { type ToolMarket } from '@/lib/tools/markets';
 import { supabase } from '@/integrations/supabase/client';
+import ToolErrorNotice from '@/components/tools/ToolErrorNotice';
 import { toolErrorMessage } from '@/lib/tools/errors';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 type Snapshot = {
@@ -79,10 +79,7 @@ export default function BreadthPage() {
         )}
 
         {(q.error || q.data?.status === 'unavailable') && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
-            <span>{q.data?.message ?? (q.error instanceof Error ? q.error.message : 'Source unavailable.')}</span>
-            <Button variant="outline" size="sm" className="min-h-11" onClick={() => q.refetch()}>Retry</Button>
-          </div>
+          <ToolErrorNotice message={q.data?.message ?? (q.error instanceof Error ? q.error.message : 'Source unavailable.')} onRetry={() => q.refetch()} />
         )}
 
         {snap && (

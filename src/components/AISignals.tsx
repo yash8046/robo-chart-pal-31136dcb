@@ -2,9 +2,13 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useShallow } from 'zustand/react/shallow';
 import { readKeyFactors, formatKeyFactor } from '@/lib/analysis/keyFactors';
 import type { AnalysisOutput } from '@/lib/analysis/types';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
-import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Sparkles, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';
+import {
+  Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle,
+  Sparkles, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info,
+  ChevronDown, ChevronUp, Zap,
+} from 'lucide-react';
 import AiTierBadge from '@/components/AiTierBadge';
 import InfoButton from '@/components/InfoButton';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
@@ -24,7 +28,7 @@ import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import FactorBreakdown from '@/components/analysis/FactorBreakdown';
 import AnalysisFreshness, { AnalysisInProgressBadge } from '@/components/analysis/AnalysisFreshness';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, subscribeToRate, getCachedUsdToInrRate } from '@/lib/exchangeRate';
+import { formatMoneyINR, getUsdToInrRate, subscribeToRate, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
@@ -158,13 +162,13 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
       {sentiment.manipulation_warning && (
         <div className="flex items-start gap-2 p-2 rounded-xl bg-loss/10 border border-loss/20">
           <AlertOctagon className="w-3 h-3 text-loss flex-shrink-0 mt-0.5" />
-          <span className="text-[9px] text-loss">{sentiment.manipulation_warning}</span>
+          <span className="text-[10px] text-loss">{sentiment.manipulation_warning}</span>
         </div>
       )}
 
       {news.topHeadlines?.length > 0 && (
         <div className="space-y-1.5 pt-1">
-          <span className="text-[9px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Recent Headlines</span>
+          <span className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Recent Headlines</span>
           {news.topHeadlines.slice(0, 3).map((h, i) => (
             <div key={i} className="text-[10px] text-foreground/75 pl-2.5 border-l-2 border-primary/40 leading-relaxed">
               {h}
@@ -202,7 +206,7 @@ function SupportResistancePanel({ result, conversionRate = 1 }: { result: any; c
           >
             <div className="flex items-center gap-1">
               <TrendingDown className="w-3 h-3 text-loss" />
-              <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Support</span>
+              <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Support</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-loss">
               {formatMoneyINR(support, { decimals: 2 })}
@@ -219,7 +223,7 @@ function SupportResistancePanel({ result, conversionRate = 1 }: { result: any; c
           >
             <div className="flex items-center gap-1">
               <TrendingUp className="w-3 h-3 text-gain" />
-              <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Resistance</span>
+              <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Resistance</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-gain">
               {formatMoneyINR(resistance, { decimals: 2 })}
@@ -228,7 +232,7 @@ function SupportResistancePanel({ result, conversionRate = 1 }: { result: any; c
         )}
       </div>
 
-      <p className="text-[9px] text-muted-foreground/60 leading-relaxed">
+      <p className="text-[10px] text-muted-foreground/60 leading-relaxed">
         Levels derived from EMA convergence, recent swing highs/lows, and Bollinger boundaries — observational reference only.
       </p>
 
@@ -335,7 +339,7 @@ function TechnicalSummarySection({ symbol, timeframe, marketRegion }: { symbol: 
           <Icon className={`w-4 h-4 ${cfg.color}`} />
           <span className={`text-xs font-bold ${cfg.color}`}>{result.summary}</span>
         </div>
-        <div className="flex items-center gap-2 text-[9px] font-mono">
+        <div className="flex items-center gap-2 text-[10px] font-mono">
           <span className="text-gain font-semibold">{result.counts.bullish}B</span>
           <span className="text-loss font-semibold">{result.counts.bearish}S</span>
           <span className="text-warning font-semibold">{result.counts.neutral}N</span>
@@ -400,7 +404,7 @@ function TechnicalSummarySection({ symbol, timeframe, marketRegion }: { symbol: 
                     <span className={`text-[10px] font-bold ${signalText[ind.signal]}`}>{ind.signal}</span>
                   </div>
                 </div>
-                <p className="text-[9px] text-muted-foreground/70 leading-relaxed mt-0.5">{ind.reason}</p>
+                <p className="text-[10px] text-muted-foreground/70 leading-relaxed mt-0.5">{ind.reason}</p>
               </div>
             </div>
           ))}
@@ -420,11 +424,11 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
     <div className="space-y-1.5 pt-3">
       <div className="flex items-center gap-1.5">
         <Zap className="w-3 h-3 text-muted-foreground/40" />
-        <span className="text-[9px] text-muted-foreground/60 font-mono">
+        <span className="text-[10px] text-muted-foreground/60 font-mono">
           Updated {timeAgo(timestamp)} · Informational only
         </span>
       </div>
-      <p className="text-[8px] text-muted-foreground/40 leading-relaxed">
+      <p className="text-[10px] text-muted-foreground/40 leading-relaxed">
         {COMPLIANCE_DISCLAIMER}
       </p>
     </div>
@@ -438,9 +442,9 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
   const analysisTimeframe = timeframe || selectedTimeframe;
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
   const displaySymbol = displayStockSymbol(analysisSymbol);
-  const { result, loading, error, refresh, isStale, meta, jobStatus } = useStockAIAnalysis(analysisSymbol, analysisTimeframe, effectiveRegion, yahooSymbol);
-  const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
+  const { result, loading, error, refresh, isStale, meta } = useStockAIAnalysis(analysisSymbol, analysisTimeframe, effectiveRegion, yahooSymbol);
   const showMultiTimeframe = useFeatureEnabled('multi_timeframe_analysis');
+  const showGauge = useFeatureEnabled('model_confidence_gauge');
 
 
   // For US stocks, AI returns levels in USD but app displays in INR
@@ -461,7 +465,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
   const lastTrackedTsRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (guidedTour || !result || loading) return;
+    if (guidedTour || !result || loading || result.aiUnavailable) return;
     // Dedupe by result timestamp so cached re-renders / remounts don't double-count
     const ts = (result as any)?.timestamp ?? null;
     if (ts !== null && lastTrackedTsRef.current === ts) return;
@@ -500,7 +504,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
               <div className="text-[13px] font-bold text-foreground tracking-tight">AI Market Insight</div>
               <AiTierBadge tier={(tourResult as any)?.aiTier ?? 'free'} showFreeHint={!!tourResult} />
             </div>
-            <div className="text-[9px] text-muted-foreground/60 font-mono uppercase tracking-wider">{displaySymbol} · Observational · Non-Advisory</div>
+            <div className="text-[10px] text-muted-foreground/60 font-mono uppercase tracking-wider">{displaySymbol} · Observational · Non-Advisory</div>
           </div>
         </div>
         {tourResult && (
@@ -526,11 +530,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
       {tourError && (
         <GlassCard className="p-3 flex items-center gap-2" glow="hsl(38 92% 50%)">
           <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />
-          <span className="text-[10px] text-warning">
-            {jobStatus === 'failed'
-              ? "AI Analysis couldn't be completed. Please try again."
-              : tourError}
-          </span>
+          <span className="text-xs text-warning">{tourError}</span>
         </GlassCard>
       )}
 
@@ -556,7 +556,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
           <Clock className="w-3.5 h-3.5 text-warning flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-[11px] font-semibold text-warning leading-tight">Insight expired</div>
-            <div className="text-[9px] text-muted-foreground/70 leading-tight">Generated {timeAgo(tourResult.timestamp)} · tap to regenerate for the latest reading</div>
+            <div className="text-[10px] text-muted-foreground/70 leading-tight">Generated {timeAgo(tourResult.timestamp)} · tap to regenerate for the latest reading</div>
           </div>
           <RefreshCw className="w-3.5 h-3.5 text-warning flex-shrink-0" />
         </button>
@@ -566,7 +566,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
         <div className="space-y-3 animate-in fade-in duration-500">
           {/* HERO: Confidence Gauge */}
           <GlassCard className="p-5 flex flex-col items-center" glow={cfg.glow}>
-            <ConfidenceGauge
+            {showGauge && <ConfidenceGauge
               value={tourResult.confidence}
               label="Overall Insight Strength"
               size={130}
@@ -574,10 +574,10 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
               directionLabel={(tourResult as any)?.deterministic?.directionLabel}
               confidenceLevel={(tourResult as any)?.deterministic?.confidenceLevel}
               tradingStance={(tourResult as any)?.deterministic?.tradingStance}
-            />
+            />}
 
 
-            <div className="flex items-center gap-1.5 mt-2 text-[9px] text-muted-foreground/70">
+            <div className="flex items-center gap-1.5 mt-2 text-[10px] text-muted-foreground/70">
               <Info className="w-2.5 h-2.5" />
               <span>Not financial advice · Educational only</span>
             </div>
@@ -598,11 +598,11 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
                 </div>
                 <div>
                   <div className={`text-[12px] font-extrabold tracking-tight ${cfg.color}`}>{cfg.label}</div>
-                  <div className="text-[9px] text-muted-foreground/70 font-mono">{displaySymbol}</div>
+                  <div className="text-[10px] text-muted-foreground/70 font-mono">{displaySymbol}</div>
                 </div>
               </div>
               <span
-                className={`text-[9px] ${riskColors[tourResult.riskLevel]} font-bold uppercase tracking-wider px-2 py-1 rounded-full`}
+                className={`text-[10px] ${riskColors[tourResult.riskLevel]} font-bold uppercase tracking-wider px-2 py-1 rounded-full`}
                 style={{ background: 'hsl(0 0% 100% / 0.04)', border: '1px solid hsl(0 0% 100% / 0.08)' }}
               >
                 {tourResult.riskLevel} Vol
@@ -719,7 +719,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
           {/* Decorative orb */}
           <div className={`relative ${guidedTour ? 'hidden' : ''}`}>
             <div
-              className="absolute inset-0 rounded-full blur-2xl opacity-60 animate-pulse"
+              className="absolute inset-0 rounded-full blur-2xl opacity-60"
               style={{ background: 'radial-gradient(circle, hsl(var(--primary) / 0.5) 0%, transparent 70%)' }}
             />
             <div
@@ -764,7 +764,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
             <span className="relative text-[13px] font-bold text-white tracking-tight">Generate Insight</span>
           </button>
 
-          <span className="text-[9px] text-muted-foreground/50 text-center max-w-[240px] leading-relaxed">
+          <span className="text-[10px] text-muted-foreground/50 text-center max-w-[240px] leading-relaxed">
             Observational analysis of indicators, sentiment, and market context
           </span>
         </GlassCard>

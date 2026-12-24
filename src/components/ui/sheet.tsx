@@ -62,8 +62,12 @@ interface SheetContentProps
 // sheet slide, causing visible jank. Use a solid scrim on native and keep the
 // blur for the web preview where compositors handle it efficiently.
 const closeBtnClass = IS_NATIVE
-  ? "absolute right-3 top-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 opacity-90 ring-offset-background transition-opacity data-[state=open]:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:right-4 sm:top-4 sm:h-auto sm:w-auto sm:rounded-sm sm:bg-transparent"
-  : "absolute right-3 top-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 opacity-80 ring-offset-background backdrop-blur transition-opacity data-[state=open]:bg-secondary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:right-4 sm:top-4 sm:h-auto sm:w-auto sm:rounded-sm sm:bg-transparent sm:backdrop-blur-0";
+  ? "absolute right-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 opacity-90 ring-offset-background transition-opacity data-[state=open]:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:right-4 sm:top-4 sm:h-auto sm:w-auto sm:rounded-sm sm:bg-transparent"
+  : "absolute right-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 opacity-80 ring-offset-background backdrop-blur transition-opacity data-[state=open]:bg-secondary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:right-4 sm:top-4 sm:h-auto sm:w-auto sm:rounded-sm sm:bg-transparent sm:backdrop-blur-0";
+
+// Only sheets that touch the top of the screen sit under the status bar. A bottom sheet's corner is far
+// below it, and the extra offset pushed the button down onto the sheet's own controls.
+const closeBtnTop = { bottom: "top-3", rest: "top-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))]" };
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
   ({ side = "right", className, children, ...props }, ref) => (
@@ -75,7 +79,9 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         {...props}
       >
         {children}
-        <SheetPrimitive.Close className={closeBtnClass}>
+        <SheetPrimitive.Close
+          className={cn(closeBtnClass, side === "bottom" ? closeBtnTop.bottom : closeBtnTop.rest, "before:absolute before:-inset-2 before:content-['']")}
+        >
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>

@@ -292,7 +292,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
         <div className="border-t border-border/60 px-3 py-2 space-y-2">
           {contentReady && <QuickActions onPick={handleQuickAction} disabled={streaming} />}
           <div className="flex items-end gap-2">
-            <textarea
+            <textarea aria-label="Message to Algo Bot"
               rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -324,8 +324,8 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
               </button>
             )}
           </div>
-          <div className="flex items-center justify-between text-[9px] text-muted-foreground">
-            <span className={autoUpgraded ? 'text-amber-400' : ''}>
+          <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+            <span className={autoUpgraded ? 'text-amber-700 dark:text-amber-400' : ''}>
               {autoUpgraded ? `Auto-upgraded → ${effectiveMode}` : input.trim() ? 'Cost is auto-detected from your prompt' : 'Quick actions show their own cost'}
             </span>
             <span>

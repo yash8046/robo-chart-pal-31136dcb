@@ -23,6 +23,3 @@ export function setCurrentAvatarPresetId(userId: string, presetId: string): void
   try { localStorage.setItem(KEY(userId), presetId); } catch {}
 }
 
-export function clearCurrentAvatarPresetId(userId: string): void {
-  try { localStorage.removeItem(KEY(userId)); } catch {}
-}

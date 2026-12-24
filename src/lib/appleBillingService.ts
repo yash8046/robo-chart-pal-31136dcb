@@ -15,6 +15,7 @@
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
+import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
 
 // ============ Native bridge ============
 
@@ -50,6 +51,8 @@ interface AppleBillingPlugin {
   finishTransaction(opts: { transactionId: string }): Promise<{ finished: boolean }>;
   /** Opens Apple's native manage-subscriptions sheet. */
   showManageSubscriptions(): Promise<void>;
+  /** Apple's own rating prompt (custom ones are disallowed, 5.6.1). */
+  requestReview(): Promise<void>;
 }
 
 const AppleBilling = registerPlugin<AppleBillingPlugin>('AppleBilling');
@@ -164,8 +167,9 @@ export async function verifyAppleTransaction(transactionId: string): Promise<App
       body: { transactionId },
     });
     if (error) {
-      log('verify_failed', { transactionId, error: error.message });
-      return { success: false, error: error.message, retryable: true };
+      const message = (await readSupabaseErrorPayload(error))?.error ?? error.message;
+      log('verify_failed', { transactionId, error: message });
+      return { success: false, error: message, retryable: true };
     }
     return (data ?? { success: false, error: 'empty_response', retryable: true }) as AppleVerificationResult;
   })();
@@ -245,9 +249,10 @@ function describeAppleError(err: any, productId: string): string {
   const raw = String(err?.message || err || '');
   if (/unknown_product/i.test(raw)) {
     console.error('[apple-billing] product not available from App Store', { productId });
-    return `This item isn't available from the App Store yet (${productId}). It must exist in App Store Connect with this exact product ID, be in "Ready to Submit" or approved state, and the Paid Applications agreement must be active.`;
+    return "This item isn't available from the App Store right now. Please try again later.";
   }
-  return raw || 'The App Store purchase could not be completed.';
+  // Native errors carry a machine prefix ("purchase_failed: …").
+  return raw.replace(/^[a-z_]+:\s*/, '') || 'The App Store purchase could not be completed.';
 }
 
 export async function purchaseAppleSubscription(productId: string): Promise<AppleTransactionResult | null> {
@@ -359,6 +364,12 @@ export async function openAppleManageSubscriptions(): Promise<void> {
   } catch (err) {
     log('manage_subscriptions_failed', { error: err instanceof Error ? err.message : String(err) });
   }
+}
+
+/** iOS decides whether the prompt appears; there is no result to act on. */
+export async function requestAppleReview(): Promise<void> {
+  if (!isAppleStore()) return;
+  try { await AppleBilling.requestReview(); } catch { /* older binary */ }
 }
 
 // ============ Init ============

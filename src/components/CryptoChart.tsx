@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
-import { createChart, CandlestickSeries, HistogramSeries, createSeriesMarkers, type IChartApi } from 'lightweight-charts';
+import { createChart, HistogramSeries, createSeriesMarkers, type IChartApi } from 'lightweight-charts';
 import { addPriceSeries, applyPriceData, removePriceSeries, disposePriceSeries, isScalarChartType, type ChartType } from '@/lib/chartTypes';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
@@ -731,17 +731,17 @@ export default function CryptoChart({
       >
         <div className="chart-top-toolbar-debug flex shrink-0 items-center justify-between px-1.5 py-0.5 bg-panel-header border-b border-border gap-1">
           <div className="flex items-center gap-1.5 min-w-0">
-            <select
+            <select aria-label="Crypto pair"
               value={selectedPair}
               onChange={(e) => setSelectedPair(e.target.value)}
-              className="bg-secondary text-foreground text-[9px] font-mono font-semibold px-1 py-0.5 rounded border border-border min-h-[26px] max-w-[90px]"
+              className="bg-secondary text-foreground text-[10px] font-mono font-semibold px-1 py-0.5 rounded border border-border min-h-[26px] max-w-[90px]"
             >
               {CRYPTO_PAIRS.map((p) => (
                 <option key={p.symbol} value={p.symbol}>{p.label}</option>
               ))}
             </select>
             {livePrice > 0 && (
-              <span className="font-mono text-[9px] font-bold text-foreground">{formatINR(livePriceINR)}</span>
+              <span className="font-mono text-[10px] font-bold text-foreground">{formatINR(livePriceINR)}</span>
             )}
           </div>
           <div className="flex items-center gap-0.5 overflow-x-auto scrollbar-thin">
@@ -761,7 +761,7 @@ export default function CryptoChart({
             />
             <button
               onClick={() => setIndicatorModalOpen(true)}
-              className={`p-1 rounded text-[9px] font-mono transition-all min-h-[26px] active:scale-95 ${
+              className={`p-1 rounded text-[10px] font-mono transition-all min-h-[26px] active:scale-95 ${
                 overlayIndicators.length > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
               }`}
               title="Indicators"
@@ -800,7 +800,7 @@ export default function CryptoChart({
                 <button
                   key={i.value}
                   onClick={() => handleSelectInterval(i.value)}
-                  className={`px-1 py-0.5 text-[8px] font-mono rounded min-h-[26px] active:scale-95 ${
+                  className={`px-1 py-0.5 text-[10px] font-mono rounded min-h-[26px] active:scale-95 ${
                     selectedInterval === i.value
                       ? 'bg-primary/20 text-primary font-semibold'
                       : 'text-muted-foreground hover:text-foreground hover:bg-accent'
@@ -982,7 +982,7 @@ export default function CryptoChart({
         <BarChart3 className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">Indicators</span>
         {overlayIndicators.length > 0 && (
-          <span className="bg-primary/20 text-primary text-[9px] px-1.5 rounded-full font-semibold">{overlayIndicators.length}</span>
+          <span className="bg-primary/20 text-primary text-[10px] px-1.5 rounded-full font-semibold">{overlayIndicators.length}</span>
         )}
       </button>
       <IndicatorManagerModal
@@ -1024,7 +1024,7 @@ export default function CryptoChart({
         <div className="chart-top-toolbar-debug px-2 sm:px-4 py-1.5 sm:py-2 bg-panel-header border-b border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-0">
           <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
             {!toolbarBottom && (
-              <select
+              <select aria-label="Crypto pair"
                 value={selectedPair}
                 onChange={(e) => setSelectedPair(e.target.value)}
                 className="bg-secondary text-foreground text-xs font-mono font-semibold px-2 py-1.5 rounded border border-border focus:outline-none focus:ring-1 focus:ring-primary min-h-[32px]"
@@ -1067,7 +1067,7 @@ export default function CryptoChart({
                   <BarChart3 className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Indicators</span>
                   {overlayIndicators.length > 0 && (
-                    <span className="bg-primary/20 text-primary text-[9px] px-1.5 rounded-full font-semibold">{overlayIndicators.length}</span>
+                    <span className="bg-primary/20 text-primary text-[10px] px-1.5 rounded-full font-semibold">{overlayIndicators.length}</span>
                   )}
                 </button>
                 <IndicatorManagerModal

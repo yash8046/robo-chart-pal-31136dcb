@@ -196,7 +196,7 @@ export function useAlgoBot() {
 
         if (!resp.ok) {
           let err = 'AI request failed';
-          try { const j = await resp.json(); err = j?.error || err; } catch {}
+          try { const j = await resp.json(); err = j?.message || j?.error || err; } catch {}
           if (resp.status === 402) err = 'Out of credits. Please top up.';
           if (resp.status === 429) err = 'Too many requests. Please wait.';
           throw new Error(err);

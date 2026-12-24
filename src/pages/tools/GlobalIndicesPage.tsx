@@ -8,6 +8,7 @@ import { ArrowDownRight, ArrowUpRight, Globe, Loader2 } from 'lucide-react';
 import ToolLayout from '@/components/tools/ToolLayout';
 import { cn } from '@/lib/utils';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { daySnapshot } from '@/lib/tools/dayChange';
 
 interface IndexSpec { group: 'India' | 'US' | 'Asia' | 'Europe'; display: string; yahoo: string; }
 
@@ -43,17 +44,13 @@ export default function GlobalIndicesPage() {
         INDICES.map(async ix => {
           try {
             const d = await fetchYahooFinanceData(ix.yahoo, '1D', false, 'US', false, true);
-            const last = d?.candles?.[d.candles.length - 1];
-            if (!last) return [ix.yahoo, { price: null, changePct: null }] as const;
-            const first = d.candles[0];
-            const price = last.close;
-            const changePct = first ? ((price - first.open) / first.open) * 100 : null;
-            return [ix.yahoo, { price, changePct }] as const;
+            return [ix.yahoo, daySnapshot(d)] as const;
           } catch { return [ix.yahoo, { price: null, changePct: null }] as const; }
         }),
       );
       if (cancelled) return;
-      setQuotes(Object.fromEntries(results));
+      // A failed refresh keeps the price already shown.
+      setQuotes((shown) => Object.fromEntries(results.map(([symbol, q]) => [symbol, q.price == null && shown[symbol] ? shown[symbol] : q])));
       setLoading(false);
     };
     load();
@@ -73,6 +70,9 @@ export default function GlobalIndicesPage() {
         <div className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading quotes…
         </div>
+      )}
+      {!loading && INDICES.every((ix) => quotes[ix.yahoo]?.price == null) && (
+        <p role="alert" className="px-2 py-3 text-xs text-muted-foreground">Prices are not available right now. The page tries again every minute.</p>
       )}
       {(['India', 'US', 'Asia', 'Europe'] as const).map(region => (
         <section key={region} className="space-y-2">

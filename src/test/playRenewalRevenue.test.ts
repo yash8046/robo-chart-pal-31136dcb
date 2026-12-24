@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 // Exercise the actual database evidence function with synthetic provider responses.
 function evidence(previous: object, current: object) {
@@ -14,7 +14,9 @@ const item = (order: string, expiry: string, units = '499') => ({
 const original = { lineItems: [item('GPA.3327-1230-5440-37145', '2026-10-18T03:46:10.469Z')] };
 const renewed = { subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE', lineItems: [item('GPA.3327-1230-5440-37145..0', '2026-11-18T03:46:10.469Z')] };
 
-describe('Google-confirmed renewal evidence', () => {
+// Reads the live database through the Lovable CLI; skipped where that is not installed.
+const hasCli = !spawnSync('lovable', ['--version']).error;
+describe.runIf(hasCli)('Google-confirmed renewal evidence', () => {
   it('records the ₹499 Elite renewal on 18 October, not the September original date', () => {
     const rows = evidence(original, renewed);
     expect(rows).toHaveLength(1);

@@ -12,6 +12,8 @@
  * trading state into Supabase one-shot.
  */
 
+import { readSavedSession } from '@/lib/savedSession';
+
 const KEY = 'algoinsight_guest_mode';
 const CHANGE_EVENT = 'algo:guest-mode-change';
 const REQUIRE_AUTH_EVENT = 'algo:require-auth';
@@ -30,6 +32,21 @@ export function setGuestMode(on: boolean) {
     else localStorage.removeItem(KEY);
   } catch {}
   try { window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: on })); } catch {}
+}
+
+/**
+ * Sets the starting mode of the native apps, before React mounts. They open on
+ * the dashboard, never on the login page, so a signed-out device starts as a
+ * guest. A device with a saved session does not: checking that session can take
+ * almost a minute without a connection, and guest-only prompts such as the
+ * market picker must not open for a signed-in user meanwhile.
+ */
+export function applyNativeStartMode() {
+  try {
+    if (readSavedSession()) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, '1');
+    localStorage.setItem('algoinsight_seen_before', '1');
+  } catch { /* storage blocked: no saved mode */ }
 }
 
 export function subscribeGuestMode(cb: (on: boolean) => void): () => void {

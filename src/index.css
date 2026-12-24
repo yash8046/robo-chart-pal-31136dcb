@@ -51,11 +51,11 @@
     --radius: 0.5rem;
 
     /* Trading-specific tokens */
-    --gain: 142 65% 34%;
+    --gain: 142 65% 31%;
     --gain-foreground: 142 65% 18%;
     --loss: 0 72% 46%;
     --loss-foreground: 0 72% 24%;
-    --warning: 38 92% 42%;
+    --warning: 38 92% 32%;
     --chart-bg: 210 35% 97%;
     --panel-header: 210 28% 92%;
     --glow-primary: var(--primary);
@@ -255,6 +255,11 @@
   :root:not(.dark) [class*="text-foreground/"] {
     color: hsl(var(--foreground) / 0.98) !important;
   }
+
+  /* Faded money and warning text drops below readable contrast on light surfaces. */
+  :root:not(.dark) [class*="text-gain/"] { color: hsl(var(--gain)) !important; }
+  :root:not(.dark) [class*="text-loss/"] { color: hsl(var(--loss)) !important; }
+  :root:not(.dark) [class*="text-warning/"] { color: hsl(var(--warning)) !important; }
 
   :root:not(.dark) .section-heading,
   :root:not(.dark) h1,

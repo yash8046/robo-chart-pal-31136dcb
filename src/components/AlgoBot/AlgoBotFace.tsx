@@ -11,6 +11,10 @@ import { useEffect, useRef, useState } from 'react';
  */
 type Reaction = 'idle' | 'surprised' | 'happy' | 'curious' | 'bounce' | 'dizzy';
 
+/** Idle movement plays twice after appearing or reacting, then rests. Endless loops here redrew
+ *  every screen at full frame rate, once per bot message in the chat. */
+const IDLE_REPEATS = 1;
+
 export default function AlgoBotFace({ size = 28 }: { size?: number }) {
   const ref = useRef<SVGSVGElement | null>(null);
   const [look, setLook] = useState<{ x: number; y: number } | null>(null);
@@ -23,6 +27,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
   const reactTimer = useRef<number | null>(null);
   const scrollTimer = useRef<number | null>(null);
   const lastScrollY = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
+  const scrollDir = useRef(0);
 
   useEffect(() => {
     const handler = (e: PointerEvent) => {
@@ -70,11 +75,15 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
       lastScrollY.current = y;
       if (Math.abs(dy) < 2) return;
       const dir = Math.sign(dy); // +1 down, -1 up
-      setLook({ x: 0, y: dir * 1.8 });
-      setTilt(dir * 4);
-      setReaction('curious');
+      if (dir !== scrollDir.current) { // not on every scroll frame
+        scrollDir.current = dir;
+        setLook({ x: 0, y: dir * 1.8 });
+        setTilt(dir * 4);
+        setReaction('curious');
+      }
       if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
       scrollTimer.current = window.setTimeout(() => {
+        scrollDir.current = 0;
         setReaction('idle');
         setTilt(0);
         setLook(null);
@@ -125,7 +134,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
       transition={{
         y: reaction === 'bounce'
           ? { duration: 0.7, ease: [0.34, 1.56, 0.64, 1] }
-          : { duration: 4, repeat: Infinity, ease: 'easeInOut' },
+          : { duration: 4, repeat: IDLE_REPEATS, ease: 'easeInOut' },
         rotate: reaction === 'bounce'
           ? { duration: 0.7, ease: 'easeOut' }
           : { type: 'spring', stiffness: 140, damping: 12 },
@@ -147,7 +156,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         }}
         transition={{
           duration: reaction === 'bounce' ? 0.7 : reaction === 'surprised' ? 0.5 : 1.6,
-          repeat: reaction === 'bounce' ? 0 : Infinity,
+          repeat: reaction === 'bounce' ? 0 : IDLE_REPEATS,
           ease: 'easeInOut',
         }}
       />
@@ -177,7 +186,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         }}
         transition={{
           duration: reaction === 'bounce' ? 0.65 : 1.8,
-          repeat: reaction === 'bounce' ? 0 : Infinity,
+          repeat: reaction === 'bounce' ? 0 : IDLE_REPEATS,
           ease: 'easeInOut',
         }}
         style={{ transformOrigin: '8px 33px', transformBox: 'fill-box' as any }}
@@ -186,7 +195,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         <rect x="4" y="26" width="6" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
         <motion.circle cx="7" cy="33" r="1.4" fill="currentColor"
           animate={{ opacity: [0.4, 1, 0.4] }}
-          transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} />
+          transition={{ duration: 1.4, repeat: IDLE_REPEATS, ease: 'easeInOut' }} />
       </motion.g>
       <motion.g
         animate={{
@@ -195,7 +204,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         }}
         transition={{
           duration: reaction === 'bounce' ? 0.65 : 1.8,
-          repeat: reaction === 'bounce' ? 0 : Infinity,
+          repeat: reaction === 'bounce' ? 0 : IDLE_REPEATS,
           ease: 'easeInOut',
           delay: reaction === 'bounce' ? 0 : 0.3,
         }}
@@ -205,7 +214,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         <rect x="54" y="26" width="6" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
         <motion.circle cx="57" cy="33" r="1.4" fill="currentColor"
           animate={{ opacity: [0.4, 1, 0.4] }}
-          transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: 0.3 }} />
+          transition={{ duration: 1.4, repeat: IDLE_REPEATS, ease: 'easeInOut', delay: 0.3 }} />
       </motion.g>
 
       {/* Head */}
@@ -225,7 +234,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         }
         transition={
           reaction === 'idle'
-            ? { duration: 4.2, repeat: Infinity, times: [0, 0.34, 0.38, 0.42, 0.6, 0.78, 0.82, 1], ease: 'easeInOut' }
+            ? { duration: 4.2, repeat: IDLE_REPEATS, times: [0, 0.34, 0.38, 0.42, 0.6, 0.78, 0.82, 1], ease: 'easeInOut' }
             : { type: 'spring', stiffness: 260, damping: 15 }
         }
         style={{ transformOrigin: '32px 30px', transformBox: 'fill-box' as any }}
@@ -243,7 +252,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         strokeLinejoin="round"
         fill={reaction === 'surprised' ? 'currentColor' : 'none'}
         animate={{ pathLength: reaction === 'idle' ? [0.85, 1, 0.85] : 1 }}
-        transition={{ duration: reaction === 'idle' ? 3 : 0.3, repeat: reaction === 'idle' ? Infinity : 0, ease: 'easeInOut' }}
+        transition={{ duration: reaction === 'idle' ? 3 : 0.3, repeat: reaction === 'idle' ? IDLE_REPEATS : 0, ease: 'easeInOut' }}
       />
 
       {/* Sparkle burst — replays every time `burst` increments. Eight little

@@ -14,6 +14,7 @@ import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { useLiveStockPrice } from '@/hooks/useLivePrice';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
 import { supabase } from '@/integrations/supabase/client';
+import { currentUser } from '@/lib/currentUser';
 import { getUsdToInrRate, getCachedUsdToInrRate, formatMoneyINR, getActiveCurrency } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
@@ -327,7 +328,11 @@ const makeGuidedTourSeed = (routeSymbol: string): { data: StockFundamentals; can
 };
 
 export default function StockDetailPage() {
-  const { symbol } = useParams<{ symbol: string }>();
+  const { symbol: routeSymbol } = useParams<{ symbol: string }>();
+  // Alerts link with the exchange ending (TCS.NS). Watchlist, positions and recents know the stock as TCS,
+  // so keeping the ending showed it as a second, unsaved stock.
+  const symbol = routeSymbol?.replace(/\.NS$/i, '');
+  const linkedAsIndian = symbol !== routeSymbol;
   const navigate = useNavigate();
   // Similar Stocks / related lists must use the SAME open-stock flow as the
   // rest of the app (recently viewed + configured ad logic + navigation).
@@ -461,7 +466,7 @@ export default function StockDetailPage() {
     if (!symbol || watchlistBusy) return;
     setWatchlistBusy(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await currentUser();
       if (!user) {
         toast.error('Please sign in to use the watchlist');
         return;
@@ -583,7 +588,7 @@ export default function StockDetailPage() {
       const isMetal = METAL_SYMBOLS.has(normalizedSymbol.toUpperCase());
       let rawYahooSym = isMetal
         ? normalizedSymbol.toUpperCase()
-        : stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
+        : stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' && !linkedAsIndian ? normalizedSymbol : `${normalizedSymbol}.NS`));
       let yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
       let name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
@@ -613,7 +618,7 @@ export default function StockDetailPage() {
         // tickers like MU, NVDA, etc. Retry as a plain US symbol before giving up.
         const canRetryAsUs = !isMetal && !stockRow?.yahoo_symbol &&
           !normalizedSymbol.includes('.') && !normalizedSymbol.startsWith('^') &&
-          usMarketEnabled && resolvedRegion === 'IN';
+          usMarketEnabled && !linkedAsIndian && resolvedRegion === 'IN';
         if (!canRetryAsUs) throw primaryErr;
         const usSym = normalizedSymbol.toUpperCase();
         [chartData, intradayData] = await fetchPair(usSym, 'US');
@@ -871,7 +876,7 @@ export default function StockDetailPage() {
       setFetchError(e instanceof Error ? e.message : 'Stock data unavailable');
       setLoading(false);
     }
-  }, [symbol, marketRegion, usMarketEnabled]);
+  }, [symbol, linkedAsIndian, marketRegion, usMarketEnabled]);
 
   useEffect(() => {
     if (isGuidedTourStep) return;
@@ -917,7 +922,7 @@ export default function StockDetailPage() {
     return (
       <div className="flex flex-col h-[100dvh] bg-background">
         <div className="flex items-center gap-3 px-4 pt-4 pb-3 safe-area-top">
-          <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30">
+          <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30">
             <ArrowLeft className="w-5 h-5 text-foreground" />
           </button>
           <div className="h-5 w-32 bg-muted/30 rounded animate-pulse" />
@@ -985,7 +990,7 @@ export default function StockDetailPage() {
   const mainContent = (
     <div className={`flex flex-col ${isMobile ? 'h-[100dvh]' : 'h-full'} bg-background`}>
       <div data-ad-safe-zone-top="stock-detail-header" className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
-        <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
+        <button aria-label="Back" onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
           <ArrowLeft className="w-5 h-5 text-foreground" />
         </button>
         <StockLogo symbol={data.symbol} name={data.name} size="md" />
@@ -1442,7 +1447,7 @@ function FundCard({ icon: Icon, label, value, infoTerm }: { icon: any; label: st
     <div className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
       <div className="flex items-center gap-1.5">
         <Icon className="w-3 h-3 text-muted-foreground/40" />
-        <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{label}</p>
+        <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{label}</p>
         {infoTerm && <InfoButton term={infoTerm} size={11} showLearningHint={false} />}
       </div>
       <p className={`${unavailable ? 'font-sans text-[10px] leading-snug text-muted-foreground/50' : 'font-mono text-sm font-bold text-foreground'}`}>{value}</p>
@@ -1559,7 +1564,7 @@ function ShareholdingBar({ row }: { row: ShareholdingQuarter }) {
           );
         })}
       </div>
-      <div className="grid grid-cols-5 gap-1 text-[9px] font-mono text-muted-foreground/70">
+      <div className="grid grid-cols-5 gap-1 text-[10px] font-mono text-muted-foreground/70">
         {SHAREHOLDING_LABELS.map(({ key, label }) => (
           <div key={key} className="flex flex-col items-center">
             <span>{label}</span>

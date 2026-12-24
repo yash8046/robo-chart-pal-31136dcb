@@ -8,6 +8,7 @@ import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import AiTierBadge from '@/components/AiTierBadge';
 import type { StrategyDefinition, StrategyTrade } from '@/lib/strategyEngine';
+import { aiErrorMessage, aiPayloadMessage } from '@/lib/aiErrors';
 
 interface Props {
   symbol: string;
@@ -114,7 +115,7 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
       });
       if (error) throw error;
       if (data?.error) {
-        const msg = data.message || data.error || 'Unable to explain this trade.';
+        const msg = aiPayloadMessage(data) ?? 'Unable to explain this trade.';
         setErrorMessage(msg);
         toast.error(msg);
         return;
@@ -122,10 +123,8 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
       setExplanation(data.explanation);
       setAiTier(data.aiTier ?? null);
       explanationCache.set(key, { explanation: data.explanation, aiTier: data.aiTier });
-    } catch (err: any) {
-      const msg = err?.message?.includes('402')
-        ? 'AI credits exhausted. Please add funds to continue.'
-        : 'Failed to explain this trade. Please try again.';
+    } catch (err) {
+      const msg = await aiErrorMessage(err, 'Failed to explain this trade. Please try again.');
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
@@ -249,7 +248,7 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
 
             {/* Footer disclaimer (compliance) */}
             <div className="px-4 py-2.5 border-t border-border/20 flex-shrink-0">
-              <p className="text-[9px] text-muted-foreground/60 leading-snug">
+              <p className="text-[10px] text-muted-foreground/60 leading-snug">
                 Educational explanation of a historical backtest trade. Not investment advice.
               </p>
             </div>

@@ -1,7 +1,6 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatMoneyINR } from '@/lib/exchangeRate';
 import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
-import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { fetchKlines } from '@/lib/binanceApi';

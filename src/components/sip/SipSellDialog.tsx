@@ -224,7 +224,7 @@ export default function SipSellDialog({
                   <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                     Quantity
                   </div>
-                  <input
+                  <input aria-label="Units to sell"
                     ref={qtyRef}
                     type="text"
                     inputMode="decimal"
@@ -293,7 +293,7 @@ export default function SipSellDialog({
                     </div>
                   ) : (
                     <>
-                      <input
+                      <input aria-label="Limit price"
                         type="text"
                         inputMode="decimal"
                         placeholder={`Limit price · ${formatINR(marketPriceInr)}`}
@@ -526,25 +526,12 @@ export default function SipSellDialog({
 
 /* ─────────── bits ─────────── */
 
-function Chip({
-  label, value, valueClass,
-}: { label: string; value: string; valueClass?: string }) {
-  return (
-    <div className="flex items-baseline gap-1.5 shrink-0 rounded-xl bg-muted/40 px-3 py-2">
-      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
-      <span className={`text-[12px] font-semibold tabular-nums ${valueClass ?? 'text-foreground'}`}>
-        {value}
-      </span>
-    </div>
-  );
-}
-
 function InfoCell({
   label, value, valueClass,
 }: { label: string; value: string; valueClass?: string }) {
   return (
     <div className="min-w-0 rounded-xl bg-muted/30 px-3 py-2">
-      <div className="text-[9px] uppercase tracking-[0.14em] text-muted-foreground/80 font-semibold">
+      <div className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80 font-semibold">
         {label}
       </div>
       <div

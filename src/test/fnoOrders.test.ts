@@ -134,7 +134,9 @@ describe('F&O expiry settlement', () => {
 
 describe('F&O admin settings', () => {
   it('clamps poll seconds and margin %', () => {
-    expect(clampPollSeconds(1)).toBe(3);
+    expect(clampPollSeconds(0.4)).toBe(0.4);
+    expect(clampPollSeconds(0)).toBe(0.1);
+    expect(clampPollSeconds(600)).toBe(120);
     expect(clampPollSeconds('30')).toBe(30);
     expect(clampMarginPct(12)).toBeCloseTo(0.12);
     expect(clampMarginPct(90)).toBeCloseTo(0.5);
@@ -151,7 +153,10 @@ describe('F&O admin settings', () => {
   it('applies admin lot sizes and hides inactive instruments from new orders', () => {
     setFnoInstruments([{ symbol: 'NIFTY', name: 'Nifty 50', kind: 'index', exchange: 'NSE', underlying_yahoo: '^NSEI', lot_size: 75, strike_step: 50, tick_size: 0.05, expiry_weekday: 2, weekly_expiry: true, iv_factor: 1, fallback_iv: 0.14, is_active: true }, { symbol: 'SENSEX', name: 'BSE Sensex', kind: 'index', exchange: 'BSE', underlying_yahoo: '^BSESN', lot_size: 20, strike_step: 100, tick_size: 0.05, expiry_weekday: 4, weekly_expiry: true, iv_factor: 1, fallback_iv: 0.14, is_active: false }]);
     expect(findInstrument('NIFTY')!.lotSize).toBe(75);
-    expect(activeInstruments().map(i => i.symbol)).toEqual(['NIFTY']);
+    // Database rows are laid over the built-in list; symbols without a row stay available.
+    const active = activeInstruments().map(i => i.symbol);
+    expect(active).toContain('NIFTY');
+    expect(active).not.toContain('SENSEX');
     setFnoInstruments(null);
     expect(findInstrument('NIFTY')!.lotSize).toBe(65);
   });

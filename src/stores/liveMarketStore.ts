@@ -225,14 +225,6 @@ export const useLiveMarketStore = create<LiveMarketState>((set, get) => ({
   },
 }));
 
-/** Direct (non-hook) read helpers — for order placement / imperative code. */
-export function getLiveCryptoQuote(pair: string): LiveQuote | undefined {
-  return useLiveMarketStore.getState().cryptoPrices[pair.toUpperCase()];
-}
-export function getLiveStockQuote(key: string): LiveQuote | undefined {
-  return useLiveMarketStore.getState().stockPrices[key];
-}
-
 /** Minimum requested refresh cadence for a stock sub (ms). */
 export function getStockRefreshMs(sub: StockSubscription | undefined): number {
   if (!sub || sub.refreshMsList.length === 0) return DEFAULT_STOCK_REFRESH_MS;

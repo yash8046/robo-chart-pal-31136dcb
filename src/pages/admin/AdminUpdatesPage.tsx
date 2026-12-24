@@ -1,377 +1,178 @@
-// Admin → App Updates
-//
-// CRUD for the `app_releases` table. Activating a row auto-deactivates other
-// rows for the same platform (handled by DB trigger). Toggling force_update,
-// changing minimum_supported_build, or promoting update_type from optional →
-// recommended → mandatory takes effect within ~60s for all clients (edge
-// function cache TTL) without any code change.
-import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from '@/hooks/use-toast';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Loader2, Plus } from 'lucide-react';
+import { AdminError, AdminPageHeader, RefreshButton } from '@/components/admin/AdminPage';
+import { useConfirm } from '@/components/admin/useConfirm';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Pencil, Trash2, ShieldAlert, ShieldCheck, ArrowUpCircle, Smartphone, Apple, Globe, Power } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { errorMessage, savedRows } from '@/lib/adminRequests';
+import { fromLocalInput, toLocalInput } from '@/lib/localDateTime';
+import { cn } from '@/lib/utils';
 
 type Platform = 'android' | 'ios' | 'web';
 type UpdateType = 'optional' | 'recommended' | 'mandatory';
-
-interface AppRelease {
-  id: string;
-  platform: Platform;
-  version: string;
-  build_number: number;
-  update_type: UpdateType;
-  force_update: boolean;
-  minimum_supported_build: number;
-  release_notes: string;
-  activation_date: string;
-  active: boolean;
-  store_url: string;
-  created_at: string;
-  updated_at: string;
-}
-
-const PLATFORM_META: Record<Platform, { label: string; icon: any }> = {
-  android: { label: 'Android', icon: Smartphone },
-  ios: { label: 'iOS', icon: Apple },
-  web: { label: 'Web', icon: Globe },
+type Release = {
+  id: string; platform: Platform; version: string; build_number: number; update_type: UpdateType; force_update: boolean;
+  minimum_supported_build: number; release_notes: string; activation_date: string; active: boolean; store_url: string;
 };
+type Draft = { id: string | null; platform: Platform; version: string; build: string; type: UpdateType; minimum: string; notes: string; starts: string; active: boolean; url: string };
 
-const EMPTY: Partial<AppRelease> = {
-  platform: 'android',
-  version: '',
-  build_number: 0,
-  update_type: 'optional',
-  force_update: false,
-  minimum_supported_build: 1,
-  release_notes: '',
-  activation_date: new Date().toISOString(),
-  active: true,
-  store_url: '',
+const PLATFORMS: [Platform, string][] = [['android', 'Android'], ['ios', 'iOS'], ['web', 'Website']];
+const TYPES: Record<UpdateType, [label: string, hint: string]> = {
+  optional: ['Optional', 'Users can skip the notice.'],
+  recommended: ['Recommended', 'Users can skip it, and it comes back.'],
+  mandatory: ['Required', 'Every older version is locked until it is updated.'],
 };
+const STORE: Record<Platform, string> = { android: 'https://play.google.com/store/apps/details?id=com.algo.insight', ios: '', web: 'https://www.algoinsight.in' };
+// The app treats the force_update column exactly like the type "mandatory", so this screen shows one choice.
+const typeOf = (r: Release): UpdateType => (r.force_update ? 'mandatory' : r.update_type);
+const label = (r: Pick<Release, 'version' | 'build_number'>) => `version ${r.version} (build ${r.build_number})`;
+const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
-const DRAFT_STORAGE_KEY = 'algoinsight.admin.app_releases.draft.v1';
-
-function loadDraft(): Partial<AppRelease> | null {
-  try {
-    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Partial<AppRelease>) : null;
-  } catch { return null; }
-}
-
-function saveDraft(d: Partial<AppRelease> | null) {
-  try {
-    if (d) sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(d));
-    else sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-  } catch { /* quota / private mode — ignore */ }
-}
+// An unfinished form survives a WebView restart.
+const DRAFT_KEY = 'algoinsight.admin.app_releases.draft.v2';
+const readDraft = (): Draft | null => { try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return null; } };
+const writeDraft = (draft: Draft | null) => { try { if (draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); else sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage is off */ } };
 
 export default function AdminUpdatesPage() {
-  const [rows, setRows] = useState<AppRelease[]>([]);
+  const { confirm, dialog } = useConfirm();
+  const [rows, setRows] = useState<Release[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<Platform>('android');
-  // Restore in-progress edit so tab switches / Android WebView backgrounding
-  // / accidental refreshes don't blow away unsaved work.
-  const [editing, setEditing] = useState<Partial<AppRelease> | null>(() => loadDraft());
+  const [draft, setDraft] = useState<Draft | null>(readDraft);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => writeDraft(draft), [draft]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await (supabase as any)
-      .from('app_releases')
-      .select('*')
-      .order('platform', { ascending: true })
-      .order('build_number', { ascending: false });
-    if (error) toast({ title: 'Failed to load releases', description: error.message, variant: 'destructive' });
-    setRows((data || []) as AppRelease[]);
+    const { data, error: failed } = await supabase.from('app_releases').select('*').order('build_number', { ascending: false });
+    if (failed) setError(errorMessage(failed)); else { setRows(data as Release[]); setError(null); }
     setLoading(false);
-  };
+  }, []);
+  useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => { void load(); }, []);
+  const visible = rows?.filter((r) => r.platform === platform) ?? [];
+  const started = (iso: string) => Date.parse(iso) <= Date.now();
+  const live = visible.find((r) => r.active && started(r.activation_date));
 
-  // Persist editing state on every change so any context loss preserves draft.
-  useEffect(() => { saveDraft(editing); }, [editing]);
+  const lockWarning = (type: UpdateType, build: number, minimum: number) => type === 'mandatory' ? `Every ${PLATFORMS.find(([p]) => p === platform)![1]} user below build ${build} is locked out until they update. Make sure this version is already in the store.`
+    : minimum > 1 ? `Users below build ${minimum} are locked out until they update. Make sure this version is already in the store.` : null;
 
-  const visible = useMemo(() => rows.filter((r) => r.platform === platform), [rows, platform]);
-  const active = useMemo(() => visible.find((r) => r.active) || null, [visible]);
+  const problem = !draft ? null
+    : !/^\d+(\.\d+){0,3}$/.test(draft.version.trim()) ? 'The version looks like 6.01 or 5.0.1.'
+    : !/^[1-9]\d*$/.test(draft.build) ? 'The build number must be a whole number above 0.'
+    : !/^[1-9]\d*$/.test(draft.minimum) ? 'The oldest allowed build must be a whole number above 0.'
+    : Number(draft.minimum) > Number(draft.build) ? 'The oldest allowed build cannot be newer than this release.'
+    : !fromLocalInput(draft.starts) ? 'Pick a date and time.'
+    : draft.url.trim() && !/^https:\/\/\S+$/.test(draft.url.trim()) ? 'The link must start with https://'
+    : draft.active && !draft.url.trim() ? 'Add the link people use to update.' : null;
 
   const save = async () => {
-    if (!editing) return;
-    const payload: any = {
-      platform: editing.platform,
-      version: (editing.version || '').trim(),
-      build_number: Number(editing.build_number) || 0,
-      update_type: editing.update_type || 'optional',
-      force_update: !!editing.force_update,
-      minimum_supported_build: Number(editing.minimum_supported_build) || 1,
-      release_notes: editing.release_notes || '',
-      activation_date: editing.activation_date || new Date().toISOString(),
-      active: !!editing.active,
-      store_url: editing.store_url || '',
-    };
-    if (!payload.version || !payload.build_number) {
-      toast({ title: 'Version and build number are required', variant: 'destructive' });
-      return;
-    }
-
-    const { error } = editing.id
-      ? await (supabase as any).from('app_releases').update(payload).eq('id', editing.id)
-      : await (supabase as any).from('app_releases').insert(payload);
-
-    if (error) {
-      toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
-      return;
-    }
-    toast({ title: editing.id ? 'Release updated' : 'Release created' });
-    setEditing(null);
-    await load();
+    if (!draft || problem) return;
+    const build = Number(draft.build); const minimum = Number(draft.minimum); const starts = fromLocalInput(draft.starts)!;
+    const warning = draft.active ? lockWarning(draft.type, build, minimum) : null;
+    if (warning && await confirm({ title: 'Lock out older versions?', description: warning, confirmLabel: 'Save and lock them out', destructive: true }) === null) return;
+    setBusy('save');
+    try {
+      const row = { platform: draft.platform, version: draft.version.trim(), build_number: build, update_type: draft.type, force_update: draft.type === 'mandatory', minimum_supported_build: minimum, release_notes: draft.notes.trim(), activation_date: starts, active: draft.active, store_url: draft.url.trim() };
+      await savedRows(draft.id ? supabase.from('app_releases').update(row).eq('id', draft.id).select('id') : supabase.from('app_releases').insert(row).select('id'));
+      toast({ title: 'Release saved', description: !draft.active ? 'It is off.' : started(starts) ? 'The app shows it within two minutes.' : `Starts on ${when(starts)}.` });
+      setDraft(null);
+      await load();
+    } catch (e) { toast({ title: 'Release not saved', description: errorMessage(e), variant: 'destructive' }); }
+    setBusy(null);
   };
 
-  const toggleActive = async (row: AppRelease, next: boolean) => {
-    const { error } = await (supabase as any).from('app_releases').update({ active: next }).eq('id', row.id);
-    if (error) { toast({ title: 'Toggle failed', description: error.message, variant: 'destructive' }); return; }
-    toast({ title: next ? `v${row.version} is now active for ${PLATFORM_META[row.platform].label}` : 'Release disabled' });
-    await load();
+  const change = async (r: Release, work: () => PromiseLike<unknown>, done: string) => {
+    setBusy(r.id);
+    try { await work(); toast({ title: done, description: label(r) }); await load(); }
+    catch (e) { toast({ title: 'Not changed', description: errorMessage(e), variant: 'destructive' }); }
+    setBusy(null);
+  };
+  const setActive = async (r: Release, on: boolean) => {
+    const warning = on ? lockWarning(typeOf(r), r.build_number, r.minimum_supported_build) : null;
+    if (warning && await confirm({ title: 'Lock out older versions?', description: warning, confirmLabel: 'Turn on and lock them out', destructive: true }) === null) return;
+    void change(r, () => savedRows(supabase.from('app_releases').update({ active: on }).eq('id', r.id).select('id')), on ? 'Release is on' : 'Release is off');
+  };
+  const remove = async (r: Release) => {
+    if (await confirm({ title: `Delete ${label(r)}?`, description: r.active ? 'Its notice disappears from the app.' : 'It is off, so users notice nothing.', confirmLabel: 'Delete release', destructive: true }) === null) return;
+    void change(r, () => savedRows(supabase.from('app_releases').delete().eq('id', r.id).select('id')), 'Release deleted');
   };
 
-  const remove = async (row: AppRelease) => {
-    if (!confirm(`Delete release v${row.version} (build ${row.build_number})?`)) return;
-    const { error } = await (supabase as any).from('app_releases').delete().eq('id', row.id);
-    if (error) { toast({ title: 'Delete failed', description: error.message, variant: 'destructive' }); return; }
-    toast({ title: 'Release deleted' });
-    await load();
-  };
+  const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
+  const edit = (r: Release) => setDraft({ id: r.id, platform: r.platform, version: r.version, build: String(r.build_number), type: typeOf(r), minimum: String(r.minimum_supported_build), notes: r.release_notes ?? '', starts: toLocalInput(r.activation_date), active: r.active, url: r.store_url ?? '' });
+  const create = () => setDraft({ id: null, platform, version: '', build: '', type: 'optional', minimum: '1', notes: '', starts: toLocalInput(new Date().toISOString()), active: true, url: STORE[platform] });
 
   return (
-    <div className="space-y-4 p-3 sm:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold">App Updates</h1>
-        </div>
-        <Button onClick={() => setEditing({ ...EMPTY, platform })} size="sm" className="h-9">
-          <Plus className="mr-1.5 h-4 w-4" /> New release
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <AdminPageHeader title="App updates" description="Tells users of older versions that an update is in the store, or makes them update.">
+        <RefreshButton onClick={load} loading={loading} />
+        <Button size="sm" onClick={create}><Plus className="h-4 w-4" /> New release</Button>
+      </AdminPageHeader>
+      <AdminError message={error} onRetry={load} />
+      <Tabs value={platform} onValueChange={(v) => setPlatform(v as Platform)}><TabsList>{PLATFORMS.map(([p, name]) => <TabsTrigger key={p} value={p}>{name}</TabsTrigger>)}</TabsList></Tabs>
+      {rows && <p className="text-sm text-muted-foreground">{live ? <>Now shown to older versions: <span className="font-medium text-foreground">{label(live)}</span></> : 'No update notice is shown now.'}</p>}
 
-      <Tabs value={platform} onValueChange={(v) => setPlatform(v as Platform)}>
-        <TabsList className="w-full sm:w-auto">
-          {(['android', 'ios', 'web'] as Platform[]).map((p) => {
-            const meta = PLATFORM_META[p];
-            const Icon = meta.icon;
-            return (
-              <TabsTrigger key={p} value={p} className="flex-1 sm:flex-none">
-                <Icon className="mr-1.5 h-3.5 w-3.5" /> {meta.label}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
-      </Tabs>
-
-      {active && (
-        <Card className="border-primary/40 bg-primary/5 p-3 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <ShieldCheck className="h-5 w-5 text-primary flex-shrink-0" />
-              <div className="min-w-0">
-                <div className="text-sm font-semibold truncate">
-                  Active: v{active.version} · build {active.build_number}
-                </div>
-                <div className="text-[11px] text-muted-foreground">
-                  Min: {active.minimum_supported_build} · Force: {active.force_update ? 'on' : 'off'} · {active.update_type}
-                </div>
-              </div>
-            </div>
-            <Badge variant="secondary" className="font-mono text-[10px]">
-              {PLATFORM_META[active.platform].label}
-            </Badge>
-          </div>
-        </Card>
-      )}
-
-      {/* Mobile: stacked cards */}
-      <div className="space-y-2 sm:hidden">
-        {loading ? (
-          <div className="rounded-xl border border-border px-3 py-6 text-center text-sm text-muted-foreground">Loading…</div>
-        ) : visible.length === 0 ? (
-          <div className="rounded-xl border border-border px-3 py-6 text-center text-sm text-muted-foreground">No releases yet for this platform.</div>
-        ) : (
-          visible.map((r) => (
-            <Card key={r.id} className="p-3 space-y-2">
-              <div className="flex items-start justify-between gap-2">
+      <Card className="border-border/50 bg-muted/30">
+        {visible.length === 0 ? <p className="p-10 text-center text-sm text-muted-foreground">{loading ? 'Loading…' : error ? 'Could not load the releases.' : 'No releases yet.'}</p> : (
+          <ul className="divide-y divide-border/50">
+            {visible.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <div className="font-semibold text-sm truncate">v{r.version} · build {r.build_number}</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {new Date(r.activation_date).toLocaleDateString('en-GB')} · min {r.minimum_supported_build}
-                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium">{r.version}<span className="font-normal text-muted-foreground">build {r.build_number}</span>
+                    <Badge variant="outline" className={cn('font-normal', typeOf(r) === 'mandatory' && 'border-destructive/40 text-destructive')}>{TYPES[typeOf(r)][0]}</Badge></div>
+                  <p className="text-xs text-muted-foreground">{!r.active ? 'Off' : started(r.activation_date) ? `On since ${when(r.activation_date)}` : `Starts on ${when(r.activation_date)}`}{r.minimum_supported_build > 1 && `, builds below ${r.minimum_supported_build} are locked out`}</p>
                 </div>
-                <Badge variant={r.update_type === 'mandatory' ? 'destructive' : r.update_type === 'recommended' ? 'default' : 'secondary'} className="capitalize text-[10px]">
-                  {r.update_type}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between border-t border-border/40 pt-2">
-                <label className="flex items-center gap-2 text-[12px]">
-                  <Switch checked={r.active} onCheckedChange={(v) => toggleActive(r, v)} />
-                  <span>Active</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  {r.force_update && <span title="Force update on"><ShieldAlert className="h-4 w-4 text-destructive" /></span>}
-                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => remove(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                <div className="flex items-center gap-1.5">
+                  <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => edit(r)}>Edit</Button>
+                  <Button size="sm" variant="ghost" disabled={!!busy} className="text-destructive" onClick={() => remove(r)}>Delete</Button>
+                  <Switch checked={r.active} disabled={!!busy} onCheckedChange={(on) => setActive(r, on)} aria-label={`${label(r)} on`} />
                 </div>
-              </div>
-            </Card>
-          ))
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
+      </Card>
 
-      {/* Desktop: grid table */}
-      <div className="hidden sm:block rounded-xl border border-border">
-        <div className="grid grid-cols-12 gap-2 border-b border-border bg-muted/40 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <div className="col-span-2">Version</div>
-          <div className="col-span-1">Build</div>
-          <div className="col-span-2">Type</div>
-          <div className="col-span-1">Min</div>
-          <div className="col-span-1">Force</div>
-          <div className="col-span-2">Activation</div>
-          <div className="col-span-1">Active</div>
-          <div className="col-span-2 text-right">Actions</div>
-        </div>
-        {loading ? (
-          <div className="px-3 py-6 text-center text-sm text-muted-foreground">Loading…</div>
-        ) : visible.length === 0 ? (
-          <div className="px-3 py-6 text-center text-sm text-muted-foreground">No releases yet for this platform.</div>
-        ) : (
-          visible.map((r) => (
-            <div key={r.id} className="grid grid-cols-12 items-center gap-2 border-t border-border px-3 py-2 text-sm">
-              <div className="col-span-2 truncate font-medium">v{r.version}</div>
-              <div className="col-span-1">{r.build_number}</div>
-              <div className="col-span-2">
-                <Badge variant={r.update_type === 'mandatory' ? 'destructive' : r.update_type === 'recommended' ? 'default' : 'secondary'} className="capitalize">
-                  {r.update_type}
-                </Badge>
-              </div>
-              <div className="col-span-1">{r.minimum_supported_build}</div>
-              <div className="col-span-1">
-                {r.force_update ? <ShieldAlert className="h-4 w-4 text-destructive" /> : <span className="text-muted-foreground">—</span>}
-              </div>
-              <div className="col-span-2 truncate text-xs text-muted-foreground">
-                {new Date(r.activation_date).toLocaleString('en-GB')}
-              </div>
-              <div className="col-span-1">
-                <Switch checked={r.active} onCheckedChange={(v) => toggleActive(r, v)} />
-              </div>
-              <div className="col-span-2 flex justify-end gap-1">
-                <Button size="icon" variant="ghost" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>
-                <Button size="icon" variant="ghost" onClick={() => remove(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-              </div>
+      <Dialog open={!!draft} onOpenChange={(open) => { if (!open && busy !== 'save') setDraft(null); }}>
+        <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
+          <DialogHeader><DialogTitle>{draft?.id ? 'Edit release' : 'New release'}</DialogTitle><DialogDescription>For {PLATFORMS.find(([p]) => p === draft?.platform)?.[1]}. Turning it on replaces the release that is on now.</DialogDescription></DialogHeader>
+          {draft && <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field id="rel-version" label="Version"><Input id="rel-version" value={draft.version} onChange={(e) => set({ version: e.target.value })} placeholder="6.01" /></Field>
+              <Field id="rel-build" label="Build number"><Input id="rel-build" inputMode="numeric" value={draft.build} onChange={(e) => set({ build: e.target.value.trim() })} placeholder="601" /></Field>
             </div>
-          ))
-        )}
-      </div>
-
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editing?.id ? 'Edit release' : 'New release'}</DialogTitle>
-          </DialogHeader>
-
-          {editing && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label>Platform</Label>
-                  <Select value={editing.platform} onValueChange={(v) => setEditing({ ...editing, platform: v as Platform })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="android">Android</SelectItem>
-                      <SelectItem value="ios">iOS</SelectItem>
-                      <SelectItem value="web">Web</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Update type</Label>
-                  <Select value={editing.update_type} onValueChange={(v) => setEditing({ ...editing, update_type: v as UpdateType })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="optional">Optional</SelectItem>
-                      <SelectItem value="recommended">Recommended</SelectItem>
-                      <SelectItem value="mandatory">Mandatory</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label>Version (e.g. 5.0.1)</Label>
-                  <Input value={editing.version || ''} onChange={(e) => setEditing({ ...editing, version: e.target.value })} />
-                </div>
-                <div>
-                  <Label>Build number</Label>
-                  <Input type="number" inputMode="numeric" value={editing.build_number ?? ''} onChange={(e) => setEditing({ ...editing, build_number: Number(e.target.value) })} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label>Minimum supported build</Label>
-                  <Input type="number" inputMode="numeric" value={editing.minimum_supported_build ?? 1} onChange={(e) => setEditing({ ...editing, minimum_supported_build: Number(e.target.value) })} />
-                  <p className="mt-1 text-[11px] text-muted-foreground">Clients with a lower build are blocked server-side.</p>
-                </div>
-                <div>
-                  <Label>Activation date</Label>
-                  <Input
-                    type="datetime-local"
-                    value={editing.activation_date ? new Date(editing.activation_date).toISOString().slice(0, 16) : ''}
-                    onChange={(e) => setEditing({ ...editing, activation_date: new Date(e.target.value).toISOString() })}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <Label>Store URL</Label>
-                <Input value={editing.store_url || ''} placeholder="https://play.google.com/store/apps/details?id=…" onChange={(e) => setEditing({ ...editing, store_url: e.target.value })} />
-              </div>
-
-              <div>
-                <Label>Release notes</Label>
-                <Textarea rows={4} value={editing.release_notes || ''} onChange={(e) => setEditing({ ...editing, release_notes: e.target.value })} />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2">
-                <div>
-                  <div className="text-sm font-medium">Force update</div>
-                  <div className="text-[11px] text-muted-foreground">Block all clients below the latest build, even if min-build is older.</div>
-                </div>
-                <Switch checked={!!editing.force_update} onCheckedChange={(v) => setEditing({ ...editing, force_update: v })} />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2">
-                <div>
-                  <div className="text-sm font-medium flex items-center gap-1"><Power className="h-3.5 w-3.5" /> Active</div>
-                  <div className="text-[11px] text-muted-foreground">Activating this row will deactivate other releases for the same platform.</div>
-                </div>
-                <Switch checked={!!editing.active} onCheckedChange={(v) => setEditing({ ...editing, active: v })} />
-              </div>
-            </div>
-          )}
-
+            <Field id="rel-type" label="Notice" hint={TYPES[draft.type][1]}>
+              <Select value={draft.type} onValueChange={(v) => set({ type: v as UpdateType })}><SelectTrigger id="rel-type"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(TYPES).map(([value, [name]]) => <SelectItem key={value} value={value}>{name}</SelectItem>)}</SelectContent></Select>
+            </Field>
+            <Field id="rel-min" label="Oldest allowed build" hint="Older builds are locked until they are updated. 1 allows all."><Input id="rel-min" inputMode="numeric" value={draft.minimum} onChange={(e) => set({ minimum: e.target.value.trim() })} /></Field>
+            <Field id="rel-start" label="Starts" hint="Your local time."><Input id="rel-start" type="datetime-local" value={draft.starts} onChange={(e) => set({ starts: e.target.value })} /></Field>
+            <Field id="rel-url" label="Update link"><Input id="rel-url" type="url" value={draft.url} onChange={(e) => set({ url: e.target.value })} placeholder={draft.platform === 'ios' ? 'https://apps.apple.com/app/id…' : STORE[draft.platform]} /></Field>
+            <Field id="rel-notes" label="What is new"><Textarea id="rel-notes" rows={4} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
+            <div className="flex items-center justify-between gap-3"><Label htmlFor="rel-active">On</Label><Switch id="rel-active" checked={draft.active} onCheckedChange={(active) => set({ active })} /></div>
+            {problem && <p role="status" className="text-xs text-warning">{problem}</p>}
+          </div>}
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button onClick={save}>
-              <ArrowUpCircle className="mr-2 h-4 w-4" /> {editing?.id ? 'Save changes' : 'Create release'}
-            </Button>
+            <Button variant="outline" disabled={busy === 'save'} onClick={() => setDraft(null)}>Cancel</Button>
+            <Button disabled={!!problem || !!busy} onClick={save}>{busy === 'save' && <Loader2 className="h-4 w-4 animate-spin" />} Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {dialog}
     </div>
   );
+}
+
+function Field({ id, label: text, hint, children }: { id: string; label: string; hint?: string; children: ReactNode }) {
+  return <div className="space-y-1.5"><Label htmlFor={id}>{text}</Label>{children}{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>;
 }

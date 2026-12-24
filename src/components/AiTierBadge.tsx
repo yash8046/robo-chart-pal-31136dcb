@@ -56,7 +56,7 @@ export default function AiTierBadge({ tier, size = 'sm', showFreeHint = false, c
       <Link
         to="/credits"
         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider transition-all active:scale-95 ${
-          size === 'sm' ? 'text-[8px]' : 'text-[9px]'
+          size === 'sm' ? 'text-[10px]' : 'text-[10px]'
         } ${className}`}
         style={{
           color: 'hsl(199 89% 65%)',
@@ -97,7 +97,7 @@ export default function AiTierBadge({ tier, size = 'sm', showFreeHint = false, c
   return (
     <span
       className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-        size === 'sm' ? 'text-[8px]' : 'text-[9px]'
+        size === 'sm' ? 'text-[10px]' : 'text-[10px]'
       } ${className}`}
       style={{
         color: meta.color,

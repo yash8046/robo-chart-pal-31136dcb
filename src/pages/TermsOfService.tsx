@@ -2,6 +2,7 @@ import TopBar from '@/components/TopBar';
 import DesktopLayout from '@/components/DesktopLayout';
 import { FileText, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { isAppleStore } from '@/lib/appleBillingService';
 
 export default function TermsOfService() {
   return (
@@ -11,7 +12,7 @@ export default function TermsOfService() {
         <div className="flex-1 overflow-y-auto scrollbar-thin">
           <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-6 pb-[calc(6rem+env(safe-area-inset-bottom))]">
             <div className="flex items-center gap-3">
-              <Link to="/" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors">
+              <Link aria-label="Back" to="/" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors">
                 <ArrowLeft className="w-4 h-4" />
               </Link>
               <FileText className="w-5 h-5 text-primary" />
@@ -58,9 +59,11 @@ export default function TermsOfService() {
               <Section title="6. Credits & paid plans">
                 <ul className="list-disc list-inside space-y-1 text-xs">
                   <li>Free credits are granted daily for AI-powered features and expire per the rules shown in <em>Credits</em>.</li>
-                  <li>Paid plans and credit top-ups are processed by Razorpay (web) or Google Play (Android). We never receive your card or bank details.</li>
+                  <li>Paid plans and credit top-ups are processed by {isAppleStore() ? 'Apple through your Apple Account' : 'Razorpay (web), Google Play (Android) or Apple (iPhone and iPad)'}. We never receive your card or bank details.</li>
                   <li>Subscriptions auto-renew until cancelled in the respective billing portal.</li>
-                  <li>Refunds: Google Play purchases follow Google's refund policy. Razorpay purchases are refundable within 7 days if the feature was not used; thereafter only for billing errors.</li>
+                  <li>Refunds: {isAppleStore()
+                    ? 'App Store purchases are refunded by Apple under its refund policy.'
+                    : "Google Play purchases follow Google's refund policy and App Store purchases follow Apple's. Razorpay purchases are refundable within 7 days if the feature was not used; thereafter only for billing errors."}</li>
                   <li>Credits and virtual currency are non-refundable and non-transferable.</li>
                 </ul>
               </Section>

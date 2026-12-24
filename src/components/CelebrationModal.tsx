@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Trophy, Star, Sparkles, Target } from 'lucide-react';
+import { Trophy, Star, Sparkles, Target } from 'lucide-react';
 import type { CelebrationEvent } from '@/hooks/useGamification';
 import { Capacitor } from '@capacitor/core';
 import GlassPopup from '@/components/ui/glass-popup';
@@ -85,7 +85,8 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
       ? <Target className="w-5 h-5 text-primary" />
       : <Trophy className="w-5 h-5 text-primary" />;
 
-  const titleText = isLevelUp ? 'Level Up' : isMission ? 'Mission Complete' : 'Achievement Unlocked';
+  const unlocked = ev.achievement ? [ev.achievement, ...(ev.others ?? [])] : [];
+  const titleText = isLevelUp ? 'Level Up' : isMission ? 'Mission Complete' : unlocked.length > 1 ? `${unlocked.length} Achievements Unlocked` : 'Achievement Unlocked';
 
   return (
     <GlassPopup
@@ -112,7 +113,7 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
         </div>
 
         {/* Label */}
-        <p className="text-[9px] uppercase tracking-[0.2em] text-primary font-bold mb-1">{titleText}</p>
+        <p className="text-[10px] uppercase tracking-[0.2em] text-primary font-bold mb-1">{titleText}</p>
 
         {isLevelUp ? (
           <>
@@ -122,7 +123,7 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
         ) : isMission ? (
           <>
             <p className="text-base font-bold text-foreground">{ev.missionTitle}</p>
-            <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
+            <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold"
               style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
             >
               +{ev.xpGained} XP
@@ -130,18 +131,29 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
           </>
         ) : (
           <>
-            <p className="text-base font-bold text-foreground">{localizeMoneyText(ev.achievement?.title || '')}</p>
-            <p className="text-[11px] text-foreground/50 mt-0.5">{localizeMoneyText(ev.achievement?.description || '')}</p>
-            <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
-              style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
-            >
-              +{ev.achievement?.xpReward} XP
-            </div>
+            {unlocked.length > 1 ? (
+              <ul className="mx-auto max-h-40 max-w-[240px] space-y-1 overflow-y-auto text-sm font-semibold text-foreground">
+                {unlocked.map((a) => <li key={a.id}>{localizeMoneyText(a.title)}</li>)}
+              </ul>
+            ) : (
+              <>
+                <p className="text-base font-bold text-foreground">{localizeMoneyText(ev.achievement?.title || '')}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{localizeMoneyText(ev.achievement?.description || '')}</p>
+              </>
+            )}
+            {/* Free plans keep achievements on the device and earn no XP for them. */}
+            {!ev.deviceOnly && (
+              <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
+              >
+                +{unlocked.reduce((sum, a) => sum + a.xpReward, 0)} XP
+              </div>
+            )}
           </>
         )}
 
         {/* Progress bar */}
-        <div className="mt-3 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+        <div className="mt-3 h-1 rounded-full overflow-hidden" style={{ background: 'hsl(var(--muted))' }}>
           <div className="h-full rounded-full animate-[grow_1s_ease-out_forwards]"
             style={{
               width: '100%',
@@ -152,7 +164,7 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
 
         <button
           onClick={handleDismiss}
-          className="mt-3 text-[10px] text-foreground/30 hover:text-foreground/60 transition-colors"
+          className="mt-2 min-h-8 px-4 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           Tap to dismiss
         </button>

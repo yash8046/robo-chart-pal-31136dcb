@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { CalendarX2 } from 'lucide-react';
 import { getAllMarketStatuses, type MarketStatus } from '@/lib/tradingCalendar';
+import { useTradingHolidays } from '@/lib/fno/config';
 
 const SHOWN_KEY_PREFIX = 'marketHolidayBannerShown:';
 
@@ -19,8 +20,10 @@ function todayKey() {
 export default function MarketClosedBanner() {
   const [open, setOpen] = useState(false);
   const [statuses, setStatuses] = useState(() => getAllMarketStatuses());
+  const calendarReady = useTradingHolidays();
 
   useEffect(() => {
+    if (!calendarReady) return;
     const key = SHOWN_KEY_PREFIX + todayKey();
     if (sessionStorage.getItem(key)) return;
     const s = getAllMarketStatuses();
@@ -30,7 +33,7 @@ export default function MarketClosedBanner() {
       setOpen(true);
       sessionStorage.setItem(key, '1');
     }
-  }, []);
+  }, [calendarReady]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

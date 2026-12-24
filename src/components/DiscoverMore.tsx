@@ -331,7 +331,8 @@ function RailSkeleton({ count }: { count: number }) {
   return (
     <div className={RAIL_CLS}>
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className={`${CARD_CLS} animate-pulse`}>
+        // Still: shown only until the rail is scrolled into view, so nobody sees it pulse.
+        <div key={i} className={CARD_CLS}>
           <div className="flex items-start gap-2.5">
             <div className="h-[38px] w-[38px] rounded-[11px] bg-muted/40" />
             <div className="flex-1 space-y-1.5 pt-1">

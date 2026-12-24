@@ -94,7 +94,7 @@ export default function TickerTapePage() {
           onValueChange={([v]) => typeof v === 'number' && set({ speedSeconds: v })}
           aria-label="Ticker scroll speed"
         />
-        <p className="text-[10px] text-muted-foreground">Lower = faster. 60s feels ZeroStake-like.</p>
+        <p className="text-[10px] text-muted-foreground">Lower = faster.</p>
       </section>
 
       {!prefs.enabled && (

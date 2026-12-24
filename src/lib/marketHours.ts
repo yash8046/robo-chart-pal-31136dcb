@@ -112,16 +112,6 @@ export function getStockMarketSlots(market: 'IN' | 'US', userTz: string, refUtcM
   }));
 }
 
-export const TOP_MOVERS_FREQUENCIES: { value: string; label: string }[] = [
-  { value: 'off',        label: 'Off' },
-  { value: 'open',       label: 'At market open' },
-  { value: 'open_close', label: 'At open & close' },
-  { value: '30m',        label: 'Every 30 minutes' },
-  { value: '1h',         label: 'Every hour' },
-  { value: '2h',         label: 'Every 2 hours' },
-  { value: 'eod',        label: 'End of trading day' },
-];
-
 /**
  * Crypto runs 24/7, so scheduled notifications are anchored to the user's local
  * day in their own timezone. Each slot fires daily at the listed user-local time.
@@ -131,13 +121,6 @@ export const CRYPTO_SCHEDULED_SLOTS: { id: string; hour: number; minute: number;
   { id: 'morning_brief', hour: 8,  minute: 30, label: 'Morning brief' },
   { id: 'midday',        hour: 12, minute: 0, label: 'Midday summary' },
   { id: 'eod_summary',   hour: 21, minute: 0, label: 'End-of-day summary' },
-];
-
-/** Event-driven crypto notifications. No schedule — fire when triggered. */
-export const CRYPTO_EVENT_SLOTS: { id: string; label: string; desc: string }[] = [
-  { id: 'limit_executed',  label: 'Limit order executed', desc: 'When a pending limit order fills' },
-  { id: 'stop_loss_hit',   label: 'Stop loss hit',        desc: 'When a bracket stop loss triggers' },
-  { id: 'take_profit_hit', label: 'Take profit hit',      desc: 'When a bracket target triggers' },
 ];
 
 /** Crypto scheduled slots projected to a specific user timezone, ready for UI. */

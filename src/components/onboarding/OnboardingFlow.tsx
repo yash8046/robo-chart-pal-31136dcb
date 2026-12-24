@@ -687,7 +687,7 @@ function StepRegion({
                     }}
                   >
                     <span className="text-[13px] font-mono font-bold text-[#2DD4BF] tracking-tight">{opt.balance}</span>
-                    <span className="text-[9.5px] font-semibold text-muted-foreground/80 uppercase tracking-wider">virtual</span>
+                    <span className="text-[10px] font-semibold text-muted-foreground/80 uppercase tracking-wider">virtual</span>
                   </div>
                   <p className="text-[10px] text-muted-foreground/70 mt-1 leading-snug">{opt.balanceLabel}</p>
                 </div>
@@ -778,7 +778,7 @@ function StepProfile({
             className="onb-input"
           />
           {profile.contact_number.replace(/\D/g, '').length >= minPhoneDigits(profile.country) && !phoneValid && (
-            <p className="mt-1 text-[11px] text-red-400">
+            <p className="mt-1 text-[11px] text-red-700 dark:text-red-400">
               That doesn't look like a real number. Please enter your actual phone number.
             </p>
           )}
@@ -1011,7 +1011,7 @@ function StockMarketCard({
           <p className="text-[13px] font-bold text-foreground">{meta.label.replace(' (NSE/BSE)', '')}</p>
         </div>
         <div className="text-right">
-          <p className="text-[9.5px] text-muted-foreground/70 uppercase tracking-wider">Open · Close</p>
+          <p className="text-[10px] text-muted-foreground/70 uppercase tracking-wider">Open · Close</p>
           <p className="text-[10.5px] font-mono text-[#2DD4BF]">
             {fmtLocal(open)} – {fmtLocal(close)}
           </p>
@@ -1071,7 +1071,7 @@ function Row({
         <p className="text-[12px] font-semibold text-foreground">{label}</p>
         {desc && <p className="text-[10px] text-muted-foreground/70 leading-snug">{desc}</p>}
       </div>
-      <Switch checked={checked} onCheckedChange={(v) => { haptics.light(); onChange(v); }} />
+      <Switch aria-label={label} checked={checked} onCheckedChange={(v) => { haptics.light(); onChange(v); }} />
     </div>
   );
 }

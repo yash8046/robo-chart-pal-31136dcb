@@ -12,7 +12,7 @@
  * Only symbols currently subscribed (ref-counted in the store) are fetched.
  * The whole loop pauses when the document is hidden.
  */
-import { connectAllMiniTickerWebSocket } from '@/lib/binanceApi';
+import { connectAllMiniTickerWebSocket, type MiniTick } from '@/lib/binanceApi';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getStockQuote } from '@/lib/stocks/stocksApi';
 import {
@@ -41,6 +41,7 @@ const TICK_MS = 1_000;
 const IDLE_MS = 2 * 60 * 1000; // 2 minutes of no interaction → slow down
 const IDLE_MULTIPLIER = 3;
 const OFF_HOURS_MIN_MS = 15 * 60 * 1000; // 15 min when the market is closed
+const UNPRICED_RETRY_MS = 10_000;
 
 function noteInteraction() {
   lastInteractionAt = Date.now();
@@ -144,13 +145,16 @@ async function stockTick() {
 
     // Base cadence: min across subs. Bump when idle or market closed.
     let effective = getStockRefreshMs(sub) * idleBoost;
-    if (!marketOpen) effective = Math.max(effective, OFF_HOURS_MIN_MS);
 
     // A symbol we have never priced must be fetched even when its market is
     // closed — otherwise watchlists render ₹0 all weekend. Once we hold a
     // quote, closed markets fall back to the slow off-hours cadence.
+    // Without one, retry at a steady pace: a symbol that keeps failing used to
+    // be asked for again every second.
     const hasQuote = !!useLiveMarketStore.getState().stockPrices[key];
-    if (hasQuote && sub.nextDueAt > now) continue;
+    if (!hasQuote) effective = Math.max(effective, UNPRICED_RETRY_MS);
+    else if (!marketOpen) effective = Math.max(effective, OFF_HOURS_MIN_MS);
+    if (sub.nextDueAt > now) continue;
 
     due.push(key);
     // Reserve the next-due slot immediately so we don't double-schedule if
@@ -190,43 +194,61 @@ function stopStockLoop() {
   }
 }
 
+/** How long the feed outlives the last coin on screen, so moving between crypto pages does not reconnect. */
+const CRYPTO_LINGER_MS = 15_000;
+let cryptoLinger: number | null = null;
+let cryptoSubsWatch: (() => void) | null = null;
+
+function closeCryptoFeed() {
+  if (cryptoLinger != null) { window.clearTimeout(cryptoLinger); cryptoLinger = null; }
+  cryptoWsCleanup?.();
+  cryptoWsCleanup = null;
+}
+
+/** One Binance socket for the whole app. It carries every coin on the exchange each second, so it is open
+ *  only while a coin is on screen and the app is in the foreground. */
+function syncCryptoFeed() {
+  const wanted = Object.keys(useLiveMarketStore.getState().cryptoSubs).length > 0;
+  if (document.hidden) return closeCryptoFeed();
+  if (!wanted) {
+    if (cryptoWsCleanup && cryptoLinger == null) cryptoLinger = window.setTimeout(closeCryptoFeed, CRYPTO_LINGER_MS);
+    return;
+  }
+  if (cryptoLinger != null) { window.clearTimeout(cryptoLinger); cryptoLinger = null; }
+  if (!cryptoWsCleanup) cryptoWsCleanup = connectAllMiniTickerWebSocket(applyCryptoBatch, undefined, symbol => !!useLiveMarketStore.getState().cryptoSubs[symbol]);
+}
+
+function applyCryptoBatch(batch: MiniTick[]) {
+  if (!batch.length) return;
+  useLiveMarketStore.getState().setManyCryptoPrices(batch.map((t): [string, LiveQuote] => {
+    const change = t.lastPrice - t.open;
+    return [t.symbol, {
+      price: t.lastPrice,
+      changePct: t.open > 0 ? (change / t.open) * 100 : 0,
+      change,
+      open: t.open,
+      high: t.high,
+      low: t.low,
+      volume: t.volume,
+      quoteVolume: t.quoteVolume,
+      ts: Date.now(),
+    }];
+  }));
+}
+
 export function startLiveMarket() {
   if (started) return;
   started = true;
   attachInteractionListeners();
 
-  // ── Single Binance WebSocket ──
-  cryptoWsCleanup = connectAllMiniTickerWebSocket((batch) => {
-    const subs = useLiveMarketStore.getState().cryptoSubs;
-    if (Object.keys(subs).length === 0) return;
-    const updates: Array<[string, LiveQuote]> = [];
-    for (const t of batch) {
-      if (!subs[t.symbol]) continue;
-      const changePct = t.open > 0 ? ((t.lastPrice - t.open) / t.open) * 100 : 0;
-      updates.push([
-        t.symbol,
-        {
-          price: t.lastPrice,
-          changePct,
-          change: t.lastPrice - t.open,
-          open: t.open,
-          high: t.high,
-          low: t.low,
-          volume: t.volume,
-          quoteVolume: t.quoteVolume,
-          ts: Date.now(),
-        },
-      ]);
-    }
-    if (updates.length > 0) {
-      useLiveMarketStore.getState().setManyCryptoPrices(updates);
-    }
-  });
+  cryptoSubsWatch = useLiveMarketStore.subscribe((state, prev) => { if (state.cryptoSubs !== prev.cryptoSubs) syncCryptoFeed(); });
+  syncCryptoFeed();
 
   // ── Single Yahoo polling loop ──
   scheduleStockLoop();
   visListener = () => {
     if (typeof document === 'undefined') return;
+    syncCryptoFeed();
     if (document.hidden) {
       stopStockLoop();
     } else {
@@ -245,8 +267,9 @@ export function startLiveMarket() {
 export function stopLiveMarket() {
   if (!started) return;
   started = false;
-  cryptoWsCleanup?.();
-  cryptoWsCleanup = null;
+  cryptoSubsWatch?.();
+  cryptoSubsWatch = null;
+  closeCryptoFeed();
   stopStockLoop();
   if (visListener) {
     document.removeEventListener('visibilitychange', visListener);

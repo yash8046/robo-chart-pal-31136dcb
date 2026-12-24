@@ -63,7 +63,7 @@ const PUSH_ROWS: { key: keyof PushPrefs; label: string; desc: string }[] = [
 ];
 
 export default function NotificationsMarketsSection() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [loaded, setLoaded] = useState(false);
   const [pushPrefs, setPushPrefs] = useState<PushPrefs>(PUSH_DEFAULTS);
@@ -187,7 +187,7 @@ export default function NotificationsMarketsSection() {
     return (
       <section className="px-4 pt-6">
         <div className="rounded-2xl p-4 border border-border/20 bg-card/40 text-[11px] text-muted-foreground">
-          Loading notification preferences…
+          {!user && !authLoading ? 'Sign in to manage notification preferences.' : 'Loading notification preferences…'}
         </div>
       </section>
     );
@@ -213,7 +213,7 @@ export default function NotificationsMarketsSection() {
             Master switch — turn everything off without losing your settings.
           </p>
         </div>
-        <Switch checked={prefs.notifications_enabled} onCheckedChange={(v) => save({ notifications_enabled: v })} />
+        <Switch aria-label="All notifications" checked={prefs.notifications_enabled} onCheckedChange={(v) => save({ notifications_enabled: v })} />
       </div>
 
       {/* Timezone */}
@@ -224,8 +224,8 @@ export default function NotificationsMarketsSection() {
           <Globe2 className="w-3.5 h-3.5 text-primary" />
           <p className="text-[11px] font-bold text-foreground">Your timezone</p>
         </div>
-        <p className="text-[9px] text-muted-foreground/60">Auto-detected. DST is handled automatically.</p>
-        <select
+        <p className="text-[10px] text-muted-foreground/60">Auto-detected. DST is handled automatically.</p>
+        <select aria-label="Your timezone"
           value={prefs.user_timezone}
           onChange={(e) => save({ user_timezone: e.target.value })}
           className="w-full mt-1 text-[12px] bg-background/60 border border-border/30 rounded-lg px-2.5 py-2 text-foreground font-mono"
@@ -246,7 +246,7 @@ export default function NotificationsMarketsSection() {
         className="rounded-2xl p-4 bg-card border border-border space-y-3"
       >
         <p className="text-[11px] font-bold text-foreground">Notify me about</p>
-        <p className="text-[9px] text-muted-foreground/60 -mt-2">Choose any combination. This does not change your trading region.</p>
+        <p className="text-[10px] text-muted-foreground/60 -mt-2">Choose any combination. This does not change your trading region.</p>
         <div className="flex flex-wrap gap-2">
           {(['IN', 'US', 'CRYPTO'] as MarketId[]).map((m) => {
             const active = prefs.selected_notification_markets.includes(m);
@@ -305,10 +305,10 @@ export default function NotificationsMarketsSection() {
             <div key={key} className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-foreground">{label}</p>
-                <p className="text-[9px] text-muted-foreground/60 leading-snug">{desc}</p>
+                <p className="text-[10px] text-muted-foreground/60 leading-snug">{desc}</p>
               </div>
               <Switch
-                checked={pushPrefs[key] as boolean}
+                aria-label={label} checked={pushPrefs[key] as boolean}
                 onCheckedChange={(v) => updatePushPref({ [key]: v } as any)}
               />
             </div>
@@ -348,10 +348,10 @@ function MarketScheduleCard({
             <div key={s.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/10 last:border-0">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-foreground truncate">{s.label}</p>
-                <p className="text-[9.5px] font-mono text-muted-foreground/80">{s.localTime} · {userTz}</p>
+                <p className="text-[10px] font-mono text-muted-foreground/80">{s.localTime} · {userTz}</p>
               </div>
               <Switch
-                checked={slotPrefs[s.id] === true}
+                aria-label={s.label} checked={slotPrefs[s.id] === true}
                 onCheckedChange={(v) => onToggleSlot(s.id, v)}
               />
             </div>
@@ -381,12 +381,12 @@ function MarketScheduleCard({
         <div>
           <p className="text-muted-foreground/60 mb-0.5">Market hours</p>
           <p className="font-mono text-foreground">{fmtNative(session.openH, session.openM)} – {fmtNative(session.closeH, session.closeM)}</p>
-          <p className="text-[9px] text-muted-foreground/60">{session.zone.split('/')[1].replace('_', ' ')} time</p>
+          <p className="text-[10px] text-muted-foreground/60">{session.zone.split('/')[1].replace('_', ' ')} time</p>
         </div>
         <div>
           <p className="text-muted-foreground/60 mb-0.5">Your local time</p>
           <p className="font-mono text-primary">{fmtLocal(open)} – {fmtLocal(close)}</p>
-          <p className="text-[9px] text-muted-foreground/60">{userTz}</p>
+          <p className="text-[10px] text-muted-foreground/60">{userTz}</p>
         </div>
       </div>
 
@@ -397,10 +397,10 @@ function MarketScheduleCard({
           <div key={s.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/10 last:border-0">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-foreground truncate">{s.label}</p>
-              <p className="text-[9.5px] font-mono text-muted-foreground/80">{s.localTime}</p>
+              <p className="text-[10px] font-mono text-muted-foreground/80">{s.localTime}</p>
             </div>
             <Switch
-              checked={!!slotPrefs[s.id]}
+              aria-label={s.label} checked={!!slotPrefs[s.id]}
               onCheckedChange={(v) => onToggleSlot(s.id, v)}
             />
           </div>

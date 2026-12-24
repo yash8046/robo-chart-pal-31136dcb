@@ -10,14 +10,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import FnoPositions from '@/components/fno/FnoPositions';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
-import { chainAnalytics } from '@/lib/fno/chainAnalytics';
 import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
 import { requestLiveFno } from '@/lib/fno/liveRequest';
 import {
   absChange, contractKey, contractName, daysToExpiry, futureContract, isWatched, liveContract, popularContracts,
   readRecent, readWatch, recordRecent, toggleWatch, topMovers, withLive, type FnoContractItem, type SavedContract,
 } from '@/lib/fno/explore';
-import { findInstrument, isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
+import { isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import type { FnoSection } from '../shell/sections';
 import { nseLogoPath, symbolLogoUrl } from '@/lib/tools/symbolLogo';
 
@@ -86,7 +85,7 @@ const tone = (p: number | null) => p == null || p === 0 ? 'text-muted-foreground
 const INDEX_UNDERLYINGS = new Set(['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX', 'BANKEX']);
 
 function TypeBadge({ type }: { type: FnoContractItem['type'] }) {
-  return <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-[9px] font-bold',
+  return <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-[10px] font-bold',
     type === 'CE' ? 'bg-gain/10 text-gain' : type === 'PE' ? 'bg-loss/10 text-loss' : 'bg-primary/10 text-primary')}>{type === 'IDX' ? 'IDX' : type}</span>;
 }
 
@@ -112,7 +111,7 @@ function ContractLogo({ symbol, type }: { symbol: string; type: FnoContractItem[
       />
       {type !== 'IDX' && (
         <span className={cn(
-          'absolute -bottom-0.5 -right-0.5 grid h-3.5 min-w-[18px] place-items-center rounded-full border border-background px-0.5 text-[7px] font-bold leading-none',
+          'absolute -bottom-0.5 -right-0.5 grid h-3.5 min-w-[18px] place-items-center rounded-full border border-background px-0.5 text-[10px] font-bold leading-none',
           type === 'CE' ? 'bg-gain text-background' : type === 'PE' ? 'bg-loss text-background' : 'bg-primary text-background',
         )}>
           {type}
@@ -229,7 +228,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
   const mcxPrices = useMemo(() => new Map((mcxPricesQuery.data ?? []).map(p => [p.symbol, p])), [mcxPricesQuery.data]);
   const rows = liveChain.rows;
   const board = liveFutures.board ?? [];
-  const a = useMemo(() => chainAnalytics(rows), [rows]);
+  const a = liveChain.analytics;
   const popular = useMemo(() => popularContracts(symbol, expiry, rows, board, a.atm), [symbol, expiry, rows, board, a.atm]);
   const gainers = useMemo(() => topMovers(symbol, expiry, rows, board, 'gainers', 4), [symbol, expiry, rows, board]);
   const losers = useMemo(() => topMovers(symbol, expiry, rows, board, 'losers', 4), [symbol, expiry, rows, board]);
@@ -562,7 +561,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
                 <button key={m.symbol} type="button" aria-label={`Open ${m.label} MCX`} onClick={() => openUnderlying(m.symbol)} className="flex min-h-[64px] items-center justify-between gap-2 rounded-xl bg-background/40 px-3 py-2 text-left active:scale-[0.98]">
                   <span className="min-w-0">
                     <span className="flex items-center gap-0.5 text-xs font-semibold text-foreground"><span className="truncate">{m.label}</span><ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" /></span>
-                    <span className="block truncate text-[9px] text-muted-foreground">{m.symbol}</span>
+                    <span className="block truncate text-[10px] text-muted-foreground">{m.symbol}</span>
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block font-mono text-[12px] font-semibold tabular-nums text-foreground">{price?.ltp ? inr(price.ltp) : mcxPricesQuery.isLoading ? '…' : '—'}</span>
@@ -621,6 +620,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
 
   if (desktop) return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-5 py-4">
+      <h1 className="sr-only">F&amp;O</h1>
       <MarketIndicesBar forceRegion="IN" />
       <div className="flex flex-wrap items-center gap-3"><div className="min-w-[280px] flex-1">{searchBar}</div><div className="w-full max-w-md">{segments}</div></div>
       {body}
@@ -628,6 +628,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
   );
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
+      <h1 className="sr-only">F&amp;O</h1>
       <div className="sticky top-0 z-30 flex-shrink-0 border-0 border-b border-border/10 glass-card-strong pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="px-4 pb-2 pt-1">
           {header}

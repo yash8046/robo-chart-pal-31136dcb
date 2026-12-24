@@ -275,7 +275,7 @@ export default function LandingPage() {
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
 
-            <a href="#top" className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+            <a aria-label="Algo Insight, top of page" href="#top" className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
               <BrandLogo className="h-8 w-8 shrink-0 rounded-lg" priority />
               <BrandWordmark className="truncate text-[15px]" />
             </a>

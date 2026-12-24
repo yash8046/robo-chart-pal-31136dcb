@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
@@ -280,7 +281,7 @@ export default function AuthPage() {
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input
+                <input aria-label="Email"
                   type="email"
                   placeholder="Email"
                   value={forgotEmail}
@@ -321,7 +322,7 @@ export default function AuthPage() {
             {isLogin ? 'Welcome Back' : 'Create Account'}
           </h2>
           <p className="text-sm text-muted-foreground text-center mb-6">
-            {isLogin ? 'Sign in to access your portfolio' : 'Start paper trading with ₹10,00,000'}
+            {isLogin ? 'Sign in to access your portfolio' : 'Start paper trading with ₹1,00,00,000'}
           </p>
 
           <>
@@ -356,18 +357,18 @@ export default function AuthPage() {
             {!isLogin && signupEnabled && !usesLocalIosPreferences() && (
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input type="text" placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)}
+                    <input aria-label="Full name" type="text" placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)}
                       className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required maxLength={50} />
                   </div>
                 )}
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  <input aria-label="Email" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required maxLength={254} />
                 </div>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)}
+                  <input aria-label="Password" type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required minLength={6} maxLength={128} />
                 </div>
                 <button type="submit" disabled={loading || (!isLogin && !signupEnabled)}
@@ -403,10 +404,10 @@ export default function AuthPage() {
           Continue as guest
         </button>
         <p className="text-[11px] text-muted-foreground text-center mt-4">
-          <a href="/privacy" className="hover:text-primary underline-offset-2 hover:underline">Privacy Policy</a>
+          <Link to="/privacy" className="hover:text-primary underline-offset-2 hover:underline">Privacy Policy</Link>
           <span className="mx-2">·</span>
-          <a href="/terms" className="hover:text-primary underline-offset-2 hover:underline">Terms of Service</a>
-          <a href="/disclaimer" className="ml-4 hover:text-primary underline-offset-2 hover:underline">Disclaimer</a>
+          <Link to="/terms" className="hover:text-primary underline-offset-2 hover:underline">Terms of Service</Link>
+          <Link to="/disclaimer" className="ml-4 hover:text-primary underline-offset-2 hover:underline">Disclaimer</Link>
         </p>
       </div>
     </div>

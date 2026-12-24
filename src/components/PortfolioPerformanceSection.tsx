@@ -91,7 +91,7 @@ function StatCard({ label, value, change, icon: Icon, positive }: { label: strin
   return (
     <div className="rounded-2xl border border-border/60 bg-card/60 p-3 backdrop-blur-sm" style={{ overflow: 'visible' }}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="min-w-0 flex-1 truncate text-[9px] font-black uppercase tracking-wider text-muted-foreground">{label}</p>
+        <p className="min-w-0 flex-1 truncate text-[10px] font-black uppercase tracking-wider text-muted-foreground">{label}</p>
         <span className={cn(
           'grid h-7 w-7 shrink-0 place-items-center rounded-xl',
           positive === false ? 'bg-loss/10' : positive ? 'bg-gain/10' : 'bg-primary/10',
@@ -190,15 +190,15 @@ export default function PortfolioPerformanceSection({
                   <p className="text-[11px] font-black text-foreground">{item.label}</p>
                   <div className="flex items-center gap-3 text-right">
                     <div>
-                      <p className="text-[8.5px] font-black uppercase tracking-wider text-muted-foreground">Invested</p>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Invested</p>
                       <p className="font-mono text-[11px] font-black text-foreground">{formatMoney(item.invested, currency)}</p>
                     </div>
                     <div>
-                      <p className="text-[8.5px] font-black uppercase tracking-wider text-muted-foreground">Current</p>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Current</p>
                       <p className="font-mono text-[11px] font-black text-foreground">{formatMoney(item.current, currency)}</p>
                     </div>
                     <div className="min-w-[44px]">
-                      <p className="text-[8.5px] font-black uppercase tracking-wider text-muted-foreground">P/L</p>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">P/L</p>
                       <p className={cn('font-mono text-[11px] font-black', itemUp ? 'text-gain' : 'text-loss')}>
                         {itemUp ? '+' : ''}{itemPct.toFixed(1)}%
                       </p>
@@ -268,12 +268,12 @@ export default function PortfolioPerformanceSection({
 
       <div className="mt-4 grid grid-cols-2 gap-2" style={{ overflow: 'visible' }}>
         <div className="rounded-2xl border border-gain/20 bg-gain/5 p-3" style={{ overflow: 'visible' }}>
-          <p className="text-[9px] font-black uppercase tracking-wider text-gain">Highest Value</p>
+          <p className="text-[10px] font-black uppercase tracking-wider text-gain">Highest Value</p>
           <p className="mt-1 font-mono text-sm font-black text-foreground" style={{ overflow: 'visible', textOverflow: 'clip', whiteSpace: 'nowrap' }}>{formatMoney(highestValue, currency)}</p>
           <p className="text-[10px] font-semibold text-muted-foreground">{highestPct >= 0 ? '+' : ''}{highestPct.toFixed(2)}% vs invested</p>
         </div>
         <div className="rounded-2xl border border-loss/20 bg-loss/5 p-3" style={{ overflow: 'visible' }}>
-          <p className="text-[9px] font-black uppercase tracking-wider text-loss">Lowest Value</p>
+          <p className="text-[10px] font-black uppercase tracking-wider text-loss">Lowest Value</p>
           <p className="mt-1 font-mono text-sm font-black text-foreground" style={{ overflow: 'visible', textOverflow: 'clip', whiteSpace: 'nowrap' }}>{formatMoney(lowestValue, currency)}</p>
           <p className="text-[10px] font-semibold text-muted-foreground">{lowestPct >= 0 ? '+' : ''}{lowestPct.toFixed(2)}% vs invested</p>
         </div>

@@ -77,7 +77,7 @@ function CryptoCard({ ticker, onSelect, onRemove }: { ticker: PairTicker; onSele
             <p className="font-mono text-[13px] font-bold text-foreground/95 tracking-tight truncate">
               {ticker.label}
             </p>
-            <span className="text-[8px] px-1.5 py-0.5 rounded-md font-bold bg-warning/10 text-warning/90 flex-shrink-0">
+            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-warning/10 text-warning/90 flex-shrink-0">
               ₿
             </span>
           </div>
@@ -223,7 +223,7 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
             >
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-muted border border-border/70">
                 <Search className="w-3.5 h-3.5 text-muted-foreground" />
-                <input
+                <input aria-label="Search pairs"
                   autoFocus
                   type="text"
                   value={search}
@@ -286,7 +286,7 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
               />
             ))}
           </AnimatePresence>
-          <p className="text-[9px] text-muted-foreground/35 text-center pt-1 font-mono">
+          <p className="text-[10px] text-muted-foreground/35 text-center pt-1 font-mono">
             ← Swipe left to remove
           </p>
         </div>

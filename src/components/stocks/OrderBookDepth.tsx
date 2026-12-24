@@ -126,7 +126,7 @@ export function OrderBookDepth({ symbol, exchange = 'NSE' }: { symbol: string; e
               serving a cached snapshot. */}
           {isSnapshot && cached && (
             <div className="mb-1 flex items-center justify-end">
-              <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-warning">
+              <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-warning">
                 After hours · {bookAgeLabel(Date.now() - cached.savedAt)}
               </span>
             </div>

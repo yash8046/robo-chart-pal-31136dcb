@@ -201,10 +201,10 @@ function HeaderCard({ r }: { r: AlgoReport }) {
 function VerdictChip({ verdict, tone }: { verdict: string; tone: string }) {
   const cls =
     tone === 'emerald'
-      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
       : tone === 'rose'
-      ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-      : 'bg-sky-500/15 text-sky-400 border-sky-500/30';
+      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30'
+      : 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30';
   const Icon = verdict.includes('BULL')
     ? TrendingUp
     : verdict.includes('BEAR') || verdict.includes('RISK')
@@ -221,10 +221,10 @@ function VerdictChip({ verdict, tone }: { verdict: string; tone: string }) {
 function RiskBadge({ score, level }: { score: number; level?: string }) {
   const tone = score >= 80 ? 'rose' : score >= 60 ? 'amber' : score >= 40 ? 'sky' : 'emerald';
   const cls = {
-    rose: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    amber: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    sky: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-    emerald: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+    rose: 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30',
+    amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
+    sky: 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30',
+    emerald: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
   }[tone];
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-bold ${cls}`}>
@@ -237,9 +237,9 @@ function RiskBadge({ score, level }: { score: number; level?: string }) {
 function ConfidenceBadge({ confidence }: { confidence: number }) {
   const tone = confidence >= 75 ? 'emerald' : confidence >= 50 ? 'sky' : 'amber';
   const cls = {
-    emerald: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    sky: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-    amber: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+    emerald: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
+    sky: 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30',
+    amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
   }[tone];
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-bold ${cls}`}>
@@ -356,10 +356,10 @@ function SectionBody({ s }: { s: ReportSection }) {
         {s.signals.map((sig, i) => {
           const tone =
             sig.direction === 'bullish'
-              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
               : sig.direction === 'bearish'
-              ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-              : 'bg-sky-500/15 text-sky-400 border-sky-500/30';
+              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30'
+              : 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30';
           return (
             <span key={i} className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-semibold ${tone}`}>
               {sig.label}
@@ -420,7 +420,7 @@ function ProsConsBlock({ pros, cons }: { pros?: string[]; cons?: string[] }) {
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
       {pros?.length ? (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-400 mb-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 mb-1.5">
             <CheckCircle2 className="w-3.5 h-3.5" /> Pros
           </div>
           <ul className="space-y-1">
@@ -432,7 +432,7 @@ function ProsConsBlock({ pros, cons }: { pros?: string[]; cons?: string[] }) {
       ) : null}
       {cons?.length ? (
         <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-rose-400 mb-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400 mb-1.5">
             <XCircle className="w-3.5 h-3.5" /> Cons
           </div>
           <ul className="space-y-1">
@@ -451,7 +451,7 @@ function RisksOppsBlock({ risks, opportunities }: { risks?: string[]; opportunit
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
       {risks?.length ? (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-400 mb-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400 mb-1.5">
             <AlertTriangle className="w-3.5 h-3.5" /> Risks
           </div>
           <ul className="space-y-1">
@@ -463,7 +463,7 @@ function RisksOppsBlock({ risks, opportunities }: { risks?: string[]; opportunit
       ) : null}
       {opportunities?.length ? (
         <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-400 mb-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-400 mb-1.5">
             <Info className="w-3.5 h-3.5" /> Opportunities
           </div>
           <ul className="space-y-1">
