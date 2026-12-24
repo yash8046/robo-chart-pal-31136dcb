@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useSipPlans } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
+import { isShort, positionTotals, unitPnl, withoutReservedShares } from '@/lib/positionValue';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 import { BarChart3, Bitcoin, ArrowUpRight, ArrowDownRight, ChevronRight, Target, Activity, Calendar, Download } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
@@ -35,7 +36,7 @@ export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
   useActiveCurrency();
-  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders, accountLoadFailed } = useTradingStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, watchlist: s.watchlist, loadFromDB: s.loadFromDB, balance: s.balance, initialBalance: s.initialBalance, limitOrders: s.limitOrders, accountLoadFailed: s.accountLoadFailed })));
+  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, lockedBalance, initialBalance, limitOrders, accountLoadFailed } = useTradingStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, watchlist: s.watchlist, loadFromDB: s.loadFromDB, balance: s.balance, lockedBalance: s.lockedBalance, initialBalance: s.initialBalance, limitOrders: s.limitOrders, accountLoadFailed: s.accountLoadFailed })));
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, limitOrders: cryptoLimitOrders } = useCryptoStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, loadFromDB: s.loadFromDB, usdToInr: s.usdToInr, limitOrders: s.limitOrders })));
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
@@ -59,27 +60,11 @@ export default function Portfolio() {
   // Per-symbol reserved quantity from open SELL limit orders (incl. SL/TP legs).
   // We subtract these from the displayed position so a queued sell doesn't
   // appear in both "Open Orders" and active "Holdings".
-  const reservedSellBySymbol = limitOrders.reduce<Record<string, number>>((acc, o) => {
-    if (o.side !== 'sell') return acc;
-    if (o.status !== 'pending' && o.status !== 'open') return acc;
-    acc[o.symbol] = (acc[o.symbol] || 0) + (o.quantity || 0);
-    return acc;
-  }, {});
-  const availablePositions = positions
-    .map((p) => {
-      const reserved = reservedSellBySymbol[p.symbol] || 0;
-      return { ...p, displayQuantity: Math.max(0, p.quantity - reserved), reservedQuantity: reserved };
-    })
-    .filter((p) => p.displayQuantity > 0);
+  const availablePositions = withoutReservedShares(positions, limitOrders);
 
   // Calculations (use full quantity for invested/PnL — reserved shares still belong to the user).
-  const stockInvested = positions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
-  const stockCurrent = positions.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
-  const stockPnl = stockCurrent - stockInvested;
-
-  const cryptoInvested = cryptoPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
-  const cryptoCurrent = cryptoPositions.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
-  const cryptoPnl = cryptoCurrent - cryptoInvested;
+  const { invested: stockInvested, value: stockCurrent, pnl: stockPnl } = positionTotals(positions);
+  const { invested: cryptoInvested, value: cryptoCurrent, pnl: cryptoPnl } = positionTotals(cryptoPositions);
 
   const realizedPnl = [...trades, ...cryptoTrades].reduce((s, t) => s + (t.pnl || 0), 0);
   // SIP holdings are tracked separately so they get included in total portfolio (the upstream-style).
@@ -89,7 +74,7 @@ export default function Portfolio() {
   const totalPortfolio = stockCurrent + cryptoCurrent + sipCurrentValue;
   const totalPnl = totalPortfolio - totalInvested;
   const totalReturn = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
-  const availableCash = calculateAvailableCash(initialBalance, balance, [...trades, ...cryptoTrades], totalInvested);
+  const availableCash = calculateAvailableCash(initialBalance, balance, [...trades, ...cryptoTrades], totalInvested, lockedBalance);
 
   const executedTrades = trades.length + cryptoTrades.length;
   const openPositionsCount = positions.length + cryptoPositions.length;
@@ -167,6 +152,9 @@ export default function Portfolio() {
               <p className="font-mono text-base font-bold text-foreground">
                 {formatCashINR(availableCash)}
               </p>
+              {lockedBalance > 0 && (
+                <p className="text-[10px] text-muted-foreground font-mono">{formatCashINR(lockedBalance)} reserved</p>
+              )}
             </div>
             {/* Invested */}
             <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
@@ -279,9 +267,9 @@ export default function Portfolio() {
                 <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/50 border border-border/30">
                   {availablePositions.map(pos => {
                     const displayQty = pos.displayQuantity;
-                    const pnl = (pos.currentPrice - pos.entryPrice) * displayQty;
-                    const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
-                    const pnlPerUnit = pos.currentPrice - pos.entryPrice;
+                    const pnlPerUnit = unitPnl(pos);
+                    const pnl = pnlPerUnit * displayQty;
+                    const pnlPct = (pnlPerUnit / pos.entryPrice) * 100;
                     return (
                       <div
                         key={pos.id}
@@ -311,7 +299,7 @@ export default function Portfolio() {
                                 )}
                               </p>
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                                Qty {displayQty} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
+                                {isShort(pos) ? 'Short' : 'Qty'} {displayQty} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
                               </p>
                             </div>
                           </div>
@@ -324,9 +312,9 @@ export default function Portfolio() {
                             </p>
                           </div>
                         </div>
-                        <div className="mt-3 grid grid-cols-2 gap-2">
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'buy', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
+                        <div className="mt-3 flex gap-2">
+                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'buy', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 flex-1 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">{isShort(pos) ? 'Buy to close' : 'Buy more'}</button>
+                          {!isShort(pos) && <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 flex-1 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>}
                         </div>
                       </div>
                     );

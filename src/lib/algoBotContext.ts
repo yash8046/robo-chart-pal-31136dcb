@@ -7,6 +7,7 @@ import { currencyForRegion, ensureIosRegionImported } from '@/lib/accountCurrenc
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getCachedUsdToInrRate, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { estimateExitCharges, type ChargeMarket } from '@/lib/tradingCharges';
+import { isShort, positionPnl, positionValue } from '@/lib/positionValue';
 
 export type DisplayCurrency = 'INR' | 'USD';
 
@@ -108,9 +109,9 @@ export function buildPortfolioContext(sipHoldings: SipHoldingForCtx[] = []): Bot
   const c = useCryptoStore.getState();
 
   const stockPositions = t.positions.map((p) => {
-    const value = p.currentPrice * p.quantity;
+    const value = positionValue(p);
     const cost = p.entryPrice * p.quantity;
-    const pnl = value - cost;
+    const pnl = positionPnl(p);
     return {
       symbol: p.symbol,
       market: 'stock' as const,
@@ -126,9 +127,9 @@ export function buildPortfolioContext(sipHoldings: SipHoldingForCtx[] = []): Bot
   });
 
   const cryptoPositions = c.positions.map((p) => {
-    const value = p.currentPrice * p.quantity;
+    const value = positionValue(p);
     const cost = p.entryPrice * p.quantity;
-    const pnl = value - cost;
+    const pnl = positionPnl(p);
     return {
       symbol: p.pair,
       market: 'crypto' as const,
@@ -173,7 +174,8 @@ export function buildPortfolioContext(sipHoldings: SipHoldingForCtx[] = []): Bot
   const all = [...stockPositions, ...cryptoPositions, ...sipPositions];
   const invested = all.reduce((s, p) => s + p.value, 0);
   const cash = t.balance || c.balance || 0;
-  const equity = cash + invested;
+  // Opening a short paid nothing into the cash, so only its profit or loss counts here.
+  const equity = cash + all.reduce((s, p) => s + (isShort(p) ? p.pnl : p.value), 0);
   const totalCost = all.reduce((s, p) => s + p.entry * p.qty, 0);
   const totalPnl = all.reduce((s, p) => s + p.pnl, 0);
 

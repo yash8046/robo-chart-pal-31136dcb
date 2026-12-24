@@ -226,12 +226,13 @@ flowchart LR
   UI --> FP["fno-paper / gtt"]
   SPEC[("fno_instrument_specs<br/>trading_holidays")] --> FP & RP
   BS["options/math.ts<br/>Black-Scholes"] --> FP & RP["Replay engine"]
-  FP --> ACC[("fno_paper_accounts<br/>fno_orders")]
+  FP --> ACC[("fno_paper_accounts<br/>fno_orders")] --> CASH[("portfolio_balance<br/>shared cash")]
   CR["Jobs: fno-check-orders, gtt-eval,<br/>amo-release, fno-settle-expiries"] --> ACC
   DAY["fno-replay-ingest"] --> RD[("replay_datasets")] --> RP
 ```
 
 - The account row has a `version`; every write names the version it read, so two devices cannot overwrite each other.
+- Cash is shared with stocks and crypto. A commit locks the cash row first, adds its own change and recalculates the reserved cash, so a stock trade in between is kept. If that trade used the money, the commit is refused and the function loads again.
 - An option buyer pays the premium. A seller and a futures position block margin.
 - Replay stores only real candles of the underlying; option prices are computed on load. Replay trades stay on the device.
 - `VITE_FNO_SUPABASE_URL` names the project for market data, today the main one. Accounts and orders always stay in the main project.

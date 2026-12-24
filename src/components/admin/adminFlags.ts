@@ -25,3 +25,7 @@ export async function saveFlag(flag: FeatureFlag, patch: Partial<Pick<FeatureFla
     throw error;
   }
 }
+
+/** Rows without any code behind them. Shown as "Not used" and not switchable, so nobody expects an effect. */
+const UNUSED = new Set(['experimental_ui']);
+export const isUnused = (key: string) => UNUSED.has(key);

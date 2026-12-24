@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
+/** A flag is on or off for everyone. The table also has rollout_percentage and target_roles; nothing
+ *  reads them, so they are left out here. */
 export interface FeatureFlag {
   key: string;
   name: string;
   description: string | null;
   category: string;
   enabled: boolean;
-  rollout_percentage: number;
   value: any;
-  target_roles: string[];
   is_kill_switch: boolean;
   updated_at: string;
 }
@@ -28,7 +28,6 @@ const FALLBACK_ENABLED: Record<string, boolean> = {
   signup_enabled: true,
   email_verification_enabled: true,
   push_notifications_enabled: true,
-  experimental_ui: false,
   model_confidence_gauge: true,
   multi_timeframe_analysis: true,
 };

@@ -10,7 +10,8 @@ import { createPushBatcher, must, startJobRun } from '../_shared/notifications/j
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, istDate } from '../_shared/options/instruments.ts';
 import { loadQuote, marketOf } from '../_shared/options/quote.ts';
-import { priceLeg, openFnoPosition, closeFnoPosition, type FnoAccount } from '../_shared/options/ledger.ts';
+import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
+import { priceLeg, openFnoPosition, closeFnoPosition } from '../_shared/options/ledger.ts';
 import { placeLimitOrder, afterPositionsClosed, orderLeg, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
 import { canCheckFnoOrders, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
@@ -95,7 +96,8 @@ Deno.serve(async req => {
         if (!claimed?.length) continue;
 
         const label = `${contractLabel(gtt as unknown as FnoOrder)} GTT`;
-        const accountRow = must('account', await admin.from('fno_paper_accounts').select('state,version').eq('user_id', gtt.user_id).single()) as { state: FnoAccount; version: number };
+        const accountRow = await loadFnoAccount(admin, gtt.user_id);
+        if (!accountRow) throw new Error('F&O account missing');
         const activeOrders = must('orders', await admin.from('fno_orders').select('*').eq('user_id', gtt.user_id).in('status', ['pending', 'open'])) as FnoOrder[];
 
         // An OCO pair always protects a position, so it cancels when that position is gone.
@@ -145,11 +147,9 @@ Deno.serve(async req => {
           continue;
         }
 
-        const { data: newVersion, error: rpcError } = await admin.rpc('fno_commit_order_account', {
-          _user_id: gtt.user_id, _expected_version: accountRow.version, _state: result.account,
-          _orders: result.changed, _trades: result.trades, _events: result.events,
-        });
-        if (rpcError || typeof newVersion !== 'number') {
+        const saved = await commitFnoAccount(admin, gtt.user_id, accountRow, result)
+          .catch(e => { console.warn('gtt-eval commit failed', gtt.id, (e as Error).message); return null; });
+        if (!saved) {
           await admin.from('gtt_orders').update({ status: 'active', triggered_at: null }).eq('id', gtt.id).eq('status', 'triggered');
           deferred++;
           continue;

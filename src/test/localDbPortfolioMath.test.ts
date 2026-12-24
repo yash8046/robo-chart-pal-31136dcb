@@ -198,9 +198,86 @@ describe('on-device portfolioMath — parity with pt_market_buy_v2 / pt_market_s
     // Short fully covered → deleted, no new long upserted
     expect(res.mutations.positions_delete).toContain('s1');
     expect(res.mutations.positions_upsert.find((p) => p.side === 'long')).toBeUndefined();
-    // Lock released, balance credited the cover P&L minus charges
+    // Opening the short credited no money, so closing it costs none: only profit and charges move cash.
     expect(res.balance.locked_balance).toBe(0);
-    expect(res.balance.balance).toBeCloseTo(100_000 - 9_000 - res.charges + 2_500 + 1_000, 2);
+    expect(res.balance.balance).toBeCloseTo(100_000 + 1_000 - res.charges, 2);
+    expect(res.net_amount).toBeCloseTo(9_000 + res.charges, 2);
+  });
+
+  describe('cash after a whole round trip', () => {
+    type Order = { side: 'buy' | 'sell'; price: number; quantity: number; product: 'delivery' | 'intraday' };
+    const run = (orders: Order[], cash = 100_000, locked = 0) => {
+      let balance = { ...starterBalance(cash), locked_balance: locked };
+      let positions: LocalPaperPosition[] = [];
+      const results = orders.map(({ side, ...o }, i) => {
+        const base = { user_id: 'test', market: 'stock' as const, symbol: 'AXISBANK', currency: 'INR' as const, trade_id: `t${i}`, balance, positions, ...o };
+        const res = side === 'buy' ? applyMarketBuy({ ...base, position_id: `p${i}` }) : applyMarketSell({ ...base, position_id: null });
+        const { positions_upsert, positions_delete } = res.mutations;
+        balance = res.balance;
+        positions = [...positions.filter((p) => !positions_delete.includes(p.id) && !positions_upsert.some((u) => u.id === p.id)), ...positions_upsert];
+        return res;
+      });
+      return { balance, positions, results, charges: results.reduce((sum, r) => sum + r.charges, 0) };
+    };
+
+    it.each([['at a profit', 900, 1_000], ['at a loss', 1_100, -1_000], ['at the same price', 1_000, 0]])('short and cover %s', (_name, price, profit) => {
+      const r = run([{ side: 'sell', price: 1_000, quantity: 10, product: 'intraday' }, { side: 'buy', price, quantity: 10, product: 'intraday' }]);
+      expect(r.positions).toEqual([]);
+      expect(r.balance.locked_balance).toBe(0);
+      expect(r.balance.balance).toBeCloseTo(100_000 + profit - r.charges, 1);
+    });
+
+    it('covers half of a short and keeps the margin of the rest', () => {
+      const r = run([{ side: 'sell', price: 1_000, quantity: 10, product: 'intraday' }, { side: 'buy', price: 900, quantity: 5, product: 'delivery' }]);
+      expect(r.positions).toHaveLength(1);
+      expect(r.positions[0]).toMatchObject({ side: 'short', quantity: 5, collateral: 1_250 });
+      expect(r.balance.locked_balance).toBe(1_250);
+      expect(r.balance.balance).toBeCloseTo(100_000 + 500 - r.charges, 1);
+    });
+
+    it.each([['delivery' as const, 1], ['intraday' as const, 5]])('covers a short and buys more (%s): only the new shares cost money', (product, leverage) => {
+      const r = run([{ side: 'sell', price: 1_000, quantity: 10, product: 'intraday' }, { side: 'buy', price: 900, quantity: 30, product }]);
+      const cost = 20 * 900;
+      expect(r.positions).toHaveLength(1);
+      expect(r.positions[0]).toMatchObject({ side: 'long', quantity: 20, collateral: cost / leverage, borrowed_notional: cost - cost / leverage });
+      expect(r.balance.locked_balance).toBe(0);
+      expect(r.balance.balance).toBeCloseTo(100_000 + 1_000 - cost / leverage - r.charges, 1);
+    });
+
+    it('can always close a short, even when the cash is reserved or a loss uses it up', () => {
+      const reserved = run([{ side: 'sell', price: 1_000, quantity: 10, product: 'intraday' }, { side: 'buy', price: 1_000, quantity: 10, product: 'delivery' }], 12_600, 10_000);
+      expect(reserved.balance.locked_balance).toBe(10_000);
+      expect(reserved.balance.balance).toBeCloseTo(12_600 - reserved.charges, 1);
+      const loss = run([{ side: 'sell', price: 1_000, quantity: 10, product: 'intraday' }, { side: 'buy', price: 1_400, quantity: 10, product: 'delivery' }], 2_600);
+      expect(loss.positions).toEqual([]);
+      expect(loss.balance.balance).toBeCloseTo(2_600 - 4_000 - loss.charges, 1);
+    });
+
+    it('new shares still need free cash; released margin and profit count, a loss does not', () => {
+      const short: Order = { side: 'sell', price: 1_000, quantity: 10, product: 'intraday' };
+      expect(() => run([short, { side: 'buy', price: 900, quantity: 14, product: 'delivery' }], 2_700)).not.toThrow(); // 4 × 900 out of 2,700 + 1,000
+      expect(() => run([short, { side: 'buy', price: 900, quantity: 15, product: 'delivery' }], 2_700)).toThrow('insufficient_balance');
+      expect(() => run([short, { side: 'buy', price: 1_100, quantity: 12, product: 'delivery' }], 2_700)).toThrow('insufficient_balance');
+    });
+
+    it.each([['at the same price', 1_000, 0], ['at a profit', 1_100, 1_000], ['at a loss', 900, -1_000]])('buys on 5× margin and sells %s: the borrowed part is paid back', (_name, price, profit) => {
+      const r = run([{ side: 'buy', price: 1_000, quantity: 10, product: 'intraday' }, { side: 'sell', price, quantity: 10, product: 'intraday' }]);
+      expect(r.positions).toEqual([]);
+      expect(r.balance.balance).toBeCloseTo(100_000 + profit - r.charges, 1);
+      expect(r.results[1].net_amount).toBeCloseTo(price * 10 - r.results[1].charges - 8_000, 2);
+    });
+
+    it('sells a margin position in two parts, the second also opens a short', () => {
+      const r = run([
+        { side: 'buy', price: 1_000, quantity: 10, product: 'intraday' },
+        { side: 'sell', price: 1_100, quantity: 4, product: 'intraday' },
+        { side: 'sell', price: 1_100, quantity: 10, product: 'intraday' },
+      ]);
+      expect(r.positions).toHaveLength(1);
+      expect(r.positions[0]).toMatchObject({ side: 'short', quantity: 4, collateral: 1_100 });
+      expect(r.balance.locked_balance).toBe(1_100);
+      expect(r.balance.balance).toBeCloseTo(100_000 + 1_000 - r.charges, 1);
+    });
   });
 
   it('throws insufficient_balance when the margin lock would overflow', () => {

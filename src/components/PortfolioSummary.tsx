@@ -1,6 +1,7 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useShallow } from 'zustand/react/shallow';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
+import { positionPnl, positionTotals } from '@/lib/positionValue';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
@@ -30,8 +31,7 @@ export default function PortfolioSummary() {
   usePositionPriceRefresh({ stocks: true, crypto: false });
   useActiveCurrency();
 
-  const stockInvested = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
-  const stockCurrent = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
+  const { invested: stockInvested, value: stockCurrent } = positionTotals(positions);
   const stockSipHoldings = sipHoldings.filter((h) => h.asset_type === 'stock');
   const sipInvested = stockSipHoldings.reduce((s, h) => s + (h.total_invested || 0), 0);
   const sipCurrent = stockSipHoldings.reduce((s, h) => s + (h.currentValue || 0), 0);
@@ -39,11 +39,11 @@ export default function PortfolioSummary() {
   const totalValue = stockCurrent + sipCurrent;
   const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
-  const availableCash = calculateAvailableCash(initialBalance, balance, trades, investedAmount);
+  const availableCash = calculateAvailableCash(initialBalance, balance, trades, investedAmount, lockedBalance);
 
   // ZeroStake-style Day's P&L — realized P&L from trades that completed today
   // (sells with a pnl) + unrealized change on currently open positions, taken
-  // as (current - entry) * qty for intraday-opened positions, else 0 (we don't
+  // as positionPnl for intraday-opened positions, else 0 (we don't
   // store a prev-day close snapshot client-side). The unrealized term naturally
   // zero-clamps at IST midnight once positions carry forward.
   const istMidnightMs = (() => {
@@ -63,7 +63,7 @@ export default function PortfolioSummary() {
       ? (p as unknown as { openedAt: number }).openedAt >= istMidnightMs
       : false;
     if (!openedToday) return acc;
-    return acc + (p.currentPrice - p.entryPrice) * p.quantity;
+    return acc + positionPnl(p);
   }, 0);
   const dayPnl = dayRealised + dayUnrealised;
 

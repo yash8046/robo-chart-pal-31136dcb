@@ -17,6 +17,7 @@ import { storeUrlForCurrentPlatform } from '@/lib/shareAsset';
 import { useAdminRole } from '@/hooks/useAdminRole';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { positionTotals } from '@/lib/positionValue';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { useSipTransactions } from '@/hooks/useSipData';
@@ -66,15 +67,9 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   // IDENTICAL math to the Portfolio hero ("Total P&L"): current value of every
   // open book minus what's invested in it (stocks + crypto + SIP). Realized
   // P&L from closed trades is deliberately excluded so both screens agree.
-  const sumInvested = (ps: { entryPrice: number; quantity: number }[]) =>
-    ps.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
-  const sumCurrent = (ps: { currentPrice: number; quantity: number }[]) =>
-    ps.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
-
-  const totalInvested =
-    sumInvested(positions) + sumInvested(cryptoPositions) + (sipTotals?.invested || 0);
-  const totalCurrent =
-    sumCurrent(positions) + sumCurrent(cryptoPositions) + (sipTotals?.currentValue || 0);
+  const openTotals = positionTotals([...positions, ...cryptoPositions]);
+  const totalInvested = openTotals.invested + (sipTotals?.invested || 0);
+  const totalCurrent = openTotals.value + (sipTotals?.currentValue || 0);
   const totalPnl = totalCurrent - totalInvested;
 
   const { displayName: userName } = useDisplayName(user);

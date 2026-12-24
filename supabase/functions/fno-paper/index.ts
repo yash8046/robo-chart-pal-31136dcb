@@ -1,10 +1,12 @@
 // F&O practice trading (virtual money). Every fill is priced here from the live
 // underlying + model IV with the shared Black-Scholes library; the app never sends prices.
-// Account ledger, orders and closed-trade rows commit together through fno_commit_account.
+// Ledger, orders and closed-trade rows commit together (_shared/options/accountStore.ts).
+// The cash is portfolio_balance, the same pool that stocks and crypto use.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isMarketOpenFor, isInstrumentActive, type FnoInstrument } from '../_shared/options/instruments.ts';
+import { commitFnoAccount, loadFnoAccount, resetFnoAccount } from '../_shared/options/accountStore.ts';
 import { hasContractPrice, type MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
 import { liveLtpLookupFor } from '../_shared/options/liveLtp.ts';
@@ -61,27 +63,28 @@ Deno.serve(async req => {
     const { data: profile, error: profileError } = await admin.from('profiles').select('onboarding_completed').eq('id', userId).maybeSingle();
     if (profileError || !profile?.onboarding_completed) return respond({ error: 'Complete account setup before practice trading.' }, 403);
 
-    let { data: row, error } = await admin.from('fno_paper_accounts').select('state,version,initial_cash').eq('user_id', userId).maybeSingle();
-    if (error) throw new Error('Practice account could not be loaded.');
-    if (!row) {
+    let stored = await loadFnoAccount(admin, userId);
+    if (!stored) {
       const { data: balance } = await admin.from('portfolio_balance').select('initial_balance').eq('user_id', userId).eq('market', 'stock').maybeSingle();
       const cash = Number(balance?.initial_balance);
       if (!(cash > 0)) return respond({ error: 'Your practice account must be set up first.' }, 409);
       await admin.from('fno_paper_accounts').upsert({ user_id: userId, initial_cash: cash, state: createFnoAccount(cash), version: 0 }, { onConflict: 'user_id', ignoreDuplicates: true });
-      ({ data: row, error } = await admin.from('fno_paper_accounts').select('state,version,initial_cash').eq('user_id', userId).single());
-      if (error || !row) throw new Error('Practice account could not be created.');
+      stored = await loadFnoAccount(admin, userId);
+      if (!stored) throw new Error('Practice account could not be created.');
     }
+    let base = stored;
     const { data: activeRows, error: ordersError } = await admin.from('fno_orders').select('*').eq('user_id', userId).in('status', ['pending', 'open']);
     if (ordersError) throw new Error('Orders could not be loaded.');
 
-    let version = row.version as number;
-    let account = row.state as FnoAccount;
+    let version = base.version;
+    let account = base.state;
     let orders = (activeRows ?? []) as FnoOrder[];
 
     const commit = async (state: FnoAccount, expected: number, changed: FnoOrder[] = [], trades: TradeRow[] = [], events: BookResult['events'] = []): Promise<number | null> => {
-      const { data, error: rpcError } = await admin.rpc('fno_commit_order_account', { _user_id: userId, _expected_version: expected, _state: state, _orders: changed, _trades: trades, _events: events });
-      if (rpcError) { console.error('fno-paper commit failed', rpcError.code, rpcError.message); throw new Error('Practice account could not be saved.'); }
-      return typeof data === 'number' ? data : null;
+      if (expected !== base.version) return null;
+      const next = await commitFnoAccount(admin, userId, base, { account: state, changed, trades, events });
+      if (next) base = next;
+      return next ? next.version : null;
     };
     const recentOrders = async () => {
       const { data } = await admin.from('fno_orders').select('*').eq('user_id', userId).order('updated_at', { ascending: false }).limit(60);
@@ -105,7 +108,8 @@ Deno.serve(async req => {
     if (body.action === 'reset') {
       if (account.positions.length) return respond({ error: 'Square off all positions before resetting.' }, 400);
       if (orders.some(isActive)) return respond({ error: 'Cancel open orders before resetting.' }, 400);
-      const fresh = createFnoAccount(Number(row.initial_cash));
+      let fresh: FnoAccount;
+      try { fresh = resetFnoAccount(base); } catch (e) { return respond({ error: (e as Error).message }, 400); }
       const v = await commit(fresh, version);
       if (v === null) return conflict();
       account = fresh; version = v;

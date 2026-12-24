@@ -205,8 +205,9 @@ Names and purposes only. Values live in `.env` (public client values), in the se
 **Practice money**
 - Everyone starts with ₹1 crore of virtual cash in one pool. All stored amounts are account rupees.
 - Guests and free accounts trade on the device. Every paid plan, and any account that has ever traded in the cloud, trades in the cloud (`tradingLedger()`). If that cannot be checked, the trade stops; it never guesses.
-- Short selling: always on the device. In the cloud only on the own project, where selling more shares than you hold opens a short (25% margin, `pt_market_sell`).
-- F&O keeps its own account (`fno_paper_accounts`). On the own project each F&O change also copies its cash and blocked margin into `portfolio_balance` (`fno_sync_portfolio_balance`).
+- Short selling: always on the device. In the cloud only on the own project, where an intraday sale of more shares than you hold opens a short (25% margin, `pt_market_sell`). Opening one pays nothing out; closing it costs only the loss and the charges and frees the margin.
+- Cash that can be spent is always balance minus reserved cash: on the server, and in the app through `freeCash()` (`src/lib/portfolioMath.ts`). The value and profit of a position come from `src/lib/positionValue.ts`, because a short gains when the price falls.
+- On the own project F&O uses the same cash as stocks and crypto: `portfolio_balance` is the only place where cash is kept. `fno_paper_accounts` holds positions, margin and a version; the cash in its `state` is an old copy. Read and save it only through `_shared/options/accountStore.ts`. (Live once migration `20261224120000` is applied; until then each F&O change copies its cash over the shared cash. Lovable Cloud keeps F&O cash apart.)
 
 **Credits**
 - AI costs 1 to 3 credits, charged only after a usable answer. Spent in the order daily, monthly, bonus, bought.
@@ -236,7 +237,7 @@ Names and purposes only. Values live in `.env` (public client values), in the se
 - The move from Lovable Cloud to the own project is not finished, see [Two backends](ARCHITECTURE.md#two-backends).
 - Purchases can only be tested with store sandbox accounts and real devices.
 - Limit, after-market, bracket and SIP orders are described as Pro features, but nothing enforces it.
-- `rollout_percentage` and `target_roles` of feature flags have no effect.
+- `rollout_percentage` and `target_roles` of feature flags and the flag `experimental_ui` have no effect. Admin marks the flag as not used.
 - Indian market data comes from private endpoints of other companies. The right to use them has not been confirmed.
 - Open points and next steps: [PROJECT_AUDIT_REPORT.md](PROJECT_AUDIT_REPORT.md#16-remaining-known-issues).
 
@@ -287,6 +288,8 @@ Each line is a rule with its reason. Keep them true, or change the line together
 - Historical replay uses the shared pure engine and owner/day device storage only; online history/plan checks and read-only owned cloud imports initialize it, but trades/progress never upload. Live practice stays server-priced. Device actions win over delayed imports; missing candles/volume stay absent.
 - Replay days store only real completed underlying candles (Yahoo path, prior-session IV); futures/option bars are derived at load by shared historical.ts with the live Black-Scholes module and current fno_instrument_specs, validated on both server and app, so replay lots/prices equal live practice. Synthetic samples appear only as labelled fallback; start resumes the user's session for that day; Replay is a tab of /fno sharing OptionChainTable, never a separate silo.
 - An option buyer pays the premium and blocks no margin (_shared/options/ledger.ts), because the premium was once taken twice.
+- An F&O commit adds its change to the shared cash and never writes a total, and reserved cash is always recalculated by pt_expected_lock, because copying the F&O cash undid stock trades and dropped the locks of waiting orders.
+- After an F&O change the app reads the shared cash again once per account version (`syncSharedCash`), and a stock or crypto trade reloads the F&O account; F&O marks its own events with `market: 'fno'`, so the two never trigger each other in a loop.
 
 ### Payments and credits
 

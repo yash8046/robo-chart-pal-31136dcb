@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlertOctagon, Flag, Loader2, Plus, Search } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { FLAG_KEY, isBlocking, needsConfirm, saveFlag, stopsWhenOn } from '@/components/admin/adminFlags';
+import { FLAG_KEY, isBlocking, isUnused, needsConfirm, saveFlag, stopsWhenOn } from '@/components/admin/adminFlags';
 import { AdminError, AdminPageHeader } from '@/components/admin/AdminPage';
 import { useConfirm } from '@/components/admin/useConfirm';
 import { Badge } from '@/components/ui/badge';
@@ -82,13 +82,14 @@ export default function AdminFlagsPage() {
                       <span className="font-medium">{f.name}</span>
                       <Badge variant="outline" className="text-[10px] font-normal">{categoryLabel(f.category)}</Badge>
                       {blocking && <Badge className="bg-destructive/20 text-[10px] text-destructive">Stopping this now</Badge>}
+                      {isUnused(f.key) && <Badge variant="secondary" className="text-[10px] font-normal">Not used</Badge>}
                     </div>
-                    {f.description && <p className="mt-0.5 text-xs text-muted-foreground">{f.description}</p>}
+                    {(f.description || isUnused(f.key)) && <p className="mt-0.5 text-xs text-muted-foreground">{isUnused(f.key) ? 'Nothing in the app reads this flag, so switching it has no effect.' : f.description}</p>}
                     <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">{f.key}{f.value != null && `: ${JSON.stringify(f.value)}`}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Button size="sm" variant="ghost" onClick={() => setEditing(f)} aria-label={`Edit ${f.name}`}>Edit</Button>
-                    <Switch checked={f.enabled} disabled={busy === f.key} onCheckedChange={(v) => toggle(f, v)} aria-label={f.name} />
+                    <Switch checked={f.enabled} disabled={busy === f.key || isUnused(f.key)} onCheckedChange={(v) => toggle(f, v)} aria-label={f.name} />
                   </div>
                 </li>
               );

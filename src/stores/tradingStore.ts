@@ -13,6 +13,7 @@ import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKn
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { setExitChargeUsdInr } from '@/lib/tradingCharges';
+import { heldPosition, keepNewerPrice } from '@/lib/positionValue';
 import { isGuestMode, requireAuth } from '@/lib/guestMode';
 import { tradingLedger } from '@/lib/localDb/storeAdapter';
 import { moveToCloudLedger } from '@/lib/localDb/upgradeSync';
@@ -186,6 +187,8 @@ export interface Position {
   quantity: number;
   currentPrice: number;
   timestamp: number;
+  /** Cash that paid for a holding, or the margin reserved for a short. */
+  collateral?: number;
   /** Buy-side charges still allocated to the held quantity. */
   totalBuyCharges?: number;
   /** Where the LIVE price came from on the last refresh. 'groww-upstream' is
@@ -491,7 +494,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           balance: bal.balance,
           lockedBalance: bal.locked_balance,
           initialBalance: bal.initial_balance,
-          positions: positions.map(p => ({
+          positions: positions.map(p => keepNewerPrice<Position>({
             id: p.id,
             symbol: p.symbol,
             yahooSymbol: p.yahoo_symbol ?? undefined,
@@ -501,7 +504,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             currentPrice: p.current_price > 0 ? p.current_price : p.entry_price,
             timestamp: new Date(p.created_at).getTime(),
             totalBuyCharges: p.total_buy_charges,
-          })),
+            collateral: p.collateral,
+          }, p.updated_at, get().positions)),
           trades: trades.map(t => ({
             id: t.id,
             symbol: t.symbol,
@@ -566,6 +570,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
               currentPrice: normalizeStoredStockPrice(rawCurrentPrice, yahooSymbol, entryPrice),
               timestamp: new Date(p.created_at).getTime(),
               totalBuyCharges: Number(p.total_buy_charges ?? 0),
+              collateral: Number(p.collateral ?? 0),
             };
           }),
         });
@@ -743,7 +748,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         return {
           ...pos,
           currentPrice: isUS ? price * latestUsdToInr : price,
-          ...(source ? { priceSource: source, priceAt: nowMs } : {}),
+          priceAt: nowMs,
+          ...(source ? { priceSource: source } : {}),
         };
       }),
     };
@@ -855,7 +861,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     // The server fetches the live price, re-checks market hours and available
     // cash (excluding cash reserved for pending orders) and records the trade.
-    const pos = side === 'sell' ? state.positions.find(p => p.symbol === symbol) : undefined;
+    const pos = side === 'sell' ? heldPosition(state.positions, symbol) : undefined;
     if (side === 'sell' && product === 'delivery' && (!pos || quantity > pos.quantity)) return false;
     // Only the on-device ledger can open short positions.
     if (side === 'sell' && (!pos || quantity > pos.quantity)) {
@@ -1339,6 +1345,25 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     marketRegion: state.marketRegion,
   }),
 }));
+
+/** Reads the shared cash again after F&O changed it on the server, and tells every screen.
+ *  Accounts that trade on the device keep their own cash, so nothing is read for them. */
+export const refreshSharedCash = coalesce(async () => {
+  try {
+    const userId = await getUserId();
+    if (!userId || await tradingLedger(userId) !== 'cloud') return;
+    const { data, error } = await supabase
+      .from('portfolio_balance')
+      .select('balance, locked_balance')
+      .eq('market', 'stock')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error || !data) return;
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', {
+      detail: { market: 'fno', balance: Number(data.balance), lockedBalance: Number(data.locked_balance || 0) },
+    }));
+  } catch { /* the last known cash stays on screen until the next refresh */ }
+});
 
 if (typeof window !== 'undefined') {
   window.addEventListener('portfolio-balance-updated', ((event: CustomEvent<{ balance: number }>) => {

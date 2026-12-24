@@ -100,7 +100,7 @@ Fills use the shared Black-Scholes model on a live underlying price (`_shared/op
 
 ### `fno-paper`
 
-F&O practice account: quotes, positions, orders, brackets, after-market orders. Account, orders and trades commit together in `fno_commit_account`.
+F&O practice account: quotes, positions, orders, brackets, after-market orders. Account, orders and trades commit together in `fno_commit_order_account`. The cash in the answer is the cash shared with stocks and crypto, without what their waiting orders reserve. A reset takes back what F&O earned or lost and leaves other cash alone; it answers 400 when an F&O profit is already in use elsewhere.
 
 - **Method:** POST
 - **Access:** Signed in, not suspended, onboarding completed. 90 requests a minute

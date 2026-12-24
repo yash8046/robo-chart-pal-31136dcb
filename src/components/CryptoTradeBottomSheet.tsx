@@ -7,6 +7,7 @@ import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkl
 import { toast } from 'sonner';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
+import { freeCash } from '@/lib/portfolioMath';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatMoneyINR, formatPrice, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
@@ -110,7 +111,7 @@ async function triggerHaptic() {
 
 export default function CryptoTradeBottomSheet({ open, onClose, side, pair, priceUsd, cryptoName, baseAsset }: Props) {
   const { positions, executeTrade, loadFromDB, trades, usdToInr, placeLimitOrder, placeSellBracketOnHolding } = useCryptoStore(useShallow((s) => ({ positions: s.positions, executeTrade: s.executeTrade, loadFromDB: s.loadFromDB, trades: s.trades, usdToInr: s.usdToInr, placeLimitOrder: s.placeLimitOrder, placeSellBracketOnHolding: s.placeSellBracketOnHolding })));
-  const { balance, trades: stockTrades } = useTradingStore(useShallow((s) => ({ balance: s.balance, trades: s.trades })));
+  const { balance, trades: stockTrades } = useTradingStore(useShallow((s) => ({ balance: freeCash(s.balance, s.lockedBalance), trades: s.trades })));
   const { data: sipTransactions = [] } = useSipTransactions();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [quantity, setQuantity] = useState('1');
