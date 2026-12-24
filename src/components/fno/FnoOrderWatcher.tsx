@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { isFnoMarketOpen } from '../../../supabase/functions/_shared/options/instruments';
-import { emitFnoBalance, fnoRequest, type FnoAccountResult } from '@/lib/fno/api';
+import { fnoRequest, syncSharedCash, type FnoAccountResult } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
 import { notifyFnoEvents } from '@/lib/fno/notify';
 
@@ -35,9 +35,16 @@ export default function FnoOrderWatcher() {
       void client.invalidateQueries({ queryKey: ['fno-account'] });
       void client.invalidateQueries({ queryKey: ['fno-orders-active'] });
     };
+    // A stock or crypto trade changes the cash that F&O can use. F&O's own changes are marked and skipped.
+    const onCash = (event: Event) => {
+      const detail = (event as CustomEvent<{ market?: string; balance?: number } | null>).detail;
+      if (typeof detail?.balance === 'number' && detail.market !== 'fno') void client.invalidateQueries({ queryKey: ['fno-account'] });
+    };
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
+    window.addEventListener('portfolio-balance-updated', onCash);
     return () => {
+      window.removeEventListener('portfolio-balance-updated', onCash);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('focus', refresh);
     };
@@ -56,7 +63,7 @@ export default function FnoOrderWatcher() {
         client.setQueryData(['fno-account'], { ...r, settings: r.settings ?? prev?.settings });
         if (r.orders) client.setQueryData(['fno-orders-active'], r.orders.filter(o => o.status === 'pending' || o.status === 'open').length);
         if (r.events?.length) notifyFnoEvents(r.events);
-        if (prev?.version !== r.version) emitFnoBalance(r.account);
+        syncSharedCash(r);
       } catch { /* next tick retries */ } finally { busy.current = false; }
     };
     void checkFnoOrders();

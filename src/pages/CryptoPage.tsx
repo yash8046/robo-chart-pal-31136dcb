@@ -19,6 +19,7 @@ import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import DesktopLayout from '@/components/DesktopLayout';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
+import { positionTotals } from '@/lib/positionValue';
 import { formatCompactINR as formatCompact, formatINR, formatCashINR } from '@/lib/exchangeRate';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
@@ -77,15 +78,12 @@ function useIsCompactDesktop() {
 function CryptoSummary() {
   useActiveCurrency();
   const { positions, trades, updatePositionPrice, limitOrders } = useCryptoStore(useShallow((s) => ({ positions: s.positions, trades: s.trades, updatePositionPrice: s.updatePositionPrice, limitOrders: s.limitOrders })));
-  const { positions: stockPositions, balance, initialBalance, trades: stockTrades } = useTradingStore(useShallow((s) => ({ positions: s.positions, balance: s.balance, initialBalance: s.initialBalance, trades: s.trades })));
+  const { positions: stockPositions, balance, lockedBalance, initialBalance, trades: stockTrades } = useTradingStore(useShallow((s) => ({ positions: s.positions, balance: s.balance, lockedBalance: s.lockedBalance, initialBalance: s.initialBalance, trades: s.trades })));
 
-  const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
-  const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
-  const totalPnl = holdingsValue - investedAmount;
+  const { invested: investedAmount, value: holdingsValue, pnl: totalPnl } = positionTotals(positions);
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
-  const stockInvested = stockPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
-  const totalInvestedAll = investedAmount + stockInvested;
-  const availableCash = calculateAvailableCash(initialBalance, balance, [...stockTrades, ...trades], totalInvestedAll);
+  const totalInvestedAll = investedAmount + positionTotals(stockPositions).invested;
+  const availableCash = calculateAvailableCash(initialBalance, balance, [...stockTrades, ...trades], totalInvestedAll, lockedBalance);
   // Crypto-specific locked cash: only pending buy limit orders for crypto.
   const cryptoLocked = limitOrders
     .filter((o) => o.status === 'pending' && o.side === 'buy')

@@ -3,6 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { bumpCounter } from '@/lib/trackCounter';
 import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
+import { freeCash } from '@/lib/portfolioMath';
+import { heldPosition, shortCover } from '@/lib/positionValue';
 import { supabase } from '@/integrations/supabase/client';
 import { currentUser } from '@/lib/currentUser';
 import { getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE, getCachedUsdToInrRate } from '@/lib/exchangeRate';
@@ -36,7 +38,7 @@ const formatPrice = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFrac
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore(useShallow((s) => ({ selectedSymbol: s.selectedSymbol, watchlist: s.watchlist, executeTrade: s.executeTrade, placeLimitBuyOrder: s.placeLimitBuyOrder, placeBracketOrder: s.placeBracketOrder, balance: s.balance, lockedBalance: s.lockedBalance, positions: s.positions, loadUserWatchlist: s.loadUserWatchlist, currentChartPrice: s.currentChartPrice, marketRegion: s.marketRegion })));
+  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance: cash, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore(useShallow((s) => ({ selectedSymbol: s.selectedSymbol, watchlist: s.watchlist, executeTrade: s.executeTrade, placeLimitBuyOrder: s.placeLimitBuyOrder, placeBracketOrder: s.placeBracketOrder, balance: s.balance, lockedBalance: s.lockedBalance, positions: s.positions, loadUserWatchlist: s.loadUserWatchlist, currentChartPrice: s.currentChartPrice, marketRegion: s.marketRegion })));
   const [quantity, setQuantity] = useState('1');
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [orderType, setOrderType] = useState<OrderMode>('market');
@@ -72,9 +74,13 @@ export default function TradePanel() {
   const tpValue = toInternalPrice(Number(targetPrice));
   const orderPrice = orderType === 'limit' ? limitPriceValue : price;
   const total = orderPrice * Number(quantity);
-  const canBuy = total <= balance && Number(quantity) > 0 && orderPrice > 0;
+  const balance = freeCash(cash, lockedBalance);
+  // Shares that close a short cost nothing, only the rest is paid for.
+  const cover = shortCover(positions, selectedSymbol, orderType === 'market' ? Number(quantity) : 0, orderPrice);
+  const notEnoughCash = cover.qty < Number(quantity) && total - cover.qty * orderPrice - cover.pnl > balance + cover.margin;
+  const canBuy = !notEnoughCash && Number(quantity) > 0 && orderPrice > 0;
 
-  const currentPosition = positions.find(p => p.symbol === selectedSymbol);
+  const currentPosition = heldPosition(positions, selectedSymbol);
   const resolvedYahooSymbol = currentAsset?.yahooSymbol || currentPosition?.yahooSymbol;
   const heldQty = currentPosition?.quantity || 0;
   const canSell = heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
@@ -139,7 +145,7 @@ export default function TradePanel() {
     if (orderType === 'limit' && side === 'buy') {
       bumpCounter('limit_orders_placed');
       if (!canBuy) {
-        toast.error(total > balance ? 'Insufficient available balance' : 'Enter a valid limit price');
+        toast.error(notEnoughCash ? 'Insufficient available balance' : 'Enter a valid limit price');
         return;
       }
       if (limitPriceValue <= 0) {
@@ -161,7 +167,7 @@ export default function TradePanel() {
 
     // Market order
     if (side === 'buy' && !canBuy) {
-      toast.error(total > balance ? 'Insufficient balance' : 'Invalid order');
+      toast.error(notEnoughCash ? 'Insufficient balance' : 'Invalid order');
       return;
     }
     if (side === 'sell' && !canSell) {

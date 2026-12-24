@@ -8,6 +8,7 @@ import PortfolioPerformanceSection from '@/components/PortfolioPerformanceSectio
 import BannerAdSlot from '@/components/ads/BannerAdSlot';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { positionTotals } from '@/lib/positionValue';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 
@@ -23,10 +24,8 @@ export default function PortfolioPerformancePage() {
     loadCryptoDB();
   }, [user, loadStockDB, loadCryptoDB]);
 
-  const stockInvested = positions.reduce((sum, pos) => sum + pos.entryPrice * pos.quantity, 0);
-  const stockCurrent = positions.reduce((sum, pos) => sum + pos.currentPrice * pos.quantity, 0);
-  const cryptoInvested = cryptoPositions.reduce((sum, pos) => sum + pos.entryPrice * pos.quantity, 0);
-  const cryptoCurrent = cryptoPositions.reduce((sum, pos) => sum + pos.currentPrice * pos.quantity, 0);
+  const { invested: stockInvested, value: stockCurrent } = positionTotals(positions);
+  const { invested: cryptoInvested, value: cryptoCurrent } = positionTotals(cryptoPositions);
   const totalInvested = stockInvested + cryptoInvested + sipTotals.invested;
   const totalPortfolio = stockCurrent + cryptoCurrent + sipTotals.currentValue;
   const hasHoldings = positions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0;

@@ -1,27 +1,15 @@
-/** Unified "available cash" for F&O displays.
+/** Cash that a new F&O trade can use, for every F&O screen.
  *
- *  Previously F&O screens read `availableCash(FnoAccount)` which is
- *  `account.cash - account.blocked`, where `account.cash` is a
- *  snapshot seeded at F&O account creation that evolves independently
- *  of the main (stocks+crypto) cash ledger. The result: the F&O
- *  "Available cash" often disagreed with what Portfolio / Stocks /
- *  Crypto all show.
- *
- *  This hook returns the UNIFIED cash the user sees on Portfolio
- *  (useTradingStore.balance — stocks+crypto fills go through this
- *  single ledger per the AGENTS rule) minus the current F&O blocked
- *  margin. The result is one consistent number everywhere.
- *
- *  F&O results are part of portfolio_balance: every F&O commit adds its
- *  change there (_shared/options/accountStore.ts). */
+ *  Stocks, crypto and F&O share one cash (portfolio_balance), and `lockedBalance` holds everything
+ *  that is reserved in it: waiting orders, open shorts and F&O margin. The F&O account says what the
+ *  server will accept for F&O. The two are loaded at different moments, and an account that trades
+ *  stocks on the device keeps them apart, so the smaller one is shown: never more than either allows. */
+import { freeCash } from '@/lib/portfolioMath';
 import { useTradingStore } from '@/stores/tradingStore';
-import type { FnoAccount } from '../../supabase/functions/_shared/options/ledger';
+import { availableCash, type FnoAccount } from '../../supabase/functions/_shared/options/ledger';
 
 export function useUnifiedFnoCash(account: FnoAccount | null | undefined): number | null {
-  const stockBalance = useTradingStore((s) => s.balance);
-  const stockInitial = useTradingStore((s) => s.initialBalance);
-  const cash = stockBalance ?? stockInitial ?? null;
-  if (cash == null) return null;
-  const blocked = account?.blocked ?? 0;
-  return Math.max(0, Number((cash - blocked).toFixed(2)));
+  const free = useTradingStore((s) => freeCash(s.balance, s.lockedBalance));
+  const usable = account ? Math.min(free, availableCash(account)) : free;
+  return Math.max(0, Number(usable.toFixed(2)));
 }

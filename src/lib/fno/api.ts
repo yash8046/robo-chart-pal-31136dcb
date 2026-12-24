@@ -5,12 +5,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { requestLiveFno } from './liveRequest';
 import { sessionOpenFor } from './session';
 import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
-import { availableCash, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
+import type { FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
 import type { LegSpec } from '../../../supabase/functions/_shared/options/strategy';
 import { snapshotMarket, type ListedContracts } from '../../../supabase/functions/_shared/options/chain';
 import type { FnoOrder, OrderEvent, TimeInForce } from '../../../supabase/functions/_shared/options/orders';
 import { useFnoSettings } from './config';
 import { useSubscription } from '@/hooks/useSubscription';
+import { refreshSharedCash } from '@/stores/tradingStore';
 import { chainPollSeconds } from '../../../supabase/functions/_shared/options/settings';
 import { readSupabaseErrorPayload } from '@/lib/supabaseErrorPayload';
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
@@ -244,9 +245,13 @@ export function useFnoQuote(symbol: string, enabled = true, { preferExchange = f
 
 export const marketInputs = snapshotMarket;
 
-/** Notifies other screens that F&O virtual funds changed (equity/crypto wallets ignore it: no balance key). */
-export function emitFnoBalance(account: FnoAccount) {
-  window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { market: 'fno', fnoAvailable: availableCash(account), fnoLocked: account.blocked } }));
+let cashVersion: number | null = null;
+/** F&O shares its cash with stocks and crypto. Every new version of the F&O account means that cash
+ *  changed, so all other screens get the new amount. Seeing the same version again reads nothing. */
+export function syncSharedCash(result: Pick<FnoAccountResult, 'version'>) {
+  if (result.version === cashVersion) return;
+  cashVersion = result.version;
+  void refreshSharedCash();
 }
 
 export function useFnoAccount(enabled = true) {
@@ -254,7 +259,7 @@ export function useFnoAccount(enabled = true) {
   const query = useQuery({ queryKey: ['fno-account'], queryFn: () => fnoRequest<FnoAccountResult>({ action: 'account' }), enabled, staleTime: 30_000 });
   useEffect(() => {
     if (!query.data) return;
-    emitFnoBalance(query.data.account);
+    syncSharedCash(query.data);
     if (query.data.orders) client.setQueryData(['fno-orders-active'], query.data.orders.filter(o => o.status === 'pending' || o.status === 'open').length);
   }, [query.data, client]);
   const apply = useCallback((r: FnoAccountResult) => {
@@ -262,7 +267,7 @@ export function useFnoAccount(enabled = true) {
     if (prev && prev.version > r.version) return;
     client.setQueryData(['fno-account'], { ...r, settings: r.settings ?? prev?.settings });
     if (r.orders) client.setQueryData(['fno-orders-active'], r.orders.filter(o => o.status === 'pending' || o.status === 'open').length);
-    emitFnoBalance(r.account);
+    syncSharedCash(r);
   }, [client]);
   const onError = (e: Error) => { if (e instanceof FnoRequestError && e.code === 'conflict') void client.invalidateQueries({ queryKey: ['fno-account'] }); };
   const v = () => client.getQueryData<FnoAccountResult>(['fno-account'])?.version ?? query.data?.version ?? 0;

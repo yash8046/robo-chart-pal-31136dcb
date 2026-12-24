@@ -5,6 +5,8 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, Shield, Target, Brain } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
+import { freeCash } from '@/lib/portfolioMath';
+import { heldPosition, shortCover } from '@/lib/positionValue';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { toast } from 'sonner';
@@ -120,9 +122,11 @@ type ProductType = 'intraday' | 'delivery';
 // RPC's app.tools_order_margin override. Keep this in sync with the
 // stock_leverage value set in pt_market_buy_v2 / pt_market_sell_v2.
 const INTRADAY_MARGIN_PCT = 0.2;
+// Margin for shares sold short, the same as _short_rate in pt_market_sell.
+const SHORT_MARGIN_PCT = 0.25;
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSymbol, price, stockName }: Props) {
-  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion, limitOrders } = useTradingStore(useShallow((s) => ({ balance: s.balance, lockedBalance: s.lockedBalance, positions: s.positions, executeTrade: s.executeTrade, placeLimitBuyOrder: s.placeLimitBuyOrder, placeBracketOrder: s.placeBracketOrder, loadFromDB: s.loadFromDB, trades: s.trades, watchlist: s.watchlist, marketRegion: s.marketRegion, limitOrders: s.limitOrders })));
+  const { balance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion, limitOrders } = useTradingStore(useShallow((s) => ({ balance: freeCash(s.balance, s.lockedBalance), positions: s.positions, executeTrade: s.executeTrade, placeLimitBuyOrder: s.placeLimitBuyOrder, placeBracketOrder: s.placeBracketOrder, loadFromDB: s.loadFromDB, trades: s.trades, watchlist: s.watchlist, marketRegion: s.marketRegion, limitOrders: s.limitOrders })));
   const { trades: cryptoTrades } = useCryptoStore(useShallow((s) => ({ trades: s.trades })));
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
@@ -147,7 +151,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const activeCurrency = useActiveCurrency();
   
 
-  const position = positions.find(p => p.symbol === symbol);
+  const position = heldPosition(positions, symbol);
   // Subtract shares already reserved by pending/open SELL limit orders (incl. SL/TP legs)
   // so the user can't queue another sell for shares that are already queued.
   const reservedSellQty = limitOrders.reduce((acc, o) => {
@@ -275,14 +279,21 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   // Intraday blocks 20 % of notional (5× leverage) via the server override;
   // delivery stays at 100 %. Short-sells (sell qty > held) are allowed only
   // for intraday — delivery cash segment can't short on real exchanges.
-  const marginRequired = total * (product === 'intraday' ? INTRADAY_MARGIN_PCT : 1);
+  // A buy closes an open short first; those shares cost nothing, they bring their profit or loss.
+  const cover = shortCover(positions, symbol, isBuy && orderType === 'market' ? qty : 0, orderPrice);
+  // Selling shares the user holds needs no margin, only the shares beyond them open a short.
+  const shortQty = !isBuy && product === 'intraday' && orderType === 'market' ? Math.max(0, qty - heldQty) : 0;
+  const marginRequired = isBuy
+    ? (total - cover.qty * orderPrice) * (product === 'intraday' ? INTRADAY_MARGIN_PCT : 1)
+    : shortQty * orderPrice * SHORT_MARGIN_PCT;
+  const enoughForBuy = cover.qty === qty || marginRequired - cover.pnl <= balance + cover.margin;
   const canExecute = (() => {
     if (!tradingEnabled) return false;
     if (orderType === 'bracket') {
       return qty > 0 && price > 0 && bracketValid && heldQty > 0 && qty <= heldQty;
     }
     if (qty <= 0 || price <= 0) return false;
-    if (isBuy) return orderPrice > 0 && marginRequired <= balance;
+    if (isBuy) return orderPrice > 0 && enoughForBuy;
     // Sell path
     if (product === 'intraday') return marginRequired <= balance; // short-sell allowed
     return heldQty > 0 && qty <= heldQty;
@@ -299,7 +310,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       : orderType === 'bracket' && heldQty === 0 ? 'No shares to sell'
       : orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} shares available`
       : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
-      : isBuy && marginRequired > balance ? 'Insufficient margin'
+      : isBuy && !enoughForBuy ? 'Insufficient margin'
       : !isBuy && product === 'delivery' && heldQty === 0 ? 'No shares to sell (switch to Intraday to short)'
       : !isBuy && product === 'delivery' && qty > heldQty ? `Max ${heldQty} shares for delivery`
       : !isBuy && product === 'intraday' && marginRequired > balance ? 'Insufficient margin for short'
@@ -712,12 +723,13 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
             // notional), not the full price. Delivery stays at full notional.
             // Charges are still on full turnover either way — that's how real
             // brokers bill it.
-            const cashMoved = product === 'intraday' && orderType !== 'bracket'
+            const onMargin = product === 'intraday' && orderType !== 'bracket' && (isBuy || shortQty > 0);
+            const cashMoved = onMargin
               ? marginRequired
-              : notional;
+              : notional - cover.qty * orderPrice;
             const totalDebit = isBuy || orderType === 'bracket'
-              ? cashMoved + charges.total
-              : product === 'intraday' ? cashMoved + charges.total : cashMoved - charges.total;
+              ? cashMoved + charges.total - cover.pnl
+              : onMargin ? cashMoved + charges.total : cashMoved - charges.total;
             return (
               <div className="space-y-2 rounded-xl bg-muted/10 p-4">
                 <div className="flex justify-between text-xs">
@@ -726,9 +738,15 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                   </span>
                   <span className="font-mono font-bold text-foreground">{formatINR(notional)}</span>
                 </div>
-                {product === 'intraday' && orderType !== 'bracket' && qty > 0 && (
+                {cover.qty > 0 && (
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-muted-foreground/50">Margin required · 20 %</span>
+                    <span className="text-muted-foreground">Closes your short of {cover.qty}</span>
+                    <span className={`font-mono ${cover.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>{cover.pnl >= 0 ? '+' : ''}{formatINR(cover.pnl)}</span>
+                  </div>
+                )}
+                {onMargin && qty > cover.qty && (
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground/50">Margin required · {isBuy ? 20 : 25} %</span>
                     <span className="font-mono text-accent-foreground">{formatINR(marginRequired)}</span>
                   </div>
                 )}
@@ -741,10 +759,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {qty > 0 && (
                   <div className="flex justify-between text-xs pt-1 border-t border-border/10">
                     <span className="text-muted-foreground/60 font-semibold">
-                      {product === 'intraday' ? 'Margin blocked' : (isBuy || orderType === 'bracket' ? 'Total Debit' : 'Net Credit')}
+                      {cover.qty > 0 ? (totalDebit >= 0 ? 'Total Debit' : 'Net Credit') : onMargin ? 'Margin blocked' : (isBuy || orderType === 'bracket' ? 'Total Debit' : 'Net Credit')}
                     </span>
-                    <span className={`font-mono font-bold ${product === 'intraday' ? 'text-accent-foreground' : (isBuy || orderType === 'bracket' ? 'text-loss/80' : 'text-gain')}`}>
-                      {formatINR(totalDebit)}
+                    <span className={`font-mono font-bold ${cover.qty > 0 ? (totalDebit >= 0 ? 'text-loss/80' : 'text-gain') : onMargin ? 'text-accent-foreground' : (isBuy || orderType === 'bracket' ? 'text-loss/80' : 'text-gain')}`}>
+                      {formatINR(cover.qty > 0 ? Math.abs(totalDebit) : totalDebit)}
                     </span>
                   </div>
                 )}
@@ -755,8 +773,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {(isBuy || orderType === 'bracket') && qty > 0 && (
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground/50">Balance After</span>
-                    <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>
-                      {formatCashINR(balance - totalDebit)}
+                    <span className={`font-mono font-semibold ${totalDebit > balance + cover.margin ? 'text-loss' : 'text-foreground/70'}`}>
+                      {formatCashINR(balance + cover.margin - totalDebit)}
                     </span>
                   </div>
                 )}

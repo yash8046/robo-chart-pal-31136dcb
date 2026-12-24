@@ -1,3 +1,5 @@
+import { positionPnl } from '@/lib/positionValue';
+
 export interface ProfitTrade {
   side: 'buy' | 'sell' | string;
   price: number;
@@ -7,6 +9,7 @@ export interface ProfitTrade {
 }
 
 export interface ProfitPosition {
+  side?: string;
   entryPrice: number;
   currentPrice: number;
   quantity: number;
@@ -54,15 +57,17 @@ function reconstructRealizedProfit(trades: ProfitTrade[]) {
 }
 
 export function calculateTradingProfit(trades: ProfitTrade[], positions: ProfitPosition[]): TradingProfitBreakdown {
-  const sellTrades = trades.filter(trade => trade.side === 'sell');
-  const hasLockedRealized = sellTrades.some(trade => trade.pnl != null && Number.isFinite(Number(trade.pnl)));
-  const realizedProfit = hasLockedRealized
-    ? sellTrades.reduce((sum, trade) => sum + finiteNumber(trade.pnl), 0)
+  // A buy carries a profit too when it closed a short.
+  const closingTrades = trades.filter(trade => trade.pnl != null && Number.isFinite(Number(trade.pnl)));
+  const realizedProfit = closingTrades.length > 0
+    ? closingTrades.reduce((sum, trade) => sum + finiteNumber(trade.pnl), 0)
     : reconstructRealizedProfit(trades);
 
   const unrealizedProfit = positions.reduce((sum, position) => {
-    const quantity = finiteNumber(position.quantity);
-    return sum + (finiteNumber(position.currentPrice) - finiteNumber(position.entryPrice)) * quantity;
+    return sum + positionPnl({
+      side: position.side,
+      entryPrice: finiteNumber(position.entryPrice), currentPrice: finiteNumber(position.currentPrice), quantity: finiteNumber(position.quantity),
+    });
   }, 0);
 
   return {

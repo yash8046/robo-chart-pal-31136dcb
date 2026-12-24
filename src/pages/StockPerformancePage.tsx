@@ -7,6 +7,7 @@ import TopBar from '@/components/TopBar';
 import PortfolioPerformanceSection from '@/components/PortfolioPerformanceSection';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { positionTotals } from '@/lib/positionValue';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 
 export default function StockPerformancePage() {
@@ -20,8 +21,7 @@ export default function StockPerformancePage() {
   }, [user, loadFromDB]);
 
   const stockSipHoldings = sipHoldings.filter((holding) => holding.asset_type !== 'crypto');
-  const stockInvested = positions.reduce((sum, pos) => sum + pos.entryPrice * pos.quantity, 0);
-  const stockCurrent = positions.reduce((sum, pos) => sum + pos.currentPrice * pos.quantity, 0);
+  const { invested: stockInvested, value: stockCurrent } = positionTotals(positions);
   const sipInvested = stockSipHoldings.reduce((sum, holding) => sum + holding.total_invested, 0);
   const sipCurrent = stockSipHoldings.reduce((sum, holding) => sum + holding.currentValue, 0);
   const totalInvested = stockInvested + sipInvested;

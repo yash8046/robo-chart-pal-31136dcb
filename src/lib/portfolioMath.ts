@@ -1,3 +1,7 @@
+/** Cash that can still be spent. `locked` is held for waiting orders, open shorts and F&O margin;
+ *  the server refuses orders that need it. */
+export const freeCash = (balance: number, locked: number) => Math.max(0, balance - (locked || 0));
+
 type CashTrade = {
   side: 'buy' | 'sell' | string;
   total: number;
@@ -8,13 +12,12 @@ export function calculateAvailableCash(
   storedBalance: number,
   trades: CashTrade[],
   fallbackInvested: number,
+  locked: number,
 ) {
   const safeInitial = Number.isFinite(initialBalance) && initialBalance > 0 ? initialBalance : 1000000;
-  const safeStored = Number.isFinite(storedBalance) && storedBalance >= 0 ? storedBalance : null;
 
-  if (safeStored !== null) {
-    return safeStored;
-  }
+  // A loss can take the stored cash below zero. Then nothing is available; it is not "unknown".
+  if (Number.isFinite(storedBalance)) return freeCash(storedBalance, locked);
 
   const ledgerCash = trades.reduce((cash, trade) => {
     const total = Number(trade.total) || 0;

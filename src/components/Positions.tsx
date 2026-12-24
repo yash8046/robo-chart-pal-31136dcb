@@ -10,6 +10,7 @@ import StockLogo from '@/components/StockLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import OpenOrders from '@/components/OpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { isShort, unitPnl, withoutReservedShares } from '@/lib/positionValue';
 
 
 export default function Positions() {
@@ -24,17 +25,7 @@ export default function Positions() {
 
   // Subtract shares locked by open SELL limit orders so the same shares never
   // appear in both Open Orders and active Holdings.
-  const availablePositions = useMemo(() => {
-    const reserved: Record<string, number> = {};
-    for (const o of limitOrders) {
-      if (o.side !== 'sell') continue;
-      if (o.status !== 'pending' && o.status !== 'open') continue;
-      reserved[o.symbol] = (reserved[o.symbol] || 0) + (o.quantity || 0);
-    }
-    return positions
-      .map((p) => ({ ...p, displayQuantity: Math.max(0, p.quantity - (reserved[p.symbol] || 0)), reservedQuantity: reserved[p.symbol] || 0 }))
-      .filter((p) => p.displayQuantity > 0);
-  }, [positions, limitOrders]);
+  const availablePositions = useMemo(() => withoutReservedShares(positions, limitOrders), [positions, limitOrders]);
   const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
   const activeCount = showingSip ? stockSipHoldings.length : availablePositions.length;
 
@@ -172,9 +163,9 @@ export default function Positions() {
           {hasOpenOrders && <OpenOrders />}
           {availablePositions.map(pos => {
             const displayQty = pos.displayQuantity;
-            const pnl = (pos.currentPrice - pos.entryPrice) * displayQty;
-            const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
-              const pnlPerUnit = pos.currentPrice - pos.entryPrice;
+            const pnlPerUnit = unitPnl(pos);
+            const pnl = pnlPerUnit * displayQty;
+            const pnlPct = (pnlPerUnit / pos.entryPrice) * 100;
             return (
               <div
                 key={pos.id}
@@ -191,7 +182,7 @@ export default function Positions() {
                     <div className="min-w-0">
                       <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{displayStockSymbol(pos.symbol)}</p>
                       <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
-                        {displayQty} shares
+                        {displayQty} shares{isShort(pos) ? ' short' : ''}
                       </p>
                     </div>
                   </div>
@@ -222,9 +213,9 @@ export default function Positions() {
                     <p className={`font-mono text-[11px] font-medium ${pnlPerUnit >= 0 ? 'text-gain' : 'text-loss'}`}>{pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)}</p>
                   </div>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                 <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'buy', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
-                 <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
+                <div className="mt-3 flex gap-2">
+                 <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'buy', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 flex-1 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">{isShort(pos) ? 'Buy to close' : 'Buy more'}</button>
+                 {!isShort(pos) && <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 flex-1 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>}
                 </div>
               </div>
             );
