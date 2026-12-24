@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import AppTrackingTransparency
 import GoogleMobileAds
 
 /**
@@ -38,13 +39,41 @@ import GoogleMobileAds
         startedAt = CFAbsoluteTimeGetCurrent()
         lock.unlock()
 
-        // iOS privacy: never request tracking authorization or enable IDFA.
-        startContextualAds()
-
+        // App Review (2.1 / 5.1.2): the ATT prompt must be answered BEFORE the ads
+        // SDK starts, because starting it can already read the IDFA.
+        DispatchQueue.main.async { self.requestTrackingThenStart() }
     }
 
-    private func startContextualAds() {
-        let startSdk = {
+    /// iOS only presents the ATT prompt while the app is active; asking earlier
+    /// silently returns `notDetermined`, so wait for activation first.
+    private func requestTrackingThenStart() {
+        guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else {
+            startSdk()
+            return
+        }
+        if UIApplication.shared.applicationState == .active {
+            presentTrackingPrompt()
+            return
+        }
+        var observer: NSObjectProtocol?
+        observer = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            if let token = observer { NotificationCenter.default.removeObserver(token) }
+            observer = nil
+            self?.presentTrackingPrompt()
+        }
+    }
+
+    private func presentTrackingPrompt() {
+        // Short delay: a request made in the same turn as activation can be dropped.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            ATTrackingManager.requestTrackingAuthorization { _ in self.startSdk() }
+        }
+    }
+
+    private func startSdk() {
+        DispatchQueue.main.async {
             NSLog("[Startup] AdMob initialization started")
             MobileAds.shared.start { _ in self.markReady(reason: "sdk") }
             // Bounded readiness fallback; ads never block app content.
@@ -52,7 +81,6 @@ import GoogleMobileAds
                 if !self.isReady { self.markReady(reason: "timeout-fallback") }
             }
         }
-        DispatchQueue.main.async(execute: startSdk)
     }
 
     private func markReady(reason: String) {

@@ -524,6 +524,7 @@ public class NativeAdPlugin extends Plugin {
         if (act == null) return;
         act.runOnUiThread(() -> {
             try {
+                if (bannerManager != null) bannerManager.setHidden(token, hidden);
                 if (token == null) {
                     suppressed = hidden;
                     for (ClipTouchHost v : mountedViews.values()) applyHidden(v, hidden);
@@ -658,6 +659,18 @@ public class NativeAdPlugin extends Plugin {
             else manager.destroyIssued(token);
             call.resolve();
         });
+    }
+
+    @Override
+    protected void handleOnPause() {
+        super.handleOnPause();
+        if (bannerManager != null) bannerManager.setAppPaused(true);
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        if (bannerManager != null) bannerManager.setAppPaused(false);
     }
 
     @Override

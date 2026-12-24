@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 import Capacitor
 
 /**
@@ -47,5 +48,24 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AppOpenAdPlugin())
         bridge?.registerPluginInstance(StartupWatchdogPlugin())
         bridge?.registerPluginInstance(ThemePrefsPlugin())
+        bridge?.registerPluginInstance(ProxyNavigationGuardPlugin())
+    }
+}
+
+/**
+ * Stops a tapped link from opening Capacitor's internal request proxy as a page. The proxy fetches
+ * any address and returns it under the app's own origin, so a page opened there could read the
+ * sign-in session (GHSA-rvm3-566m-v7fv). Ordinary requests never pass through this check.
+ * Remove once @capacitor/ios is 8.5.1 or newer.
+ */
+@objc(ProxyNavigationGuardPlugin)
+public class ProxyNavigationGuardPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ProxyNavigationGuardPlugin"
+    public let jsName = "ProxyNavigationGuard"
+    public let pluginMethods: [CAPPluginMethod] = []
+
+    override public func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
+        guard let path = navigationAction.request.url?.path, path.contains("/_capacitor_http") else { return nil }
+        return true
     }
 }

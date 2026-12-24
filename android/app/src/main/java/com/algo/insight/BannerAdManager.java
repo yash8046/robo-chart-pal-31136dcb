@@ -24,7 +24,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * resulting height in dp is reported back to JS so the WebView placeholder can
  * reserve exactly the right space before the ad paints.
  *
- * One AdView per issued token; JS destroys it when the slot unmounts.
+ * One AdView per issued token; JS destroys it when the slot unmounts. Banners are paused
+ * while the app is in the background or their slot is hidden, so they neither run nor
+ * refresh where nobody can see them. All state is touched on the main thread only.
  */
 public class BannerAdManager {
     private static final String TAG = "BannerAdMgr";
@@ -32,6 +34,9 @@ public class BannerAdManager {
     private final Context appContext;
     private final Map<String, AdView> issued = new HashMap<>();
     private final AtomicInteger tokenSeq = new AtomicInteger(1);
+    private final java.util.Set<String> hidden = new java.util.HashSet<>();
+    private boolean appPaused = false;
+    private boolean allHidden = false;
 
     public interface LoadCallback {
         void onLoaded(String token, int heightDp);
@@ -62,6 +67,7 @@ public class BannerAdManager {
                         settled[0] = true;
                         String token = "ba_" + tokenSeq.incrementAndGet();
                         issued.put(token, adView);
+                        applyPause(token);
                         cb.onLoaded(token, size.getHeight());
                     }
 
@@ -82,12 +88,38 @@ public class BannerAdManager {
         });
     }
 
+    public void setAppPaused(boolean paused) {
+        appPaused = paused;
+        for (String token : issued.keySet()) applyPause(token);
+    }
+
+    /** `token` null = every banner. */
+    public void setHidden(String token, boolean isHidden) {
+        if (token == null) {
+            allHidden = isHidden;
+            for (String t : issued.keySet()) applyPause(t);
+            return;
+        }
+        if (!issued.containsKey(token)) return;
+        if (isHidden) hidden.add(token); else hidden.remove(token);
+        applyPause(token);
+    }
+
+    private void applyPause(String token) {
+        AdView v = issued.get(token);
+        if (v == null) return;
+        try {
+            if (appPaused || allHidden || hidden.contains(token)) v.pause(); else v.resume();
+        } catch (Throwable ignored) {}
+    }
+
     /** The AdView for an issued token, or null when unknown/destroyed. */
     public AdView view(String token) {
         return issued.get(token);
     }
 
     public void destroy(String token) {
+        hidden.remove(token);
         AdView v = issued.remove(token);
         if (v == null) return;
         try {

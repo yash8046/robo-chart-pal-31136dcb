@@ -30,7 +30,8 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getUnfinishedTransactions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getCurrentEntitlements", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "showManageSubscriptions", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "showManageSubscriptions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise)
     ]
 
     /// JS calls this before anything else to decide whether StoreKit is usable.
@@ -215,6 +216,18 @@ public class AppleBillingPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Alias kept in sync with the JS bridge name.
     @objc func showManageSubscriptions(_ call: CAPPluginCall) {
         manageSubscriptions(call)
+    }
+
+    /// Apple's own rating prompt. Guideline 5.6.1 disallows custom ones. iOS
+    /// decides whether it actually appears (at most 3 times a year).
+    @objc func requestReview(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let scene = self.bridge?.viewController?.view?.window?.windowScene else {
+                call.reject("no_window_scene"); return
+            }
+            SKStoreReviewController.requestReview(in: scene)
+            call.resolve()
+        }
     }
 
     // MARK: - Helpers

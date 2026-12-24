@@ -243,10 +243,12 @@ public class NativeAdPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: - Internals
 
-    /// Production unit comes from JS; `testAdUnitId` wins only when JS asked
-    /// for test mode, so the production unit stays configurable in one place.
+    /// Native units: test unit in DEBUG builds only. JS always sends both ids, so
+    /// release builds must ignore `testAdUnitId` or they ship "Test Ad" units.
     private func resolveUnit(_ call: CAPPluginCall) -> String {
+        #if DEBUG
         if let test = call.getString("testAdUnitId"), !test.isEmpty { return test }
+        #endif
         return call.getString("adUnitId") ?? "ca-app-pub-3940256099942544/3986624511"
     }
 

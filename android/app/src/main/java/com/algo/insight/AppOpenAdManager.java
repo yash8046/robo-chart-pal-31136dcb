@@ -226,7 +226,14 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
                     .edit().putBoolean(KEY_AD_FREE, value).apply();
             } catch (Throwable ignored) {}
             if (value) discardCachedAd("ad-free");
+            // An ad-free start leaves the SDK off (AlgoInsightApp); it is needed from here on.
+            else AdsInitializer.whenReady(application, this::onAdsSdkReady);
         });
+    }
+
+    /** Remembered from the last run, before the WebView can say. */
+    public boolean isAdFree() {
+        return adFree;
     }
 
     /** JS marks another fullscreen ad as active so App Open never overlaps it. */

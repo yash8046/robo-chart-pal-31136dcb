@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -30,24 +31,35 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Preload cache + AdLoader wrapper.
+ * AdLoader wrapper. An ad is requested only for a slot that is waiting for one; the
+ * cache holds ads whose slot went away before they were shown, so the next slot uses
+ * them instead of a new request.
  *
- * One cached NativeAd per placement key. Consumers pull it via consume(placement)
- * — that pop-then-refill pattern gives instant display without visible loading
- * delay when the user reaches a new slot.
- *
- * Retry policy: 3 attempts with 1s / 2s / 4s exponential backoff. After the
- * final failure the container reports failure via the callback so JS collapses
- * the empty space.
+ * Retry policy: one retry, for network errors only. "No fill" means Google has no ad
+ * right now; asking again within seconds only lowers the match rate, so all slots
+ * pause for NO_FILL_PAUSE_MS. On failure JS collapses the empty space.
  */
 public class NativeAdManager {
     private static final String TAG = "NativeAdMgr";
-    private static final int MAX_RETRIES = 3;
-    private static final long[] BACKOFF_MS = {1000L, 2000L, 4000L};
+    private static final long RETRY_DELAY_MS = 2_000L;
+    private static final long NO_FILL_PAUSE_MS = 30_000L;
+    /** Google: a native ad must be shown within an hour of loading. */
+    private static final long AD_TTL_MS = 55 * 60_000L;
+
+    /** A loaded ad, when it was loaded, and whether a view has displayed it. */
+    private static final class Held {
+        final NativeAd ad;
+        final long at = SystemClock.elapsedRealtime();
+        boolean shown;
+        Held(NativeAd ad) { this.ad = ad; }
+        boolean expired() { return SystemClock.elapsedRealtime() - at > AD_TTL_MS; }
+        void destroy() { try { ad.destroy(); } catch (Throwable ignored) {} }
+    }
+    private long pausedUntil = 0L;
 
     private final Context appContext;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Map<String, NativeAd> cache = new HashMap<>();
+    private final Map<String, Held> cache = new HashMap<>();
     private final Map<String, Boolean> loading = new HashMap<>();
     /**
      * ALL waiters for a placement. A single-callback map silently dropped every
@@ -56,7 +68,7 @@ public class NativeAdManager {
      */
     private final Map<String, List<LoadCallback>> pending = new HashMap<>();
     private final AtomicInteger tokenSeq = new AtomicInteger(1);
-    private final Map<String, NativeAd> issued = new HashMap<>();
+    private final Map<String, Held> issued = new HashMap<>();
     /** Diagnostics: how many NativeAd objects this process currently holds. */
     public int activeAdCount() { return issued.size() + cache.size(); }
 
@@ -84,30 +96,16 @@ public class NativeAdManager {
         loadInternal(adUnitId, placement, 0, null);
     }
 
-    /**
-     * Consume the cached ad for a placement (or load one if absent), then
-     * refill the cache in the background so the NEXT slot displays instantly.
-     */
+    /** Hand over an unused ad if there is one, otherwise request one for this placement. */
     public void loadOrConsume(String adUnitId, String placement, @NonNull LoadCallback cb) {
-        NativeAd cached = cache.remove(placement);
-        if (cached == null) {
-            // Every placement uses the SAME ad unit, so a warm ad cached for a
-            // different placement is a perfectly valid fill. Reusing it removes
-            // the 3–5s blank skeleton the first time a new screen is opened.
-            java.util.Iterator<Map.Entry<String, NativeAd>> it = cache.entrySet().iterator();
-            if (it.hasNext()) {
-                cached = it.next().getValue();
-                it.remove();
-            }
-        }
-        if (cached != null) {
+        Held held = takeCached(placement);
+        if (held != null) {
             String token = "na_" + tokenSeq.incrementAndGet();
-            issued.put(token, cached);
+            issued.put(token, held);
             cb.onLoaded(token);
-            // Refill cache in background — one-deep pipeline, memory capped.
-            if (activeAdCount() < MAX_LIVE_ADS) loadInternal(adUnitId, placement, 0, null);
             return;
         }
+        if (SystemClock.elapsedRealtime() < pausedUntil) { cb.onFailed("no fill"); return; }
 
         if (Boolean.TRUE.equals(loading.get(placement))) {
             // Coalesce concurrent requests for the same placement.
@@ -115,6 +113,20 @@ public class NativeAdManager {
             return;
         }
         loadInternal(adUnitId, placement, 0, cb);
+    }
+
+    /** Every placement uses the same ad unit, so an ad left over from another one is a valid fill. */
+    private Held takeCached(String placement) {
+        java.util.Iterator<Map.Entry<String, Held>> it = cache.entrySet().iterator();
+        Held any = null;
+        String anyKey = null;
+        while (it.hasNext()) {
+            Map.Entry<String, Held> e = it.next();
+            if (e.getValue().expired()) { e.getValue().destroy(); it.remove(); continue; }
+            if (any == null || e.getKey().equals(placement)) { any = e.getValue(); anyKey = e.getKey(); }
+        }
+        if (anyKey != null) cache.remove(anyKey);
+        return any;
     }
 
     private void addPending(String placement, @NonNull LoadCallback cb) {
@@ -140,7 +152,7 @@ public class NativeAdManager {
                         List<LoadCallback> waiters = pending.remove(placement);
                         if (waiters != null && !waiters.isEmpty()) {
                             String token = "na_" + tokenSeq.incrementAndGet();
-                            issued.put(token, nativeAd);
+                            issued.put(token, new Held(nativeAd));
                             // First waiter gets the ad; the rest are released so
                             // their promises resolve instead of hanging.
                             for (int i = 0; i < waiters.size(); i++) {
@@ -156,21 +168,20 @@ public class NativeAdManager {
                             try { nativeAd.destroy(); } catch (Throwable ignored) {}
                         } else {
                             // No waiter — cache it for the next request.
-                            NativeAd old = cache.put(placement, nativeAd);
-                            if (old != null) try { old.destroy(); } catch (Throwable ignored) {}
+                            Held old = cache.put(placement, new Held(nativeAd));
+                            if (old != null) old.destroy();
                         }
                     })
                     .withAdListener(new AdListener() {
                         @Override
                         public void onAdFailedToLoad(@NonNull LoadAdError error) {
                             Log.w(TAG, "load failed placement=" + placement + " attempt=" + attempt + " code=" + error.getCode() + " error=" + error);
-                            int next = attempt + 1;
-                            if (next < MAX_RETRIES) {
-                                main.postDelayed(() -> loadInternal(adUnitId, placement, next, null),
-                                    BACKOFF_MS[Math.min(next - 1, BACKOFF_MS.length - 1)]);
-                            } else {
-                                failPlacement(placement, error.getMessage());
+                            if (error.getCode() == AdRequest.ERROR_CODE_NETWORK_ERROR && attempt == 0) {
+                                main.postDelayed(() -> loadInternal(adUnitId, placement, 1, null), RETRY_DELAY_MS);
+                                return;
                             }
+                            pausedUntil = SystemClock.elapsedRealtime() + NO_FILL_PAUSE_MS;
+                            failPlacement(placement, error.getMessage());
                         }
                         @Override public void onAdClicked() { Log.d(TAG, "click " + placement); }
                         @Override public void onAdImpression() { Log.d(TAG, "impression " + placement); }
@@ -210,8 +221,10 @@ public class NativeAdManager {
      * Must be called on the UI thread.
      */
     public NativeAdView bindIssued(String token, Activity activity) {
-        NativeAd ad = issued.get(token);
-        if (ad == null) return null;
+        Held held = issued.get(token);
+        if (held == null) return null;
+        held.shown = true;
+        NativeAd ad = held.ad;
         NativeAdView adView = (NativeAdView) LayoutInflater.from(activity).inflate(R.layout.native_ad_view, null);
 
         TextView headline = adView.findViewById(R.id.ad_headline);
@@ -248,14 +261,17 @@ public class NativeAdManager {
         return adView;
     }
 
+    /** Free an ad its slot is done with. One that was never displayed is kept for the next slot. */
     public void destroyIssued(String token) {
-        NativeAd ad = issued.remove(token);
-        if (ad != null) try { ad.destroy(); } catch (Throwable ignored) {}
+        Held held = issued.remove(token);
+        if (held == null) return;
+        if (!held.shown && !held.expired() && activeAdCount() < MAX_LIVE_ADS) cache.put(token, held);
+        else held.destroy();
     }
 
     public void destroyAll() {
-        for (NativeAd ad : issued.values()) try { ad.destroy(); } catch (Throwable ignored) {}
-        for (NativeAd ad : cache.values()) try { ad.destroy(); } catch (Throwable ignored) {}
+        for (Held held : issued.values()) held.destroy();
+        for (Held held : cache.values()) held.destroy();
         issued.clear();
         cache.clear();
     }

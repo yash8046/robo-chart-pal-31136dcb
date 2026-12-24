@@ -52,6 +52,13 @@ public class AlgoInsightApp extends Application implements ComponentCallbacks2 {
         // thread with a watchdog, so nothing here can stall the first frame.
         new Handler(Looper.getMainLooper()).post(() -> {
             try {
+                // Paid users see no automatic ads: leave the SDK (its WebView, memory and network
+                // calls) off. It starts when they lose the plan or choose to watch a rewarded ad.
+                AppOpenAdManager manager = appOpenAdManager;
+                if (manager != null && manager.isAdFree()) {
+                    Log.d(TAG, "initialization skipped: ad-free");
+                    return;
+                }
                 Log.d(TAG, "initialization started");
                 AdsInitializer.whenReady(this, () -> {
                     AppOpenAdManager m = appOpenAdManager;

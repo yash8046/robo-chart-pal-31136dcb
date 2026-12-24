@@ -2,20 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <!-- Does AlgoInsight track users (link data with third-party data for ads)? -->
-    <!-- true because we ship AdMob (personalized ads only after ATT grant). -->
+    <!-- This manifest covers the app's OWN code, which does not track. The Google
+         Mobile Ads SDK ships its own manifest declaring its data use, and ATT is
+         still requested before it starts.
+         Do NOT add AdMob hosts under NSPrivacyTrackingDomains: iOS blocks every
+         listed host until the user allows tracking, so all ads (including
+         non-personalized ones) would fail for anyone who declines. The key must
+         be absent, not empty, while NSPrivacyTracking is false (ITMS-91064). -->
     <key>NSPrivacyTracking</key>
-    <true/>
-
-    <!-- Tracking domains loaded only after the user grants ATT authorization.
-         Pre-authorization, AdMob serves non-personalized ads via these hosts. -->
-    <key>NSPrivacyTrackingDomains</key>
-    <array>
-        <string>googleadservices.com</string>
-        <string>googlesyndication.com</string>
-        <string>doubleclick.net</string>
-        <string>google-analytics.com</string>
-    </array>
+    <false/>
 
     <!-- Data categories the app itself collects. Each Capacitor-wrapped SDK
          (AdMob, Firebase Auth/Messaging/Analytics) ships its own signed manifest
@@ -33,7 +28,6 @@
             <key>NSPrivacyCollectedDataTypePurposes</key>
             <array>
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
-                <string>NSPrivacyCollectedDataTypePurposeAuthentication</string>
             </array>
         </dict>
         <!-- Display name, for personalization -->
@@ -60,7 +54,6 @@
             <key>NSPrivacyCollectedDataTypePurposes</key>
             <array>
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
-                <string>NSPrivacyCollectedDataTypePurposeAuthentication</string>
             </array>
         </dict>
         <!-- Purchase history for in-app subscription state -->
@@ -101,19 +94,6 @@
             <key>NSPrivacyCollectedDataTypePurposes</key>
             <array>
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
-            </array>
-        </dict>
-        <!-- Device ID (vendor identifier) used by AdMob for ad serving -->
-        <dict>
-            <key>NSPrivacyCollectedDataType</key>
-            <string>NSPrivacyCollectedDataTypeDeviceID</string>
-            <key>NSPrivacyCollectedDataTypeLinked</key>
-            <false/>
-            <key>NSPrivacyCollectedDataTypeTracking</key>
-            <true/>
-            <key>NSPrivacyCollectedDataTypePurposes</key>
-            <array>
-                <string>NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising</string>
             </array>
         </dict>
     </array>

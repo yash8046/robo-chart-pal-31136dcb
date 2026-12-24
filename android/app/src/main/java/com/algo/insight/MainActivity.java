@@ -56,6 +56,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeAdPlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
         registerPlugin(ThemePrefsPlugin.class);
+        registerPlugin(ProxyNavigationGuardPlugin.class);
         SystemBarStyle barStyle = useDarkTheme
             ? SystemBarStyle.dark(Color.TRANSPARENT)
             : SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT);

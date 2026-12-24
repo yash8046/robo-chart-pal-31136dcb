@@ -558,7 +558,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                     // Resolve (not reject) so the JS layer can queue this token for recovery
                     // once Google Play confirms the cash/voucher/UPI payment. The `state`
                     // field in the JSON tells the client this is still pending.
-                    Log.d(TAG, "Purchase PENDING — handing off to JS for queued recovery: " + p.getPurchaseToken());
+                    Log.d(TAG, "Purchase PENDING — handing off to JS for queued recovery");
                     pendingPurchaseCall.resolve(purchaseToJson(p));
                     pendingPurchaseCall = null;
                     pendingProductType = null;
