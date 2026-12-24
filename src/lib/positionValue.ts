@@ -57,3 +57,10 @@ export function withoutReservedShares<T extends { symbol: string; side?: string;
     })
     .filter((p) => p.displayQuantity > 0);
 }
+
+/** On the device the stored price only changes with a trade. Loading the account again would put that old
+ *  price back on screen, so a newer one that is already shown stays. */
+export function keepNewerPrice<T extends { id: string; currentPrice: number; priceAt?: number }>(stored: T, storedAt: string, shown: readonly T[]): T {
+  const seen = shown.find((p) => p.id === stored.id);
+  return seen?.priceAt && seen.priceAt > Date.parse(storedAt) ? { ...stored, currentPrice: seen.currentPrice, priceAt: seen.priceAt } : stored;
+}

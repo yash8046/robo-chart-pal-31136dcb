@@ -61,7 +61,7 @@ The visual identity (cards, colours, side menu) is unchanged.
 ### Feature flags — `/admin/flags` · admin
 
 - **Found:** no warning before switching off a feature for everybody; a slider for gradual rollout that no code reads; no check of the key.
-- **Changed:** the confirmation says what users will notice; slider removed; key and values are checked. Several switches now work on the server too, see [AGENTS.md](AGENTS.md#business-rules).
+- **Changed:** the confirmation says what users will notice; slider removed; key and values are checked; a flag that no code reads (`experimental_ui`) is marked "Not used" and cannot be switched. Several switches now work on the server too, see [AGENTS.md](AGENTS.md#business-rules).
 
 ### F&O controls — `/admin/fno` · admin
 
@@ -172,6 +172,6 @@ All `admin-*` functions share `serveAdmin` in `_shared/auth/adminCaller.ts`.
 |---|---|
 | No second approval for large actions such as credits or broadcasts | Consider it when more people get access |
 | Two-step sign-in is not required for staff | Enable it for staff accounts in Supabase Auth |
-| Leaderboards and user details do not treat short positions separately | Only matters if shorting comes to the cloud |
+| Leaderboards and user details count short positions like holdings | Fixed in migration `20261224140000`, which waits for approval |
 | A duplicated purchase claimed later still counts as revenue | Check by hand; production records were not changed |
 | Older staff app versions do not know the new functions | Update the app of staff first |

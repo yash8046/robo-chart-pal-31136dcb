@@ -5,6 +5,7 @@ import { coalesce } from '@/lib/coalesce';
 import { currentUser } from '@/lib/currentUser';
 import { getActiveCurrency, getCachedUsdToInrRate, getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
+import { keepNewerPrice } from '@/lib/positionValue';
 import { fetchLiveTicker, fetchAllTickers } from '@/lib/binanceApi';
 import { logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
@@ -22,6 +23,8 @@ export interface CryptoPosition {
   entryPrice: number;
   quantity: number;
   currentPrice: number;
+  /** When `currentPrice` was last read from the market. */
+  priceAt?: number;
   timestamp: number;
   totalBuyCharges?: number;
   displayCurrency?: 'INR' | 'USD';
@@ -414,7 +417,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         const localPos = await listLocalPositions(localUid, 'crypto');
         const localTrades = await listLocalTrades(localUid, 'crypto');
         set({
-          positions: localPos.map((p: any) => ({
+          positions: localPos.map((p: any) => keepNewerPrice<CryptoPosition>({
             id: p.id,
             pair: p.symbol,
             side: 'long' as const,
@@ -424,7 +427,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
             timestamp: new Date(p.created_at ?? Date.now()).getTime(),
             totalBuyCharges: Number((p as any).total_buy_charges ?? 0),
             displayCurrency: p.currency === 'USD' ? 'USD' : 'INR',
-          })),
+          }, p.updated_at, get().positions)),
           trades: localTrades.map((x) => ({
             id: x.id,
             pair: x.symbol,
@@ -559,7 +562,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     set((s) => ({
       positions: s.positions.map((p) =>
         p.pair === pair
-          ? { ...p, currentPrice: cryptoAccountPriceInr(price, inferCryptoPositionCurrency(p), usdToInr), timestamp: Date.now() }
+          ? { ...p, currentPrice: cryptoAccountPriceInr(price, inferCryptoPositionCurrency(p), usdToInr), timestamp: Date.now(), priceAt: Date.now() }
           : p
       ),
     }));

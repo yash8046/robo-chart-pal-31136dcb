@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateAvailableCash, freeCash } from '@/lib/portfolioMath';
-import { heldPosition, positionPnl, positionTotals, positionValue, shortCover, unitPnl, withoutReservedShares } from '@/lib/positionValue';
+import { heldPosition, keepNewerPrice, positionPnl, positionTotals, positionValue, shortCover, unitPnl, withoutReservedShares } from '@/lib/positionValue';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 
 const long = { symbol: 'TCS', side: 'long', entryPrice: 100, currentPrice: 110, quantity: 10 };
@@ -39,6 +39,19 @@ describe('shares held by waiting sell orders', () => {
   });
   it('are never taken off a short', () => {
     expect(withoutReservedShares([short], [order]).map((r) => r.displayQuantity)).toEqual([10]);
+  });
+});
+
+describe('price of a position when the account is loaded again', () => {
+  const stored: { id: string; currentPrice: number; priceAt?: number } = { id: 'a', currentPrice: 1_000 };
+  const at = '2026-12-24T06:00:00.000Z';
+  it('keeps a newer price that is already on screen', () => {
+    expect(keepNewerPrice(stored, at, [{ id: 'a', currentPrice: 1_091, priceAt: Date.parse(at) + 1 }]).currentPrice).toBe(1_091);
+  });
+  it('takes the stored price after a trade, for another position and when nothing was read yet', () => {
+    expect(keepNewerPrice(stored, at, [{ id: 'a', currentPrice: 1_091, priceAt: Date.parse(at) - 1 }])).toBe(stored);
+    expect(keepNewerPrice(stored, at, [{ id: 'b', currentPrice: 5, priceAt: Date.parse(at) + 1 }])).toBe(stored);
+    expect(keepNewerPrice(stored, at, [{ id: 'a', currentPrice: 5 }])).toBe(stored);
   });
 });
 

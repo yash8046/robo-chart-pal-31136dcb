@@ -1,4 +1,4 @@
--- Two repairs for stock shorts. Own project only. Safe to run twice.
+-- Three repairs for stock shorts. Own project only. Safe to run twice.
 -- Lovable Cloud has no short positions; there the check below stops this file.
 --
 -- 1. Closing a short takes the right amount of cash.
@@ -11,6 +11,8 @@
 --
 -- 2. Only an intraday sale can open a short, as the app says. A delivery sale of more shares than
 -- the user holds (a repeated tap, an old screen) opened one too; it is refused now.
+--
+-- 3. A limit order to sell counted shorted shares as if the user owned them. Only owned shares count.
 --
 -- No balance is changed here.
 
@@ -176,3 +178,23 @@ BEGIN
     _breakdown, _trade_id
   );
 END $function$;
+
+DO $limit_sell$
+DECLARE
+  _sig text;
+  _def text;
+  _from constant text := $a$AND market = 'stock' AND upper(symbol) = upper(_symbol);$a$;
+  _to constant text := $b$AND market = 'stock' AND side = 'long' AND upper(symbol) = upper(_symbol);$b$;
+BEGIN
+  FOREACH _sig IN ARRAY ARRAY[
+    'public.place_limit_sell_order(uuid,text,text,text,numeric,numeric)',
+    'public.place_limit_sell_order(uuid,text,text,text,numeric,numeric,text,boolean,timestamptz,timestamptz)'
+  ] LOOP
+    _def := pg_get_functiondef(to_regprocedure(_sig));
+    CONTINUE WHEN position(_to IN _def) > 0; -- applied before
+    IF _def IS NULL OR (length(_def) - length(replace(_def, _from, ''))) / length(_from) <> 1 THEN
+      RAISE EXCEPTION '% is missing or differs from the version this migration changes. Nothing was changed.', _sig;
+    END IF;
+    EXECUTE replace(_def, _from, _to);
+  END LOOP;
+END $limit_sell$;

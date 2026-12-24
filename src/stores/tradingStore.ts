@@ -13,7 +13,7 @@ import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKn
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { setExitChargeUsdInr } from '@/lib/tradingCharges';
-import { heldPosition } from '@/lib/positionValue';
+import { heldPosition, keepNewerPrice } from '@/lib/positionValue';
 import { isGuestMode, requireAuth } from '@/lib/guestMode';
 import { tradingLedger } from '@/lib/localDb/storeAdapter';
 import { moveToCloudLedger } from '@/lib/localDb/upgradeSync';
@@ -494,7 +494,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           balance: bal.balance,
           lockedBalance: bal.locked_balance,
           initialBalance: bal.initial_balance,
-          positions: positions.map(p => ({
+          positions: positions.map(p => keepNewerPrice<Position>({
             id: p.id,
             symbol: p.symbol,
             yahooSymbol: p.yahoo_symbol ?? undefined,
@@ -505,7 +505,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             timestamp: new Date(p.created_at).getTime(),
             totalBuyCharges: p.total_buy_charges,
             collateral: p.collateral,
-          })),
+          }, p.updated_at, get().positions)),
           trades: trades.map(t => ({
             id: t.id,
             symbol: t.symbol,
@@ -748,7 +748,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         return {
           ...pos,
           currentPrice: isUS ? price * latestUsdToInr : price,
-          ...(source ? { priceSource: source, priceAt: nowMs } : {}),
+          priceAt: nowMs,
+          ...(source ? { priceSource: source } : {}),
         };
       }),
     };

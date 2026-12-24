@@ -167,7 +167,7 @@ Run on 24 December 2026 on the state of this report.
 | Check | Before | Now |
 |---|---|---|
 | Vitest | 398 passed, 22 failed | **653 passed, 0 failed**, 8 skipped |
-| Shared practice cash, added later | – | 23 database checks on a throwaway Postgres 17.12, 6 unit tests |
+| Shared practice cash, shorts, reserved cash and job timeouts, added later | – | 45 database checks on a throwaway Postgres 17.12; Vitest now 693 passed, 0 failed. Portfolio and tickets were also tried in a browser as a guest |
 | Types, app | No errors | No errors |
 | Types, functions | – | 2 messages caused by the local check setup, none in changed code |
 | ESLint, 415 touched files | 1,020 findings | 807 findings; hook rule violations 6 → 0 |
@@ -203,12 +203,11 @@ The 8 skipped tests need the Lovable command line tool. Of the 22 old failures o
 | Watched ads are reported by the app | Needs a setting in AdMob | Server confirmation by AdMob |
 | The move to the own Supabase project is half finished: payment, email and push secrets, scheduled jobs, webhooks and the website are missing there | Needs console access and decisions of the owner | [Two backends](ARCHITECTURE.md#two-backends) |
 | On the own project each F&O trade copies the F&O cash over the stock cash, so it can undo the cash effect of an earlier stock trade | Fixed in the code, not live: migration `20261224120000_fno_shared_cash` and five F&O functions wait for approval | Apply the migration, then deploy the functions, then decide on the one-time correction of the balances that were already overwritten |
-| Short selling in the cloud only on the own project | Added there on 4 December 2026, not covered by the tests in the repository | Add tests |
-| Leaderboards ignore the direction of short trades | No such positions in the cloud today | Together with the point above |
-| About 40% of scheduled calls report a timeout although the job runs | Fixed waiting time of 5 seconds | Longer waiting time per job |
+| Closing a short in the cloud, SIP purchases next to waiting orders, and shorts in leaderboards are counted wrongly | Fixed in the code and tested, not live: migrations `20261224130000` (own project only) and `20261224140000` (both backends) wait for approval | Apply the migrations |
+| About 40% of scheduled calls report a timeout although the job runs | Fixed in the code, not live: migration `20261224150000_job_http_timeout` (both backends) waits for approval | Apply the migration |
 | 168 generated files are tracked by git | The index was not touched | `git rm -r --cached`, see below |
 | Six npm packages are not imported | Changes go through Lovable | Remove them there |
-| `experimental_ui`, `rollout_percentage`, `target_roles` have no effect | No code reads them | Remove or build |
+| The flag `experimental_ui` and the columns `rollout_percentage` and `target_roles` have no effect | The app no longer offers them; the flag is marked "Not used" in Admin. The database rows stay, nothing was deleted | Remove them with a later migration, or build the features |
 
 Generated files: `android/.gradle`, `android/capacitor-cordova-android-plugins/build`, `graphify-out/cache`, `supabase/.temp`.
 
@@ -227,11 +226,11 @@ Packages: `@hookform/resolvers`, `@emotion/is-prop-valid`, `date-fns`, `@tailwin
 
 ## Release order
 
-For each backend on its own. **Own project: steps 1 to 4 are done** (24 December 2026; the backup was one of the functions and database definitions, not of the data). Steps 5 to 7 are open. Lovable Cloud: nothing is done.
+For each backend on its own. **Own project: steps 1 to 4 are done** (24 December 2026; the backup was one of the functions and database definitions, not of the data). Steps 5 to 7 are open, and the four migrations of 24 December (`20261224*`) and the five F&O functions wait for approval. Lovable Cloud: nothing is done.
 
 1. **Backup** of the database.
 2. **Function `manage-credits`.** Needs no migration.
-3. **Migrations** by name, from `20261126120000` to `20261223150000`, **without** `20261215140000_drop_daily_rewards`. List: [DATABASE.md](DATABASE.md#migrations).
+3. **Migrations** by name, from `20261126120000` to `20261223150000`, **without** `20261215140000_drop_daily_rewards`. List: [DATABASE.md](DATABASE.md#migrations). Then `20261224120000` to `20261224150000`; the first two only on the own project.
 4. **All other functions.** `paper-trade` never before migration `20261215120000`, otherwise every stock trade fails. Until then no full deployment of the functions from the main branch.
 5. **Secrets and consoles:** Google notifications, Razorpay webhook and plan ids, Apple notification address. [Steps](PAYMENT_DOCUMENTATION.md#setup-outside-the-code)
 6. **Test purchases** in each store. [Checklist](PAYMENT_DOCUMENTATION.md#testing)
@@ -250,7 +249,7 @@ After step 4 expect that some waiting orders end and release their cash, that pr
 | AI and progress | `src/lib/aiErrors.ts`, `src/lib/aiJobRunner.ts`, `src/lib/tradeMarkets.ts`, `src/lib/achievementIcons.ts` |
 | Security | `ProxyNavigationGuardPlugin.java`, `MainActivity.java`, `MainViewController.swift`, `supabase/config.toml`, `_shared/featureFlags.ts` |
 | Look | `src/index.css`, `src/components/admin/admin.css` |
-| Database | Six migrations `supabase/migrations/20261223*.sql` |
+| Database | Migrations `supabase/migrations/20261223*.sql` (six) and `20261224*.sql` (four) |
 | Tests | `src/test/payments/*`, `waitingOrders`, `tradingLedger`, `tradeMarkets`, `criticalRequests`, `adminSchedules`, `aiErrors`, `aiJobRunner`, `nativeLinkGuard`, `emailFunctionGateway` |
 
 Other sessions worked in the same folder at the same time, mainly on the F&O option chain, logos and offline start. Their changes are not part of this report, but the test and build results above include them.

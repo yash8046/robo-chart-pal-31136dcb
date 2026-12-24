@@ -19,10 +19,11 @@ The function:
 |---|---|
 | No fake prices | Server price fetch; RPCs not executable by clients |
 | Cash ≥ 0 / free cash = balance − locked | RPC locks `portfolio_balance … FOR UPDATE`, checks free cash before buy |
-| Can't sell more than held | `pt_market_sell` sums long positions under lock, FIFO reduce/delete |
+| Can't sell more than held | `pt_market_sell` sums long positions under lock, FIFO reduce/delete. Only an intraday market sale on the own project may go beyond that and opens a short; a delivery sale is refused |
+| Shorts | Opening one reserves 25% margin and takes only the charges, the sale is not paid out. A buy closes the short first: cash changes by its profit or loss and the charges, and the margin is free again. Only shares beyond the short are paid for. Closing is always possible |
 | Idempotency (double tap / retry) | Client supplies a trade id; inside the lock, an existing `paper_trades.id` returns `result: duplicate` without moving money (`0006_server_trade_engine.sql`) |
 | Concurrent orders | Row lock serialises per user+market; parallel closes test → one success [LIVE] |
-| Limit orders reserve cash | `locked_balance` increased on place, released on cancel/fill |
+| Limit orders reserve cash | `locked_balance` increased on place, released on cancel/fill. Stock, crypto, F&O and SIP buys and every "available" amount on screen use balance minus reserved cash |
 | F&O uses the same cash | An F&O commit adds its change to `balance` and sets `locked_balance` to `pt_expected_lock` (waiting orders, shorts, F&O margin). A settled F&O loss may take `balance` below zero |
 | Charges | `_shared/tradingCharges.ts` (mirrors `src/lib/tradingCharges.ts`, covered by `tradingCharges.test.ts`) |
 

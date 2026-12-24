@@ -31,7 +31,8 @@ export async function startPostgres(): Promise<ThrowawayPostgres> {
   const folder = mkdtempSync(join(tmpdir(), 'algo-db-test-'));
   const port = await freePort();
   const login = { host: '127.0.0.1', port, user: 'postgres', password: 'throwaway' };
-  const server = new EmbeddedPostgres({ databaseDir: join(folder, 'data'), user: login.user, password: login.password, port, persistent: false,
+  const server = new EmbeddedPostgres({ databaseDir: join(folder, 'data'), user: login.user, password: login.password, port, persistent: true, // the folder is deleted below, once Windows has let go of it
+   
     onLog: () => {}, initdbFlags: ['--encoding=UTF8', '--locale=C', '--no-sync'], postgresFlags: ['-c', 'fsync=off', '-c', 'deadlock_timeout=200ms'] });
   await server.initialise();
   await server.start();
@@ -46,7 +47,7 @@ export async function startPostgres(): Promise<ThrowawayPostgres> {
     stop: async () => {
       await Promise.all([...open].map(c => c.end().catch(() => {})));
       await server.stop();
-      rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
     },
   };
 }

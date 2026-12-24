@@ -171,6 +171,29 @@ describe.skipIf(!THROWAWAY_PG_DIR)('practice money on a throwaway Postgres', () 
     expect((await sell(id, 1_000, 10)).short_qty).toBe(10);
   });
 
+  it('a limit order can only sell owned shares', async () => {
+    const place = async (client: Client, id: string, quantity: number, ...more: string[]) => {
+      await client.query(`set test.role = 'authenticated'; set test.uid = '${id}'`);
+      try {
+        return (await client.query(`select place_limit_sell_order($1, 'TCS', 'TCS.NS', 'TCS', 1200, $2${more.map(v => `, ${v}`).join('')}) as r`, [id, quantity])).rows[0].r;
+      } finally { await client.query(`set test.role = 'service_role'; set test.uid = ''`); }
+    };
+    const newer = [`'DAY'::text`, 'false', 'null::timestamptz', 'null::timestamptz'];
+    const today = await user(old);
+    await sell(today, 1_000, 10, { client: old });
+    expect((await place(old, today, 5, ...newer)).error).toBeUndefined(); // the bug
+
+    const id = await user(db);
+    await sell(id, 1_000, 10);
+    expect(await place(db, id, 5, ...newer)).toMatchObject({ error: 'insufficient_quantity' });
+    await buy(id, 1_000, 5, { symbol: 'INFY' });
+    await db.query(`insert into paper_positions (user_id, symbol, side, entry_price, quantity) values ($1, 'TCS', 'long', 1000, 4)`, [id]);
+    expect(await place(db, id, 5, ...newer)).toMatchObject({ error: 'insufficient_quantity' });
+    expect((await place(db, id, 4, ...newer)).error).toBeUndefined();
+    const { rows } = await db.query(`select count(*)::int as n from pg_proc where proname = 'place_limit_sell_order' and prosrc like '%side = ''long''%'`);
+    expect(rows).toEqual([{ n: 2 }]);
+  });
+
   it('the device and the server agree on every order', async () => {
     let seed = 20261224;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;

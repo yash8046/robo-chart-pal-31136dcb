@@ -659,3 +659,120 @@ AS $function$
   FROM u ORDER BY u.user_id;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.place_limit_sell_order(_user_id uuid, _symbol text, _yahoo_symbol text, _stock_name text, _limit_price numeric, _quantity numeric, _time_in_force text DEFAULT 'DAY'::text, _allow_market_fallback boolean DEFAULT false, _timeout_at timestamp with time zone DEFAULT NULL::timestamp with time zone, _expires_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  _position_qty numeric;
+  _pending_qty numeric;
+  _available_qty numeric;
+  _order public.limit_orders%ROWTYPE;
+  _tif text;
+BEGIN
+  IF auth.uid() IS DISTINCT FROM _user_id THEN
+    RETURN jsonb_build_object('error', 'forbidden');
+  END IF;
+
+  IF _limit_price <= 0 OR _quantity <= 0 THEN
+    RETURN jsonb_build_object('error', 'invalid_order');
+  END IF;
+
+  _tif := COALESCE(NULLIF(upper(_time_in_force), ''), 'DAY');
+  IF _tif NOT IN ('DAY','IOC') THEN
+    RETURN jsonb_build_object('error', 'invalid_time_in_force');
+  END IF;
+
+  SELECT COALESCE(SUM(quantity), 0) INTO _position_qty
+  FROM public.paper_positions
+  WHERE user_id = _user_id AND market = 'stock' AND upper(symbol) = upper(_symbol);
+
+  SELECT COALESCE(SUM(remaining_quantity), 0) INTO _pending_qty
+  FROM public.limit_orders
+  WHERE user_id = _user_id
+    AND status IN ('pending','open','partially_filled')
+    AND side = 'sell'
+    AND upper(symbol) = upper(_symbol);
+
+  _available_qty := _position_qty - _pending_qty;
+
+  IF _available_qty < _quantity THEN
+    RETURN jsonb_build_object(
+      'error', 'insufficient_quantity',
+      'requested', _quantity,
+      'available', _available_qty
+    );
+  END IF;
+
+  INSERT INTO public.limit_orders (
+    user_id, symbol, yahoo_symbol, stock_name, side, order_type,
+    limit_price, quantity, locked_amount, status,
+    time_in_force, allow_market_fallback, timeout_at, expires_at,
+    remaining_quantity, filled_quantity
+  ) VALUES (
+    _user_id, upper(_symbol), nullif(_yahoo_symbol, ''), _stock_name,
+    'sell', 'limit', _limit_price, _quantity, 0, 'pending',
+    _tif, COALESCE(_allow_market_fallback, false), _timeout_at, _expires_at,
+    _quantity, 0
+  ) RETURNING * INTO _order;
+
+  RETURN jsonb_build_object(
+    'result', 'success',
+    'order_id', _order.id,
+    'time_in_force', _tif
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.place_limit_sell_order(_user_id uuid, _symbol text, _yahoo_symbol text, _stock_name text, _limit_price numeric, _quantity numeric)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  _position_qty numeric;
+  _pending_qty numeric;
+  _available_qty numeric;
+  _order public.limit_orders%ROWTYPE;
+BEGIN
+  IF auth.uid() IS DISTINCT FROM _user_id THEN
+    RETURN jsonb_build_object('error', 'forbidden');
+  END IF;
+
+  IF _limit_price <= 0 OR _quantity <= 0 THEN
+    RETURN jsonb_build_object('error', 'invalid_order');
+  END IF;
+
+  SELECT COALESCE(SUM(quantity), 0) INTO _position_qty
+  FROM public.paper_positions
+  WHERE user_id = _user_id AND market = 'stock' AND upper(symbol) = upper(_symbol);
+
+  SELECT COALESCE(SUM(quantity), 0) INTO _pending_qty
+  FROM public.limit_orders
+  WHERE user_id = _user_id AND status = 'pending' AND side = 'sell' AND upper(symbol) = upper(_symbol);
+
+  _available_qty := _position_qty - _pending_qty;
+
+  IF _available_qty < _quantity THEN
+    RETURN jsonb_build_object(
+      'error', 'insufficient_quantity',
+      'requested', _quantity,
+      'available', _available_qty
+    );
+  END IF;
+
+  INSERT INTO public.limit_orders (
+    user_id, symbol, yahoo_symbol, stock_name, side, order_type,
+    limit_price, quantity, locked_amount, status
+  ) VALUES (
+    _user_id, upper(_symbol), nullif(_yahoo_symbol, ''), _stock_name,
+    'sell', 'limit', _limit_price, _quantity, 0, 'pending'
+  ) RETURNING * INTO _order;
+
+  RETURN jsonb_build_object('result', 'success', 'order_id', _order.id);
+END;
+$function$;
+
