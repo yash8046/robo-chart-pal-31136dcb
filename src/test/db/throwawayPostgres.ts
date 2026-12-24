@@ -32,7 +32,7 @@ export async function startPostgres(): Promise<ThrowawayPostgres> {
   const port = await freePort();
   const login = { host: '127.0.0.1', port, user: 'postgres', password: 'throwaway' };
   const server = new EmbeddedPostgres({ databaseDir: join(folder, 'data'), user: login.user, password: login.password, port, persistent: false,
-    onLog: () => {}, initdbFlags: ['--encoding=UTF8', '--locale=C'], postgresFlags: ['-c', 'fsync=off', '-c', 'deadlock_timeout=200ms'] });
+    onLog: () => {}, initdbFlags: ['--encoding=UTF8', '--locale=C', '--no-sync'], postgresFlags: ['-c', 'fsync=off', '-c', 'deadlock_timeout=200ms'] });
   await server.initialise();
   await server.start();
   const open = new Set<Client>();

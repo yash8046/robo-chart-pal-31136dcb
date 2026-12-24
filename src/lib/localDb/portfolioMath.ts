@@ -95,7 +95,9 @@ function chargesFor(
 //      the short's collateral + realises (short_entry − buy_price) × qty.
 //   3. Open a long for the remaining quantity using leverage-aware
 //      margin (intraday 5× → 20 % of notional; delivery full price).
-//   4. Debit cash, release cover-margin, credit cover-P&L.
+//   4. Pay for the new long and the charges, add the P&L of the short and
+//      unlock its margin. The covered shares cost nothing: opening the
+//      short locked margin but never credited the proceeds.
 
 export function applyMarketBuy(input: MarketBuyInput): PlacedTradeResult {
   const { market, symbol, price, quantity, product, currency } = input;
@@ -103,14 +105,7 @@ export function applyMarketBuy(input: MarketBuyInput): PlacedTradeResult {
 
   const total = r2(price * quantity);
   const leverage = product === 'intraday' ? 5 : 1;
-  const borrowed = total - total / leverage;
-  let charges = chargesFor(market, 'buy', product, total);
-  const debit = r2(total / leverage + charges);
-
-  const available = input.balance.balance - input.balance.locked_balance;
-  if (debit > available + 1e-6) {
-    throw Object.assign(new Error('insufficient_balance'), { code: 'insufficient_balance', required: debit, available });
-  }
+  const charges = chargesFor(market, 'buy', product, total);
 
   // Cover shorts FIFO
   const upserts: LocalPaperPosition[] = [];
@@ -144,9 +139,20 @@ export function applyMarketBuy(input: MarketBuyInput): PlacedTradeResult {
     }
   }
 
+  const opensLong = long_qty > EPS;
+  const longTotal = opensLong ? long_qty * price : 0;
+  const longCost = longTotal / leverage;
+  const cashOut = longCost + charges;
+
+  // Closing a short is always allowed, or a loss could never be ended. New shares need free cash.
+  const available = input.balance.balance - input.balance.locked_balance + cover_release;
+  const required = r2(cashOut - cover_pnl);
+  if (opensLong && required > available + 1e-6) {
+    throw Object.assign(new Error('insufficient_balance'), { code: 'insufficient_balance', required, available });
+  }
+
   // Open the long for whatever's left
-  if (long_qty > EPS) {
-    const share = long_qty / quantity;
+  if (opensLong) {
     const now = new Date().toISOString();
     upserts.push({
       id: input.position_id,
@@ -157,10 +163,10 @@ export function applyMarketBuy(input: MarketBuyInput): PlacedTradeResult {
       entry_price: price,
       quantity: long_qty,
       current_price: price,
-      total_buy_charges: r2(charges * share),
+      total_buy_charges: r2(charges),
       currency,
-      collateral: r2((total / leverage) * share),
-      borrowed_notional: r2(borrowed * share),
+      collateral: r2(longCost),
+      borrowed_notional: r2(longTotal - longCost),
       margin_settings: product === 'intraday' ? { stock_leverage: leverage, opened_as: 'intraday' } : null,
       unpledge_remaining: 0,
       created_at: now,
@@ -172,7 +178,7 @@ export function applyMarketBuy(input: MarketBuyInput): PlacedTradeResult {
 
   const nextBalance: LocalPortfolioBalance = {
     ...input.balance,
-    balance: r2(input.balance.balance - debit + cover_release + cover_pnl),
+    balance: r2(input.balance.balance - cashOut + cover_pnl),
     locked_balance: r2(Math.max(input.balance.locked_balance - cover_release, 0)),
     updated_at: new Date().toISOString(),
   };
@@ -181,7 +187,7 @@ export function applyMarketBuy(input: MarketBuyInput): PlacedTradeResult {
     trade_id: input.trade_id,
     total,
     charges: r2(charges),
-    net_amount: debit,
+    net_amount: r2(cover_qty * price + cashOut),
     pnl: cover_qty > 0 ? r2(cover_pnl) : null,
     cover_qty,
     cover_pnl: r2(cover_pnl),
@@ -239,12 +245,14 @@ export function applyMarketSell(input: MarketSellInput): PlacedTradeResult {
   let remaining = Math.min(heldQty, quantity);
   let gross = 0;
   let buy_charges_realised = 0;
+  let borrowed_repaid = 0;
   for (const pos of matchingLongs) {
     if (remaining <= EPS) break;
     const take = Math.min(pos.quantity, remaining);
     const prorata = pos.quantity > 0 ? (pos.total_buy_charges ?? 0) * (take / pos.quantity) : 0;
     gross += (price - pos.entry_price) * take;
     buy_charges_realised += prorata;
+    borrowed_repaid += (pos.borrowed_notional ?? 0) * (take / pos.quantity);
     if (take >= pos.quantity - EPS) {
       deletes.push(pos.id);
     } else {
@@ -267,7 +275,8 @@ export function applyMarketSell(input: MarketSellInput): PlacedTradeResult {
       p.side === 'short' && p.market === market && p.symbol.toUpperCase() === symbol.toUpperCase());
     if (existing) {
       const newQty = existing.quantity + short_qty;
-      const newAvg = r2(((existing.entry_price * existing.quantity) + (price * short_qty)) / newQty);
+      // Four decimals like the server: the cash gained by closing the short depends on this price.
+      const newAvg = Math.round(((existing.entry_price * existing.quantity + price * short_qty) / newQty) * 1e4) / 1e4;
       upserts.push({
         ...existing,
         entry_price: newAvg,
@@ -301,11 +310,11 @@ export function applyMarketSell(input: MarketSellInput): PlacedTradeResult {
 
   const total = r2(price * quantity);
   const charges = chargesFor(market, 'sell', product, total);
-  // Net credit from long legs = (price − avg_buy) × units + buy_charges; short
-  // leg contributes no cash, just locks margin. Mirrors the SQL branch at
-  // line "IF _quantity - _short_qty > 0 THEN credit ... ELSE just charge".
+  // The long legs bring in their proceeds minus the part that was borrowed on
+  // 5× margin; the short leg brings no cash, it only locks margin. Mirrors
+  // "_net := _total - _charges - _borrowed" in pt_market_sell.
   const longCreditQty = quantity - short_qty;
-  const net = r2(total - charges);
+  const net = r2(total - charges - borrowed_repaid);
   const pnl = r2(gross - buy_charges_realised - charges);
 
   const cashDelta = longCreditQty > 0
