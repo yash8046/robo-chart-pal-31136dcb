@@ -1,1 +1,0 @@
-import{s as o,bo as c}from"./index-CKfWs9hg.js";function t(r){return String(r||"").toUpperCase()==="GLOBAL"?"USD":"INR"}async function i(r){try{const{data:e,error:n}=await o.from("profiles").select("user_region").eq("id",r).maybeSingle();if(n)return;c(t(e==null?void 0:e.user_region))}catch{}}export{t as currencyForRegion,i as syncAccountCurrency};
