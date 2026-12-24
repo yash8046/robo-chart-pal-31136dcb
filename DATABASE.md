@@ -583,16 +583,16 @@ There are two folders:
 | `20261215170000`, `20261215190000` | Move device data after an upgrade. Replaced by `20261223150000` | yes |
 | `20261216100000_ai_gateway_failover_settings` | AI gateway settings | yes |
 | `20261222235320_lock_privileged_functions` | Revokes rights on server functions | yes |
-| `20261223100000_payment_state_repairs` | Plans, refunds, renewals, webhook inbox, Apple job. Before the payment functions | no |
-| `20261223110000_admin_repairs` | Roles, totals, audit log, user list. Before the admin functions and the app | no |
-| `20261223120000_trading_repairs` | Order end, renamed symbols, profit, GTT, pause switch. Before the order job | no |
-| `20261223130000_close_client_writes` | Money tables become server-only, AI analyses per user | no |
-| `20261223140000_achievement_markets` | US and Indian achievements | no |
-| `20261223150000_device_ledger_sync` | Correct cash when device data moves | no |
+| `20261223100000_payment_state_repairs` | Plans, refunds, renewals, webhook inbox, Apple job. Before the payment functions | yes |
+| `20261223110000_admin_repairs` | Roles, totals, audit log, user list. Before the admin functions and the app | yes |
+| `20261223120000_trading_repairs` | Order end, renamed symbols, profit, GTT, pause switch. Before the order job | yes |
+| `20261223130000_close_client_writes` | Money tables become server-only, AI analyses per user | yes |
+| `20261223140000_achievement_markets` | US and Indian achievements | yes |
+| `20261223150000_device_ledger_sync` | Correct cash when device data moves | yes |
 
 Some versions have another number in the own project, because they were applied by hand. Three migrations of 4 December 2026 exist **only there** and have no file: `pt_short_sell_and_cover`, `pt_market_buy_covers_short_first` and `unify_fno_cash_with_portfolio_balance` (it also changed balances once, so never run it again). Read them with `select statements from supabase_migrations.schema_migrations where version like '202612042%'`.
 
-The six `20261223*` files can be run twice without harm and stop with an error if a function they patch looks different from what they expect. They were tested on throwaway Postgres databases built from the live definitions of both backends.
+The six `20261223*` files can be run twice without harm and stop with an error if a function they patch looks different from what they expect. They were tested on throwaway Postgres databases built from the live definitions, then applied to the own project on 24 December 2026 after a rehearsal that was rolled back.
 
 **Writing a migration:** new file in `supabase/migrations`, safe to run twice, policies and rights included, no data change without approval, then update this file. More steps: [docs/05-migration-runbook.md](docs/05-migration-runbook.md).
 

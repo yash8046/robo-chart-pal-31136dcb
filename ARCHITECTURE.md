@@ -55,7 +55,7 @@ The project is moving from Lovable Cloud to an own Supabase project. Both are li
 | Reference | `oeizvgtxbhpjleqisiee` | `wfqgedgfwyfnqporblww` |
 | Used by | Every build from this repository since 4 December 2026 (`.env`), so the current Android and iOS apps and local development | The published website algoinsight.in and older installed apps |
 | Functions and migrations | Supabase CLI or dashboard | Lovable agent |
-| Scheduled jobs | Only `fno-check-orders` and, while needed, `gtt-eval` | 41 jobs |
+| Scheduled jobs | Only `fno-check-orders` and, while needed, `gtt-eval` (both call this project since 24 December 2026) | 41 jobs |
 | Secrets | Only market data and AI are set | Complete |
 
 What is still missing on the own project, from the checklist in [docs/16-lovable-independence.md](docs/16-lovable-independence.md):

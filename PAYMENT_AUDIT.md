@@ -2,7 +2,7 @@
 
 Audit and repair of Google Play, App Store and website payments, December 2026. How payments work: [PAYMENT_DOCUMENTATION.md](PAYMENT_DOCUMENTATION.md).
 
-> **Status: repaired in the code, not yet live.** No function was deployed, no migration applied and no real or sandbox purchase made during this audit. The new code is covered by unit tests and by database tests on a throwaway Postgres. **No store integration may be called "working" until the [checks that need a store account](#not-verified) are done.**
+> **Status: repaired and, since 24 December 2026, deployed on the own Supabase project. No purchase can be confirmed there yet, because the store and Razorpay keys are missing.** No real or sandbox purchase was made during this audit. The new code is covered by unit tests and by database tests on a throwaway Postgres. **No store integration may be called "working" until the [checks that need a store account](#not-verified) are done.**
 >
 > This repository is public. Problems that still exist in production are named by type and fix only.
 
@@ -131,9 +131,9 @@ None of these replaces a purchase with a store test account. That is still open 
 
 - A real or sandbox purchase, renewal, refund or restore in any store
 - Delivery of any webhook to the new code
-- The new functions running in Deno on the server (they were type-checked, not started)
+- A complete payment run on the server. The deployed functions start and refuse strangers, more was not tried
 - The iOS plugin (no Mac available) and the Android plugin on a device (it compiles)
-- The six migrations on the live database
+- The payment functions with real store keys on the own project
 
 ## What is needed
 

@@ -2,7 +2,7 @@
 
 Complete audit of Algo Insight: code, documents, admin panel, payments, bugs, interface, security, speed and tests.
 
-> **Status:** everything described here is changed **in the code and tested locally. Nothing is live.** No database migration was applied, no function deployed, no app released, and no production record changed. What to do next: [release order](#release-order).
+> **Status:** live on the **own Supabase project** since 24 December 2026: the six `20261223*` migrations and all 87 functions. **Not** live: the website, the Lovable Cloud backend and the store apps. No real or sandbox purchase was made. What to do next: [release order](#release-order).
 
 **Contents:** [1 Summary](#1-executive-summary) · [2 Original architecture](#2-original-architecture) · [3 Cleaned files](#3-files-and-modules-cleaned) · [4 Duplicate keys](#4-duplicate-keys-removed) · [5 Dead code](#5-dead-code-removed) · [6 Structure](#6-structural-improvements) · [7 Documents](#7-documentation) · [8 Admin](#8-admin-panel) · [9 Payments](#9-payments) · [10 Bugs](#10-bugs-found-and-fixed) · [11 Interface](#11-interface) · [12 Security](#12-security) · [13 Speed](#13-speed) · [14 Tests](#14-tests-and-results) · [15 Build](#15-build-status) · [16 Open](#16-remaining-known-issues) · [17 Next](#17-recommended-next-steps) · [Release order](#release-order) · [Main files](#main-changed-files)
 
@@ -20,7 +20,7 @@ The base is solid: one code base for three platforms, prices set by the server, 
 | Tests | 398 passing and 22 failing before; 653 passing and 0 failing now |
 | Documents | Nine documents at the root, all written from the code |
 
-**Not proven yet:** a real or sandbox purchase in any store, behaviour on a real phone, the iOS build, and the new functions and migrations on the live server.
+**Not proven yet:** a real or sandbox purchase in any store, the iOS build, and orders and AI answers of a signed-in user on the new functions. Checked on the live project: every function starts, functions for users, staff and jobs refuse strangers, prices arrive, and all tables and database functions that the app calls exist and are allowed.
 
 ## 2. Original architecture
 
@@ -176,7 +176,7 @@ Run on 24 December 2026 on the state of this report.
 
 The 8 skipped tests need the Lovable command line tool. Of the 22 old failures one was a real bug (option margin); the others expected older behaviour.
 
-**Not run:** store sandboxes, real devices, end-to-end tests with a real account, functions in Deno. The Playwright setup in the project needs a private Lovable package and contains no tests.
+**Not run:** store sandboxes, end-to-end tests with a real account, iOS. The Android debug build was installed and opened on one phone. The Playwright setup in the project needs a private Lovable package and contains no tests.
 
 ## 15. Build status
 
@@ -226,7 +226,7 @@ Packages: `@hookform/resolvers`, `@emotion/is-prop-valid`, `date-fns`, `@tailwin
 
 ## Release order
 
-For each backend on its own. On the own project steps 3 and 4 need only the six `20261223*` files, the older ones are already there.
+For each backend on its own. **Own project: steps 1 to 4 are done** (24 December 2026; the backup was one of the functions and database definitions, not of the data). Steps 5 to 7 are open. Lovable Cloud: nothing is done.
 
 1. **Backup** of the database.
 2. **Function `manage-credits`.** Needs no migration.
