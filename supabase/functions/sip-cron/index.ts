@@ -1,14 +1,17 @@
 // @ts-nocheck
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { getBinanceBase } from "../_shared/apiSettings.ts";
+import { BINANCE_BASES, freshCryptoUsd } from "../_shared/market/cryptoPrice.ts";
 import {
-  isTradingDay,
+  isStockSessionOpen,
+  setIndianHolidays,
   getNextTradingDay,
   computeNextMonthlyTarget,
   targetDateToRunAt,
   ymdLocal,
   type MarketRegion,
 } from "../_shared/tradingCalendar.ts";
+import { holidayRowsToMap } from "../_shared/options/settings.ts";
 import { calculateCharges, type ChargeMarket } from "../_shared/tradingCharges.ts";
 import { formatMoney } from "../_shared/format-money.ts";
 
@@ -20,6 +23,13 @@ const corsHeaders = {
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+/**
+ * Supabase refuses more than about 30 calls a minute from one run to other functions.
+ * A plan needs up to four: price, email, the email's sender, push. Above that the price
+ * could not be read and the plan failed although the market was open.
+ */
+const PLANS_PER_RUN = 6;
 
 async function fetchUsdToInr(): Promise<number> {
   try {
@@ -56,14 +66,12 @@ async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "I
   try {
     if (assetType === "crypto") {
       const pair = symbol.endsWith("USDT") ? symbol : `${symbol}USDT`;
-      const r = await fetch(`${await getBinanceBase()}/api/v3/ticker/price?symbol=${pair}`);
-      if (r.ok) {
-        const d = await r.json();
-        const usdPrice = Number(d.price) || 0;
-        if (usdPrice <= 0) return { price: 0, marketOpen: false, source: "binance" };
+      // Ten minutes: small coins do not trade every minute.
+      const quote = await freshCryptoUsd(pair, { maxAgeMs: 10 * 60_000, bases: [...new Set([await getBinanceBase(), ...BINANCE_BASES])] });
+      if ("usd" in quote) {
         // Convert USD → INR so quantity matches the INR monthly_budget
         const fx = await fetchUsdToInr();
-        return { price: usdPrice * fx, marketOpen: true, source: `binance@${fx.toFixed(2)}` };
+        return { price: quote.usd * fx, marketOpen: true, source: `binance@${fx.toFixed(2)}` };
       }
     } else {
       const ySymbol = symbol.includes(".") || symbol.startsWith("^") ? symbol : (stockMarket === "US" ? symbol : `${symbol}.NS`);
@@ -143,28 +151,6 @@ function zonedParts(timeZone: string, timestamp: number) {
   };
 }
 
-function isStockMarketOpenAt(timestamp: number, region: "IN" | "US"): boolean {
-  const zone = region === "IN" ? "Asia/Kolkata" : "America/New_York";
-  const p = zonedParts(zone, timestamp);
-  if (p.weekday === "Sat" || p.weekday === "Sun") return false;
-  const minutes = p.hour * 60 + p.minute;
-  return region === "IN"
-    ? minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30
-    : minutes >= 9 * 60 + 30 && minutes <= 16 * 60;
-}
-
-/** Find the next timestamp (UTC ms) when the given market is open. */
-function nextMarketOpen(from: number, region: "IN" | "US"): number {
-  const STEP_MS = 60_000;
-  const MAX_STEPS = 7 * 24 * 60; // up to 7 days ahead
-  let t = from;
-  for (let i = 0; i < MAX_STEPS; i++) {
-    t += STEP_MS;
-    if (isStockMarketOpenAt(t, region)) return t;
-  }
-  return from + 24 * 3600 * 1000;
-}
-
 function computeExecutionKey(planId: string, dueAt: string | null | undefined): string {
   const basis = dueAt || new Date().toISOString();
   return `${planId}:${basis.slice(0, 10)}`;
@@ -199,7 +185,7 @@ function nextTargetYmd(prevTargetYmd: string, originalDay: number, region: Marke
 async function processSip(
   supabase: ReturnType<typeof createClient>,
   plan: Record<string, unknown>,
-): Promise<{ result: "success" | "failed"; reason?: string; price?: number; quantity?: number }> {
+): Promise<{ result: "success" | "failed"; reason?: string; price?: number; quantity?: number; /** made no calls to other functions */ idle?: boolean }> {
   const planId = String(plan.id);
   try {
     const market = plan.asset_type === "crypto" ? "crypto" : "stock";
@@ -231,10 +217,10 @@ async function processSip(
 
     if (balReadErr) {
       console.error(`[SIP ${planId}] balance read error`, balReadErr);
-      return { result: "failed", reason: "Balance read failed" };
+      return { result: "failed", reason: "Balance read failed", idle: true };
     }
     if (!bal) {
-      return { result: "failed", reason: "Portfolio balance not initialized" };
+      return { result: "failed", reason: "Portfolio balance not initialized", idle: true };
     }
 
     // ── Schedule anchors ────────────────────────────────────────────────
@@ -264,7 +250,7 @@ async function processSip(
     // calculation still uses the original anchor.
     if (market === "stock") {
       const nowMs = Date.now();
-      const marketOpenNow = isStockMarketOpenAt(nowMs, sipMarket);
+      const marketOpenNow = isStockSessionOpen(nowMs, sipMarket);
       if (!marketOpenNow) {
         // Roll forward to the next trading SESSION at 09:30 local.
         // NOTE: getNextTradingDay() returns TODAY when today is a trading day,
@@ -299,7 +285,7 @@ async function processSip(
         }
         await supabase.from("sip_plans").update(updatePayload).eq("id", planId);
         console.log(`[SIP ${planId}] skipped — ${sipMarket} market closed; retry at ${retryAt}${isFirstCycle ? ` (re-anchored to day ${reanchorDay})` : ""}`);
-        return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${retryAt}` };
+        return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${retryAt}`, idle: true };
       }
     }
 
@@ -310,20 +296,17 @@ async function processSip(
       sipMarket,
     );
     const price = priceData.price;
-    // NOTE: We already gated by isStockMarketOpenAt() above for stocks, so we
+    // NOTE: We already gated by isStockSessionOpen() above for stocks, so we
     // intentionally do NOT re-check priceData.marketOpen here. That flag is
     // derived from the last DAILY candle's date and is unreliable intraday —
     // at market open (e.g. 09:30 ET) the daily candle for "today" hasn't
     // formed yet, which previously made every US-stock SIP fail with
     // "market data unavailable" even though the market was actually open.
     if (!price || price <= 0) {
-      // Bump retry to next trading day so we don't hammer Yahoo on weekends/holidays.
-      const retryMs = market === "stock"
-        ? getNextTradingDay(Date.now() + 60_000, sipMarket)
-        : Date.now() + 60 * 60_000;
-      const retryAt = market === "stock"
-        ? targetDateToRunAt(ymdLocal(retryMs, sipMarket), "stock", sipMarket)
-        : new Date(retryMs).toISOString();
+      // Try again in an hour. After the close the market-hours gate above moves the
+      // plan to the next session. (The old retry was "today 09:30", which had already
+      // passed, so the plan stayed due and ran again every ten minutes.)
+      const retryAt = new Date(Date.now() + 60 * 60_000).toISOString();
       await supabase.from("sip_plans")
         .update({ next_run_at: retryAt, last_execution_status: "market_data_unavailable" })
         .eq("id", planId);
@@ -385,6 +368,9 @@ async function processSip(
 
     if (allocationErr) {
       console.error(`[SIP ${planId}] allocation rpc error`, allocationErr);
+      // An hour's pause, so a plan that keeps failing cannot hold up the others.
+      await supabase.from("sip_plans")
+        .update({ next_run_at: new Date(Date.now() + 60 * 60_000).toISOString() }).eq("id", planId);
       return { result: "failed", reason: "Transaction failed" };
     }
     if (allocation?.result !== "success") {
@@ -477,7 +463,7 @@ async function processSip(
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${serviceKey}`,
-          "apikey": anonKey,
+          "apikey": serviceKey,
         },
         body: JSON.stringify({
           userId, symbol, amount: monthlyBudget, price, quantity,
@@ -709,6 +695,9 @@ Deno.serve(async (req: Request) => {
 
   try {
     const supabase = createClient(supabaseUrl, serviceKey);
+    const { data: holidays } = await supabase.from("trading_holidays")
+      .select("holiday_date,exchange,name,is_full_day").eq("exchange", "NSE");
+    if (holidays) setIndianHolidays(holidayRowsToMap(holidays));
 
     let planId: string | undefined;
     if (req.method === "POST") {
@@ -765,7 +754,8 @@ Deno.serve(async (req: Request) => {
     const { data: plans, error: plansErr } = await supabase
       .from("sip_plans").select("*")
       .eq("status", "active")
-      .lte("next_run_at", nowIso);
+      .lte("next_run_at", nowIso)
+      .order("next_run_at");
 
     if (plansErr) throw plansErr;
     if (!plans?.length) {
@@ -774,11 +764,13 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    let success = 0, failed = 0;
+    let success = 0, failed = 0, busy = 0;
     for (const plan of plans) {
       const r = await processSip(supabase, plan);
       if (r.result === "success") success++;
       else failed++;
+      // The rest stays due and is picked up by the next run.
+      if (!r.idle && ++busy >= PLANS_PER_RUN) break;
     }
 
     // SIP sell orders now ride the unified `limit_orders` pipeline,

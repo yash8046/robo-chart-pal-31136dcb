@@ -145,6 +145,19 @@ export function isTradingDay(ts: number, region: MarketRegion): boolean {
   return !(ymd in holidays);
 }
 
+/** Regular trading minutes of a day, local time: NSE 09:15-15:30, NYSE 09:30-16:00. */
+const SESSION: Record<MarketRegion, [open: number, close: number]> = { IN: [555, 930], US: [570, 960] };
+
+/** True while the exchange trades: a trading day (no weekend, no holiday) inside regular hours. */
+export function isStockSessionOpen(ts: number, region: MarketRegion): boolean {
+  if (!isTradingDay(ts, region)) return false;
+  const [hour, minute] = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ZONE[region], hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(ts)).split(":").map(Number);
+  const now = hour * 60 + minute;
+  return now >= SESSION[region][0] && now <= SESSION[region][1];
+}
+
 /** Returns the holiday name for the given region+date, or null if not a holiday. */
 export function getHolidayName(ts: number, region: MarketRegion): string | null {
   const ymd = ymdInZone(ts, ZONE[region]);

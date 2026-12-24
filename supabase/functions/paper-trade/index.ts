@@ -6,10 +6,11 @@
 // (balance − reserved) and holdings atomically. Client-sent prices are ignored.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@3.23.8";
-import { authenticateRequest, fetchWithTimeout } from "../_shared/edgeGuard.ts";
+import { authenticateRequest } from "../_shared/edgeGuard.ts";
 import { corsHeaders } from "../_shared/http/cors.ts";
 import { calculateCharges, setExitChargeUsdInr, type ChargeMarket } from "../_shared/tradingCharges.ts";
 import { fetchChart } from "../_shared/market/yahoo.ts";
+import { freshCryptoUsd } from "../_shared/market/cryptoPrice.ts";
 import { featureOn } from "../_shared/featureFlags.ts";
 import { decodeSymbol, isQualifiedSymbol, providerRegion, providerSymbol, resolveStockSymbols } from "../_shared/market/symbols.ts";
 import { getMarketStatus } from "../_shared/tradingCalendar.ts";
@@ -107,19 +108,9 @@ const PAIR_RE = /^[A-Z0-9]{2,20}$/;
 async function liveCryptoUsd(pair: string): Promise<number> {
   const p = pair.toUpperCase();
   if (!PAIR_RE.test(p)) throw new TradeError("invalid_symbol", "Invalid pair.");
-  for (const base of ["https://api.binance.com", "https://data-api.binance.vision"]) {
-    try {
-      const r = await fetchWithTimeout(`${base}/api/v3/ticker/24hr?symbol=${p}`, { timeoutMs: 4500 });
-      if (r.status === 400) throw new TradeError("unknown_symbol", "This pair can't be traded.");
-      if (!r.ok) continue;
-      const t = await r.json();
-      const price = Number(t?.lastPrice);
-      const ts = Number(t?.closeTime);
-      if (price > 0 && ts && Date.now() - ts <= CRYPTO_MAX_AGE_MS) return price;
-    } catch (e) {
-      if (e instanceof TradeError) throw e;
-    }
-  }
+  const quote = await freshCryptoUsd(p, { maxAgeMs: CRYPTO_MAX_AGE_MS });
+  if ("usd" in quote) return quote.usd;
+  if (quote.error === "unknown_pair") throw new TradeError("unknown_symbol", "This pair can't be traded.");
   throw new TradeError("price_unavailable", "Fresh crypto price unavailable. Please try again.", 503);
 }
 
