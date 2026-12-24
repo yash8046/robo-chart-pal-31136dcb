@@ -200,7 +200,7 @@ The 8 skipped tests need the Lovable command line tool. Of the 22 old failures o
 | Holidays for 2027 are provisional | List of the exchange | Admin → F&O controls |
 | Framework gap closed only by a workaround | The upgrade needs new patch pins and a device test | Capacitor 8.5.1 or newer |
 | Watched ads are reported by the app | Needs a setting in AdMob | Server confirmation by AdMob |
-| The move to the own Supabase project is half finished: payment, email and push secrets, scheduled jobs, webhooks and the website are missing there | Needs console access and decisions of the owner | [Two backends](ARCHITECTURE.md#two-backends) |
+| The move to the own Supabase project is half finished: payment, email and push secrets, most scheduled jobs, webhooks and the website are missing there | Needs console access and decisions of the owner | [Two backends](ARCHITECTURE.md#two-backends) |
 | On the own project each F&O trade copies the F&O cash over the stock cash. Stock trades do not change the F&O cash, so the two drift apart and a later F&O trade can undo the cash effect of a stock trade | Found on 24 December 2026; needs one shared cash account | Change `fno_sync_portfolio_balance` and `fno-paper` together, then correct the balances once |
 | Short selling in the cloud only on the own project | Added there on 4 December 2026, not covered by the tests in the repository | Add tests |
 | Leaderboards ignore the direction of short trades | No such positions in the cloud today | Together with the point above |

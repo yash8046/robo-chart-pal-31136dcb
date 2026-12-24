@@ -55,13 +55,13 @@ The project is moving from Lovable Cloud to an own Supabase project. Both are li
 | Reference | `oeizvgtxbhpjleqisiee` | `wfqgedgfwyfnqporblww` |
 | Used by | Every build from this repository since 4 December 2026 (`.env`), so the current Android and iOS apps and local development | The published website algoinsight.in and older installed apps |
 | Functions and migrations | Supabase CLI or dashboard | Lovable agent |
-| Scheduled jobs | Only `fno-check-orders` and, while needed, `gtt-eval` (both call this project since 24 December 2026) | 41 jobs |
+| Scheduled jobs | Since 24 December 2026: limit orders (`execute-limit-orders-hourly-24x7`), SIPs (`sip-india-execution`, `sip-us-execution`, `sip-crypto-due`) and, while needed, `fno-check-orders` and `gtt-eval` | 41 jobs |
 | Secrets | Only market data and AI are set | Complete |
 
 What is still missing on the own project, from the checklist in [docs/16-lovable-independence.md](docs/16-lovable-independence.md):
 
 - **Secrets** for Google Play, App Store, Razorpay, Resend and Firebase. Without them purchases stay "pending", and email and push are not sent.
-- **Scheduled jobs:** limit orders, SIPs, plan expiry, purchase reconcilers, notifications, clean-up.
+- **Scheduled jobs:** plan expiry, purchase reconcilers, notifications, clean-up.
 - **Store and payment webhooks** must point to the backend that the app uses.
 - The **website** still has to be published from this code.
 
@@ -214,7 +214,7 @@ flowchart TD
 - A trade id from the app makes a double tap or a repeat harmless.
 - Waiting orders end by one rule for app and job (`_shared/market/orderLifetime.ts`), also when a price is missing.
 - After an upgrade `migrate-local-data` moves the device ledger to the cloud once and adds the *change* in cash.
-- **SIP:** `sip-cron` buys on the due date through `execute_sip_allocation`; sales go through `paper-trade`, or wait as an order while the market is closed.
+- **SIP:** `sip-cron` buys on the due date through `execute_sip_allocation`, shares only while the exchange is open (`isStockSessionOpen`, holidays included). A missed date buys once, later, at the price of that moment; sales go through `paper-trade`, or wait as an order while the market is closed.
 
 ## F&O and replay
 

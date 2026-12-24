@@ -73,7 +73,7 @@ Stores the latest price on every open position so reports are current. Always wr
 
 ### `sip-cron`
 
-Runs due SIP plans: price, holiday check, allocation through `execute_sip_allocation`, then push and email.
+Runs due SIP plans: market hours and holidays, price, allocation through `execute_sip_allocation`, then push and email. Without a fresh price nothing is bought and the plan is tried again an hour later. One run handles six plans; the rest stays due for the next run, because Supabase limits how often one run may call other functions.
 
 - **Method:** POST
 - **Access:** Scheduler for all due plans; a signed-in user only for a plan they own

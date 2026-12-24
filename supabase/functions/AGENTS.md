@@ -25,6 +25,8 @@ Read [../../AGENTS.md](../../AGENTS.md) first. All functions are described in [A
 ## Trading
 
 - A waiting order ends by orderEndsAt() (_shared/market/orderLifetime.ts) before price or market hours are looked at, because an order without a price otherwise kept its cash locked for ever.
+- One run may call other functions of the project about 30 times a minute, nested calls included; then fetch throws RateLimitError. A job that loops over users needs a limit per run (PLANS_PER_RUN in sip-cron), because the first live SIP run lost its prices that way.
+- A crypto price that moves practice money comes from freshCryptoUsd() (_shared/market/cryptoPrice.ts): two Binance addresses and a maximum age, because a delisted pair keeps answering with its last price for ever.
 - Symbols go through renamedSymbol() and providerSymbol() (_shared/market/symbols.ts). A symbol that exists in India and the US is refused, never priced with the other market.
 - Prices in jobs are converted to account rupees before they are stored.
 - Milestones start above the starting cash, and only the highest one is announced.

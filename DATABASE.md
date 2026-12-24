@@ -505,6 +505,8 @@ Limit orders are the one trade that is placed straight in the database. The func
 
 `pg_cron` in UTC (India time is 5:30 ahead). Jobs that call a function send `x-cron-secret` through `pg_net`. `pg_net` stops listening after 5 seconds, so a "timeout" in its log does not mean that the job failed; look at the job's own records.
 
+This is the full list, as on Lovable Cloud. What runs on the own project today: [Two backends](ARCHITECTURE.md#two-backends). `arm_crypto_sip_dispatch()` copies the command of `sip-india-execution`; while that job is missing, creating or changing a crypto SIP fails.
+
 | Job | Schedule | Does |
 |---|---|---|
 | `execute-limit-orders-hourly-24x7` | every 5 min | function `execute-limit-orders` |
@@ -589,6 +591,7 @@ There are two folders:
 | `20261223130000_close_client_writes` | Money tables become server-only, AI analyses per user | yes |
 | `20261223140000_achievement_markets` | US and Indian achievements | yes |
 | `20261223150000_device_ledger_sync` | Correct cash when device data moves | yes |
+| `20261224120000_order_and_sip_jobs` | Schedules the limit order and SIP jobs for the project it runs in. **Applying it switches them on**: waiting orders past their end are cancelled and overdue SIPs buy once at the current price. Deploy `sip-cron` first | yes |
 
 Some versions have another number in the own project, because they were applied by hand. Three migrations of 4 December 2026 exist **only there** and have no file: `pt_short_sell_and_cover`, `pt_market_buy_covers_short_first` and `unify_fno_cash_with_portfolio_balance` (it also changed balances once, so never run it again). Read them with `select statements from supabase_migrations.schema_migrations where version like '202612042%'`.
 
