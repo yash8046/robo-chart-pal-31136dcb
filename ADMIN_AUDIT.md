@@ -2,7 +2,7 @@
 
 All 22 pages under `/admin`, checked one by one in December 2026: function, access, look, phone width, light and dark. How the panel is built: [ARCHITECTURE.md](ARCHITECTURE.md#admin).
 
-> **Not live yet.** The pages work together with migration `20261223110000_admin_repairs.sql` and the new `admin-*` functions. Release order: database, functions, app. See [PROJECT_AUDIT_REPORT.md](PROJECT_AUDIT_REPORT.md#release-order).
+> **The pages are not live yet.** Their database and function part is live on the own project only. They work together with migration `20261223110000_admin_repairs.sql` and the new `admin-*` functions. Release order: database, functions, app. See [PROJECT_AUDIT_REPORT.md](PROJECT_AUDIT_REPORT.md#release-order).
 
 - [How it was checked](#how-it-was-checked) · [Changes on every page](#changes-on-every-page)
 - [Overview](#overview) · [Product](#product) · [Revenue](#revenue) · [Operations](#operations)
@@ -172,6 +172,6 @@ All `admin-*` functions share `serveAdmin` in `_shared/auth/adminCaller.ts`.
 |---|---|
 | No second approval for large actions such as credits or broadcasts | Consider it when more people get access |
 | Two-step sign-in is not required for staff | Enable it for staff accounts in Supabase Auth |
-| Leaderboards and user details count short positions like holdings | Fixed in migration `20261224140000`, which waits for approval |
+| Leaderboards and user details count short positions like holdings | Fixed in migration `20261224140000`: live on the own project, open on Lovable Cloud |
 | A duplicated purchase claimed later still counts as revenue | Check by hand; production records were not changed |
 | Older staff app versions do not know the new functions | Update the app of staff first |

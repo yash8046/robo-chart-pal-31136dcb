@@ -504,7 +504,7 @@ Limit orders are the one trade that is placed straight in the database. The func
 
 ## Scheduled jobs
 
-`pg_cron` in UTC (India time is 5:30 ahead). Jobs that call a function send `x-cron-secret` through `pg_net`. `pg_net` stops listening after 5 seconds unless the call names `timeout_milliseconds`, so a "timeout" in its log does not mean that the job failed; look at the job's own records. Migration `20261224150000` sets 55 seconds for all jobs. Name the time in every new job.
+`pg_cron` in UTC (India time is 5:30 ahead). Jobs that call a function send `x-cron-secret` through `pg_net`. `pg_net` stops listening after 5 seconds unless the call names `timeout_milliseconds`, so a "timeout" in its log does not mean that the job failed; look at the job's own records. Migration `20261224150000` sets 55 seconds for all jobs (live on the own project). Name the time in every new job.
 
 This is the full list, as on Lovable Cloud. What runs on the own project today: [Two backends](ARCHITECTURE.md#two-backends). `arm_crypto_sip_dispatch()` copies the command of `sip-india-execution`; while that job is missing, creating or changing a crypto SIP fails.
 
@@ -593,10 +593,10 @@ There are two folders:
 | `20261223140000_achievement_markets` | US and Indian achievements | yes |
 | `20261223150000_device_ledger_sync` | Correct cash when device data moves | yes |
 | `20261224120000_order_and_sip_jobs` | Schedules the limit order and SIP jobs for the project it runs in. **Applying it switches them on**: waiting orders past their end are cancelled and overdue SIPs buy once at the current price. Deploy `sip-cron` first | yes |
-| `20261224121000_fno_shared_cash` | One cash for stocks, crypto and F&O; removes `fno_sync_portfolio_balance`. Own project only: it stops on Lovable Cloud. Before the five F&O functions `fno-paper`, `fno-check-orders`, `fno-settle-expiries`, `gtt-eval` and `amo-release` | **no, waits for approval** |
-| `20261224130000_short_cover_cash` | Closing a short costs its loss and the charges, not the price of the shares; only an intraday sale opens a short; limit sales count owned shares only. Own project only: it stops on Lovable Cloud | **no, waits for approval** |
-| `20261224140000_reserved_cash_and_short_pnl` | SIP purchases leave reserved cash alone; leaderboards, admin user page and milestones count shorts the right way round. Both backends | **no, waits for approval** |
-| `20261224150000_job_http_timeout` | Scheduled calls wait up to 55 seconds. Changes only the text of the jobs. Both backends | **no, waits for approval** |
+| `20261224121000_fno_shared_cash` | One cash for stocks, crypto and F&O; removes `fno_sync_portfolio_balance`. Own project only: it stops on Lovable Cloud. Before the five F&O functions `fno-paper`, `fno-check-orders`, `fno-settle-expiries`, `gtt-eval` and `amo-release` | yes |
+| `20261224130000_short_cover_cash` | Closing a short costs its loss and the charges, not the price of the shares; only an intraday sale opens a short; limit sales count owned shares only. Own project only: it stops on Lovable Cloud | yes |
+| `20261224140000_reserved_cash_and_short_pnl` | SIP purchases leave reserved cash alone; leaderboards, admin user page and milestones count shorts the right way round. Both backends | yes |
+| `20261224150000_job_http_timeout` | Scheduled calls wait up to 55 seconds. Changes only the text of the jobs. Both backends | yes |
 
 Some versions have another number in the own project, because they were applied by hand. Three migrations of 4 December 2026 exist **only there** and have no file: `pt_short_sell_and_cover`, `pt_market_buy_covers_short_first` and `unify_fno_cash_with_portfolio_balance` (it also changed balances once, so never run it again). Read them with `select statements from supabase_migrations.schema_migrations where version like '202612042%'`.
 

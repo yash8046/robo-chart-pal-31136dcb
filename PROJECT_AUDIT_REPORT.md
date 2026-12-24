@@ -202,9 +202,9 @@ The 8 skipped tests need the Lovable command line tool. Of the 22 old failures o
 | Framework gap closed only by a workaround | The upgrade needs new patch pins and a device test | Capacitor 8.5.1 or newer |
 | Watched ads are reported by the app | Needs a setting in AdMob | Server confirmation by AdMob |
 | The move to the own Supabase project is half finished: payment, email and push secrets, most scheduled jobs, webhooks and the website are missing there | Needs console access and decisions of the owner | [Two backends](ARCHITECTURE.md#two-backends) |
-| On the own project each F&O trade copies the F&O cash over the stock cash, so it can undo the cash effect of an earlier stock trade | Fixed in the code, not live: migration `20261224121000_fno_shared_cash` and five F&O functions wait for approval | Apply the migration, then deploy the functions, then decide on the one-time correction of the balances that were already overwritten |
-| Closing a short in the cloud, SIP purchases next to waiting orders, and shorts in leaderboards are counted wrongly | Fixed in the code and tested, not live: migrations `20261224130000` (own project only) and `20261224140000` (both backends) wait for approval | Apply the migrations |
-| About 40% of scheduled calls report a timeout although the job runs | Fixed in the code, not live: migration `20261224150000_job_http_timeout` (both backends) waits for approval | Apply the migration |
+| On the own project each F&O trade copies the F&O cash over the stock cash, so it can undo the cash effect of an earlier stock trade | Fixed and live since 24 December 2026: migration `20261224121000_fno_shared_cash` and five F&O functions. No balance was changed. Not yet tried with a signed-in account | Decide on the one-time correction of balances that were overwritten before |
+| Closing a short in the cloud, SIP purchases next to waiting orders, and shorts in leaderboards are counted wrongly | Live on the own project since 24 December 2026: migrations `20261224130000` (own project only) and `20261224140000`. The part in the app comes with the next app version | Apply `20261224140000` on Lovable Cloud; release the app |
+| About 40% of scheduled calls report a timeout although the job runs | Live on the own project since 24 December 2026: migration `20261224150000_job_http_timeout` | Apply it on Lovable Cloud |
 | 168 generated files are tracked by git | The index was not touched | `git rm -r --cached`, see below |
 | Six npm packages are not imported | Changes go through Lovable | Remove them there |
 | The flag `experimental_ui` and the columns `rollout_percentage` and `target_roles` have no effect | The app no longer offers them; the flag is marked "Not used" in Admin. The database rows stay, nothing was deleted | Remove them with a later migration, or build the features |
@@ -226,11 +226,11 @@ Packages: `@hookform/resolvers`, `@emotion/is-prop-valid`, `date-fns`, `@tailwin
 
 ## Release order
 
-For each backend on its own. **Own project: steps 1 to 4 are done** (24 December 2026; the backup was one of the functions and database definitions, not of the data). Steps 5 to 7 are open, and the four migrations of 24 December (`20261224*`) and the five F&O functions wait for approval. Lovable Cloud: nothing is done.
+For each backend on its own. **Own project: steps 1 to 4 are done** (24 December 2026; the backup was one of the functions and database definitions, not of the data). The migrations of 24 December (`20261224*`) and the five F&O functions are live there too. Steps 5 to 7 are open. Lovable Cloud: nothing is done.
 
 1. **Backup** of the database.
 2. **Function `manage-credits`.** Needs no migration.
-3. **Migrations** by name, from `20261126120000` to `20261223150000`, **without** `20261215140000_drop_daily_rewards`. List: [DATABASE.md](DATABASE.md#migrations). Then `20261224120000` to `20261224150000`; the first two only on the own project.
+3. **Migrations** by name, from `20261126120000` to `20261223150000`, **without** `20261215140000_drop_daily_rewards`. List: [DATABASE.md](DATABASE.md#migrations). Then `20261224120000` to `20261224150000`; the first three only on the own project.
 4. **All other functions.** `paper-trade` never before migration `20261215120000`, otherwise every stock trade fails. Until then no full deployment of the functions from the main branch.
 5. **Secrets and consoles:** Google notifications, Razorpay webhook and plan ids, Apple notification address. [Steps](PAYMENT_DOCUMENTATION.md#setup-outside-the-code)
 6. **Test purchases** in each store. [Checklist](PAYMENT_DOCUMENTATION.md#testing)
