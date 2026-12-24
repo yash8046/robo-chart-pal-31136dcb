@@ -167,6 +167,7 @@ Run on 24 December 2026 on the state of this report.
 | Check | Before | Now |
 |---|---|---|
 | Vitest | 398 passed, 22 failed | **653 passed, 0 failed**, 8 skipped |
+| Shared practice cash, added later | – | 23 database checks on a throwaway Postgres 17.12, 6 unit tests |
 | Types, app | No errors | No errors |
 | Types, functions | – | 2 messages caused by the local check setup, none in changed code |
 | ESLint, 415 touched files | 1,020 findings | 807 findings; hook rule violations 6 → 0 |
@@ -201,7 +202,7 @@ The 8 skipped tests need the Lovable command line tool. Of the 22 old failures o
 | Framework gap closed only by a workaround | The upgrade needs new patch pins and a device test | Capacitor 8.5.1 or newer |
 | Watched ads are reported by the app | Needs a setting in AdMob | Server confirmation by AdMob |
 | The move to the own Supabase project is half finished: payment, email and push secrets, scheduled jobs, webhooks and the website are missing there | Needs console access and decisions of the owner | [Two backends](ARCHITECTURE.md#two-backends) |
-| On the own project each F&O trade copies the F&O cash over the stock cash. Stock trades do not change the F&O cash, so the two drift apart and a later F&O trade can undo the cash effect of a stock trade | Found on 24 December 2026; needs one shared cash account | Change `fno_sync_portfolio_balance` and `fno-paper` together, then correct the balances once |
+| On the own project each F&O trade copies the F&O cash over the stock cash, so it can undo the cash effect of an earlier stock trade | Fixed in the code, not live: migration `20261224120000_fno_shared_cash` and five F&O functions wait for approval | Apply the migration, then deploy the functions, then decide on the one-time correction of the balances that were already overwritten |
 | Short selling in the cloud only on the own project | Added there on 4 December 2026, not covered by the tests in the repository | Add tests |
 | Leaderboards ignore the direction of short trades | No such positions in the cloud today | Together with the point above |
 | About 40% of scheduled calls report a timeout although the job runs | Fixed waiting time of 5 seconds | Longer waiting time per job |

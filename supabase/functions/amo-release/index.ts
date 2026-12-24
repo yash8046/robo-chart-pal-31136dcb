@@ -13,7 +13,7 @@ import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { sessionDayFor, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
 import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
-import type { FnoAccount } from '../_shared/options/ledger.ts';
+import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -77,7 +77,8 @@ Deno.serve(async req => {
       c.records_examined += orders.length;
       if (Date.now() - started > 40_000) { deferred += orders.length; continue; }
       try {
-        const accountRow = must('account', await admin.from('fno_paper_accounts').select('state,version').eq('user_id', userId).single()) as { state: FnoAccount; version: number };
+        const accountRow = await loadFnoAccount(admin, userId);
+        if (!accountRow) throw new Error('F&O account missing');
         const activeOrders = must('orders', await admin.from('fno_orders').select('*').eq('user_id', userId).in('status', ['pending', 'open'])) as FnoOrder[];
         const marginPct = await effectiveFnoMargin(admin, userId, settings.marginPct);
 
@@ -115,14 +116,7 @@ Deno.serve(async req => {
           const others = activeOrders.filter(o => o.id !== order.id);
           const filled = await fnoFillOrder({ state: accountRow.state, version: accountRow.version }, [...others, releasedOrder], { ...settings, marginPct }, Date.now(),
             s => (s === order.instrument ? market : quotes.get(s) ?? null), {
-            commit: async (expected, result) => {
-              const response = await admin.rpc('fno_commit_order_account', {
-                _user_id: userId, _expected_version: expected, _state: result.account,
-                _orders: result.changed, _trades: result.trades, _events: result.events,
-              });
-              if (response.error) throw new Error(response.error.message);
-              return typeof response.data === 'number' ? response.data : null;
-            },
+            commit: async (_expected, result) => (await commitFnoAccount(admin, userId, accountRow, result))?.version ?? null,
           });
           if (filled.conflict || filled.version === null) {
             await admin.from('fno_orders').update({ amo_status: 'parked', status: 'pending' }).eq('id', order.id).eq('amo_status', 'released');

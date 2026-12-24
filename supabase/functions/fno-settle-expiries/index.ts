@@ -10,7 +10,7 @@ import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { settlementCloses } from '../_shared/options/quote.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
 import { istDate } from '../_shared/options/instruments.ts';
-import type { FnoAccount } from '../_shared/options/ledger.ts';
+import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
 import type { FnoOrder } from '../_shared/options/orders.ts';
 
 const PAGE = 200;
@@ -39,14 +39,14 @@ Deno.serve(async req => {
       if (!rows.length) break;
       for (const { user_id } of rows) {
         c.records_examined++;
-        const acct = must('fno_paper_accounts', await admin.from('fno_paper_accounts').select('state,version').eq('user_id', user_id).single()) as { state: FnoAccount; version: number };
+        const acct = await loadFnoAccount(admin, user_id);
+        if (!acct) continue;
         const orders = must('fno_orders', await admin.from('fno_orders').select('*').eq('user_id', user_id).in('status', ['pending', 'open'])) as FnoOrder[];
         const result = await settleAccount(acct.state, orders, Date.now(), closeFor);
         if (!result.changedAny) continue;
         if (dryRun) { settledPositions += result.settled.length; continue; }
-        const { data: v, error } = await admin.rpc('fno_commit_account', { _user_id: user_id, _expected_version: acct.version, _state: result.account, _orders: result.changed, _trades: result.trades });
-        if (error) throw new Error(`commit failed: ${error.message}`);
-        if (v === null) { conflicts++; continue; } // user acted concurrently; next run retries
+        const saved = await commitFnoAccount(admin, user_id, acct, { account: result.account, changed: result.changed, trades: result.trades });
+        if (!saved) { conflicts++; continue; } // user acted concurrently; next run retries
         c.records_processed++;
         if (!result.settled.length) continue;
         settledPositions += result.settled.length;

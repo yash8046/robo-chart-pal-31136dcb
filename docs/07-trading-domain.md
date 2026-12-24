@@ -23,6 +23,7 @@ The function:
 | Idempotency (double tap / retry) | Client supplies a trade id; inside the lock, an existing `paper_trades.id` returns `result: duplicate` without moving money (`0006_server_trade_engine.sql`) |
 | Concurrent orders | Row lock serialises per user+market; parallel closes test → one success [LIVE] |
 | Limit orders reserve cash | `locked_balance` increased on place, released on cancel/fill |
+| F&O uses the same cash | An F&O commit adds its change to `balance` and sets `locked_balance` to `pt_expected_lock` (waiting orders, shorts, F&O margin). A settled F&O loss may take `balance` below zero |
 | Charges | `_shared/tradingCharges.ts` (mirrors `src/lib/tradingCharges.ts`, covered by `tradingCharges.test.ts`) |
 
 ## Known gaps
@@ -33,10 +34,9 @@ The function:
 ```sql
 -- cash invariant
 select * from portfolio_balance where balance < 0 or locked_balance < 0 or locked_balance > balance;
--- reserved cash vs open orders (stocks)
-select b.user_id, b.locked_balance, coalesce(sum(o.reserved_amount),0) open_reserved
-from portfolio_balance b left join limit_orders o on o.user_id=b.user_id and o.status='pending'
-where b.market='stock' group by 1,2 having b.locked_balance <> coalesce(sum(o.reserved_amount),0);
+-- reserved cash vs waiting orders, shorts and F&O margin (own project)
+select user_id, locked_balance, pt_expected_lock(user_id) expected
+from portfolio_balance where market='stock' and locked_balance <> pt_expected_lock(user_id);
 ```
 `reserved_amount` / `status` column names: confirm in `types.ts` before running [UNVERIFIED].
 

@@ -76,7 +76,7 @@ Amounts are **account rupees**. `currency` only says how the account shows them.
 
 | Table | What it holds | Key | Links to | Client access | Other indexes |
 |---|---|---|---|---|---|
-| `portfolio_balance` | One cash pool per user (`market = stock`). `locked_balance` is reserved by waiting orders. A trigger refuses a crypto row. | `id` | user_id → users cascade | own: read¹ | unique `(user_id, market)` |
+| `portfolio_balance` | One cash pool per user (`market = stock`) for stocks, crypto and F&O. `locked_balance` is reserved by waiting orders, stock shorts and F&O margin; `pt_expected_lock` calculates it. A trigger refuses a crypto row. | `id` | user_id → users cascade | own: read¹ | unique `(user_id, market)` |
 | `paper_positions` | Open stock and crypto positions with margin snapshot. | `id` | user_id → users cascade | own: read | `(symbol)`, `(user_id)` |
 | `paper_trades` | Every fill, with charges and `pnl`. | `id` | user_id → users cascade | own: read | `(user_id, market, created_at↓)`, `(created_at↓)` |
 | `limit_orders` | Waiting and finished stock orders, bracket legs and queued SIP sales (`order_kind`). | `id` | sip_holding_id → sip_holdings cascade | own: read | `(user_id, order_kind, status)`, `(user_id, status, created_at↓)`, `(status, timeout_at, expires_at) WHERE (status = ANY (ARRAY['pending', 'open']))`, `(bracket_group_id) WHERE (bracket_group_id IS NOT NULL)` +2 |
@@ -99,11 +99,11 @@ Amounts are **account rupees**. `currency` only says how the account shows them.
 
 ### F&O
 
-`fno_*` ledgers are separate from the stock ledger and are written only through version-checked server functions.
+`fno_*` tables are written only through version-checked server functions. The cash is in `portfolio_balance`.
 
 | Table | What it holds | Key | Links to | Client access | Other indexes |
 |---|---|---|---|---|---|
-| `fno_paper_accounts` | F&O practice account: cash, locked funds, positions (JSON) and `version`. | `user_id` | — | own: read | — |
+| `fno_paper_accounts` | F&O practice account: margin, positions (JSON) and `version`. `state.cash` is only a copy from the last F&O change; `net_cash` is what F&O added to the shared cash since the last F&O reset. | `user_id` | — | own: read | — |
 | `fno_orders` | F&O limit, bracket and after-market orders. | `id` | — | own: read | `(user_id, created_at↓) WHERE (status = ANY (ARRAY['pending', 'open']))`, `(user_id, updated_at↓)`, `(user_id) WHERE (status = ANY (ARRAY['pending', 'open']))`, `(amo_status, release_at) WHERE (amo_status = 'parked')` |
 | `gtt_orders` | Good-till-triggered orders, pairs share `group_id`. | `id` | — | own: read | `(status, instrument) WHERE (status = 'active'::gtt_status)`, `(user_id, created_at↓)` |
 | `paper_fno_trades` | Closed F&O trades. | `id` | — | own: read | unique `(position_id)`; `(user_id, closed_at↓)` |
@@ -298,7 +298,7 @@ Columns per table, without `id`, `created_at` and `updated_at`. The exact types 
 
 <details><summary>F&O</summary>
 
-- **fno_paper_accounts:** initial_cash, state, user_id, version
+- **fno_paper_accounts:** initial_cash, net_cash, state, user_id, version
 - **fno_orders:** amo_group_id?, amo_status?, avg_fill_price?, bracket_group_id?, cancel_reason?, cancelled_at?, executed_at?, executed_price?, expiry, filled_qty, instrument, is_amo, kind, limit_price?, locked_amount, lot_size, lots, metadata, option_type?, order_category, parent_order_id?, parked_session?, position_id?, release_at?, remaining_qty?, side, status, stop_loss_price?, strike?, target_price?, time_in_force, trading_day, user_id
 - **gtt_orders:** expires_at, expiry, group_id, gtt_type, instrument, kind, last_reason?, limit_price?, lot_size, lots, option_type?, order_type, side, status, strike?, trigger_dir, trigger_price, triggered_at?, user_id
 - **paper_fno_trades:** charges, closed_at, exit_prices, expiry, instrument, legs, opened_at?, position_id, realized, reason, settle_spot?, strategy_name?, user_id
@@ -472,11 +472,12 @@ Limit orders are the one trade that is placed straight in the database. The func
 | Purpose | Functions |
 |---|---|
 | Stock and crypto fills | `pt_market_buy_v2`, `pt_market_sell_v2`, `pt_crypto_*`, `fill_sip_sell_order`, `execute_sip_sell_order`, `sell_sip_units`, `execute_sip_allocation` |
-| F&O | `fno_commit_account`, `fno_commit_order_account` (compare `version`, write account, orders and trades together), `fno_order_candidates`, `fno_settlement_candidates`, `fno_claim_order_tick` |
+| F&O | `fno_load_account` (account with the shared cash), `fno_commit_account`, `fno_commit_order_account` (compare `version`, write account, orders and trades together, add the change to the shared cash), `fno_order_candidates`, `fno_settlement_candidates`, `fno_claim_order_tick` |
 | Credits | `ensure_credit_balance`, `consume_credits_v2`, `grant_credits_v2`, `record_ledger_entry`, `renew_monthly_credits_for_all`, `reverse_topup_purchase` |
 | Payments | `process_google_play_payment` (also website purchases), `mark_google_play_entitlement_state`, `process_apple_payment`, `sync_apple_subscription_state`, `claim_billing_events`, `record_orphan_play_purchase`, `claim_orphan_play_purchase` |
 | Plans | `effective_paid_plan`, `current_plan_id` (returns `basic`/`pro`/`elite`), `can_cloud_sync`, `expire_lapsed_plans`, `expire_overdue_subscriptions` |
 | Access | `has_role`, `is_admin`, `has_permission`, `assert_permission`, `is_user_banned`, `not_banned` |
+| Reserved cash | `pt_expected_lock` (waiting orders, stock shorts and F&O margin of one user) |
 | Moving device data | `migrate_local_trading_data` |
 
 **Credits are spent in this order:** daily, monthly, bonus, topup.
@@ -570,7 +571,7 @@ There are two folders:
 | Folder | Files | Use |
 |---|---|---|
 | `drizzle/migrations` | 47, up to `0045` | Applied by the Lovable agent. Two files start with `0011`; both are applied, do not rename them. |
-| `supabase/migrations` | 338 | Main history. Lovable Cloud is at `20261007082807`. |
+| `supabase/migrations` | 339 | Main history. Lovable Cloud is at `20261007082807`. |
 
 **State on 2026-12-24,** in the order in which the files belong:
 
@@ -589,10 +590,20 @@ There are two folders:
 | `20261223130000_close_client_writes` | Money tables become server-only, AI analyses per user | yes |
 | `20261223140000_achievement_markets` | US and Indian achievements | yes |
 | `20261223150000_device_ledger_sync` | Correct cash when device data moves | yes |
+| `20261224120000_fno_shared_cash` | One cash for stocks, crypto and F&O; removes `fno_sync_portfolio_balance`. Own project only: it stops on Lovable Cloud. Before the five F&O functions `fno-paper`, `fno-check-orders`, `fno-settle-expiries`, `gtt-eval` and `amo-release` | **no, waits for approval** |
 
 Some versions have another number in the own project, because they were applied by hand. Three migrations of 4 December 2026 exist **only there** and have no file: `pt_short_sell_and_cover`, `pt_market_buy_covers_short_first` and `unify_fno_cash_with_portfolio_balance` (it also changed balances once, so never run it again). Read them with `select statements from supabase_migrations.schema_migrations where version like '202612042%'`.
 
 The six `20261223*` files can be run twice without harm and stop with an error if a function they patch looks different from what they expect. They were tested on throwaway Postgres databases built from the live definitions, then applied to the own project on 24 December 2026 after a rehearsal that was rolled back.
+
+**Database tests.** `src/test/db/` runs the live definitions and a migration on an empty Postgres 17 that is deleted afterwards. It is skipped in a normal `npm test`, because its two packages are not part of the project. To run it, install them in any other folder and name that folder:
+
+```bash
+npm install --prefix /path/to/folder embedded-postgres@17 pg@8
+THROWAWAY_PG_DIR=/path/to/folder npx vitest run src/test/db
+```
+
+`fnoLiveDefinitions.sql` is a copy of the live tables and functions that touch the cash, without data. Take a new copy before you test a later change.
 
 **Writing a migration:** new file in `supabase/migrations`, safe to run twice, policies and rights included, no data change without approval, then update this file. More steps: [docs/05-migration-runbook.md](docs/05-migration-runbook.md).
 

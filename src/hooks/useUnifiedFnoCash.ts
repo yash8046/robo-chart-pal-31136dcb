@@ -12,9 +12,8 @@
  *  single ledger per the AGENTS rule) minus the current F&O blocked
  *  margin. The result is one consistent number everywhere.
  *
- *  Note: F&O realized P&L still doesn't flow into portfolio_balance
- *  today — that's a separate follow-up. But the DISPLAY is now
- *  consistent across all four surfaces. */
+ *  F&O results are part of portfolio_balance: every F&O commit adds its
+ *  change there (_shared/options/accountStore.ts). */
 import { useTradingStore } from '@/stores/tradingStore';
 import type { FnoAccount } from '../../supabase/functions/_shared/options/ledger';
 

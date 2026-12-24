@@ -6,7 +6,8 @@ import { createPushBatcher, must, startJobRun } from '../_shared/notifications/j
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { findInstrument, isFnoMarketOpen, istDate } from '../_shared/options/instruments.ts';
 import { loadQuote, marketOf } from '../_shared/options/quote.ts';
-import { canCheckFnoOrders, fnoFillOrder, quoteIsFresh, isOrderMaintenanceMinute, type OrderAccount } from '../_shared/options/orderWorker.ts';
+import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
+import { canCheckFnoOrders, fnoFillOrder, quoteIsFresh, isOrderMaintenanceMinute } from '../_shared/options/orderWorker.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
 import type { FnoOrder, OrderEvent } from '../_shared/options/orders.ts';
 import type { MarketInputs } from '../_shared/options/chain.ts';
@@ -59,7 +60,8 @@ Deno.serve(async req => {
         if (Date.now() - started >= 35_000) break;
         counters.records_examined++;
         try {
-          const row = must('account', await admin.from('fno_paper_accounts').select('state,version').eq('user_id', user_id).single()) as OrderAccount;
+          const row = await loadFnoAccount(admin, user_id);
+          if (!row) throw new Error('F&O account missing');
           const orders = must('orders', await admin.from('fno_orders').select('*').eq('user_id', user_id).in('status', ['pending', 'open'])) as FnoOrder[];
           if (canCheckFnoOrders(Date.now(), settings)) await Promise.all([...new Set(orders.map(o => o.instrument))].map(quoteFor));
           const nowMs = Date.now();
@@ -68,14 +70,7 @@ Deno.serve(async req => {
             const market = quotes.get(s);
             return market && quoteIsFresh(market.nowMs, nowMs) ? { ...market, nowMs } : null;
           }, {
-            commit: async (expected, result) => {
-              const response = await admin.rpc('fno_commit_order_account', {
-                _user_id: user_id, _expected_version: expected, _state: result.account,
-                _orders: result.changed, _trades: result.trades, _events: result.events,
-              });
-              if (response.error) throw new Error(response.error.message);
-              return typeof response.data === 'number' ? response.data : null;
-            },
+            commit: async (_expected, result) => (await commitFnoAccount(admin, user_id, row, result))?.version ?? null,
           });
           if (filled.conflict) conflicts++;
           else if (filled.result.changed.length) {
