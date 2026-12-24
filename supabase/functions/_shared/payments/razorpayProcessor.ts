@@ -1,8 +1,10 @@
 // _shared/payments/razorpayProcessor.ts
 //
-// SINGLE processor for Razorpay subscription lifecycle events.
+// SINGLE processor for everything Razorpay tells us: subscription lifecycle,
+// paid orders (credit packs) and refunds.
 // Used by:
-//   - razorpay-webhook           (live RTDN-style delivery)
+//   - razorpay-verify-payment    (browser returns from checkout)
+//   - razorpay-webhook           (live delivery)
 //   - process-billing-events     (retry worker draining the inbox)
 //   - reconcile-razorpay-subs    (hourly safety-net reconciliation)
 //
@@ -20,62 +22,41 @@
 // cycle idempotency is the last line of defense.
 
 import type { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { getApiSetting } from "../apiSettings.ts";
 import {
+  cancelRazorpaySubscription,
   fetchRazorpaySubscription,
   razorpayCycleKey,
+  razorpayKeys,
   resolveCycleStart,
+  type RazorpayKeys,
   type RazorpaySubscription,
 } from "./razorpay.ts";
+import {
+  classifyError,
+  isFullRefund,
+  RAZORPAY_PLANS,
+  resolvePaidPack,
+  subscriptionIsLive,
+  subscriptionIsPaid,
+  type ErrorCategory,
+  type RazorpayOrder,
+  type RazorpayPayment,
+} from "./razorpayPolicy.ts";
 import { notifyPaymentEvent, type PaymentEvent } from "../notify-payment.ts";
 
+export { classifyError, type ErrorCategory };
+
 type Admin = ReturnType<typeof createClient>;
+type Source = "verify" | "webhook" | "retry_worker" | "reconciler";
 
-// Daily top-ups retired with the daily-rewards sunset (PR 1 of the
-// monetization rewrite). See google-play-payments.ts PRODUCT_TO_PLAN
-// for the matching rationale; keeping `daily: 0` so the shared RPC
-// signatures (_daily_credits) continue to compile.
-export const RAZORPAY_PLAN_BY_ENV: Record<
-  string,
-  { product: string; plan: string; monthly: number; daily: number }
-> = {
-  RAZORPAY_PLAN_99:         { product: "algo_99",         plan: "starter_plus", monthly: 20,  daily: 0 },
-  RAZORPAY_PLAN_299:        { product: "algo_299",        plan: "trader",       monthly: 100, daily: 0 },
-  RAZORPAY_PLAN_499:        { product: "algo_499",        plan: "pro",          monthly: 250, daily: 0 },
-  RAZORPAY_PLAN_99_YEARLY:  { product: "algo_99_yearly",  plan: "starter_plus", monthly: 20,  daily: 0 },
-  RAZORPAY_PLAN_299_YEARLY: { product: "algo_299_yearly", plan: "trader",       monthly: 100, daily: 0 },
-  RAZORPAY_PLAN_499_YEARLY: { product: "algo_499_yearly", plan: "pro",          monthly: 250, daily: 0 },
-};
-
-export function planForRazorpayPlanId(razorpayPlanId: string | null | undefined) {
+/** Which plan a Razorpay plan id stands for (configured per product). */
+export async function planForRazorpayPlanId(razorpayPlanId: string | null | undefined) {
   if (!razorpayPlanId) return null;
-  for (const envKey of Object.keys(RAZORPAY_PLAN_BY_ENV)) {
-    if (Deno.env.get(envKey) === razorpayPlanId) return RAZORPAY_PLAN_BY_ENV[envKey];
+  for (const [product, plan] of Object.entries(RAZORPAY_PLANS)) {
+    if (await getApiSetting(plan.setting) === razorpayPlanId) return { product, ...plan };
   }
   return null;
-}
-
-// ---------------------------------------------------------------------------
-// Error classification.
-//
-// Anything that looks like a provider outage, transport failure, DB blip, or
-// missing local mapping is retryable. Malformed / unknown-plan payloads are
-// non_retryable so the retry worker doesn't hot-loop them forever.
-// ---------------------------------------------------------------------------
-
-export type ErrorCategory = "retryable" | "non_retryable" | "mapping_pending";
-
-export function classifyError(err: unknown, hint?: string): ErrorCategory {
-  const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
-  if (hint === "mapping_pending") return "mapping_pending";
-  if (/mapping|not.?committed|no.?user.?mapping/.test(msg)) return "mapping_pending";
-  if (
-    /timeout|timed out|econn|network|fetch failed|abort|5\d\d|temporar|unavailable|rate.?limit|too many/i.test(msg)
-  ) return "retryable";
-  if (/db_|database|deadlock|serialization/.test(msg)) return "retryable";
-  if (/razorpay_fetch_.*_failed:5\d\d/.test(msg)) return "retryable";
-  if (/razorpay_fetch_.*_failed:4\d\d/.test(msg)) return "non_retryable";
-  if (/unknown.?plan|unknown.?product|invalid.?payload|missing/i.test(msg)) return "non_retryable";
-  return "retryable"; // fail safe: prefer retry over silent loss
 }
 
 // Backoff schedule in MINUTES. Cap at 24h; give up after MAX_ATTEMPTS.
@@ -101,17 +82,20 @@ export async function resolveUserForSubscription(
   admin: Admin,
   subscription: Pick<RazorpaySubscription, "id" | "notes">,
 ): Promise<{ userId: string | null; source: "mapping" | "notes" | null }> {
+  const noteUserId = subscription?.notes?.user_id;
+  if (typeof noteUserId === "string" && noteUserId.length > 0) return { userId: noteUserId, source: "notes" };
   const { data } = await admin
     .from("user_subscriptions")
     .select("user_id")
     .eq("razorpay_subscription_id", subscription.id)
     .maybeSingle();
-  if (data?.user_id) return { userId: data.user_id as string, source: "mapping" };
-  const noteUserId = subscription?.notes?.user_id;
-  if (typeof noteUserId === "string" && noteUserId.length > 0) {
-    return { userId: noteUserId, source: "notes" };
-  }
-  return { userId: null, source: null };
+  return data?.user_id ? { userId: data.user_id as string, source: "mapping" } : { userId: null, source: null };
+}
+
+/** False when Razorpay says the subscription was started by someone else. */
+export function subscriptionBelongsTo(subscription: Pick<RazorpaySubscription, "notes">, userId: string): boolean {
+  const owner = subscription.notes?.user_id;
+  return typeof owner !== "string" || owner === "" || owner === userId;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,7 +107,7 @@ export type ApplyChargeInput = {
   subscription: RazorpaySubscription;
   payment?: { id?: string; order_id?: string; status?: string } | null;
   event: string;                       // e.g. "subscription.charged"
-  source: "webhook" | "retry_worker" | "reconciler";
+  source: Source;
 };
 
 export type ApplyChargeResult = {
@@ -142,7 +126,7 @@ export async function applyRazorpayCharge(
   admin: Admin,
   input: ApplyChargeInput,
 ): Promise<ApplyChargeResult> {
-  const plan = planForRazorpayPlanId(input.subscription.plan_id);
+  const plan = await planForRazorpayPlanId(input.subscription.plan_id);
   if (!plan) {
     // Phase E fix: a SUCCESSFUL charge whose plan_id isn't mapped locally must
     // NEVER be silently discarded — that's real money. Park it as
@@ -163,8 +147,18 @@ export async function applyRazorpayCharge(
   const cycleKey = razorpayCycleKey(input.subscription.id, cycleStart);
   const currentEnd = input.subscription.current_end
     ? new Date(input.subscription.current_end * 1000).toISOString()
-    : new Date(cycleStart * 1000 + 30 * 24 * 60 * 60 * 1000).toISOString();
+    : new Date(cycleStart * 1000 + (plan.product.endsWith("_yearly") ? 365 : 30) * 24 * 60 * 60 * 1000).toISOString();
   const currentStart = new Date(cycleStart * 1000).toISOString();
+
+  // A charge replayed after its period ended must not shorten a newer plan.
+  if (new Date(currentEnd) <= new Date()) {
+    const { data: entitlement } = await admin.from("user_entitlements")
+      .select("plan,current_period_end").eq("user_id", input.userId).maybeSingle();
+    if (entitlement?.plan && entitlement.plan !== "starter" && entitlement.current_period_end && new Date(entitlement.current_period_end) > new Date()) {
+      console.warn("razorpay charge for an ended period ignored, a newer plan is active", { cycleKey, userId: input.userId });
+      return { ok: true, cycleKey, alreadyProcessed: true, creditsAdded: 0, planLabel: plan.plan };
+    }
+  }
 
   const paymentId = input.payment?.id ?? null;
   const orderId = input.payment?.order_id ?? input.subscription.id;
@@ -204,17 +198,21 @@ export async function applyRazorpayCharge(
     _quantity: 1,
   });
 
-  if (error) {
-    return { ok: false, category: classifyError(error.message), error: error.message };
+  if (error) return { ok: false, category: classifyError(error.message), error: error.message };
+  // The RPC reports its own refusals in the result, not as a database error.
+  const granted = grantResult as { success?: boolean; error?: string; alreadyProcessed?: boolean; duplicate?: boolean; creditsAdded?: number; credits_added?: number } | null;
+  if (granted?.success === false) {
+    return { ok: false, category: "retryable", error: String(granted?.error ?? "grant_failed") };
   }
 
-  const alreadyProcessed = Boolean((grantResult as any)?.alreadyProcessed || (grantResult as any)?.duplicate);
-  const creditsAdded = Number((grantResult as any)?.creditsAdded ?? (grantResult as any)?.credits_added ?? 0);
+  await flagTestMode(admin, cycleKey);
+  const alreadyProcessed = Boolean(granted?.alreadyProcessed || granted?.duplicate);
+  const creditsAdded = Number(granted?.creditsAdded ?? granted?.credits_added ?? 0);
 
   // Sync status fields (RPC owns billing_cycle_end / current_period_end;
   // we only update flags that reflect webhook state).
   const status: string = input.subscription.status ?? "";
-  await admin.from("user_subscriptions")
+  if (await takeOverFromPrevious(admin, input.userId, input.subscription)) await admin.from("user_subscriptions")
     .update({
       razorpay_subscription_id: input.subscription.id,
       razorpay_subscription_status: status,
@@ -243,6 +241,41 @@ export async function applyRazorpayCharge(
   return { ok: true, cycleKey, alreadyProcessed, creditsAdded, planLabel: plan.plan };
 }
 
+/** Payments made with test keys are not revenue. */
+async function flagTestMode(admin: Admin, purchaseToken: string) {
+  if (!(await razorpayKeys())?.keyId.startsWith("rzp_test_")) return;
+  const { error } = await admin.from("purchases")
+    .update({ is_test: true, environment: "test", purchase_type: "sandbox" }).eq("purchase_token", purchaseToken);
+  if (error) console.warn("could not flag a test-mode purchase", error.message);
+}
+
+/**
+ * Changing plan on the website starts a second subscription. Once the newer one
+ * is paid the older one must stop, or the customer is billed for both. Returns
+ * whether this subscription is the one to keep on file.
+ */
+async function takeOverFromPrevious(admin: Admin, userId: string, current: RazorpaySubscription): Promise<boolean> {
+  const { data } = await admin.from("user_subscriptions")
+    .select("razorpay_subscription_id,razorpay_subscription_status").eq("user_id", userId).maybeSingle();
+  const previousId = data?.razorpay_subscription_id as string | null | undefined;
+  if (!previousId || previousId === current.id || !subscriptionIsLive(data?.razorpay_subscription_status as string | null)) return true;
+  try {
+    const keys = await razorpayKeys();
+    if (!keys) throw new Error("razorpay_not_configured");
+    const previous = await fetchRazorpaySubscription(previousId, keys);
+    if (!subscriptionIsLive(previous.status) || !subscriptionBelongsTo(previous, userId)) return true;
+    if (!((previous.created_at ?? Infinity) < (current.created_at ?? 0))) return false;
+    await cancelRazorpaySubscription(previousId, false, keys);
+    console.log("replaced razorpay subscription cancelled", { userId, previousId, currentId: current.id });
+    return true;
+  } catch (err) {
+    console.error("two live razorpay subscriptions, cancel the older one in the dashboard", {
+      userId, previousId, currentId: current.id, error: err instanceof Error ? err.message : String(err),
+    });
+    return true;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Lifecycle sync (non-charge events). Never grants credits.
 // Never removes entitlement — the local expiry-cron owns that so a
@@ -258,9 +291,10 @@ export async function syncRazorpayLifecycle(
   },
 ): Promise<void> {
   const status: string = input.subscription.status ?? "";
-  const plan = planForRazorpayPlanId(input.subscription.plan_id);
+  const plan = await planForRazorpayPlanId(input.subscription.plan_id);
 
-  await admin.from("user_subscriptions")
+  // Only the subscription on file: events of a replaced one must not take over.
+  const { data: updated, error } = await admin.from("user_subscriptions")
     .update({
       razorpay_subscription_id: input.subscription.id,
       razorpay_subscription_status: status,
@@ -270,13 +304,18 @@ export async function syncRazorpayLifecycle(
         ["cancelled", "completed", "halted", "expired"].includes(status),
       ),
     })
-    .eq("user_id", input.userId);
+    .eq("user_id", input.userId)
+    .or(`razorpay_subscription_id.is.null,razorpay_subscription_id.eq.${input.subscription.id}`)
+    .select("user_id");
+  if (error) throw new Error(`database: ${error.message}`);
+  if (!updated?.length) return;
 
   const lifecycleEvent: PaymentEvent | null =
     input.event === "subscription.cancelled" ? "subscription_cancelled" :
     input.event === "subscription.halted"    ? "subscription_on_hold" :
     input.event === "subscription.paused"    ? "subscription_on_hold" :
-    input.event === "subscription.completed" ? "subscription_expired" :
+    // "completed" can arrive with the last charge, while the period still runs.
+    input.event === "subscription.completed" && !((input.subscription.current_end ?? 0) * 1000 > Date.now()) ? "subscription_expired" :
     null;
 
   if (lifecycleEvent) {
@@ -309,7 +348,7 @@ export async function processRazorpayEvent(
     subscription: RazorpaySubscription;
     payment?: { id?: string; order_id?: string; status?: string } | null;
     userId: string;
-    source: "webhook" | "retry_worker" | "reconciler";
+    source: Source;
   },
 ): Promise<ProcessOutcome> {
   try {
@@ -349,6 +388,125 @@ export async function processRazorpayEvent(
 }
 
 // ---------------------------------------------------------------------------
+// Credit packs. The payment id is the idempotency key, so checkout, webhook and
+// retry can all report the same payment and grant it once.
+// ---------------------------------------------------------------------------
+
+export type PackResult =
+  | { ok: true; userId: string; productId: string; creditsAdded: number; alreadyProcessed: boolean; result: unknown }
+  | { ok: false; error: string; category: ErrorCategory };
+
+export async function creditRazorpayOrder(
+  admin: Admin,
+  input: { order: RazorpayOrder; payment: RazorpayPayment; source: Source },
+): Promise<PackResult> {
+  const pack = resolvePaidPack(input.order, input.payment);
+  if (!pack.ok) return { ok: false, error: pack.error, category: pack.retryable ? "retryable" : "non_retryable" };
+
+  const { data, error } = await admin.rpc("process_google_play_payment", {
+    _user_id: pack.userId,
+    _product_id: pack.productId,
+    _verified_product_id: pack.productId,
+    _product_type: "inapp",
+    _purchase_token: input.payment.id,
+    _order_id: input.order.id,
+    _purchase_state: "PURCHASED",
+    _acknowledged: true,
+    _consumed: true,
+    _expires_at: null,
+    _credits: pack.credits,
+    _plan: null,
+    _monthly_credits: null,
+    _daily_credits: null,
+    _credit_type: "topup",
+    _credit_bucket: "topup",
+    _credit_source: "razorpay_topup",
+    _credit_reference_id: input.payment.id,
+    _raw_response: { provider: "razorpay", source: input.source, razorpay_order_id: input.order.id, razorpay_payment_id: input.payment.id },
+    _purchase_time: new Date().toISOString(),
+    _quantity: 1,
+  });
+  if (error) return { ok: false, error: error.message, category: classifyError(error.message) };
+  // deno-lint-ignore no-explicit-any
+  const result = data as any;
+  if (result?.success === false) return { ok: false, error: String(result.error ?? "grant_failed"), category: "retryable" };
+
+  await flagTestMode(admin, input.payment.id);
+  const alreadyProcessed = Boolean(result?.alreadyProcessed || result?.duplicate);
+  const creditsAdded = Number(result?.creditsAdded ?? result?.credits_added ?? 0);
+  if (!alreadyProcessed && creditsAdded > 0) {
+    await notifyPaymentEvent({
+      userId: pack.userId, event: "topup_credited", planLabel: pack.productId, creditsAdded,
+      purchaseToken: input.payment.id, orderId: input.order.id, provider: "razorpay",
+    });
+  }
+  return { ok: true, userId: pack.userId, productId: pack.productId, creditsAdded, alreadyProcessed, result };
+}
+
+/** A fully refunded payment gives back what it bought: pack credits, or the plan. */
+export async function reverseRazorpayPayment(admin: Admin, payment: RazorpayPayment): Promise<ProcessOutcome> {
+  if (!isFullRefund(payment)) return { kind: "processed" };
+
+  const { data: cycle, error } = await admin.from("purchases")
+    .select("purchase_token,user_id").eq("type", "subscription").eq("raw_response->>razorpay_payment_id", payment.id).maybeSingle();
+  if (error) return { kind: "retry", category: "retryable", error: error.message };
+  if (!cycle) {
+    const { error: reverseError } = await admin.rpc("reverse_topup_purchase", { _purchase_token: payment.id, _reason: "razorpay_refund" });
+    return reverseError ? { kind: "retry", category: "retryable", error: reverseError.message } : { kind: "processed" };
+  }
+
+  // Ending the period is enough: expire_lapsed_plans moves the account to free.
+  const now = new Date().toISOString();
+  const { data: ended, error: endError } = await admin.from("user_entitlements")
+    .update({ current_period_end: now, status: "expired" })
+    .eq("user_id", cycle.user_id).eq("purchase_token", cycle.purchase_token).eq("source", "razorpay").select("user_id");
+  if (endError) return { kind: "retry", category: "retryable", error: endError.message };
+  if (ended?.length) {
+    const { error: subError } = await admin.from("user_subscriptions").update({ billing_cycle_end: now }).eq("user_id", cycle.user_id);
+    if (subError) return { kind: "retry", category: "retryable", error: subError.message };
+  }
+  const { error: ledgerError } = await admin.from("purchases").update({ status: "refunded" }).eq("purchase_token", cycle.purchase_token);
+  return ledgerError ? { kind: "retry", category: "retryable", error: ledgerError.message } : { kind: "processed" };
+}
+
+// ---------------------------------------------------------------------------
+// Inbox entry point, shared by the live webhook and the retry worker.
+// ---------------------------------------------------------------------------
+
+export type RazorpayEventPayload = {
+  event: string;
+  subscription?: RazorpaySubscription | null;
+  payment?: RazorpayPayment | null;
+  order?: RazorpayOrder | null;
+};
+
+/** Events we store and act on; everything else is acknowledged and dropped. */
+export function isHandledRazorpayEvent(payload: RazorpayEventPayload): boolean {
+  if (payload.event.startsWith("subscription.")) return Boolean(payload.subscription?.id);
+  if (payload.event === "order.paid") return Boolean(payload.order?.id && payload.payment?.id);
+  return payload.event === "refund.processed" && Boolean(payload.payment?.id);
+}
+
+export async function processRazorpayPayload(admin: Admin, payload: RazorpayEventPayload, source: Source): Promise<ProcessOutcome> {
+  if (payload.event === "order.paid") {
+    const res = await creditRazorpayOrder(admin, { order: payload.order!, payment: payload.payment!, source });
+    if (res.ok) return { kind: "processed", alreadyProcessed: res.alreadyProcessed, creditsAdded: res.creditsAdded };
+    return res.category === "non_retryable" ? { kind: "permanent", error: res.error } : { kind: "retry", category: res.category, error: res.error };
+  }
+  if (payload.event === "refund.processed") return await reverseRazorpayPayment(admin, payload.payment!);
+
+  const { userId } = await resolveUserForSubscription(admin, payload.subscription!);
+  if (!userId) return { kind: "retry", category: "mapping_pending", error: "user_mapping_not_committed" };
+  return await processRazorpayEvent(admin, {
+    event: payload.event,
+    subscription: payload.subscription!,
+    payment: payload.payment as { id?: string; order_id?: string; status?: string } | null,
+    userId,
+    source,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Reconciler-only helper: given a Razorpay subscription id, fetch authoritative
 // state and, if a NEW paid cycle is present, re-run applyRazorpayCharge (which
 // is cycle-idempotent). Never grants credits when local state is already
@@ -360,8 +518,7 @@ export async function reconcileRazorpaySubscription(
   input: {
     userId: string;
     subscriptionId: string;
-    keyId: string;
-    keySecret: string;
+    keys: RazorpayKeys;
   },
 ): Promise<{
   ok: boolean;
@@ -372,10 +529,12 @@ export async function reconcileRazorpaySubscription(
 }> {
   let sub: RazorpaySubscription;
   try {
-    sub = await fetchRazorpaySubscription(input.subscriptionId, input.keyId, input.keySecret);
+    sub = await fetchRazorpaySubscription(input.subscriptionId, input.keys);
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
+
+  if (!subscriptionBelongsTo(sub, input.userId)) return { ok: false, error: "subscription_belongs_to_another_account" };
 
   // Always sync status so cancel/halt from provider is reflected quickly.
   await syncRazorpayLifecycle(admin, {
@@ -384,7 +543,7 @@ export async function reconcileRazorpaySubscription(
     event: "reconcile.sync",
   });
 
-  if (sub.status !== "active" && sub.status !== "authenticated") {
+  if (!subscriptionIsPaid(sub)) {
     return { ok: true, subscription_status: sub.status, cycle_advanced: false };
   }
 

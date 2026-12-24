@@ -1,6 +1,7 @@
 import { createOpenAICompatible } from "npm:@ai-sdk/openai-compatible";
 
 import { createLovableAiGatewayRunIdFetch } from "./run-id.ts";
+import { isLovableGateway } from "../../apiSettings.ts";
 export {
   createLovableAiGatewayRunIdFetch,
   getLovableAiGatewayRunId,
@@ -20,7 +21,8 @@ export function createLovableAiGatewayProvider(
     baseURL: `${options.baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1`,
     supportsStructuredOutputs: options?.structuredOutputs ?? false,
     headers: {
-      "Lovable-API-Key": lovableApiKey,
+      // Another gateway set by an admin expects the usual bearer key.
+      ...(isLovableGateway(options.baseURL) ? { "Lovable-API-Key": lovableApiKey } : { Authorization: `Bearer ${lovableApiKey}` }),
       "X-Lovable-AIG-SDK": "vercel-ai-sdk",
     },
     fetch: runIdFetch.fetch,

@@ -29,8 +29,6 @@ const DOMAIN_MAP: Record<string, string> = {
   META: 'meta.com', NVDA: 'nvidia.com', NFLX: 'netflix.com', JPM: 'jpmorganchase.com', V: 'visa.com', MA: 'mastercard.com',
 };
 
-const SYMBOL_ALIAS: Record<string, string> = { ZOMATO: 'ETERNAL.NS', 'ZOMATO.NS': 'ETERNAL.NS', TATAMOTORS: 'TMPV.NS', 'TATAMOTORS.NS': 'TMPV.NS' };
-
 type StockRow = {
   id: string;
   symbol: string;

@@ -21,7 +21,6 @@ const Leg = z.object({
   triggerDir: z.enum(['above', 'below']),
   limitPrice: Price.optional(),
   orderType: z.enum(['limit', 'market']),
-  exit: z.boolean().optional(),
 });
 const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create'), leg: Leg, oco: Leg.optional(), expiresAt: z.string().datetime().optional() }),
@@ -42,7 +41,6 @@ function legRow(userId: string, groupId: string, gttType: 'single' | 'oco', leg:
     trigger_price: leg.triggerPrice, trigger_dir: leg.triggerDir,
     limit_price: leg.orderType === 'limit' ? leg.limitPrice ?? null : null,
     order_type: leg.orderType, status: 'active', expires_at: expiresAt,
-    ...(leg.exit ? { last_reason: null } : {}),
   };
 }
 

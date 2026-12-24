@@ -9,9 +9,9 @@ import {
   corsHeaders,
   jsonResponse,
   lookupAppleSubscription,
-  mapAppleStatus,
   verifyAndProcessApplePurchase,
 } from "../_shared/apple-payments.ts";
+import { appleStanding } from "../_shared/payments/applePolicy.ts";
 
 Deno.serve(async (req) => {
   // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
@@ -41,10 +41,7 @@ Deno.serve(async (req) => {
     try {
       const status = await lookupAppleSubscription(sub.original_transaction_id as string);
       if (!status) continue;
-      const mapped = mapAppleStatus(status.status);
-      const expiresAt = status.transaction?.expiresDate
-        ? new Date(status.transaction.expiresDate).toISOString()
-        : null;
+      const { state: mapped, expiresAt } = appleStanding(status);
 
       // A renewal we never saw (missed notification): credit it idempotently.
       if (mapped === "active" && status.transaction?.transactionId) {

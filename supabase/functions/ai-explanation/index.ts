@@ -10,6 +10,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { authenticateRequest, enforceLimits } from "../_shared/edgeGuard.ts";
 import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
+import { aiPaused } from "../_shared/featureFlags.ts";
 
 const FORBIDDEN = /\b(buy|sell|long|short|enter|exit|entry|target|stop[- ]?loss|take[- ]?profit|profit|guarantee|guaranteed|will\s+rise|will\s+fall|sure\s*shot)\b/gi;
 // Strip stray percentages and numeric scores — they must come from the engine.
@@ -32,6 +33,8 @@ Deno.serve(async (req) => {
   // Signed-in users only, checked before any paid AI / storage work.
   const auth = await authenticateRequest(req, corsHeaders);
   if (auth.error) return auth.error;
+  const paused = await aiPaused(corsHeaders);
+  if (paused) return paused;
   const limited = await enforceLimits([
     { scope: "user:ai-explanation:burst", key: auth.userId!, max: 10, windowSeconds: 60 },
     { scope: "user:ai-explanation", key: auth.userId!, max: 60, windowSeconds: 3600 },

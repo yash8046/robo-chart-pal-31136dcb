@@ -122,25 +122,3 @@ export async function fetchLivePrice(symbol: string): Promise<YahooQuote> {
   };
 }
 
-/**
- * Fetch /v10/quoteSummary. `modules` is a comma-joined list, e.g.
- * "summaryDetail,defaultKeyStatistics,financialData".
- */
-export async function fetchQuoteSummary(
-  symbol: string,
-  modules: string,
-  opts: { timeoutMs?: number } = {},
-): Promise<Record<string, unknown>> {
-  const url = new URL(`${QS_BASE}/${encodeURIComponent(symbol)}`);
-  url.searchParams.set("modules", modules);
-  const res = await fetchWithTimeout(url, {
-    headers: DEFAULT_HEADERS,
-    timeoutMs: opts.timeoutMs ?? 8000,
-  });
-  const text = await res.text();
-  if (!res.ok) throw new UpstreamError(`Yahoo qs ${res.status}: ${text.slice(0, 200)}`);
-  const json = JSON.parse(text);
-  const r = json?.quoteSummary?.result?.[0];
-  if (!r) throw new UpstreamError("Yahoo qs: empty result");
-  return r as Record<string, unknown>;
-}

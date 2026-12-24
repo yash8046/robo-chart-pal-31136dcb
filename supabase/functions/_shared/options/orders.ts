@@ -3,7 +3,7 @@
 // Locked funds live in account.blocked so cash, margin and order locks commit atomically.
 import { isTradingDay } from '../tradingCalendar.ts';
 import { expiryMs, findInstrument, isFnoMarketOpen, istDate, type FnoInstrument } from './instruments.ts';
-import type { MarketInputs } from './chain.ts';
+import { hasContractPrice, type MarketInputs } from './chain.ts';
 import { availableCash, closeFnoPosition, legCharges, openFnoPosition, priceLeg, requiredMargin, type ClosedFnoPosition, type FnoAccount, type FnoPosition } from './ledger.ts';
 import type { LegSpec, Side } from './strategy.ts';
 
@@ -222,6 +222,7 @@ function evaluate(book: Book, ctx: BookContext) {
       if (o.status === 'pending') book.update(o.id, { status: 'open' });
       if (ctx.entriesBlocked) continue;
       const leg = orderLeg(o);
+      if (!hasContractPrice(leg, o.expiry, market)) continue;
       const price = priceLeg(leg, inst, o.expiry, market);
       if (!limitTriggered(o.side, price, (o.limit_price ?? NaN))) continue;
       const before = book.account;
@@ -241,6 +242,7 @@ function evaluate(book: Book, ctx: BookContext) {
       const position = book.account.positions.find(p => p.id === o.position_id);
       if (!position) { book.cancel(o, 'position_closed', nowMs, false); continue; }
       if (expiryMs(effectiveExpiryDay(position.expiry)) <= nowMs) continue;
+      if (!position.legs.every(l => hasContractPrice(l, position.expiry, market))) continue;
       const leg = position.legs[0];
       const price = priceLeg(leg, inst, position.expiry, market);
       if (!exitTriggered(o.order_category, leg.side, price, (o.limit_price ?? NaN))) continue;
@@ -290,6 +292,20 @@ export function placeLimitOrder(account: FnoAccount, orders: FnoOrder[], input: 
   return book.result();
 }
 
+/** Moves a resting limit order (live or parked AMO) to a new price, re-locking funds.
+ *  A price that is now marketable fills at the server price, as a new order would. */
+export function modifyLimitOrder(account: FnoAccount, orders: FnoOrder[], orderId: string, limitPrice: number, inst: FnoInstrument, market: MarketInputs, ctx: BookContext): BookResult {
+  const o = orders.find(x => x.id === orderId);
+  if (!o || !isActive(o) || o.order_category !== 'limit') throw new Error('This order is no longer open.');
+  const limit = roundToTick(limitPrice, inst.tickSize);
+  if (!(limit > 0)) throw new Error('Enter a limit premium above zero.');
+  const lock = limitLock(orderLeg(o), limit, { ...inst, lotSize: o.lot_size }, o.expiry, market, ctx.marginPct);
+  const book = new Book(lockFunds(releaseFunds(account, o.locked_amount), lock), orders);
+  book.update(o.id, { limit_price: limit, locked_amount: lock, metadata: { ...o.metadata, marginPct: ctx.marginPct } });
+  evaluate(book, { ...ctx, market: s => (s === o.instrument ? market : ctx.market(s)) });
+  return book.result();
+}
+
 export interface BracketInput { entryOrderId: string; positionId: string; inst: FnoInstrument; expiry: string; leg: LegSpec; stopLoss: number; target: number; market: MarketInputs }
 
 /** Market entry plus OCO stop-loss and target exits on the position premium. */
@@ -327,7 +343,7 @@ export function modifyBracket(account: FnoAccount, orders: FnoOrder[], groupId: 
   const inst = findInstrument(exits[0].instrument);
   const market = inst ? ctx.market(inst.symbol) : null;
   if (!position || !inst) throw new Error('Bracket position is no longer open.');
-  if (!market) throw new Error('Underlying price is unavailable; levels not changed.');
+  if (!market || !hasContractPrice(position.legs[0], position.expiry, market)) throw new Error('Underlying price is unavailable; levels not changed.');
   const sl = roundToTick(stopLoss, inst.tickSize), tgt = roundToTick(target, inst.tickSize);
   const price = priceLeg(position.legs[0], inst, position.expiry, market);
   const invalid = validateBracketLevels(position.legs[0].side, price, sl, tgt);

@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     .eq("platform", platform)
     .eq("active", true)
     .lte("activation_date", new Date().toISOString())
-    .order("build_number", { ascending: false })
+    .order("activation_date", { ascending: false })
     .limit(1)
     .maybeSingle();
 

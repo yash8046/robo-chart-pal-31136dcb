@@ -12,6 +12,7 @@ const corsHeaders = {
 
 const BUCKET = 'stock-logos';
 const MIN_BYTES = 800; // reject suspiciously tiny "placeholder" responses
+const MAX_BYTES = 500_000; // anything larger is a photograph, not a logo
 const UPSCALE_THRESHOLD_BYTES = 40_000; // anything under ~40KB likely benefits from upscaling
 
 // ---------------------------------------------------------------------------
@@ -80,7 +81,7 @@ async function fetchAsBlob(url: string): Promise<{ blob: Blob; ext: string } | n
     if (!res.ok) return null;
     if (res.url && !isSafePublicUrl(res.url)) return null; // redirect landed somewhere unsafe
     const blob = await res.blob();
-    if (blob.size < MIN_BYTES) return null;
+    if (blob.size < MIN_BYTES || blob.size > MAX_BYTES) return null;
     const ct = (blob.type || res.headers.get('content-type') || '').toLowerCase();
     let ext = 'png';
     if (ct.includes('svg')) ext = 'svg';
@@ -96,6 +97,21 @@ async function fetchAsBlob(url: string): Promise<{ blob: Blob; ext: string } | n
   } catch {
     return null;
   }
+}
+
+/** URL of a logo whose contents can really be read. A record can outlive its file, so read a byte. */
+async function findExisting(supabase: any, stems: string[]): Promise<string | null> {
+  const urls = stems.flatMap(stem => ['png', 'svg', 'jpg', 'webp'].map(
+    ext => supabase.storage.from(BUCKET).getPublicUrl(`${stem}.${ext}`).data.publicUrl as string));
+  const usable = await Promise.all(urls.map(async url => {
+    try {
+      const res = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(5000) });
+      const size = Number(res.headers.get('content-range')?.split('/')[1]);
+      await res.body?.cancel();
+      return res.ok && size > 0 && size <= MAX_BYTES;
+    } catch { return false; }
+  }));
+  return urls.find((_, i) => usable[i]) ?? null;
 }
 
 // 1. Firecrawl scrape with `branding` format — extracts the official logo URL
@@ -202,6 +218,14 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
+    // Already stored: hand it back before any paid lookup.
+    const existing = await findExisting(supabase, isCrypto ? [`crypto/${sym}`] : [`logos/${sym}`, sym]);
+    if (existing) {
+      return new Response(JSON.stringify({ success: true, url: existing } satisfies SeedResult), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     // Build candidate URL list in priority order
     const candidates: Array<{ source: SeedResult['source']; url: string }> = [];
 
@@ -252,8 +276,9 @@ Deno.serve(async (req) => {
         .from(BUCKET)
         .upload(path, finalBlob, {
           cacheControl: '31536000',
-          // Never replace an existing shared logo; seeding only fills gaps.
-          upsert: false,
+          // Usable logos were returned above, so this can only replace a record
+          // whose file is missing or far too large.
+          upsert: true,
           contentType: finalBlob.type || `image/${finalExt}`,
         });
 

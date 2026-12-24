@@ -2,20 +2,24 @@
  * App Store Server Notifications V2 webhook.
  *
  * Apple POSTs a single `signedPayload` JWS. We verify the signature + Apple root
- * chain, then react to the lifecycle event. Crediting always flows through the
- * idempotent `process_apple_payment` RPC, and status changes through
- * `sync_apple_subscription_state`, so replayed notifications are safe.
+ * chain, then react to the lifecycle event. A notification only says that
+ * something changed: what the customer is entitled to is always re-read from
+ * Apple, so late, repeated or out-of-order deliveries are safe. Crediting flows
+ * through the idempotent `process_apple_payment` RPC, status changes through
+ * `sync_apple_subscription_state`, refunded packs through
+ * `reverse_topup_purchase`. Any failure answers 500 so Apple delivers again.
  */
 import {
   appleAdmin,
   corsHeaders,
   decodeJwsPayload,
   jsonResponse,
-  mapAppleStatus,
+  lookupAppleSubscription,
   verifyAndProcessApplePurchase,
   verifyAppleJws,
   type AppleTransaction,
 } from "../_shared/apple-payments.ts";
+import { appleNotificationAction, appleStanding } from "../_shared/payments/applePolicy.ts";
 
 type NotificationPayload = {
   notificationType: string;
@@ -29,9 +33,6 @@ type NotificationPayload = {
     status?: number;
   };
 };
-
-const CREDIT_EVENTS = new Set(["SUBSCRIBED", "DID_RENEW", "OFFER_REDEEMED", "ONE_TIME_CHARGE"]);
-const EXPIRE_EVENTS = new Set(["EXPIRED", "REFUND", "REVOKE", "GRACE_PERIOD_EXPIRED"]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -53,8 +54,12 @@ Deno.serve(async (req) => {
 
   const payload = decodeJwsPayload<NotificationPayload>(signedPayload);
   const bundleId = Deno.env.get("APPLE_BUNDLE_ID");
-  if (bundleId && payload.data?.bundleId && payload.data.bundleId !== bundleId) {
-    console.warn("apple notification bundle mismatch", { got: payload.data.bundleId });
+  if (!bundleId) {
+    console.error("apple notification rejected: APPLE_BUNDLE_ID is not set");
+    return jsonResponse({ error: "Not configured" }, 500);
+  }
+  if (payload.data?.bundleId !== bundleId) {
+    console.warn("apple notification bundle mismatch", { got: payload.data?.bundleId });
     return jsonResponse({ error: "Bundle mismatch" }, 401);
   }
 
@@ -73,10 +78,12 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: true, ignored: true });
   }
 
-  let autoRenew = true;
-  if (payload.data?.signedRenewalInfo && await verifyAppleJws(payload.data.signedRenewalInfo)) {
-    const renewal = decodeJwsPayload<any>(payload.data.signedRenewalInfo);
-    autoRenew = Number(renewal?.autoRenewStatus ?? 1) === 1;
+  const action = appleNotificationAction(type, payload.subtype, tx.type);
+  if (action === "ignore") {
+    // A reversed refund of a credit pack needs a person: how much was taken
+    // back is in credit_ledger (source "purchase_refund").
+    if (type === "REFUND_REVERSED") console.error("apple refund reversed for a credit pack, review manually", { transactionId: tx.transactionId });
+    return jsonResponse({ ok: true, ignored: type });
   }
 
   // Map the notification to the owning app user. Priority: appAccountToken
@@ -84,7 +91,8 @@ Deno.serve(async (req) => {
   // stored subscription/purchase rows.
   let userId: string | null = null;
   if (tx.appAccountToken && /^[0-9a-f-]{36}$/i.test(tx.appAccountToken)) {
-    userId = tx.appAccountToken;
+    const { data: owner } = await admin.from("profiles").select("id").eq("id", tx.appAccountToken.toLowerCase()).maybeSingle();
+    userId = (owner as { id?: string } | null)?.id ?? null;
   }
   if (!userId) {
     const { data: sub } = await admin
@@ -104,8 +112,26 @@ Deno.serve(async (req) => {
     userId = (purchase as { user_id?: string } | null)?.user_id ?? null;
   }
 
+  const must = ({ error }: { error: { message: string } | null }) => { if (error) throw new Error(error.message); };
+
   try {
-    if (CREDIT_EVENTS.has(type)) {
+    if (action === "refund_pack") {
+      const { data, error } = await admin.rpc("reverse_topup_purchase", {
+        _purchase_token: `apple:${tx.transactionId}`,
+        _reason: `apple_${type.toLowerCase()}`,
+      });
+      must({ error });
+      return jsonResponse({ ok: true, result: data });
+    }
+
+    // Keep the refunded period from being granted again, or allow it once more.
+    if (action === "refund_subscription" || action === "unrefund_subscription") {
+      const refunded = action === "refund_subscription";
+      must(await admin.from("apple_purchases").update({ purchase_state: refunded ? "refunded" : "verified" }).eq("transaction_id", tx.transactionId));
+      must(await admin.from("purchases").update({ status: refunded ? "revoked" : "credited" }).eq("purchase_token", `apple:${tx.transactionId}`));
+    }
+
+    if (action === "credit" || action === "unrefund_subscription") {
       if (!userId) {
         console.warn("apple notification unmapped user — will be healed on next app restore", { type, originalTransactionId: tx.originalTransactionId });
         return jsonResponse({ ok: true, unmapped: true });
@@ -115,29 +141,26 @@ Deno.serve(async (req) => {
         transactionId: tx.transactionId,
         source: "notification",
       });
+      // Not credited because something was unavailable: ask Apple to deliver again.
+      if ((result as { retryable?: boolean })?.retryable) throw new Error(String((result as { error?: string }).error ?? "retryable"));
       return jsonResponse({ ok: true, result });
     }
 
-    if (EXPIRE_EVENTS.has(type) || type === "DID_CHANGE_RENEWAL_STATUS" || type === "DID_FAIL_TO_RENEW") {
-      const status = EXPIRE_EVENTS.has(type)
-        ? (type === "REVOKE" || type === "REFUND" ? "revoked" : "expired")
-        : type === "DID_FAIL_TO_RENEW"
-          ? (payload.subtype === "GRACE_PERIOD" ? "grace" : "billing_retry")
-          : mapAppleStatus(Number(payload.data?.status ?? 1));
-
-      const { data, error } = await admin.rpc("sync_apple_subscription_state", {
-        _original_transaction_id: tx.originalTransactionId,
-        _status: status,
-        _expires_at: tx.expiresDate ? new Date(tx.expiresDate).toISOString() : null,
-        _auto_renew: autoRenew,
-        _product_id: tx.productId ?? null,
-        _raw: { ...payload, transaction: tx },
-      });
-      if (error) console.error("apple sync failed", { error: error.message });
-      return jsonResponse({ ok: true, status, result: data });
-    }
-
-    return jsonResponse({ ok: true, ignored: type });
+    // A refund may concern an old period while a newer one is still paid, so
+    // the current state comes from Apple, not from this notification.
+    const live = await lookupAppleSubscription(tx.originalTransactionId);
+    if (!live) throw new Error("Apple returned no subscription state");
+    const { state, expiresAt } = appleStanding(live);
+    const { data, error } = await admin.rpc("sync_apple_subscription_state", {
+      _original_transaction_id: tx.originalTransactionId,
+      _status: state,
+      _expires_at: expiresAt,
+      _auto_renew: live.autoRenew,
+      _product_id: live.transaction?.productId ?? tx.productId ?? null,
+      _raw: { notificationType: type, subtype: payload.subtype ?? null, notificationUUID: payload.notificationUUID ?? null, transaction: live.transaction ?? tx },
+    });
+    must({ error });
+    return jsonResponse({ ok: true, status: state, result: data });
   } catch (err) {
     console.error("apple notification handling failed", { type, error: err instanceof Error ? err.message : String(err) });
     // 500 makes Apple retry the notification (Apple retries up to 5 times).

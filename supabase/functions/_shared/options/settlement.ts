@@ -3,10 +3,10 @@
 // futures at the official close of the actual last trading day. Idempotent: settled
 // positions leave the open list, so a re-run finds nothing to do.
 import { expiryMs, findInstrument, type FnoInstrument } from './instruments.ts';
-import { settlementPrices, closeFnoPosition, type ClosedFnoPosition, type FnoAccount } from './ledger.ts';
+import { settlementPrices, closeFnoPosition, type ClosedFnoPosition, type FnoAccount, type FnoPosition } from './ledger.ts';
 import { afterPositionsClosed, effectiveExpiryDay, runOrderBook, type FnoOrder, type BookResult } from './orders.ts';
 
-export type CloseLookup = (inst: FnoInstrument, ymd: string) => Promise<number | null>;
+export type CloseLookup = (inst: FnoInstrument, ymd: string, position: Pick<FnoPosition, 'expiry' | 'legs'>) => Promise<number | null>;
 
 export interface SettlementResult extends BookResult {
   settled: { positionId: string; instrument: string; expiry: string; realized: number; settleSpot: number }[];
@@ -22,7 +22,7 @@ export async function settleAccount(account: FnoAccount, orders: FnoOrder[], now
     if (expiryMs(day) > nowMs) continue;
     const inst = findInstrument(position.instrument);
     if (!inst) continue;
-    const settle = await closeFor(inst, day);
+    const settle = await closeFor(inst, day, position);
     if (!(settle && settle > 0)) continue; // close not published yet: retried next run
     next = closeFnoPosition(next, position.id, settlementPrices(position, settle), 'expiry', expiryMs(day));
     closed.push(next.history[0]);

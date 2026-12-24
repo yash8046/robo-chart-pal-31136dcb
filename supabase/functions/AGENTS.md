@@ -1,4 +1,44 @@
-# Edge Function Rules
+# Backend rules (`supabase/functions/`)
+
+Read [../../AGENTS.md](../../AGENTS.md) first. All functions are described in [API_DOCUMENTATION.md](../../API_DOCUMENTATION.md), tables and jobs in [DATABASE.md](../../DATABASE.md), payments in [PAYMENT_DOCUMENTATION.md](../../PAYMENT_DOCUMENTATION.md). Each line below is a rule with its reason; change the line together with the code.
+
+## Every function
+
+- Pick a guard before writing logic: authenticateRequest or authenticateOptional (_shared/edgeGuard.ts) for users, serveAdmin (_shared/auth/adminCaller.ts) for staff, serveCustomer (_shared/payments/razorpayHttp.ts) for website payments, rejectUntrustedJobCaller (_shared/auth/cronGuard.ts) for jobs, a signature for webhooks.
+- send-transactional-email and process-email-queue read the role from a token without checking its signature; they are safe only with verify_jwt = true in supabase/config.toml (src/test/emailFunctionGateway.test.ts).
+- Feature switches are checked with featureOn() and aiPaused() from _shared/featureFlags.ts, because old app versions do not know a new switch. Paused AI answers 423 AI_PAUSED.
+- Never return provider or database error text to a user; log it and answer in plain words.
+- Installed apps are weeks behind. Ignore request fields you no longer need, and keep old answer fields.
+- Modules the app or its tests import (options/, replay/, market/, tradingCalendar.ts, ai/modelPolicy.ts, payments/*Policy.ts) stay free of Deno, npm URLs and network calls.
+
+## Payments
+
+- Decisions live in payments/googlePlayPolicy.ts, applePolicy.ts and razorpayPolicy.ts, with tests. What a customer gets comes from the store's answer or from the notes our server wrote into the Razorpay order, never from the request.
+- Not confirmed means stored as pending and nothing granted. A temporary error answers so that the sender tries again (503 for Google, 500 for Apple); Razorpay events are stored first and repeated by process-billing-events.
+- Grant only through process_google_play_payment (Google and website) and process_apple_payment. One key per purchase or period: the Play token, apple:<transaction>, the Razorpay payment id, razorpay:<subscription>:<period start>.
+- google_play_purchases also holds website periods; Google jobs filter razorpay:% out.
+- Refunds go through reverse_topup_purchase or the state functions, which touch only the refunded purchase.
+- A Razorpay subscription is paid only when it is active or completed and has a charged cycle; authenticated is just a saved payment method.
+- Log purchase tokens only through maskToken().
+- Run npx vitest run src/test/payments after a change. fakeBackend.ts runs the real handlers; extend it instead of copying logic into a test.
+
+## Trading
+
+- A waiting order ends by orderEndsAt() (_shared/market/orderLifetime.ts) before price or market hours are looked at, because an order without a price otherwise kept its cash locked for ever.
+- Symbols go through renamedSymbol() and providerSymbol() (_shared/market/symbols.ts). A symbol that exists in India and the US is refused, never priced with the other market.
+- Prices in jobs are converted to account rupees before they are stored.
+- Milestones start above the starting cash, and only the highest one is announced.
+- An option buyer pays the premium and blocks no margin (_shared/options/ledger.ts).
+- A GTT ends with its contract at the latest and stops with the trading pause switch.
+
+## Accounts and staff
+
+- Account deletion goes only through deleteAccount() (_shared/accountDeletion.ts): website subscription first, then files and tables, the sign-in account last. A new table with user data and no foreign key belongs in PERSONAL_TABLES.
+- Staff actions write an audit entry (writeAudit). Only a super admin may change another staff account.
+- Password emails go through _shared/auth/recoveryEmail.ts and always give the same answer, so nobody can test which addresses exist.
+- manage-credits adds credits only for a watched ad: 1 credit, daily limit, minimum pause.
+
+## Notifications, email and market data jobs
 
 - Notification timings and default schedules live in shared notifications/timing.ts and feed Settings, onboarding and session/mover jobs; every scheduled push must map to a Settings toggle (no substitute or digest pushes); existing cron jobs are rescheduled in place without changing their authenticated commands or increasing cadence, keeping user-visible times and dispatch aligned.
 
@@ -13,7 +53,7 @@
 - Jobs that send one personal push per user (movers, milestones) queue them through createPushBatcher and send-push `batch` requests (max 50 items) instead of one invoke per user, because the platform rate-limits function-to-function calls (~30 per trace) and every call past that limit failed.
 - Scheduler-only Edge Functions (order filling, notify-*, reconcile-*, account purge, data-maintenance jobs, billing/purchase retry workers) gate every request through _shared/auth/cronGuard.ts (service-role key or x-cron-secret from public.get_cron_secret()), and their pg_cron jobs send that header; user-facing functions that spend money (AI, logo seeding) require a signed-in user plus per-user rate limits; the anon key alone is never enough, because it ships in every app bundle.
 - App emails go only through send-transactional-email, which rejects the public anon key, lets signed-in users trigger only their own welcome email, and claims each logical email once in email_dispatches (keyed by an event-derived idempotency key, owner token + lease, unknown outcomes never resent after Resend's 24h dedupe window), because the anon key ships in every bundle and request-level logging double-counted retries.
-- Apple JWS verification (_shared/apple-payments.ts) pins Apple Root CA - G3 by a hard-coded SPKI hash (never a runtime download that can fail open) and is covered by apple-payments.test.ts; Apple purchases are credited to the signed appAccountToken owner, because a hand-rolled DER parser bug silently rejected every real Apple transaction.
+- Apple JWS verification (_shared/apple-payments.ts) pins Apple Root CA - G3 by a hard-coded SPKI hash (never a runtime download that can fail open) and is covered by src/test/payments/appleFlow.test.ts; Apple purchases are credited to the signed appAccountToken owner, because a hand-rolled DER parser bug silently rejected every real Apple transaction.
 - F&O practice orders (limit/bracket, DAY/IOC) live in fno_orders and their locked funds in the account ledger's blocked total; fno-paper prices every fill with the shared options model, and ledger, orders and closed-trade rows commit together through fno_commit_account (version-checked), so locks, fills and P&L can never diverge.
 - fno-settle-expiries (scheduler-only, after each session close plus a morning catch-up) is the source of truth for expiry settlement and DAY-order expiry via the shared _shared/options/settlement.ts; fno-paper's on-load settlement is only a fallback, and both resolve expiry to the actual last trading day from the admin holiday calendar.
 - F&O functions load admin flags, contract specs and holidays through _shared/options/runtime.ts (short cache, last-good fallback to built-in defaults), so admin edits apply without redeploys and config outages never block settlement.

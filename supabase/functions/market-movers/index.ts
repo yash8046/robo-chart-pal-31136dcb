@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { getYahooBase } from "../_shared/apiSettings.ts";
 import { getBatchStockQuotes } from "../_shared/market/batchQuotes.ts";
 import { US_POOL as US_POOL_SHARED, US_NAMES as US_NAMES_SHARED } from "../_shared/usStockUniverse.ts";
+import { providerSymbol } from "../_shared/market/symbols.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -88,7 +89,7 @@ serve(async (req) => {
 
     // Shared batched helper: <=20 symbols per provider request, one retry,
     // explicit missing symbols. The full pool is still requested.
-    const qr = await getBatchStockQuotes(pool.map((s) => `${s}${suffix}`), { interval: "5m", withSeries: true });
+    const qr = await getBatchStockQuotes(pool.map((s) => providerSymbol(`${s}${suffix}`)), { interval: "5m", withSeries: true });
     const priceLookup = { requested: qr.requested, received: qr.received, missing: qr.missing, provider_requests: qr.provider_requests, symbols_per_request: qr.symbols_per_request, failed_batches: qr.failures.length };
 
     if (qr.received === 0) {
@@ -102,7 +103,7 @@ serve(async (req) => {
 
     const results: any[] = [];
     for (const sym of pool) {
-      const q = qr.quotes.get(`${sym}${suffix}`.toUpperCase());
+      const q = qr.quotes.get(providerSymbol(`${sym}${suffix}`));
       if (!q) continue;
       const cleanCloses = q.closes || [];
       let spark: number[] = cleanCloses;
@@ -138,7 +139,7 @@ async function fetchIndividual(symbols: string[], suffix: string, names: Record<
     await Promise.all(batch.map(async (sym) => {
     try {
       // Use intraday range so we also get a sparkline series, not just the meta price.
-      const url = `${await getYahooBase()}/v8/finance/chart/${sym}${suffix}?interval=5m&range=1d`;
+      const url = `${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(providerSymbol(`${sym}${suffix}`))}?interval=5m&range=1d`;
       const resp = await fetchWithTimeout(url, 3000);
       if (!resp.ok) return;
       const data = await resp.json();

@@ -3,6 +3,8 @@ export type Quality = 'validated' | 'partial';
 export interface Underlying {
   exchange: 'NSE' | 'MCX'; symbol: string; name: string; category: 'index' | 'equity' | 'commodity';
   lastPrice: number | null; marketStatus: 'open' | 'closed' | 'unknown'; lastSuccessfulUpdate: string;
+  /** When the underlying last traded, where the source says so (`exchangeAt` is only the time of the fetch). */
+  lastTradeAt?: string | null;
 }
 export interface Contract {
   id: string; underlying: string; expiry: string; kind: ContractKind; strike: number | null;

@@ -15,23 +15,6 @@ export class HttpError extends Error {
   }
 }
 
-export class UnauthorizedError extends HttpError {
-  constructor(message = "Unauthorized") { super(401, message, "unauthorized"); }
-}
-export class ForbiddenError extends HttpError {
-  constructor(message = "Forbidden", code = "forbidden") { super(403, message, code); }
-}
-export class ValidationError extends HttpError {
-  constructor(details: unknown, message = "Invalid input") {
-    super(400, message, "validation_error", details);
-  }
-}
-export class NotFoundError extends HttpError {
-  constructor(message = "Not found") { super(404, message, "not_found"); }
-}
-export class RateLimitError extends HttpError {
-  constructor(message = "Rate limited") { super(429, message, "rate_limited"); }
-}
 export class UpstreamError extends HttpError {
   constructor(message = "Upstream failure") { super(502, message, "upstream_error"); }
 }

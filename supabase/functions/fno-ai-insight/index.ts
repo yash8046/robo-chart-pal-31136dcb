@@ -9,6 +9,7 @@ import { logAiUsage } from '../_shared/aiUsageLogger.ts';
 import { aiIdempotencyKey, consumeAfterSuccess, precheckBalance } from '../_shared/aiCredits.ts';
 import { getAiGatewayBase, getApiSetting } from '../_shared/apiSettings.ts';
 import { withWritingQuality } from '../_shared/ai/writingQuality.ts';
+import { aiPaused } from "../_shared/featureFlags.ts";
 import { fetchChart } from '../_shared/market/yahoo.ts';
 import { findInstrument, instrumentForExpiry, isMonthlyExpiry, validateFnoExpiry } from '../_shared/options/instruments.ts';
 import { validateLegs } from '../_shared/options/ledger.ts';
@@ -52,6 +53,8 @@ Deno.serve(async req => {
   const userId = auth.userId;
   const MODEL = (await getApiSetting('MODEL_FNO_AI_INSIGHT')) || DEFAULT_MODEL;
 
+  const paused = await aiPaused(corsHeaders);
+  if (paused) return paused;
   const blocked = await enforceLimits([
     { scope: `user:${FN}`, key: userId, max: 10, windowSeconds: 60 },
     { scope: `user:${FN}:burst`, key: userId, max: 3, windowSeconds: 10 },
@@ -86,7 +89,7 @@ Deno.serve(async req => {
       task = CHAIN_TASK;
     } else if (body.mode === 'strategy') {
       try { validateLegs(body.legs, inst); } catch (e) { return json({ error: (e as Error).message }, 400); }
-      if (body.legs.some(l => l.kind === 'future') && !isMonthlyExpiry(inst, body.expiry)) return json({ error: 'Futures legs need a monthly expiry.' }, 400);
+      if (body.legs.some(l => l.kind === 'future') && !quote.futuresExpiries.includes(body.expiry)) return json({ error: 'Futures legs need a monthly expiry.' }, 400);
       facts = strategyFacts(inst, body.expiry, body.legs, market, settings.marginPct);
       task = STRATEGY_TASK;
     } else {
@@ -140,7 +143,7 @@ Deno.serve(async req => {
     }
     if (body.mode === 'generate') {
       const gen = result as ReturnType<typeof sanitizeGeneratedLegs> & object;
-      if (gen.legs.some(l => l.kind === 'future') && !isMonthlyExpiry(inst, body.expiry)) gen.legs = gen.legs.filter(l => l.kind !== 'future');
+      if (gen.legs.some(l => l.kind === 'future') && !quote.futuresExpiries.includes(body.expiry)) gen.legs = gen.legs.filter(l => l.kind !== 'future');
       if (!gen.legs.length) return json({ error: 'AI returned no usable legs. No credits were used.' }, 502);
     }
 

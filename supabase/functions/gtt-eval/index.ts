@@ -12,10 +12,10 @@ import { findInstrument, instrumentForExpiry, isFnoMarketOpen, istDate } from '.
 import { loadQuote, marketOf } from '../_shared/options/quote.ts';
 import { priceLeg, openFnoPosition, closeFnoPosition, type FnoAccount } from '../_shared/options/ledger.ts';
 import { placeLimitOrder, afterPositionsClosed, orderLeg, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
-import { quoteIsFresh } from '../_shared/options/orderWorker.ts';
+import { canCheckFnoOrders, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
 import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
-import type { MarketInputs } from '../_shared/options/chain.ts';
+import { hasContractPrice, type MarketInputs } from '../_shared/options/chain.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -46,13 +46,18 @@ Deno.serve(async req => {
     const c = run.counters;
 
     // Reaper: flip expired GTTs first.
-    const { data: reaped } = await admin.from('gtt_orders').update({ status: 'expired', last_reason: 'expired' })
-      .eq('status', 'active').lte('expires_at', new Date(started).toISOString()).select('id');
-    if (reaped?.length) c.records_processed += reaped.length;
+    const reaped = must('expire gtts', await admin.from('gtt_orders').update({ status: 'expired', last_reason: 'expired' })
+      .eq('status', 'active').lte('expires_at', new Date(started).toISOString()).select('id')) as { id: string }[];
+    c.records_processed += reaped.length;
+    // The admin pause stops GTTs too; they stay active and are checked again afterwards.
+    if (!canCheckFnoOrders(started, settings)) {
+      await run.complete({ reaped: reaped.length, paused: true });
+      return json({ ok: true, skipped: 'trading_paused' });
+    }
 
     const gtts = must('active gtts', await admin.from('gtt_orders').select('*')
       .eq('status', 'active').gt('expires_at', new Date(started).toISOString()).limit(500)) as GttRow[];
-    if (!gtts.length) { await run.complete({ reaped: reaped?.length ?? 0 }); return json({ ok: true, evaluated: 0 }); }
+    if (!gtts.length) { await run.complete({ reaped: reaped.length }); return json({ ok: true, evaluated: 0 }); }
 
     const quotes = new Map<string, MarketInputs | null>();
     const quoteFor = async (symbol: string) => {
@@ -79,6 +84,7 @@ Deno.serve(async req => {
         const market = await quoteFor(gtt.instrument);
         if (!market) { deferred++; continue; }
         const leg = orderLeg(gtt as unknown as FnoOrder);
+        if (!hasContractPrice(leg, gtt.expiry, market)) { deferred++; continue; }
         const price = priceLeg(leg, inst, gtt.expiry, market);
         const hit = gtt.trigger_dir === 'above' ? price >= gtt.trigger_price : price <= gtt.trigger_price;
         if (!hit) continue;
@@ -92,14 +98,21 @@ Deno.serve(async req => {
         const accountRow = must('account', await admin.from('fno_paper_accounts').select('state,version').eq('user_id', gtt.user_id).single()) as { state: FnoAccount; version: number };
         const activeOrders = must('orders', await admin.from('fno_orders').select('*').eq('user_id', gtt.user_id).in('status', ['pending', 'open'])) as FnoOrder[];
 
-        // Exit guard: a GTT created from a position cancels instead of placing when the position is gone.
-        const exitIntent = gtt.gtt_type === 'oco' || (gtt as unknown as { exit?: boolean }).exit === true;
+        // An OCO pair always protects a position, so it cancels when that position is gone.
+        const exitIntent = gtt.gtt_type === 'oco';
         const matching = accountRow.state.positions.filter(p => p.instrument === gtt.instrument && p.expiry === gtt.expiry
           && p.legs.some(l => l.kind === gtt.kind && l.optionType === (gtt.option_type ?? undefined) && l.strike === (gtt.strike ?? undefined) && l.side !== gtt.side));
         if (exitIntent && !matching.length) {
           await admin.from('gtt_orders').update({ status: 'cancelled', last_reason: 'no_position' }).eq('id', gtt.id);
           if (gtt.gtt_type === 'oco') await admin.from('gtt_orders').update({ status: 'cancelled', last_reason: 'oco_sibling_cancelled' })
             .eq('group_id', gtt.group_id).eq('status', 'active');
+          continue;
+        }
+
+        // Another leg of the position has no exchange price: keep the GTT and try again next minute.
+        if (matching.length && !matching[0].legs.every(l => hasContractPrice(l, gtt.expiry, market))) {
+          await admin.from('gtt_orders').update({ status: 'active', triggered_at: null }).eq('id', gtt.id).eq('status', 'triggered');
+          deferred++;
           continue;
         }
 
@@ -152,7 +165,7 @@ Deno.serve(async req => {
       }
     }
     await batcher.flush();
-    const details = { evaluated: gtts.length, triggered, deferred, reaped: reaped?.length ?? 0, elapsed_ms: Date.now() - started };
+    const details = { evaluated: gtts.length, triggered, deferred, reaped: reaped.length, elapsed_ms: Date.now() - started };
     await run.complete(details);
     return json({ ok: true, ...details });
   } catch (e) {

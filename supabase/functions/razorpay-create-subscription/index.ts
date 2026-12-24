@@ -1,145 +1,72 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+// Starts a recurring website subscription. Nothing is granted here: the plan
+// begins when Razorpay reports the first charge (razorpay-verify-payment, the
+// webhook, or the hourly reconciler).
+import { json, serveCustomer } from "../_shared/payments/razorpayHttp.ts";
+import { createRazorpaySubscription, fetchRazorpaySubscription } from "../_shared/payments/razorpay.ts";
+import { RAZORPAY_PLANS, subscriptionIsLive } from "../_shared/payments/razorpayPolicy.ts";
+import { getApiSetting } from "../_shared/apiSettings.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const STORE_NAMES: Record<string, string> = { google_play: "Google Play", apple_app_store: "the App Store" };
 
-const PLAN_MAP: Record<string, { plan: string; envKey: string; monthly: number; daily: number; amount: number }> = {
-  algo_99: { plan: "starter_plus", envKey: "RAZORPAY_PLAN_99", monthly: 20, daily: 5, amount: 99 },
-  algo_299: { plan: "trader", envKey: "RAZORPAY_PLAN_299", monthly: 100, daily: 5, amount: 299 },
-  algo_499: { plan: "pro", envKey: "RAZORPAY_PLAN_499", monthly: 250, daily: 5, amount: 499 },
-  algo_99_yearly: { plan: "starter_plus", envKey: "RAZORPAY_PLAN_99_YEARLY", monthly: 20, daily: 5, amount: 999 },
-  algo_299_yearly: { plan: "trader", envKey: "RAZORPAY_PLAN_299_YEARLY", monthly: 100, daily: 5, amount: 2999 },
-  algo_499_yearly: { plan: "pro", envKey: "RAZORPAY_PLAN_499_YEARLY", monthly: 250, daily: 5, amount: 4999 },
-};
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-
-  try {
-    const keyId = Deno.env.get("RAZORPAY_KEY_ID");
-    const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
-    if (!keyId || !keySecret) return json({ error: "Razorpay not configured" }, 500);
-
-    const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "");
-    if (!token) return json({ error: "Unauthorized" }, 401);
-
-    const userClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: authHeader } } },
-    );
-    const { data: userData, error: userErr } = await userClient.auth.getUser(token);
-    if (userErr || !userData?.user) return json({ error: "Unauthorized" }, 401);
-    const user = userData.user;
-
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: banned } = await admin.rpc("is_user_banned", { _user_id: user.id });
-    if (banned === true) return json({ error: "Account suspended", code: "account_banned" }, 403);
-
-    const body = await req.json().catch(() => ({}));
-    const productId: string = body?.productId;
-    const totalCount: number = Math.min(Math.max(Number(body?.totalCount ?? 12), 1), 60);
-
-    const planEntry = PLAN_MAP[productId];
-    if (!planEntry) return json({ error: "Unknown subscription productId" }, 400);
-    const planId = Deno.env.get(planEntry.envKey);
-    if (!planId) return json({ error: `Plan id missing for ${productId}. Configure ${planEntry.envKey}.` }, 500);
-
-    const auth = btoa(`${keyId}:${keySecret}`);
-
-    const subResp = await fetch("https://api.razorpay.com/v1/subscriptions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Basic ${auth}`,
-      },
-      body: JSON.stringify({
-        plan_id: planId,
-        total_count: totalCount,
-        customer_notify: 1,
-        notes: {
-          user_id: user.id,
-          product_id: productId,
-          plan: planEntry.plan,
-        },
-      }),
-    });
-
-    if (!subResp.ok) {
-      const errText = await subResp.text();
-      console.error("razorpay_create_subscription_failed", subResp.status, errText);
-      return json({ error: "Failed to create subscription", details: errText }, 500);
-    }
-
-    const subscription = await subResp.json();
-
-    // Persist mapping early so webhook can resolve user even before activation
-    await admin
-      .from("user_subscriptions")
-      .update({
-        razorpay_subscription_id: subscription.id,
-        razorpay_subscription_status: subscription.status,
-        subscription_cancel_at_cycle_end: false,
-      })
-      .eq("user_id", user.id);
-
-    // Phase D fast-recovery: if a subscription.charged webhook already
-    // landed in the inbox while our create-subscription transaction was
-    // still open, it will be sitting in `retry_pending` with
-    // last_error_category='mapping_pending'. Now that the mapping exists,
-    // make those rows immediately eligible and kick the worker so the
-    // frontend doesn't have to wait for the next cron tick.
-    try {
-      await admin.from("billing_provider_events")
-        .update({
-          user_id: user.id,
-          next_retry_at: new Date().toISOString(),
-        })
-        .eq("provider", "razorpay")
-        .eq("provider_subscription_id", subscription.id)
-        .eq("status", "retry_pending");
-
-      // Fire-and-forget worker invocation. The cron is still the durable
-      // safety net — this just speeds up the happy path.
-      const workerSecret = Deno.env.get("BILLING_EVENTS_WORKER_SECRET") ?? "";
-      const workerUrl = `${Deno.env.get("SUPABASE_URL")!}/functions/v1/process-billing-events`;
-      fetch(workerUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-worker-secret": workerSecret,
-          apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-        },
-        body: JSON.stringify({ triggered_by: "create-subscription" }),
-      }).catch((e) => console.warn("fast-recovery worker kick failed (cron will catch)", e));
-    } catch (e) {
-      console.warn("fast-recovery inbox wake failed (cron will catch)", e);
-    }
-
-
-    return json({
-      subscriptionId: subscription.id,
-      status: subscription.status,
-      shortUrl: subscription.short_url,
-      keyId,
-      productId,
-      planLabel: `${planEntry.plan} plan`,
-      amount: planEntry.amount,
-    });
-  } catch (err) {
-    console.error("razorpay-create-subscription error", err);
-    return json({ error: err instanceof Error ? err.message : "unknown error" }, 500);
+serveCustomer("razorpay-create-subscription", async ({ user, admin, keys, body }) => {
+  const productId = String(body?.productId ?? "");
+  const plan = RAZORPAY_PLANS[productId];
+  if (!plan) return json({ error: "Unknown subscription plan" }, 400);
+  const planId = await getApiSetting(plan.setting);
+  if (!planId) {
+    console.error("razorpay plan id missing", { productId, setting: plan.setting });
+    return json({ error: "This plan is not available on the website yet." }, 503);
   }
+
+  const [{ data: current, error: currentError }, { data: entitlement, error: entitlementError }] = await Promise.all([
+    admin.from("user_subscriptions").select("razorpay_subscription_id,razorpay_subscription_status,subscription_cancel_at_cycle_end").eq("user_id", user.id).maybeSingle(),
+    admin.from("user_entitlements").select("plan,source,current_period_end").eq("user_id", user.id).maybeSingle(),
+  ]);
+  if (currentError || entitlementError) throw new Error(`database: ${(currentError ?? entitlementError)!.message}`);
+
+  // A renewing store plan would keep charging next to this one.
+  const store = STORE_NAMES[entitlement?.source as string];
+  if (store && entitlement?.plan !== "starter" && new Date(entitlement?.current_period_end as string) > new Date() && !current?.subscription_cancel_at_cycle_end) {
+    return json({ error: `Your plan is billed through ${store}. Cancel it there first so you are not charged twice.`, code: "active_store_subscription" }, 409);
+  }
+
+  let keepCurrent = false;
+  if (current?.razorpay_subscription_id && subscriptionIsLive(current.razorpay_subscription_status as string)) {
+    const live = await fetchRazorpaySubscription(current.razorpay_subscription_id as string, keys);
+    keepCurrent = subscriptionIsLive(live.status);
+    if (keepCurrent && live.plan_id === planId && !current.subscription_cancel_at_cycle_end) {
+      return json({ error: "You already have this plan.", code: "already_subscribed" }, 409);
+    }
+  }
+
+  const yearly = productId.endsWith("_yearly");
+  const totalCount = yearly ? 1 : Math.min(Math.max(Math.trunc(Number(body?.totalCount ?? 12)) || 12, 1), 60);
+  const subscription = await createRazorpaySubscription({
+    plan_id: planId,
+    total_count: totalCount,
+    customer_notify: 1,
+    notes: { user_id: user.id, product_id: productId, plan: plan.plan },
+  }, keys);
+
+  // While another subscription is still live it stays on file, so it can be
+  // cancelled and reconciled if this checkout is abandoned. The first charge of
+  // the new one replaces it (razorpayProcessor.takeOverFromPrevious).
+  if (!keepCurrent) {
+    const { error } = await admin.from("user_subscriptions").update({
+      razorpay_subscription_id: subscription.id,
+      razorpay_subscription_status: subscription.status,
+      subscription_cancel_at_cycle_end: false,
+    }).eq("user_id", user.id);
+    if (error) throw new Error(`database: ${error.message}`);
+  }
+
+  return json({
+    subscriptionId: subscription.id,
+    status: subscription.status,
+    shortUrl: subscription.short_url,
+    keyId: keys.keyId,
+    productId,
+    planLabel: `${plan.plan} plan`,
+    amount: plan.amountInr,
+  });
 });

@@ -262,12 +262,6 @@ export async function marginForBasket(legs: SpanLeg[], signal?: AbortSignal): Pr
   return { result: null, stale: false, at: now };
 }
 
-/** Back-compat shim for single-leg callers (edge function). */
-export async function marginForLeg(leg: SpanLeg, signal?: AbortSignal): Promise<{ result: SpanLegResult | null; stale: boolean; at: number }> {
-  const b = await marginForBasket([leg], signal);
-  return { result: b.result?.total ?? null, stale: b.stale, at: b.at };
-}
-
 /** Build SpanLeg[] from priced ledger legs + instrument/expiry context. */
 export function toSpanLegs(legs: PricedLeg[], inst: FnoInstrument, expiry: string): SpanLeg[] {
   const exchange = exchangeFor(inst);

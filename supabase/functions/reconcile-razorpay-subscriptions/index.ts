@@ -9,7 +9,8 @@ import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // whose local `billing_cycle_end` is either:
 //   - within the past 3 days   (may have renewed but webhook was missed), or
 //   - within the next 24 hours (about to renew — cheap early confirmation).
-// Also rescans subs in halted/paused status so recovery is picked up.
+// Also rescans subs in halted/paused status so recovery is picked up, and
+// recently created ones so a paid checkout is found without any webhook.
 //
 // For each, fetches Razorpay authoritative state and runs the shared
 // reconciler, which routes credit grants ONLY through the Phase-B cycle-key
@@ -20,6 +21,7 @@ import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { corsHeaders, jsonResponse } from "../_shared/google-play-payments.ts";
+import { razorpayKeys } from "../_shared/payments/razorpay.ts";
 import { reconcileRazorpaySubscription } from "../_shared/payments/razorpayProcessor.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -37,9 +39,8 @@ Deno.serve(async (req) => {
     return jsonResponse({ success: false, error: "Method not allowed" }, 405);
   }
 
-  const keyId = Deno.env.get("RAZORPAY_KEY_ID");
-  const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
-  if (!keyId || !keySecret) {
+  const keys = await razorpayKeys();
+  if (!keys) {
     return jsonResponse({ success: false, error: "razorpay_not_configured" }, 500);
   }
 
@@ -56,7 +57,9 @@ Deno.serve(async (req) => {
       // Recently renewed or about to renew.
       `and(billing_cycle_end.gte.${lookBehindIso},billing_cycle_end.lte.${lookAheadIso})`,
       // At-risk lifecycle states — always re-check.
-      "razorpay_subscription_status.in.(halted,paused,authenticated)",
+      "razorpay_subscription_status.in.(halted,paused,authenticated,pending)",
+      // Paid at checkout, but neither the browser nor a webhook reported it.
+      `and(razorpay_subscription_status.eq.created,updated_at.gte.${lookBehindIso})`,
     ].join(","))
     .limit(MAX_ROWS_PER_RUN);
 
@@ -74,8 +77,7 @@ Deno.serve(async (req) => {
       const res = await reconcileRazorpaySubscription(admin, {
         userId: row.user_id as string,
         subscriptionId: row.razorpay_subscription_id as string,
-        keyId,
-        keySecret,
+        keys,
       });
       if (!res.ok) {
         summary.errors++;

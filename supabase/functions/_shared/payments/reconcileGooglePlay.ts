@@ -6,10 +6,10 @@
 // Guarantees for the caller:
 //   - Local entitlement/subscription state reflects Google's authoritative
 //     subscriptionState + expiryTime, never the local wall clock.
-//   - Users in ACTIVE, IN_GRACE_PERIOD, ON_HOLD, PAUSED, or CANCELED-with-
-//     future-expiry keep Premium.
-//   - Users are downgraded ONLY when Google reports EXPIRED / REVOKED, or
-//     when Google's own expiryTime has passed.
+//   - ACTIVE and IN_GRACE_PERIOD keep the plan. CANCELED and PAUSED keep it
+//     until Google's expiryTime.
+//   - ON_HOLD, EXPIRED and REVOKED end it at once, as does a passed
+//     expiryTime (mark_google_play_entitlement_state).
 //   - Renewal credits are granted at most once per billing cycle by
 //     delegating to verifyAndProcessGooglePlayPurchase(), which uses the
 //     existing cycle-key idempotency (`${productId}:${expiryTime}`).
@@ -22,19 +22,19 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
   getGoogleAccessToken,
-  PRODUCT_TO_PLAN,
   verifyAndProcessGooglePlayPurchase,
   verifySubscription,
 } from "../google-play-payments.ts";
+import { maskToken, playAccountId, resolveVerifiedSubscription } from "./googlePlayPolicy.ts";
 
 type Admin = ReturnType<typeof createClient>;
 
 export type ReconcileInput = {
   userId: string;
   purchaseToken: string;
+  /** Last known product; Google's line item decides the plan. */
   productId: string;
   orderId?: string | null;
-  quantity?: number | null;
   /** Where the reconcile was triggered from — for observability only. */
   source: "rtdn_webhook" | "cron" | "manual";
 };
@@ -85,19 +85,26 @@ export async function reconcileGooglePlaySubscription(
   admin: Admin,
   input: ReconcileInput,
 ): Promise<ReconcileResult> {
-  const plan = PRODUCT_TO_PLAN[input.productId];
-  if (!plan) {
-    return { ok: false, error: `unknown_product:${input.productId}` };
-  }
-
   const accessToken = await getGoogleAccessToken();
   const verified = await verifySubscription(accessToken, input.purchaseToken);
 
   const googleState: string = verified?.subscriptionState ?? "SUBSCRIPTION_STATE_UNSPECIFIED";
-  const lineItems: any[] = Array.isArray(verified?.lineItems) ? verified.lineItems : [];
-  const lineItem = lineItems.find((li) => li?.productId === input.productId) ?? lineItems[0] ?? null;
-  const expiryTime: string | null = lineItem?.expiryTime ?? null;
+  const resolved = resolveVerifiedSubscription(verified, input.productId);
+  if (!resolved) {
+    return { ok: false, google_state: googleState, error: `unknown_product:${input.productId}` };
+  }
+  const { productId, plan, lineItem, expiresAt: expiryTime } = resolved;
   const autoRenewing: boolean = Boolean(lineItem?.autoRenewingPlan);
+
+  // Never move an entitlement onto an account Google says did not buy it.
+  const buyer = playAccountId("subs", verified);
+  if (buyer && buyer !== input.userId.toLowerCase()) {
+    const { data: buyerProfile } = await admin.from("profiles").select("id").eq("id", buyer).maybeSingle();
+    if (buyerProfile) {
+      console.warn("reconcile: purchase belongs to another account", { tokenRef: maskToken(input.purchaseToken), userId: input.userId, buyer });
+      return { ok: false, google_state: googleState, error: "purchase_token_owned_by_other_user" };
+    }
+  }
 
   // Decide whether Google says the user is still entitled RIGHT NOW.
   const stillEntitled =
@@ -119,8 +126,7 @@ export async function reconcileGooglePlaySubscription(
       try {
         const result = await verifyAndProcessGooglePlayPurchase({
           userId: input.userId,
-          productId: input.productId,
-          quantity: input.quantity ?? 1,
+          productId,
           purchaseToken: input.purchaseToken,
           orderId: input.orderId ?? null,
           productType: "subs",
@@ -136,7 +142,7 @@ export async function reconcileGooglePlaySubscription(
         grantedCredits = creditsAdded > 0;
       } catch (err) {
         console.warn("reconcile: cycle re-verification threw", {
-          purchaseToken: input.purchaseToken,
+          tokenRef: maskToken(input.purchaseToken),
           err: err instanceof Error ? err.message : String(err),
         });
         // Fall through to state sync — do NOT credit on failure.
@@ -151,7 +157,7 @@ export async function reconcileGooglePlaySubscription(
     {
       _user_id: input.userId,
       _purchase_token: input.purchaseToken,
-      _product_id: input.productId,
+      _product_id: productId,
       _plan: plan.plan,
       _google_state: googleState,
       _expiry_time: expiryTime,
@@ -178,8 +184,8 @@ export async function reconcileGooglePlaySubscription(
   console.log("reconcile:play_subscription", {
     source: input.source,
     userId: input.userId,
-    purchaseToken: input.purchaseToken,
-    productId: input.productId,
+    tokenRef: maskToken(input.purchaseToken),
+    productId,
     googleState,
     localStatus,
     keptPremium,

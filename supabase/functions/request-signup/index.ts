@@ -7,6 +7,7 @@ import { renderAsync } from 'npm:@react-email/components@0.0.22'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { z } from 'npm:zod@3.23.8'
 import { SignupEmail } from '../_shared/email-templates/signup.tsx'
+import { featureOn } from '../_shared/featureFlags.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -43,6 +44,10 @@ Deno.serve(async (req) => {
   const parsed = Body.safeParse(await req.json().catch(() => ({})))
   if (!parsed.success) return json({ error: 'invalid_request', message: 'Enter a valid email and a password of at least 6 characters.' }, 400)
   const { email, password, full_name } = parsed.data
+  // Without a password this only sends the link again for an existing account.
+  if (password && !await featureOn('signup_enabled', true)) {
+    return json({ error: 'signup_disabled', message: 'New sign-ups are paused right now. Please try again later.' }, 403)
+  }
 
   const origin = req.headers.get('origin') ?? ''
   const appOrigin = ALLOWED_ORIGINS.has(origin) ? origin : DEFAULT_ORIGIN

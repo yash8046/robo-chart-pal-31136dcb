@@ -53,10 +53,3 @@ export async function readInstruments(source: string): Promise<Instrument[]> {
   const items = (data ?? []).filter(row => row.category === 'index' || row.category === 'equity' || row.category === 'commodity') as Instrument[];
   catalogue = { source, until: Date.now() + 300000, items }; return items;
 }
-/** Backend-only discovery replacement; only invoked by a provider integration after permission validation. */
-export async function persistDiscovery(source: string, instruments: Instrument[]) {
-  if (source === 'unconfigured' || instruments.length > 500 || instruments.some(row => !/^[A-Z][A-Z0-9&-]{0,19}$/.test(row.symbol))) throw new Error('Invalid authoritative discovery.');
-  const { error } = await db().rpc('fno_replace_discovery', { p_source: source, p_instruments: instruments });
-  if (error) throw new Error('Contract discovery storage failed.');
-  catalogue = null;
-}

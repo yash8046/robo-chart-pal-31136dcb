@@ -291,26 +291,6 @@ export function recordAbuse(ev: AbuseEvent): void {
   }
 }
 
-/**
- * Fire-and-forget IP usage logger. Tracks every user/IP pair so the abuse
- * detector can flag multiple accounts on the same network.
- */
-export function logUserIp(userId: string | null, fp: ClientFingerprint): void {
-  if (!userId || !fp.ipHash) return;
-  try {
-    adminClient().rpc("log_user_ip", {
-      _user_id: userId,
-      _ip_hash: fp.ipHash,
-      _ua_hash: fp.uaHash,
-      _country: fp.country,
-    }).then(({ error }) => {
-      if (error) console.error("[ip-log] failed:", error.message);
-    });
-  } catch (e) {
-    console.error("[ip-log] threw:", e);
-  }
-}
-
 // ---------------- Daily token quota ----------------
 
 export async function checkDailyTokenQuota(

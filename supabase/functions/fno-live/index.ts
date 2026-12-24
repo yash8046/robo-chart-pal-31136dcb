@@ -117,7 +117,7 @@ Deno.serve(async req => {
           ivSource: 'fallback',
           asOf: Number.isFinite(exchangeAtMs) ? exchangeAtMs : Date.now(),
           pricedAt: Date.now(),
-          marketOpen: marketOpen(Date.now()),
+          marketOpen: (instrument.exchange === 'MCX' ? mcxOpen : nseOpen)(Date.now()),
           expiries,
           futuresExpiries,
           lotSize: defaultLot ?? 0,

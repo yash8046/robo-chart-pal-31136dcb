@@ -37,6 +37,13 @@ Deno.serve(async (req) => {
   if (!purchaseToken || typeof purchaseToken !== "string") return json({ success: false, error: "purchaseToken required" }, 400);
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
+  // The RPC checks ownership only for user sessions, and this call is made with
+  // the service role, so the owner is checked here.
+  const { data: row, error: rowError } = await admin
+    .from("google_play_purchases").select("user_id").eq("purchase_token", purchaseToken).maybeSingle();
+  if (rowError) return json({ success: false, error: "Could not finalize the purchase. Please retry.", retryable: true }, 500);
+  if (!row || row.user_id !== userId) return json({ success: false, error: "not_found" }, 404);
+
   const { data, error } = await admin.rpc("finalize_google_play_purchase", {
     _user_id: userId,
     _purchase_token: purchaseToken,
@@ -45,8 +52,8 @@ Deno.serve(async (req) => {
   });
 
   if (error) {
-    console.error("finalize_google_play_purchase rpc failed", { userId, purchaseToken, error: error.message });
-    return json({ success: false, error: error.message }, 500);
+    console.error("finalize_google_play_purchase rpc failed", { userId, tokenRef: `${purchaseToken.slice(0, 6)}…`, error: error.message });
+    return json({ success: false, error: "Could not finalize the purchase. Please retry.", retryable: true }, 500);
   }
 
   return json(data as Record<string, unknown>);

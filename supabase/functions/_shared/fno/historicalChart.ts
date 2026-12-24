@@ -97,27 +97,3 @@ export async function fetchChartCandles(req: ChartRequest): Promise<ChartRespons
   }
 }
 
-/**
- * Converts the upstream candle rows (bar-start timestamps in seconds, volume may be null)
- * into ReplayBar shape (bar-completion timestamps, volume only when positive).
- * Drops inconsistent rows rather than inventing data, matching the Yahoo path.
- */
-export function candlesToReplayBars(response: ChartResponse, intervalSeconds: number): ReplayBar[] {
-  const out: ReplayBar[] = [];
-  const seen = new Set<number>();
-  for (const row of response.candles) {
-    if (!Array.isArray(row) || row.length < 5) continue;
-    const [start, open, high, low, close, volume] = row;
-    if (!Number.isFinite(start) || !Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) continue;
-    if (open <= 0 || high <= 0 || low <= 0 || close <= 0) continue;
-    if (high < Math.max(open, close) || low > Math.min(open, close)) continue;
-    const time = start + intervalSeconds;
-    if (seen.has(time)) continue;
-    seen.add(time);
-    const bar: ReplayBar = { time, open, high, low, close };
-    if (typeof volume === 'number' && volume > 0) bar.volume = volume;
-    out.push(bar);
-  }
-  out.sort((a, b) => a.time - b.time);
-  return out;
-}

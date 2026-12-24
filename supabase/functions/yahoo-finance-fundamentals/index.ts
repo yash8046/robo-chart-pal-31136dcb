@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getYahooBase } from "../_shared/apiSettings.ts";
+import { renamedSymbol } from "../_shared/market/symbols.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -213,32 +214,8 @@ serve(async (req) => {
     // Yahoo uses dashes, not dots, for share-class tickers (BRK.B → BRK-B).
     // Mirror the alias map from yahoo-finance/index.ts so fundamentals
     // never get a 404 for known renames/share-classes.
-    const SYMBOL_ALIAS: Record<string, string> = {
-      'ZOMATO.NS': 'ETERNAL.NS',
-      'ZOMATO': 'ETERNAL.NS',
-      'M_M.NS': 'M&M.NS',
-      'M_M': 'M&M.NS',
-      'M_MFIN.NS': 'M&MFIN.NS',
-      'M_MFIN': 'M&MFIN.NS',
-      'M%26M.NS': 'M&M.NS',
-      'M%26M': 'M&M.NS',
-      'M%26MFIN.NS': 'M&MFIN.NS',
-      'M%26MFIN': 'M&MFIN.NS',
-      'TATAMOTORS': 'TMPV.NS',
-      'TATAMOTORS.NS': 'TMPV.NS',
-      'TATAMOTORS.BO': 'TMPV.BO',
-      'BRK.B': 'BRK-B',
-      'BRK.A': 'BRK-A',
-      'BRK.B.NS': 'BRK-B',
-      'BRK.A.NS': 'BRK-A',
-      'BF.B': 'BF-B',
-      'BF.A': 'BF-A',
-      'SQ': 'XYZ',
-      'FB': 'META',
-    };
     const normalizedSymbol = normalizeSymbolInput(symbol);
-    const upperNormalized = normalizedSymbol.toUpperCase();
-    const resolvedSymbol = SYMBOL_ALIAS[upperNormalized] || SYMBOL_ALIAS[symbol] || (normalizedSymbol.includes(".") || normalizedSymbol.startsWith("^") || /^[A-Z]{1,5}$/.test(normalizedSymbol) ? normalizedSymbol : `${normalizedSymbol}.NS`);
+    const resolvedSymbol = renamedSymbol(normalizedSymbol) || (normalizedSymbol.includes(".") || normalizedSymbol.startsWith("^") || /^[A-Z]{1,5}$/.test(normalizedSymbol) ? normalizedSymbol : `${normalizedSymbol}.NS`);
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     const modules = "summaryDetail,defaultKeyStatistics,assetProfile,financialData";

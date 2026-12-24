@@ -29,5 +29,3 @@ export function defaultNotificationMarkets(region: string | null | undefined): S
   return region === 'GLOBAL' ? ['US', 'CRYPTO'] : ['IN', 'CRYPTO'];
 }
 
-/** Crypto slots are anchored to IST for every user (shown converted in Settings). */
-export const CRYPTO_SLOT_ZONE = 'Asia/Kolkata';

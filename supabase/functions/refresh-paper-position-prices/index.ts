@@ -2,8 +2,8 @@
 // position across all users. Without this, unrealized P&L in the admin
 // leaderboards is only as fresh as the last time each user opened the app.
 //
-// - Stocks (INR): Yahoo `{symbol}.NS` regularMarketPrice (INR native)
-// - Stocks (USD): Yahoo `{symbol}` regularMarketPrice (USD native)
+// - Stocks: always stored in rupees, whatever currency the account shows. The
+//   exchange comes from the stock list; US prices are multiplied by USD→INR.
 // - Crypto (USD): Binance ticker for `{symbol}` (already USDT)
 // - Crypto (INR): Binance USDT price × USD→INR (Yahoo `INR=X`)
 //
@@ -14,6 +14,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getYahooBase, getBinanceBase } from "../_shared/apiSettings.ts";
 import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
+import { providerRegion, resolveStockSymbols } from "../_shared/market/symbols.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,7 +22,6 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const YAHOO_CHUNK = 40;
 const BINANCE_CHUNK = 100;
 const FETCH_TIMEOUT_MS = 8000;
 
@@ -121,62 +121,51 @@ serve(async (req) => {
     // 1. Pull every distinct (symbol, market, currency) that has open positions.
     const { data: rows, error } = await supabase
       .from("paper_positions")
-      .select("symbol, market, currency");
+      .select("symbol, market, currency, entry_price");
     if (error) throw error;
 
-    const groups = new Map<string, { symbol: string; market: string; currency: string }>();
+    const stockEntry = new Map<string, number>(); // symbol → a price it was bought at
+    const cryptoUSD = new Set<string>(); // symbol like BTCUSDT → binance
+    const cryptoINR = new Set<string>(); // same, needs FX
     for (const r of rows ?? []) {
-      const key = `${r.market}|${r.currency}|${r.symbol}`;
-      if (!groups.has(key)) groups.set(key, r as any);
-    }
-
-    // 2. Split into fetch buckets.
-    const stockINR: string[] = []; // symbol → yahoo `${sym}.NS`
-    const stockUSD: string[] = []; // symbol → yahoo `${sym}`
-    const cryptoUSD: string[] = []; // symbol like BTCUSDT → binance
-    const cryptoINR: string[] = []; // same, needs FX
-    for (const g of groups.values()) {
       // Skip index labels like "NIFTY 50" — not a tradable position price target.
-      if (g.market === "stock" && /\s/.test(g.symbol)) continue;
-      if (g.market === "stock" && g.currency === "INR") stockINR.push(g.symbol);
-      else if (g.market === "stock" && g.currency === "USD") stockUSD.push(g.symbol);
-      else if (g.market === "crypto" && g.currency === "USD") cryptoUSD.push(g.symbol);
-      else if (g.market === "crypto" && g.currency === "INR") cryptoINR.push(g.symbol);
+      if (r.market === "stock" && !/\s/.test(r.symbol)) stockEntry.set(r.symbol, Number(r.entry_price));
+      else if (r.market === "crypto") (r.currency === "USD" ? cryptoUSD : cryptoINR).add(r.symbol);
     }
 
-    // 3. Fetch prices in parallel.
-    const [inrStockPrices, usdStockPrices, cryptoPrices, fx] = await Promise.all([
-      yahooBatchPrices(stockINR.map((s) => `${s}.NS`)),
-      yahooBatchPrices(stockUSD),
+    // 2. Fetch prices in parallel.
+    const { map: providerBySymbol, unresolved } = await resolveStockSymbols(supabase, stockEntry.keys());
+    const needsFx = cryptoINR.size > 0 || [...providerBySymbol.values()].some((s) => providerRegion(s) === "US");
+    const [stockPrices, cryptoPrices, fx] = await Promise.all([
+      yahooBatchPrices([...new Set(providerBySymbol.values())]),
       binanceBatchPrices([...new Set([...cryptoUSD, ...cryptoINR])]),
-      cryptoINR.length > 0 ? usdToInrRate() : Promise.resolve(null),
+      needsFx ? usdToInrRate() : Promise.resolve(null),
     ]);
 
-    // 4. Write updates one group at a time (small N).
+    // 3. Write updates one group at a time (small N).
     let updated = 0;
-    let skipped = 0;
+    let skipped = unresolved.length;
 
-    async function apply(symbol: string, market: string, currency: string, price: number) {
+    async function apply(symbol: string, market: string, price: number, currency?: string) {
       if (!Number.isFinite(price) || price <= 0) { skipped++; return; }
-      const { error: upErr, count } = await supabase
+      let update = supabase
         .from("paper_positions")
         .update({ current_price: price }, { count: "exact" })
         .eq("symbol", symbol)
-        .eq("market", market)
-        .eq("currency", currency);
+        .eq("market", market);
+      if (currency) update = update.eq("currency", currency);
+      const { error: upErr, count } = await update;
       if (upErr) { skipped++; return; }
       updated += count ?? 0;
     }
 
     const jobs: Promise<void>[] = [];
-    for (const s of stockINR) {
-      const p = inrStockPrices.get(`${s}.NS`);
-      if (p != null) jobs.push(apply(s, "stock", "INR", p));
-      else skipped++;
-    }
-    for (const s of stockUSD) {
-      const p = usdStockPrices.get(s);
-      if (p != null) jobs.push(apply(s, "stock", "USD", p));
+    for (const [symbol, provider] of providerBySymbol) {
+      const rate = providerRegion(provider) === "US" ? fx : 1;
+      const price = (stockPrices.get(provider) ?? 0) * (rate ?? 0);
+      // The same letters can be another company on the other exchange.
+      const factor = price / (stockEntry.get(symbol) || price);
+      if (price > 0 && factor > 0.02 && factor < 50) jobs.push(apply(symbol, "stock", price));
       else skipped++;
     }
     // USD-mode crypto positions are stored in the app as `usdPrice * VIRTUAL_USD_INR_RATE`
@@ -186,18 +175,16 @@ serve(async (req) => {
     const VIRTUAL_USD_INR_RATE = 100;
     for (const s of cryptoUSD) {
       const p = cryptoPrices.get(s);
-      if (p != null) jobs.push(apply(s, "crypto", "USD", p * VIRTUAL_USD_INR_RATE));
+      if (p != null) jobs.push(apply(s, "crypto", p * VIRTUAL_USD_INR_RATE, "USD"));
       else skipped++;
     }
     if (fx) {
       for (const s of cryptoINR) {
         const p = cryptoPrices.get(s);
-        if (p != null) jobs.push(apply(s, "crypto", "INR", p * fx));
+        if (p != null) jobs.push(apply(s, "crypto", p * fx, "INR"));
         else skipped++;
       }
-    } else if (cryptoINR.length > 0) {
-      skipped += cryptoINR.length;
-    }
+    } else skipped += cryptoINR.size;
 
     // Run in small batches to avoid connection pressure.
     const BATCH = 10;
@@ -208,11 +195,9 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         ok: true,
-        groups: groups.size,
-        stockINR: stockINR.length,
-        stockUSD: stockUSD.length,
-        cryptoUSD: cryptoUSD.length,
-        cryptoINR: cryptoINR.length,
+        stocks: stockEntry.size,
+        cryptoUSD: cryptoUSD.size,
+        cryptoINR: cryptoINR.size,
         rows_updated: updated,
         symbols_skipped: skipped,
         duration_ms: Date.now() - started,

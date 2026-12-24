@@ -21,6 +21,48 @@ function balanceTotal(balance: any) {
   return (balance?.daily_credits ?? 0) + (balance?.monthly_credits ?? 0) + (balance?.topup_credits ?? 0) + activeBonusCredits(balance);
 }
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+async function creditState(admin: any, userId: string) {
+  const { data: balance } = await admin.from("user_credit_balances").select("*").eq("user_id", userId).single();
+  return {
+    credits: balanceTotal(balance),
+    daily_credits: balance?.daily_credits ?? 0,
+    monthly_credits: balance?.monthly_credits ?? 0,
+    purchased_credits: balance?.topup_credits ?? 0,
+    bonus_credits: activeBonusCredits(balance),
+  };
+}
+
+// The app reports a watched ad and nothing here can prove it, so the reward is kept
+// small: one credit at a time and the same daily limit as the practice-cash reward.
+const AD_REWARDS_PER_DAY = 10;
+const AD_REWARD_GAP_MS = 10_000;
+
+async function grantAdReward(admin: any, userId: string): Promise<{ left?: number; error?: string; message?: string }> {
+  const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10); // India date
+  const { data: earned, error } = await admin.from("credit_ledger").select("created_at")
+    .eq("user_id", userId).eq("source", "ad_reward")
+    .gte("created_at", new Date(`${today}T00:00:00+05:30`).toISOString())
+    .order("created_at", { ascending: false }).limit(AD_REWARDS_PER_DAY);
+  if (error) return { error: "server_error", message: "Could not add the credit. Please try again." };
+  if (earned.length >= AD_REWARDS_PER_DAY) {
+    return { error: "daily_limit_reached", message: `You have earned all ${AD_REWARDS_PER_DAY} ad credits for today.` };
+  }
+  const tooFast = { error: "too_fast", message: "Please wait a moment before the next reward." };
+  if (earned[0] && Date.now() - new Date(earned[0].created_at).getTime() < AD_REWARD_GAP_MS) return tooFast;
+
+  // Requests sent at the same moment share this key, so only one of them is paid.
+  const key = `ad_reward:${userId}:${today}:${earned.length + 1}`;
+  const { data, error: grantError } = await admin.rpc("grant_credits_v2", {
+    _user_id: userId, _bucket: "bonus", _amount: 1, _source: "ad_reward",
+    _reference_id: key, _idempotency_key: key, _metadata: {},
+  });
+  if (grantError || data?.error) return { error: "server_error", message: "Could not add the credit. Please try again." };
+  return data?.replayed ? tooFast : { left: AD_REWARDS_PER_DAY - earned.length - 1 };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -80,65 +122,35 @@ serve(async (req) => {
     await admin.rpc("ensure_credit_balance", { _user_id: userId });
 
     if (action === "get") {
-      const { data: balance } = await admin.from("user_credit_balances").select("*").eq("user_id", userId).single();
-      const credits = balanceTotal(balance);
       await admin.rpc("sync_legacy_credit_balance", { _user_id: userId });
-      return new Response(JSON.stringify({
-        credits,
-        daily_credits: balance?.daily_credits ?? 0,
-        monthly_credits: balance?.monthly_credits ?? 0,
-        purchased_credits: balance?.topup_credits ?? 0,
-        bonus_credits: activeBonusCredits(balance),
-      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return json(await creditState(admin, userId));
     }
 
     if (action === "deduct") {
       const deductAmount = typeof amount === "number" && amount > 0 ? Math.floor(amount) : 1;
-      const idempotencyKey = referenceId || `${description || "usage"}:${crypto.randomUUID()}`;
-      const { data, error } = await admin.rpc("consume_credits", {
+      const reference = referenceId || crypto.randomUUID();
+      const { data, error } = await admin.rpc("consume_credits_v2", {
         _user_id: userId,
         _amount: deductAmount,
-        _source: description || "usage",
-        _reference_id: idempotencyKey,
+        // The prefix keeps these apart from charges the server made itself, such as "ai:ai-analysis".
+        _source: `app:${(description || "usage").split(" · ")[0]}`.slice(0, 120),
+        _reference_id: reference,
+        _idempotency_key: `app:${userId}:${reference}`,
         _metadata: { description },
       });
       if (error || data?.error) {
-        return new Response(JSON.stringify({ error: data?.error || "Credit deduction failed", credits: data?.total ?? 0 }), {
-          status: data?.error === "insufficient_credits" ? 403 : 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return json({ error: data?.error || "Credit deduction failed", credits: data?.total ?? 0 }, data?.error === "insufficient_credits" ? 403 : 400);
       }
       await admin.rpc("sync_legacy_credit_balance", { _user_id: userId });
-      return new Response(JSON.stringify({ credits: data?.balance?.total ?? 0, deducted: deductAmount, balance: data?.balance }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return json({ ...await creditState(admin, userId), deducted: deductAmount });
     }
 
     if (action === "add") {
-      const addAmount = typeof amount === "number" && amount > 0 ? Math.floor(amount) : 1;
-      if (description !== "ad_reward") {
-        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
-      const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-      // Grant into the `bonus` bucket — free (starter) users have daily_credits
-      // forcibly zeroed by ensure_credit_balance, which would wipe ad rewards
-      // on the very next request. Bonus credits are uncapped and persist.
-      const { data, error } = await admin.rpc("grant_credits", {
-        _user_id: userId,
-        _type: "bonus",
-        _bucket: "bonus",
-        _amount: addAmount,
-        _source: "ad_reward",
-        _reference_id: `ad:${today}:${crypto.randomUUID()}`,
-        _metadata: { description },
-      });
-      if (error || data?.error) {
-        return new Response(JSON.stringify({ error: data?.error || "Could not add credit" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
+      if (description !== "ad_reward") return json({ error: "Forbidden" }, 403);
+      const reward = await grantAdReward(admin, userId);
+      if (reward.error) return json(reward, reward.error === "server_error" ? 503 : 429);
       await admin.rpc("sync_legacy_credit_balance", { _user_id: userId });
-      return new Response(JSON.stringify({ credits: data?.balance?.total ?? 0, added: addAmount, balance: data?.balance }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return json({ ...await creditState(admin, userId), added: 1, ad_rewards_left: reward.left });
     }
 
     return new Response(JSON.stringify({ error: "Unknown action" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });

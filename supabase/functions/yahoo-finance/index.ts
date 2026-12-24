@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getYahooBase } from "../_shared/apiSettings.ts";
+import { renamedSymbol } from "../_shared/market/symbols.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -162,31 +163,6 @@ serve(async (req) => {
       'BANKNIFTY': '^NSEBANK',
     };
 
-    const SYMBOL_ALIAS: Record<string, string> = {
-      'ZOMATO.NS': 'ETERNAL.NS',
-      'ZOMATO': 'ETERNAL.NS',
-      'AEGISCHEM.NS': 'AEGISLOG.NS',
-      'AEGISCHEM': 'AEGISLOG.NS',
-      'MOTHERSUMI.NS': 'MOTHERSON.NS',
-      'MOTHERSUMI': 'MOTHERSON.NS',
-      'M_M.NS': 'M&M.NS',
-      'M_M': 'M&M.NS',
-      'M_MFIN.NS': 'M&MFIN.NS',
-      'M_MFIN': 'M&MFIN.NS',
-      'M%26M.NS': 'M&M.NS',
-      'M%26M': 'M&M.NS',
-      'M%26MFIN.NS': 'M&MFIN.NS',
-      'M%26MFIN': 'M&MFIN.NS',
-      'SQ': 'XYZ',
-      'FB': 'META',
-      'BRK.B': 'BRK-B',
-      'BRK.A': 'BRK-A',
-      'BRK.B.NS': 'BRK-B',
-      'BRK.A.NS': 'BRK-A',
-      'BF.B': 'BF-B',
-      'BF.A': 'BF-A',
-    };
-
     const normalizeSymbolInput = (value: string) => {
       let decoded = value.trim();
       try { decoded = decodeURIComponent(decoded); } catch {}
@@ -201,7 +177,7 @@ serve(async (req) => {
       ? normalizedInputSymbol
       : INDEX_MAP[normalizedInputSymbol] || (normalizedInputSymbol.includes(".") || normalizedInputSymbol.startsWith("^") ? normalizedInputSymbol : (region === 'US' ? normalizedInputSymbol : `${normalizedInputSymbol}.NS`));
 
-    const yahooSymbol = SYMBOL_ALIAS[rawYahooSymbol] || SYMBOL_ALIAS[normalizedInputSymbol] || SYMBOL_ALIAS[symbol] || rawYahooSymbol;
+    const yahooSymbol = renamedSymbol(rawYahooSymbol) || renamedSymbol(normalizedInputSymbol) || rawYahooSymbol;
 
     const intv = interval || "1d";
     const rng = range || "6mo";

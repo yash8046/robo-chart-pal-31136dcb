@@ -1,7 +1,7 @@
 // Isolated F&O practice account ledger (virtual money). Pure: the fno-paper function
 // prices every leg server-side, then applies these transitions and commits with a version check.
 import { intrinsic } from './math.ts';
-import { futurePrice, optionPremium, type MarketInputs } from './chain.ts';
+import { contractKey, futurePrice, optionPremium, type MarketInputs } from './chain.ts';
 import type { FnoInstrument } from './instruments.ts';
 import { analyzeStrategy, sideSign, type LegSpec, type PricedLeg } from './strategy.ts';
 
@@ -95,8 +95,11 @@ export function legCharges(kind: 'option' | 'future', side: 'buy' | 'sell', pric
  *  leg fills at that live quote (rounded to the exchange tick) instead of the
  *  model premium, matching ZeroStake's behaviour. A null/undefined/≤0 override
  *  falls back to the Black-Scholes model — resting limit/bracket evaluations
- *  pass nothing here, so trigger detection stays on the shared model price. */
+ *  pass nothing here, so trigger detection stays on the shared model price.
+ *  MCX markets carry the exchange's own prices, which win on every path. */
 export function priceLeg(leg: LegSpec, inst: FnoInstrument, expiry: string, market: MarketInputs, liveLtp?: number | null): number {
+  const listed = market.listed?.prices[contractKey(leg, expiry)];
+  if (listed !== undefined && listed > 0) return r2(listed);
   if (typeof liveLtp === 'number' && liveLtp > 0 && Number.isFinite(liveLtp)) {
     const tick = inst.tickSize > 0 ? inst.tickSize : 0.05;
     return Math.round(Math.round(liveLtp / tick) * tick * 100) / 100;
@@ -159,6 +162,9 @@ export function openFnoPosition(account: FnoAccount, input: { id: string; inst: 
     if (leg.kind === 'option') cash -= sideSign(leg.side) * leg.entryPrice * units;
     charges += legCharges(leg.kind, leg.side, leg.entryPrice, units);
   }
+  // requiredMargin() counts the premium of bought options as money needed. It has just been
+  // paid from cash, so blocking it as well would charge the buyer twice.
+  const premiumPaid = Math.max(0, account.cash - cash);
   cash -= charges;
   // Prefer the caller-supplied SPAN+exposure margin (computed via
   // `_shared/options/spanMargin.ts` → Zerodha's public calculator) so the
@@ -169,7 +175,7 @@ export function openFnoPosition(account: FnoAccount, input: { id: string; inst: 
   const effectivePct = input.marginPct ?? marginPctFor(inst);
   const margin = input.marginOverride != null && input.marginOverride >= 0
     ? r2(input.marginOverride)
-    : requiredMargin(legs, lotSize, expiry, market, effectivePct);
+    : r2(Math.max(0, requiredMargin(legs, lotSize, expiry, market, effectivePct) - premiumPaid));
   const next: FnoAccount = { ...account, cash: r2(cash), blocked: r2(account.blocked + margin) };
   if (availableCash(next) < 0) throw new Error('Not enough virtual funds for premium, margin and charges.');
   const position: FnoPosition = { id: input.id, instrument: inst.symbol, expiry, lotSize, legs, strategyName: input.strategyName, openedAt: market.nowMs, entrySpot: market.spot, margin, entryCharges: r2(charges) };

@@ -41,7 +41,7 @@
 
 import { type SourceAdapter } from './adapter.ts';
 import { chartAuthHeaders } from './chartAuth.ts';
-import { SourceError, type Contract, type ContractKind, type Instrument, type Rights, type Snapshot, type Underlying } from './model.ts';
+import { istDate, SourceError, type Contract, type ContractKind, type Instrument, type Rights, type Snapshot, type Underlying } from './model.ts';
 import { upstreamBase, upstreamHeaders } from '../upstream/config.ts';
 
 export const SOURCE_ID = 'upstream-api';
@@ -372,6 +372,20 @@ export function upstreamBatchUrl(exchange: 'NSE' | 'BSE' | 'MCX'): string {
     : `${upstreamBase()}/v1/api/stocks_fo_data/v1/tr_live_prices/exchange/${exchange}/segment/FNO/latest_prices_batch`;
 }
 
+/** MCX prices and charts are keyed by the exchange's contract number; asked by contract id, the batch
+ *  answers zeros. Numbers never change, so each is looked up once. */
+const commodityTokens = new Map<string, string>();
+async function commodityToken(contractId: string, timeoutMs: number): Promise<string | null> {
+  const known = commodityTokens.get(contractId);
+  if (known) return known;
+  const product = await fetchJson<Record<string, unknown>>(
+    `${upstreamBase()}/v1/api/commodity_fo/v1/product/searchId/${encodeURIComponent(contractId.toLowerCase())}`, undefined, timeoutMs);
+  const token = asRecord(product.contractDetails).token;
+  if (token === undefined || token === null) return null;
+  commodityTokens.set(contractId, String(token));
+  return String(token);
+}
+
 export interface BatchTick {
   contractId: string;
   ltp: number | null;
@@ -408,6 +422,11 @@ export async function fetchBatchPrices(
   timeoutMs = 10_000,
 ): Promise<Record<string, BatchTick>> {
   if (!contractIds.length) return {};
+  const idByKey = new Map<string, string>();
+  await Promise.all(contractIds.map(async id => {
+    const key = exchange === 'MCX' ? await commodityToken(id, timeoutMs).catch(() => null) : id;
+    if (key) idByKey.set(key, id);
+  }));
   // Inject Upstream session cookie + web origin headers so the upstream treats us as a
   // logged-in web client. Unauthenticated calls go to a lagged/coarser cache
   // (~5-10 s behind the live tape), which is why ZeroStake's LTP was 15-25
@@ -418,14 +437,16 @@ export async function fetchBatchPrices(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...chartAuthHeaders(),
+        // MCX prices are public, and an expired saved login gets the whole request refused.
+        ...(exchange === 'MCX' ? {} : chartAuthHeaders()),
       },
-      body: JSON.stringify(contractIds),
+      body: JSON.stringify([...idByKey.keys()]),
     },
     timeoutMs,
   );
   const out: Record<string, BatchTick> = {};
-  for (const [id, raw] of Object.entries(payload)) {
+  for (const [key, raw] of Object.entries(payload)) {
+    const id = idByKey.get(key) ?? key;
     const r = raw as Record<string, unknown>;
     out[id] = {
       contractId: id,
@@ -452,7 +473,7 @@ export async function fetchBatchPrices(
   const nowSec = Math.floor(Date.now() / 1000);
   const STALE_SEC = 90;
   const staleIds = Object.entries(out)
-    .filter(([, tick]) => tick.lastTradeTime != null && nowSec - tick.lastTradeTime > STALE_SEC)
+    .filter(([, tick]) => exchange !== 'MCX' && tick.lastTradeTime != null && nowSec - tick.lastTradeTime > STALE_SEC)
     .map(([id]) => id);
   if (staleIds.length) {
     const refreshed = await Promise.all(staleIds.map((id) => fetchLastBarClose(exchange, id, timeoutMs).catch(() => null)));
@@ -550,6 +571,32 @@ export async function fetchPreviousDailyClose(
   } catch { return null; }
 }
 
+const MONTH_CODES = Object.keys(MONTH_INDEX).map(m => m.toUpperCase());
+
+/** MCX contract id, e.g. MCX_GOLD05FEB27FUT or MCX_GOLD31DEC26124000CE. */
+export function commodityContractId(symbol: string, leg: { kind: 'option' | 'future'; strike?: number; optionType?: 'CE' | 'PE' }, expiry: string): string {
+  const [year, month, day] = expiry.split('-');
+  return `MCX_${symbol}${day}${MONTH_CODES[Number(month) - 1]}${year.slice(2)}${leg.kind === 'future' ? 'FUT' : `${leg.strike}${leg.optionType}`}`;
+}
+
+/** Daily close on `ymd` that an MCX contract settles against: a future's own close, or for an option the
+ *  close of the future it is written on. Null while that session can still trade (MCX runs to 23:55). */
+export async function fetchCommoditySettlement(contractId: string, ymd: string, now = Date.now(), timeoutMs = 8000): Promise<number | null> {
+  if (ymd >= istDate(now)) return null;
+  // The contract's own page still answers after it has expired, and an option's names its future.
+  const product = await fetchJson<Record<string, unknown>>(
+    `${upstreamBase()}/v1/api/commodity_fo/v1/product/searchId/${encodeURIComponent(contractId.toLowerCase())}`, undefined, timeoutMs);
+  const contract = asRecord(product.contractDetails);
+  const token = (contract.equityType === 'OPTION' ? asRecord(product.underlyingDetails) : contract).token;
+  if (token === undefined || token === null) return null;
+  const dayStart = Date.parse(`${ymd}T00:00:00+05:30`);
+  const chart = await fetchJson<{ candles?: Array<[number, number, number, number, number, number | null]> }>(
+    `${upstreamBase()}/v1/api/commodity_fo/charting_service/v2/chart/exchange/MCX/segment/COMMODITY/${encodeURIComponent(String(token))}?intervalInMinutes=1440&startTimeInMillis=${dayStart - 86400_000}&endTimeInMillis=${dayStart + 2 * 86400_000}`,
+    undefined, timeoutMs);
+  const close = (chart.candles ?? []).find(bar => istDate(bar[0] * 1000) === ymd)?.[4];
+  return typeof close === 'number' && close > 0 ? close : null;
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 15000): Promise<T> {
   let res: Response;
   try {
@@ -566,6 +613,12 @@ async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 15000):
   try { return JSON.parse(text) as T; }
   catch { throw new SourceError('schema_changed', 'Upstream returned non-JSON.'); }
 }
+
+/** Epoch seconds to ISO; the source sends 0 when it has no trade time. */
+const tradeTime = (seconds: unknown): string | null => {
+  const s = num(seconds);
+  return s !== null && s > 0 ? new Date(s * 1000).toISOString() : null;
+};
 
 // ── Parsing ────────────────────────────────────────────────────────────────
 function readLeg(leg: unknown, info: UpstreamInstrument, expiry: string, strike: number, side: 'CE' | 'PE', ingestedAt: string, exchangeAt: string, chainLot: number | null): Contract | null {
@@ -623,8 +676,20 @@ export function createStocksAdapter(): SourceAdapter {
     minIntervalSeconds: minInterval,
   };
 
+  // Options and futures arrive in one payload, so simultaneous reads share the download.
+  const chainRequests = new Map<string, Promise<Record<string, unknown>>>();
+  function chainPayload(info: UpstreamInstrument): Promise<Record<string, unknown>> {
+    const url = upstreamChainUrl(info, null);
+    let request = chainRequests.get(url);
+    if (!request) {
+      request = fetchJson<Record<string, unknown>>(url, undefined, timeoutMs).finally(() => chainRequests.delete(url));
+      chainRequests.set(url, request);
+    }
+    return request;
+  }
+
   async function fetchChain(info: UpstreamInstrument, ingestedAt: string, exchangeAt: string): Promise<Snapshot> {
-    const payload = await fetchJson<Record<string, unknown>>(upstreamChainUrl(info, null), undefined, timeoutMs);
+    const payload = await chainPayload(info);
     const chain = asRecord(payload.optionChain);
     const rows = Array.isArray(chain.optionChains) ? (chain.optionChains as unknown[]) : [];
     const expiryMeta = asRecord(chain.expiryDetailsDto);
@@ -665,6 +730,7 @@ export function createStocksAdapter(): SourceAdapter {
       lastPrice: spot,
       marketStatus: 'unknown',
       lastSuccessfulUpdate: ingestedAt,
+      lastTradeAt: tradeTime(livePrice.lastTradeTime),
     };
     const allExpiries = Array.isArray(expiryMeta.expiryDates)
       ? (expiryMeta.expiryDates as unknown[]).filter((d): d is string => typeof d === 'string').sort()
@@ -691,11 +757,12 @@ export function createStocksAdapter(): SourceAdapter {
     livePrice?: Record<string, unknown>;
     marketLot?: number;
     lotSize?: number;
+    token?: string | number;
   }
 
   async function fetchFutures(info: UpstreamInstrument, ingestedAt: string, exchangeAt: string): Promise<Snapshot> {
     // The chain endpoint returns futures alongside options in one call.
-    let payload = await fetchJson<Record<string, unknown>>(upstreamChainUrl(info, null), undefined, timeoutMs).catch(() => ({} as Record<string, unknown>));
+    let payload = await chainPayload(info).catch(() => ({} as Record<string, unknown>));
     let list = (payload.futures ?? payload.futureDtos ?? []) as FuturesEntry[];
     // Fallback: some MCX commodities (ALUMINIUM, NICKEL, SILVERMIC, the
     // specialty gold variants) are FUTURES-ONLY — no option chain exists,
@@ -735,6 +802,7 @@ export function createStocksAdapter(): SourceAdapter {
                 upstreamContractId: String(details.contractId),
                 expiry: String(details.expiryDate ?? details.lastTradingDate ?? ''),
                 marketLot: num(details.lotSize) ?? undefined,
+                token: details.token,
                 livePrice: {
                   ltp: num(live.ltp),
                   open: num(live.open),
@@ -789,6 +857,7 @@ export function createStocksAdapter(): SourceAdapter {
       if (!idRe.test(String(id).toUpperCase())) continue;
       const expiryIso = parseUpstreamFuturesExpiry(expiryRaw);
       if (!expiryIso) continue;
+      if (info.exchange === 'MCX' && entry.token) commodityTokens.set(String(id), String(entry.token));
       pending.push({ id: String(id), expiryIso, entry });
     }
 
@@ -895,6 +964,7 @@ export function createStocksAdapter(): SourceAdapter {
       lastPrice: spot,
       marketStatus: 'unknown',
       lastSuccessfulUpdate: ingestedAt,
+      lastTradeAt: tradeTime(livePrice.lastTradeTime) ?? tradeTime(Math.max(0, ...Object.values(batchFill).map(tick => tick.lastTradeTime ?? 0))),
     };
     return {
       source: SOURCE_ID,

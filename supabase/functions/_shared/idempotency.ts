@@ -33,10 +33,6 @@ export async function purchaseIdempotencyKey(purchaseToken: string): Promise<str
   return `purchase:${await sha256Hex(purchaseToken)}`;
 }
 
-export function dailyClaimIdempotencyKey(userId: string, istDate: string): string {
-  return `daily:${userId}:${istDate}`;
-}
-
 export function newRequestId(): string {
   return crypto.randomUUID();
 }

@@ -75,6 +75,12 @@ function copyFor(event: PaymentEvent, plan?: string | null, credits?: number | n
   }
 }
 
+/** Stable, non-reversible reference: a purchase token is a credential. */
+async function reference(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest).slice(0, 12)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * Fire-and-log a payment notification. Never throws — payment flows must
  * succeed even if push delivery fails.
@@ -92,7 +98,11 @@ export async function notifyPaymentEvent(args: NotifyArgs): Promise<void> {
     // Dedupe scope: one row per (user, event, token). Retries and multi-path
     // callers (webhook + client verify + finalize) collapse to a single row
     // via the (user_id, category, data->>'dedupe_key') unique partial index.
-    const dedupeKey = `payment:${event}:${args.purchaseToken || args.orderId || "manual"}`;
+    // A Google token stays the same for every renewal, so renewals add the order id.
+    const scope = event === "subscription_renewed" && args.provider === "google_play"
+      ? `${args.purchaseToken ?? ""}|${args.orderId ?? ""}`
+      : args.purchaseToken || args.orderId;
+    const dedupeKey = `payment:${event}:${scope ? await reference(scope) : "manual"}`;
 
     const { error } = await admin.functions.invoke("send-push", {
       body: {
@@ -107,7 +117,6 @@ export async function notifyPaymentEvent(args: NotifyArgs): Promise<void> {
           provider: args.provider,
           plan: args.planLabel ?? undefined,
           credits_added: args.creditsAdded ?? undefined,
-          purchase_token: args.purchaseToken ?? undefined,
           order_id: args.orderId ?? undefined,
           url: "/profile",
           deep_link: "/profile",

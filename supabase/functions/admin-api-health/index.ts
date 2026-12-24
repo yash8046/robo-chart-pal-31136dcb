@@ -1,12 +1,7 @@
-// Pings each integrated third-party API and reports up/down + latency + raw body.
-// Super-admin only. Reads keys from api_settings (DB) with env fallback.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getApiSetting } from "../_shared/apiSettings.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// Pings each integrated third-party API and reports up/down and latency.
+// Super admin only. Reads keys from api_settings with the environment as fallback.
+import { json, serveAdmin } from "../_shared/auth/adminCaller.ts";
+import { getAiGatewayBase, getApiSetting, getBinanceBase, getYahooBase } from "../_shared/apiSettings.ts";
 
 type CheckResult = {
   name: string;
@@ -20,10 +15,16 @@ type CheckResult = {
   raw_body?: string;
   response_headers?: Record<string, string>;
   error_name?: string;
-  error_stack?: string;
 };
 
 const RAW_LIMIT = 1500;
+
+/** Error bodies and addresses can echo the key they were called with. */
+function redact(text: string, secrets: (string | null | undefined)[]): string {
+  let out = text;
+  for (const secret of secrets) if (secret && secret.length >= 6) out = out.replaceAll(secret, "[hidden]").replaceAll(encodeURIComponent(secret), "[hidden]");
+  return out;
+}
 
 function pickHeaders(h: Headers): Record<string, string> {
   const keep = ["content-type", "content-length", "x-request-id", "x-ratelimit-remaining", "x-ratelimit-limit", "retry-after", "server", "date"];
@@ -41,12 +42,15 @@ async function probe(opts: {
   endpoint: string;
   method?: string;
   init?: RequestInit;
+  /** Values that must never reach the browser. */
+  secrets?: (string | null | undefined)[];
   okDetail?: (res: Response, body: string) => string;
 }): Promise<CheckResult> {
   const method = opts.method || "GET";
+  const hide = (text: string) => redact(text, opts.secrets ?? []);
   const t = performance.now();
   try {
-    const res = await fetch(opts.endpoint, { method, ...(opts.init || {}) });
+    const res = await fetch(opts.endpoint, { method, signal: AbortSignal.timeout(10_000), ...(opts.init || {}) });
     const body = await res.text().catch(() => "");
     const ms = Math.round(performance.now() - t);
     return {
@@ -57,8 +61,9 @@ async function probe(opts: {
       http_status: res.status,
       endpoint: opts.endpoint,
       method,
-      detail: res.ok && opts.okDetail ? opts.okDetail(res, body) : (body.slice(0, 200) || res.statusText),
-      raw_body: body.slice(0, RAW_LIMIT),
+      // A working provider's answer can hold customer data, so only errors are shown.
+      detail: res.ok ? (opts.okDetail?.(res, body) ?? "OK") : (hide(body).slice(0, 200) || res.statusText),
+      raw_body: res.ok ? undefined : hide(body).slice(0, RAW_LIMIT),
       response_headers: pickHeaders(res.headers),
     };
   } catch (e: any) {
@@ -69,9 +74,8 @@ async function probe(opts: {
       latency_ms: Math.round(performance.now() - t),
       endpoint: opts.endpoint,
       method,
-      detail: String(e?.message || e).slice(0, 300),
+      detail: hide(String(e?.message || e)).slice(0, 300),
       error_name: e?.name,
-      error_stack: String(e?.stack || "").slice(0, RAW_LIMIT),
     };
   }
 }
@@ -87,6 +91,7 @@ async function checkRazorpay(): Promise<CheckResult> {
     name: "Razorpay", category: "razorpay",
     endpoint: "https://api.razorpay.com/v1/payments?count=1",
     init: { headers: { Authorization: `Basic ${btoa(`${id}:${secret}`)}` } },
+    secrets: [secret],
     okDetail: () => `Mode: ${id.startsWith("rzp_live") ? "LIVE" : "TEST"}`,
   });
 }
@@ -96,22 +101,26 @@ async function checkGemini(): Promise<CheckResult> {
   if (!key) return skipped("Google Gemini", "ai", "Key not configured");
   return probe({
     name: "Google Gemini", category: "ai",
-    endpoint: `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`,
+    endpoint: "https://generativelanguage.googleapis.com/v1beta/models",
+    init: { headers: { "x-goog-api-key": key } },
+    secrets: [key],
     okDetail: (_, b) => { try { const j = JSON.parse(b); return `${(j.models || []).length} models available`; } catch { return "OK"; } },
   });
 }
 
-async function checkLovableAI(): Promise<CheckResult> {
-  const key = await getApiSetting("LOVABLE_API_KEY");
-  if (!key) return skipped("Lovable AI Gateway", "ai", "Key not configured");
+/** Calls the gateway exactly as the AI features do, including an admin override. */
+async function checkAiGateway(): Promise<CheckResult> {
+  const [base, key] = await Promise.all([getAiGatewayBase(), getApiSetting("LOVABLE_API_KEY")]);
+  if (!key) return skipped("AI Gateway", "ai", "Key not configured");
   return probe({
-    name: "Lovable AI Gateway", category: "ai",
-    endpoint: "https://ai.gateway.lovable.dev/v1/chat/completions",
+    name: "AI Gateway", category: "ai",
+    endpoint: `${base}/chat/completions`,
     method: "POST",
     init: {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: "google/gemini-3.1-flash-lite", messages: [{ role: "user", content: "ping" }], max_tokens: 1 }),
     },
+    secrets: [key],
     okDetail: () => "Chat endpoint reachable",
   });
 }
@@ -123,6 +132,7 @@ async function checkOpenAI(): Promise<CheckResult> {
     name: "OpenAI", category: "ai",
     endpoint: "https://api.openai.com/v1/models",
     init: { headers: { Authorization: `Bearer ${key}` } },
+    secrets: [key],
     okDetail: (_, b) => { try { const j = JSON.parse(b); return `${(j.data || []).length} models`; } catch { return "OK"; } },
   });
 }
@@ -134,6 +144,7 @@ async function checkResend(): Promise<CheckResult> {
     name: "Resend", category: "email",
     endpoint: "https://api.resend.com/domains",
     init: { headers: { Authorization: `Bearer ${key}` } },
+    secrets: [key],
     okDetail: (_, b) => { try { const j = JSON.parse(b); return `${(j.data || []).length} domain(s)`; } catch { return "OK"; } },
   });
 }
@@ -141,7 +152,7 @@ async function checkResend(): Promise<CheckResult> {
 async function checkYahoo(): Promise<CheckResult> {
   return probe({
     name: "Equity market data", category: "market",
-    endpoint: "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=1d&interval=1d",
+    endpoint: `${await getYahooBase()}/v8/finance/chart/AAPL?range=1d&interval=1d`,
     init: { headers: { "User-Agent": "Mozilla/5.0" } },
     okDetail: () => "Chart endpoint reachable",
   });
@@ -150,7 +161,7 @@ async function checkYahoo(): Promise<CheckResult> {
 async function checkBinance(): Promise<CheckResult> {
   return probe({
     name: "Crypto market data", category: "market",
-    endpoint: "https://api.binance.com/api/v3/ping",
+    endpoint: `${await getBinanceBase()}/api/v3/ping`,
     okDetail: () => "Ping OK",
   });
 }
@@ -166,54 +177,16 @@ async function checkFirebase(): Promise<CheckResult> {
       status: ok ? "ok" : "fail",
       latency_ms: 0,
       detail: ok ? `Project: ${parsed.project_id}` : "Missing client_email / private_key / project_id",
-      raw_body: JSON.stringify({
-        type: parsed.type,
-        project_id: parsed.project_id,
-        client_email: parsed.client_email,
-        private_key_id: parsed.private_key_id,
-        private_key: parsed.private_key ? `[${parsed.private_key.length} chars]` : null,
-      }, null, 2),
     };
   } catch (e: any) {
-    return { name: "Firebase (FCM)", category: "push", status: "fail", latency_ms: 0, detail: "Invalid JSON", error_name: e?.name, error_stack: String(e?.stack || "").slice(0, RAW_LIMIT) };
+    return { name: "Firebase (FCM)", category: "push", status: "fail", latency_ms: 0, detail: "Invalid JSON", error_name: e?.name };
   }
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
-  try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
-    });
-    const { data: userData } = await userClient.auth.getUser();
-    if (!userData.user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    const admin = createClient(supabaseUrl, serviceKey);
-    const { data: banned } = await admin.rpc("is_user_banned", { _user_id: userData.user.id });
-    if (banned === true) {
-      return new Response(JSON.stringify({ error: "Account suspended", code: "account_banned" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    const { data: roleRow } = await admin
-      .from("user_roles").select("role")
-      .eq("user_id", userData.user.id).eq("role", "super_admin").maybeSingle();
-    if (!roleRow) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-
-    const checks = await Promise.all([
-      checkRazorpay(), checkLovableAI(), checkGemini(), checkOpenAI(),
-      checkResend(), checkYahoo(), checkBinance(), checkFirebase(),
-    ]);
-
-    return new Response(JSON.stringify({ checks, generated_at: new Date().toISOString() }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: String(e) }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  }
+serveAdmin("admin-api-health", "super_admin", async () => {
+  const checks = await Promise.all([
+    checkRazorpay(), checkAiGateway(), checkGemini(), checkOpenAI(),
+    checkResend(), checkYahoo(), checkBinance(), checkFirebase(),
+  ]);
+  return json({ checks, generated_at: new Date().toISOString() });
 });

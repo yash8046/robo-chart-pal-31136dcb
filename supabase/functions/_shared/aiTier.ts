@@ -113,7 +113,3 @@ export async function getAiTierForUser(userId: string): Promise<TierConfig> {
   }
 }
 
-/** Convert a baseline word-count target into a tier-adjusted one. */
-export function wordTargetFor(tier: TierConfig, baseline: number, kind: keyof TierConfig["wordTarget"]) {
-  return Math.round(baseline * tier.wordTarget[kind]);
-}

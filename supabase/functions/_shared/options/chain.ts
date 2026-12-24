@@ -17,6 +17,26 @@ export interface MarketInputs {
   dividendYield?: number;
   optionTick?: number;
   futureTick?: number;
+  /** Set for MCX only: the exchange's own contracts and their last prices. */
+  listed?: ListedContracts;
+}
+
+export interface ListedContracts {
+  /** Last price by contractKey. A contract the exchange sent no price for is absent. */
+  prices: Record<string, number>;
+  /** Listed option expiries the feed carries no strikes for. The chain shows model estimates there, and so do fills. */
+  estimated: string[];
+}
+
+export interface ContractRef { kind: 'option' | 'future'; strike?: number; optionType?: OptionType }
+
+export const contractKey = (leg: ContractRef, expiry: string): string => leg.kind === 'future' ? `${expiry}:FUT` : `${expiry}:${leg.strike}:${leg.optionType}`;
+
+/** False when the exchange is the price source and has none for this contract. Order paths must check
+ *  it first: the model needs a cash underlying, so it cannot stand in for a commodity contract. */
+export function hasContractPrice(leg: ContractRef, expiry: string, market: Pick<MarketInputs, 'listed'>): boolean {
+  if (!market.listed) return true;
+  return market.listed.prices[contractKey(leg, expiry)] > 0 || (leg.kind === 'option' && market.listed.estimated.includes(expiry));
 }
 
 export interface OptionQuote extends Greeks {
@@ -116,10 +136,10 @@ export function chainForStrikes(inst: FnoInstrument, expiry: string, market: Mar
 }
 
 /** All displayed values for a quote use its server pricing instant, not render time. */
-export function snapshotMarket(q: { spot: number; prevClose: number | null; iv: number; asOf: number; pricedAt?: number; optionTick?: number; futureTick?: number }, nowMs?: number): MarketInputs {
+export function snapshotMarket(q: { spot: number; prevClose: number | null; iv: number; asOf: number; pricedAt?: number; optionTick?: number; futureTick?: number; listed?: ListedContracts }, nowMs?: number): MarketInputs {
   const timestamp = nowMs ?? q.pricedAt ?? q.asOf;
   if (!Number.isFinite(timestamp) || timestamp <= 0) throw new Error('Quote pricing time is unavailable. Refresh the quote.');
-  return { spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs: timestamp, optionTick: q.optionTick, futureTick: q.futureTick };
+  return { spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs: timestamp, optionTick: q.optionTick, futureTick: q.futureTick, listed: q.listed };
 }
 
 export const analyticalProvider: OptionChainProvider = {

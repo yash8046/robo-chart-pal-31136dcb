@@ -187,69 +187,6 @@ export function cryptoSlotCopy(slotId: string, top?: Mover | null) {
 // One headline star, body teases the reason to tap.
 // ---------------------------------------------------------------------------
 
-export function topMoversCopy(
-  region: "IN" | "US",
-  type: "gainers" | "losers",
-  movers: { name: string; symbol: string; change: number }[],
-  closingHint?: string,
-): { title: string; body: string } {
-  const market = region === "IN" ? "Indian" : "US";
-  const star = movers[0];
-  if (!star) {
-    return {
-      title: type === "gainers" ? `🚀 ${market} stocks heating up` : `📉 ${market} stocks under pressure`,
-      body: `Tap to see today's biggest movers.`,
-    };
-  }
-  const others = movers.length - 1;
-  const tail = others > 0 ? ` ${others === 1 ? "Another name is" : `${others} more are`} moving with it.` : "";
-  if (type === "gainers") {
-    return {
-      title: `🚀 ${star.name} stealing the spotlight`,
-      body: `Up ${star.change.toFixed(2)}% — leading today's ${market} rally.${tail}${closingHint ? ` ${closingHint}` : ""}`,
-    };
-  }
-  return {
-    title: `📉 Pressure building on ${star.name}`,
-    body: `Down ${Math.abs(star.change).toFixed(2)}% — steepest fall in today's ${market} tape.${tail}${closingHint ? ` ${closingHint}` : ""}`,
-  };
-}
-
-export function topMoversClosingHint(region: "IN" | "US", istHour: number): string | undefined {
-  if (region === "IN") {
-    if (istHour === 14) return "Closing bell in about 1.5 hours.";
-    if (istHour === 15) return "Closing bell within 30 minutes.";
-  }
-  if (region === "US") {
-    if (istHour === 22) return "US close in about 3 hours.";
-    if (istHour === 23) return "US close approaching — about 2 hours left.";
-  }
-  return undefined;
-}
-
-export function cryptoMoversCopy(
-  type: "gainers" | "losers",
-  movers: { base: string; change: number }[],
-): { title: string; body: string } {
-  const star = movers[0];
-  if (!star) {
-    return {
-      title: type === "gainers" ? `🚀 Crypto picking up steam` : `📉 Crypto under pressure`,
-      body: `Tap to see what's driving the 24h moves.`,
-    };
-  }
-  if (type === "gainers") {
-    return {
-      title: `🚀 ${star.base} breaking higher`,
-      body: `Up ${star.change.toFixed(2)}% in 24h — momentum is accelerating across crypto.`,
-    };
-  }
-  return {
-    title: `📉 ${star.base} under heavy pressure`,
-    body: `Down ${Math.abs(star.change).toFixed(2)}% in 24h — selling is widening across crypto.`,
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Watchlist & portfolio (per-user) movers
 // ---------------------------------------------------------------------------
@@ -348,25 +285,6 @@ export function orderFillCopy(opts: {
 // ---------------------------------------------------------------------------
 // Price alerts (in-app + push)
 // ---------------------------------------------------------------------------
-
-export function priceAlertCopy(
-  symbol: string,
-  condition: "above" | "below",
-  target: number,
-  current: number,
-): { title: string; body: string } {
-  const sym = cleanSym(symbol);
-  if (condition === "above") {
-    return {
-      title: `🔔 ${sym} crossed your alert`,
-      body: `Now at ${current.toFixed(2)}, above your ${target.toFixed(2)} level. Tap to see the move.`,
-    };
-  }
-  return {
-    title: `🔔 ${sym} dipped below your alert`,
-    body: `Now at ${current.toFixed(2)}, under your ${target.toFixed(2)} level. Tap to see what's happening.`,
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Plan / billing

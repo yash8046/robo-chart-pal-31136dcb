@@ -18,6 +18,7 @@ import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shar
 import { getAiGatewayBase, getApiSetting } from "../_shared/apiSettings.ts";
 import { getAiTierForUser } from "../_shared/aiTier.ts";
 import { withWritingQuality } from "../_shared/ai/writingQuality.ts";
+import { aiPaused } from "../_shared/featureFlags.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -195,6 +196,8 @@ serve(async (req) => {
   }
   const userId = auth.userId;
 
+  const paused = await aiPaused(corsHeaders);
+  if (paused) return paused;
   const blocked = await enforceLimits([
     { scope: `user:${FN}`, key: userId, max: 12, windowSeconds: 60 },
     { scope: `user:${FN}:burst`, key: userId, max: 3, windowSeconds: 10 },

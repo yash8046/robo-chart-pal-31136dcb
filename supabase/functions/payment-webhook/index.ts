@@ -1,11 +1,15 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { corsHeaders, fetchPlayPurchaseSnapshot, getGoogleAccessToken, jsonResponse, resolvePlayAccountId, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
+import { corsHeaders, fetchPlayPurchaseSnapshot, getGoogleAccessToken, jsonResponse, maskToken, resolvePlayAccountId, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
+import { verifyGoogleOidcToken } from "../_shared/auth/googleOidc.ts";
+import { voidGooglePlayPurchase } from "../_shared/payments/googlePlayRefunds.ts";
 import { reconcileGooglePlaySubscription } from "../_shared/payments/reconcileGooglePlay.ts";
 import { insertEvent } from "../_shared/payments/eventInbox.ts";
 import { notifyPaymentEvent, type PaymentEvent } from "../_shared/notify-payment.ts";
+import { isDefinitiveGoogleRejection } from "../_shared/payments/googlePlayPolicy.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const PACKAGE_NAME = "com.algo.insight";
 
 // Google RTDN subscriptionNotificationType values
 // https://developer.android.com/google/play/billing/rtdn-reference#sub
@@ -30,8 +34,8 @@ const SUB_NOTIFICATION_TYPES: Record<number, string> = {
 // meaningfully; RTDN is a nudge, not the source of truth.
 const RECONCILE_TYPES = new Set([1, 2, 3, 4, 5, 6, 7, 10, 13]);
 
-// REVOKED (12) means refund/chargeback: immediate hard revocation, do not
-// wait on Google's expiryTime — the money is gone. Handle inline.
+// REVOKED (12) means refund/chargeback: end this purchase's plan now, do not
+// wait on Google's expiryTime — the money is gone.
 const REVOKE_TYPES = new Set([12]);
 
 function decodePubSubBody(body: any) {
@@ -44,13 +48,28 @@ function decodePubSubBody(body: any) {
   }
 }
 
-function webhookAllowed(req: Request) {
-  const expected = Deno.env.get("GOOGLE_PLAY_WEBHOOK_TOKEN");
-  if (!expected) {
-    console.error("payment webhook rejected: GOOGLE_PLAY_WEBHOOK_TOKEN not configured");
-    return false;
+/**
+ * Two accepted proofs:
+ *  1. Pub/Sub's Google-signed OIDC token, matched to this push subscription's
+ *     audience and service account (GOOGLE_PLAY_PUBSUB_AUDIENCE and
+ *     GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT). This is what Google Play uses.
+ *  2. The shared secret header, for a relay that can set custom headers.
+ */
+async function webhookAllowed(req: Request): Promise<boolean> {
+  const secret = Deno.env.get("GOOGLE_PLAY_WEBHOOK_TOKEN") ?? "";
+  const presented = req.headers.get("x-google-play-webhook-token") ?? "";
+  if (secret && presented.length === secret.length) {
+    let diff = 0;
+    for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ presented.charCodeAt(i);
+    if (diff === 0) return true;
   }
-  return req.headers.get("x-google-play-webhook-token") === expected;
+
+  const audience = Deno.env.get("GOOGLE_PLAY_PUBSUB_AUDIENCE") ?? "";
+  const email = Deno.env.get("GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT") ?? "";
+  const bearer = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1];
+  if (audience && email) return bearer ? await verifyGoogleOidcToken(bearer, { audience, email }) : false;
+  if (!secret) console.error("payment webhook rejected: no webhook authentication is configured");
+  return false;
 }
 
 function rtdnEventToPaymentEvent(notificationType: number): PaymentEvent | null {
@@ -70,41 +89,28 @@ function rtdnEventToPaymentEvent(notificationType: number): PaymentEvent | null 
 
 async function handleSubscriptionLifecycle(
   admin: ReturnType<typeof createClient>,
-  args: { userId: string; purchaseToken: string; productId: string; notificationType: number; quantity: number; orderId: string | null },
+  args: { userId: string; purchaseToken: string; productId: string; notificationType: number; orderId: string | null },
 ) {
   const label = SUB_NOTIFICATION_TYPES[args.notificationType] ?? `UNKNOWN_${args.notificationType}`;
   console.log("RTDN subscription lifecycle event", {
     type: args.notificationType, label,
-    purchaseToken: args.purchaseToken, productId: args.productId, userId: args.userId,
+    tokenRef: maskToken(args.purchaseToken), productId: args.productId, userId: args.userId,
   });
 
-  // REVOKED — refund/chargeback. Immediate hard revocation.
+  // REVOKED — refund/chargeback.
   if (REVOKE_TYPES.has(args.notificationType)) {
-    const now = new Date().toISOString();
-    await Promise.all([
-      admin.from("user_entitlements").update({
-        status: "revoked",
-        current_period_end: now,
-        updated_at: now,
-      }).eq("user_id", args.userId),
-      admin.from("user_subscriptions").update({
-        plan: "starter",
-        monthly_credits: 0,
-        monthly_credits_used: 0,
-        billing_cycle_end: now,
-        updated_at: now,
-      }).eq("user_id", args.userId),
-      admin.from("purchases").update({ status: "revoked", updated_at: now }).eq("purchase_token", args.purchaseToken),
-      admin.from("google_play_purchases").update({ purchase_state: "revoked", updated_at: now }).eq("purchase_token", args.purchaseToken),
-    ]);
-    await notifyPaymentEvent({
-      userId: args.userId,
-      event: "payment_failed",
-      planLabel: args.productId,
-      purchaseToken: args.purchaseToken,
-      orderId: args.orderId,
-      provider: "google_play",
-    });
+    const voided = await voidGooglePlayPurchase(admin, args.purchaseToken);
+    if (!voided.ok) return { handled: false, label, retryable: true, error: voided.error };
+    if (voided.status === "voided") {
+      await notifyPaymentEvent({
+        userId: args.userId,
+        event: "subscription_expired",
+        planLabel: args.productId,
+        purchaseToken: args.purchaseToken,
+        orderId: args.orderId,
+        provider: "google_play",
+      });
+    }
     return { handled: true, label, terminated: true };
   }
 
@@ -120,15 +126,20 @@ async function handleSubscriptionLifecycle(
         purchaseToken: args.purchaseToken,
         productId: args.productId,
         orderId: args.orderId,
-        quantity: args.quantity,
         source: "rtdn_webhook",
       });
     } catch (err) {
-      console.warn("RTDN reconcile threw — will retry via cron", {
-        purchaseToken: args.purchaseToken, err: err instanceof Error ? err.message : String(err),
+      const definitive = isDefinitiveGoogleRejection(err);
+      console.warn("RTDN reconcile threw", {
+        tokenRef: maskToken(args.purchaseToken), definitive, err: err instanceof Error ? err.message : String(err),
       });
-      // Return 202 so Pub/Sub can redeliver; hourly cron will also catch it.
-      return { handled: false, label, retryable: true, error: err instanceof Error ? err.message : String(err) };
+      // Transient: 503 makes Pub/Sub redeliver, and the hourly cron backs it up.
+      return { handled: false, label, retryable: !definitive, error: "reconcile_failed" };
+    }
+    if (!reconcile.ok) {
+      console.warn("RTDN reconcile not applied", { tokenRef: maskToken(args.purchaseToken), error: reconcile.error });
+      const permanent = /^unknown_product|owned_by_other_user/.test(reconcile.error ?? "");
+      return { handled: permanent, label, retryable: !permanent, error: reconcile.error };
     }
 
     // Only notify on meaningful transitions. Duplicate deliveries and
@@ -184,13 +195,18 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return jsonResponse({ success: false, credits_added: 0, error: "Method not allowed" }, 405);
 
   try {
-    if (!webhookAllowed(req)) {
-      console.warn("payment webhook rejected: invalid signature token");
+    if (!(await webhookAllowed(req))) {
+      console.warn("payment webhook rejected: authentication failed");
       return jsonResponse({ success: false, credits_added: 0, error: "Invalid webhook signature" }, 401);
     }
 
     const rawBody = await req.json().catch(() => null);
     const payload = decodePubSubBody(rawBody);
+
+    if (payload?.packageName && payload.packageName !== PACKAGE_NAME) {
+      console.warn("payment webhook ignored: other package", { packageName: payload.packageName });
+      return jsonResponse({ success: true, ignored: true });
+    }
 
     // Test publish ping from Google Pub/Sub
     if (payload?.testNotification) {
@@ -198,22 +214,16 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: true, test: true });
     }
 
-    // Voided purchase notification — refund of a one-time product
+    // Voided purchase notification — refund, chargeback or revocation of any
+    // purchase, one-time or subscription.
     if (payload?.voidedPurchaseNotification) {
-      const voided = payload.voidedPurchaseNotification;
-      const purchaseToken = voided?.purchaseToken;
-      const orderId = voided?.orderId ?? null;
-      const productType = voided?.productType === 2 ? "subs" : "inapp";
-      console.log("RTDN voided purchase", { purchaseToken, orderId, productType });
-      if (purchaseToken) {
-        const admin = createClient(supabaseUrl, serviceRoleKey);
-        const now = new Date().toISOString();
-        await Promise.all([
-          admin.from("purchases").update({ status: "voided", updated_at: now }).eq("purchase_token", purchaseToken),
-          admin.from("google_play_purchases").update({ purchase_state: "voided", updated_at: now }).eq("purchase_token", purchaseToken),
-        ]);
+      const purchaseToken = payload.voidedPurchaseNotification?.purchaseToken;
+      if (typeof purchaseToken !== "string" || !purchaseToken) {
+        return jsonResponse({ success: true, ignored: true });
       }
-      return jsonResponse({ success: true, voided: true });
+      const voided = await voidGooglePlayPurchase(createClient(supabaseUrl, serviceRoleKey), purchaseToken);
+      console.log("RTDN voided purchase", { tokenRef: maskToken(purchaseToken), status: voided.status, error: voided.error });
+      return jsonResponse({ success: voided.ok, voided: true, status: voided.status }, voided.ok ? 200 : 503);
     }
 
     const subNotif = payload?.subscriptionNotification;
@@ -221,23 +231,28 @@ Deno.serve(async (req) => {
     const notification = subNotif ?? otpNotif;
     const productType = subNotif ? "subs" : otpNotif ? "inapp" : null;
     const purchaseToken = notification?.purchaseToken;
-    const productId = notification?.subscriptionId ?? notification?.sku ?? notification?.productId;
     const notificationType = Number(notification?.notificationType ?? 0);
 
-    console.log("RTDN received", { productType, productId, notificationType, hasPurchaseToken: Boolean(purchaseToken) });
-
-    if (!productType || typeof productId !== "string" || typeof purchaseToken !== "string") {
-      return jsonResponse({ success: false, credits_added: 0, error: "Unsupported webhook payload" }, 400);
+    if (!productType || typeof purchaseToken !== "string" || !purchaseToken) {
+      // A notification kind this handler does not use. Acknowledge it, or
+      // Pub/Sub would redeliver it for days.
+      console.log("RTDN ignored", { keys: Object.keys(payload ?? {}) });
+      return jsonResponse({ success: true, ignored: true });
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey);
-    const { data: existing } = await admin
+    const { data: existing, error: lookupError } = await admin
       .from("google_play_purchases")
-      .select("user_id, order_id, quantity")
+      .select("user_id, order_id, product_id")
       .eq("purchase_token", purchaseToken)
       .maybeSingle();
+    if (lookupError) return jsonResponse({ success: false, credits_added: 0, error: "lookup_failed", retryable: true }, 503);
 
     let userId = existing?.user_id as string | undefined;
+    // Subscription notifications carry no product id: use our record, else
+    // Google's line item below.
+    let productId: string | undefined = notification?.subscriptionId ?? notification?.sku ?? existing?.product_id;
+    console.log("RTDN received", { productType, productId, notificationType, tokenRef: maskToken(purchaseToken) });
 
     // ---- Orphan recovery -------------------------------------------------
     // A purchase can exist on Google Play with NO local mapping when the
@@ -250,26 +265,32 @@ Deno.serve(async (req) => {
     if (!userId) {
       try {
         const accessToken = await getGoogleAccessToken();
-        playSnapshot = await fetchPlayPurchaseSnapshot(accessToken, { productType, productId, purchaseToken });
-        const resolved = await resolvePlayAccountId(accessToken, { productType, productId, purchaseToken }, playSnapshot);
+        const lookup = { productType, productId: productId ?? "", purchaseToken } as const;
+        playSnapshot = await fetchPlayPurchaseSnapshot(accessToken, lookup);
+        productId = productId ?? (playSnapshot as any)?.lineItems?.[0]?.productId;
+        const resolved = await resolvePlayAccountId(accessToken, lookup, playSnapshot);
         if (resolved) {
           const { data: profile } = await admin
             .from("profiles").select("id").eq("id", resolved).maybeSingle();
           if (profile?.id) {
             userId = profile.id as string;
-            console.log("RTDN orphan self-healed via obfuscatedAccountId", { purchaseToken, productId, userId });
+            console.log("RTDN orphan self-healed via obfuscatedAccountId", { tokenRef: maskToken(purchaseToken), productId, userId });
           }
         }
       } catch (err) {
         console.warn("RTDN orphan account lookup failed", {
-          purchaseToken, err: err instanceof Error ? err.message : String(err),
+          tokenRef: maskToken(purchaseToken), err: err instanceof Error ? err.message : String(err),
         });
+        // Google could not be asked: let Pub/Sub deliver this again.
+        if (!isDefinitiveGoogleRejection(err)) {
+          return jsonResponse({ success: false, credits_added: 0, error: "lookup_failed", retryable: true }, 503);
+        }
       }
     }
 
     if (!userId) {
       console.error("RTDN ORPHAN: no user mapping and no account identifier", {
-        productId, purchaseToken, notificationType,
+        productId, tokenRef: maskToken(purchaseToken), notificationType,
       });
       const snap = (playSnapshot ?? {}) as any;
       const lineItem = Array.isArray(snap.lineItems) ? snap.lineItems[0] : undefined;
@@ -290,7 +311,7 @@ Deno.serve(async (req) => {
       try {
         await admin.rpc("record_orphan_play_purchase", {
           _purchase_token: purchaseToken,
-          _product_id: productId,
+          _product_id: productId ?? "unknown",
           _product_type: productType,
           _order_id: snap.latestOrderId ?? snap.orderId ?? null,
           _notification_type: notificationType,
@@ -303,9 +324,12 @@ Deno.serve(async (req) => {
       } catch (err) {
         console.warn("orphan revenue record failed", err instanceof Error ? err.message : String(err));
       }
-      return jsonResponse({ success: false, credits_added: 0, error: "Awaiting app verification to map user", retryable: true }, 202);
+      // Acknowledged: the orphan is stored above and claimed when the app verifies it.
+      return jsonResponse({ success: false, credits_added: 0, error: "Awaiting app verification to map user" }, 202);
     }
 
+
+    if (!productId) return jsonResponse({ success: true, ignored: true, reason: "no_product" });
 
     if (productType === "subs") {
       const result = await handleSubscriptionLifecycle(admin, {
@@ -313,7 +337,6 @@ Deno.serve(async (req) => {
         purchaseToken,
         productId,
         notificationType,
-        quantity: existing?.quantity ?? 1,
         orderId: existing?.order_id ?? null,
       });
       // Ask Pub/Sub to redeliver on transient reconcile failures so we don't
@@ -325,19 +348,25 @@ Deno.serve(async (req) => {
     }
 
 
-    // One-time product notification — only type 1 (PURCHASED) is sent
-    const result = await verifyAndProcessGooglePlayPurchase({
-      userId,
-      productId,
-      quantity: existing?.quantity ?? 1,
-      purchaseToken,
-      orderId: existing?.order_id ?? null,
-      productType,
-      source: "webhook",
-    });
-    return jsonResponse(result, result.success ? 200 : 202);
+    // One-time product: 1 = purchased, 2 = pending purchase cancelled. Google's
+    // record decides either way; a cancelled purchase is simply not granted.
+    try {
+      const result = await verifyAndProcessGooglePlayPurchase({
+        userId,
+        productId,
+        purchaseToken,
+        orderId: existing?.order_id ?? null,
+        productType,
+        source: "webhook",
+      });
+      const retry = !result.success && result.retryable === true;
+      return jsonResponse({ success: Boolean(result.success), status: result.status ?? null }, retry ? 503 : 200);
+    } catch (err) {
+      if (!isDefinitiveGoogleRejection(err)) throw err;
+      return jsonResponse({ success: false, status: "verification_rejected" });
+    }
   } catch (err) {
     console.error("payment webhook error", err);
-    return jsonResponse({ success: false, credits_added: 0, error: err instanceof Error ? err.message : "Webhook processing failed", retryable: true }, 500);
+    return jsonResponse({ success: false, credits_added: 0, error: "Webhook processing failed", retryable: true }, 500);
   }
 });

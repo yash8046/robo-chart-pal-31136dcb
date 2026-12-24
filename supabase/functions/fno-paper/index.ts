@@ -4,14 +4,14 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edgeGuard.ts';
-import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isMarketOpenFor, isInstrumentActive, isMonthlyExpiry, type FnoInstrument } from '../_shared/options/instruments.ts';
-import type { MarketInputs } from '../_shared/options/chain.ts';
+import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isMarketOpenFor, isInstrumentActive, type FnoInstrument } from '../_shared/options/instruments.ts';
+import { hasContractPrice, type MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
 import { liveLtpLookupFor } from '../_shared/options/liveLtp.ts';
 import { totalSpanMargin } from '../_shared/options/spanMargin.ts';
-import { afterPositionsClosed, cancelOrder, isActive, limitLock, lockFunds, modifyBracket, orderLeg, placeBracketOrder, placeLimitOrder, releaseFunds, roundToTick, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
+import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, modifyLimitOrder, placeBracketOrder, placeLimitOrder, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
-import { dailyCloses, loadQuote, marketOf, type FnoServerQuote } from '../_shared/options/quote.ts';
+import { loadQuote, marketOf, settlementCloses, type FnoServerQuote } from '../_shared/options/quote.ts';
 import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
@@ -94,11 +94,7 @@ Deno.serve(async req => {
     }
 
     // Fallback settlement (the scheduled fno-settle-expiries job is the source of truth).
-    const closes = new Map<string, Map<string, number> | null>();
-    const settled = await settleAccount(account, orders, Date.now(), async (inst, ymd) => {
-      if (!closes.has(inst.symbol)) { try { closes.set(inst.symbol, await dailyCloses(inst)); } catch { closes.set(inst.symbol, null); } }
-      return closes.get(inst.symbol)?.get(ymd) ?? null;
-    });
+    const settled = await settleAccount(account, orders, Date.now(), settlementCloses());
     if (settled.changedAny) {
       const v = await commit(settled.account, version, settled.changed, settled.trades);
       if (v === null) return conflict();
@@ -161,26 +157,16 @@ Deno.serve(async req => {
     }
 
     if (body.action === 'modify_amo') {
+      // Also moves ordinary resting limits; the action name is kept for installed apps.
       const order = orders.find(o => o.id === body.orderId);
-      if (!order || order.amo_status !== 'parked') return respond({ error: 'Only parked after-market orders can be modified.', code: 'amo_not_parked' }, 409);
+      if (!order || !isActive(order) || order.order_category !== 'limit') return respond({ error: 'This order is no longer open.', code: 'order_not_open' }, 409);
       const inst0 = findInstrument(order.instrument);
       if (!inst0) return respond({ error: 'Instrument not found.' }, 404);
       const quote = await quoteFor(inst0);
       if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; order not changed.', retryAfterSeconds: 15 });
-      const inst = { ...instrumentForExpiry(inst0, order.expiry), lotSize: order.lot_size };
-      const market = marketOf(quote, ctxBase.nowMs);
-      const leg = orderLeg(order);
-      const limit = roundToTick(body.limitPrice, inst.tickSize);
-      const newLock = limitLock(leg, limit, inst, order.expiry, market, marginPct);
-      const delta = newLock - order.locked_amount;
-      let next = account;
-      try { next = delta > 0 ? lockFunds(account, delta) : releaseFunds(account, -delta); }
+      const inst = { ...instrumentForExpiry(inst0, order.expiry), tickSize: (order.kind === 'future' ? quote.futureTick : quote.optionTick) ?? inst0.tickSize };
+      try { return await finish(modifyLimitOrder(account, orders, order.id, body.limitPrice, inst, marketOf(quote, ctxBase.nowMs), { ...ctxBase, market: marketMap() })); }
       catch (e) { return respond({ error: (e as Error).message }, 400); }
-      const changed = [{ ...order, limit_price: limit, locked_amount: newLock }];
-      const v = await commit(next, version, changed);
-      if (v === null) return conflict();
-      account = next; version = v;
-      return reply();
     }
 
     // Remaining actions open or close positions.
@@ -192,6 +178,7 @@ Deno.serve(async req => {
       const quote = await quoteFor(inst);
       if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; position not squared off.', retryAfterSeconds: 15 });
       const market = marketOf(quote);
+      if (!position.legs.every(l => hasContractPrice(l, position.expiry, market))) return respond({ status: 'unavailable', message: 'The exchange has no price for this contract right now; position not squared off.', retryAfterSeconds: 15 });
       // Square-off fills at live contract LTP when a fresh snapshot covers the
       // legs; otherwise falls back to the shared Black-Scholes model.
       const liveLtp = await liveLtpLookupFor(inst.symbol);
@@ -205,14 +192,18 @@ Deno.serve(async req => {
     catch { return respond({ error: 'Stock contract metadata needs review for this expiry.' }, 400); }
     if (!inst || !isInstrumentActive(inst.symbol)) return respond({ error: 'This instrument is not open for practice trading.' }, 400);
     const legs = body.action === 'open' ? body.legs : [body.leg];
-    try { validateLegs(legs, inst); } catch (e) { return respond({ error: (e as Error).message }, 400); }
     const quote = await quoteFor(inst);
     if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; order not placed.', retryAfterSeconds: 15 });
+    // MCX lots and strike steps are the exchange's own for this contract month.
+    if (quote.listed) inst = { ...inst, lotSize: quote.lotSizesByExpiry?.[body.expiry] ?? inst.lotSize, strikeStep: quote.strikeStep };
+    try { validateLegs(legs, inst); } catch (e) { return respond({ error: (e as Error).message }, 400); }
     const hasFuture = legs.some(l => l.kind === 'future');
+    if (quote.listed && !(hasFuture ? quote.futuresExpiries : quote.expiries).length) return respond({ status: 'unavailable', message: 'Exchange contracts are unavailable right now; order not placed.', retryAfterSeconds: 15 });
     if (!quote.expiries.includes(body.expiry) && !quote.futuresExpiries.includes(body.expiry)) return respond({ error: 'Expiry is not open for trading.' }, 400);
-    if (hasFuture && !isMonthlyExpiry(inst, body.expiry)) return respond({ error: 'Futures trade on monthly expiries only.' }, 400);
+    if (hasFuture && !quote.futuresExpiries.includes(body.expiry)) return respond({ error: 'Futures trade on monthly expiries only.' }, 400);
     if (legs.some(l => l.kind === 'option') && !quote.expiries.includes(body.expiry)) return respond({ error: 'Options are not listed for this expiry.' }, 400);
     const market = marketOf(quote, ctxBase.nowMs);
+    if (!legs.every(l => hasContractPrice(l, body.expiry, market))) return respond({ status: 'unavailable', message: 'The exchange has no price for this contract right now; order not placed.', retryAfterSeconds: 15 });
     inst = { ...inst, tickSize: (hasFuture ? quote.futureTick : quote.optionTick) ?? inst.tickSize };
     const ctx = { ...ctxBase, market: marketMap() };
 

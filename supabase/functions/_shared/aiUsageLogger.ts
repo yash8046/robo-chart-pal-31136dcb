@@ -71,16 +71,3 @@ export function logAiUsage(ev: AiUsageEvent): void {
   }
 }
 
-export async function getUserIdFromAuth(authHeader: string | null): Promise<string | null> {
-  if (!authHeader?.startsWith("Bearer ")) return null;
-  const url = Deno.env.get("SUPABASE_URL");
-  const anon = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!url || !anon) return null;
-  try {
-    const c = createClient(url, anon, { global: { headers: { Authorization: authHeader } } });
-    const { data } = await c.auth.getUser();
-    return data?.user?.id ?? null;
-  } catch {
-    return null;
-  }
-}

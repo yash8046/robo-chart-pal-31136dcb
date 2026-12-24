@@ -12,6 +12,9 @@
 // The provider payment.id is preserved separately in raw_response and as
 // order_id for full auditability.
 
+import { getApiSetting } from "../apiSettings.ts";
+import { RazorpayApiError, type RazorpayOrder, type RazorpayPayment } from "./razorpayPolicy.ts";
+
 export type RazorpaySubscription = {
   id: string;
   status: string;
@@ -20,6 +23,7 @@ export type RazorpaySubscription = {
   current_end?: number | null;
   start_at?: number | null;
   paid_count?: number | null;
+  created_at?: number | null;
   cancel_at_cycle_end?: boolean;
   cancelled_at?: number | null;
   notes?: Record<string, unknown> | null;
@@ -51,36 +55,43 @@ export function resolveCycleStart(sub: RazorpaySubscription): number | null {
   return null;
 }
 
-/** Fetch subscription details from Razorpay REST (needed by verify-payment). */
-export async function fetchRazorpaySubscription(
-  subscriptionId: string,
-  keyId: string,
-  keySecret: string,
-): Promise<RazorpaySubscription> {
-  const auth = btoa(`${keyId}:${keySecret}`);
-  const res = await fetch(`https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, {
-    headers: { Authorization: `Basic ${auth}` },
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`razorpay_fetch_subscription_failed:${res.status}:${text.slice(0, 200)}`);
-  }
-  return (await res.json()) as RazorpaySubscription;
+export type RazorpayKeys = { keyId: string; keySecret: string };
+
+/** Admin → API Keys first, then the function environment. */
+export async function razorpayKeys(): Promise<RazorpayKeys | null> {
+  const [keyId, keySecret] = await Promise.all([getApiSetting("RAZORPAY_KEY_ID"), getApiSetting("RAZORPAY_KEY_SECRET")]);
+  return keyId && keySecret ? { keyId, keySecret } : null;
 }
 
-/** Fetch a payment to resolve its subscription_id when only payment.id is known. */
-export async function fetchRazorpayPayment(
-  paymentId: string,
-  keyId: string,
-  keySecret: string,
-): Promise<{ id: string; order_id?: string; subscription_id?: string | null; [k: string]: unknown }> {
-  const auth = btoa(`${keyId}:${keySecret}`);
-  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
-    headers: { Authorization: `Basic ${auth}` },
+async function razorpayRequest<T>(operation: string, keys: RazorpayKeys, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`https://api.razorpay.com/v1/${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { Authorization: `Basic ${btoa(`${keys.keyId}:${keys.keySecret}`)}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`razorpay_fetch_payment_failed:${res.status}:${text.slice(0, 200)}`);
-  }
-  return await res.json();
+  if (!res.ok) throw new RazorpayApiError(operation, res.status, await res.text().catch(() => ""));
+  return (await res.json()) as T;
 }
+
+const id = encodeURIComponent;
+
+export const fetchRazorpaySubscription = (subscriptionId: string, keys: RazorpayKeys) =>
+  razorpayRequest<RazorpaySubscription>("fetch_subscription", keys, `subscriptions/${id(subscriptionId)}`);
+
+export const createRazorpaySubscription = (body: Record<string, unknown>, keys: RazorpayKeys) =>
+  razorpayRequest<RazorpaySubscription & { short_url?: string }>("create_subscription", keys, "subscriptions", body);
+
+export const cancelRazorpaySubscription = (subscriptionId: string, atCycleEnd: boolean, keys: RazorpayKeys) =>
+  razorpayRequest<RazorpaySubscription>("cancel_subscription", keys, `subscriptions/${id(subscriptionId)}/cancel`, { cancel_at_cycle_end: atCycleEnd ? 1 : 0 });
+
+export const fetchRazorpayPayment = (paymentId: string, keys: RazorpayKeys) =>
+  razorpayRequest<RazorpayPayment>("fetch_payment", keys, `payments/${id(paymentId)}`);
+
+export const captureRazorpayPayment = (payment: RazorpayPayment, keys: RazorpayKeys) =>
+  razorpayRequest<RazorpayPayment>("capture_payment", keys, `payments/${id(payment.id)}/capture`, { amount: payment.amount, currency: payment.currency });
+
+export const fetchRazorpayOrder = (orderId: string, keys: RazorpayKeys) =>
+  razorpayRequest<RazorpayOrder>("fetch_order", keys, `orders/${id(orderId)}`);
+
+export const createRazorpayOrder = (body: Record<string, unknown>, keys: RazorpayKeys) =>
+  razorpayRequest<RazorpayOrder>("create_order", keys, "orders", body);

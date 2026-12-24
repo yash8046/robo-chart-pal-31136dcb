@@ -1,4 +1,5 @@
-// Razorpay subscription webhook handler.
+// Razorpay webhook: subscription lifecycle, paid credit packs (order.paid) and
+// refunds (refund.processed). Enable exactly those events in the dashboard.
 //
 // Phase D contract:
 //   1. Signature verified on the RAW body (HMAC-SHA256 with
@@ -20,8 +21,9 @@
 // internal errors before storage return 500.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { insertEvent, markProcessed, markRetryPending, markPermanent } from "../_shared/payments/eventInbox.ts";
-import { classifyError, nextRetryAt, processRazorpayEvent, resolveUserForSubscription } from "../_shared/payments/razorpayProcessor.ts";
-import type { RazorpaySubscription } from "../_shared/payments/razorpay.ts";
+import { classifyError, isHandledRazorpayEvent, nextRetryAt, processRazorpayPayload, resolveUserForSubscription, type RazorpayEventPayload } from "../_shared/payments/razorpayProcessor.ts";
+import { signatureMatches } from "../_shared/payments/razorpayPolicy.ts";
+import { getApiSetting } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,36 +38,20 @@ function json(body: unknown, status = 200) {
   });
 }
 
-async function hmacSha256Hex(key: string, msg: string) {
-  const enc = new TextEncoder();
-  const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", k, enc.encode(msg));
-  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const secret = Deno.env.get("RAZORPAY_WEBHOOK_SECRET");
+    const secret = await getApiSetting("RAZORPAY_WEBHOOK_SECRET");
     if (!secret) {
       console.error("RAZORPAY_WEBHOOK_SECRET not set");
       return json({ error: "Webhook secret not configured" }, 500);
     }
 
     // ---- STEP 1: signature verification on RAW body. ----
-    const signature = req.headers.get("x-razorpay-signature") || "";
     const raw = await req.text();
-    const expected = await hmacSha256Hex(secret, raw);
-    if (!signature || !timingSafeEqual(expected, signature)) {
+    if (!(await signatureMatches(secret, raw, req.headers.get("x-razorpay-signature")))) {
       // Never log signature/secret material.
       console.warn("razorpay webhook signature mismatch");
       return json({ error: "Invalid signature" }, 401);
@@ -76,24 +62,19 @@ Deno.serve(async (req) => {
       return json({ error: "Invalid JSON body" }, 400);
     }
 
-    const eventType: string = payload?.event ?? "";
-    const subscription: RazorpaySubscription | undefined = payload?.payload?.subscription?.entity;
-    const payment = payload?.payload?.payment?.entity;
+    const event: RazorpayEventPayload = {
+      event: String(payload?.event ?? ""),
+      subscription: payload?.payload?.subscription?.entity ?? null,
+      payment: payload?.payload?.payment?.entity ?? null,
+      order: payload?.payload?.order?.entity ?? null,
+    };
+    if (!isHandledRazorpayEvent(event)) return json({ ok: true, ignored: true, event: event.event });
 
-    // Not a subscription event we handle. Accept + drop (avoids Razorpay retries).
-    if (!subscription?.id || !eventType.startsWith("subscription.")) {
-      return json({ ok: true, ignored: true, event: eventType });
-    }
-
-    // Razorpay webhooks include a stable `id` on the outer object. Fall back
-    // to the delivery-scoped header if the payload shape ever changes.
-    const providerEventId: string | null =
-      (typeof payload?.id === "string" && payload.id) ||
-      req.headers.get("x-razorpay-event-id") ||
-      null;
-
+    // The event id is delivered only in this header and stays the same when
+    // Razorpay retries (https://razorpay.com/docs/webhooks/validate-test/).
+    const providerEventId = req.headers.get("x-razorpay-event-id");
     console.log("razorpay webhook received", {
-      event: eventType, providerEventId, subId: subscription.id, payId: payment?.id,
+      event: event.event, providerEventId, subId: event.subscription?.id, payId: event.payment?.id,
     });
 
     const admin = createClient(
@@ -101,27 +82,23 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // ---- STEP 2: attempt user resolution (may be null on early race). ----
-    const { userId: resolvedUserId } = await resolveUserForSubscription(admin, subscription);
-
-    // ---- STEP 3: persist to durable inbox BEFORE any processing. ----
+    // ---- STEP 2: persist to the durable inbox BEFORE any processing. ----
+    // The owner may still be unknown when checkout has only just started.
+    const notedUser = event.order?.notes?.user_id;
+    const userId = event.subscription
+      ? (await resolveUserForSubscription(admin, event.subscription)).userId
+      : typeof notedUser === "string" ? notedUser : null;
     let inbox;
     try {
       inbox = await insertEvent(admin, {
         provider: "razorpay",
         providerEventId,
-        eventType,
-        providerSubscriptionId: subscription.id,
-        providerPaymentId: payment?.id ?? null,
-        userId: resolvedUserId,
-        // Minimum payload needed for safe replay: full subscription + payment
-        // entity + event type. We do NOT store signatures or secrets.
-        payload: {
-          event: eventType,
-          subscription,
-          payment: payment ?? null,
-          created_at: payload?.created_at ?? null,
-        },
+        eventType: event.event,
+        providerSubscriptionId: event.subscription?.id ?? null,
+        providerPaymentId: event.payment?.id ?? null,
+        userId,
+        // The entities are all a replay needs. Signatures are never stored.
+        payload: { ...event, created_at: payload?.created_at ?? null },
       });
     } catch (err) {
       // Insert failure is the ONLY thing we ask Razorpay to redeliver.
@@ -135,24 +112,8 @@ Deno.serve(async (req) => {
     }
     const inboxId = inbox.row!.id;
 
-    // ---- STEP 4: try to process inline. ----
-    if (!resolvedUserId) {
-      // Mapping-not-committed race. Park for retry; create-subscription's
-      // fast-recovery path or the cron worker will drain it.
-      await markRetryPending(admin, inboxId, 1, "mapping_pending", "user_mapping_not_committed");
-      console.warn("razorpay webhook parked: mapping pending", {
-        subId: subscription.id, event: eventType, inboxId,
-      });
-      return json({ ok: true, parked: true, reason: "mapping_pending", inboxId });
-    }
-
-    const outcome = await processRazorpayEvent(admin, {
-      event: eventType,
-      subscription,
-      payment,
-      userId: resolvedUserId,
-      source: "webhook",
-    });
+    // ---- STEP 3: try to process inline. ----
+    const outcome = await processRazorpayPayload(admin, event, "webhook");
 
     if (outcome.kind === "processed") {
       await markProcessed(admin, inboxId);
@@ -178,10 +139,6 @@ Deno.serve(async (req) => {
     const category = classifyError(err);
     // Unexpected failure BEFORE the event landed in the inbox — return 500
     // so Razorpay redelivers and we get another shot at storing it.
-    return json({
-      error: err instanceof Error ? err.message : "unknown error",
-      category,
-      nextRetryAt: nextRetryAt(1),
-    }, 500);
+    return json({ error: "webhook_failed", category, nextRetryAt: nextRetryAt(1) }, 500);
   }
 });

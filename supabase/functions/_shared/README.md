@@ -1,74 +1,33 @@
-# _shared/ — Edge Function Foundation
+# Shared code for edge functions
 
-Phase 0B foundation. **Nothing here is imported by existing functions yet.**
-Adopt these helpers when consolidating each service cluster (Phases 1+).
+Look here before writing a helper inside a function. Folders without an `index.ts`
+are never deployed on their own.
 
-## Layout
+| Area | File | What it does |
+| --- | --- | --- |
+| Access | `edgeGuard.ts` | Signed-in user, rate limits, bans, request timeouts |
+| | `auth/adminCaller.ts` | `serveAdmin(name, access, handler)`: sign-in, role check, body, audit log for `admin-*` functions |
+| | `auth/cronGuard.ts` | Only scheduled jobs that know the job secret |
+| | `auth/googleOidc.ts` | Checks the signed token of Google Pub/Sub messages |
+| | `auth/recoveryEmail.ts` | One-time password reset link |
+| Requests | `http/cors.ts`, `http/response.ts`, `http/errors.ts` | CORS, JSON answers, error answers |
+| Settings | `apiSettings.ts` | Keys from the admin page, else the server secret |
+| Payments | `google-play-payments.ts`, `apple-payments.ts`, `payments/razorpay.ts` | Calls to each store |
+| | `payments/*Policy.ts` | Pure decisions without network, tested by Vitest |
+| | `payments/eventInbox.ts`, `payments/razorpayProcessor.ts` | Store every webhook once, then process it |
+| | `payments/googlePlayRefunds.ts`, `payments/reconcileGooglePlay.ts` | Refunds and catching up with Google |
+| | `idempotency.ts`, `notify-payment.ts` | Keys against double work, payment messages |
+| Accounts | `accountDeletion.ts` | Permanent deletion, used by the daily job and the admin page |
+| AI | `ai/modelPolicy.ts`, `aiCredits.ts`, `aiTier.ts`, `aiUsageLogger.ts`, `ai/writingQuality.ts` | The one model, credits, plan limits, usage log, writing rules |
+| Prices | `market/yahoo.ts`, `market/batchQuotes.ts`, `market/symbols.ts`, `stocksData/`, `upstream/` | Market data |
+| Practice trading | `tradingCalendar.ts`, `tradingCharges.ts`, `options/`, `tools/margin.ts` | Calendar, charges, F&O orders and accounts |
+| F&O data | `fno/`, `replay/` | Live chains and historical replay |
+| Messages | `resendEmail.ts`, `email-templates/`, `transactional-email-templates/`, `notificationCopy.ts`, `notifications/` | Emails and push texts |
+| Logs | `telemetry/logger.ts` | One JSON line per event |
 
-```
-_shared/
-  auth/authGuard.ts         requireUser | requireAdmin | requireServiceRole | requireHmac
-  cache/cache.ts            memGet/Set + memoize + dbCacheGet/Set (stock_quotes_cache)
-  db/db.ts                  serviceClient() | anonClient() | userClient(req)
-  http/cors.ts              corsHeaders + handlePreflight(req)
-  http/response.ts          json() | error() | ok()
-  http/errors.ts            HttpError + typed subclasses + handleError()
-  ai/aiClient.ts            getAiGateway() + DEFAULT_CHAT_MODEL + mapAiError()
-  market/yahoo.ts           fetchChart | fetchLivePrice | fetchQuoteSummary
-  notifications/            sendPush() + usersOptedIn(category)
-  payments/razorpay.ts      razorpay.* client + verifyPaymentSignature/verifyWebhookSignature
-  payments/googlePlay.ts    re-export of google-play-payments.ts
-  payments/idempotency.ts   re-export of idempotency.ts
-  telemetry/logger.ts       createLogger(service) → structured JSON lines
-  telemetry/metrics.ts      Metrics class (counters/timers/gauges + flush())
-```
+Rules:
 
-## Legacy helpers still in use
-
-These remain the source of truth until their callers migrate:
-
-- `edgeGuard.ts` — auth / rate-limit / abuse / fetch-timeout
-- `apiSettings.ts` — dynamic API tuning
-- `notify-payment.ts` — payment notification copy
-- `notificationCopy.ts` — push copy templates
-- `tradingCalendar.ts`, `tradingCharges.ts` — trading logic
-- `aiCredits.ts`, `aiTier.ts`, `aiUsageLogger.ts` — AI billing
-- `google-play-payments.ts` — GPlay signing/verify (re-exported above)
-- `idempotency.ts` — idempotency keys (re-exported above)
-- `regionalPricing.ts`, `usStockUniverse.ts`, `versionGate.ts`
-- `email-templates/`, `transactional-email-templates/`
-
-## Adoption template
-
-```ts
-// supabase/functions/<name>/index.ts
-import { handlePreflight } from "../_shared/http/cors.ts";
-import { json } from "../_shared/http/response.ts";
-import { handleError } from "../_shared/http/errors.ts";
-import { requireUser } from "../_shared/auth/authGuard.ts";
-import { createLogger } from "../_shared/telemetry/logger.ts";
-import { Metrics } from "../_shared/telemetry/metrics.ts";
-
-Deno.serve(async (req) => {
-  const pf = handlePreflight(req);
-  if (pf) return pf;
-
-  const log = createLogger("<name>");
-  const m = new Metrics("<name>");
-  try {
-    const user = await requireUser(req);
-    // ... work ...
-    return json({ ok: true });
-  } catch (e) {
-    return handleError(e, { service: "<name>", runId: log["ctx"].run_id as string });
-  } finally {
-    m.flush(log);
-  }
-});
-```
-
-## Migration rule
-
-1. Move a service to the new helpers.
-2. Delete its old inline utilities.
-3. When the last caller of a legacy helper migrates, delete the legacy file.
+- Code that Vitest imports must not import Deno, `npm:` or `apiSettings.ts`. Pass such
+  things in as arguments.
+- `tradingCharges.ts` and `usStockUniverse.ts` are copies of the app files with the same
+  name. Change both.

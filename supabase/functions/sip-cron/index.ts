@@ -338,7 +338,7 @@ async function processSip(
             body: `Could not execute ${fmtMoney(monthlyBudget)} SIP — market data unavailable. Will retry.`,
             category: "sip",
             ignore_daily_cap: true,
-            data: { type: "sip_failed", symbol, dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
+            data: { type: "sip_failed", url: "/sip", deep_link: "/sip", symbol, dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
           },
         });
       } catch (e) { console.error("failure notification error", e); }
@@ -400,7 +400,7 @@ async function processSip(
               body: `Insufficient balance for ${fmtMoney(monthlyBudget)} SIP. Please add funds.`,
               category: "sip",
               ignore_daily_cap: true,
-              data: { type: "sip_failed", symbol, reason: "insufficient_balance", dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
+              data: { type: "sip_failed", url: "/sip", deep_link: "/sip", symbol, reason: "insufficient_balance", dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
             },
           });
         } catch (e) { console.error("failure notification error", e); }
@@ -515,6 +515,8 @@ async function processSip(
           ignore_daily_cap: true,
           data: {
             type: "sip_executed",
+            url: "/sip",
+            deep_link: "/sip",
             symbol,
             price: String(price),
             quantity: String(quantity),
@@ -632,6 +634,8 @@ async function processQueuedSipSells(supabase: ReturnType<typeof createClient>) 
             ignore_daily_cap: true,
             data: {
               type: "sip_sell_filled",
+              url: "/sip",
+              deep_link: "/sip",
               symbol: order.symbol,
               currency: sellCurrency,
               price: String(livePrice),

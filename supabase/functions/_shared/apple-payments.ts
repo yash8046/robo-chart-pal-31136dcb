@@ -15,6 +15,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { corsHeaders, jsonResponse, PRODUCT_TO_PLAN } from "./google-play-payments.ts";
+import { findAppleSubscription } from "./payments/applePolicy.ts";
 
 export { corsHeaders, jsonResponse };
 
@@ -343,6 +344,14 @@ export async function getAppleApiToken(): Promise<string> {
   return token;
 }
 
+/** A failed App Store Server API call, with its HTTP status. */
+export class AppleApiError extends Error {
+  constructor(path: string, readonly status: number, body: string) {
+    super(`Apple API ${path} failed: ${status} ${body.slice(0, 300)}`);
+    this.name = "AppleApiError";
+  }
+}
+
 async function appleApiGet(path: string): Promise<{ data: any; environment: "Production" | "Sandbox" }> {
   const token = await getAppleApiToken();
   // Apple protocol: always query Production first, fall back to Sandbox on 404.
@@ -351,7 +360,7 @@ async function appleApiGet(path: string): Promise<{ data: any; environment: "Pro
     if (resp.status === 404 || resp.status === 400) {
       const body = await resp.text();
       if (environment === "Production" && /4040010|4040005|TransactionId not found|not found/i.test(body)) continue;
-      throw new Error(`Apple API ${path} failed: ${resp.status} ${body}`);
+      throw new AppleApiError(path, resp.status, body);
     }
     // Production answers 401 (not 404) for TestFlight/sandbox transactions while
     // the same key works on Sandbox (live-verified 2026-10-17). Falling through is
@@ -360,7 +369,7 @@ async function appleApiGet(path: string): Promise<{ data: any; environment: "Pro
       await resp.text();
       continue;
     }
-    if (!resp.ok) throw new Error(`Apple API ${path} failed: ${resp.status} ${await resp.text()}`);
+    if (!resp.ok) throw new AppleApiError(path, resp.status, await resp.text());
     return { data: await resp.json(), environment };
   }
   throw new Error(`Apple API ${path} failed: transaction not found in Production or Sandbox`);
@@ -401,27 +410,15 @@ export type AppleSubscriptionStatus = {
   transaction: AppleTransaction | null;
   autoRenew: boolean;
   autoRenewProductId?: string | null;
+  gracePeriodExpiresDate?: number | null;
   environment: string;
 };
-
-/** Apple subscription status codes → our internal entitlement states. */
-export function mapAppleStatus(status: number): "active" | "expired" | "billing_retry" | "grace" | "revoked" {
-  switch (status) {
-    case 1: return "active";
-    case 2: return "expired";
-    case 3: return "billing_retry";
-    case 4: return "grace";
-    case 5: return "revoked";
-    default: return "expired";
-  }
-}
 
 export async function lookupAppleSubscription(originalTransactionId: string): Promise<AppleSubscriptionStatus | null> {
   const { data, environment } = await appleApiGet(
     `/inApps/v1/subscriptions/${encodeURIComponent(originalTransactionId)}`,
   );
-  const group = (data?.data ?? [])[0];
-  const item = (group?.lastTransactions ?? [])[0];
+  const item = findAppleSubscription(data, originalTransactionId) as any;
   if (!item) return null;
   let transaction: AppleTransaction | null = null;
   if (typeof item.signedTransactionInfo === "string" && await verifyAppleJws(item.signedTransactionInfo)) {
@@ -429,16 +426,19 @@ export async function lookupAppleSubscription(originalTransactionId: string): Pr
   }
   let autoRenew = true;
   let autoRenewProductId: string | null = null;
+  let gracePeriodExpiresDate: number | null = null;
   if (typeof item.signedRenewalInfo === "string" && await verifyAppleJws(item.signedRenewalInfo)) {
     const renewal = decodeJwsPayload<any>(item.signedRenewalInfo);
     autoRenew = Number(renewal?.autoRenewStatus ?? 1) === 1;
     autoRenewProductId = renewal?.autoRenewProductId ?? null;
+    gracePeriodExpiresDate = renewal?.gracePeriodExpiresDate ?? null;
   }
   return {
     status: Number(item.status ?? 0),
     transaction,
     autoRenew,
     autoRenewProductId,
+    gracePeriodExpiresDate,
     environment: data?.environment ?? environment,
   };
 }
@@ -456,8 +456,8 @@ function structuredAppleResult(overrides: Record<string, unknown> = {}) {
 }
 
 function isTemporaryAppleError(err: unknown) {
-  const message = err instanceof Error ? err.message : String(err || "");
-  return /not configured|NetworkError|fetch failed|timeout|429|500|502|503|504|401/i.test(message);
+  if (err instanceof AppleApiError) return err.status === 401 || err.status === 429 || err.status >= 500;
+  return /not configured|network|fetch failed|timed? ?out|connection/i.test(err instanceof Error ? err.message : String(err || ""));
 }
 
 async function withAppleRetry<T>(label: string, transactionId: string, fn: () => Promise<T>): Promise<T> {
@@ -501,7 +501,13 @@ async function getProcessedApplePurchase(
     });
   }
 
-  if (data.purchase_state === "credits_granted") {
+  if (["refunded", "revoked"].includes(data.purchase_state)) {
+    return structuredAppleResult({ status: "revoked", error: "This purchase was refunded or revoked by Apple." });
+  }
+
+  // An ended period falls through: Apple may have a newer, unseen renewal.
+  const ended = data.product_type === "subs" && data.expires_at && new Date(data.expires_at) <= new Date();
+  if (data.purchase_state === "credits_granted" && !ended) {
     return structuredAppleResult({
       success: true,
       status: "already_processed",
@@ -564,7 +570,7 @@ export async function verifyAndProcessApplePurchase(input: {
     }
   }
 
-  if (bundleId && tx.bundleId && tx.bundleId !== bundleId) {
+  if (!bundleId || tx.bundleId !== bundleId) {
     console.warn("apple bundle mismatch", { transactionId: input.transactionId, got: tx.bundleId });
     return structuredAppleResult({ status: "bundle_mismatch", error: "Invalid purchase for this app." });
   }
@@ -637,15 +643,19 @@ export async function verifyAndProcessApplePurchase(input: {
     _purchase_time: purchaseTime,
   });
 
-  if (error || (data as any)?.error) {
-    console.error("apple payment DB write failed", { transactionId: tx.transactionId, error: error?.message ?? (data as any)?.error });
+  const granted = data as { error?: string; creditsAdded?: number; credits_added?: number } | null;
+  if (granted?.error === "purchase_refunded") {
+    return structuredAppleResult({ status: "revoked", error: "This purchase was refunded or revoked by Apple." });
+  }
+  if (error || granted?.error) {
+    console.error("apple payment DB write failed", { transactionId: tx.transactionId, error: error?.message ?? granted?.error });
     return structuredAppleResult({ error: "Credit update failed. Please retry.", retryable: true });
   }
 
   console.log("apple payment success", {
     transactionId: tx.transactionId,
     productId: tx.productId,
-    creditsAdded: (data as any)?.creditsAdded ?? (data as any)?.credits_added,
+    creditsAdded: granted?.creditsAdded ?? granted?.credits_added,
     environment: tx.environment,
     ms: Date.now() - startedAt,
   });

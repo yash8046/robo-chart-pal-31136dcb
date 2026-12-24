@@ -1,6 +1,15 @@
+// retry-pending-purchases
+//
+// Finishes purchases Google could not confirm when the app reported them
+// (outage, quota, cash payment still pending). Runs every 15 minutes.
+//
+// A row leaves the queue in one of two ways: Google confirms it (granted once
+// by the shared pipeline) or Google says it can never be granted, in which case
+// it is parked in a terminal state so it stops consuming API calls.
 import { isTrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { corsHeaders, jsonResponse, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
+import { corsHeaders, jsonResponse, maskToken, verifyAndProcessGooglePlayPurchase } from "../_shared/google-play-payments.ts";
+import { isDefinitiveGoogleRejection } from "../_shared/payments/googlePlayPolicy.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -11,8 +20,9 @@ type PendingGooglePlayPurchase = {
   product_type: "subs" | "inapp";
   purchase_token: string;
   order_id: string | null;
-  quantity?: number | null;
 };
+
+const PENDING_STATES = ["pending_verification", "credited_pending_verification"];
 
 function getRetryLimit(body: unknown) {
   const requested = typeof body === "object" && body && "limit" in body ? Number((body as { limit?: unknown }).limit) : 25;
@@ -40,8 +50,8 @@ Deno.serve(async (req) => {
 
   const { data: pending, error } = await admin
     .from("google_play_purchases")
-    .select("user_id,product_id,product_type,purchase_token,order_id,quantity")
-    .in("purchase_state", ["pending_verification", "credited_pending_verification"])
+    .select("user_id,product_id,product_type,purchase_token,order_id")
+    .in("purchase_state", PENDING_STATES)
     .order("updated_at", { ascending: true })
     .limit(limit);
 
@@ -50,78 +60,68 @@ Deno.serve(async (req) => {
     return jsonResponse({ success: false, error: error.message }, 500);
   }
 
-  const results: Array<Record<string, unknown>> = [];
-  let recovered = 0;
-  let stillPending = 0;
-  let failed = 0;
+  /** Take a row out of the queue for good. The purchases ledger is left as is. */
+  const park = async (purchaseToken: string, state: string) => {
+    const { error: parkError } = await admin.from("google_play_purchases")
+      .update({ purchase_state: state, updated_at: new Date().toISOString() })
+      .eq("purchase_token", purchaseToken).in("purchase_state", PENDING_STATES);
+    if (parkError) console.error("pending purchase park failed", { tokenRef: maskToken(purchaseToken), error: parkError.message });
+  };
 
-  let abortedForConfig = false;
+  const results: Array<Record<string, unknown>> = [];
+  const summary = { recovered: 0, stillPending: 0, parked: 0, failed: 0 };
+  let aborted = false;
+
   for (const purchase of (pending ?? []) as PendingGooglePlayPurchase[]) {
-    if (abortedForConfig) {
-      stillPending += 1;
-      results.push({ purchaseToken: purchase.purchase_token, status: "skipped_config_error" });
+    const tokenRef = maskToken(purchase.purchase_token);
+    if (aborted) {
+      summary.stillPending += 1;
+      results.push({ tokenRef, status: "skipped_google_unavailable" });
       continue;
     }
-    
-    try {
-      if (!purchase.user_id || !purchase.product_id || !purchase.purchase_token || !["subs", "inapp"].includes(purchase.product_type)) {
-        failed += 1;
-        results.push({ purchaseToken: purchase.purchase_token, status: "invalid_pending_row" });
-        console.warn("pending purchase retry skipped invalid row", purchase);
-        continue;
-      }
 
+    try {
       const result = await verifyAndProcessGooglePlayPurchase({
         userId: purchase.user_id,
         productId: purchase.product_id,
-        quantity: purchase.quantity ?? 1,
         purchaseToken: purchase.purchase_token,
         orderId: purchase.order_id,
         productType: purchase.product_type,
         source: "retry_job",
-      });
+      }) as Record<string, unknown>;
 
-      if (result.success && result.googleVerifiedNow === true && !result.pending && !result.pendingVerification) {
-        await admin
-          .from("google_play_purchases")
-          .update({ purchase_state: "credits_granted", updated_at: new Date().toISOString() })
-          .eq("purchase_token", purchase.purchase_token)
-          .eq("purchase_state", "credited_pending_verification");
-        await admin
-          .from("purchases")
-          .update({ status: "credited", updated_at: new Date().toISOString() })
-          .eq("purchase_token", purchase.purchase_token)
-          .eq("status", "credited_pending_verification");
-        recovered += 1;
-        console.log("pending purchase recovered", { purchaseToken: purchase.purchase_token });
-        results.push({ purchaseToken: purchase.purchase_token, status: "recovered", result });
+      if (result.success && result.googleVerifiedNow === true && !result.pending) {
+        summary.recovered += 1;
+        console.log("pending purchase recovered", { tokenRef });
+        results.push({ tokenRef, status: "recovered" });
+      } else if (result.googleVerifiedNow === true && result.retryable === false) {
+        await park(purchase.purchase_token, String(result.status));
+        summary.parked += 1;
+        results.push({ tokenRef, status: result.status });
+      } else if (result.status === "purchase_token_owned_by_other_user") {
+        await park(purchase.purchase_token, "verification_rejected");
+        summary.parked += 1;
+        results.push({ tokenRef, status: result.status });
       } else {
-        stillPending += 1;
-        
-        results.push({ purchaseToken: purchase.purchase_token, status: "pending", result });
+        summary.stillPending += 1;
+        results.push({ tokenRef, status: "pending" });
+        // Google is unreachable: stop here. The row moved to the back of the
+        // queue, so the next run starts with a different one.
+        if (result.googleUnavailable === true) aborted = true;
       }
     } catch (err) {
-      failed += 1;
       const message = err instanceof Error ? err.message : String(err);
-      console.warn("pending purchase retry failed", { purchaseToken: purchase.purchase_token, error: message });
-      results.push({ purchaseToken: purchase.purchase_token, status: "failed", error: message });
-      // If Google returns a permission/config error, every subsequent row will
-      // fail the same way. Abort the batch immediately so the edge function
-      // doesn't spin through the full page and hit the 504 timeout.
-      if (/PERMISSION_DENIED|permissionDenied|insufficient permissions|SERVICE_DISABLED|Android Developer API|Google auth failed|401/i.test(message)) {
-        console.error("retry-pending-purchases aborting batch due to Google config error", { message });
-        abortedForConfig = true;
+      if (isDefinitiveGoogleRejection(err)) {
+        await park(purchase.purchase_token, "verification_rejected");
+        summary.parked += 1;
+        results.push({ tokenRef, status: "verification_rejected" });
+        continue;
       }
+      summary.failed += 1;
+      console.warn("pending purchase retry failed", { tokenRef, error: message });
+      results.push({ tokenRef, status: "failed", error: message.slice(0, 200) });
     }
   }
 
-  return jsonResponse({
-    success: true,
-    checked: pending?.length ?? 0,
-    recovered,
-    stillPending,
-    failed,
-    abortedForConfig,
-    results,
-  });
+  return jsonResponse({ success: true, checked: pending?.length ?? 0, ...summary, aborted, results });
 });

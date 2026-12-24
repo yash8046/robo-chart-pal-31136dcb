@@ -1,7 +1,4 @@
 import { DEFAULT_POLICY, type Policy } from '../_shared/fno/model.ts';
-import { disabledSource, type SourceAdapter } from '../_shared/fno/adapter.ts';
-import { createStocksAdapter } from '../_shared/fno/stocksAdapter.ts';
-import { createProxyAdapter, proxyRights } from '../_shared/fno/proxyAdapter.ts';
 import type { Store } from '../_shared/fno/pipeline.ts';
 import { snapshotStore } from './store.ts';
 import { storelessStore } from './storelessStore.ts';
@@ -34,17 +31,4 @@ export const policy: Policy = {
   staleSeconds: setting('FNO_STALE_SECONDS', 900, 30, 86400), maxAgeSeconds: setting('FNO_MAX_AGE_SECONDS', 259200, 60, 604800),
   delaySeconds: setting('FNO_DELAY_SECONDS', 0, 0, 86400), retentionSeconds: setting('FNO_RETENTION_SECONDS', 0, 0, 604800),
 };
-// Priority: licensed proxy (FNO_PROXY_URL + rights) > the upstream JSON API > disabled.
-// the upstream is the default source — same undocumented public JSON endpoints the upstream.in web client
-// uses. Set UPSTREAM_DISABLED=true to force it off (operational kill); the AGENTS.md exception
-// documents this as unlicensed public access.
-function resolveSource(): SourceAdapter {
-  const proxyUrl = Deno.env.get('FNO_PROXY_URL');
-  if (proxyUrl) {
-    const rights = proxyRights();
-    if (rights) return createProxyAdapter(proxyUrl, rights);
-  }
-  if (Deno.env.get('UPSTREAM_DISABLED') === 'true') return disabledSource;
-  return createStocksAdapter();
-}
-export const source = resolveSource();
+export { source } from '../_shared/fno/source.ts';

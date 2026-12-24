@@ -171,24 +171,6 @@ export async function claimBatch(admin: Admin, limit: number): Promise<InboxRow[
   return (data as InboxRow[]) ?? [];
 }
 
-/**
- * Called by razorpay-create-subscription after the mapping row is committed.
- * Any inbox events parked in `retry_pending` for this subscription id become
- * immediately eligible, and the caller can invoke the worker in the
- * background to drain them without making the client wait.
- */
-export async function wakeSubscriptionRetries(
-  admin: Admin,
-  provider: InboxRow["provider"],
-  providerSubscriptionId: string,
-) {
-  await admin.from("billing_provider_events")
-    .update({ next_retry_at: new Date().toISOString() })
-    .eq("provider", provider)
-    .eq("provider_subscription_id", providerSubscriptionId)
-    .eq("status", "retry_pending");
-}
-
 function truncate(s: string, n = 2000) {
   if (!s) return s;
   return s.length > n ? s.slice(0, n) : s;

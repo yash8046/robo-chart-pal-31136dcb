@@ -14,6 +14,36 @@ export function decodeSymbol(s: string): string {
   try { return decodeURIComponent(s).toUpperCase(); } catch { return s.toUpperCase(); }
 }
 
+/** Shares that were renamed, or that the price provider writes differently. */
+const RENAMED: Record<string, string> = {
+  "ZOMATO.NS": "ETERNAL.NS",
+  "TATAMOTORS.NS": "TMPV.NS",
+  "TATAMOTORS.BO": "TMPV.BO",
+  "AEGISCHEM.NS": "AEGISLOG.NS",
+  "MOTHERSUMI.NS": "MOTHERSON.NS",
+  "M_M.NS": "M&M.NS",
+  "M_MFIN.NS": "M&MFIN.NS",
+  SQ: "XYZ",
+  FB: "META",
+  "BRK.A": "BRK-A",
+  "BRK.B": "BRK-B",
+  "BRK.A.NS": "BRK-A",
+  "BRK.B.NS": "BRK-B",
+  "BF.A": "BF-A",
+  "BF.B": "BF-B",
+};
+
+/** Today's symbol of a renamed share, or undefined. Takes "ZOMATO" and "ZOMATO.NS". */
+export function renamedSymbol(raw: string): string | undefined {
+  const s = decodeSymbol(raw.trim());
+  return RENAMED[s] ?? RENAMED[`${s}.NS`];
+}
+
+/** Symbol to ask the price provider for. */
+export function providerSymbol(raw: string): string {
+  return renamedSymbol(raw) ?? decodeSymbol(raw);
+}
+
 export type StockRegion = "IN" | "US";
 
 const INDIAN_INDICES = new Set(["^NSEI", "^BSESN", "^NSEBANK", "^CNXIT", "^CNXAUTO", "^CNXPHARMA", "^CNXFMCG", "^CNXMETAL", "^CNXENERGY", "^CNXREALTY"]);
@@ -51,19 +81,21 @@ export async function resolveStockSymbols(admin: any, raws: Iterable<string>): P
   const map = new Map<string, string>();
   const bare: string[] = [];
   for (const r of new Set([...raws].map((s) => String(s || "").trim()).filter(Boolean))) {
-    if (isQualifiedSymbol(r)) map.set(r, decodeSymbol(r));
+    if (isQualifiedSymbol(r)) map.set(r, providerSymbol(r));
     else bare.push(r);
   }
   for (let i = 0; i < bare.length; i += 150) {
     const { data, error } = await admin.from("watchlist_stocks")
       .select("symbol, yahoo_symbol").in("symbol", bare.slice(i, i + 150));
     if (error) throw new Error(`lookup_failed: watchlist_stocks: ${error.message || error}`);
-    for (const m of data || []) if (m.yahoo_symbol) map.set(m.symbol, decodeSymbol(String(m.yahoo_symbol)));
+    for (const m of data || []) if (m.yahoo_symbol) map.set(m.symbol, providerSymbol(String(m.yahoo_symbol)));
   }
   const unresolved: string[] = [];
   for (const r of bare) {
     if (map.has(r)) continue;
-    if (US_SET.has(r.toUpperCase())) map.set(r, r.toUpperCase());
+    const renamed = renamedSymbol(r);
+    if (renamed) map.set(r, renamed);
+    else if (US_SET.has(r.toUpperCase())) map.set(r, r.toUpperCase());
     else unresolved.push(r);
   }
   return { map, unresolved };

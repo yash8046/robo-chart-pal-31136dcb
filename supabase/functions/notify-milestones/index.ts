@@ -13,7 +13,7 @@ const corsHeaders = {
 
 type Threshold = { key: string; inr: number; label: string };
 
-// Realized profit (lifetime sum of paper_trades.realized_pnl, converted to INR).
+// Realized profit (lifetime sum of paper_trades.pnl, in account rupees).
 const PROFIT_THRESHOLDS: Threshold[] = [
   { key: "profit_1k",  inr: 1_000,     label: "₹1,000 in profits" },
   { key: "profit_10k", inr: 10_000,    label: "₹10,000 in profits" },
@@ -21,13 +21,13 @@ const PROFIT_THRESHOLDS: Threshold[] = [
   { key: "profit_10L", inr: 10_00_000, label: "₹10 Lakh in profits" },
 ];
 
-// Portfolio value (cash balance + open-position market value, all in INR).
+// Portfolio value (cash + open positions). Accounts start with ₹1 crore of practice
+// cash, so only values above that are something the user achieved.
 const PORTFOLIO_THRESHOLDS: Threshold[] = [
-  { key: "portfolio_1L",  inr: 1_00_000,    label: "₹1 Lakh portfolio" },
-  { key: "portfolio_5L",  inr: 5_00_000,    label: "₹5 Lakh portfolio" },
-  { key: "portfolio_10L", inr: 10_00_000,   label: "₹10 Lakh portfolio" },
-  { key: "portfolio_50L", inr: 50_00_000,   label: "₹50 Lakh portfolio" },
-  { key: "portfolio_1Cr", inr: 1_00_00_000, label: "₹1 Crore portfolio" },
+  { key: "portfolio_125L", inr: 1_25_00_000, label: "₹1.25 Crore portfolio" },
+  { key: "portfolio_150L", inr: 1_50_00_000, label: "₹1.5 Crore portfolio" },
+  { key: "portfolio_2Cr",  inr: 2_00_00_000, label: "₹2 Crore portfolio" },
+  { key: "portfolio_5Cr",  inr: 5_00_00_000, label: "₹5 Crore portfolio" },
 ];
 
 // USD→INR for milestone valuation. Never substitutes a hardcoded rate:
@@ -113,18 +113,21 @@ Deno.serve(async (req) => {
   let fired = 0, pushFailed = 0;
   const batcher = createPushBatcher(supabase, c, "notify-milestones");
 
-  // Insert the milestone row first (race-safe via UNIQUE). If the push then
-  // fails, remove the row so the next run retries instead of losing it.
-  const fire = async (uid: string, t: Threshold, value: number, emoji: string) => {
+  // Records every threshold the user passed, but announces only the highest one.
+  // Rows go in first (race-safe via UNIQUE). If the push then fails, the announced
+  // row is removed so the next run retries instead of losing it.
+  const fire = async (uid: string, passed: Threshold[], value: number, emoji: string) => {
+    if (!passed.length) return;
     c.records_processed++;
     if (dryRun) { c.notifications_queued++; return; }
-    const { error: insErr } = await supabase
+    const t = passed[passed.length - 1];
+    const { data: added, error: insErr } = await supabase
       .from("user_milestones")
-      .insert({ user_id: uid, milestone_key: t.key, value_inr: value });
-    if (insErr) {
-      if ((insErr as any).code === "23505") return; // already fired elsewhere
-      throw new LookupFailedError("user_milestones insert", insErr);
-    }
+      .upsert(passed.map((p) => ({ user_id: uid, milestone_key: p.key, value_inr: value })),
+        { onConflict: "user_id,milestone_key", ignoreDuplicates: true })
+      .select("milestone_key");
+    if (insErr) throw new LookupFailedError("user_milestones insert", insErr);
+    if (!added?.some((row) => row.milestone_key === t.key)) return; // already fired elsewhere
     await batcher.add({
       user_ids: [uid],
       title: `${emoji} Milestone unlocked!`,
@@ -174,9 +177,7 @@ Deno.serve(async (req) => {
         const usdPart = Number(r.realized_usd) || 0;
         if (usdPart !== 0 && usdInr === null) { deferredProfit++; continue; }
         const realized = (Number(r.realized_native) || 0) + usdPart * (usdInr ?? 0);
-        for (const t of PROFIT_THRESHOLDS) {
-          if (realized >= t.inr && !existing.has(t.key)) await fire(r.user_id, t, realized, "💰");
-        }
+        await fire(r.user_id, PROFIT_THRESHOLDS.filter((t) => realized >= t.inr && !existing.has(t.key)), realized, "💰");
       }
       after = rows[rows.length - 1].user_id;
       if (rows.length < PAGE) break;
@@ -199,9 +200,7 @@ Deno.serve(async (req) => {
         const usdPart = (Number(r.bal_usd) || 0) + (Number(r.pos_usd) || 0);
         if (usdPart !== 0 && usdInr === null) { deferredPortfolio++; continue; }
         const value = (Number(r.bal_native) || 0) + (Number(r.pos_native) || 0) + usdPart * (usdInr ?? 0);
-        for (const t of PORTFOLIO_THRESHOLDS) {
-          if (value >= t.inr && !existing.has(t.key)) await fire(r.user_id, t, value, "🏆");
-        }
+        await fire(r.user_id, PORTFOLIO_THRESHOLDS.filter((t) => value >= t.inr && !existing.has(t.key)), value, "🏆");
       }
       after = rows[rows.length - 1].user_id;
       if (rows.length < PAGE) break;

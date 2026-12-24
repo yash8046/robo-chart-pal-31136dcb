@@ -10,7 +10,8 @@ import { authenticateRequest, fetchWithTimeout } from "../_shared/edgeGuard.ts";
 import { corsHeaders } from "../_shared/http/cors.ts";
 import { calculateCharges, setExitChargeUsdInr, type ChargeMarket } from "../_shared/tradingCharges.ts";
 import { fetchChart } from "../_shared/market/yahoo.ts";
-import { decodeSymbol, isQualifiedSymbol, providerRegion, resolveStockSymbols } from "../_shared/market/symbols.ts";
+import { featureOn } from "../_shared/featureFlags.ts";
+import { decodeSymbol, isQualifiedSymbol, providerRegion, providerSymbol, resolveStockSymbols } from "../_shared/market/symbols.ts";
 import { getMarketStatus } from "../_shared/tradingCalendar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -70,11 +71,17 @@ async function canonicalYahoo(symbol: string, clientYahoo?: string | null): Prom
   if (!sym) throw new TradeError("invalid_symbol", "Invalid symbol.");
   const { map } = await resolveStockSymbols(admin, [sym]);
   const resolved = map.get(sym);
+  // "IT" is an Indian fund and a US share. When the stock list has no entry and the
+  // app means the Indian one, refuse instead of trading at the price of the other.
+  if (resolved && clientYahoo && !isQualifiedSymbol(sym) && resolved === sym.toUpperCase()
+    && providerRegion(resolved) === "US" && providerRegion(decodeSymbol(clientYahoo)) === "IN") {
+    throw new TradeError("unknown_symbol", "This stock can't be traded right now.");
+  }
   if (resolved) return resolved;
   if (clientYahoo) {
     const y = decodeSymbol(clientYahoo);
     const base = y.replace(/\.(NS|BO)$/i, "");
-    if (base === decodeSymbol(sym) && (isQualifiedSymbol(y) || /^[A-Z.\-]{1,10}$/.test(y))) return y;
+    if (base === decodeSymbol(sym) && (isQualifiedSymbol(y) || /^[A-Z.\-]{1,10}$/.test(y))) return providerSymbol(y);
   }
   throw new TradeError("unknown_symbol", "This stock can't be traded right now.");
 }
@@ -379,6 +386,16 @@ Deno.serve(async (req) => {
   const parsed = Body.safeParse(raw);
   if (!parsed.success) return json({ error: "invalid_request", details: parsed.error.flatten().fieldErrors }, 400);
   const b = parsed.data;
+
+  // The admin pause stops new trades. Closing a holding always stays possible.
+  const opens = b.action === "stock_market" || b.action === "stock_bracket" || b.action === "crypto_market" || b.action === "crypto_place_order";
+  if (opens && await featureOn("paper_trading_kill", false)) {
+    return json({ error: "trading_paused", message: "Paper trading is paused right now. You can still close holdings." }, 423);
+  }
+  const buysCrypto = (b.action === "crypto_market" && b.side === "buy") || b.action === "crypto_place_order";
+  if (buysCrypto && !await featureOn("crypto_enabled", true)) {
+    return json({ error: "crypto_unavailable", message: "Crypto trading is turned off right now." }, 423);
+  }
 
   try {
     let out: unknown;

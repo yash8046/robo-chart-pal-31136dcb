@@ -1,7 +1,10 @@
 import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { getYahooBase } from "../_shared/apiSettings.ts";
-import { isTradingDay } from "../_shared/tradingCalendar.ts";
+import { providerSymbol } from "../_shared/market/symbols.ts";
+import { orderEndsAt } from "../_shared/market/orderLifetime.ts";
+import { holidayRowsToMap } from "../_shared/options/settings.ts";
+import { isTradingDay, setIndianHolidays } from "../_shared/tradingCalendar.ts";
 import { orderFillCopy } from "../_shared/notificationCopy.ts";
 
 const corsHeaders = {
@@ -280,11 +283,14 @@ Deno.serve(async (req) => {
   }
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const { data: holidays } = await supabase.from("trading_holidays")
+    .select("holiday_date,exchange,name,is_full_day").eq("exchange", "NSE");
+  if (holidays) setIndianHolidays(holidayRowsToMap(holidays));
   const indianOpen = isIndianMarketOpen();
   const usOpen = isUSMarketOpen();
 
   // COST OPTIMIZATION: when both exchanges are closed (nights, weekends, holidays)
-  // skip the entire run — no DB reads, no Yahoo calls, no FX fetches.
+  // skip the entire run — no order reads, no Yahoo calls, no FX fetches.
   if (!force && !indianOpen && !usOpen) {
     logTrace({ stage: "run_skipped_markets_closed" });
     return jsonResponse({ skipped: true, reason: "all_markets_closed" });
@@ -430,8 +436,9 @@ Deno.serve(async (req) => {
 
     for (const order of orders) {
       try {
-        const fetchSymbol = order.yahoo_symbol || order.symbol;
+        const fetchSymbol = providerSymbol(order.yahoo_symbol || order.symbol);
         const isIndian = isIndianSymbol(fetchSymbol);
+        const isCrypto = isCryptoSymbol(fetchSymbol);
         const base = {
           order_id: order.id,
           user_id: order.user_id,
@@ -442,22 +449,35 @@ Deno.serve(async (req) => {
           limit_price: order.limit_price,
           market_open: true, // 24/7 mode: candle replay always evaluates
         };
+        const expire = async (reason: string, stage: string, price: number | null = null) => {
+          const { data, error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: reason });
+          const failure = error?.message ?? data?.error;
+          if (failure) counters.errors++;
+          else counters.skipped++;
+          await trace({ ...base, stage, current_price: price, trigger_result: failure ? null : "expired", error: failure });
+        };
+
+        // The end of an order needs neither a price nor an open market. Checking it
+        // first releases the cash even when the share can no longer be quoted.
+        const endsAt = isCrypto ? null : orderEndsAt(order, isIndian ? "IN" : "US");
+        if (endsAt !== null && now >= endsAt && !force) {
+          await expire("expired_eod", "expiry");
+          continue;
+        }
+
+        // Per-asset market-open gate. Crypto trades 24/7; stocks must be in session.
+        const marketOpenForOrder = isCrypto ? true : (isIndian ? indianOpen : usOpen);
+        if (!marketOpenForOrder && !force) {
+          counters.skipped++;
+          await trace({ ...base, stage: "market_closed_skip", market_open: false, trigger_result: "market_closed" });
+          continue;
+        }
 
         const band = await getBand(fetchSymbol);
         if (band.high == null || band.low == null || band.last == null) {
           counters.errors++;
           results.push(`${order.symbol}: no price data`);
           await trace({ ...base, stage: "price_invalid", trigger_result: "no_price", error: band.error });
-          continue;
-        }
-
-        const fetchSymbol2 = fetchSymbol;
-        const isCrypto = isCryptoSymbol(fetchSymbol2);
-        // Per-asset market-open gate. Crypto trades 24/7; stocks must be in session.
-        const marketOpenForOrder = isCrypto ? true : (isIndian ? indianOpen : usOpen);
-        if (!marketOpenForOrder && !force) {
-          counters.skipped++;
-          await trace({ ...base, stage: "market_closed_skip", market_open: false, trigger_result: "market_closed" });
           continue;
         }
 
@@ -480,21 +500,7 @@ Deno.serve(async (req) => {
           continue;
         }
 
-        // BUG FIX: DAY orders with allow_market_fallback=true were being expired
-        // at market close BEFORE the market-fill path could run. That defeated
-        // the whole point of the "fill at market if limit not hit" toggle.
-        // Now: only expire early when either (a) the order is a bracket
-        // leg (SL/TP have no fallback semantics) or (b) allow_market_fallback
-        // is false. Otherwise fall through so the regular-limit branch below
-        // treats expires_at as a timeout and market-fills at the last price.
         const expiresAtReached = !!order.expires_at && now >= new Date(order.expires_at).getTime();
-        const isBracketLegOrder = order.order_category === "stop_loss" || order.order_category === "target";
-        if (expiresAtReached && (isBracketLegOrder || !order.allow_market_fallback)) {
-          const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "expired_eod" });
-          counters.skipped++;
-          await trace({ ...base, stage: "expiry", current_price: lastInr, error: error?.message });
-          continue;
-        }
 
         let triggered = false;
         let reason = "limit_triggered";
@@ -556,15 +562,11 @@ Deno.serve(async (req) => {
           if (useFallback || force) fillPrice = lastInr;
 
           if (!triggered && isIOC) {
-            const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "ioc_not_triggered" });
-            counters.skipped++;
-            await trace({ ...base, stage: "ioc_not_triggered", current_price: lastInr, trigger_result: "expired", error: error?.message });
+            await expire("ioc_not_triggered", "ioc_not_triggered", lastInr);
             continue;
           }
           if (!triggered && timedOut && !order.allow_market_fallback) {
-            const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "timeout_no_fill" });
-            counters.skipped++;
-            await trace({ ...base, stage: "timeout_no_fill", current_price: lastInr, trigger_result: "expired", error: error?.message });
+            await expire("timeout_no_fill", "timeout_no_fill", lastInr);
             continue;
           }
         }

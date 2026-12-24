@@ -11,38 +11,24 @@
 // cycle key means even multiple concurrent workers processing the same
 // event can only ever produce ONE credit grant per billing cycle.
 //
-// Google Play events currently take the Phase-C reconciler path directly
-// from RTDN; this worker focuses on Razorpay events. A `google_play` row
-// is left alone here (would be filled by a future google_play processor).
+// Google Play notifications never enter this inbox: payment-webhook reconciles
+// them directly.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { corsHeaders, jsonResponse } from "../_shared/google-play-payments.ts";
 import { isTrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 import { claimBatch, markProcessed, markRetryPending, markPermanent, type InboxRow } from "../_shared/payments/eventInbox.ts";
-import { processRazorpayEvent, resolveUserForSubscription } from "../_shared/payments/razorpayProcessor.ts";
-import type { RazorpaySubscription } from "../_shared/payments/razorpay.ts";
+import { isHandledRazorpayEvent, processRazorpayPayload, type RazorpayEventPayload } from "../_shared/payments/razorpayProcessor.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-async function isAuthorizedWorker(req: Request): Promise<boolean> {
-  // Scheduler (x-cron-secret) or service-role backend, via the shared guard.
-  if (await isTrustedJobCaller(req)) return true;
-  // Legacy shared secret, still used by razorpay-create-subscription.
-  const expected = Deno.env.get("BILLING_EVENTS_WORKER_SECRET") ?? "";
-  const presented = req.headers.get("x-worker-secret") ?? "";
-  if (!expected || expected.length !== presented.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ presented.charCodeAt(i);
-  return diff === 0;
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST" && req.method !== "GET") {
     return jsonResponse({ success: false, error: "Method not allowed" }, 405);
   }
-  if (!(await isAuthorizedWorker(req))) {
+  if (!(await isTrustedJobCaller(req))) {
     return jsonResponse({ success: false, error: "unauthorized" }, 401);
   }
 
@@ -68,56 +54,27 @@ Deno.serve(async (req) => {
   for (const row of batch) {
     try {
       if (row.provider !== "razorpay") {
-        // Google Play path is handled elsewhere; release the row back to retry_pending
-        // without incrementing further so it doesn't hot-loop.
-        await markRetryPending(admin, row.id, row.attempt_count, "non_retryable", "no_processor_for_provider");
+        // Google Play notifications are handled by payment-webhook directly.
+        await markPermanent(admin, row.id, "no_processor_for_provider");
         summary.ignored++;
         continue;
       }
 
-      const payload: any = row.payload ?? {};
-      const subscription: RazorpaySubscription | undefined = payload?.subscription;
-      if (!subscription?.id) {
-        await markPermanent(admin, row.id, "payload_missing_subscription");
+      const event = { ...(row.payload as RazorpayEventPayload), event: String(row.payload?.event ?? row.event_type ?? "") };
+      if (!isHandledRazorpayEvent(event)) {
+        await markPermanent(admin, row.id, "payload_incomplete");
         summary.permanent++;
         continue;
       }
-      const payment = payload?.payment ?? null;
-      const eventType: string = payload?.event ?? row.event_type ?? "";
-
-      // Re-resolve user each attempt — the whole point of the mapping_pending
-      // path is that user_subscriptions.razorpay_subscription_id gets
-      // populated by create-subscription after the webhook arrives.
-      let userId = row.user_id;
-      if (!userId) {
-        const resolved = await resolveUserForSubscription(admin, subscription);
-        userId = resolved.userId;
-        if (userId) {
-          await admin.from("billing_provider_events")
-            .update({ user_id: userId })
-            .eq("id", row.id);
-        }
-      }
-
-      if (!userId) {
-        await markRetryPending(admin, row.id, row.attempt_count, "mapping_pending", "user_mapping_not_committed");
-        summary.parked++;
-        continue;
-      }
-
-      const outcome = await processRazorpayEvent(admin, {
-        event: eventType,
-        subscription,
-        payment,
-        userId,
-        source: "retry_worker",
-      });
+      // The owner is resolved again on every attempt: the account mapping may
+      // have been written after the webhook arrived.
+      const outcome = await processRazorpayPayload(admin, event, "retry_worker");
 
       if (outcome.kind === "processed") {
         await markProcessed(admin, row.id);
         summary.processed++;
         console.log("billing worker processed", {
-          inboxId: row.id, subId: subscription.id, event: eventType,
+          inboxId: row.id, subId: event.subscription?.id, event: event.event,
           alreadyProcessed: outcome.alreadyProcessed, creditsAdded: outcome.creditsAdded,
         });
         continue;

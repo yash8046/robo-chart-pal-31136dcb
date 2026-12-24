@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getYahooBase } from "../_shared/apiSettings.ts";
 import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
+import { renamedSymbol } from "../_shared/market/symbols.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,22 +42,6 @@ const OPTIONAL_FIELDS: Array<{ key: keyof FundamentalResult; label: string }> = 
   { key: "dividendYield", label: "Dividend Yield" },
 ];
 
-const SYMBOL_ALIAS: Record<string, string> = {
-  ZOMATO: "ETERNAL.NS",
-  "ZOMATO.NS": "ETERNAL.NS",
-  TATAMOTORS: "TMPV.NS",
-  "TATAMOTORS.NS": "TMPV.NS",
-  "TATAMOTORS.BO": "TMPV.BO",
-  "M_M.NS": "M&M.NS",
-  M_M: "M&M.NS",
-  "M%26M.NS": "M&M.NS",
-  "M%26M": "M&M.NS",
-  "BRK.B": "BRK-B",
-  "BRK.A": "BRK-A",
-  SQ: "XYZ",
-  FB: "META",
-};
-
 function normalizeSymbolInput(value: string) {
   let decoded = value.trim();
   try {
@@ -76,7 +61,7 @@ function symbolCandidates(stock: StockRow) {
   const rawYahoo = normalizeSymbolInput(stock.yahoo_symbol || stock.symbol);
   const base = rawSymbol.replace(/\.NS$|\.BO$/i, "");
   const yahooBase = rawYahoo.replace(/\.NS$|\.BO$/i, "");
-  const mappedRaw = SYMBOL_ALIAS[rawSymbol.toUpperCase()] || SYMBOL_ALIAS[rawYahoo.toUpperCase()];
+  const mappedRaw = renamedSymbol(rawSymbol) || renamedSymbol(rawYahoo) || "";
   const preferNs = !rawYahoo.includes(".") && !rawYahoo.startsWith("^") && !/^[A-Z]{1,5}$/.test(rawYahoo);
 
   return uniq([
@@ -93,7 +78,7 @@ function symbolCandidates(stock: StockRow) {
     `${yahooBase}.BO`,
     rawSymbol.replace(/-/g, "."),
     rawSymbol.replace(/&/g, "_"),
-  ]).map((s) => SYMBOL_ALIAS[s.toUpperCase()] || s);
+  ]).map((s) => renamedSymbol(s) || s);
 }
 
 const getRaw = (obj: any): number | null => {

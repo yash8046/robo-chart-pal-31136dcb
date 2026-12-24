@@ -7,7 +7,7 @@ import { adminClient } from '../_shared/edgeGuard.ts';
 import { rejectUntrustedJobCaller } from '../_shared/auth/cronGuard.ts';
 import { createPushBatcher, must, startJobRun } from '../_shared/notifications/jobRun.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
-import { dailyCloses } from '../_shared/options/quote.ts';
+import { settlementCloses } from '../_shared/options/quote.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
 import { istDate } from '../_shared/options/instruments.ts';
 import type { FnoAccount } from '../_shared/options/ledger.ts';
@@ -30,7 +30,7 @@ Deno.serve(async req => {
   const run = await startJobRun(admin, 'fno-settle-expiries', { dry_run: dryRun });
   const c = run.counters;
   const batcher = createPushBatcher(admin, c, 'fno-settle-expiries');
-  const closes = new Map<string, Map<string, number> | null>();
+  const closeFor = settlementCloses();
   let settledPositions = 0, conflicts = 0;
   try {
     let after: string | null = null;
@@ -41,10 +41,7 @@ Deno.serve(async req => {
         c.records_examined++;
         const acct = must('fno_paper_accounts', await admin.from('fno_paper_accounts').select('state,version').eq('user_id', user_id).single()) as { state: FnoAccount; version: number };
         const orders = must('fno_orders', await admin.from('fno_orders').select('*').eq('user_id', user_id).in('status', ['pending', 'open'])) as FnoOrder[];
-        const result = await settleAccount(acct.state, orders, Date.now(), async (inst, ymd) => {
-          if (!closes.has(inst.symbol)) { try { closes.set(inst.symbol, await dailyCloses(inst)); } catch { closes.set(inst.symbol, null); } }
-          return closes.get(inst.symbol)?.get(ymd) ?? null;
-        });
+        const result = await settleAccount(acct.state, orders, Date.now(), closeFor);
         if (!result.changedAny) continue;
         if (dryRun) { settledPositions += result.settled.length; continue; }
         const { data: v, error } = await admin.rpc('fno_commit_account', { _user_id: user_id, _expected_version: acct.version, _state: result.account, _orders: result.changed, _trades: result.trades });
