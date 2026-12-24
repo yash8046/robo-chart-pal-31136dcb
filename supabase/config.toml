@@ -101,6 +101,15 @@ verify_jwt = false
 [functions.apple-notifications]
   verify_jwt = false
 
+[functions.fno-check-orders]
+  verify_jwt = false
+
+[functions.gtt-eval]
+  verify_jwt = false
+
+[functions.amo-release]
+  verify_jwt = false
+
 [functions.process-billing-events]
   verify_jwt = false
 
@@ -111,4 +120,40 @@ verify_jwt = false
   verify_jwt = false
 
 [functions.reconcile-razorpay-subscriptions]
+  verify_jwt = false
+
+# The function signs users in itself (authenticateRequest), or serves guests with
+# a rate limit or public data only. Keep these entries: without them a deploy
+# turns the gateway check on and blocks guests and foreign project tokens.
+[functions.algo-bot]
+  verify_jwt = false
+
+[functions.compare-charts]
+  verify_jwt = false
+
+[functions.explain-chart]
+  verify_jwt = false
+
+[functions.explain-trade]
+  verify_jwt = false
+
+[functions.fno-ai-insight]
+  verify_jwt = false
+
+[functions.fno-paper]
+  verify_jwt = false
+
+[functions.journal-review]
+  verify_jwt = false
+
+[functions.market-data]
+  verify_jwt = false
+
+[functions.nl-to-strategy]
+  verify_jwt = false
+
+[functions.tools-symbol-logo]
+  verify_jwt = false
+
+[functions.user-cadence-policy]
   verify_jwt = false
