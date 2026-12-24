@@ -4,35 +4,32 @@
 
 | Part | How it goes live | Automatic? |
 |---|---|---|
-| Edge Functions (`supabase/functions/*`) | Deployed by the Lovable agent on change | Yes, immediately |
-| Database changes | Drizzle migration tool (agent) — see doc 05 | Yes, on apply |
+| Edge Functions (`supabase/functions/*`) | Own project: Supabase CLI. Lovable Cloud: Lovable agent. See [Two backends](../ARCHITECTURE.md#two-backends) | No: a push to GitHub alone does not deploy them |
+| Database changes | Same split — see doc 05 | No |
 | Website (algoinsight.in, www) | Lovable **Publish** | **No** — needs Publish click |
-| Android app | `npm run build:native` → `npm run android:sync` → Android Studio release AAB → Play Console | No |
+| Android app | `npm run android:sync` (builds first) → Android Studio release AAB → Play Console | No |
 | iOS app | `npm run ios:build` → Xcode / Xcode Cloud (`ci_scripts/ci_post_clone.sh`) → App Store | No |
 
 Publishing the website does **not** update installed apps; native apps bundle their own `dist` (`capacitor.config.ts`, `webDir: dist`).
 
 ## 2. Versions [REPO]
-- `package.json` 5.7.0; Android `versionCode 57`, `versionName "5.7"`.
-- Store state of 5.7 [UNVERIFIED].
-- Forced-update gate: `app_releases.minimum_supported_build` (checked by `useUpdateCheck`). Set to 57 only after 5.7 is live in both stores; then apply `docs/pending-lock-direct-trade-writes.sql`.
+- December 2026: `package.json` 5.7.0; Android `versionCode 601`, `versionName "6.01"`; iOS 5.9.1 (591).
+- Forced-update gate: `app_releases.minimum_supported_build` (checked by `useUpdateCheck`). Raise it only after the new version is live in both stores.
 
 ## 3. Build scripts [REPO]
 - `prebuild`/`predev`: `scripts/generate-sitemap.ts`; `postbuild`: `scripts/prerender-seo.ts`.
+- On Windows `android:sync` needs `--script-shell="C:/Program Files/Git/bin/bash.exe"`.
 - `android:sync` also runs `ensure-admob-android.mjs` (re-injects AdMob App ID).
 - `ios:sync` runs Google sign-in config + Apple sign-in SPM + Google audience patches; `postinstall` repeats the patches.
 
-## 4. Pending releases (as of 2026-10-12)
-1. Publish website — needed for Android Apple callback page and `/email-signature-logo.png` (prod 404).
-2. Build and ship 5.7 (Android + iOS).
-3. Real-device Android Apple test.
-4. Set minimum_supported_build = 57, then the direct-write lock.
+## 4. Pending releases
+See [PROJECT_AUDIT_REPORT.md](../PROJECT_AUDIT_REPORT.md#release-order).
 
 ## 5. Daily operations
 Run the health checks in doc 04 §health: negative cash, stuck `email_dispatches` (pending/unknown > 1 h), failed `notification_job_runs`, `billing_provider_events` with attempts ≥ 12, pending Google Play purchases (KI-11).
 
 ## 6. Secrets in use (names only) [REPO]
-RESEND_API_KEY, LOVABLE_API_KEY (AI gateway), cron secret via `public.get_cron_secret()`, BILLING_EVENTS_WORKER_SECRET, RETRY_PENDING_PURCHASES_SECRET, Razorpay key/secret/webhook secret, Google Play service account, Apple shared credentials, FCM service account. Exact current list: check Cloud secrets [UNVERIFIED in this batch].
+RESEND_API_KEY, LOVABLE_API_KEY (AI gateway), cron secret via `public.get_cron_secret()`, RETRY_PENDING_PURCHASES_SECRET, Razorpay key/secret/webhook secret, Google Play service account, Apple shared credentials, FCM service account. Set them in both projects; check with `npx supabase secrets list --remote=<project>`.
 
 ## 7. Incident quick actions
 | Symptom | First check |

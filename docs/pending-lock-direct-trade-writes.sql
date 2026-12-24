@@ -1,3 +1,4 @@
+-- SUPERSEDED: do not run. Replaced by supabase/migrations/20261223130000_close_client_writes.sql.
 -- Apply ONLY after app build 57 is live in the stores and app_releases.minimum_supported_build = 57.
 -- Blocks the app from editing cash, holdings and trade history directly; all changes go through paper-trade.
 REVOKE INSERT, UPDATE, DELETE ON public.portfolio_balance FROM authenticated, anon;

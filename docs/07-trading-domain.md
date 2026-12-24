@@ -1,5 +1,7 @@
 # 07 — Trading Domain
 
+> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](../ARCHITECTURE.md). Amounts are stored in the currency of the account (rupees), also for US shares and crypto.
+
 ## Model
 Virtual (paper) money only. Per user and market: `portfolio_balance` (`balance`, `locked_balance` reserved for pending orders). Holdings: `paper_positions`. History: `paper_trades` (price, quantity, total, pnl, charges, charges_breakdown, net_amount). Crypto prices are USD from Binance, converted to INR with a live rate; Indian stocks need `.NS`.
 
@@ -10,12 +12,12 @@ The function:
 1. Authenticates the user.
 2. Fetches the price itself (Yahoo for stocks; Binance `ticker/24hr` with `data-api.binance.vision` fallback; price must be > 0 and fresh ≤ 60 s). Client-sent prices are ignored. Unknown symbol → 400; no fresh price → 503.
 3. Checks market hours for stocks.
-4. Calls a service-role-only RPC (`pt_market_buy`, `pt_market_sell`, `pt_crypto_place_order`, `pt_crypto_fill_order`, `pt_crypto_cancel_order`, `place_bracket_order`, `execute_bracket_leg`, `sell_sip_units`).
+4. Calls a service-role-only RPC (`pt_market_buy_v2`, `pt_market_sell_v2`, `pt_crypto_place_order`, `pt_crypto_fill_order`, `pt_crypto_cancel_order`, `place_bracket_order`, `execute_bracket_leg`, `sell_sip_units`).
 
 ## Invariants and how they are enforced
 | Invariant | Mechanism |
 |---|---|
-| No fake prices | Server price fetch; RPCs not executable by clients (after KI-1 lock) |
+| No fake prices | Server price fetch; RPCs not executable by clients |
 | Cash ≥ 0 / free cash = balance − locked | RPC locks `portfolio_balance … FOR UPDATE`, checks free cash before buy |
 | Can't sell more than held | `pt_market_sell` sums long positions under lock, FIFO reduce/delete |
 | Idempotency (double tap / retry) | Client supplies a trade id; inside the lock, an existing `paper_trades.id` returns `result: duplicate` without moving money (`0006_server_trade_engine.sql`) |
@@ -24,8 +26,7 @@ The function:
 | Charges | `_shared/tradingCharges.ts` (mirrors `src/lib/tradingCharges.ts`, covered by `tradingCharges.test.ts`) |
 
 ## Known gaps
-- KI-1: clients can still write the three tables directly until the lock SQL is applied.
-- KI-2: two negative-cash accounts predate the server path.
+- KI-1: waits for the release of migration `20261223130000_close_client_writes.sql`.
 - Delisted crypto: pairs in `BREAK` status on Binance yield 503; such positions were closed at last known price (2026-10). Re-check `exchangeInfo` periodically.
 
 ## Reconciliation queries

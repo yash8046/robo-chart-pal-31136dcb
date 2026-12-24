@@ -1,5 +1,7 @@
 # 00 — Executive Audit
 
+> Audit of October 2026, kept as history. The current one is [PROJECT_AUDIT_REPORT.md](../PROJECT_AUDIT_REPORT.md).
+
 Status: Batch 1 of 5 (generated 2026-10-12). Evidence labels used throughout the handbook:
 
 - **[REPO]** confirmed by reading repository files
@@ -27,7 +29,7 @@ Backend: Lovable Cloud (managed Supabase: Postgres, Auth, Edge Functions, pg_cro
 | Automated test files | 11 (61 tests passing at last run) [TEST] |
 
 ## Top risks (ordered)
-1. **Direct client writes to cash/positions/trades still permitted.** The server trade path (`paper-trade`) is live, but the grant lock (`docs/pending-lock-direct-trade-writes.sql`) is not applied until build 57 is the minimum supported build. [REPO]
+1. **Write rights on practice-money tables.** Fixed by migration `20261223130000_close_client_writes.sql`; see [the current report](../PROJECT_AUDIT_REPORT.md#release-order). [REPO]
 2. **Two accounts with negative virtual cash** remain uncorrected pending owner decision. [LIVE]
 3. **Android Apple Sign-In** rebuilt with PKCE but never tested on a device; installed 5.6 still has the broken flow. [REPO]
 4. **Low test coverage** of backend logic: no automated tests for edge functions, RPCs, billing or notifications. [REPO]

@@ -1,11 +1,13 @@
 # 03 — Database Schema
 
+> Written in October 2026 and corrected in December 2026. Current overview: [DATABASE.md](../DATABASE.md), with every table, job and pending migration.
+
 Snapshot taken 2026-10-12 against the live database [LIVE]. Postgres 17.6, database size 319 MB.
 
 ## Totals [LIVE]
 | Object | Count |
 |---|---|
-| Public tables | 97 (all RLS-enabled) |
+| Public tables | 97 in October, 125 in December (all RLS-enabled) |
 | Tables with RLS but no policies (server-only) | 2: `email_dispatches`, `notification_job_checkpoints` |
 | Public functions | 222 (189 `SECURITY DEFINER`) |
 | Non-internal triggers on public tables | 74 |
@@ -16,7 +18,7 @@ Snapshot taken 2026-10-12 against the live database [LIVE]. Postgres 17.6, datab
 Exact columns/types: `src/integrations/supabase/types.ts` (auto-generated from the live schema) is the authoritative typed reference [REPO]. Do not edit it.
 
 ## Grants note [LIVE]
-`anon` and `authenticated` hold table-level SELECT/INSERT on every public table checked; protection relies entirely on RLS policies. Tightening grants per table is tracked in doc 11 (Batch 4). Trading tables get revoked writes in `docs/pending-lock-direct-trade-writes.sql` (KI-1).
+`anon` and `authenticated` hold table-level SELECT/INSERT on every public table checked; protection relies entirely on RLS policies. Write rights on money tables are removed by migration `20261223130000_close_client_writes.sql`.
 
 ## Domains and principal tables
 | Domain | Tables |
@@ -44,7 +46,6 @@ Exact columns/types: `src/integrations/supabase/types.ts` (auto-generated from t
 | stock_quotes_cache | 397 | 5 MB |
 | credit_ledger | 2.7k | 2.2 MB |
 | paper_trades | 1.8k | 0.8 MB |
-| profiles / portfolio_balance | ~585 | 0.3 MB |
 
 ## Integrity rules enforced in the database [REPO]
 - Ledger immutability: `credit_ledger_immutable`, `abuse_events_immutable` triggers.

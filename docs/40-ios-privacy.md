@@ -6,12 +6,12 @@
 - Apple first-authorization name is stored on the device. Later logins reuse it; unavailable names display `Trader`. No extra name prompt or app-initiated name metadata update occurs on iOS. Email/password signup on iOS omits the optional name field.
 - Region/currency, theme, avatar and chart UI preferences remain local. Account keys isolate device preferences. No server cash/balance conversion is introduced.
 - Timezone preferences remain local; remote notification delivery settings still reach the server because scheduled push requires them. Existing server notification timezone is not updated from iOS.
-- Firebase automatic analytics, product analytics and update analytics are disabled on native iOS. Native startup no longer requests ATT authorization.
+- Firebase automatic analytics, product analytics and update analytics are disabled on native iOS. For the ads SDK, native startup requests ATT authorization once the app is active and starts Google Mobile Ads only after the user answers (`AdsBootstrap.swift`).
 - Android and web retain their existing paths.
 
 ## Required operational data: not a zero-collection app
 
-Authentication still exchanges Apple identity/email credentials with the auth service and creates the required account row. Provider-managed identity claims may be stored by that service. Completion/access checks, live practice ledgers, purchases, entitlements, credits and security records remain server-authoritative. Remote notifications require device tokens and delivery settings. Ad SDKs can still process delivery/device data; removing an ATT prompt does not certify zero SDK data collection. Existing stored profile data has not been deleted.
+Authentication still exchanges Apple identity/email credentials with the auth service and creates the required account row. Provider-managed identity claims may be stored by that service. Completion/access checks, live practice ledgers, purchases, entitlements, credits and security records remain server-authoritative. Remote notifications require device tokens and delivery settings. Ad SDKs can still process delivery/device data; the ATT answer does not certify zero SDK data collection, so App Store Connect must declare Device ID as used for tracking. Existing stored profile data has not been deleted.
 
 Making all functional data local while preserving these services is not possible in the current architecture. This change removes personal-information prompts and optional telemetry, not authentication, accounting or third-party operational records. App Store privacy declarations must reflect the remaining collection.
 

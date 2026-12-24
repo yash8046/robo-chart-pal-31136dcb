@@ -1,17 +1,21 @@
 # 05 — Migration Runbook
 
+> Migrations that are waiting for release, and their order: [DATABASE.md](../DATABASE.md#migrations).
+
+> The numbers below describe Lovable Cloud. For the own project see [Two backends](../ARCHITECTURE.md#two-backends).
+
 ## Two directories, one database [REPO][LIVE]
 | Path | Files | Tracking table (live) | Period | Status |
 |---|---|---|---|---|
-| `supabase/migrations/` | 324 `.sql` | `supabase_migrations.schema_migrations` — 326 rows, last `20261007082807` | 2026-03-20 → 2026-10-07 | Historical + still written by Lovable's built-in migration tool |
-| `drizzle/migrations/` | 9 (`0000`–`0008`) + `meta/` | `drizzle.__drizzle_migrations` — 9 rows | 2026-10 | Current path used by the agent's Drizzle migration tool |
+| `supabase/migrations/` | 338 `.sql` (December 2026) | `supabase_migrations.schema_migrations` — 326 rows, last `20261007082807` | 2026-03-20 → 2026-10-07 | Historical + still written by Lovable's built-in migration tool |
+| `drizzle/migrations/` | 47 (December 2026) + `meta/` | `drizzle.__drizzle_migrations` — 9 rows | 2026-10 | Current path used by the agent's Drizzle migration tool |
 
 They are **not** duplicates: key objects introduced by the Drizzle files (`notif_eligible_devices`, `market_session_due_users`, `push_deliveries`, `pt_market_sell`, `email_dispatches`) appear in no `supabase/migrations/` file [REPO, grep-checked]. Together they are the full history, applied to the **same** database. The 2-row difference between 324 files and 326 tracked rows means two tracked versions have no file in the repo [LIVE] — schema produced by them is only recoverable from the live database (`pg_dump --schema-only`).
 
 ### Rules
 1. Never re-run either directory against the existing database.
 2. To rebuild from scratch, use a schema dump of production (doc 15), not file replay — replay is unverified and the 2 missing files make it incomplete.
-3. New changes: one path only. In Lovable, the agent's migration tool writes to `drizzle/migrations/`. Outside Lovable, pick one tool (recommend Supabase CLI or plain SQL files) and stop writing to the other.
+3. New changes: one path only. In Lovable, the agent's migration tool writes to `drizzle/migrations/`. For the own project use files in `supabase/migrations/` with the Supabase CLI.
 4. `drizzle/schema.ts` is a blank placeholder; there are no Drizzle ORM models. Do not run `drizzle-kit generate/pull`.
 
 ## Drizzle migrations (purpose) [REPO]

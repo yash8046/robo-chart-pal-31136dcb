@@ -1,10 +1,12 @@
 # 02 — Repository File Catalog
 
+> For the folders of today see [AGENTS.md](../AGENTS.md#folders).
+
 Machine-readable inventory: [`inventory/files.csv`](inventory/files.csv) — every tracked file with area, size and audit status. Excluded: `android/app/src/main/assets/public/**` (generated web bundle copied by `cap sync`), `android/.gradle/**` (build cache), `.env` (auto-generated, contains only publishable values).
 
-Audit status values: `inventoried` (listed and categorised, not line-reviewed), `reviewed` (read in full for this handbook), `reviewed+tested`. Batch 5 updates statuses.
+Audit status values: `inventoried` (listed and categorised, not line-reviewed), `reviewed` (read in full for this handbook), `reviewed+tested`. The CSV lists the files of October 2026; it is not updated any more.
 
-## Counts by area [REPO]
+## Counts by area (October 2026) [REPO]
 | Area | Files | Location | Notes |
 |---|---|---|---|
 | supabase-migration | 324 | `supabase/migrations/` | Timestamped SQL, historical schema |
@@ -25,7 +27,7 @@ Audit status values: `inventoried` (listed and categorised, not line-reviewed), 
 
 ## Security-critical files (to be `reviewed` in Batches 3–4)
 - `supabase/functions/paper-trade/index.ts` — sole client trade path
-- `supabase/functions/_shared/auth/{authGuard,cronGuard}.ts`, `_shared/edgeGuard.ts`
+- `supabase/functions/_shared/auth/{adminCaller,cronGuard,googleOidc}.ts`, `_shared/edgeGuard.ts`
 - `supabase/functions/_shared/google-play-payments.ts`, `_shared/payments/*`, `verify-apple-purchase`, `razorpay-*`, `payment-webhook`
 - `supabase/functions/send-transactional-email`, `request-password-reset`, `send-push`
 - `src/lib/{capacitorAuth,androidApplePkce,appleAuthFlow}.ts`, `src/pages/{AuthPage,AuthCallbackPage,NativeAuthRelay}.tsx`

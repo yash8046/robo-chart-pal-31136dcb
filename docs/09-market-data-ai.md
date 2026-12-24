@@ -1,5 +1,7 @@
 # 09 — Market Data & AI
 
+> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](../ARCHITECTURE.md).
+
 ## Sources [REPO]
 | Data | Source | Path |
 |---|---|---|
@@ -17,12 +19,12 @@ Caching: `stock_quotes_cache` (daily cleanup), in-isolate memo (`_shared/cache`)
 Failure policy: missing prices are reported, never treated as zero/not-moving; trade path returns 503 when no fresh price.
 
 ## AI [REPO]
-- Gateway: Lovable AI Gateway, default model `google/gemini-3.6-flash` (`_shared/ai/aiClient.ts`).
+- Gateway: Lovable AI Gateway, model fixed in `_shared/ai/modelPolicy.ts`.
 - Functions: `ai-analysis` (jobs in `ai_analysis_jobs`, unlocks), `algo-bot`, `compare-charts`, `explain-chart`, `explain-trade`, `nl-to-strategy`, `ai-explanation`.
 - Metering: `consume_credits_v2`, `ai_usage` (tokens/cost), `ai_daily_quotas` + `check_ai_daily_token_quota`, `ai_rate_limits` + `check_rate_limit`, cache `ai_insights_cache`.
 - Compliance: outputs are observational only (BULLISH/BEARISH/NEUTRAL bias); no buy/sell recommendations, targets, stop losses or guarantees (SEBI/SEC non-advisory).
 
 ## Findings
-- `ai-explanation` has no caller check (F-06-1) → unmetered AI cost if discovered.
+- `ai-explanation` needs a signed-in user since October 2026.
 - Yahoo is unofficial; crumb/cookie changes (noted in `validate-stock-fundamentals`) can break fundamentals. No contractual SLA.
 - Binance delistings require periodic `exchangeInfo` review (2026-10 incident).

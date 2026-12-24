@@ -1,5 +1,7 @@
 # 01 — System Architecture
 
+> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](../ARCHITECTURE.md).
+
 ## Components
 ```text
  Android app (Capacitor)   iOS app (Capacitor)   Web (algoinsight.in)   SEO shell (prerendered)
@@ -26,9 +28,9 @@ All items [REPO]; cron → function wiring [LIVE].
 - Native-only code is gated by `Capacitor.isNativePlatform()` / `getPlatform()` (`src/lib/isNative.ts`).
 
 ## Backend
-- **Edge Functions** (`supabase/functions/*`, 68). `verify_jwt=false` is common; auth is done in code via `_shared/auth/authGuard.ts`, `_shared/edgeGuard.ts`, or `_shared/auth/cronGuard.ts` (13 scheduler-only functions).
-- **Database**: ~97 public tables, ~212 functions, enum `app_role`. Money-moving logic in `SECURITY DEFINER` RPCs (`pt_market_sell`, `process_google_play_payment`, `consume_credits_v2`, …).
-- **Scheduling**: 41 pg_cron jobs [LIVE] — SQL maintenance (cleanup, credit allocation, plan expiry) and HTTP calls to functions (orders every 5 min, notifications, reconcilers, billing inbox every 5 min, account purge daily).
+- **Edge Functions** (`supabase/functions/*`, 87). `verify_jwt=false` is common; auth is done in code via `_shared/edgeGuard.ts` (users), `_shared/auth/adminCaller.ts` (staff), `_shared/payments/razorpayHttp.ts` (website payments) or `_shared/auth/cronGuard.ts` (scheduler).
+- **Database**: 125 public tables, 263 functions, enum `app_role`. Money-moving logic in `SECURITY DEFINER` RPCs (`pt_market_sell`, `process_google_play_payment`, `consume_credits_v2`, …).
+- **Scheduling**: 43 pg_cron jobs [LIVE] — SQL maintenance (cleanup, credit allocation, plan expiry) and HTTP calls to functions (orders every 5 min, notifications, reconcilers, billing inbox every 5 min, account purge daily).
 
 ## Key flows (detail in Batch 3 docs)
 | Flow | Path |
@@ -42,4 +44,4 @@ All items [REPO]; cron → function wiring [LIVE].
 | Auth | Supabase Auth; Apple on Android via PKCE + `https://algoinsight.in/auth/callback?native=1` bridge |
 
 ## Environments
-One Lovable Cloud instance serves preview and production [LIVE]. No staging database. Native builds are produced locally (`npm run android:sync`, `npm run ios:build`); Xcode Cloud hook in `ci_scripts/`. No GitHub Actions workflows in repo [REPO].
+Two live backends since December 2026: the own Supabase project (current app builds) and Lovable Cloud (published website, older apps), see [ARCHITECTURE.md](../ARCHITECTURE.md#two-backends). No staging database. Native builds are produced locally (`npm run android:sync`, `npm run ios:build`); Xcode Cloud hook in `ci_scripts/`. No GitHub Actions workflows in repo [REPO].

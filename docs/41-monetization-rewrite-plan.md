@@ -1,5 +1,7 @@
 # 41 · Monetization & Tiering Rewrite — Implementation Plan
 
+> Plan, not the current state. Today every paid plan, Basic included, trades in the cloud, and accounts with older cloud trades stay there. See [AGENTS.md](../AGENTS.md#business-rules).
+
 Scope: Delete daily credits + daily rewards. Keep AI features credit-gated (signed-in free users can still use AI while credits remain). Bring back guest mode as the primary free experience. Free + guest = on-device data only. Paid plans (Pro ₹299 / Elite ₹499) = cloud data + realtime cadence. Server-only features (AMO, limit, bracket, SIP, live streaming) stay paid.
 
 ZeroStake (`libapp.strings` in APK) is the architectural reference. Key patterns pulled from REA inspection:

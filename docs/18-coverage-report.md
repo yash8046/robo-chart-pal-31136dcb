@@ -1,5 +1,7 @@
 # 18 — Handbook Verification and Coverage Report (Batch 5)
 
+> State of October 2026, kept as history.
+
 Date: 2026-10-12. The audit is **documented, not complete**: items below marked open remain open.
 
 ## 1. Documents

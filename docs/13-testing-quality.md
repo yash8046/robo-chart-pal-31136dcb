@@ -1,6 +1,8 @@
 # 13 — Testing and Quality
 
-## 1. Automated tests [TEST, run 2026-10-12 04:52 UTC]
+> State of October 2026. Commands of today: [README.md](../README.md#tests). Latest results: [PROJECT_AUDIT_REPORT.md](../PROJECT_AUDIT_REPORT.md#14-tests-and-results).
+
+## 1. Automated tests of October 2026
 `bunx vitest run` → **10 files, 61 tests, all passing** (4.6 s).
 
 | File | Covers |
@@ -17,9 +19,9 @@
 
 Config: `vitest.config.ts`, setup `src/test/setup.ts`. Playwright config exists (`playwright.config.ts`, default Lovable preset) but **no e2e specs are in the repo** [REPO].
 
-## 2. Gaps (no automated coverage) [REPO]
+## 2. Gaps in October 2026
 - `paper-trade` function and pt_* RPCs (cash ≥ 0, FIFO, idempotency) — only live-tested manually (doc 07).
-- Billing: Razorpay/Google Play/Apple verification, billing_provider_events worker.
+- Billing (closed in December 2026: `src/test/payments/`).
 - Notifications: batcher, push_alert_claim, email_dispatches lease.
 - cronGuard and user/admin guards.
 - No Deno tests for Edge Functions; no CI pipeline in repo except `ci_scripts/ci_post_clone.sh` (Xcode Cloud).
