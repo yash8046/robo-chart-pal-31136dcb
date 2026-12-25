@@ -1,6 +1,6 @@
 # 06 — Backend Functions
 
-All 87 functions with caller check, input, answer and errors are in [API_DOCUMENTATION.md](../API_DOCUMENTATION.md). Rules for writing one: [supabase/functions/AGENTS.md](../supabase/functions/AGENTS.md).
+All 87 functions with caller check, input, answer and errors are in [API_DOCUMENTATION.md](API_DOCUMENTATION.md). Rules for writing one: [supabase/functions/AGENTS.md](../supabase/functions/AGENTS.md).
 
 ## Findings of October 2026 (all closed)
 - F-06-1: seven functions had no caller check. Fixed on 2026-10-12, see doc 11.

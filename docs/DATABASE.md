@@ -85,7 +85,7 @@ Amounts are **account rupees**. `currency` only says how the account shows them.
 | `order_execution_runs` | One row per run of the order job. | `id` | — | staff: read | `(started_at↓)` |
 | `order_execution_events` | What each run did with each order. | `id` | run_id → order_execution_runs cascade | own: read | `(run_id, created_at↓)`, `(order_id, created_at↓)` |
 | `idempotency_keys` | Keys that make a repeated request a no-op. | `scope,key` | — | server only | `(user_id, created_at↓)`, `(expires_at)` |
-| `custom_margin_settings` | Margin settings of Pro users. | `user_id` | — | own: read | — |
+| `custom_margin_settings` | Margin settings of Pro and Elite users, Indian and US shares apart. | `user_id` | — | own: read | — |
 | `custom_margin_audit` | Before and after of each margin change. | `id` | — | staff: read | — |
 
 ### SIP
@@ -183,6 +183,7 @@ See [PAYMENT_DOCUMENTATION.md](PAYMENT_DOCUMENTATION.md). `purchases.amount` hol
 | `broadcast_notifications` | Messages to everyone. | `id` | — | staff: read · everyone: read | unique `(category, ((data ->> 'dedupe_key'))) WHERE (data ? 'dedupe_key')`; `(created_at↓)` |
 | `broadcast_notification_reads` | Who has read which broadcast. | `id` | broadcast_id → broadcast_notifications cascade | own: read, write | unique `(broadcast_id, user_id)`; `(user_id)` |
 | `notification_preferences` | Switches and quiet hours per user. | `id` | — | own: read, write | unique `(user_id)` |
+| `price_alerts` | Price alerts of an account, at most 50 active. New in `20261224180000`. | `id` | user_id → auth.users cascade | own: read, add, delete | see the migration |
 | `device_tokens` | Push tokens per device. | `id` | — | own: read, write | unique `(user_id, token)`, `(token)`; `(user_id)`, `(token)` |
 | `push_alerts` | One row per tracked push. | `alert_key` | — | staff: read | `(updated_at)` |
 | `push_deliveries` | Result per device. | `id` | alert_key → push_alerts cascade | staff: read | unique `(alert_key, user_id, device_id)`; `(alert_key, device_id)`, `(created_at)` |
@@ -282,7 +283,7 @@ Columns per table, without `id`, `created_at` and `updated_at`. The exact types 
 - **order_execution_runs:** error?, error_count, failed_count, filled_count, finished_at?, force, indian_market_open, metadata, pending_count, skipped_count, source, started_at, status, triggered_count, us_market_open
 - **order_execution_events:** current_price?, error?, limit_price?, market_open?, metadata, order_category?, order_id?, rpc_name?, rpc_result?, run_id?, side?, stage, symbol?, trigger_result?, user_id?, yahoo_symbol?
 - **idempotency_keys:** completed_at?, expires_at, http_status?, key, request_hash?, response?, scope, status, user_id?
-- **custom_margin_settings:** crypto_leverage, fno_margin_pct?, pledge_charge, stock_interest_pct, stock_leverage, unpledge_charge, user_id
+- **custom_margin_settings:** crypto_leverage, fno_margin_pct?, pledge_charge, stock_interest_pct, stock_leverage, unpledge_charge, us_stock_interest_pct², us_stock_leverage², user_id (² from `20261224170000`)
 - **custom_margin_audit:** actor_id?, new_settings?, old_settings?, user_id
 
 </details>
@@ -511,7 +512,8 @@ This is the full list, as on Lovable Cloud. What runs on the own project today: 
 | Job | Schedule | Does |
 |---|---|---|
 | `execute-limit-orders-hourly-24x7` | every 5 min | function `execute-limit-orders` |
-| `fno-check-orders`, `gtt-eval` | each minute, `3-10 * * 1-5`, only while needed | F&O orders and GTTs |
+| `fno-check-orders`, `gtt-eval` | each minute, `3-10 * * 1-5`, only while needed; own project `3-18`, after the NSE close only for commodities | F&O orders and GTTs |
+| `watch-prices` | every minute, calls the function only while an alert or a crypto order is active; added by `20261224180000` | price alerts, crypto orders |
 | `amo-release` | 03:42, 03:50 weekdays | after-market orders |
 | `fno-settle-expiries-close`, `-catchup` | 10:20, 03:50 weekdays | F&O expiry |
 | `fno-replay-ingest-daily` | 10:35 weekdays | replay data |
@@ -573,7 +575,7 @@ There are two folders:
 | Folder | Files | Use |
 |---|---|---|
 | `drizzle/migrations` | 47, up to `0045` | Applied by the Lovable agent. Two files start with `0011`; both are applied, do not rename them. |
-| `supabase/migrations` | 342 | Main history. Lovable Cloud is at `20261007082807`. |
+| `supabase/migrations` | 347 | Main history. Lovable Cloud is at `20261007082807`. |
 
 **State on 2026-12-24,** in the order in which the files belong:
 
@@ -597,6 +599,11 @@ There are two folders:
 | `20261224130000_short_cover_cash` | Closing a short costs its loss and the charges, not the price of the shares; only an intraday sale opens a short; limit sales count owned shares only. Own project only: it stops on Lovable Cloud | yes |
 | `20261224140000_reserved_cash_and_short_pnl` | SIP purchases leave reserved cash alone; leaderboards, admin user page and milestones count shorts the right way round. Both backends | yes |
 | `20261224150000_job_http_timeout` | Scheduled calls wait up to 55 seconds. Changes only the text of the jobs. Both backends | yes |
+| `20261224160000_commodity_hours_and_fno_jobs` | Commodity orders and GTTs are checked until 23:30 IST; adds the jobs for after-market orders and expiry settlement. **Applying it switches the jobs on.** After the functions `fno-check-orders`, `gtt-eval`, `amo-release`, `fno-settle-expiries` | yes, own project |
+| `20261224170000_margin_per_market` | Own margin settings for US shares; only the values sent are saved. Before the new app. Both backends | yes, own project |
+| `20261224180000_price_alerts_and_notices` | Table `price_alerts`, inbox text of filled orders, switch `market_notices_enabled`, jobs `watch-prices` and `notify-plan-expiry`. **Applying it switches the jobs on.** After the functions `send-push`, `watch-prices`, `notify-plan-expiry` | yes, own project |
+| `20261224190000_watchlist_and_portfolio_notices` | Optional: jobs for big moves in the watchlist and the practice portfolio, three times on a weekday. After `send-push` and the two functions | **no** |
+| `20261225100000_fno_closing_times` | The two minute jobs for F&O orders and GTTs run until the new closing times: 15:45 IST for NSE and BSE, 23:55 for MCX in winter. Own project. After the functions `fno-check-orders` and `gtt-eval` | yes, own project (25 December 2026) |
 
 Some versions have another number in the own project, because they were applied by hand. Three migrations of 4 December 2026 exist **only there** and have no file: `pt_short_sell_and_cover`, `pt_market_buy_covers_short_first` and `unify_fno_cash_with_portfolio_balance` (it also changed balances once, so never run it again). Read them with `select statements from supabase_migrations.schema_migrations where version like '202612042%'`.
 
@@ -609,9 +616,9 @@ npm install --prefix /path/to/folder embedded-postgres@17 pg@8
 THROWAWAY_PG_DIR=/path/to/folder npx vitest run src/test/db
 ```
 
-`fnoSharedCash.test.ts` covers the shared F&O cash. `practiceMoney.test.ts` covers shorts, reserved cash, leaderboards and job timeouts, and compares a few hundred random orders on the server with the same orders on the device. `fnoLiveDefinitions.sql` and `practiceMoneyLiveDefinitions.sql` are copies of the live tables and functions that touch the cash, without data. Take new copies before you test a later change.
+`fnoSharedCash.test.ts` covers the shared F&O cash. `marginAndJobs.test.ts` covers margin per market and the commodity hours, `notices.test.ts` price alerts, inbox texts and their jobs. `practiceMoney.test.ts` covers shorts, reserved cash, leaderboards and job timeouts, and compares a few hundred random orders on the server with the same orders on the device. `fnoLiveDefinitions.sql` and `practiceMoneyLiveDefinitions.sql` are copies of the live tables and functions that touch the cash, without data. Take new copies before you test a later change.
 
-**Writing a migration:** new file in `supabase/migrations`, safe to run twice, policies and rights included, no data change without approval, then update this file. More steps: [docs/05-migration-runbook.md](docs/05-migration-runbook.md).
+**Writing a migration:** new file in `supabase/migrations`, safe to run twice, policies and rights included, no data change without approval, then update this file. More steps: [docs/05-migration-runbook.md](05-migration-runbook.md).
 
 ## Dependencies to know before a change
 

@@ -1,6 +1,6 @@
 # 16 — Running Independently of Lovable
 
-> **State on 24 December 2026:** the move has started. Steps 1, 3 and 7 are done for the own project `oeizvgtxbhpjleqisiee`; steps 2 (secrets), 4 (scheduled jobs: only limit orders, SIPs, F&O orders and GTTs run), 6 (auth settings, not checked) and 8 (website) are open. Details: [ARCHITECTURE.md](../ARCHITECTURE.md#two-backends).
+> **State on 24 December 2026:** the move has started. Steps 1, 3 and 7 are done for the own project `oeizvgtxbhpjleqisiee`; steps 2 (secrets), 4 (scheduled jobs: only limit orders, SIPs, F&O orders and GTTs run), 6 (auth settings, not checked) and 8 (website) are open. Details: [ARCHITECTURE.md](ARCHITECTURE.md#two-backends).
 
 ## 1. Lovable dependencies [REPO]
 

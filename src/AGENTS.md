@@ -8,7 +8,9 @@ Read [../AGENTS.md](../AGENTS.md) first. The backend has [its own rules](../supa
 - Orders the server keeps (limit, bracket, SIP) first call moveToCloudLedger(), because their cash and shares must be in the same ledger.
 - Stored amounts are account rupees. currency 'USD' is a display setting; convert for display only.
 - paper_trades.pnl holds the profit; realized_pnl is an empty old column.
+- Time limits for requests are in lib/requestLimits.ts and apply everywhere through the fetch interceptor; a new read function gets a line there, an order, payment or AI call never does. A screen that can fail to load uses useAutoRetry() or ChartLoading.
 - A failed load keeps the last data and offers a retry. Never replace a portfolio, plan or credit balance with zeros or the free plan because a request failed.
+- F&O position names, live results and exit estimates come from lib/fno/positions.ts, order lists from lib/fno/orders.ts. Positions, orders and exits have one component each (FnoPositions, FnoOrders, FnoExitSheet) for phone and desktop.
 - Exchange holidays come from src/lib/fno/config.ts (loadTradingHolidays, useTradingHolidays) and the shared tradingCalendar.ts; do not write a second list.
 - countTradeMarkets() decides whether a trade is Indian or US from the stock list, never from the length or suffix of the symbol, because TCS and ITC were counted as US shares.
 
@@ -24,6 +26,12 @@ Read [../AGENTS.md](../AGENTS.md) first. The backend has [its own rules](../supa
 
 - Text is at least 10px, icon buttons have an aria-label, screens have one h1 (sr-only if it is not visible).
 - Use text-gain, text-loss, text-warning. A pale colour such as text-emerald-400 needs a darker partner for the light theme (text-emerald-700 dark:text-emerald-400), because pale text is unreadable on white.
+- Gains and losses are written with signed(), signedPct() and changeTone() (lib/change.ts): one minus sign, and no colour or sign when nothing changed.
+- Credits, bell and profile in a header are AccountActions; a segmented choice is ui/segmented; an on/off row in settings is SwitchRow. Do not build them again.
+- Messages go through sonner. hooks/use-toast is only a wrapper for older calls.
+- Motion lasts at most about 250 ms, never delays an action and ends with prefers-reduced-motion. Haptics come from lib/tapFeedback.ts; do not call haptics.selection() in a tab or switch.
+- A badge needs a job: status, risk or money. "New", "Popular" and decorative counters are left out.
+- An element at the lower edge that would float above the keyboard gets data-hide-with-keyboard.
 - Show a dash and not 0 or 0% when there is nothing to calculate, such as a win rate without trades.
 - Import lucide icons by name. Achievement icons come from src/lib/achievementIcons.ts, because the icons map pulls the whole library into the first load.
 - Links from AI answers or other outside text open outside the app. Keep the native link guard (src/test/nativeLinkGuard.test.ts) until @capacitor/* is 8.5.1 or newer.
@@ -40,7 +48,7 @@ Read [../AGENTS.md](../AGENTS.md) first. The backend has [its own rules](../supa
 
 - Native iOS skips demographic onboarding via authenticated minimal setup; provider names, region/currency (seeded once by a read-only import of the account's saved region so existing Global accounts stay USD), appearance, avatars and chart UI stay device-local, while server-priced ledgers, billing, delivery preferences and access checks remain authoritative. Analytics is disabled on iOS to avoid optional telemetry collection.
 
-- F&O displays use one server pricing instant per quote across chain, futures, ticket and positions; replay chart axes label bar opens while execution retains completion timestamps, preventing clock drift and interval offsets.
+- F&O displays use exchange prices from one source (useFnoLiveChain, useFnoLiveFutures, usePricedQuotes, useContractPrices) and show a dash without one, never a calculated premium; replay chart axes label bar opens while execution retains completion timestamps, preventing clock drift and interval offsets.
 
 - Fullscreen ad preparation is demand-driven and deduplicated in flight; initialization, account refresh, dismissal and failed loads never refill caches, every interstitial goes through presentInterstitial (back-off after no-fill, one-hour expiry, kept for later when the user has moved on), while visible banners/native slots retain their existing lifecycle to avoid speculative requests.
 - Notification Settings uses the same pure timing rules as scheduled functions so displayed stock-midday time cannot drift from dispatch.

@@ -1,6 +1,6 @@
 # Architecture
 
-How Algo Insight is built and how its parts work together. For commands and rules see [AGENTS.md](AGENTS.md); for endpoints [API_DOCUMENTATION.md](API_DOCUMENTATION.md); for tables [DATABASE.md](DATABASE.md).
+How Algo Insight is built and how its parts work together. For commands and rules see [AGENTS.md](../AGENTS.md); for endpoints [API_DOCUMENTATION.md](API_DOCUMENTATION.md); for tables [DATABASE.md](DATABASE.md).
 
 - [System](#system) · [App](#app) · [Backend](#backend) · [Sign-in](#sign-in) · [Practice trading](#practice-trading)
 - [F&O and replay](#fo-and-replay) · [AI](#ai) · [Payments](#payments) · [Notifications and email](#notifications-and-email)
@@ -20,7 +20,7 @@ flowchart TB
   subgraph Cloud["Supabase (two projects, see below)"]
     AUTH["Auth"]
     DB[("Postgres with<br/>row level security")]
-    FN["87 Edge Functions"]
+    FN["88 Edge Functions"]
     CRON["pg_cron"]
     ST["Storage"]
   end
@@ -58,10 +58,11 @@ The project is moving from Lovable Cloud to an own Supabase project. Both are li
 | Scheduled jobs | Since 24 December 2026: limit orders (`execute-limit-orders-hourly-24x7`), SIPs (`sip-india-execution`, `sip-us-execution`, `sip-crypto-due`) and, while needed, `fno-check-orders` and `gtt-eval` | 41 jobs |
 | Secrets | Only market data and AI are set | Complete |
 
-What is still missing on the own project, from the checklist in [docs/16-lovable-independence.md](docs/16-lovable-independence.md):
+What is still missing on the own project, from the checklist in [docs/16-lovable-independence.md](16-lovable-independence.md):
 
 - **Secrets** for Google Play, App Store, Razorpay, Resend and Firebase. Without them purchases stay "pending", and email and push are not sent.
-- **Scheduled jobs:** plan expiry, purchase reconcilers, notifications, clean-up.
+- **Scheduled jobs:** purchase reconcilers, clean-up. Jobs for after-market orders and price alerts run since 24 December 2026; those for F&O expiry and plan reminders exist, but wait for a gateway setting (AGENTS.md, Known limits).
+- **Apple sign-in on Android and the web** needs the OAuth secret in Authentication → Providers → Apple. iOS works with the bundle id alone.
 - **Store and payment webhooks** must point to the backend that the app uses.
 - The **website** still has to be published from this code.
 
@@ -76,7 +77,8 @@ There is no staging copy.
 1. `src/main.tsx` installs the fetch interceptor, marks the platform on `<html>`, starts billing recovery, ads settings and the price prefetch, and mounts React.
 2. `src/App.tsx` sets up the providers and the router: `HashRouter` for the app, so it works inside a native WebView; `BrowserRouter` only for the public website pages, which are left out of native builds.
 3. `AuthContext` restores the session. A returning user sees the last known data at once; it is checked in the background.
-4. The native splash is hidden only after React has painted its own splash surface.
+4. The native splash is hidden only after React has painted its own splash surface. That one stays until the account and the first screen are ready, and waits at most 0.9 seconds for prices.
+5. What the first screen does not need (assistant, popups, F&O order watcher, achievement check, device database, sign-in page) loads afterwards: `components/AfterStart.tsx`, `lib/lazyWithRetry.ts`, `lib/localDb/deviceRepo.ts`. On phones the other tabs are then loaded one at a time while the app is idle.
 
 ### Layers
 
@@ -132,6 +134,17 @@ flowchart LR
 
 All Edge Function calls go through `api.algoinsight.in/fn/<name>` when `VITE_MARKET_API_BASE` is set, and straight to Supabase on localhost.
 
+**When something is slow or fails**
+
+| Step | Where | What happens |
+|---|---|---|
+| Time limit | `lib/requestLimits.ts`, applied in `lib/fetchInterceptor.ts` | Prices 10 to 15 seconds, tables 12, heavy tools 25. No limit for orders, payments, AI and every write |
+| Second try | `lib/stocks/marketClient.ts`, `lib/yahooFinance.ts`, `lib/fno/liveRequest.ts` | After no answer or a server fault, not after a refusal |
+| Automatic reload | `hooks/useAutoRetry.ts` in `ChartLoading` and `StockDetailPage` | After 3 and 8 seconds, and when the connection or the app comes back |
+| Server side | `_shared/withinTime.ts`, `priceRateLimit()` in `_shared/edgeGuard.ts` | A price waits at most 2 seconds for the database. After a late answer the database is not asked for 20 seconds: a signed-in caller then counts as a guest and the rate limit is kept in memory |
+
+`fno-replay` always checks the caller, because its answers depend on the account.
+
 ## Backend
 
 ```mermaid
@@ -158,7 +171,7 @@ Shared folders in `supabase/functions/_shared/`:
 | `market/`, `tradingCalendar.ts`, `tradingCharges.ts` | Symbols, prices, order end, holidays, charges |
 | `ai/`, `aiCredits.ts`, `aiTier.ts` | Model policy, writing rules, charging |
 | `notifications/`, `transactional-email-templates/`, `email-templates/` | Messages |
-| `edgeGuard.ts`, `featureFlags.ts`, `apiSettings.ts` | Guard, switches, settings |
+| `edgeGuard.ts`, `withinTime.ts`, `featureFlags.ts`, `apiSettings.ts` | Guard, waiting with a limit, switches, settings |
 
 **Scheduled work** runs from `pg_cron`: orders every 5 minutes, F&O each minute while needed, SIPs, reminders, payment checks every hour, clean-up at night. The list is in [DATABASE.md](DATABASE.md#scheduled-jobs).
 
@@ -225,7 +238,8 @@ flowchart LR
   LIVE & STR --> UI["Chain, futures, ticket"]
   UI --> FP["fno-paper / gtt"]
   SPEC[("fno_instrument_specs<br/>trading_holidays")] --> FP & RP
-  BS["options/math.ts<br/>Black-Scholes"] --> FP & RP["Replay engine"]
+  SRC -->|"price of each contract"| FP
+  BS["options/math.ts<br/>Black-Scholes"] --> RP["Replay engine"]
   FP --> ACC[("fno_paper_accounts<br/>fno_orders")] --> CASH[("portfolio_balance<br/>shared cash")]
   CR["Jobs: fno-check-orders, gtt-eval,<br/>amo-release, fno-settle-expiries"] --> ACC
   DAY["fno-replay-ingest"] --> RD[("replay_datasets")] --> RP
@@ -234,6 +248,10 @@ flowchart LR
 - The account row has a `version`; every write names the version it read, so two devices cannot overwrite each other.
 - Cash is shared with stocks and crypto. A commit locks the cash row first, adds its own change and recalculates the reserved cash, so a stock trade in between is kept. If that trade used the money, the commit is refused and the function loads again.
 - An option buyer pays the premium. A seller and a futures position block margin.
+- Prices on live screens and in fills come from the exchange feed only. No price means a dash and no order; the order sheet and held positions show a calculated value marked as an estimate after 6 seconds. Greeks, margin and replay are calculated.
+- After the close the source sends the exchange's closing average; `_shared/fno/lastTrades.ts` replaces it with the last trade, which is what NSE and charts show.
+- Trading hours: `sessionCloseMs()` in `_shared/options/instruments.ts`. NSE and BSE until 15:45 since 7 December 2026 (15:40 from 3 August, 15:30 before), index contracts until 15:30 on their expiry day, MCX until 23:30 in US summer time and 23:55 in winter.
+- The start screen loads behind the splash (`lib/fno/warmup.ts`).
 - Replay stores only real candles of the underlying; option prices are computed on load. Replay trades stay on the device.
 - `VITE_FNO_SUPABASE_URL` names the project for market data, today the main one. Accounts and orders always stay in the main project.
 
@@ -327,7 +345,7 @@ flowchart LR
 - `npm run android:sync` and `npm run ios:build` build with `CAP_BUILD=1` and copy `dist` into the project. The app does not load the website, so publishing the website does not update it.
 - Own Android plugins are in `android/app/src/main/java/com/algo/insight/` (billing, ads, splash, link guard), iOS plugins in `ios/App/App/`.
 - `scripts/patch-*.mjs` change some plugins after `npm install`. They check exact versions and fail loudly.
-- Release settings: AGP 9, Gradle 9.1, shrinking on; see [docs/19-android-dex-optimization.md](docs/19-android-dex-optimization.md) and [docs/40-ios-privacy.md](docs/40-ios-privacy.md).
+- Release settings: AGP 9, Gradle 9.1, shrinking on; see [docs/19-android-dex-optimization.md](19-android-dex-optimization.md) and [docs/40-ios-privacy.md](40-ios-privacy.md).
 
 ## Design principles
 

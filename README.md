@@ -41,7 +41,7 @@ React app (web, Android, iOS)  →  Supabase: Auth, Postgres, Edge Functions, sc
                                    →  market data · Google Play, App Store, Razorpay · AI · push · email
 ```
 
-The app reads its own data directly under row level security. Everything about money, prices, purchases and AI runs in Edge Functions. Diagrams and details: [ARCHITECTURE.md](ARCHITECTURE.md).
+The app reads its own data directly under row level security. Everything about money, prices, purchases and AI runs in Edge Functions. Diagrams and details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Setup
 
@@ -100,7 +100,7 @@ Tests are in [`src/test/`](src/test) and cover option pricing, orders, the pract
 
 ## Deployment
 
-Order for a change that touches several parts: **database → functions → app.** There are two live backends; read [Two backends](ARCHITECTURE.md#two-backends) first.
+Order for a change that touches several parts: **database → functions → app.** There are two live backends; read [Two backends](docs/ARCHITECTURE.md#two-backends) first.
 
 | Part | How |
 |---|---|
@@ -118,7 +118,7 @@ More: [docs/14-deployment-operations.md](docs/14-deployment-operations.md).
 |---|---|
 | Supabase (own project) and Lovable Cloud | Backend |
 | Yahoo Finance, Binance, Indian market data provider | Prices |
-| Google Play Billing, StoreKit 2, Razorpay | Payments, see [PAYMENT_DOCUMENTATION.md](PAYMENT_DOCUMENTATION.md) |
+| Google Play Billing, StoreKit 2, Razorpay | Payments, see [docs/PAYMENT_DOCUMENTATION.md](docs/PAYMENT_DOCUMENTATION.md) |
 | Lovable AI gateway | AI |
 | Firebase | Push, native Google sign-in |
 | Resend | Email |
@@ -143,11 +143,11 @@ One pricing core serves the live chain and the replay, so shown and filled premi
 | File | Content |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Rules and overview; **start here** as an AI agent or new developer |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System, modules, flows |
-| [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | Backend functions |
-| [DATABASE.md](DATABASE.md) | Tables, jobs, migrations |
-| [PAYMENT_DOCUMENTATION.md](PAYMENT_DOCUMENTATION.md) | Payments |
-| [PROJECT_AUDIT_REPORT.md](PROJECT_AUDIT_REPORT.md) | Audit of December 2026, with [admin](ADMIN_AUDIT.md) and [payment](PAYMENT_AUDIT.md) details |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System, modules, flows |
+| [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | Backend functions |
+| [docs/DATABASE.md](docs/DATABASE.md) | Tables, jobs, migrations |
+| [docs/PAYMENT_DOCUMENTATION.md](docs/PAYMENT_DOCUMENTATION.md) | Payments |
+| [docs/PROJECT_AUDIT_REPORT.md](docs/PROJECT_AUDIT_REPORT.md) | Audit of December 2026, with [admin](docs/ADMIN_AUDIT.md) and [payment](docs/PAYMENT_AUDIT.md) details |
 | [docs/](docs) | Topic files |
 
 ## Contributing

@@ -1,5 +1,7 @@
 # Closed-app F&O order checking
 
+> Times changed in December 2026: NSE and BSE derivatives trade until 15:45 IST and commodity orders are checked until 23:55, see [F&O and replay](ARCHITECTURE.md#fo-and-replay). Where the text says 15:30, the exchange close of that day is meant.
+
 ## Execution
 
 `fno-check-orders` is scheduler-only (`cronGuard`). It and authenticated `fno-paper` `fill_orders` share `_shared/options/orderWorker.ts` and `orders.ts`. They fetch server underlying prices, reject quotes older than 120 seconds (or missing exchange timestamps), and compute premiums with the chain's Black–Scholes pricing. No option-chain scraping or client fill price is accepted.

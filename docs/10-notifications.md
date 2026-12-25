@@ -1,6 +1,27 @@
 # 10 — Notifications (Push & Email)
 
-## Push [REPO][LIVE cron]
+## Who gets what
+
+`supabase/functions/_shared/notifications/policy.ts` holds the rules; `src/test/notificationRules.test.ts` checks them.
+
+| Message | Sent by | Switch in Settings | Android channel | Counts for the daily limit |
+|---|---|---|---|---|
+| Order filled, stop-loss or target reached, order rejected or ended, GTT triggered | the function that fills the order | order messages | Orders | no |
+| Partly filled | – | – | – | practice orders always fill in full |
+| SIP bought, skipped or stopped | `sip-cron` | SIP updates | Orders | no |
+| Price alert | `watch-prices` | price alerts | Alerts | no |
+| Payment, plan ending or ended | payment functions, `notify-plan-expiry` | none, always sent | Account | no |
+| Big moves in watchlist and portfolio | `notify-*-movers` | one each | Market | yes |
+| Market times, learning tips, daily summary | `notify-market-sessions`, `notify-education` | shown only with the flag `market_notices_enabled` | Market | yes |
+| New sign-in, changed password | Supabase Auth emails, a setting in its dashboard | none | – | – |
+
+Removed: the push an app sent to itself after its own trade (the same fill came two or three times), "renew now" messages for plans that renew by themselves, and the second notification section in Settings.
+
+- An app that is open shows an event once, whether it comes from the screen or as a push (`src/lib/notificationEcho.ts`).
+- The app asks for permission when the user switches something on, not at the start.
+- **State on 24 December 2026:** live on the own project, not on Lovable Cloud. The own project has no `FIREBASE_SERVICE_ACCOUNT_JSON`, so it writes inbox messages but sends no push. Both backends hold the same device tokens: before that key is set, switch the same jobs off on Lovable Cloud.
+
+## Push [REPO][LIVE cron on Lovable Cloud]
 Pipeline: pg_cron → notify-* function (cronGuard) → keyset-paged targeting RPC (`notif_eligible_devices`, mover/portfolio/milestone RPCs, `market_session_due_users`) → `createPushBatcher` → `send-push` batch (≤50 items, service role) → FCM.
 
 | Job | Schedule (UTC) |

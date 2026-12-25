@@ -9,7 +9,7 @@ Trace of every surface that displays a price, and the feed it reads. ZS parity: 
 | Portfolio positions refresh | **Groww** `market-data action: 'quotes'` (batched) | Yahoo per-symbol | via [`usePositionPriceRefresh`](../hooks/usePositionPriceRefresh.ts) → [`fetchPrices`](./priceSource.ts). Source is stored on each position and badged in the UI (G / Y). |
 | Watchlist tiles | **Groww** `market-data action: 'quotes'` | — | via [`useWatchlistQuotes`](../hooks/useWatchlistQuotes.ts) → `getStockQuotes`. |
 | Stock detail page quote | **Groww** `market-data action: 'quote'` | — | Single-symbol equivalent. |
-| Stock detail market depth | **Groww** `tr_live_book` (CASH) | **localStorage snapshot** (ZS-parity after-hours) | [`StockMarketDepth`](../components/stocks/StockMarketDepth.tsx), [`OrderBookDepth`](../components/stocks/OrderBookDepth.tsx). |
+| Stock detail market depth | **Groww** `tr_live_book` (CASH) | **localStorage snapshot** (ZS-parity after-hours) | [`OrderBookDepth`](../components/stocks/OrderBookDepth.tsx). |
 | Stock detail chart (intraday) | **Groww** `charting_service` v4 | Yahoo historical | via `market-data action: 'chart'` in [`stocksApi.ts`](./stocks/stocksApi.ts). |
 | Stocks search (any ticker) | **Local** `watchlist_stocks` table | **Groww** `search/v3/query/global/st_query` | via `market-data action: 'search'` once local hits < 4. |
 | SIP live prices | Groww when the SIP target is NSE | Yahoo | [`useSipLivePrices`](../hooks/useSipLivePrices.ts). |

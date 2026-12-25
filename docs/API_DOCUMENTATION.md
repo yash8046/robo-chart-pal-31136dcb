@@ -1,6 +1,6 @@
 # API reference
 
-Every backend endpoint is a Supabase Edge Function in [`supabase/functions/`](supabase/functions). This file lists all 87 of them. Database functions that the app calls directly are in [DATABASE.md](DATABASE.md#functions-the-app-calls-directly).
+Every backend endpoint is a Supabase Edge Function in [`supabase/functions/`](../supabase/functions). This file lists all 88 of them. Database functions that the app calls directly are in [DATABASE.md](DATABASE.md#functions-the-app-calls-directly).
 
 ## Rules for all endpoints
 
@@ -96,7 +96,7 @@ Moves on-device practice data to the cloud account after an upgrade. One transac
 
 ## F&O practice trading
 
-Fills use the shared Black-Scholes model on a live underlying price (`_shared/options/`). `version` is the account version the app last saw; a stale one returns `409 conflict`.
+Fills use the exchange price of the contract, the same one that the chain and the chart show (`withExchangePrices` in `_shared/options/exchangeQuote.ts`). A contract without a price takes no order. `version` is the account version the app last saw; a stale one returns `409 conflict`.
 
 ### `fno-paper`
 
@@ -108,7 +108,8 @@ F&O practice account: quotes, positions, orders, brackets, after-market orders. 
   - `account`, `fill_orders`
   - `quote`: `symbol`
   - `open`: `version`, `symbol`, `expiry`, `legs[1-4]`, `strategyName?`
-  - `close`: `version`, `positionId`
+  - `close`: `version`, `positionId`, `lots?` (part of a position with one leg)
+  - `match_pairs`: `version`; closes contracts that an older version left open on both sides
   - `place_limit`: `version`, `symbol`, `expiry`, `leg`, `limitPrice`, `timeInForce` (`DAY`/`IOC`), `amo?`
   - `place_bracket`: `version`, `symbol`, `expiry`, `leg`, `stopLoss`, `target`
   - `modify_sl_tp`: `version`, `groupId`, `stopLoss`, `target`
@@ -117,7 +118,8 @@ F&O practice account: quotes, positions, orders, brackets, after-market orders. 
   - `reset`: `version`
   
   A leg is `{ kind: option|future, optionType?: CE|PE, strike?, side, lots }`.
-- **Response:** The account with positions and orders. A missing market price is `200 { status: "unavailable", message, retryAfterSeconds }`, never an invented fill.
+- **Matching:** An order first closes lots of the same contract on the other side, oldest first; only the rest opens a position and needs margin. The same rule holds for limit, bracket, GTT and after-market fills.
+- **Response:** The account with positions and orders, after `open` also `execution: { closedLots, openedLots, realized, price }`. A missing market price is `200 { status: "unavailable", message, retryAfterSeconds }`, never an invented fill.
 - **Errors:** `400` invalid · `401` · `403` setup not finished · `409` version conflict or rule broken · `423` paused · `429` · `500`
 - **Used by:** `lib/fno/api.ts`, `lib/fno/basket.ts`
 
@@ -130,14 +132,14 @@ Good-till-triggered orders: create, list, change, cancel. The app never sets the
 - **Request:** `create`: `leg`, `oco?`, `expiresAt?` · `modify`: `gttId`, `patch` · `cancel`: `gttId` or `groupId` · `list`
 - **Response:** `{ gtts }`, `{ ok: true }` or `{ group_id, gtt_ids }`.
 - **Errors:** `400` · `401` · `403 gtt_disabled` · `409 gtt_not_active` · `423 trading_paused` · `429`
-- **Used by:** `components/fno/FnoPortfolioOrders.tsx`, `components/fno/FnoTradeSheet.tsx`, `lib/fno/api.ts`, `pages/FnoMarketPage.tsx`
+- **Used by:** `components/fno/FnoOrders.tsx`, `components/fno/FnoTradeSheet.tsx`, `lib/fno/api.ts`, `pages/FnoMarketPage.tsx`
 
 ### `fno-check-orders`
 
 Fills waiting F&O limit and bracket orders while the app is closed and sends the tracked pushes.
 
 - **Method:** POST
-- **Access:** Scheduler, each minute in market hours while orders are open
+- **Access:** Scheduler, each minute in market hours while orders are open; until the exchange closes: 15:45 IST for NSE and BSE, 23:30 or 23:55 for commodities (own project)
 - **Request:** None; user, symbol, clock and price are never accepted
 - **Response:** Counts of checked, filled and rejected orders.
 - **Errors:** `401` untrusted caller · `500` the run failed
@@ -194,11 +196,11 @@ SPAN and exposure margin for a basket, for display on the order ticket.
 
 ### `fno-live`
 
-Option chain, futures, expiries and quotes from the configured provider, with a bounded cache. Provider outages are typed, never faked.
+Option chain, futures, expiries and quotes from the configured provider, with a bounded cache. Provider outages are typed, never faked. After the close the price is the last trade, not the closing average that the source sends.
 
 - **Method:** POST
 - **Access:** Guest or signed in. 120 requests a minute
-- **Request:** `operation` (`status`, `underlyings`, `quote`, `expiries`, snapshot, `replay`), `symbol`, `kind`, `expiry?`, `offset`, `limit`
+- **Request:** `operation` (`status`, `underlyings`, `quote`, `expiries`, `prices`, snapshot, `replay`), `symbol`, `kind`, `expiry?`, `offset`, `limit`. `prices` takes `underlying` and `contracts[1-40]` (`{ kind: option|future, strike?, optionType?, expiry }`) and answers `{ prices: { "<contract>": { ltp, previousClose, changePercent } } }`; a contract without a price is absent
 - **Response:** `{ status, snapshot, expiries, freshness, pagination }` or `{ status: "unavailable", code, retryAfterSeconds }`.
 - **Errors:** `400` · `405` · `500`; rate limits come back as `200 unavailable` with a wait time
 - **Used by:** `components/replay/LiveFnoQuotes.tsx`, `integrations/supabase/fnoClient.ts`, `lib/fno/liveClient.ts`
@@ -862,14 +864,25 @@ The active release for a platform, for the update prompt.
 
 ### `send-push`
 
-Sends a push and writes the in-app notification, with quiet hours, daily limits and duplicate checks.
+Sends a push and writes the in-app notification, with quiet hours, daily limits and duplicate checks. The rules per message are in `_shared/notifications/policy.ts`. `server_track: true` means the inbox row exists already.
 
 - **Method:** POST
 - **Access:** Service role for others; an admin for a broadcast; a user only to themself
 - **Request:** `user_ids` or `all_users`, `title`, `body`, `data?`, `category`, `phase?`, or `batch[]`
 - **Response:** `{ sent, skipped?, … }`
 - **Errors:** `400` · `401` · `403` · `500` · `503`
-- **Used by:** `components/admin/UserDetailSheet.tsx`, `hooks/usePriceAlerts.ts`, `lib/fno/notify.ts`, `pages/admin/AdminBroadcastsPage.tsx`, `stores/cryptoStore.ts`, `stores/tradingStore.ts`; functions `execute-limit-orders`, `notify-education`, `notify-plan-expiry`, `sip-cron`
+- **Used by:** `components/admin/UserDetailSheet.tsx`, `pages/admin/AdminBroadcastsPage.tsx`; all functions that fill orders, `watch-prices`, `sip-cron` and the `notify-*` jobs. App versions up to 24 December 2026 also call it for the user's own events
+
+### `watch-prices`
+
+Price alerts (shares and crypto) and waiting crypto practice orders while the app is closed. Shares are checked only in their own session; a price older than 25 minutes is not used. Stop-loss and target orders are settled even while trading is paused, new positions are not.
+
+- **Method:** POST
+- **Access:** Scheduler, each minute while an alert or a crypto order is active
+- **Request:** None
+- **Response:** Counts; run records in `notification_job_runs`.
+- **Errors:** `401` untrusted caller · `500` the run failed
+- **Used by:** —
 
 ### `notify-education`
 
@@ -906,7 +919,7 @@ Profit and portfolio milestones, only the highest new one.
 
 ### `notify-plan-expiry`
 
-Reminder before a plan ends.
+Reminder before a plan ends. A plan that renews by itself gets none; the text follows the way it was bought (`planReminders.ts`).
 
 - **Method:** POST
 - **Access:** Scheduler, daily

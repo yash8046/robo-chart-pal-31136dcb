@@ -1,6 +1,6 @@
 # Backend rules (`supabase/functions/`)
 
-Read [../../AGENTS.md](../../AGENTS.md) first. All functions are described in [API_DOCUMENTATION.md](../../API_DOCUMENTATION.md), tables and jobs in [DATABASE.md](../../DATABASE.md), payments in [PAYMENT_DOCUMENTATION.md](../../PAYMENT_DOCUMENTATION.md). Each line below is a rule with its reason; change the line together with the code.
+Read [../../AGENTS.md](../../AGENTS.md) first. All functions are described in [docs/API_DOCUMENTATION.md](../../docs/API_DOCUMENTATION.md), tables and jobs in [docs/DATABASE.md](../../docs/DATABASE.md), payments in [docs/PAYMENT_DOCUMENTATION.md](../../docs/PAYMENT_DOCUMENTATION.md). Each line below is a rule with its reason; change the line together with the code.
 
 ## Every function
 
@@ -31,6 +31,11 @@ Read [../../AGENTS.md](../../AGENTS.md) first. All functions are described in [A
 - Prices in jobs are converted to account rupees before they are stored.
 - Milestones start above the starting cash, and only the highest one is announced.
 - An option buyer pays the premium and blocks no margin (_shared/options/ledger.ts).
+- Every F&O fill goes through executeFnoOrder() (_shared/options/ledger.ts) and then afterPositionsClosed(), never through openFnoPosition() directly: it closes the opposite lots first, and orders that protected them end. src/test/fnoMatching.test.ts has the cases.
+- Ask isMarketOpenFor(inst, now) and sessionCloseMs() (_shared/options/instruments.ts), not one clock for all of F&O: NSE and BSE close at 15:45, commodities at 23:30 or 23:55, and the exchange has moved this twice in 2026.
+- F&O fills use the exchange price of the contract (withExchangePrices), never a formula; hasContractPrice() stops an order without one.
+- A function that only reads prices uses priceRateLimit() and authenticateOptional(): both wait at most 2 seconds for the database. Pass needsCaller = true when the answer depends on the account.
+- A crypto order is settled only by settleCryptoOrder() (_shared/market/cryptoOrders.ts), for the app and for watch-prices, so both use the same price rules.
 - A GTT ends with its contract at the latest and stops with the trading pause switch.
 
 ## Accounts and staff
@@ -42,6 +47,9 @@ Read [../../AGENTS.md](../../AGENTS.md) first. All functions are described in [A
 
 ## Notifications, email and market data jobs
 
+- Whether a message may be switched off, its Android channel and the daily limit are decided in _shared/notifications/policy.ts and nowhere else.
+- A sender whose inbox row is written by the database or by itself passes server_track: true. Without it send-push takes that row for a push that was already sent and sends nothing; fills never arrived because of this.
+- Money in a message carries one sign and the currency of the order, and a loss is called a loss.
 - Notification timings and default schedules live in shared notifications/timing.ts and feed Settings, onboarding and session/mover jobs; every scheduled push must map to a Settings toggle (no substitute or digest pushes); existing cron jobs are rescheduled in place without changing their authenticated commands or increasing cadence, keeping user-visible times and dispatch aligned.
 
 - Generation entrypoints append shared ai/writingQuality.ts rules after purpose/tier/language instructions; perform evidence then editorial checks in the same call, preserving providers, schemas, compliance and billing. Additional model reviews require explicit opt-in because quality rules must not multiply paid calls.

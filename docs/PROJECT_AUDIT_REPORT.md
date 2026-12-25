@@ -73,11 +73,11 @@ About 98 exports and helpers without callers and 134 unused imports. A learning 
 
 | File | State |
 |---|---|
-| [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) | Rewritten; includes "Critical rules for future AI agents". All 43 older decisions kept, 16 added |
-| [README.md](README.md) | Extended |
+| [AGENTS.md](../AGENTS.md), [CLAUDE.md](../CLAUDE.md) | Rewritten; includes "Critical rules for future AI agents". All 43 older decisions kept, 16 added |
+| [README.md](../README.md) | Extended |
 | [ARCHITECTURE.md](ARCHITECTURE.md), [API_DOCUMENTATION.md](API_DOCUMENTATION.md), [DATABASE.md](DATABASE.md), [PAYMENT_DOCUMENTATION.md](PAYMENT_DOCUMENTATION.md) | New |
 | [ADMIN_AUDIT.md](ADMIN_AUDIT.md), [PAYMENT_AUDIT.md](PAYMENT_AUDIT.md), this report | New |
-| [src/AGENTS.md](src/AGENTS.md), [supabase/functions/AGENTS.md](supabase/functions/AGENTS.md) | Extended, no rule removed |
+| [src/AGENTS.md](../src/AGENTS.md), [supabase/functions/AGENTS.md](../supabase/functions/AGENTS.md) | Extended, no rule removed |
 | `docs/` | 18 older files corrected or marked as history |
 
 ## 8. Admin panel

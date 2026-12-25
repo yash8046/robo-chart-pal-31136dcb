@@ -29,7 +29,7 @@ How subscriptions and credit packs work on Google Play, the App Store and the we
 
 - Store prices are set in Play Console and App Store Connect. Website prices are set in `_shared/payments/razorpayPolicy.ts` and must match the Razorpay plans.
 - `plan_prices` and `country_pricing_map` (Admin → Pricing) change only the price that is **shown** where a store does not supply one.
-- Plan names and credits: [AGENTS.md](AGENTS.md#business-rules). Yearly plans refill credits every month.
+- Plan names and credits: [AGENTS.md](../AGENTS.md#business-rules). Yearly plans refill credits every month.
 
 ## Where a plan is stored
 

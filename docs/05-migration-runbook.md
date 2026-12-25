@@ -1,8 +1,8 @@
 # 05 — Migration Runbook
 
-> Migrations that are waiting for release, and their order: [DATABASE.md](../DATABASE.md#migrations).
+> Migrations that are waiting for release, and their order: [DATABASE.md](DATABASE.md#migrations).
 
-> The numbers below describe Lovable Cloud. For the own project see [Two backends](../ARCHITECTURE.md#two-backends).
+> The numbers below describe Lovable Cloud. For the own project see [Two backends](ARCHITECTURE.md#two-backends).
 
 ## Two directories, one database [REPO][LIVE]
 | Path | Files | Tracking table (live) | Period | Status |

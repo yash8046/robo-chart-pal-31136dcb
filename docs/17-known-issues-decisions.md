@@ -1,6 +1,6 @@
 # 17 — Known Issues & Decisions
 
-> Issues of October 2026 with their state today. Current list: [PROJECT_AUDIT_REPORT.md](../PROJECT_AUDIT_REPORT.md#16-remaining-known-issues). Decisions: [AGENTS.md](../AGENTS.md#architecture-decisions).
+> Issues of October 2026 with their state today. Current list: [PROJECT_AUDIT_REPORT.md](PROJECT_AUDIT_REPORT.md#16-remaining-known-issues). Decisions: [AGENTS.md](../AGENTS.md#architecture-decisions).
 
 ## Open issues
 | ID | Issue | Impact | Blocker / next step | Evidence |

@@ -1,6 +1,6 @@
 # 09 — Market Data & AI
 
-> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](../ARCHITECTURE.md).
+> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Sources [REPO]
 | Data | Source | Path |

@@ -61,7 +61,7 @@ The visual identity (cards, colours, side menu) is unchanged.
 ### Feature flags — `/admin/flags` · admin
 
 - **Found:** no warning before switching off a feature for everybody; a slider for gradual rollout that no code reads; no check of the key.
-- **Changed:** the confirmation says what users will notice; slider removed; key and values are checked; a flag that no code reads (`experimental_ui`) is marked "Not used" and cannot be switched. Several switches now work on the server too, see [AGENTS.md](AGENTS.md#business-rules).
+- **Changed:** the confirmation says what users will notice; slider removed; key and values are checked; a flag that no code reads (`experimental_ui`) is marked "Not used" and cannot be switched. Several switches now work on the server too, see [AGENTS.md](../AGENTS.md#business-rules).
 
 ### F&O controls — `/admin/fno` · admin
 

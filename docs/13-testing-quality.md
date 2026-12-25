@@ -1,6 +1,6 @@
 # 13 — Testing and Quality
 
-> State of October 2026. Commands of today: [README.md](../README.md#tests). Latest results: [PROJECT_AUDIT_REPORT.md](../PROJECT_AUDIT_REPORT.md#14-tests-and-results).
+> State of October 2026. Commands of today: [README.md](../README.md#tests). Latest results: [PROJECT_AUDIT_REPORT.md](PROJECT_AUDIT_REPORT.md#14-tests-and-results).
 
 ## 1. Automated tests of October 2026
 `bunx vitest run` → **10 files, 61 tests, all passing** (4.6 s).
