@@ -124,9 +124,13 @@ function inrToActiveCash(val: number): { v: number; sym: string; locale: string 
   return { v: val, sym: '₹', locale: 'en-IN' };
 }
 
+/** "-₹8.80", never "₹-8.80". */
+const money = (sym: string, v: number, locale: string, digits: number, minDigits = digits) =>
+  `${v < 0 ? '-' : ''}${sym}${Math.abs(v).toLocaleString(locale, { minimumFractionDigits: minDigits, maximumFractionDigits: digits })}`;
+
 export function formatINR(val: number): string {
   const { v, sym, locale } = inrToActive(val);
-  return sym + v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return money(sym, v, locale, 2);
 }
 
 /**
@@ -148,7 +152,7 @@ export function formatCompactINR(val: number): string {
 export function formatMoneyINR(val: number, opts: { decimals?: number } = {}): string {
   const { v, sym, locale } = inrToActive(val);
   const d = opts.decimals ?? 2;
-  return sym + v.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+  return money(sym, v, locale, d);
 }
 
 /**
@@ -194,7 +198,7 @@ export function formatPrice(
   // Callers can pass {minDecimals: 0} to opt out (e.g. whole-rupee
   // milestone counters).
   const mn = opts.minDecimals ?? d;
-  return sym + v.toLocaleString(locale, { minimumFractionDigits: mn, maximumFractionDigits: d });
+  return money(sym, v, locale, d, mn);
 }
 
 /**

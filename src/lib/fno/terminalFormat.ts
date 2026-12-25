@@ -37,6 +37,13 @@ export function amoMarketLimit(side: 'buy' | 'sell', kind: 'future' | 'option', 
   return Math.max(tick, roundToTick(price * factor, tick));
 }
 
+/** Day change in percent at the last trade, from the feed's own price and change (same previous close). */
+export function changeAtLastTrade(feedPrice: number | null, feedChangePct: number | null, lastTrade: number): number | null {
+  if (!feedPrice || feedChangePct === null || feedChangePct <= -100) return feedChangePct;
+  const previousClose = feedPrice / (1 + feedChangePct / 100);
+  return (lastTrade / previousClose - 1) * 100;
+}
+
 /** Seconds left in the current candle, counted from the last bar's open time. */
 export function secondsToBarClose(barTime: number, intervalSec: number, nowSec: number): number {
   const into = (((nowSec - barTime) % intervalSec) + intervalSec) % intervalSec;

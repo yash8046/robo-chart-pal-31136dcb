@@ -1,5 +1,6 @@
-import { ReactNode, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
+import { pageMotion } from "@/lib/pageMotion";
 
 /**
  * Page transition wrapper — UNIFIED implementation for web + native.
@@ -19,6 +20,7 @@ import { useLocation } from "react-router-dom";
  */
 export default function PageTransition({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const type = useNavigationType();
   // Pull to refresh mounts the page again, so sections that load their own data ask for it anew.
   const [refreshes, setRefreshes] = useState(0);
   useEffect(() => {
@@ -26,13 +28,19 @@ export default function PageTransition({ children }: { children: ReactNode }) {
     window.addEventListener('algo:pull-refresh', refresh);
     return () => window.removeEventListener('algo:pull-refresh', refresh);
   }, []);
+  // The direction is decided once per screen; a later render of the same screen must not change it.
+  const key = `${pathname}:${refreshes}`;
+  const shown = useRef({ key: "", pathname: null as string | null, motion: "none" });
+  if (shown.current.key !== key) shown.current = { key, pathname, motion: pageMotion(shown.current.pathname, pathname, type) };
+  const { motion } = shown.current;
 
   return (
     <div
-      key={`${pathname}:${refreshes}`}
-      className="native-page-enter"
+      key={key}
+      className={motion === "none" ? undefined : `page-${motion}`}
       style={{
         position: "relative",
+        isolation: "isolate",
         width: "100%",
         height: "100%",
         flex: "1 1 auto",

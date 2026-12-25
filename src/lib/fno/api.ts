@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient, type Query } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { requestLiveFno } from './liveRequest';
@@ -22,14 +22,16 @@ import { isGuestMode, promptAuth } from '@/lib/guestMode';
 // sheet, strategy builder, basket, mobile positions, bottom bar, …) so
 // adding a new UI path can't bypass the gate by forgetting to check.
 const FNO_MUTATION_ACTIONS = new Set([
-  'open', 'close', 'reset', 'place_limit', 'place_bracket',
+  'open', 'close', 'match_pairs', 'reset', 'place_limit', 'place_bracket',
   'modify_amo', 'cancel_order', 'modify_sl_tp', 'fill_orders',
 ]);
 
 export type { FnoOrder, OrderEvent, TimeInForce };
 export interface FnoQuote { symbol: string; spot: number; prevClose: number | null; iv: number; ivSource: 'india_vix' | 'fallback' | 'historical_realized'; ivAsOf?: string; optionTick?: number; futureTick?: number; asOf: number; pricedAt?: number; marketOpen: boolean; expiries: string[]; futuresExpiries: string[]; lotSize: number; strikeStep: number; lotSizesByExpiry?: Record<string, number>; listed?: ListedContracts }
 export type FnoQuoteResult = { status: 'available'; quote: FnoQuote } | { status: 'unavailable'; message: string; retryAfterSeconds: number };
-export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; closed?: { realized: number }; settings?: { tradingKill: boolean; marginPct: number } }
+/** What a market order did: lots that closed a holding, lots that opened or added, and the profit booked. */
+export interface FnoExecutionResult { closedLots: number; openedLots: number; realized: number | null; price: number | null }
+export interface FnoAccountResult { account: FnoAccount; version: number; marketOpen?: boolean; orders?: FnoOrder[]; events?: OrderEvent[]; closed?: { realized: number }; execution?: FnoExecutionResult; matched?: number; settings?: { tradingKill: boolean; marginPct: number } }
 
 export class FnoRequestError extends Error { constructor(message: string, public code?: string) { super(message); } }
 
@@ -190,11 +192,42 @@ async function fetchLiveQuote(symbol: string): Promise<FnoQuoteResult> {
   }
 }
 
+export async function loadFnoQuote(symbol: string): Promise<FnoQuoteResult> {
+  try {
+    const res = await fnoRequest<FnoQuoteResult>({ action: 'quote', symbol });
+    if (res.status === 'available' && res.quote.spot > 0) return res;
+    // fno-paper said unavailable (unknown instrument on Lovable, e.g. MCX) —
+    // fall back to this project's the upstream-backed quote.
+    return await fetchLiveQuote(symbol);
+  } catch (e) {
+    // fno-paper threw (unsupported symbol, bad instrument) — try the live path.
+    const live = await fetchLiveQuote(symbol);
+    if (live.status === 'available') return live;
+    throw e;
+  }
+}
+
 /** Live underlying + model IV; polls at the admin-set interval in session, 60s when closed; paused in background tabs.
  *  `preferExchange` (market screens): MCX contracts come straight from the live feed, at its faster cadence.
  *  Positions leave it off: fno-paper reads the same exchange contracts and sends their prices along
  *  (`listed`), so profit and loss is marked at exactly what the server would fill at. */
 export function useFnoQuote(symbol: string, enabled = true, { preferExchange = false } = {}) {
+  const queryFor = useFnoQuoteQuery();
+  return useQuery(queryFor(symbol, enabled, preferExchange));
+}
+
+/** The same quotes for several instruments at once, e.g. everything the account holds. */
+export function useFnoQuotes(symbols: string[]): Map<string, FnoQuote> {
+  const queryFor = useFnoQuoteQuery();
+  const list = [...new Set(symbols)];
+  const results = useQueries({ queries: list.map(symbol => queryFor(symbol, true, false)) });
+  return new Map(list.flatMap((symbol, i) => {
+    const d = results[i].data;
+    return d?.status === 'available' ? [[symbol, d.quote] as const] : [];
+  }));
+}
+
+function useFnoQuoteQuery() {
   const settings = useFnoSettings();
   const { plan } = useSubscription();
   // Cadence tier — not replay authorization. useSubscription has already
@@ -204,43 +237,30 @@ export function useFnoQuote(symbol: string, enabled = true, { preferExchange = f
   // just-upgraded pro user (where billing_cycle_end hadn't propagated yet)
   // silently stayed on the 5 s free cadence.
   const advanced = plan === 'pro' || plan === 'trader';
-  const pollSeconds = chainPollSeconds(settings, advanced, sessionOpenFor(symbol));
-  const exchangeFirst = preferExchange && findInstrument(symbol)?.exchange === 'MCX';
-  return useQuery({
-    queryKey: exchangeFirst ? ['fno-quote', symbol, 'exchange'] : ['fno-quote', symbol],
-    queryFn: async (): Promise<FnoQuoteResult> => {
-      if (exchangeFirst) return fetchLiveQuote(symbol);
-      try {
-        const res = await fnoRequest<FnoQuoteResult>({ action: 'quote', symbol });
-        if (res.status === 'available' && res.quote.spot > 0) return res;
-        // fno-paper said unavailable (unknown instrument on Lovable, e.g. MCX) —
-        // fall back to this project's the upstream-backed quote.
-        const live = await fetchLiveQuote(symbol);
-        return live;
-      } catch (e) {
-        // fno-paper threw (unsupported symbol, bad instrument) — try the live path.
-        const live = await fetchLiveQuote(symbol);
-        if (live.status === 'available') return live;
-        throw e;
-      }
-    },
-    enabled,
-    // No 2 s floor — a hard floor here silently clamped pro's 400 ms cadence
-    // to 2 s. Keep a small buffer so refetchInterval isn't marked stale the
-    // instant it fires, but let the full tier value through.
-    staleTime: Math.max(100, pollSeconds * 1000 - 100),
-    refetchInterval: query => {
-      const d = query.state.data;
-      if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;
-      if (d.status === 'unavailable') return Math.max(d.retryAfterSeconds, chainPollSeconds(settings, advanced, true, true)) * 1000;
-      // AND server's marketOpen with local session check: if either says closed,
-      // drop to degraded cadence. Prevents a stale/incorrect server marketOpen=true
-      // from keeping the poll at the live tier through the whole evening.
-      const openNow = d.quote.marketOpen && sessionOpenFor(symbol);
-      return chainPollSeconds(settings, advanced, openNow, query.state.error !== null) * 1000;
-    },
-    refetchIntervalInBackground: false,
-  });
+  return (symbol: string, enabled: boolean, preferExchange: boolean) => {
+    const pollSeconds = chainPollSeconds(settings, advanced, sessionOpenFor(symbol));
+    const exchangeFirst = preferExchange && findInstrument(symbol)?.exchange === 'MCX';
+    return {
+      queryKey: exchangeFirst ? ['fno-quote', symbol, 'exchange'] : ['fno-quote', symbol],
+      queryFn: () => (exchangeFirst ? fetchLiveQuote(symbol) : loadFnoQuote(symbol)),
+      enabled,
+      // No 2 s floor — a hard floor here silently clamped pro's 400 ms cadence
+      // to 2 s. Keep a small buffer so refetchInterval isn't marked stale the
+      // instant it fires, but let the full tier value through.
+      staleTime: Math.max(100, pollSeconds * 1000 - 100),
+      refetchInterval: (query: Query<FnoQuoteResult>) => {
+        const d = query.state.data;
+        if (!d) return chainPollSeconds(settings, advanced, true, true) * 1000;
+        if (d.status === 'unavailable') return Math.max(d.retryAfterSeconds, chainPollSeconds(settings, advanced, true, true)) * 1000;
+        // AND server's marketOpen with local session check: if either says closed,
+        // drop to degraded cadence. Prevents a stale/incorrect server marketOpen=true
+        // from keeping the poll at the live tier through the whole evening.
+        const openNow = d.quote.marketOpen && sessionOpenFor(symbol);
+        return chainPollSeconds(settings, advanced, openNow, query.state.error !== null) * 1000;
+      },
+      refetchIntervalInBackground: false,
+    };
+  };
 }
 
 export const marketInputs = snapshotMarket;
@@ -272,7 +292,8 @@ export function useFnoAccount(enabled = true) {
   const onError = (e: Error) => { if (e instanceof FnoRequestError && e.code === 'conflict') void client.invalidateQueries({ queryKey: ['fno-account'] }); };
   const v = () => client.getQueryData<FnoAccountResult>(['fno-account'])?.version ?? query.data?.version ?? 0;
   const open = useMutation({ mutationFn: (input: { symbol: string; expiry: string; legs: LegSpec[]; strategyName?: string }) => fnoRequest<FnoAccountResult>({ action: 'open', version: v(), ...input }), onSuccess: apply, onError });
-  const close = useMutation({ mutationFn: (positionId: string) => fnoRequest<FnoAccountResult>({ action: 'close', version: v(), positionId }), onSuccess: apply, onError });
+  const close = useMutation({ mutationFn: ({ positionId, lots }: { positionId: string; /** Leave out to close all lots. */ lots?: number }) => fnoRequest<FnoAccountResult>({ action: 'close', version: v(), positionId, ...(lots ? { lots } : {}) }), onSuccess: apply, onError });
+  const matchPairs = useMutation({ mutationFn: () => fnoRequest<FnoAccountResult>({ action: 'match_pairs', version: v() }), onSuccess: apply, onError });
   const reset = useMutation({ mutationFn: () => fnoRequest<FnoAccountResult>({ action: 'reset', version: v() }), onSuccess: apply, onError });
   const placeLimit = useMutation({ mutationFn: (input: { symbol: string; expiry: string; leg: LegSpec; limitPrice: number; timeInForce: TimeInForce; amo?: boolean }) => fnoRequest<FnoAccountResult>({ action: 'place_limit', version: v(), ...input }), onSuccess: apply, onError });
   const modifyAmo = useMutation({ mutationFn: (input: { orderId: string; limitPrice: number }) => fnoRequest<FnoAccountResult>({ action: 'modify_amo', version: v(), ...input }), onSuccess: apply, onError });
@@ -280,7 +301,7 @@ export function useFnoAccount(enabled = true) {
   const cancelOrder = useMutation({ mutationFn: (orderId: string) => fnoRequest<FnoAccountResult>({ action: 'cancel_order', version: v(), orderId }), onSuccess: apply, onError });
   const modifySlTp = useMutation({ mutationFn: (input: { groupId: string; stopLoss: number; target: number }) => fnoRequest<FnoAccountResult>({ action: 'modify_sl_tp', version: v(), ...input }), onSuccess: apply, onError });
   const fillOrders = useMutation({ mutationFn: () => fnoRequest<FnoAccountResult>({ action: 'fill_orders' }), onSuccess: apply });
-  return { ...query, open, close, reset, placeLimit, placeBracket, cancelOrder, modifySlTp, modifyAmo, fillOrders };
+  return { ...query, open, close, matchPairs, reset, placeLimit, placeBracket, cancelOrder, modifySlTp, modifyAmo, fillOrders };
 }
 
 // ---- GTT (good-till-triggered) practice orders ----
@@ -317,9 +338,9 @@ export function useGttOrders(enabled = true) {
   const query = useQuery({ queryKey: ['gtt-orders'], queryFn: () => gttRequest<{ gtts: GttOrder[] }>({ action: 'list' }), enabled, staleTime: 30_000 });
   const done = (message: string) => () => { toast.success(message); void client.invalidateQueries({ queryKey: ['gtt-orders'] }); };
   const fail = (e: Error) => toast.error(e.message);
-  const create = useMutation({ mutationFn: (input: { leg: GttLegInput; oco?: GttLegInput; expiresAt?: string }) => gttRequest<{ group_id: string; gtt_ids: string[] }>({ action: 'create', ...input }), onSuccess: done('GTT created'), onError: fail });
-  const modify = useMutation({ mutationFn: (input: { gttId: string; patch: Partial<Pick<GttLegInput, 'triggerPrice' | 'triggerDir' | 'limitPrice' | 'orderType' | 'lots'>> & { expiresAt?: string } }) => gttRequest<{ ok: true }>({ action: 'modify', ...input }), onSuccess: done('GTT updated'), onError: fail });
-  const cancel = useMutation({ mutationFn: (input: { gttId?: string; groupId?: string }) => gttRequest<{ ok: true }>({ action: 'cancel', ...input }), onSuccess: done('GTT cancelled'), onError: fail });
+  const create = useMutation({ mutationFn: (input: { leg: GttLegInput; oco?: GttLegInput; expiresAt?: string }) => gttRequest<{ group_id: string; gtt_ids: string[] }>({ action: 'create', ...input }), onSuccess: done('Trigger set'), onError: fail });
+  const modify = useMutation({ mutationFn: (input: { gttId: string; patch: Partial<Pick<GttLegInput, 'triggerPrice' | 'triggerDir' | 'limitPrice' | 'orderType' | 'lots'>> & { expiresAt?: string } }) => gttRequest<{ ok: true }>({ action: 'modify', ...input }), onSuccess: () => { void client.invalidateQueries({ queryKey: ['gtt-orders'] }); } });
+  const cancel = useMutation({ mutationFn: (input: { gttId?: string; groupId?: string }) => gttRequest<{ ok: true }>({ action: 'cancel', ...input }), onSuccess: done('Trigger cancelled'), onError: fail });
   return { ...query, create, modify, cancel };
 }
 

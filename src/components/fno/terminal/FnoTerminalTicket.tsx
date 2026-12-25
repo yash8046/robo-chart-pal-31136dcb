@@ -2,7 +2,7 @@
 //
 //   layout="bottom" (mobile) — compact order hub under the chart:
 //     Row 1  back · contract · net lots and P&L
-//     Row 2  Market/Limit  |  Intraday/Till expiry
+//     Row 2  Market/Limit  |  stop-loss, target and GTT
 //     Row 3  [limit price, only when Limit is selected]
 //     Row 4  Buy  |  − lots +  |  Sell
 //
@@ -12,8 +12,8 @@
 //     controls stacked, with a thin fills/positions summary at the top.
 //
 // Shares all trading logic with the rest of the F&O surface — this file
-// is UI composition only. Business rules (requiredMargin, legCharges,
-// account.open / account.placeLimit) are untouched.
+// is UI composition only. An account has one net side per contract, so an order on the other side
+// first closes what is held. The server does that; the buttons only say it beforehand.
 
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronDown, CircleMinus, CirclePlus, Loader2, Minus, Plus, SlidersHorizontal } from 'lucide-react';
@@ -24,25 +24,38 @@ import {
   instrumentForExpiry,
 } from '../../../../supabase/functions/_shared/options/instruments';
 import {
+  closableLots,
+  createFnoAccount,
   legCharges,
-  marginPctFor,
+  MAX_LOTS,
   positionMtm,
   priceLeg,
   requiredMargin,
+  sameContract,
 } from '../../../../supabase/functions/_shared/options/ledger';
 import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
 import { roundToTick } from '../../../../supabase/functions/_shared/options/orders';
 import type { LegSpec } from '../../../../supabase/functions/_shared/options/strategy';
 import { inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
+import { isEstimate } from '@/lib/fno/contractPrices';
 import { useSpanMargin, zerodhaExchange, zerodhaScrip, type SpanLeg } from '@/lib/fno/spanMargin';
+import { Segmented } from '@/components/ui/segmented';
+import { contractText, executionText, lotsText } from '@/lib/fno/positions';
+import { haptics } from '@/lib/haptics';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import { amoMarketLimit } from '@/lib/fno/terminalFormat';
-import type { FnoTerminalTicket as TicketPayload } from './FnoTerminalOrderTicket';
 
 export type OrderType = 'market' | 'limit';
-type ProductType = 'intraday' | 'delivery';
+export interface TicketPayload {
+  kind: 'option' | 'future';
+  optionType?: 'CE' | 'PE';
+  strike?: number;
+  expiry: string;
+}
+
+const NONE = createFnoAccount(0);
 
 interface Props {
   ticket: TicketPayload;
@@ -60,6 +73,8 @@ interface Props {
   title?: React.ReactNode;
   onBack?: () => void;
   onOpenPositions?: () => void;
+  /** Opens the full order sheet for stop-loss, target and GTT. */
+  onMoreOrders?: () => void;
   /** 'bottom' pins the ticket to the bottom of the viewport (mobile). 'rail'
    *  stacks it vertically for a desktop right-rail column. */
   layout?: 'bottom' | 'rail';
@@ -89,6 +104,7 @@ export default function FnoTerminalTicket({
   title,
   onBack,
   onOpenPositions,
+  onMoreOrders,
   layout = 'bottom',
   ticketSide,
   onTicketSideChange,
@@ -103,18 +119,11 @@ export default function FnoTerminalTicket({
   const settings = useFnoSettings();
   const { awardXP, unlockAchievement } = useGamificationContext();
 
-  // Per-asset-class margin tuning (index 10.2 %, equity 18 %, commodity
-  // 10 %). The flat 11.36 % used previously made NIFTY previews land at
-  // ₹2.03 L vs Groww's ₹1.93 L and ZeroStake's ₹1.91 L; this per-kind
-  // default closes that gap. The admin `fno_margin_pct` flag is ignored
-  // when F&O is on a separate project (per FNO_SPLIT_IGNORED_FLAGS), so
-  // we don't honour the settings override here either.
-  const baseInstForPct = findInstrument(quote.symbol);
-  const marginPct = marginPctFor(baseInstForPct);
-  const tradingKill = settings.tradingKill;
+  // The rate the server blocks, as in the order sheet. A rate of its own made this button ask for
+  // ₹9,900 less than the server then took. Market orders replace it with the exchange margin below.
+  const { tradingKill, marginPct } = settings;
 
   const marketOpen = !!quote.marketOpen;
-  const [product, setProduct] = useState<ProductType>('intraday');
   const [lots, setLots] = useState(1);
   const [pending, setPending] = useState<'buy' | 'sell' | null>(null);
   const [lotsDraft, setLotsDraft] = useState<string | null>(null);
@@ -131,10 +140,23 @@ export default function FnoTerminalTicket({
   const inst = baseInst ? instrumentForExpiry(baseInst, ticket.expiry) : undefined;
   const tick = (ticket.kind === 'future' ? quote.futureTick : quote.optionTick) ?? inst?.tickSize ?? 0.05;
 
+  const book = account.data?.account ?? NONE;
+  const contract = useMemo<LegSpec>(() => ({ kind: ticket.kind, optionType: ticket.optionType, strike: ticket.strike, side: 'buy', lots: 1 }), [ticket.kind, ticket.optionType, ticket.strike]);
+  // How many of these lots would close a holding, per side.
+  const closing = useMemo(() => {
+    const lotsFor = (side: 'buy' | 'sell') => inst ? Math.min(lots, closableLots(book, { instrument: inst.symbol, expiry: ticket.expiry, lotSize: inst.lotSize }, { ...contract, side })) : 0;
+    return { buy: lotsFor('buy'), sell: lotsFor('sell') };
+  }, [book, inst, ticket.expiry, contract, lots]);
+
   const preview = useMemo(() => {
     if (!inst) return null;
     const market = marketInputs(quote);
     const unit = lots * inst.lotSize;
+    // Only an exchange price. A calculated one looked like a quote while the price was loading, and an
+    // after-market order took its limit from it.
+    const price = liveLtp != null && liveLtp > 0 ? liveLtp
+      : isEstimate(quote, contract, ticket.expiry) ? 0 : priceLeg(contract, inst, ticket.expiry, market);
+    if (!(price > 0)) return null;
 
     const sides: Array<'buy' | 'sell'> = ['buy', 'sell'];
     const perSide = Object.fromEntries(
@@ -146,15 +168,14 @@ export default function FnoTerminalTicket({
           side,
           lots,
         };
-        const modelPrice = priceLeg(leg, inst, ticket.expiry, market);
-        const price = liveLtp != null && liveLtp > 0 ? liveLtp : modelPrice;
-        const margin = requiredMargin([{ ...leg, entryPrice: price }], inst.lotSize, ticket.expiry, market, marginPct);
+        const openLots = lots - closing[side];
+        const margin = openLots ? requiredMargin([{ ...leg, lots: openLots, entryPrice: price }], inst.lotSize, ticket.expiry, market, marginPct) : 0;
         const charges = legCharges(ticket.kind, side, price, unit);
         return [side, { leg, price, margin, charges }];
       }),
     ) as Record<'buy' | 'sell', { leg: LegSpec; price: number; margin: number; charges: number }>;
     return perSide;
-  }, [inst, quote, ticket, lots, marginPct, liveLtp]);
+  }, [inst, quote, ticket, contract, lots, marginPct, liveLtp, closing]);
 
   // Live Upstox SPAN per side — same source ZeroStake displays. Each side
   // is its own basket (buy and sell of the same future would delta-hedge
@@ -164,31 +185,31 @@ export default function FnoTerminalTicket({
   const buySpanLeg = useMemo<SpanLeg | null>(() => {
     if (!inst || !preview) return null;
     // Option BUY: the premium IS the cash — SPAN returns 0, skip the call.
-    if (ticket.kind === 'option') return null;
+    if (ticket.kind === 'option' || lots <= closing.buy) return null;
     return {
       exchange: zerodhaExchange(quote.symbol, marketKind),
       product: 'FUT',
       scrip: zerodhaScrip(quote.symbol, ticket.expiry),
-      qty: lots * inst.lotSize,
+      qty: (lots - closing.buy) * inst.lotSize,
       trade: 'buy',
       symbol: quote.symbol,
       expiry: ticket.expiry,
     };
-  }, [inst, preview, ticket, lots, quote.symbol, marketKind]);
+  }, [inst, preview, ticket, lots, closing, quote.symbol, marketKind]);
   const sellSpanLeg = useMemo<SpanLeg | null>(() => {
-    if (!inst || !preview) return null;
+    if (!inst || !preview || lots <= closing.sell) return null;
     return {
       exchange: zerodhaExchange(quote.symbol, marketKind),
       product: ticket.kind === 'future' ? 'FUT' : 'OPT',
       scrip: zerodhaScrip(quote.symbol, ticket.expiry),
       option_type: ticket.kind === 'option' ? ticket.optionType : undefined,
       strike_price: ticket.kind === 'option' ? ticket.strike : undefined,
-      qty: lots * inst.lotSize,
+      qty: (lots - closing.sell) * inst.lotSize,
       trade: 'sell',
       symbol: quote.symbol,
       expiry: ticket.expiry,
     };
-  }, [inst, preview, ticket, lots, quote.symbol, marketKind]);
+  }, [inst, preview, ticket, lots, closing, quote.symbol, marketKind]);
   const buySpan = useSpanMargin(buySpanLeg ? [buySpanLeg] : null);
   const sellSpan = useSpanMargin(sellSpanLeg ? [sellSpanLeg] : null);
 
@@ -204,50 +225,28 @@ export default function FnoTerminalTicket({
   const limitNum = Number(limit) > 0 ? roundToTick(Number(limit), tick) : 0;
   const avail = useUnifiedFnoCash(account.data?.account ?? null);
 
-  // `matchingPositions` is the slice of open positions for THIS exact
-  // contract (symbol + expiry, same future / same strike+CE/PE). When
-  // the user clicks the opposite side with lots ≤ |netLots|, we close
-  // those positions instead of opening a new opposite leg — same
-  // behaviour Zerodha/Groww call "exit / square off". Oversized orders
-  // (lots > |netLots|) still open a new leg for the excess.
-  const { netLots, pnl, matchingPositions } = useMemo(() => {
-    if (!account.data) return { netLots: 0, pnl: null as number | null, matchingPositions: [] as typeof account.data.account.positions };
+  // Net holding of this contract and its profit, marked at the price the chart shows.
+  const { netLots, pnl } = useMemo(() => {
+    let net = 0, mtm = 0, found = false;
     const market = marketInputs(quote);
-    const matching = account.data.account.positions.filter(p => {
-      if (p.instrument !== quote.symbol || p.expiry !== ticket.expiry) return false;
-      if (ticket.kind === 'future') return p.legs.every(l => l.kind === 'future');
-      return p.legs.some(
-        l => l.kind === 'option' && l.optionType === ticket.optionType && Number(l.strike) === Number(ticket.strike),
-      );
-    });
-    let net = 0;
-    let mtmSum = 0;
-    for (const pos of matching) {
-      const posInst = findInstrument(pos.instrument);
-      if (!posInst) continue;
-      const specInst = instrumentForExpiry(posInst, pos.expiry);
-      // The contract on screen is marked at its live price, like the chart.
-      const isThis = (l: (typeof pos.legs)[number]) => ticket.kind === 'future'
-        ? l.kind === 'future'
-        : l.kind === 'option' && l.optionType === ticket.optionType && Number(l.strike) === Number(ticket.strike);
-      const marks = pos.legs.map(l => (liveLtp != null && liveLtp > 0 && isThis(l) ? liveLtp : priceLeg(l, specInst, pos.expiry, market)));
-      const m = positionMtm(pos, marks);
-      if (m !== null) mtmSum += m;
-      for (const l of pos.legs) {
-        if (ticket.kind === 'future' && l.kind === 'future') net += l.lots * (l.side === 'buy' ? 1 : -1);
-        if (ticket.kind === 'option' && l.kind === 'option' && l.optionType === ticket.optionType && Number(l.strike) === Number(ticket.strike)) {
-          net += l.lots * (l.side === 'buy' ? 1 : -1);
-        }
+    for (const p of book.positions) {
+      if (!inst || p.instrument !== quote.symbol || p.expiry !== ticket.expiry) continue;
+      for (const l of p.legs) {
+        if (!sameContract(l, contract)) continue;
+        found = true;
+        net += l.side === 'buy' ? l.lots : -l.lots;
+        mtm += positionMtm({ ...p, legs: [l] }, [liveLtp != null && liveLtp > 0 ? liveLtp : priceLeg(l, inst, p.expiry, market)]);
       }
     }
-    return { netLots: net, pnl: matching.length ? mtmSum : null, matchingPositions: matching };
-  }, [account.data, quote, ticket, liveLtp]);
+    return { netLots: net, pnl: found ? mtm : null as number | null };
+  }, [book, quote, ticket.expiry, contract, inst, liveLtp]);
 
   const canSubmit =
     !tradingKill &&
     pending === null &&
     // Market works after hours too: it is parked as an AMO for the next open.
-    (orderType === 'market' ? !!preview : limitNum > 0);
+    // Without an exchange price there is no order.
+    !!preview && (orderType === 'market' || limitNum > 0);
 
   // Seed the limit once when Limit is chosen; later ticks must not refill a
   // field the user is clearing.
@@ -278,72 +277,18 @@ export default function FnoTerminalTicket({
     const base = { symbol: quote.symbol, expiry: ticket.expiry };
     const leg = preview[side].leg;
     const fail = (e: unknown) => {
+      haptics.error();
       toast.error(e instanceof Error ? e.message : 'Order failed');
       setPending(null);
     };
-    const done = (verb: string, filled = true) => {
-      toast.success(verb);
+    const done = (title: string, filled = true, description?: string) => {
+      haptics.success();
+      toast.success(title, { description });
       awardXP('FNO_TRADE').catch(() => {});
       unlockAchievement('fno_first_trade').catch(() => {});
       if (filled) onFilled?.();
       setPending(null);
     };
-    // Close-position path (market orders only — limit orders need to
-    // be queued on the server, not matched against current holdings).
-    // When the user clicks the opposite side with lots ≤ |netLots|,
-    // close the oldest matching positions FIFO. If `lots` fully
-    // consumes a position, close it; if `lots` would leave excess,
-    // flip the oversized remainder to the regular open path so the
-    // user gets both actions in one click.
-    const reducing = orderType === 'market' && marketOpen
-      && ((side === 'sell' && netLots > 0) || (side === 'buy' && netLots < 0));
-    if (reducing) {
-      const held = Math.abs(netLots);
-      // Only single-leg positions: closing by id would also close the other
-      // legs of a strategy that happens to contain this contract.
-      const sorted = matchingPositions.filter(p => p.legs.length === 1).sort((a, b) => a.openedAt - b.openedAt);
-      let remaining = Math.min(lots, held);
-      const toClose: string[] = [];
-      for (const p of sorted) {
-        if (remaining <= 0) break;
-        const posLots = p.legs.reduce((s, l) => s + l.lots, 0);
-        if (posLots <= remaining) {
-          toClose.push(p.id);
-          remaining -= posLots;
-        }
-        // A position closes as a whole, so whatever is not covered here is
-        // sent as an opposite order and nets against the holding.
-      }
-      const closeLots = Math.min(lots, held) - remaining;
-      const openExcess = lots - closeLots;
-      if (toClose.length === 0) {
-        // No position is fully coverable by this size — fall through
-        // to the regular open path so the user still gets an order.
-      } else {
-        const label = side === 'buy' ? 'Buy' : 'Sell';
-        // Chain the close calls, then the excess open if any.
-        const closeNext = (i: number) => {
-          if (i >= toClose.length) {
-            if (openExcess > 0) {
-              const excessLeg = { ...leg, lots: openExcess } as typeof leg;
-              account.open.mutate(
-                { ...base, legs: [excessLeg] },
-                { onSuccess: () => done(`${label} ${lots} lot${lots === 1 ? '' : 's'}: closed ${closeLots}, opened ${openExcess}`), onError: fail },
-              );
-            } else {
-              done(`${label} ${closeLots} lot${closeLots === 1 ? '' : 's'}: position closed`);
-            }
-            return;
-          }
-          account.close.mutate(toClose[i], {
-            onSuccess: () => closeNext(i + 1),
-            onError: fail,
-          });
-        };
-        closeNext(0);
-        return;
-      }
-    }
     if (orderType === 'market') {
       // After hours a market order is parked as an AMO and fills at the opening
       // price. See amoMarketLimit for why it carries a price cap.
@@ -373,7 +318,7 @@ export default function FnoTerminalTicket({
       }
       account.open.mutate(
         { ...base, legs: [leg] },
-        { onSuccess: () => done(`${side === 'buy' ? 'Buy' : 'Sell'} order executed successfully`), onError: fail },
+        { onSuccess: r => { const t = executionText(side, lots, `${quote.symbol} ${contractText(leg)}`, r?.execution); done(t.title, true, t.description); }, onError: fail },
       );
       return;
     }
@@ -385,22 +330,24 @@ export default function FnoTerminalTicket({
 
   const commitLots = () => {
     const n = Math.round(Number(lotsDraft));
-    if (Number.isFinite(n) && n > 0) setLots(Math.min(200, n));
+    if (Number.isFinite(n) && n > 0) setLots(Math.min(MAX_LOTS, n));
     setLotsDraft(null);
   };
   const sideButton = (side: 'buy' | 'sell') => {
     const buy = side === 'buy';
     const Icon = buy ? CirclePlus : CircleMinus;
     const margin = buy ? buyMargin : sellMargin;
+    // Leaving a position needs no margin, only the charges.
+    const note = !preview ? '—' : closing[side] >= lots ? `Charges ${inr(preview[side].charges)}` : `Needs ${inr(margin, 0)}`;
     return (
       <button
         type="button"
         disabled={!canSubmit}
         onClick={() => submit(side)}
-        aria-label={`${buy ? 'Buy' : 'Sell'} ${symbolLabel}${marketOpen ? '' : ' as an after-market order'}${preview ? `, requires ${inr(margin, 0)}` : ''}`}
+        aria-label={`${buy ? 'Buy' : 'Sell'} ${symbolLabel}${marketOpen ? '' : ' as an after-market order'}${preview ? `. ${note}` : ''}`}
         className={cn(
           'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-full border transition-transform active:scale-[0.98]',
-          buy ? 'border-gain/30 bg-gain/15 text-gain' : 'border-loss/40 bg-loss/20 text-[hsl(0_84%_66%)]',
+          buy ? 'border-gain/30 bg-gain/15 text-gain' : 'border-loss/40 bg-loss/20 text-loss dark:text-[hsl(0_84%_66%)]',
           !canSubmit && 'opacity-50',
         )}
       >
@@ -413,7 +360,7 @@ export default function FnoTerminalTicket({
               {buy ? 'Buy' : 'Sell'}{marketOpen ? '' : ' AMO'}
             </span>
             <span className="mt-1 max-w-full truncate px-2 text-[10px] font-medium leading-none tabular-nums">
-              {preview ? `Req. ${inr(margin, 0)}` : '—'}
+              {note}
             </span>
           </>
         )}
@@ -439,7 +386,7 @@ export default function FnoTerminalTicket({
             inputMode="numeric"
             value={lotsDraft}
             onFocus={e => e.target.select()}
-            onChange={e => setLotsDraft(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            onChange={e => setLotsDraft(e.target.value.replace(/\D/g, '').slice(0, 2))}
             onBlur={commitLots}
             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setLotsDraft(null); }}
             aria-label="Number of lots"
@@ -459,7 +406,7 @@ export default function FnoTerminalTicket({
         <button
           type="button"
           aria-label="Increase lots"
-          onClick={() => setLots(l => Math.min(200, l + 1))}
+          onClick={() => setLots(l => Math.min(MAX_LOTS, l + 1))}
           className="min-h-12 min-w-9 rounded-r-2xl text-foreground active:bg-muted/40"
         >
           <Plus className="mx-auto h-4 w-4" />
@@ -469,58 +416,11 @@ export default function FnoTerminalTicket({
     </div>
   );
 
-  const typeTogglePair = (
-    <>
-      <div
-        className="flex shrink-0 rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]"
-        role="group"
-        aria-label="Order type"
-      >
-        {(['market', 'limit'] as const).map(t => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setOrderType(t)}
-            aria-pressed={orderType === t}
-            className={cn(
-              'min-h-8 flex-1 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold capitalize transition-colors',
-              orderType === t
-                ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
-                : 'text-muted-foreground/70',
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      <div
-        className="flex shrink-0 rounded-full border border-white/5 bg-card/60 p-0.5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)]"
-        role="group"
-        aria-label="Product type"
-      >
-        {(
-          [
-            ['intraday', 'Intraday'],
-            ['delivery', 'Till expiry'],
-          ] as const
-        ).map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setProduct(v)}
-            aria-pressed={product === v}
-            className={cn(
-              'min-h-8 flex-1 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-colors',
-              product === v
-                ? 'bg-primary/20 text-primary shadow-[0_1px_3px_0_rgba(0,0,0,0.25)]'
-                : 'text-muted-foreground/70',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </>
+  const typeRow = (
+    <div className="flex items-center gap-2">
+      <Segmented compact label="Order type" className="min-w-0 flex-1" value={orderType} onChange={setOrderType} options={[{ key: 'market', label: 'Market' }, { key: 'limit', label: 'Limit' }]} />
+      {onMoreOrders && <button type="button" onClick={onMoreOrders} className="min-h-10 shrink-0 rounded-full border border-border/60 px-4 text-[13px] font-medium text-muted-foreground transition-colors active:text-foreground">Stop-loss, GTT</button>}
+    </div>
   );
 
   const nudgeLimit = (dir: 1 | -1) => {
@@ -564,7 +464,7 @@ export default function FnoTerminalTicket({
             P&amp;L <span className={cn('font-medium underline decoration-dotted underline-offset-4', (pnl ?? 0) > 0 ? 'text-gain' : (pnl ?? 0) < 0 ? 'text-loss' : 'text-foreground')}>{(pnl ?? 0) < 0 ? '-' : ''}{inr(Math.abs(pnl ?? 0), 2)}</span>
           </button>
         </div>
-        <div className="flex items-center justify-between gap-2">{typeTogglePair}</div>
+        {typeRow}
         {limitRow}
         {(tradingKill || !marketOpen) && (
           <p className="text-center text-[11px] leading-tight text-warning" role="status">
@@ -585,9 +485,7 @@ export default function FnoTerminalTicket({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="truncate text-sm font-semibold text-foreground">{symbolLabel}</h2>
-          <span className={cn('font-mono text-[10px] tabular-nums', marketOpen ? 'text-gain' : 'text-warning')}>
-            {marketOpen ? '● OPEN' : '● CLOSED'}
-          </span>
+          <span className={cn('shrink-0 text-xs', marketOpen ? 'text-gain' : 'text-warning')}>{marketOpen ? 'Open' : 'Closed'}</span>
         </div>
 
         {/* Fut / Opt + Expiry — one row */}
@@ -660,22 +558,16 @@ export default function FnoTerminalTicket({
 
       <div className="h-px shrink-0 bg-border/40" />
 
-      {/* Order type + product */}
-      <div className="grid grid-cols-2 gap-2">
-        {typeTogglePair}
-      </div>
+      {typeRow}
 
       {limitRow}
 
-      {/* Qty is in the Buy/Sell row below; limit input above, nothing else. */}
-
-      {/* Cost summary — compact, no filler. */}
       <div className="space-y-1 text-[11px]">
         <Row label="Order value" value={orderValue != null ? inr(orderValue, 0) : '—'} />
-        <Row label="Avail." value={avail != null ? inr(avail, 0) : '—'} />
+        <Row label="Available" value={avail != null ? inr(avail, 0) : '—'} />
         {account.data && (
           <Row
-            label="P&L (this contract)"
+            label="P&L of this contract"
             value={pnl == null ? '—' : `${pnl >= 0 ? '+' : '-'}${inr(Math.abs(pnl), 2)}`}
             tone={(pnl ?? 0) > 0 ? 'gain' : (pnl ?? 0) < 0 ? 'loss' : undefined}
           />

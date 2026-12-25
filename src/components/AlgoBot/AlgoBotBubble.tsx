@@ -1,4 +1,3 @@
-import { usePageVisible } from '@/hooks/usePageVisible';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -20,7 +19,7 @@ const AlgoBotPanel = lazy(() =>
 
 // Charts is a focused trading workspace — the bubble was overlapping the
 // floating drawing toolbar / edit toolbar, so we hide it there entirely.
-const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin', '/charts', '/fno', '/mcx'];
+const HIDDEN_ROUTES = ['/login', '/verify-email', '/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin', '/charts', '/fno', '/mcx'];
 const CHARTS_ROUTES: string[] = [];
 
 export default function AlgoBotBubble() {
@@ -29,10 +28,6 @@ export default function AlgoBotBubble() {
   const [showGreeting, setShowGreeting] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const location = useLocation();
-  // Continuous CSS animations keep the compositor (and on Adreno devices the
-  // GPU) busy even when the app is not on screen. Pause every looping effect
-  // while the document is hidden.
-  const pageVisible = usePageVisible();
   const { user, isGuest } = useAuth();
   const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
@@ -69,6 +64,25 @@ export default function AlgoBotBubble() {
     return () => { clearTimeout(show); clearTimeout(hide); };
   }, [user]);
 
+  // Reading down a list: the button moves out of the way of the prices. Scrolling up, or a new page, brings it back.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    setTucked(false);
+    const last = new WeakMap<EventTarget, number>();
+    const onScroll = (e: Event) => {
+      const el = e.target === document ? document.scrollingElement : e.target as Element | null;
+      if (!el) return;
+      const top = el.scrollTop;
+      const before = last.get(el);
+      if (before === undefined) { last.set(el, top); return; }
+      if (Math.abs(top - before) < 12) return;
+      last.set(el, top);
+      setTucked(top > before && top > 40);
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+  }, [location.pathname]);
+
   // Subtle initial pulse as a one-time onboarding hint
   useEffect(() => {
     if (!user) return;
@@ -89,69 +103,49 @@ export default function AlgoBotBubble() {
     <>
       {!open && (
         <motion.button
-          initial={{ scale: 0, opacity: 0, rotate: -30 }}
-          animate={{ scale: 1, opacity: 1, rotate: 0 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 18, delay: 0.3 }}
-          whileHover={{ scale: 1.08, rotate: [0, -6, 6, -3, 0], transition: { rotate: { duration: 0.5 } } }}
-          whileTap={{ scale: 0.82, rotate: -12, transition: { type: 'spring', stiffness: 500, damping: 14 } }}
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={tucked ? { scale: 0.8, opacity: 0, y: 24 } : { scale: 1, opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 0.61, 0.36, 1] }}
+          whileTap={{ scale: 0.92 }}
+          data-hide-with-keyboard=""
           onClick={() => setOpen(true)}
-          className={`fixed ${onChartsPage ? 'z-[130]' : 'z-[170]'} w-14 h-14 rounded-full flex items-center justify-center group`}
+          tabIndex={tucked ? -1 : 0}
+          className={`fixed ${onChartsPage ? 'z-[130]' : 'z-[170]'} grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_20px_hsl(var(--primary)/0.35)] ${tucked ? 'pointer-events-none' : ''}`}
           style={{
             right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
             bottom: onChartsPage
               ? 'calc(env(safe-area-inset-bottom, 0px) + 176px)'
-              : 'calc(env(safe-area-inset-bottom, 0px) + 120px)',
+              : 'calc(env(safe-area-inset-bottom, 0px) + 88px)',
           }}
           aria-label="Open Algo Bot"
           // Native AdMob Native Ads render in an Android overlay ABOVE the
           // WebView, so no CSS z-index can beat them. Tagging the bubble as an
           // ad safe zone makes the native overlay clip itself (visually AND for
           // touch) around this element, so the bot stays visible + clickable.
-          data-ad-safe-zone="algobot"
+          data-ad-safe-zone={tucked ? undefined : 'algobot'}
         >
-          {/* Pulse ring */}
-          {!onChartsPage && pageVisible && (
-            <span
-              className="absolute inset-0 rounded-full bg-primary/30 animate-ping"
-              // A few pulses to be noticed; an endless one keeps the screen redrawing on every page.
-              style={{ animationDuration: '2.4s', animationIterationCount: 3, animationFillMode: 'forwards' }}
-            />
-          )}
-          {/* Tap burst ring — expands & fades on every press */}
-          <motion.span
-            key="tap-burst"
-            className="absolute inset-0 rounded-full border-2 border-primary/60 pointer-events-none"
-            initial={false}
-            whileTap={{ scale: [1, 1.8], opacity: [0.8, 0], transition: { duration: 0.55, ease: 'easeOut' } }}
-          />
-          {/* Main bubble — pointer-events-none so the parent button receives the click on touch devices */}
-          <span
-            className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset] pointer-events-none"
-          >
-            <span className="text-primary-foreground"><AlgoBotFace size={32} /></span>
-            {hasUnread && (
-              <span className={`absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-background ${pageVisible ? 'animate-pulse' : ''}`} />
-            )}
-          </span>
+          <AlgoBotFace size={28} />
+          {hasUnread && <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-loss ring-2 ring-background" />}
         </motion.button>
 
       )}
 
       {/* One-time greeting bubble */}
       <AnimatePresence>
-        {!open && showGreeting && (
+        {!open && !tucked && showGreeting && (
           <motion.div
             initial={{ opacity: 0, y: 8, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+            data-hide-with-keyboard=""
             data-ad-safe-zone="algobot-greeting"
             className={`fixed ${onChartsPage ? 'z-[131]' : 'z-[171]'} max-w-[230px]`}
             style={{
               right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
               bottom: onChartsPage
                 ? 'calc(env(safe-area-inset-bottom, 0px) + 244px)'
-                : 'calc(env(safe-area-inset-bottom, 0px) + 188px)',
+                : 'calc(env(safe-area-inset-bottom, 0px) + 148px)',
             }}
           >
             <button

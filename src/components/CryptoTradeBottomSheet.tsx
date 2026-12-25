@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { freeCash } from '@/lib/portfolioMath';
+import { useCustomMargin } from '@/hooks/useCustomMargin';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatMoneyINR, formatPrice, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
@@ -111,6 +112,7 @@ async function triggerHaptic() {
 
 export default function CryptoTradeBottomSheet({ open, onClose, side, pair, priceUsd, cryptoName, baseAsset }: Props) {
   const { positions, executeTrade, loadFromDB, trades, usdToInr, placeLimitOrder, placeSellBracketOnHolding } = useCryptoStore(useShallow((s) => ({ positions: s.positions, executeTrade: s.executeTrade, loadFromDB: s.loadFromDB, trades: s.trades, usdToInr: s.usdToInr, placeLimitOrder: s.placeLimitOrder, placeSellBracketOnHolding: s.placeSellBracketOnHolding })));
+  const customMargin = useCustomMargin();
   const { balance, trades: stockTrades } = useTradingStore(useShallow((s) => ({ balance: freeCash(s.balance, s.lockedBalance), trades: s.trades })));
   const { data: sipTransactions = [] } = useSipTransactions();
   const { awardXP, unlockAchievement } = useGamificationContext();
@@ -150,12 +152,14 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const accountPriceInr = activeCcy === 'USD' ? orderPriceUsd * VIRTUAL_USD_INR_RATE : orderPriceInr;
   const total = accountPriceInr * qty;
   const estimatedCharges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
-  const cashImpact = isBuy ? total + estimatedCharges.total : total - estimatedCharges.total;
+  // Leverage from Custom margin; the server applies the same rule.
+  const leverage = isBuy ? customMargin.applied.crypto_leverage : 1;
+  const cashImpact = isBuy ? total / leverage + estimatedCharges.total : total - estimatedCharges.total;
   const cashDisplayFactor = activeCcy === 'USD' ? VIRTUAL_USD_INR_RATE : 1;
   const roundForCashDisplay = (valueInr: number) => Math.round((valueInr / cashDisplayFactor) * 100) / 100 * cashDisplayFactor;
   const displayedOrderValue = roundForCashDisplay(total);
   const displayedCashImpact = roundForCashDisplay(cashImpact);
-  const displayedCharges = qty > 0 ? Math.abs(displayedCashImpact - displayedOrderValue) : estimatedCharges.total;
+  const displayedCharges = qty > 0 && leverage === 1 ? Math.abs(displayedCashImpact - displayedOrderValue) : estimatedCharges.total;
   const marketPriceText = formatPrice(priceUsd, 'USD');
 
   // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
@@ -587,6 +591,12 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                   <span className="text-muted-foreground/50">Order Value</span>
                   <span className="font-mono font-bold text-foreground">{formatCashINR(displayedOrderValue)}</span>
                 </div>
+                {leverage > 1 && qty > 0 && (
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground">Your cash at {leverage}×</span>
+                    <span className="font-mono text-accent-foreground">{formatCashINR(roundForCashDisplay(total / leverage))}</span>
+                  </div>
+                )}
                 {qty > 0 && (
                   <div className="flex justify-between text-[11px]">
                     <span className="text-muted-foreground/50">Est. Charges (fee + slippage)</span>

@@ -43,7 +43,7 @@ export const useAuth = () => useContext(AuthContext);
  * Clears all per-user persisted state from zustand stores + localStorage.
  * Called on SIGNED_OUT and when a different user signs in.
  */
-function resetUserScopedState() {
+function resetUserScopedState({ keepAlerts = false } = {}) {
   try {
     // Clear persisted zustand stores
     localStorage.removeItem('trading-store');
@@ -77,12 +77,14 @@ function resetUserScopedState() {
     // Feature caches that are NOT user-scoped in their own module. Without
     // these the next account briefly sees the previous account's alerts,
     // credit balance, pinned tools and saved chart drawings.
-    localStorage.removeItem('price_alerts');
+    // A guest who signs in keeps the own price alerts: they move to the account.
+    if (!keepAlerts) localStorage.removeItem('price_alerts');
     localStorage.removeItem('algoinsight_credits_cache');
     localStorage.removeItem('algoinsight_pinned_tools');
+    localStorage.removeItem('algoinsight:chart-prefs-unsaved');
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
-      if (key && (key.startsWith('chart_drawings') || key.startsWith('algoinsight.subscription:'))) localStorage.removeItem(key);
+      if (key && ['chart_drawings', 'algoinsight.subscription:', 'price_alerts:', 'notification_prefs:', 'settings:notif-prefs:'].some((start) => key.startsWith(start))) localStorage.removeItem(key);
     }
   } catch {}
 
@@ -310,7 +312,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         detachPromise = import('@/lib/pushNotifications')
           .then(m => m.detachPushNotifications(oldUserId))
           .catch(() => {});
-        resetUserScopedState();
+        resetUserScopedState({ keepAlerts: isFirstSignIn });
       }
 
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)

@@ -134,6 +134,19 @@ describe('MCX practice orders', () => {
     expect(runOrderBook(waiting.account, waiting.orders, ctx(marketOf(priced, now + 60_000))).orders[0]).toMatchObject({ status: 'filled', executed_price: 1157 });
   });
 
+  it('keeps working after the stock market closes, until 23:55 in the American winter', () => {
+    const at = (time: string, ltp = 1157) => { const ms = Date.parse(`2026-12-24T${time}:00+05:30`); return { ms, market: marketOf(exchangeQuoteFrom(GOLD, snap('GOLD', 'options', 124272, [row('GOLD', '2026-12-31', ltp, 100, 125000, 'CE')], ['2026-12-31']), null, ms), ms) }; };
+    const evening = at('19:00', 1300);
+    const waiting = placeLimitOrder(account, [], { ...limitInput(call(125000), 1200, evening.market) }, ctx(evening.market));
+    expect(waiting.orders[0]).toMatchObject({ status: 'open', trading_day: '2026-12-24' });
+    expect(runOrderBook(waiting.account, waiting.orders, ctx(at('21:00').market)).orders[0]).toMatchObject({ status: 'filled', executed_price: 1157 });
+    expect(runOrderBook(waiting.account, waiting.orders, ctx(at('23:54', 1300).market)).orders[0]).toMatchObject({ status: 'open' });
+    expect(runOrderBook(waiting.account, waiting.orders, ctx(at('23:55').market)).orders[0]).toMatchObject({ status: 'cancelled', cancel_reason: 'day_expired' });
+    expect(placeLimitOrder(account, [], limitInput(call(125000), 1200, at('23:57').market), ctx(at('23:57').market)).orders[0]).toMatchObject({ status: 'pending', trading_day: '2026-12-28' });
+    const placed = placeBracketOrder(account, [], { entryOrderId: crypto.randomUUID(), positionId: crypto.randomUUID(), inst: GOLD, expiry: '2026-12-31', leg: call(125000), stopLoss: 1100, target: 2000, market: at('20:00').market }, ctx(at('20:00').market));
+    expect(runOrderBook(placed.account, placed.orders, ctx(at('22:00', 1050).market)).account.history[0]).toMatchObject({ reason: 'stop_loss', exitPrices: [1050] });
+  });
+
   it('does not trigger a stop-loss on a missing price', () => {
     const placed = placeBracketOrder(account, [], { entryOrderId: crypto.randomUUID(), positionId: crypto.randomUUID(), inst: GOLD, expiry: '2026-12-31', leg: call(124000), stopLoss: 1300, target: 2200, market: marketOf(gold, now) }, ctx());
     const at = (ltp: number | null) => marketOf(exchangeQuoteFrom(GOLD, snap('GOLD', 'options', 123000, [row('GOLD', '2026-12-31', ltp, 100, 124000, 'CE'), row('GOLD', '2026-12-31', 900, 100, 124500, 'CE')], ['2026-12-31']), null, now + 60_000), now + 60_000);

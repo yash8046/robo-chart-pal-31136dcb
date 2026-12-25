@@ -1,3 +1,8 @@
+import ChartLoading from '@/components/chart/ChartLoading';
+import ChartReadout from '@/components/chart/ChartReadout';
+import { chartLookOptions, useChartAnnotations, useChartLook } from '@/hooks/useChartLook';
+import { chartScope, chartSettings, readoutPrice, volumeColor } from '@/lib/chartSettings';
+import { intradaySeconds } from '@/lib/detailTimeframes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
@@ -14,6 +19,7 @@ import IndicatorManagerModal from '@/components/IndicatorManagerModal';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import { useChartPatterns } from '@/hooks/useChartPatterns';
 import { PolylinePrimitive } from '@/lib/chartPrimitives/polylinePrimitive';
@@ -65,6 +71,8 @@ const INTERVALS = [
   { label: '1M',  value: '1M'  },
 ];
 
+const NO_BARS: never[] = [];
+
 export default function CryptoChart({
   minimal = false,
   toolbarBottom = false,
@@ -104,12 +112,14 @@ export default function CryptoChart({
   const setSelectedPair = store.setSelectedPair;
   const setSelectedInterval = onIntervalChange ?? store.setSelectedInterval;
   const { updatePositionPrice, usdToInr } = store;
-  const { candles, livePrice, loading, error } = useCryptoData(selectedPair, selectedInterval);
+  const { candles, livePrice, loading, error, reload } = useCryptoData(selectedPair, selectedInterval);
   const chartRef = useRef<HTMLDivElement>(null);
   const candleSeriesRef = useRef<any>(null);
   const volumeSeriesRef = useRef<any>(null);
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
   const [seriesApi, setSeriesApi] = useState<any>(null);
+  const [volumeApi, setVolumeApi] = useState<any>(null);
+  const { settings: chartPrefs, colors: chartColorKey, appDark: isDarkTheme } = useChartLook({ chart: chartApi, series: seriesApi, volume: volumeApi, element: chartRef, type: chartType });
   const [showPatterns, setShowPatterns] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [landscapeFullscreen, setLandscapeFullscreen] = useState(false);
@@ -130,12 +140,12 @@ export default function CryptoChart({
   const markersRef = useRef<any>(null);
   const chartPatternPrimitiveRef = useRef<PolylinePrimitive | null>(null);
   const formattedCandlesRef = useRef<any[]>([]);
+  const loadedPairRef = useRef('');
   // Parent wrapper of the chart canvas — toggled with data-interacting during
   // pan/zoom so overlays drop their backdrop-blur/shadows (Android WebView win).
   const chartScopeRef = useRef<HTMLDivElement>(null);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
-  const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
 
   // Wrapped magnet toggle: track only when turning ON
   const toggleMagnet = useCallback(() => {
@@ -211,35 +221,10 @@ export default function CryptoChart({
     setSelectedInterval(value);
   }, [selectedInterval, setSelectedInterval, trackFeatureUse]);
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const updateTheme = () => setIsDarkTheme(document.documentElement.classList.contains('dark'));
-    const observer = new MutationObserver(updateTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    updateTheme();
-    return () => observer.disconnect();
-  }, []);
-
-  const chartTheme = useMemo(() => isDarkTheme
-    ? {
-        background: 'hsl(0 0% 0%)',
-        text: 'hsl(0 0% 70% / 0.78)',
-        gridVert: 'hsl(0 0% 100% / 0.04)',
-        gridHorz: 'hsl(0 0% 100% / 0.05)',
-        border: 'hsl(0 0% 100% / 0.08)',
-        labelBg: 'hsl(0 0% 6%)',
-      }
-    : {
-        background: 'hsl(210 35% 97%)',
-        text: 'hsl(215 16% 38% / 0.92)',
-        gridVert: 'hsl(214 25% 60% / 0.18)',
-        gridHorz: 'hsl(214 25% 60% / 0.22)',
-        border: 'hsl(214 25% 60% / 0.34)',
-        labelBg: 'hsl(210 28% 92%)',
-      }, [isDarkTheme]);
-
   const { indicators: overlayIndicators, toggleIndicator, removeIndicator, addIndicator, updateIndicatorParams, favorites, recent, toggleFavorite, replaceAll } = useChartIndicators();
-  const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
+  const currency = useActiveCurrency();
+  const priceAlerts = usePriceAlerts({ kind: 'crypto', symbol: selectedPair, rate: currency === 'USD' ? 1 : usdToInr, currency });
+  const checkAlerts = priceAlerts.check;
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const { togglePin, isPinned } = usePinnedTools();
@@ -409,9 +394,9 @@ export default function CryptoChart({
   useEffect(() => {
     if (livePrice > 0) {
       updatePositionPrice(selectedPair, livePrice);
-      checkAlerts(selectedPair, livePrice * usdToInr);
+      checkAlerts(livePrice);
     }
-  }, [livePrice, selectedPair, usdToInr]);
+  }, [livePrice, selectedPair, updatePositionPrice, checkAlerts]);
 
   useEffect(() => {
     if (!chartRef.current) return;
@@ -420,36 +405,14 @@ export default function CryptoChart({
     const raf = requestAnimationFrame(() => {
       if (cancelled || !chartRef.current) return;
 
+      // Candles of the pair before this one must not appear under the new name.
+      if (loadedPairRef.current !== `${selectedPair}|${selectedInterval}`) formattedCandlesRef.current = [];
+      const look = chartLookOptions(chartRef.current, chartSettings());
       const chart = createChart(chartRef.current, {
-        layout: {
-          attributionLogo: false,
-          background: { color: chartTheme.background },
-          textColor: chartTheme.text,
-          fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
-          fontSize: 11,
-        },
-        grid: {
-          vertLines: { color: chartTheme.gridVert },
-          horzLines: { color: chartTheme.gridHorz },
-        },
-        crosshair: {
-          mode: 0,
-          vertLine: { color: 'hsl(var(--primary) / 0.55)', width: 1, style: 2, labelBackgroundColor: chartTheme.labelBg },
-          horzLine: { color: 'hsl(var(--primary) / 0.55)', width: 1, style: 2, labelBackgroundColor: chartTheme.labelBg },
-        },
-        rightPriceScale: { borderColor: chartTheme.border },
-        timeScale: {
-          borderColor: chartTheme.border,
-          timeVisible: true,
-          secondsVisible: false,
-          rightOffset: 10,
-          tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
-        },
-        localization: {
-          timeFormatter: (time: any) => formatIstFull(time),
-        },
-      });
-
+        ...look,
+        layout: { ...look.layout, fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif' },
+        timeScale: { ...look.timeScale, timeVisible: true, secondsVisible: false, rightOffset: 10 },
+      } as any);
 
       const candleSeries = addPriceSeries(chart, chartType);
 
@@ -457,7 +420,9 @@ export default function CryptoChart({
         priceFormat: { type: 'volume' }, priceScaleId: '',
         lastValueVisible: false,
         priceLineVisible: false,
+        visible: chartSettings().volume,
       });
+      setVolumeApi(volumeSeries);
       volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
 
       setChartApi(chart);
@@ -478,7 +443,7 @@ export default function CryptoChart({
           const w = chartRef.current.clientWidth;
           const h = chartRef.current.clientHeight;
           // Skip redundant applyOptions — see TradingChart for rationale.
-          if (w === lastW && h === lastH) return;
+          if (w === 0 || h === 0 || (w === lastW && h === lastH)) return;
           lastW = w; lastH = h;
           try { chart.applyOptions({ width: w, height: h }); } catch {}
         });
@@ -495,6 +460,7 @@ export default function CryptoChart({
         requestAnimationFrame(() => { try { chart.remove(); } catch {} });
         setChartApi(null);
         setSeriesApi(null);
+        setVolumeApi(null);
       };
     });
 
@@ -504,7 +470,8 @@ export default function CryptoChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedPair, selectedInterval, fullscreen, landscapeFullscreen, chartTheme]);
+    // Colours and theme are applied to the living chart by useChartLook.
+  }, [selectedPair, selectedInterval, fullscreen, landscapeFullscreen]);
 
   // Swap price series in place when chartType changes — avoids the
   // "Object is disposed" race from tearing down the whole chart and leaves
@@ -548,14 +515,15 @@ export default function CryptoChart({
     const formatted = candles.map((c) => ({
       time: c.time as any,
       open: c.open * usdToInr, high: c.high * usdToInr,
-      low: c.low * usdToInr, close: c.close * usdToInr,
+      low: c.low * usdToInr, close: c.close * usdToInr, volume: c.volume,
     }));
     const volumes = candles.map((c) => ({
       time: c.time as any, value: c.volume,
-      color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
+      color: volumeColor(c.close >= c.open),
     }));
 
     formattedCandlesRef.current = formatted;
+    loadedPairRef.current = `${selectedPair}|${selectedInterval}`;
     setReplay(r => ({
       ...r,
       total: formatted.length,
@@ -594,14 +562,14 @@ export default function CryptoChart({
     if (replay.enabled && replay.playing && chartApi) {
       try { chartApi.timeScale().scrollToRealTime(); } catch {}
     }
-  }, [candles, usdToInr, showPatterns, chartApi, chartType, replay.enabled, replay.index, replay.playing]);
+  }, [candles, usdToInr, showPatterns, chartApi, chartType, replay.enabled, replay.index, replay.playing, chartColorKey]);
 
   // ─── Chart Pattern Engine (H&S, triangles, wedges, flags, doubles…) ─────
   const patternCandles = useMemo(
     () => candles.map((c) => ({
       time: c.time as any,
       open: c.open * usdToInr, high: c.high * usdToInr,
-      low: c.low * usdToInr, close: c.close * usdToInr,
+      low: c.low * usdToInr, close: c.close * usdToInr, volume: c.volume,
     })),
     [candles, usdToInr],
   );
@@ -680,6 +648,23 @@ export default function CryptoChart({
 
 
   const livePriceINR = livePrice * usdToInr;
+  const shownBars = useMemo(
+    () => (replay.enabled ? patternCandles.slice(0, Math.max(1, replay.index + 1)) : patternCandles),
+    [replay.enabled, replay.index, patternCandles],
+  );
+  // These types invent their own time steps, so marks at real candle times would sit in the wrong place.
+  const ownTimeSteps = chartType === 'renko' || chartType === 'range' || chartType === 'kagi';
+  useChartAnnotations({
+    series: seriesApi, element: chartRef, bars: ownTimeSteps ? NO_BARS : shownBars,
+    barSeconds: intradaySeconds(selectedInterval) || null, live: !replay.enabled, format: readoutPrice, settings: chartPrefs,
+  });
+  const chartLayers = (
+    <>
+      <ChartReadout chart={chartApi} bars={shownBars} />
+      <ChartLoading state={candles.length ? 'ready' : error ? 'error' : loading ? 'loading' : 'empty'} onRetry={reload} />
+    </>
+  );
+
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
 
@@ -775,17 +760,7 @@ export default function CryptoChart({
               onToggle={toggleIndicator}
               onRemove={removeIndicator}
             />
-            <PriceAlertPanel
-              alerts={alerts}
-              activeAlerts={activeAlerts}
-              triggeredAlerts={triggeredAlerts}
-              currentSymbol={selectedPair}
-              currentPrice={livePriceINR}
-              onAdd={addAlert}
-              onRemove={removeAlert}
-              onClearTriggered={clearTriggered}
-              onRequestPermission={requestNotificationPermission}
-            />
+            <PriceAlertPanel alerts={priceAlerts} />
             <button
               onClick={toggleMagnet}
               className={`p-1 rounded transition-colors min-h-[26px] active:scale-95 ${
@@ -819,8 +794,9 @@ export default function CryptoChart({
             </button>
           </div>
         </div>
-        <div ref={chartScopeRef} className="chart-interaction-scope chart-container-debug relative flex-1 min-h-0 overflow-hidden">
+        <div ref={chartScopeRef} style={chartScope(chartPrefs)} className="chart-interaction-scope chart-container-debug relative flex-1 min-h-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          {chartLayers}
 
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
             <ChartOverlay
@@ -857,7 +833,7 @@ export default function CryptoChart({
         canRedo={canRedo}
         indicatorsCount={overlayIndicators.length}
         onOpenIndicators={() => setIndicatorModalOpen(true)}
-        alertsCount={alerts.length}
+        alertsCount={priceAlerts.active.length}
         onOpenAlerts={() => setAlertsOpen(true)}
         magnetMode={magnetMode}
         onToggleMagnet={toggleMagnet}
@@ -939,20 +915,7 @@ export default function CryptoChart({
         onApplyTemplate={applyTemplate}
         onDeleteTemplate={removeTemplate}
       />
-      <PriceAlertPanel
-        alerts={alerts}
-        activeAlerts={activeAlerts}
-        triggeredAlerts={triggeredAlerts}
-        currentSymbol={selectedPair}
-        currentPrice={livePriceINR}
-        onAdd={addAlert}
-        onRemove={removeAlert}
-        onClearTriggered={clearTriggered}
-        onRequestPermission={requestNotificationPermission}
-        open={alertsOpen}
-        onOpenChange={setAlertsOpen}
-        triggerless
-      />
+      <PriceAlertPanel alerts={priceAlerts} open={alertsOpen} onOpenChange={setAlertsOpen} triggerless />
     </>
   );
 
@@ -992,17 +955,7 @@ export default function CryptoChart({
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
       />
-      <PriceAlertPanel
-        alerts={alerts}
-        activeAlerts={activeAlerts}
-        triggeredAlerts={triggeredAlerts}
-        currentSymbol={selectedPair}
-        currentPrice={livePriceINR}
-        onAdd={addAlert}
-        onRemove={removeAlert}
-        onClearTriggered={clearTriggered}
-        onRequestPermission={requestNotificationPermission}
-      />
+      <PriceAlertPanel alerts={priceAlerts} />
       <button
         onClick={toggleMagnet}
         className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
@@ -1037,8 +990,6 @@ export default function CryptoChart({
             {livePrice > 0 && (
               <span className="font-mono text-xs sm:text-sm font-bold text-foreground">{formatINR(livePriceINR)}</span>
             )}
-            {loading && <span className="text-[10px] text-muted-foreground animate-pulse">Loading...</span>}
-            {error && <span className="text-[10px] text-loss">{error}</span>}
           </div>
           <div className="flex items-center gap-1 sm:gap-2 w-full sm:w-auto justify-between sm:justify-end">
             {showHeaderTools && (
@@ -1077,17 +1028,7 @@ export default function CryptoChart({
                   onToggle={toggleIndicator}
                   onRemove={removeIndicator}
                 />
-                <PriceAlertPanel
-                  alerts={alerts}
-                  activeAlerts={activeAlerts}
-                  triggeredAlerts={triggeredAlerts}
-                  currentSymbol={selectedPair}
-                  currentPrice={livePriceINR}
-                  onAdd={addAlert}
-                  onRemove={removeAlert}
-                  onClearTriggered={clearTriggered}
-                  onRequestPermission={requestNotificationPermission}
-                />
+                <PriceAlertPanel alerts={priceAlerts} />
                 <button
                   onClick={toggleMagnet}
                   className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
@@ -1140,14 +1081,6 @@ export default function CryptoChart({
         </div>
       )}
 
-      {/* Loading/error for toolbarLeft mode */}
-      {toolbarLeft && (loading || error) && (
-        <div className="px-2 py-0.5 flex-shrink-0">
-          {loading && <span className="text-[10px] text-primary animate-pulse">Loading...</span>}
-          {error && <span className="text-[10px] text-loss">{error}</span>}
-        </div>
-      )}
-
       {/* Chart area — pinned tools rail (rendered by BottomToolDock) is fixed
           to the left side, so reserve space here via paddingLeft on the flex row.
           Add safe-area-inset-left so the rail clears Android landscape gesture bars. */}
@@ -1161,8 +1094,9 @@ export default function CryptoChart({
           paddingRight: safeRightInset,
         }}
       >
-        <div ref={chartScopeRef} className="chart-interaction-scope relative flex-1 min-h-0 min-w-0 overflow-hidden">
+        <div ref={chartScopeRef} style={chartScope(chartPrefs)} className="chart-interaction-scope relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          {chartLayers}
 
           <a
             href="https://www.tradingview.com/"

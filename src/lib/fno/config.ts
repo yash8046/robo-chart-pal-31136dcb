@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { readDevice, writeDevice } from '@/lib/deviceCache';
 import { FNO_ON_SEPARATE_PROJECT } from '@/integrations/supabase/fnoClient';
 import { useAllFlags } from '@/lib/featureFlags';
 import { activeInstruments, setFnoInstruments, type FnoInstrument, type FnoInstrumentSpecRow } from '../../../supabase/functions/_shared/options/instruments';
@@ -52,9 +53,21 @@ export function useFnoSettings(): FnoSettings {
 
 async function loadTradingHolidays(): Promise<boolean> {
   const { data, error } = await supabase.from('trading_holidays').select('holiday_date,exchange,name,is_full_day').eq('exchange', 'NSE');
-  if (!error) setIndianHolidays(holidayRowsToMap(data as HolidayRow[]));
+  if (!error) {
+    setIndianHolidays(holidayRowsToMap(data as HolidayRow[]));
+    writeDevice(HOLIDAYS_KEY, data);
+  }
   return !error;
 }
+
+// Start with the lot sizes, strikes and holidays last seen on this device. The built-in list can be
+// older than the exchange's, and showed a wrong lot size until the server had answered.
+const SPECS_KEY = 'algoinsight:fno-specs:v1';
+const HOLIDAYS_KEY = 'algoinsight:holidays:v1';
+const savedSpecs = readDevice<FnoInstrumentSpecRow[]>(SPECS_KEY);
+if (Array.isArray(savedSpecs) && savedSpecs.length) setFnoInstruments(savedSpecs);
+const savedHolidays = readDevice<HolidayRow[]>(HOLIDAYS_KEY);
+if (Array.isArray(savedHolidays) && savedHolidays.length) setIndianHolidays(holidayRowsToMap(savedHolidays));
 
 /** Applies the admin-managed Indian holidays app-wide. True once tried; the built-in list stays when it fails. */
 export function useTradingHolidays(): boolean {
@@ -81,7 +94,10 @@ export function useFnoRuntimeConfig(): { instruments: FnoInstrument[]; ready: bo
         supabase.from('fno_instrument_specs').select('*'),
         loadTradingHolidays(),
       ]);
-      if (!specs.error) setFnoInstruments(specs.data as unknown as FnoInstrumentSpecRow[]);
+      if (!specs.error) {
+        setFnoInstruments(specs.data as unknown as FnoInstrumentSpecRow[]);
+        writeDevice(SPECS_KEY, specs.data);
+      }
       configVersion += 1;
       listeners.forEach(l => l(configVersion));
       return configVersion;

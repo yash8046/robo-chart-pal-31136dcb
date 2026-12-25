@@ -1,3 +1,5 @@
+import { Segmented } from '@/components/ui/segmented';
+import { changeTone, signed, signedPct } from '@/lib/change';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useShallow } from 'zustand/react/shallow';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -24,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import SipSellInlineButton from '@/components/SipSellInlineButton';
 import OpenOrders from '@/components/OpenOrders';
 import CryptoOpenOrders from '@/components/CryptoOpenOrders';
-import FnoPortfolioOrders from '@/components/fno/FnoPortfolioOrders';
+import FnoOrders from '@/components/fno/FnoOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatINR, formatCompactINR as formatCompact, formatCashINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
@@ -116,9 +118,9 @@ export default function Portfolio() {
             <span className={`font-mono text-[32px] font-bold tracking-tight ${totalPnl >= 0 ? 'text-foreground' : 'text-loss'}`}>
               {formatCompact(totalPortfolio)}
             </span>
-            <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${totalReturn >= 0 ? 'text-gain' : 'text-loss'}`}>
-              {totalReturn >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
-              {totalReturn >= 0 ? '+' : ''}{totalReturn.toFixed(2)}%
+            <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${changeTone(totalReturn)}`}>
+              {Math.abs(totalReturn) >= 0.005 && (totalReturn > 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />)}
+              {signedPct(totalReturn)}
             </span>
           </div>
           <p className="text-[10px] text-muted-foreground/50 font-mono mt-1">
@@ -132,8 +134,8 @@ export default function Portfolio() {
             {/* P&L */}
             <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
               <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider">P&L</p>
-              <p className={`font-mono text-base font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                {totalPnl >= 0 ? '+' : ''}{formatCompact(totalPnl)}
+              <p className={`font-mono text-base font-bold ${changeTone(totalPnl)}`}>
+                {signed(totalPnl, formatCompact)}
               </p>
             </div>
             {/* Win Rate */}
@@ -196,36 +198,15 @@ export default function Portfolio() {
 
         {/* ─── Tab Toggle ─── */}
           <div className="px-4 pb-3 space-y-2">
-          <div className="flex gap-1 bg-card/75 rounded-xl p-1 border border-border/50 backdrop-blur-md">
-            <button
-              onClick={() => setActiveTab('positions')}
-              className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-               activeTab === 'positions'
-                  ? 'bg-primary/15 text-primary ring-1 ring-primary/25'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Positions
-            </button>
-            <button
-              onClick={() => setActiveTab('sips')}
-              className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                activeTab === 'sips'
-                  ? 'bg-primary/15 text-primary ring-1 ring-primary/25'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Calendar className="w-3 h-3" />
-              SIPs
-              {sipPlans && sipPlans.length > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                   activeTab === 'sips' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
-                }`}>
-                  {sipPlans.filter(p => p.status === 'active').length}
-                </span>
-              )}
-            </button>
-          </div>
+            <Segmented
+              label="Portfolio views"
+              value={activeTab}
+              onChange={setActiveTab}
+              options={[
+                { key: 'positions', label: 'Positions' },
+                { key: 'sips', label: 'SIPs', count: sipPlans?.filter(p => p.status === 'active').length || undefined },
+              ]}
+            />
         </div>
 
         {activeTab === 'positions' && hasHoldings && (
@@ -243,10 +224,7 @@ export default function Portfolio() {
               <CryptoOpenOrders />
             )}
 
-            {/* F&O queued activity — AMO (parked for next open), GTT (triggers
-                waiting for price). Lives here so users see every parked /
-                trigger-waiting order in one place, like ZeroStake's portfolio. */}
-            <FnoPortfolioOrders />
+            <FnoOrders hideWhenEmpty title={<h2 className="px-1 text-sm font-semibold">F&amp;O orders</h2>} />
 
 
 
@@ -260,8 +238,8 @@ export default function Portfolio() {
                     <BarChart3 className="w-3.5 h-3.5 text-primary/60" />
                     <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Stocks</span>
                   </div>
-                  <span className={`text-[11px] font-mono font-semibold ${stockPnl >= 0 ? 'text-gain/80' : 'text-loss/80'}`}>
-                    {stockPnl >= 0 ? '+' : ''}{formatCompact(stockPnl)}
+                  <span className={`text-[11px] font-mono font-semibold ${changeTone(stockPnl)}`}>
+                    {signed(stockPnl, formatCompact)}
                   </span>
                 </div>
                 <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/50 border border-border/30">
@@ -299,16 +277,16 @@ export default function Portfolio() {
                                 )}
                               </p>
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                                {isShort(pos) ? 'Short' : 'Qty'} {displayQty} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
+                                {isShort(pos) ? 'Short' : 'Qty'} {displayQty} · Entry {formatINR(pos.entryPrice)} · {signed(pnlPerUnit, formatINR)} / share
                               </p>
                             </div>
                           </div>
                           <div className="text-right">
-                            <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                              {pnl >= 0 ? '+' : ''}{formatCompact(pnl)}
+                            <p className={`font-mono text-[13px] font-bold ${changeTone(pnl)}`}>
+                              {signed(pnl, formatCompact)}
                             </p>
-                            <p className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                              {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
+                            <p className={`text-[10px] font-mono ${changeTone(pnlPct)}`}>
+                              {signedPct(pnlPct)}
                             </p>
                           </div>
                         </div>
@@ -332,8 +310,8 @@ export default function Portfolio() {
                     <Calendar className="w-3.5 h-3.5 text-primary/60" />
                     <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">SIP Holdings</span>
                   </div>
-                  <span className={`text-[11px] font-mono font-semibold ${sipPnl >= 0 ? 'text-gain/80' : 'text-loss/80'}`}>
-                    {sipPnl >= 0 ? '+' : ''}{formatCompact(sipPnl)}
+                  <span className={`text-[11px] font-mono font-semibold ${changeTone(sipPnl)}`}>
+                    {signed(sipPnl, formatCompact)}
                   </span>
                 </div>
                 <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/50 border border-border/30">
@@ -360,11 +338,11 @@ export default function Portfolio() {
                           </div>
                           <div className="flex items-center gap-2">
                             <div className="text-right">
-                              <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                                {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
+                              <p className={`font-mono text-[13px] font-bold ${changeTone(holding.pnl)}`}>
+                                {signed(holding.pnl, formatCompact)}
                               </p>
-                              <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                                {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
+                              <p className={`text-[10px] font-mono ${changeTone(holding.pnlPct)}`}>
+                                {signedPct(holding.pnlPct)}
                               </p>
                             </div>
                           </div>
@@ -463,8 +441,8 @@ export default function Portfolio() {
                     <Bitcoin className="w-3.5 h-3.5 text-warning/60" />
                     <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Crypto</span>
                   </div>
-                  <span className={`text-[11px] font-mono font-semibold ${cryptoPnl >= 0 ? 'text-gain/80' : 'text-loss/80'}`}>
-                    {cryptoPnl >= 0 ? '+' : ''}{formatCompact(cryptoPnl)}
+                  <span className={`text-[11px] font-mono font-semibold ${changeTone(cryptoPnl)}`}>
+                    {signed(cryptoPnl, formatCompact)}
                   </span>
                 </div>
                 <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/50 border border-border/30">
@@ -487,16 +465,16 @@ export default function Portfolio() {
                             <div className="min-w-0">
                               <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                                Qty {pos.quantity} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / unit
+                                Qty {pos.quantity} · Entry {formatINR(pos.entryPrice)} · {signed(pnlPerUnit, formatINR)} / unit
                               </p>
                             </div>
                           </div>
                           <div className="text-right">
-                            <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                              {pnl >= 0 ? '+' : ''}{formatCompact(pnl)}
+                            <p className={`font-mono text-[13px] font-bold ${changeTone(pnl)}`}>
+                              {signed(pnl, formatCompact)}
                             </p>
-                            <p className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                              {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
+                            <p className={`text-[10px] font-mono ${changeTone(pnlPct)}`}>
+                              {signedPct(pnlPct)}
                             </p>
                           </div>
                         </div>
@@ -524,11 +502,11 @@ export default function Portfolio() {
                     <div>
                       <p className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">SIP Portfolio</p>
                       <p className="font-mono text-xl font-bold text-foreground mt-0.5">{formatCompact(sipTotals.currentValue)}</p>
-                      <p className={`text-[11px] font-mono font-semibold mt-0.5 ${sipTotals.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                        {sipTotals.pnl >= 0 ? '+' : ''}{formatCompact(sipTotals.pnl)}
+                      <p className={`text-[11px] font-mono font-semibold mt-0.5 ${changeTone(sipTotals.pnl)}`}>
+                        {signed(sipTotals.pnl, formatCompact)}
                         {sipTotals.invested > 0 && (
                           <span className="ml-1 opacity-70">
-                            ({sipTotals.pnl >= 0 ? '+' : ''}{((sipTotals.pnl / sipTotals.invested) * 100).toFixed(2)}%)
+                            ({signedPct((sipTotals.pnl / sipTotals.invested) * 100)})
                           </span>
                         )}
                       </p>
@@ -604,10 +582,10 @@ export default function Portfolio() {
                               </>
                             ) : (
                               <>
-                                <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                                  {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
-                                  <span className={`ml-1 text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                                    ({holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%)
+                                <p className={`font-mono text-[13px] font-bold ${changeTone(holding.pnl)}`}>
+                                  {signed(holding.pnl, formatCompact)}
+                                  <span className={`ml-1 text-[10px] font-mono ${changeTone(holding.pnlPct)}`}>
+                                    ({signedPct(holding.pnlPct)})
                                   </span>
                                 </p>
                                 <p className="text-[10px] text-muted-foreground/40 font-mono">
@@ -761,8 +739,8 @@ export default function Portfolio() {
                   <div className="text-right">
                     <p className="text-[12px] font-mono font-medium text-foreground/70">{formatCompact(t.total)}</p>
                     {t.pnl !== undefined && t.pnl !== null && (
-                      <p className={`text-[10px] font-mono font-semibold ${t.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                        {t.pnl >= 0 ? '+' : ''}{formatINR(Math.abs(t.pnl))}
+                      <p className={`text-[10px] font-mono font-semibold ${changeTone(t.pnl)}`}>
+                        {signed(t.pnl, formatINR)}
                       </p>
                     )}
                   </div>

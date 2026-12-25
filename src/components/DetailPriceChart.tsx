@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import ChartLoading from '@/components/chart/ChartLoading';
+import { useDarkClass } from '@/hooks/useDarkClass';
+import { chartColors, useChartSettings } from '@/lib/chartSettings';
 import { AreaSeries, CandlestickSeries, ColorType, HistogramSeries, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { formatIstFull, formatIstTick } from '@/lib/chartTime';
 import { nextLiveBar, type OHLCVCandle } from '@/lib/detailTimeframes';
 
 /** Keep the canvas mounted while history refreshes and live candles change. */
-export default function DetailPriceChart({ candles, context, mode, multiplier = 1, currencySymbol, intraday, loading, error, livePrice, sessionSeconds, bucketSeconds, stockRegion }: {
+export default function DetailPriceChart({ candles, context, mode, multiplier = 1, currencySymbol, intraday, loading, error, livePrice, sessionSeconds, bucketSeconds, stockRegion, onRetry }: {
   candles: OHLCVCandle[]; context: string; mode: 'candle' | 'line'; multiplier?: number;
   currencySymbol: string; intraday: boolean; loading?: boolean; error?: string | null; livePrice?: number;
   /** Zoom the initial view to the latest trading session (e.g. the 1D preset). */
@@ -12,6 +15,7 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
   /** Live-tick candle duration; lets a new bar start instead of overwriting the last one. */
   bucketSeconds?: number;
   stockRegion?: 'IN' | 'US';
+  onRetry?: () => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
@@ -20,43 +24,38 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
   const fitted = useRef('');
   const liveHistory = useRef<{ source: OHLCVCandle[]; context: string; bars: OHLCVCandle[] } | null>(null);
 
-  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
-  useEffect(() => {
-    const observer = new MutationObserver(() => setIsDark(document.documentElement.classList.contains('dark')));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
+  const settings = useChartSettings();
+  const isDark = useDarkClass();
+  const { up, down } = chartColors(settings);
 
   useEffect(() => {
     const element = container.current;
     if (!element) return;
-    const tokens = getComputedStyle(document.documentElement);
-    void tokens;
     // Original detail-chart palette: soft blue area line and faint grid.
     const grid = isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.08)';
     const api = createChart(element, {
       width: element.clientWidth, height: 280,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: isDark ? 'rgba(255,255,255,0.4)' : 'rgba(15,23,42,0.6)', fontSize: 10 },
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: isDark ? 'rgba(255,255,255,0.6)' : 'rgba(15,23,42,0.7)', fontSize: settings.textSize === 'large' ? 12 : 10, attributionLogo: false },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       crosshair: { mode: 0 },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
-      timeScale: { borderVisible: false, tickMarkFormatter: formatIstTick },
-      localization: { timeFormatter: formatIstFull, priceFormatter: p => currencySymbol + p.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(p) >= 1 ? 2 : 8 }) },
+      // New functions each time, so the clock setting reaches labels the chart has already made.
+      timeScale: { borderVisible: false, tickMarkFormatter: (time: unknown, type: number) => formatIstTick(time, type) },
+      localization: { timeFormatter: (time: unknown) => formatIstFull(time), priceFormatter: p => currencySymbol + p.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(p) >= 1 ? 2 : 8 }) },
       handleScroll: { vertTouchDrag: false },
     });
     chart.current = api;
-    const up = 'hsl(142, 71%, 45%)', down = 'hsl(0, 84%, 60%)';
     prices.current = mode === 'candle' ? api.addSeries(CandlestickSeries, {
-      upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down,
+      upColor: up, downColor: down, borderVisible: settings.borders, borderUpColor: up, borderDownColor: down, wickVisible: settings.wicks, wickUpColor: up, wickDownColor: down,
     }) : api.addSeries(AreaSeries, { lineColor: 'hsl(217, 91%, 60%)', topColor: 'rgba(59, 130, 246, 0.28)', bottomColor: 'rgba(59, 130, 246, 0.02)', lineWidth: 2 });
     // No axis label: the chart's ₹ formatter would print the volume as a price ("₹0.00").
-    volume.current = api.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false, color: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)' });
+    volume.current = api.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false, visible: settings.volume, color: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)' });
     api.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
     fitted.current = '';
     const observer = new ResizeObserver(() => api.applyOptions({ width: element.clientWidth }));
     observer.observe(element);
     return () => { observer.disconnect(); chart.current = null; prices.current = null; volume.current = null; api.remove(); };
-  }, [mode, currencySymbol, isDark]);
+  }, [mode, currencySymbol, isDark, up, down, settings]);
 
   useEffect(() => {
     const api = chart.current;
@@ -78,7 +77,7 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
       }
       fitted.current = context;
     }
-  }, [candles, context, mode, multiplier, currencySymbol, intraday, isDark, sessionSeconds]);
+  }, [candles, context, mode, multiplier, currencySymbol, intraday, isDark, sessionSeconds, settings]);
 
   useEffect(() => {
     const series = prices.current;
@@ -98,10 +97,10 @@ export default function DetailPriceChart({ candles, context, mode, multiplier = 
     const scaled = { ...bar, open: bar.open * multiplier, high: bar.high * multiplier, low: bar.low * multiplier, close: bar.close * multiplier };
     if (mode === 'candle') (series as ISeriesApi<'Candlestick'>).update(scaled as never);
     else (series as ISeriesApi<'Area'>).update({ time: bar.time as never, value: scaled.close });
-  }, [livePrice, candles, context, mode, multiplier, currencySymbol, isDark, loading, bucketSeconds, stockRegion]);
+  }, [livePrice, candles, context, mode, multiplier, currencySymbol, isDark, loading, bucketSeconds, stockRegion, settings]);
 
   return <div className="relative h-[280px]">
     <div ref={container} data-detail-chart={context} className="h-full w-full touch-pan-x [&_a]:!hidden" />
-    {(loading || error || !candles.length) && <span role="status" className="absolute left-3 top-2 text-xs text-muted-foreground">{error || (loading ? 'Loading chart…' : 'No chart data available')}</span>}
+    <ChartLoading state={candles.length ? 'ready' : loading ? 'loading' : error ? 'error' : 'empty'} message={error} onRetry={onRetry} className="bg-background" />
   </div>;
 }

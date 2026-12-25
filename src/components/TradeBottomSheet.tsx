@@ -6,6 +6,8 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, Shield, Target, Brain } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { freeCash } from '@/lib/portfolioMath';
+import { stockRule } from '@/lib/tools/customMargin';
+import { useCustomMargin } from '@/hooks/useCustomMargin';
 import { heldPosition, shortCover } from '@/lib/positionValue';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useSipTransactions } from '@/hooks/useSipData';
@@ -149,6 +151,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const aiEnabled = !aiKillSwitchOn;
   const tradingEnabled = !tradingKillSwitchOn;
   const activeCurrency = useActiveCurrency();
+  const customMargin = useCustomMargin();
   
 
   const position = heldPosition(positions, symbol);
@@ -283,8 +286,12 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const cover = shortCover(positions, symbol, isBuy && orderType === 'market' ? qty : 0, orderPrice);
   // Selling shares the user holds needs no margin, only the shares beyond them open a short.
   const shortQty = !isBuy && product === 'intraday' && orderType === 'market' ? Math.max(0, qty - heldQty) : 0;
+  // Delivery can use the leverage from Custom margin; the server applies the same rule.
+  const rule = stockRule(customMargin.applied, isUsStockInput);
+  const leveraged = isBuy && product === 'delivery' && orderType !== 'bracket' && rule.leverage > 1;
+  const pledge = leveraged && qty > cover.qty ? rule.pledge : 0;
   const marginRequired = isBuy
-    ? (total - cover.qty * orderPrice) * (product === 'intraday' ? INTRADAY_MARGIN_PCT : 1)
+    ? (total - cover.qty * orderPrice) * (product === 'intraday' ? INTRADAY_MARGIN_PCT : 1 / rule.leverage) + pledge
     : shortQty * orderPrice * SHORT_MARGIN_PCT;
   const enoughForBuy = cover.qty === qty || marginRequired - cover.pnl <= balance + cover.margin;
   const canExecute = (() => {
@@ -723,7 +730,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
             // notional), not the full price. Delivery stays at full notional.
             // Charges are still on full turnover either way — that's how real
             // brokers bill it.
-            const onMargin = product === 'intraday' && orderType !== 'bracket' && (isBuy || shortQty > 0);
+            const onMargin = leveraged || (product === 'intraday' && orderType !== 'bracket' && (isBuy || shortQty > 0));
             const cashMoved = onMargin
               ? marginRequired
               : notional - cover.qty * orderPrice;
@@ -746,7 +753,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 )}
                 {onMargin && qty > cover.qty && (
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-muted-foreground/50">Margin required · {isBuy ? 20 : 25} %</span>
+                    <span className="text-muted-foreground/50">{leveraged ? `Your cash at ${rule.leverage}×${pledge ? ' and pledge charge' : ''}` : `Margin required · ${isBuy ? 20 : 25} %`}</span>
                     <span className="font-mono text-accent-foreground">{formatINR(marginRequired)}</span>
                   </div>
                 )}
@@ -759,7 +766,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {qty > 0 && (
                   <div className="flex justify-between text-xs pt-1 border-t border-border/10">
                     <span className="text-muted-foreground/60 font-semibold">
-                      {cover.qty > 0 ? (totalDebit >= 0 ? 'Total Debit' : 'Net Credit') : onMargin ? 'Margin blocked' : (isBuy || orderType === 'bracket' ? 'Total Debit' : 'Net Credit')}
+                      {cover.qty > 0 ? (totalDebit >= 0 ? 'Total Debit' : 'Net Credit') : leveraged ? 'Total Debit' : onMargin ? 'Margin blocked' : (isBuy || orderType === 'bracket' ? 'Total Debit' : 'Net Credit')}
                     </span>
                     <span className={`font-mono font-bold ${cover.qty > 0 ? (totalDebit >= 0 ? 'text-loss/80' : 'text-gain') : onMargin ? 'text-accent-foreground' : (isBuy || orderType === 'bracket' ? 'text-loss/80' : 'text-gain')}`}>
                       {formatINR(cover.qty > 0 ? Math.abs(totalDebit) : totalDebit)}

@@ -1,7 +1,11 @@
+import ChartLoading from '@/components/chart/ChartLoading';
+import ChartReadout from '@/components/chart/ChartReadout';
+import { chartLookOptions, useChartAnnotations, useChartLook } from '@/hooks/useChartLook';
+import { chartScope, chartSettings, readoutPrice, volumeColor } from '@/lib/chartSettings';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
-import { createChart, ColorType, IChartApi, HistogramSeries, createSeriesMarkers } from 'lightweight-charts';
+import { createChart, IChartApi, HistogramSeries, createSeriesMarkers } from 'lightweight-charts';
 import { addPriceSeries, applyPriceData, removePriceSeries, disposePriceSeries, isScalarChartType, type ChartType } from '@/lib/chartTypes';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
@@ -39,7 +43,7 @@ import { useNavigate } from 'react-router-dom';
 import { chartStockLabel } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import SlTpChartLines from '@/components/SlTpChartLines';
-import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/chartTime';
+import { openingRange } from '@/lib/chartTime';
 import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { getCachedUsdToInrRate } from '@/lib/exchangeRate';
@@ -51,6 +55,8 @@ const PATTERN_ANALYSIS_COST = 2;
 
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y', '5Y'];
+
+const NO_BARS: never[] = [];
 
 export default function TradingChart({
   minimal = false,
@@ -109,6 +115,13 @@ export default function TradingChart({
   const [error, setError] = useState<string | null>(null);
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
   const [seriesApi, setSeriesApi] = useState<any>(null);
+  const [volumeApi, setVolumeApi] = useState<any>(null);
+  const { settings: chartPrefs, colors: chartColorKey, appDark: isDarkTheme } = useChartLook({ chart: chartApi, series: seriesApi, volume: volumeApi, element: chartRef, type: chartType });
+  // Which symbol, timeframe and currency the candles below belong to.
+  const loadedKeyRef = useRef('');
+  /** Counts loads: two symbols can have the same number of candles. */
+  const [dataVersion, setDataVersion] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   const activePriceRef = useRef<{ chart: IChartApi; series: any; type: ChartType } | null>(null);
   const [showPatterns, setShowPatterns] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -137,34 +150,6 @@ export default function TradingChart({
   const chartScopeRef = useRef<HTMLDivElement>(null);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
-  const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const updateTheme = () => setIsDarkTheme(document.documentElement.classList.contains('dark'));
-    const observer = new MutationObserver(updateTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    updateTheme();
-    return () => observer.disconnect();
-  }, []);
-
-  const chartTheme = useMemo(() => isDarkTheme
-    ? {
-        background: 'hsl(0 0% 0%)',
-        text: 'hsl(0 0% 70% / 0.78)',
-        gridVert: 'hsl(0 0% 100% / 0.10)',
-        gridHorz: 'hsl(0 0% 100% / 0.12)',
-        border: 'hsl(0 0% 100% / 0.08)',
-        labelBg: 'hsl(0 0% 6%)',
-      }
-    : {
-        background: 'hsl(210 35% 97%)',
-        text: 'hsl(215 16% 38% / 0.92)',
-        gridVert: 'hsl(214 25% 60% / 0.18)',
-        gridHorz: 'hsl(214 25% 60% / 0.22)',
-        border: 'hsl(214 25% 60% / 0.34)',
-        labelBg: 'hsl(210 28% 92%)',
-      }, [isDarkTheme]);
   const { togglePin, isPinned } = usePinnedTools();
   const { trackFeatureUse } = useGamificationContext();
 
@@ -296,7 +281,8 @@ export default function TradingChart({
   }, [rawSetDrawingMode, trackFeatureUse]);
 
   const { indicators, favorites, recent, addIndicator, toggleIndicator, removeIndicator, updateIndicatorParams, toggleFavorite, replaceAll } = useChartIndicators();
-  const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
+  const priceAlerts = usePriceAlerts({ kind: 'stock', symbol: selectedSymbol, rate: convertForDisplay(1), currency: activeCcy });
+  const checkAlerts = priceAlerts.check;
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const currentPriceRef = useRef(0);
@@ -498,7 +484,7 @@ export default function TradingChart({
   } as Record<string, number>)[selectedTimeframe] ?? null, [selectedTimeframe]);
 
   // Keep latest callbacks in refs so the live-tick effect doesn't tear down
-  // every render (usePriceAlerts.checkAlerts isn't memoized).
+  // when the symbol's callbacks change.
   const updatePriceRef = useRef(updatePrice);
   const checkAlertsRef = useRef(checkAlerts);
   useEffect(() => { updatePriceRef.current = updatePrice; }, [updatePrice]);
@@ -517,7 +503,7 @@ export default function TradingChart({
         const rawPrice = resp.regularMarketPrice;
         updatePriceRef.current(selectedSymbol, rawPrice, resp.previousClose || rawPrice);
         currentPriceRef.current = rawPrice;
-        checkAlertsRef.current(selectedSymbol, rawPrice);
+        checkAlertsRef.current(rawPrice);
         // Candle/series data is stored in the active display currency, so
         // convert the live tick to match before mutating the open bar.
         const price = convertForDisplay(rawPrice);
@@ -589,34 +575,13 @@ export default function TradingChart({
       if (cancelled || !chartRef.current) return;
 
       const container = chartRef.current;
+      const look = chartLookOptions(container, chartSettings());
       const chart = createChart(container, {
-        layout: {
-          background: { type: ColorType.Solid, color: chartTheme.background },
-          textColor: chartTheme.text,
-          fontSize: 11,
-          fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
-        },
-        grid: {
-          vertLines: { color: chartTheme.gridVert },
-          horzLines: { color: chartTheme.gridHorz },
-        },
-        crosshair: {
-          mode: 0,
-          vertLine: { color: 'hsl(var(--primary) / 0.55)', width: 1, style: 2, labelBackgroundColor: chartTheme.labelBg },
-          horzLine: { color: 'hsl(var(--primary) / 0.55)', width: 1, style: 2, labelBackgroundColor: chartTheme.labelBg },
-        },
-        rightPriceScale: { borderColor: chartTheme.border },
-        timeScale: {
-          borderColor: chartTheme.border,
-          timeVisible: true,
-          rightOffset: 10,
-          tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
-        },
-        localization: {
-          priceFormatter: (p: number) => displaySymbol + p.toFixed(2),
-          timeFormatter: (time: any) => formatIstFull(time),
-        },
-      });
+        ...look,
+        layout: { ...look.layout, fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif' },
+        timeScale: { ...look.timeScale, timeVisible: true, rightOffset: 10 },
+        localization: { ...look.localization, priceFormatter: (p: number) => displaySymbol + p.toFixed(2) },
+      } as any);
 
       const candleSeries = addPriceSeries(chart, chartType);
       activePriceRef.current = { chart, series: candleSeries, type: chartType };
@@ -625,8 +590,10 @@ export default function TradingChart({
         priceFormat: { type: 'volume' }, priceScaleId: '',
         lastValueVisible: false, // the price axis would print the volume as a price
         priceLineVisible: false,
+        visible: chartSettings().volume,
       });
       volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      setVolumeApi(volumeSeries);
 
       setChartApi(chart);
       setSeriesApi(candleSeries);
@@ -636,6 +603,14 @@ export default function TradingChart({
       //   this, exiting landscape fullscreen unmounts the chart container,
       //   recreates the chart, and shows empty axes until the next
       //   fetchYahooFinanceData() response arrives (~1-2s).
+      // Only for the same symbol, timeframe and currency: the old candles once stood under the new name.
+      const dataKey = `${selectedSymbol}|${selectedTimeframe}|${marketRegion}|${activeCcy}`;
+      if (loadedKeyRef.current !== dataKey) {
+        candleDataRef.current = [];
+        volumeDataRef.current = [];
+        rawCandlesRef.current = [];
+        setTotalBars(0);
+      }
       if (candleDataRef.current.length > 0) {
         try { applyPriceData(candleSeries, candleDataRef.current, chartType); } catch {}
         if (volumeDataRef.current.length > 0) {
@@ -654,10 +629,11 @@ export default function TradingChart({
             time: c.time as any,
             open: +convertForDisplay(c.open).toFixed(2), high: +convertForDisplay(c.high).toFixed(2),
             low: +convertForDisplay(c.low).toFixed(2), close: +convertForDisplay(c.close).toFixed(2),
+            volume: c.volume,
           }));
           const volData = resp.candles.map(c => ({
             time: c.time as any, value: c.volume,
-            color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
+            color: volumeColor(c.close >= c.open),
           }));
 
           const active = activePriceRef.current;
@@ -674,36 +650,26 @@ export default function TradingChart({
             close: convertForDisplay(c.close),
             volume: c.volume,
           }));
+          loadedKeyRef.current = dataKey;
+          setDataVersion(v => v + 1);
           setTotalBars(candleData.length);
           setReplay(r => ({ ...r, total: candleData.length, index: r.enabled ? Math.min(r.index, candleData.length - 1) : candleData.length - 1 }));
 
-          try { chart.timeScale().fitContent(); } catch {}
-          // For intraday timeframes, zoom in to today's market session so
-          // the user opens on the current day, just like TradingView.
-          // Uses NSE hours for IN stocks, NYSE/Nasdaq hours (DST-aware) for US.
-          if (tfBucketSec && candleData.length) {
-            const nowMs = Date.now();
-            const { open: openUtcSec, close: closeUtcSec } = todayMarketSessionUtcSec(marketRegion);
-            const firstBar = candleData[0]?.time;
-            const lastBar = candleData[candleData.length - 1]?.time;
-            if (typeof firstBar === 'number' && typeof lastBar === 'number') {
-              const from = Math.max(openUtcSec, firstBar);
-              const to = Math.min(Math.max(Math.floor(nowMs / 1000), from + tfBucketSec * 5), Math.max(closeUtcSec, lastBar));
-              if (to > from) {
-                try { chart.timeScale().setVisibleRange({ from: from as any, to: to as any }); } catch {}
-              }
-            }
-          }
+          const view = tfBucketSec ? openingRange(candleData.map(b => b.time as number), Math.floor(container.clientWidth / 5)) : null;
+          try {
+            if (view) chart.timeScale().setVisibleLogicalRange(view);
+            else chart.timeScale().fitContent();
+          } catch { /* chart is going away */ }
 
           if (resp.regularMarketPrice) {
             updatePrice(selectedSymbol, resp.regularMarketPrice, resp.previousClose || resp.regularMarketPrice);
             currentPriceRef.current = resp.regularMarketPrice;
-            checkAlerts(selectedSymbol, resp.regularMarketPrice);
+            checkAlertsRef.current(resp.regularMarketPrice);
           } else if (candleData.length > 0) {
             const last = candleData[candleData.length - 1];
             updatePrice(selectedSymbol, last.close, resp.previousClose || last.open);
             currentPriceRef.current = last.close;
-            checkAlerts(selectedSymbol, last.close);
+            checkAlertsRef.current(last.close);
           }
           setLoading(false);
         })
@@ -772,6 +738,7 @@ export default function TradingChart({
         requestAnimationFrame(() => { try { chart.remove(); } catch {} });
         setChartApi(null);
         setSeriesApi(null);
+        setVolumeApi(null);
       };
     });
 
@@ -792,7 +759,8 @@ export default function TradingChart({
     // `landscapeFullscreen` IS kept in deps because that branch renders an
     // entirely different DOM node for the chart container (see the early
     // return below), so the chart genuinely has to re-attach.
-  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme, activeCcy, landscapeFullscreen]);
+    // Colours and theme are applied to the living chart by useChartLook.
+  }, [selectedSymbol, selectedTimeframe, marketRegion, activeCcy, landscapeFullscreen, attempt]);
 
   // Swap the price series in place when chartType changes — avoids tearing
   // down the whole chart (which races lightweight-charts' internal RAF and
@@ -876,7 +844,13 @@ export default function TradingChart({
     if (replay.enabled && chartApi && !replayUserScrolledRef.current) {
       try { chartApi.timeScale().scrollToRealTime(); } catch {}
     }
-  }, [replay.enabled, replay.index, replay.playing, seriesApi, chartApi, chartType, totalBars]);
+  }, [replay.enabled, replay.index, replay.playing, seriesApi, chartApi, chartType, totalBars, chartColorKey]);
+  // Volume bars carry their own colour.
+  useEffect(() => {
+    if (!volumeApi || !candleDataRef.current.length) return;
+    volumeDataRef.current = candleDataRef.current.map(c => ({ time: c.time, value: c.volume ?? 0, color: volumeColor(c.close >= c.open) }));
+    try { volumeApi.setData(volumeDataRef.current); } catch { /* chart is going away */ }
+  }, [volumeApi, chartColorKey]);
 
   // While replay is active, any pointer interaction on the chart cancels
   // auto-follow so the user can freely pan/zoom without being yanked back.
@@ -894,6 +868,27 @@ export default function TradingChart({
       el.removeEventListener('touchstart', mark);
     };
   }, [replay.enabled]);
+
+  const shownBars = useMemo(
+    () => (replay.enabled ? candleDataRef.current.slice(0, Math.max(1, replay.index + 1)) : candleDataRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [replay.enabled, replay.index, totalBars, dataVersion],
+  );
+  // These types invent their own time steps, so marks at real candle times would sit in the wrong place.
+  const ownTimeSteps = chartType === 'renko' || chartType === 'range' || chartType === 'kagi';
+  useChartAnnotations({
+    series: seriesApi, element: chartRef, bars: ownTimeSteps ? NO_BARS : shownBars, version: liveTickVersion,
+    barSeconds: tfBucketSec, live: !replay.enabled && isStockMarketOpen(undefined, marketRegion), format: readoutPrice, settings: chartPrefs,
+  });
+  const chartLayers = (
+    <>
+      <ChartReadout chart={chartApi} bars={shownBars} version={liveTickVersion} />
+      <ChartLoading
+        state={totalBars > 0 ? 'ready' : error ? 'error' : loading || !dataVersion ? 'loading' : 'empty'}
+        onRetry={() => setAttempt(n => n + 1)}
+      />
+    </>
+  );
 
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
@@ -952,7 +947,6 @@ export default function TradingChart({
             <h2 className="font-mono text-[10px] font-semibold text-foreground truncate max-w-[80px]">
               {chartStockLabel(selectedSymbol, marketRegion)}
             </h2>
-            {loading && <span className="text-[10px] text-primary animate-pulse">...</span>}
           </div>
           <div className="flex items-center gap-0.5 overflow-x-auto scrollbar-thin">
             <ChartDrawingTools
@@ -990,17 +984,7 @@ export default function TradingChart({
               onUpdateParams={updateIndicatorParams}
               onToggleFavorite={toggleFavorite}
             />
-            <PriceAlertPanel
-              alerts={alerts}
-              activeAlerts={activeAlerts}
-              triggeredAlerts={triggeredAlerts}
-              currentSymbol={selectedSymbol}
-              currentPrice={currentPriceRef.current}
-              onAdd={addAlert}
-              onRemove={removeAlert}
-              onClearTriggered={clearTriggered}
-              onRequestPermission={requestNotificationPermission}
-            />
+            <PriceAlertPanel alerts={priceAlerts} />
             <button
               onClick={toggleMagnet}
               className={`p-1 rounded transition-colors min-h-[26px] active:scale-95 ${
@@ -1035,8 +1019,9 @@ export default function TradingChart({
           </div>
         </div>
         {/* Chart fills remaining space */}
-        <div ref={chartScopeRef} className="chart-interaction-scope chart-container-debug relative flex-1 min-h-0 overflow-hidden">
+        <div ref={chartScopeRef} style={chartScope(chartPrefs)} className="chart-interaction-scope chart-container-debug relative flex-1 min-h-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          {chartLayers}
 
           <SlTpChartLines series={seriesApi} symbol={selectedSymbol} />
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
@@ -1075,7 +1060,7 @@ export default function TradingChart({
         canRedo={canRedo}
         indicatorsCount={indicators.length}
         onOpenIndicators={() => setIndicatorModalOpen(true)}
-        alertsCount={alerts.length}
+        alertsCount={priceAlerts.active.length}
         onOpenAlerts={() => setAlertsOpen(true)}
         magnetMode={magnetMode}
         onToggleMagnet={toggleMagnet}
@@ -1157,20 +1142,7 @@ export default function TradingChart({
         onApplyTemplate={applyTemplate}
         onDeleteTemplate={removeTemplate}
       />
-      <PriceAlertPanel
-        alerts={alerts}
-        activeAlerts={activeAlerts}
-        triggeredAlerts={triggeredAlerts}
-        currentSymbol={selectedSymbol}
-        currentPrice={currentPriceRef.current}
-        onAdd={addAlert}
-        onRemove={removeAlert}
-        onClearTriggered={clearTriggered}
-        onRequestPermission={requestNotificationPermission}
-        open={alertsOpen}
-        onOpenChange={setAlertsOpen}
-        triggerless
-      />
+      <PriceAlertPanel alerts={priceAlerts} open={alertsOpen} onOpenChange={setAlertsOpen} triggerless />
     </>
   );
 
@@ -1215,17 +1187,7 @@ export default function TradingChart({
         onUpdateParams={updateIndicatorParams}
         onToggleFavorite={toggleFavorite}
       />
-      <PriceAlertPanel
-        alerts={alerts}
-        activeAlerts={activeAlerts}
-        triggeredAlerts={triggeredAlerts}
-        currentSymbol={selectedSymbol}
-        currentPrice={currentPriceRef.current}
-        onAdd={addAlert}
-        onRemove={removeAlert}
-        onClearTriggered={clearTriggered}
-        onRequestPermission={requestNotificationPermission}
-      />
+      <PriceAlertPanel alerts={priceAlerts} />
       <button
         onClick={toggleMagnet}
         className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
@@ -1251,8 +1213,6 @@ export default function TradingChart({
                 {chartStockLabel(selectedSymbol, marketRegion)}
               </h2>
             )}
-            {loading && <span className="text-[10px] text-primary animate-pulse">Loading...</span>}
-            {error && <span className="text-[10px] text-loss truncate max-w-[100px]">Error</span>}
           </div>
           <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             {showHeaderTools && (
@@ -1296,17 +1256,7 @@ export default function TradingChart({
                   onUpdateParams={updateIndicatorParams}
                   onToggleFavorite={toggleFavorite}
                 />
-                <PriceAlertPanel
-                  alerts={alerts}
-                  activeAlerts={activeAlerts}
-                  triggeredAlerts={triggeredAlerts}
-                  currentSymbol={selectedSymbol}
-                  currentPrice={currentPriceRef.current}
-                  onAdd={addAlert}
-                  onRemove={removeAlert}
-                  onClearTriggered={clearTriggered}
-                  onRequestPermission={requestNotificationPermission}
-                />
+                <PriceAlertPanel alerts={priceAlerts} />
                 <button
                   onClick={toggleMagnet}
                   className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
@@ -1359,14 +1309,6 @@ export default function TradingChart({
         </div>
       )}
 
-      {/* Loading/error indicator for toolbarLeft mode */}
-      {toolbarLeft && (loading || error) && (
-        <div className="px-2 py-0.5 flex-shrink-0">
-          {loading && <span className="text-[10px] text-primary animate-pulse">Loading...</span>}
-          {error && <span className="text-[10px] text-loss">Error loading data</span>}
-        </div>
-      )}
-
       {/* Chart area — pinned tools rail (rendered by BottomToolDock) is fixed
           to the left side, so reserve space here via paddingLeft on the flex row.
           Add safe-area-inset-left so the rail clears Android landscape gesture bars. */}
@@ -1380,8 +1322,9 @@ export default function TradingChart({
           paddingRight: safeRightInset,
         }}
       >
-        <div ref={chartScopeRef} className="chart-interaction-scope relative flex-1 min-h-0 min-w-0 overflow-hidden">
+        <div ref={chartScopeRef} style={chartScope(chartPrefs)} className="chart-interaction-scope relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          {chartLayers}
 
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>

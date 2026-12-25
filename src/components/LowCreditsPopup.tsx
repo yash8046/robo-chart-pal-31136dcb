@@ -76,7 +76,7 @@ export default function LowCreditsPopup({ open, onClose, onWatchAd, credits, nee
           icon={<Sparkles className="w-3.5 h-3.5 text-primary" />}
           iconBg="hsl(var(--primary) / 0.08)"
           label="Upgrade Plan"
-          desc="Daily credits & premium"
+          desc="Credits every month"
           onClick={() => { onClose(); navigate('/credits'); }}
         />
 

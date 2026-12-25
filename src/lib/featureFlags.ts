@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { readDevice, writeDevice } from '@/lib/deviceCache';
 
 /** A flag is on or off for everyone. The table also has rollout_percentage and target_roles; nothing
  *  reads them, so they are left out here. */
@@ -32,10 +33,13 @@ const FALLBACK_ENABLED: Record<string, boolean> = {
   multi_timeframe_analysis: true,
 };
 
+/** The switches as last seen on this device, so a start does not show sections and hide them again. */
+const DEVICE_KEY = 'algoinsight:flags:v1';
+
 class FlagStore {
-  private flags: Record<string, FeatureFlag> = {};
+  private flags: Record<string, FeatureFlag> = readDevice<Record<string, FeatureFlag>>(DEVICE_KEY) ?? {};
   private listeners = new Set<Listener>();
-  private loaded = false;
+  private loaded = Object.keys(this.flags).length > 0;
   private loadingPromise: Promise<void> | null = null;
   private realtimeStarted = false;
 
@@ -62,7 +66,10 @@ class FlagStore {
     return () => this.listeners.delete(listener);
   }
 
-  private emit() { this.listeners.forEach((l) => l(this.flags)); }
+  private emit() {
+    writeDevice(DEVICE_KEY, this.flags);
+    this.listeners.forEach((l) => l(this.flags));
+  }
 
   upsertLocal(flag: FeatureFlag) {
     this.flags[flag.key] = flag;

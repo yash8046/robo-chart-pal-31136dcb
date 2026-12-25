@@ -10,6 +10,7 @@ import { ChevronRight, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
+import { haptics } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuoteResult } from '@/lib/fno/api';
@@ -60,7 +61,7 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
   const estRequired = basketRequired(legs, margins, symbol => {
     const cached = client.getQueryData<FnoQuoteResult>(['fno-quote', symbol]);
     return cached?.status === 'available' ? marketInputs(cached.quote) : null;
-  });
+  }, account.data?.account);
   const remaining = avail != null && estRequired != null ? avail - estRequired : null;
   const insufficient = remaining != null && remaining < 0;
   const priceMissing = legs.some(l => l.orderType === 'limit' && !((l.limitPrice ?? 0) > 0));
@@ -79,7 +80,7 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
     return account.placeLimit.mutateAsync({ ...base, leg, limitPrice: amoMarketLimit(l.side, l.kind, l.snapPrice, tick), timeInForce: 'DAY', amo: true });
   };
 
-  // Each leg becomes its own position. A leg leaves the basket as soon as the server takes it,
+  // A leg leaves the basket as soon as the server takes it,
   // so trying again after an error can never place the earlier legs twice.
   const execute = async () => {
     if (!legs.length || sending || insufficient || priceMissing) return;
@@ -92,10 +93,12 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
         removeLeg(l.id);
         sent += 1;
       }
+      haptics.success();
       toast.success(`${total} order${total > 1 ? 's' : ''} ${afterHours ? 'queued for the next session' : 'sent'}`);
       onOpenChange(false);
     } catch (e) {
       const why = e instanceof Error ? e.message : 'The order could not be placed.';
+      haptics.error();
       toast.error(sent ? `${sent} of ${total} orders placed. ${why}` : why);
     } finally {
       setSending(false);
@@ -107,14 +110,7 @@ export default function QuickBasketSheet({ open, onOpenChange }: Props) {
       <SheetContent side="bottom" className="z-[210] flex max-h-[92dvh] flex-col rounded-t-3xl p-0">
         <SheetHeader className="shrink-0 border-b border-border/40 px-4 py-3">
           <div className="flex items-center justify-between pr-12">
-            <SheetTitle className="flex items-baseline gap-2 text-left text-lg">
-              Quick Basket
-              {legs.length > 0 && (
-                <span className="rounded-full bg-muted/60 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
-                  {legs.length}
-                </span>
-              )}
-            </SheetTitle>
+            <SheetTitle className="text-left text-lg">Basket</SheetTitle>
             <div className="flex items-center gap-1">
               <Button
                 variant="ghost"

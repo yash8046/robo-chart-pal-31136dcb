@@ -1,131 +1,39 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { setActiveCurrency } from '@/lib/exchangeRate';
-import { useTradingStore } from '@/stores/tradingStore';
-import { saveIosPreferences, usesLocalIosPreferences } from '@/lib/iosPrivacy';
-import { ensureIosRegionImported } from '@/lib/accountCurrency';
+import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
+import {
+  accountRegionSnapshot, changeAccountRegion, currencyForRegion, DEFAULT_ACCOUNT_REGION, loadAccountRegion, savedAccountRegion, subscribeAccountRegion,
+  type AccountRegion, type AccountRegionState, type NotificationMarket,
+} from '@/lib/accountCurrency';
 
-export type UserRegion = 'INDIA' | 'GLOBAL';
-export type DisplayCurrency = 'INR' | 'USD';
-export type NotificationMarket = 'IN_STOCKS' | 'US_STOCKS' | 'CRYPTO';
+export type UserRegion = AccountRegion;
+export type { NotificationMarket };
 
-export interface UserRegionState {
-  user_region: UserRegion;
-  display_currency: DisplayCurrency;
-  region_chosen_at: string | null;
-  notification_markets: NotificationMarket[];
-  notification_timezone: string;
-}
-
-const DEFAULT_STATE: UserRegionState = {
-  user_region: 'INDIA',
-  display_currency: 'INR',
-  region_chosen_at: null,
-  notification_markets: [],
-  notification_timezone: 'Asia/Kolkata',
-};
-
-// Several parts of the app mount this hook together at start-up; they share one read.
-let pendingProfile: { userId: string; read: Promise<{ data: any }> } | null = null;
-function readRegionProfile(userId: string): Promise<{ data: any }> {
-  if (pendingProfile?.userId === userId) return pendingProfile.read;
-  const entry = {
-    userId,
-    read: Promise.resolve((supabase as any)
-      .from('profiles')
-      .select('user_region, display_currency, region_chosen_at, notification_markets, notification_timezone')
-      .eq('id', userId)
-      .maybeSingle()).finally(() => { if (pendingProfile === entry) pendingProfile = null; }) as Promise<{ data: any }>,
-  };
-  pendingProfile = entry;
-  return entry.read;
-}
-
+/** The account's region, currency and notification choices. All screens share one copy (lib/accountCurrency). */
 export function useUserRegion() {
-  const { user } = useAuth();
-  const [state, setState] = useState<UserRegionState>(DEFAULT_STATE);
-  const [loading, setLoading] = useState(true);
+  const userId = useAuth().user?.id;
+  const shared = useSyncExternalStore(subscribeAccountRegion, accountRegionSnapshot, accountRegionSnapshot);
+  const saved = useMemo(() => (userId ? savedAccountRegion(userId) : null), [userId]);
+  const mine = shared.userId === userId ? shared : null;
+  const state = (userId && mine?.state) || saved || DEFAULT_ACCOUNT_REGION;
 
-  const refresh = useCallback(async () => {
-    if (!user) { setLoading(false); return; }
-    if (usesLocalIosPreferences()) {
-      const local = await ensureIosRegionImported(user.id);
-      const next: UserRegionState = {
-        ...DEFAULT_STATE, ...local,
-        display_currency: local.user_region === 'GLOBAL' ? 'USD' : 'INR',
-        region_chosen_at: local.region_chosen_at || 'device-default',
-      };
-      setState(next);
-      setActiveCurrency(next.display_currency);
-      setLoading(false);
-      return;
-    }
-    const { data } = await readRegionProfile(user.id);
-    if (data) {
-      const userRegion = (data.user_region as UserRegion) || 'INDIA';
-      const displayCurrency: DisplayCurrency = userRegion === 'GLOBAL' ? 'USD' : 'INR';
-      const next: UserRegionState = {
-        user_region: userRegion,
-        display_currency: displayCurrency,
-        region_chosen_at: data.region_chosen_at ?? null,
-        notification_markets: (data.notification_markets as NotificationMarket[]) || [],
-        notification_timezone: data.notification_timezone || 'Asia/Kolkata',
-      };
-      setState(next);
-      setActiveCurrency(next.display_currency);
-      // M5 fix: GLOBAL users can hold both .NS and US tickers. Forcing
-      // marketRegion='US' made inferYahooSymbol treat bare symbols (e.g.
-      // "RELIANCE") as US tickers, causing Yahoo to return wrong prices and
-      // the fill engine to wrongly USD→INR convert. Only force 'IN' for
-      // regional India accounts; for GLOBAL, leave marketRegion at its current
-      // value (defaults to 'IN') and let symbol suffix / explicit toggle drive
-      // resolution.
-      if (userRegion === 'INDIA') {
-        useTradingStore.setState({ marketRegion: 'IN' });
-      }
-      if (data.display_currency !== displayCurrency) {
-        (supabase as any).from('profiles').update({ display_currency: displayCurrency }).eq('id', user.id);
-      }
-    } else {
-      setState(DEFAULT_STATE);
-      setActiveCurrency('INR');
-      useTradingStore.setState({ marketRegion: 'IN' });
-    }
-    setLoading(false);
-  }, [user]);
+  const refresh = useCallback(async () => { if (userId) await loadAccountRegion(userId); }, [userId]);
 
   useEffect(() => {
-    void refresh();
+    if (accountRegionSnapshot().userId !== userId || !accountRegionSnapshot().confirmed) void refresh();
     window.addEventListener('ios-device-preferences-updated', refresh);
     return () => window.removeEventListener('ios-device-preferences-updated', refresh);
-  }, [refresh]);
+  }, [refresh, userId]);
 
-  const update = useCallback(async (patch: Partial<UserRegionState>) => {
-    if (!user) return;
-    const next = { ...state, ...patch };
-    if (usesLocalIosPreferences()) {
-      saveIosPreferences(user.id, { ...patch, region_chosen_at: patch.region_chosen_at || state.region_chosen_at || 'device-default' });
-      setState(next);
-      setActiveCurrency(next.user_region === 'GLOBAL' ? 'USD' : 'INR');
-      return;
-    }
-    setState(next);
-    if (patch.display_currency) setActiveCurrency(patch.display_currency);
-    pendingProfile = null; // a read started before this change would bring the old choice back
-    await (supabase as any).from('profiles').update(patch).eq('id', user.id);
-  }, [user, state]);
+  const update = useCallback(async (patch: Partial<AccountRegionState>) => {
+    if (userId) await changeAccountRegion(userId, patch);
+  }, [userId]);
 
-  const completeRegionSelection = useCallback(async (
-    region: UserRegion,
-    markets: NotificationMarket[],
-  ) => {
-    if (!user) return;
-    const display_currency: DisplayCurrency = region === 'GLOBAL' ? 'USD' : 'INR';
-    if (usesLocalIosPreferences()) {
-      await update({ user_region: region, display_currency, notification_markets: markets, region_chosen_at: new Date().toISOString() });
-      return;
-    }
+  const completeRegionSelection = useCallback(async (region: UserRegion, markets: NotificationMarket[]) => {
+    if (!userId) return;
+    const choice = { user_region: region, display_currency: currencyForRegion(region), region_chosen_at: new Date().toISOString(), notification_markets: markets };
+    if (usesLocalIosPreferences()) { await update(choice); return; }
     // BUG-10 fix: respect the user's actual device timezone instead of hardcoding
     // NY/Kolkata. A Global user in London or an India user in Singapore should
     // get notifications at their local times, not arbitrarily ET/IST.
@@ -148,41 +56,10 @@ export function useUserRegion() {
       'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
     };
     tz = TZ_ALIASES[tz] || tz;
-    const patch = {
-      user_region: region,
-      display_currency,
-      region_chosen_at: new Date().toISOString(),
-      notification_markets: markets,
-      notification_timezone: tz,
-    };
-    await (supabase as any).from('profiles').update(patch).eq('id', user.id);
-    setActiveCurrency(display_currency);
-
-
-    // Seed virtual balances. The app stores ALL balances in INR (the internal
-    // unit) — format helpers convert to USD on display when the user is in
-    // Global mode. So both India and Global users get ₹1 crore (10,000,000 INR)
-    // which renders as ≈ $120,000 in USD display. This keeps a single source of
-    // truth and avoids the double-conversion bug we hit when seeding in USD.
+    await update({ ...choice, notification_timezone: tz });
+    // Everyone starts with the same virtual cash, kept in rupees and converted only for display.
     await (supabase as any).rpc('pt_ensure_balance', {});
-    setState((s) => ({ ...s, ...patch } as UserRegionState));
-  }, [user, update]);
+  }, [userId, update]);
 
-  const dismissLegacyInfo = useCallback(async () => {
-    if (!user) return;
-    if (usesLocalIosPreferences()) {
-      await update({ region_chosen_at: 'device-default' });
-      return;
-    }
-    const patch = {
-      region_chosen_at: new Date().toISOString(),
-      user_region: 'INDIA' as UserRegion,
-      display_currency: 'INR' as DisplayCurrency,
-    };
-    await (supabase as any).from('profiles').update(patch).eq('id', user.id);
-    setState((s) => ({ ...s, ...patch }));
-    setActiveCurrency('INR');
-  }, [user, update]);
-
-  return { ...state, loading, refresh, update, completeRegionSelection, dismissLegacyInfo };
+  return { ...state, loading: !!userId && !mine?.confirmed, refresh, update, completeRegionSelection };
 }

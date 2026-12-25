@@ -12,7 +12,8 @@ export type DockItemId =
   | 'alerts'
   | 'magnet'
   | 'patterns'
-  | 'clear';
+  | 'clear'
+  | 'settings';
 
 export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'draw',
@@ -27,16 +28,25 @@ export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'magnet',
   'patterns',
   'clear',
+  'settings',
 ];
 export const DEFAULT_DOCK_HIDDEN: DockItemId[] = [];
 
 // v11 — adds Volume Profile item next to AVWAP.
-const ORDER_KEY = 'chart-dock-order-v11';
-const HIDDEN_KEY = 'chart-dock-hidden-v11';
+export const DOCK_ORDER_KEY = 'chart-dock-order-v11';
+export const DOCK_HIDDEN_KEY = 'chart-dock-hidden-v11';
+
+/** Saves a change and tells the other charts and the account sync. The start value is not a change. */
+function store(key: string, value: DockItemId[], current: DockItemId[]) {
+  if (JSON.stringify(value) === JSON.stringify(current)) return;
+  const newValue = JSON.stringify(value);
+  try { localStorage.setItem(key, newValue); } catch { /* storage full */ }
+  window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+}
 
 function readOrder(): DockItemId[] {
   try {
-    const raw = localStorage.getItem(ORDER_KEY);
+    const raw = localStorage.getItem(DOCK_ORDER_KEY);
     if (!raw) return DEFAULT_DOCK_ORDER;
     const parsed = JSON.parse(raw) as DockItemId[];
     const filtered = parsed.filter((x) => DEFAULT_DOCK_ORDER.includes(x));
@@ -49,7 +59,7 @@ function readOrder(): DockItemId[] {
 
 function readHidden(): DockItemId[] {
   try {
-    const raw = localStorage.getItem(HIDDEN_KEY);
+    const raw = localStorage.getItem(DOCK_HIDDEN_KEY);
     if (!raw) return DEFAULT_DOCK_HIDDEN;
     const parsed = JSON.parse(raw) as DockItemId[];
     return parsed.filter((x) => DEFAULT_DOCK_ORDER.includes(x));
@@ -62,27 +72,16 @@ export function useDockOrder() {
   const [order, setOrder] = useState<DockItemId[]>(() => readOrder());
   const [hidden, setHidden] = useState<DockItemId[]>(() => readHidden());
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(ORDER_KEY, JSON.stringify(order));
-    } catch {}
-  }, [order]);
+  useEffect(() => store(DOCK_ORDER_KEY, order, readOrder()), [order]);
+  useEffect(() => store(DOCK_HIDDEN_KEY, hidden, readHidden()), [hidden]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
-    } catch {}
-  }, [hidden]);
-
-  // Cross-tab sync only — the native `storage` event ONLY fires in OTHER tabs,
-  // so we don't need to filter self-writes. Compare values before setState to
-  // avoid pointless re-renders.
+  // Changes from another tab, another chart or the account.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === ORDER_KEY) {
+      if (e.key === DOCK_ORDER_KEY) {
         const next = readOrder();
         setOrder((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-      } else if (e.key === HIDDEN_KEY) {
+      } else if (e.key === DOCK_HIDDEN_KEY) {
         const next = readHidden();
         setHidden((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       }

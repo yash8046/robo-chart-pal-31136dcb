@@ -341,10 +341,10 @@ export default function OpenOrders() {
 
           const handleCancelBracket = async () => {
             const ids = [group.sl?.id, group.tp?.id].filter(Boolean) as string[];
-            for (const id of ids) {
-              try { await cancelLimitOrder(id); } catch {}
-            }
-            toast.success('Bracket order cancelled');
+            let failed = 0;
+            for (const id of ids) await cancelLimitOrder(id).catch(() => { failed++; });
+            if (failed) toast.error('Stop-loss and target could not be cancelled. Please try again.');
+            else toast.success('Stop-loss and target cancelled');
           };
 
           return (

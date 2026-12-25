@@ -30,7 +30,7 @@ export default function MobileBottomNav() {
   const fnoEnabled = useFeatureEnabled('fno_enabled', true);
   const visibleTabs = tabs.filter((tab) => (cryptoEnabled || tab.to !== '/crypto') && (fnoEnabled || tab.to !== '/fno'));
 
-  const hiddenRoutes = ['/reset-password'];
+  const hiddenRoutes = ['/login', '/auth', '/reset-password', '/verify-email'];
   const isHidden =
     (!user && !isGuest) ||
     hiddenRoutes.includes(location.pathname) ||
@@ -109,8 +109,7 @@ export default function MobileBottomNav() {
                     ? 'inset 0 0 0 1px hsl(var(--primary) / 0.28)'
                     : '0 0 24px hsl(var(--primary) / 0.22), inset 0 1px 0 hsl(var(--foreground) / 0.08), inset 0 0 0 1px hsl(var(--primary) / 0.18)',
                   transition:
-                    'transform 360ms cubic-bezier(0.32, 0.72, 0, 1), width 240ms var(--ease-out-soft)',
-                  willChange: 'transform',
+                    'transform 300ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms var(--ease-out-soft)',
                 }}
               />
               {visibleTabs.map((tab) => {
@@ -127,17 +126,17 @@ export default function MobileBottomNav() {
                     <tab.icon
                       className="relative z-10"
                       style={{
-                        width: isActive ? 22 : 20,
-                        height: isActive ? 22 : 20,
+                        width: 20,
+                        height: 20,
                         color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
                         filter:
                           isActive && !IS_NATIVE
                             ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))'
                             : 'none',
-                        transform: `translateY(${isActive ? -1 : 0}px)`,
+                        transform: isActive ? 'translateY(-1px) scale(1.1)' : 'none',
                         transition: IS_NATIVE
                           ? 'color 220ms var(--ease-out-soft), transform 220ms var(--ease-out-soft)'
-                          : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
+                          : 'color 300ms cubic-bezier(0.4,0,0.2,1), transform 300ms cubic-bezier(0.4,0,0.2,1), filter 300ms cubic-bezier(0.4,0,0.2,1)',
                       }}
                       strokeWidth={isActive ? 2.3 : 1.8}
                     />

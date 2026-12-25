@@ -4,7 +4,7 @@ import type { ReplayAction, ReplaySession } from '../../../supabase/functions/_s
 export function replayActionPrefix(prefix: ReplayAction[], actions: ReplayAction[]): boolean {
   return prefix.length <= actions.length && prefix.every((a, i) => {
     const b = actions[i];
-    return b?.id === a.id && b.index === a.index && b.type === a.type && b.contractId === a.contractId && b.side === a.side && b.lots === a.lots && b.positionId === a.positionId;
+    return b?.id === a.id && b.index === a.index && b.type === a.type && b.contractId === a.contractId && b.side === a.side && b.lots === a.lots && b.positionId === a.positionId && !b.match === !a.match;
   });
 }
 

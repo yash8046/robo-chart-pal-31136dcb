@@ -1,3 +1,4 @@
+import { chartSettings } from '@/lib/chartSettings';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { DrawingMode, DrawingLine } from '@/components/ChartDrawingTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -109,6 +110,7 @@ export function useChartDrawings(symbol: string) {
   }, []);
 
   const finishDrawing = useCallback(() => {
+    if (chartSettings().keepTool) return; // chart setting: draw several in a row
     // After drawing completion, switch to select mode so user can immediately reposition
     drawingModeRef.current = 'none';
     setDrawingModeState('none');

@@ -2,14 +2,14 @@ import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { isFnoMarketOpen } from '../../../supabase/functions/_shared/options/instruments';
+import { isAnyFnoMarketOpen } from '../../../supabase/functions/_shared/options/instruments';
 import { fnoRequest, syncSharedCash, type FnoAccountResult } from '@/lib/fno/api';
 import { useFnoSettings } from '@/lib/fno/config';
 import { notifyFnoEvents } from '@/lib/fno/notify';
 
 /**
  * checkFnoOrders: while the user has resting F&O orders and the session is open, asks the
- * server every 30s to evaluate them at its own model price (the app never sends a price).
+ * server every 30s to check them against the exchange price (the app never sends a price).
  * One cheap count query on sign-in; nothing runs for users without orders.
  */
 export default function FnoOrderWatcher() {
@@ -54,7 +54,7 @@ export default function FnoOrderWatcher() {
     if (!user?.id || !enabled || active === 0) return;
     let stopped = false;
     const checkFnoOrders = async () => {
-      if (stopped || busy.current || document.visibilityState !== 'visible' || !isFnoMarketOpen(Date.now())) return;
+      if (stopped || busy.current || document.visibilityState !== 'visible' || !isAnyFnoMarketOpen(Date.now())) return;
       busy.current = true;
       try {
         const r = await fnoRequest<FnoAccountResult>({ action: 'fill_orders' });

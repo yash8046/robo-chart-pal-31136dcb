@@ -1,321 +1,160 @@
-import { useState } from 'react';
-import { Bell, BellRing, Plus, Trash2, X, ChevronDown, TrendingUp, TrendingDown } from 'lucide-react';
-import { createPortal } from 'react-dom';
-import type { PriceAlert } from '@/hooks/usePriceAlerts';
-import { haptics } from '@/lib/haptics';
+import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Bell, X } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import type { PriceAlert, PriceAlerts } from '@/hooks/usePriceAlerts';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { displayStockSymbol } from '@/lib/displaySymbols';
+import { alertLabel } from '@/lib/priceAlerts';
+import { signedPct } from '@/lib/change';
+import { getNotificationPermissionStatus, requestPushPermission } from '@/lib/pushNotifications';
 
 interface Props {
-  alerts: PriceAlert[];
-  activeAlerts: PriceAlert[];
-  triggeredAlerts: PriceAlert[];
-  currentSymbol: string;
-  currentPrice: number;
-  onAdd: (symbol: string, price: number, condition: 'above' | 'below', message?: string) => void;
-  onRemove: (id: string) => void;
-  onClearTriggered: () => void;
-  onRequestPermission: () => void;
-  /** Controlled open state — when provided, internal trigger button is hidden. */
+  alerts: PriceAlerts;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Hide the built-in trigger button (use when controlled by external dock). */
+  /** No own button, because another control opens the dialog. */
   triggerless?: boolean;
 }
 
-export default function PriceAlertPanel({
-  alerts, activeAlerts, triggeredAlerts,
-  currentSymbol, currentPrice,
-  onAdd, onRemove, onClearTriggered, onRequestPermission,
-  open: openProp,
-  onOpenChange,
-  triggerless = false,
-}: Props) {
-  const [openState, setOpenState] = useState(false);
-  const open = openProp ?? openState;
-  const setOpen = (v: boolean | ((p: boolean) => boolean)) => {
-    const next = typeof v === 'function' ? (v as any)(open) : v;
-    if (openProp === undefined) setOpenState(next);
-    onOpenChange?.(next);
-  };
-  const [price, setPrice] = useState('');
-  const [condition, setCondition] = useState<'above' | 'below'>('above');
+const STEPS = [-5, -2, 2, 5];
+const nameOf = (symbol: string) => displayStockSymbol(symbol).replace(/(USDT|USDC)$/, '');
 
-  const handleAdd = () => {
-    const p = parseFloat(price);
-    if (isNaN(p) || p <= 0) return;
-    onAdd(currentSymbol, p, condition);
-    onRequestPermission();
-    haptics.medium();
-    setPrice('');
-  };
-
-  const hasTriggered = triggeredAlerts.length > 0;
-
+export default function PriceAlertPanel({ alerts, open: openProp, onOpenChange, triggerless = false }: Props) {
+  const [own, setOwn] = useState(false);
+  const open = openProp ?? own;
+  const setOpen = (next: boolean) => { setOwn(next); onOpenChange?.(next); };
   return (
-    <div className="relative">
+    <>
       {!triggerless && (
         <button
-          onClick={() => setOpen(o => !o)}
-          className={`flex items-center gap-1 px-2 py-1.5 rounded text-[10px] sm:text-xs font-mono transition-colors min-h-[32px] active:scale-95 ${
-            hasTriggered ? 'bg-warning/20 text-warning' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
-          }`}
-          title="Price Alerts"
+          type="button" onClick={() => setOpen(true)}
+          aria-label={alerts.active.length ? `Price alerts, ${alerts.active.length} active` : 'Price alerts'}
+          className="flex min-h-[32px] items-center gap-1 rounded px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
-          {hasTriggered ? <BellRing className="w-3.5 h-3.5 animate-pulse" /> : <Bell className="w-3.5 h-3.5" />}
-          {alerts.length > 0 && (
-            <span className="bg-primary/20 text-primary text-[10px] px-1 rounded">{activeAlerts.length}</span>
-          )}
-          <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+          <Bell className="h-3.5 w-3.5" />
+          {alerts.active.length > 0 && <span className="tabular-nums">{alerts.active.length}</span>}
         </button>
       )}
-      {open && createPortal(
-        <>
-          {/* Soft backdrop for focus + tap-out close */}
-          <div
-            className="fixed inset-0 z-[9998] bg-foreground/20 backdrop-blur-[2px] animate-in fade-in duration-150"
-            onClick={() => setOpen(false)}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-sm">{open && <AlertForm alerts={alerts} />}</DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function AlertForm({ alerts }: { alerts: PriceAlerts }) {
+  const { user } = useAuth();
+  const { symbol, price: priceNow, rate, currency, active, reached, onServer, failed, add, remove, reload } = alerts;
+  const [price, setPrice] = useState(priceNow);
+  const [text, setText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [permission, setPermission] = useState<string | null>(null);
+
+  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    const timer = setInterval(() => setPrice(priceNow()), 1000);
+    return () => clearInterval(timer);
+  }, [priceNow]);
+  useEffect(() => { getNotificationPermissionStatus().then(setPermission, () => {}); }, []);
+
+  const shown = price * rate;
+  const level = Number(text.replace(/,/g, ''));
+  const valid = level > 0 && Number.isFinite(level) && price > 0;
+  const same = valid && alertLabel(level, currency) === alertLabel(shown, currency);
+  const away = valid ? (level / shown - 1) * 100 : 0;
+  const here = active.filter((a) => a.symbol === symbol);
+  const others = active.filter((a) => a.symbol !== symbol);
+
+  const save = async () => {
+    if (!valid || same || saving) return;
+    setSaving(true);
+    if (await add(level)) setText('');
+    setSaving(false);
+  };
+
+  return (
+    <>
+      <DialogHeader className="pr-8 text-left">
+        <DialogTitle>Price alert</DialogTitle>
+        <DialogDescription>
+          {nameOf(symbol)} {price > 0 ? <>is at <span className="font-medium tabular-nums text-foreground">{alertLabel(shown, currency)}</span></> : 'has no price right now'}
+        </DialogDescription>
+      </DialogHeader>
+
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currency === 'USD' ? '$' : '₹'}</span>
+          <Input
+            aria-label="Alert price" inputMode="decimal" autoComplete="off" placeholder="Price" maxLength={14}
+            value={text} onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, ''))}
+            className="h-12 pl-8 text-lg tabular-nums md:text-lg"
           />
-          <div
-            className="fixed z-[9999] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[88vw] max-w-[360px] max-h-[82dvh] overflow-y-auto scrollbar-thin rounded-2xl animate-in fade-in zoom-in-95 duration-200"
-            style={{
-              background: 'linear-gradient(160deg, hsl(var(--card-bg) / 0.96), hsl(var(--background) / 0.98))',
-              backdropFilter: 'blur(24px) saturate(140%)',
-              WebkitBackdropFilter: 'blur(24px) saturate(140%)',
-              border: '1px solid hsl(var(--border-color))',
-              boxShadow:
-                '0 20px 60px -10px hsl(var(--foreground) / 0.18), 0 0 0 1px hsl(var(--foreground) / 0.04) inset, 0 1px 0 hsl(var(--background) / 0.55) inset',
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="sticky top-0 z-10 px-4 pt-3.5 pb-3 flex items-center justify-between"
-              style={{
-                background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.98), hsl(var(--card-bg) / 0.72))',
-                backdropFilter: 'blur(16px)',
-                borderBottom: '1px solid hsl(var(--border-color))',
-              }}
-            >
-              <div className="flex items-center gap-2">
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center"
-                  style={{
-                    background: 'linear-gradient(135deg, hsl(172 66% 50% / 0.25), hsl(172 66% 50% / 0.05))',
-                    border: '1px solid hsl(172 66% 50% / 0.3)',
-                  }}
-                >
-                  {hasTriggered
-                    ? <BellRing className="w-3.5 h-3.5 text-warning animate-pulse" />
-                    : <Bell className="w-3.5 h-3.5 text-primary" />}
-                </div>
-                <div>
-                  <div className="text-[13px] font-semibold text-foreground tracking-tight">Price Alerts</div>
-                  <div className="text-[10px] text-muted-foreground font-mono">
-                    {currentSymbol} · {currentPrice.toFixed(2)}
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={() => setOpen(false)}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent active:scale-90 transition-all"
-                aria-label="Close"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+        </div>
+        <div className="grid grid-cols-4 gap-2">
+          {STEPS.map((step) => (
+            <Button key={step} type="button" variant="outline" size="sm" disabled={!(price > 0)} className="h-9 tabular-nums"
+              onClick={() => setText(String(Number((shown * (1 + step / 100)).toFixed(shown < 1 ? 8 : 2))))}>
+              {step > 0 ? '+' : '−'}{Math.abs(step)}%
+            </Button>
+          ))}
+        </div>
+        <p className="min-h-[2.5rem] text-sm text-muted-foreground" aria-live="polite">
+          {same ? 'That is the price now. Choose a level above or below it.'
+            : valid ? <>You get one message when it {away > 0 ? 'rises' : 'falls'} to {alertLabel(level, currency)} ({signedPct(away)}).</>
+              : 'Choose a level, and you get one message when the price reaches it.'}
+        </p>
+        <Button type="submit" className="w-full" disabled={!valid || same || saving}>{saving ? 'Saving…' : 'Set alert'}</Button>
+      </form>
 
-            <div className="px-4 pt-3 pb-4 space-y-3">
-              {/* Add alert — segmented + input */}
-              <div className="space-y-2">
-                <div
-                  className="grid grid-cols-2 gap-1 p-1 rounded-xl"
-                  style={{
-                    background: 'hsl(var(--bg-secondary) / 0.72)',
-                    border: '1px solid hsl(var(--border-color))',
-                  }}
-                >
-                  <button
-                    onClick={() => setCondition('above')}
-                    className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition-all min-h-[32px] active:scale-95 ${
-                      condition === 'above' ? 'text-white shadow-lg' : 'text-muted-foreground'
-                    }`}
-                    style={condition === 'above' ? {
-                      background: 'linear-gradient(135deg, hsl(142 71% 45%), hsl(142 71% 38%))',
-                      boxShadow: '0 4px 12px hsl(142 71% 45% / 0.35)',
-                    } : {}}
-                  >
-                    <TrendingUp className="w-3 h-3" /> Above
-                  </button>
-                  <button
-                    onClick={() => setCondition('below')}
-                    className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition-all min-h-[32px] active:scale-95 ${
-                      condition === 'below' ? 'text-white shadow-lg' : 'text-muted-foreground'
-                    }`}
-                    style={condition === 'below' ? {
-                      background: 'linear-gradient(135deg, hsl(0 72% 51%), hsl(0 72% 44%))',
-                      boxShadow: '0 4px 12px hsl(0 72% 51% / 0.35)',
-                    } : {}}
-                  >
-                    <TrendingDown className="w-3 h-3" /> Below
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 relative">
-                    <input aria-label="Alert price"
-                      type="number"
-                      inputMode="decimal"
-                      value={price}
-                      onChange={e => setPrice(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter') handleAdd(); }}
-                      placeholder={currentPrice.toFixed(2)}
-                      className="w-full bg-transparent text-foreground text-[13px] font-mono px-3 py-2.5 rounded-xl min-h-[40px] focus:outline-none placeholder:text-muted-foreground/40"
-                      style={{
-                        background: 'hsl(var(--bg-secondary) / 0.72)',
-                        border: '1px solid hsl(var(--border-color))',
-                      }}
-                    />
-                  </div>
-                  <button
-                    onClick={handleAdd}
-                    disabled={!price}
-                    className="h-10 w-10 rounded-xl flex items-center justify-center text-white active:scale-90 transition-all disabled:opacity-40 disabled:active:scale-100"
-                    style={{
-                      background: 'linear-gradient(135deg, hsl(172 66% 50%), hsl(172 66% 40%))',
-                      boxShadow: '0 4px 14px hsl(172 66% 50% / 0.4)',
-                    }}
-                    aria-label="Add alert"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Active alerts */}
-              {activeAlerts.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 px-1">
-                    <div className="w-1 h-1 rounded-full bg-primary animate-pulse" />
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                      Active · {activeAlerts.length}
-                    </span>
-                  </div>
-                  {activeAlerts.map(alert => (
-                    <div
-                      key={alert.id}
-                      className="flex items-center justify-between px-3 py-2.5 rounded-xl group transition-all hover:bg-white/[0.03]"
-                      style={{
-                        background: 'rgba(255,255,255,0.025)',
-                        border: '1px solid rgba(255,255,255,0.05)',
-                      }}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                          style={{
-                            background: alert.condition === 'above'
-                              ? 'hsl(142 71% 45% / 0.15)'
-                              : 'hsl(0 72% 51% / 0.15)',
-                          }}
-                        >
-                          {alert.condition === 'above'
-                            ? <TrendingUp className="w-3.5 h-3.5 text-gain" />
-                            : <TrendingDown className="w-3.5 h-3.5 text-loss" />}
-                        </div>
-                        <div className="min-w-0">
-                          <div className={`text-[13px] font-mono font-semibold ${alert.condition === 'above' ? 'text-gain' : 'text-loss'}`}>
-                            {alert.price.toFixed(2)}
-                          </div>
-                          <div className="text-[10px] text-muted-foreground font-mono truncate">
-                            {alert.symbol}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => onRemove(alert.id)}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-loss hover:bg-loss/10 active:scale-90 transition-all"
-                        aria-label="Remove alert"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Triggered alerts */}
-              {triggeredAlerts.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between px-1">
-                    <div className="flex items-center gap-1.5">
-                      <BellRing className="w-3 h-3 text-warning" />
-                      <span className="text-[10px] uppercase tracking-wider text-warning font-semibold">
-                        Triggered · {triggeredAlerts.length}
-                      </span>
-                    </div>
-                    <button
-                      onClick={onClearTriggered}
-                      className="text-[10px] text-muted-foreground hover:text-foreground transition-colors px-2 py-0.5 rounded-md hover:bg-accent"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                  {triggeredAlerts.map(alert => (
-                    <div
-                      key={alert.id}
-                      className="flex items-center justify-between px-3 py-2.5 rounded-xl"
-                      style={{
-                        background: 'linear-gradient(135deg, hsl(38 92% 50% / 0.12), hsl(38 92% 50% / 0.04))',
-                        border: '1px solid hsl(38 92% 50% / 0.2)',
-                      }}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                          style={{ background: 'hsl(38 92% 50% / 0.2)' }}
-                        >
-                          <BellRing className="w-3.5 h-3.5 text-warning" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-mono font-semibold text-warning">
-                            {alert.condition === 'above' ? '↑' : '↓'} {alert.price.toFixed(2)}
-                          </div>
-                          <div className="text-[10px] text-muted-foreground font-mono truncate">
-                            {alert.symbol}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => onRemove(alert.id)}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-loss hover:bg-loss/10 active:scale-90 transition-all"
-                        aria-label="Dismiss"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {alerts.length === 0 && (
-                <div className="text-center py-6 px-2">
-                  <div
-                    className="w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2"
-                    style={{
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.06)',
-                    }}
-                  >
-                    <Bell className="w-4 h-4 text-muted-foreground/60" />
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    No alerts yet. Set a target above.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        </>,
-        document.body
+      {!onServer && (
+        <p className="text-xs text-muted-foreground">
+          {user ? 'Checked only while this chart is open.' : 'Checked only while this chart is open. Sign in to be told when the app is closed.'}
+        </p>
       )}
-    </div>
+      {user && onServer && permission && permission !== 'granted' && permission !== 'unsupported' && (
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-3 text-xs">
+          <span>{permission === 'denied' ? 'Notifications are blocked in your device settings, so alerts only show in the inbox.' : 'Notifications are off on this device.'}</span>
+          {permission !== 'denied' && (
+            <Button size="sm" variant="outline" className="shrink-0" onClick={async () => { await requestPushPermission(user.id); setPermission(await getNotificationPermissionStatus()); }}>Turn on</Button>
+          )}
+        </div>
+      )}
+      {failed && (
+        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span>Your alerts could not be loaded.</span>
+          <Button size="sm" variant="outline" onClick={() => void reload()}>Try again</Button>
+        </div>
+      )}
+
+      <AlertRows title="Active" rows={here} onRemove={(id) => void remove([id])} />
+      <AlertRows title="Other alerts" rows={others} showName onRemove={(id) => void remove([id])} />
+      <AlertRows title="Reached" rows={reached} showName onRemove={(id) => void remove([id])} onClear={() => void remove(reached.map((a) => a.id))} />
+    </>
+  );
+}
+
+function AlertRows({ title, rows, showName, onRemove, onClear }: { title: string; rows: PriceAlert[]; showName?: boolean; onRemove: (id: string) => void; onClear?: () => void }) {
+  if (!rows.length) return null;
+  return (
+    <section>
+      <div className="flex min-h-9 items-center justify-between">
+        <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+        {onClear && rows.length > 1 && <button type="button" onClick={onClear} className="min-h-9 px-2 text-xs font-medium text-primary">Clear all</button>}
+      </div>
+      <ul className="divide-y divide-border/60">
+        {rows.map((a) => (
+          <li key={a.id} className="flex min-h-11 items-center gap-2 text-sm">
+            {a.condition === 'above' ? <ArrowUp className="h-4 w-4 shrink-0 text-gain" aria-label="Rises to" /> : <ArrowDown className="h-4 w-4 shrink-0 text-loss" aria-label="Falls to" />}
+            {showName && <span className="min-w-0 truncate font-medium">{nameOf(a.symbol)}</span>}
+            <span className="tabular-nums">{a.label}</span>
+            <button type="button" onClick={() => onRemove(a.id)} aria-label={`Delete alert ${nameOf(a.symbol)} ${a.label}`} className="-mr-2 ml-auto grid h-11 w-11 shrink-0 place-items-center text-muted-foreground hover:text-foreground">
+              <X className="h-4 w-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

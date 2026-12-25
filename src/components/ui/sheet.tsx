@@ -20,7 +20,7 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     className={cn(
-      "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-[200] bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       IS_NATIVE && "data-[state=open]:duration-[200ms] data-[state=closed]:duration-[160ms]",
       className,
     )}
@@ -35,8 +35,8 @@ const sheetVariants = cva(
   // Native uses snappier durations — Android WebView re-rasterises long Radix
   // tweens every frame, so we cap them and force a pure transform transition.
   IS_NATIVE
-    ? "fixed z-50 gap-4 bg-background p-6 shadow-lg transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-[180ms] data-[state=open]:duration-[260ms]"
-    : "fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
+    ? "fixed z-[200] gap-4 bg-background p-6 shadow-lg transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-[180ms] data-[state=open]:duration-[260ms]"
+    : "fixed z-[200] gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
   {
     variants: {
       side: {
@@ -56,7 +56,10 @@ const sheetVariants = cva(
 
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  /** For a sheet on top of another one: raises its scrim above the first. */
+  overlayClassName?: string;
+}
 
 // On Android WebView, `backdrop-blur` re-rasterizes every frame during the
 // sheet slide, causing visible jank. Use a solid scrim on native and keep the
@@ -70,9 +73,9 @@ const closeBtnClass = IS_NATIVE
 const closeBtnTop = { bottom: "top-3", rest: "top-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))]" };
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, children, ...props }, ref) => (
+  ({ side = "right", className, overlayClassName, children, ...props }, ref) => (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={overlayClassName} />
       <SheetPrimitive.Content
         ref={ref}
         className={cn(sheetVariants({ side }), IS_NATIVE && "sheet-gpu", className)}

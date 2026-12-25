@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { hapticsStore } from './appPreferences';
 
 /**
  * Premium, subtle haptic helper.
@@ -18,7 +19,7 @@ const MIN_GAP_MS = 45; // suppress rapid double-taps that stack into a buzz
 let hapticsModulePromise: Promise<typeof import('@capacitor/haptics')> | null = null;
 
 function canUseNativeHaptics() {
-  return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable?.('Haptics') !== false;
+  return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable?.('Haptics') !== false && hapticsStore.get();
 }
 
 function loadHaptics() {

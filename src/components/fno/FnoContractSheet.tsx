@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { BarChart3, BellRing, Check, ChevronDown, ChevronRight, FileText, Layers, ListOrdered, Star, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, FileText, ListOrdered, Star, X } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -28,7 +28,7 @@ function UnderlyingLogo({ symbol, type }: { symbol: string; type: FnoContractIte
         'grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[11px] font-bold',
         type === 'CE' ? 'bg-gain/10 text-gain' : type === 'PE' ? 'bg-loss/10 text-loss' : 'bg-primary/10 text-primary',
       )}>
-        {symbol.slice(0, 3)}
+        {type}
       </span>
     );
   }
@@ -68,6 +68,7 @@ const compact = (value: number | null | undefined) => value == null || !Number.i
 
 const pct = (value: number | null) => value == null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 const typeLabel = (type: FnoContractItem['type']) => type === 'FUT' ? 'Future' : type === 'CE' ? 'Call' : type === 'PE' ? 'Put' : 'Index';
+const CARD = 'rounded-2xl border border-border/50 bg-card/60';
 
 /** Contract quick actions. Prices remain owned by the existing live/model feed; notes and bookmarks stay on-device. */
 export default function FnoContractSheet({ contract: selected, source, sourceMessage, onClose, onTrade, onOpenChain, onViewChart }: Props) {
@@ -169,7 +170,7 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
           'fno-contract-sheet z-[200] flex flex-col overflow-hidden rounded-t-[28px] border-x-0 border-t border-white/5 bg-background/95 p-0 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 transition-[height,transform] duration-200',
           expanded ? 'h-[94dvh]' : 'h-[78dvh] max-h-[720px]',
           'sm:right-auto sm:left-[calc(50%_-_260px)] sm:w-[520px] sm:max-w-[calc(100vw-32px)]',
-          '[&>button:last-child]:right-3 [&>button:last-child]:top-3 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:rounded-full',
+          '[&>button:last-child]:right-2 [&>button:last-child]:top-12 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:rounded-full',
         )}
       >
         <div
@@ -190,22 +191,14 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-          <SheetHeader className="space-y-3 pr-12 text-left">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 flex items-start gap-3">
-                {/* Underlying logo — ZS parity. Shown for stock & commodity F&O;
-                    indices keep the CALL/PUT/FUT colored type badge. */}
-                <UnderlyingLogo symbol={contract.symbol} type={contract.type} />
-                <div className="min-w-0 flex-1">
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className={cn('rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em]', contract.type === 'CE' ? 'bg-gain/12 text-gain' : contract.type === 'PE' ? 'bg-loss/12 text-loss' : 'bg-primary/12 text-primary')}>{typeLabel(contract.type)}</span>
-                    <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', live ? 'bg-gain/10 text-gain' : 'bg-muted/60 text-muted-foreground')}>{live ? 'Live price' : source === 'model' ? 'Model value' : source === 'unavailable' ? 'Feed unavailable' : 'Saved price'}</span>
-                  </div>
-                  <SheetTitle className="truncate text-[17px] font-semibold tracking-tight">{title}</SheetTitle>
-                  <SheetDescription className="mt-1 text-[11px]">
-                    {contract.expiry ? `${fmtExpiry(contract.expiry)} expiry` : contract.symbol}{contract.strike != null && contract.type !== 'FUT' ? ` · Strike ${contract.strike}` : ''}
-                  </SheetDescription>
-                </div>
+          <SheetHeader className="space-y-0 pr-10 text-left">
+            <div className="flex items-center gap-3">
+              <UnderlyingLogo symbol={contract.symbol} type={contract.type} />
+              <div className="min-w-0 flex-1">
+                <SheetTitle className="truncate text-[17px] font-semibold tracking-tight">{title}</SheetTitle>
+                <SheetDescription className="mt-0.5 truncate text-xs">
+                  {[typeLabel(contract.type), contract.expiry && `Expires ${fmtExpiry(contract.expiry)}`, contract.lotSize && `Lot ${contract.lotSize}`].filter(Boolean).join(' · ')}
+                </SheetDescription>
               </div>
               <Button
                 variant="ghost"
@@ -213,57 +206,47 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
                 aria-label={watched ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}
                 aria-pressed={watched}
                 onClick={() => { toggleWatch(contract); setWatched(value => !value); }}
-                className={cn(
-                  'mt-8 min-h-11 min-w-11 shrink-0 rounded-full border border-white/5 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] transition-all',
-                  watched ? 'bg-primary/15 text-primary' : 'bg-card/50 text-muted-foreground',
-                )}
+                className={cn('h-11 w-11 shrink-0 rounded-full', watched ? 'text-primary' : 'text-muted-foreground')}
               >
-                <Star className={cn('h-5 w-5', watched && 'fill-current')} />
+                <Star className={cn('h-5 w-5 transition-transform duration-200', watched && 'scale-110 fill-current')} />
               </Button>
             </div>
           </SheetHeader>
 
-          <div className="mt-4 flex items-end justify-between gap-3 rounded-2xl bg-card/50 p-4 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5">
-            <div>
-              <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">{live ? 'Last traded price' : 'Contract price'}</p>
-              <p className="mt-1 font-mono text-[32px] font-semibold leading-none tabular-nums tracking-tight text-foreground">{contract.ltp > 0 ? inr(contract.ltp) : '—'}</p>
-            </div>
-            <div className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1.5 font-mono text-[11px] font-semibold tabular-nums', positive ? 'bg-gain/15 text-gain' : negative ? 'bg-loss/15 text-loss' : 'bg-muted/50 text-muted-foreground')}>
-              {positive ? <TrendingUp className="h-3.5 w-3.5" /> : negative ? <TrendingDown className="h-3.5 w-3.5" /> : null}
-              <span>{absolute == null ? '' : `${absolute > 0 ? '+' : ''}${absolute.toFixed(2)} · `}{pct(contract.changePct)}</span>
-            </div>
+          <div className="mt-4 flex items-baseline justify-between gap-3">
+            <p className="font-mono text-[32px] font-semibold leading-none tabular-nums tracking-tight text-foreground">{contract.ltp > 0 ? inr(contract.ltp) : '—'}</p>
+            <p className={cn('font-mono text-[13px] font-semibold tabular-nums', positive ? 'text-gain' : negative ? 'text-loss' : 'text-muted-foreground')}>
+              {absolute == null ? '' : `${absolute > 0 ? '+' : ''}${absolute.toFixed(2)} · `}{pct(contract.changePct)}
+            </p>
           </div>
+          {/* A live price is the normal case and needs no label. Anything else must be told. */}
+          {!live && <p className="mt-1.5 text-xs text-warning">{source === 'model' ? 'Model value, not an exchange quote' : source === 'unavailable' ? 'No live price right now' : 'Last saved price'}</p>}
 
-          {(contract.bid != null || contract.ask != null) && <div className="mt-3 grid grid-cols-2 gap-2">
-            <DepthCard label="Bid" price={contract.bid} quantity={contract.bidQuantity} tone="gain" />
-            <DepthCard label="Ask" price={contract.ask} quantity={contract.askQuantity} tone="loss" />
+          {(contract.bid != null || contract.ask != null) && <div className={cn('mt-4 grid grid-cols-2 divide-x divide-border/50', CARD)}>
+            <QuoteSide label="Bid" price={contract.bid} quantity={contract.bidQuantity} tone="gain" />
+            <QuoteSide label="Ask" price={contract.ask} quantity={contract.askQuantity} tone="loss" />
           </div>}
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {contract.type !== 'FUT' && onOpenChain && <ActionButton icon={ListOrdered} label="Option Chain" onClick={() => { onClose(); onOpenChain(); }} />}
-            <ActionButton icon={BarChart3} label="View Chart" onClick={() => { onClose(); onViewChart(); }} />
-            {contract.type !== 'IDX' && contract.expiry && (
+          <div className="mt-3 flex gap-2">
+            {contract.type !== 'FUT' && onOpenChain && <ActionButton icon={ListOrdered} label="Chain" onClick={() => { onClose(); onOpenChain(); }} />}
+            <ActionButton icon={BarChart3} label="Chart" onClick={() => { onClose(); onViewChart(); }} />
+            <ActionButton icon={FileText} label={note ? 'Edit note' : 'Add note'} onClick={() => { setDraft(note); setEditingNote(true); }} />
+          </div>
+
+          {contract.type !== 'IDX' && contract.expiry && (
+            <section className={cn('mt-3', CARD)}>
               <button
                 type="button"
                 onClick={() => setDepthOpen(o => !o)}
                 aria-expanded={depthOpen}
                 aria-controls="fno-depth-section"
-                className="flex min-h-12 items-center gap-2.5 rounded-2xl bg-card/50 px-3 text-left text-xs font-semibold text-foreground shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5 transition-all active:scale-[0.98]"
+                className="flex min-h-11 w-full items-center px-3.5 text-left text-[13px] font-semibold text-foreground"
               >
-                <Layers className="h-4 w-4 text-primary" />Depth
-                <ChevronDown className={cn('ml-auto h-3.5 w-3.5 text-muted-foreground transition-transform', depthOpen && 'rotate-180')} />
+                Market depth
+                <ChevronDown className={cn('ml-auto h-4 w-4 text-muted-foreground transition-transform', depthOpen && 'rotate-180')} />
               </button>
-            )}
-            <ActionButton icon={FileText} label={note ? 'Edit Note' : 'Add Note'} onClick={() => { setDraft(note); setEditingNote(true); }} />
-          </div>
-
-          {depthOpen && contract.type !== 'IDX' && contract.expiry && (
-            <div
-              id="fno-depth-section"
-              className="mt-3 rounded-2xl bg-card/50 p-3 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5"
-            >
-              <FnoDepthInline contractId={depthContractId} exchange={depthExchange} />
-            </div>
+              {depthOpen && <div id="fno-depth-section" className="px-3 pb-3"><FnoDepthInline contractId={depthContractId} exchange={depthExchange} /></div>}
+            </section>
           )}
 
           {editingNote && (
@@ -279,11 +262,11 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
               </div>
             </div>
           )}
-          {!editingNote && note && <button type="button" onClick={() => { setDraft(note); setEditingNote(true); }} className="mt-3 w-full rounded-2xl bg-card/50 p-3 text-left shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5"><span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">Your note</span><p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-foreground">{note}</p></button>}
+          {!editingNote && note && <button type="button" onClick={() => { setDraft(note); setEditingNote(true); }} className={cn('mt-3 w-full p-3 text-left', CARD)}><span className="text-[11px] font-medium text-muted-foreground">Your note</span><p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-foreground">{note}</p></button>}
 
           <ContractFacts contract={contract} />
           {sourceMessage && <p className="mt-3 text-[11px] leading-relaxed text-warning">{sourceMessage}</p>}
-          <p className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-muted-foreground"><BellRing className="mt-0.5 h-3 w-3 shrink-0" />{live ? 'Contract values update with the existing provider feed. Quantities appear only when supplied.' : 'Model values are clearly marked and are not exchange quotes. Practice orders remain server-priced.'}</p>
+          {!live && <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Practice orders are always priced on the server.</p>}
         </div>
 
         {contract.type !== 'IDX' && (
@@ -296,14 +279,14 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
               onClick={() => trade('buy')}
               className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gain/20 text-sm font-bold tracking-tight text-gain shadow-[0_1px_0_0_hsl(var(--foreground)/0.08)_inset,0_6px_14px_-8px_hsl(var(--gain)/0.6)] transition-transform active:scale-[0.98]"
             >
-              Buy<ChevronRight className="h-4 w-4" />
+              Buy
             </button>
             <button
               type="button"
               onClick={() => trade('sell')}
               className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-loss/20 text-sm font-bold tracking-tight text-loss shadow-[0_1px_0_0_hsl(var(--foreground)/0.08)_inset,0_6px_14px_-8px_hsl(var(--loss)/0.6)] transition-transform active:scale-[0.98]"
             >
-              Sell<ChevronRight className="h-4 w-4" />
+              Sell
             </button>
           </div>
         )}
@@ -313,25 +296,41 @@ export default function FnoContractSheet({ contract: selected, source, sourceMes
   );
 }
 
-function DepthCard({ label, price, quantity, tone }: { label: string; price?: number | null; quantity?: number | null; tone: 'gain' | 'loss' }) {
-  return <div className="rounded-2xl bg-card/50 p-3 shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5"><div className="flex items-center justify-between"><span className={cn('text-[10px] font-semibold uppercase tracking-wider', tone === 'gain' ? 'text-gain' : 'text-loss')}>{label}</span><span className="text-[10px] text-muted-foreground/70">Qty {quantity == null ? '—' : compact(quantity)}</span></div><p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-foreground">{price != null && price > 0 ? inr(price) : '—'}</p></div>;
+function QuoteSide({ label, price, quantity, tone }: { label: string; price?: number | null; quantity?: number | null; tone: 'gain' | 'loss' }) {
+  return (
+    <div className="px-3.5 py-2.5">
+      <p className="flex items-center justify-between text-[11px]"><span className={cn('font-semibold', tone === 'gain' ? 'text-gain' : 'text-loss')}>{label}</span>{quantity != null && <span className="text-muted-foreground">Qty {compact(quantity)}</span>}</p>
+      <p className="mt-1 font-mono text-[15px] font-semibold tabular-nums text-foreground">{price != null && price > 0 ? inr(price) : '—'}</p>
+    </div>
+  );
 }
 
 function ActionButton({ icon: Icon, label, onClick }: { icon: typeof BarChart3; label: string; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="flex min-h-12 items-center gap-2.5 rounded-2xl bg-card/50 px-3 text-left text-xs font-semibold text-foreground shadow-[0_1px_0_0_hsl(var(--foreground)/0.04)_inset,0_1px_2px_0_rgba(0,0,0,0.3)] ring-1 ring-white/5 transition-all active:scale-[0.98]"><Icon className="h-4 w-4 text-primary" />{label}<ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" /></button>;
+  return <button type="button" onClick={onClick} className={cn('flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 px-2 text-xs font-semibold text-foreground transition-transform active:scale-[0.98]', CARD)}><Icon className="h-4 w-4 shrink-0 text-primary" /><span className="truncate">{label}</span></button>;
 }
 
 function ContractFacts({ contract }: { contract: FnoContractItem }) {
   const facts = [
-    { label: 'OI, contracts', value: compact(contract.oi) },
-    { label: 'Volume, units', value: compact(contract.volume) },
-    { label: 'Lot size', value: compact(contract.lotSize) },
-    { label: 'IV', value: contract.iv == null ? null : `${(contract.iv * 100).toFixed(1)}%` },
+    { label: 'Open interest', value: compact(contract.oi) },
+    { label: 'Volume', value: compact(contract.volume) },
+    { label: 'Implied volatility', value: contract.iv == null ? null : `${(contract.iv * 100).toFixed(1)}%` },
     { label: 'Delta', value: contract.delta == null ? null : contract.delta.toFixed(2) },
     { label: 'Theta', value: contract.theta == null ? null : contract.theta.toFixed(2) },
     { label: 'Moneyness', value: contract.moneyness ?? null },
     { label: 'Basis', value: contract.basis == null ? null : `${contract.basis > 0 ? '+' : ''}${contract.basis.toFixed(2)}` },
   ].filter((fact): fact is { label: string; value: string } => fact.value != null);
   if (!facts.length) return null;
-  return <div className="mt-4"><h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Contract details</h3><dl className="grid grid-cols-3 gap-2">{facts.map(fact => <div key={fact.label} className="rounded-xl bg-card/40 p-2.5 ring-1 ring-white/5"><dt className="text-[10px] text-muted-foreground/70">{fact.label}</dt><dd className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-foreground">{fact.value}</dd></div>)}</dl></div>;
+  return (
+    <section className="mt-4">
+      <h3 className="mb-1 px-1 text-[13px] font-semibold text-foreground">Contract details</h3>
+      <dl className="grid grid-cols-2 gap-x-6 px-1">
+        {facts.map(fact => (
+          <div key={fact.label} className="flex items-baseline justify-between gap-2 border-b border-border/40 py-2">
+            <dt className="text-xs text-muted-foreground">{fact.label}</dt>
+            <dd className="font-mono text-xs font-semibold tabular-nums text-foreground">{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
 }

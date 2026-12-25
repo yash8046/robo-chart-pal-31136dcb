@@ -28,6 +28,18 @@
           during process start (MobileAdsInitProvider), competing with
           Capacitor/WebView startup. Both are Google's recommended flags.
         -->
+        <!-- Push messages that arrive while the app is closed. The channels are made in
+             src/lib/pushNotifications.ts; Android 8+ shows only a one-colour icon here. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_notify" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="market" />
+
         <meta-data
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
             android:value="true" />

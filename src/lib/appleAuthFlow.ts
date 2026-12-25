@@ -110,6 +110,22 @@ export function readOAuthParams(url = window.location.href): OAuthParams {
   };
 }
 
+export const APPLE_NOT_AVAILABLE = "Apple sign-in isn't available right now. Please use Google or email.";
+
+/**
+ * Asks the backend before the user leaves for Apple. With the provider half set up it
+ * answers with an error as raw JSON, which would be the page the user lands on; a working
+ * one answers with a redirect. If it cannot be asked, the sign-in just goes on.
+ */
+export async function assertAppleReachable(authorizeUrl: string): Promise<void> {
+  let refused = false;
+  try {
+    const response = await fetch(authorizeUrl, { redirect: 'manual', cache: 'no-store' });
+    refused = response.type !== 'opaqueredirect' && response.status >= 400 && response.status < 500;
+  } catch { /* cannot tell */ }
+  if (refused) throw new Error(APPLE_NOT_AVAILABLE);
+}
+
 export function appleAuthErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error || '');
   if (/cancel|access_denied|user_cancel/i.test(message)) {

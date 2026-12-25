@@ -55,6 +55,11 @@ const config: CapacitorConfig = {
       skipNativeAuth: false,
       providers: ['google.com', 'apple.com'],
     },
+    // The same one-colour status icon as for push messages (AndroidManifest.xml).
+    LocalNotifications: {
+      smallIcon: 'ic_stat_notify',
+      iconColor: '#0E9F8E',
+    },
     // Stop the Android keyboard from physically resizing the WebView, which
     // would trigger full layout recalculations on every focus/blur. We handle
     // input visibility ourselves via scrollIntoView + safe-area padding.

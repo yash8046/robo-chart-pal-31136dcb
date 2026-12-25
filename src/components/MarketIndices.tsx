@@ -26,17 +26,11 @@ const INDEX_UPSTREAM_BY_YAHOO: Record<string, { underlying: string }> = {
   '^BSEBANK':  { underlying: 'BANKEX' },
 };
 
-// True while NSE regular session is live (Mon-Fri 09:15-15:30 IST). Used
-// to gate index-ticker polling so a weekend tab doesn't hammer the server
-// for prices that are never going to change.
-function isNseOpenNow(): boolean {
-  const now = new Date();
-  const istMin = (now.getUTCHours() * 60 + now.getUTCMinutes() + 5 * 60 + 30) % (24 * 60);
-  const istDay = (now.getUTCDay() + (now.getUTCHours() * 60 + now.getUTCMinutes() + 330 >= 1440 ? 1 : 0)) % 7;
-  if (istDay === 0 || istDay === 6) return false;  // Sun/Sat
-  return istMin >= 9 * 60 + 15 && istMin <= 15 * 60 + 30;
-}
+// True while the NSE regular session is live: no weekend, no holiday. It gates the index-ticker polling
+// and the moving digits, which kept running on a holiday while this knew only the weekdays.
+const isNseOpenNow = () => isStockSessionOpen(Date.now(), 'IN');
 
+import { isStockSessionOpen } from '../../supabase/functions/_shared/tradingCalendar';
 import { getUsdToInrRate, subscribeToRate, getActiveCurrency } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
 import { isGuestMode } from '@/lib/guestMode';

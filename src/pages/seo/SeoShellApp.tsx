@@ -6,8 +6,6 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Suspense, lazy } from "react";
 
@@ -21,13 +19,10 @@ export default function SeoShellApp() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="algoinsight-theme">
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <Suspense fallback={null}>
-            <SeoRouter />
-          </Suspense>
-        </TooltipProvider>
+        <Sonner />
+        <Suspense fallback={null}>
+          <SeoRouter />
+        </Suspense>
       </ThemeProvider>
     </QueryClientProvider>
   );

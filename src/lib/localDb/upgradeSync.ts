@@ -12,9 +12,9 @@ import {
   listLocalPositions,
   placeLocalMarketBuy,
   rewriteLocalUserId,
-} from './tradingRepo';
+} from './deviceRepo';
 import { LEDGER_UNAVAILABLE, rememberCloudLedger, tradingLedger } from './storeAdapter';
-import { GUEST_USER_ID } from './schema';
+import { GUEST_USER_ID } from './guestId';
 
 type SyncResult =
   | { status: 'skipped'; reason: string }

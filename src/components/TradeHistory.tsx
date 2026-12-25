@@ -1,3 +1,4 @@
+import { changeTone, signed } from '@/lib/change';
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -128,8 +129,8 @@ export default function TradeHistory() {
                   <p className="text-[10px] font-mono text-muted-foreground/50">Fee {formatINR(trade.charges)}</p>
                 )}
                 {trade.pnl !== undefined && (
-                  <p className={`text-[11px] font-mono font-semibold ${trade.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                    {trade.pnl >= 0 ? '+' : ''}{formatINR(Math.abs(trade.pnl))}
+                  <p className={`text-[11px] font-mono font-semibold ${changeTone(trade.pnl)}`}>
+                    {signed(trade.pnl, formatINR)}
                   </p>
                 )}
               </div>

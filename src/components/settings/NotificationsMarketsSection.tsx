@@ -1,412 +1,183 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Clock, Globe2, BellRing, BellOff, Bell } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
-import { supabase } from '@/integrations/supabase/client';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Bell, BellOff, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { initPushNotifications, getNotificationPermissionStatus } from '@/lib/pushNotifications';
-import { toast } from 'sonner';
-import { readIosPreferences, saveIosPreferences, usesLocalIosPreferences } from '@/lib/iosPrivacy';
-import {
-  MARKET_LABELS,
-  MARKET_SESSIONS,
-  type MarketId,
-  detectUserTimezone,
-  getStockMarketSlots,
-  getMarketOpenCloseUtc,
-  getCryptoScheduledSlots,
-  
-  allTimezones,
-  COMMON_TIMEZONES,
-} from '@/lib/marketHours';
-import { DEFAULT_MARKET_SCHEDULE } from '../../../supabase/functions/_shared/notifications/timing';
+import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { useNotificationPrefs, type NotificationPrefs, type NotificationSwitch } from '@/hooks/useNotificationPrefs';
+import { useFeatureEnabled } from '@/lib/featureFlags';
+import { IS_NATIVE } from '@/lib/isNative';
+import { detectUserTimezone, getCryptoScheduledSlots, getStockMarketSlots, MARKET_LABELS, type MarketId } from '@/lib/marketHours';
+import { getNotificationPermissionStatus, requestPushPermission } from '@/lib/pushNotifications';
+import { cn } from '@/lib/utils';
 
-type Prefs = {
-  user_timezone: string;
-  notifications_enabled: boolean;
-  selected_notification_markets: MarketId[];
-  market_schedule_preferences: Record<string, Record<string, boolean>>;
-};
+interface Row { keys: NotificationSwitch[]; label: string; text: string }
 
-const DEFAULTS: Prefs = {
-  user_timezone: 'Asia/Kolkata',
-  notifications_enabled: true,
-  selected_notification_markets: ['IN', 'CRYPTO'],
-  market_schedule_preferences: {
-    IN: { ...DEFAULT_MARKET_SCHEDULE.IN },
-    US: { ...DEFAULT_MARKET_SCHEDULE.US },
-    CRYPTO: { ...DEFAULT_MARKET_SCHEDULE.CRYPTO, limit_executed: true, stop_loss_hit: true, take_profit_hit: true },
-  },
-};
-
-type PushPrefs = {
-  price_alerts: boolean;
-  sip_updates: boolean;
-  announcements: boolean;
-  market_insights: boolean;
-  education: boolean;
-  watchlist_alerts: boolean;
-  portfolio_updates: boolean;
-};
-
-const PUSH_DEFAULTS: PushPrefs = {
-  price_alerts: true, sip_updates: true, announcements: true,
-  market_insights: true, education: true, watchlist_alerts: true, portfolio_updates: true,
-};
-
-const PUSH_ROWS: { key: keyof PushPrefs; label: string; desc: string }[] = [
-  { key: 'portfolio_updates', label: 'Portfolio movers', desc: 'Paid plans · at most hourly during market hours when a holding moves ±3% or more' },
-  { key: 'watchlist_alerts', label: 'Watchlist movers', desc: 'Hourly during market hours when a watchlist stock moves ±3% or more' },
-  { key: 'education',       label: 'Daily learning tips',   desc: '6:30 PM IST — one bite-sized concept per day' },
-  { key: 'price_alerts',    label: 'Price alerts',          desc: 'When a watched stock crosses your threshold' },
-  { key: 'sip_updates',     label: 'SIP & portfolio',       desc: 'SIP installments and portfolio milestones' },
-  { key: 'announcements',   label: 'Announcements',         desc: 'New features and important updates' },
+const TRADES: Row[] = [
+  { keys: ['limit_filled'], label: 'Orders', text: 'Filled, or ended without a trade' },
+  { keys: ['stop_loss_hit', 'take_profit_hit'], label: 'Stop-loss and target', text: 'A position closed at your level' },
+  { keys: ['sip_updates'], label: 'SIP', text: 'Bought, or could not be bought' },
 ];
+const PRICES: Row[] = [
+  { keys: ['price_alerts'], label: 'Price alerts', text: 'A price reached the level you set' },
+  { keys: ['watchlist_alerts'], label: 'Watchlist', text: 'A stock you watch moved 3% or more' },
+  { keys: ['portfolio_updates'], label: 'Holdings', text: 'A holding moved 3% or more. Paid plans' },
+];
+const TIPS: Row = { keys: ['education'], label: 'Learning tips', text: 'One short lesson a day' };
+const NEWS: Row = { keys: ['announcements'], label: 'App news', text: 'New features and important changes' };
+
+/** Which column also has to be on before the job sends a market time. */
+const columnOf = (slot: string): NotificationSwitch =>
+  slot.includes('close') ? 'market_close' : slot === 'midday' || slot === 'eod_summary' ? 'daily_summary' : 'market_open';
 
 export default function NotificationsMarketsSection() {
-  const { user, loading: authLoading } = useAuth();
-  const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
-  const [loaded, setLoaded] = useState(false);
-  const [pushPrefs, setPushPrefs] = useState<PushPrefs>(PUSH_DEFAULTS);
-  const [permission, setPermission] = useState<string>('default');
-  const tzList = useMemo(() => allTimezones(), []);
+  const { user, loading } = useAuth();
+  const { prefs, failed, load, save } = useNotificationPrefs(user?.id ?? null);
+  // The jobs behind these two are not set up on every backend.
+  const marketNotices = useFeatureEnabled('market_notices_enabled', true);
+  const on = prefs?.notifications_enabled !== false;
 
-  // Load + auto-detect timezone on mount
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    (async () => {
-      const perm = await getNotificationPermissionStatus();
-      if (!cancelled) setPermission(perm);
-
-      const { data } = await (supabase as any)
-        .from('notification_preferences')
-        .select('user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, portfolio_updates, watchlist_alerts, market_insights, education, price_alerts, sip_updates, announcements')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      if (cancelled) return;
-
-      const merged: Prefs = {
-        ...DEFAULTS,
-        ...(data || {}),
-        market_schedule_preferences: {
-          ...DEFAULTS.market_schedule_preferences,
-          ...((data?.market_schedule_preferences) || {}),
-        },
-      };
-
-      // Auto-detect & persist timezone the very first time
-      const detected = detectUserTimezone();
-      if (usesLocalIosPreferences()) {
-        merged.user_timezone = readIosPreferences(user.id).notification_timezone || detected;
-      } else if (!data || (data.user_timezone === 'Asia/Kolkata' && detected !== 'Asia/Kolkata')) {
-        merged.user_timezone = detected;
-        await (supabase as any)
-          .from('notification_preferences')
-          .upsert({ user_id: user.id, user_timezone: detected }, { onConflict: 'user_id' });
-      }
-
-      setPrefs(merged);
-      setPushPrefs({ ...PUSH_DEFAULTS, ...(data || {}) });
-      setLoaded(true);
-    })();
-    return () => { cancelled = true; };
-    // Keyed on user.id (not the user object) so token refreshes don't
-    // re-run the loader mid-toggle and snap the switches back.
-  }, [user?.id]);
-
-  // Listen for cascading updates from the Notification Types section so the
-  // per-market schedule toggles re-render immediately when a top-level
-  // category (e.g. Market open reminder, Limit order filled) is flipped.
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent).detail || {};
-      setPrefs(p => ({
-        ...p,
-        ...detail,
-        market_schedule_preferences: {
-          ...p.market_schedule_preferences,
-          ...(detail.market_schedule_preferences || {}),
-        },
-      }));
-    };
-    window.addEventListener('notification-prefs-updated', handler);
-    return () => window.removeEventListener('notification-prefs-updated', handler);
-  }, []);
-
-  const save = async (patch: Partial<Prefs>) => {
-    if (!user) return;
-    const next = { ...prefs, ...patch };
-    setPrefs(next);
-    if (usesLocalIosPreferences() && patch.user_timezone) {
-      saveIosPreferences(user.id, { notification_timezone: patch.user_timezone });
-      return;
-    }
-    // Persist the full snapshot so a first-time INSERT doesn't leave
-    // every other column at its DB default (which would visibly reset
-    // unrelated toggles on the next load).
-    const { user_timezone, ...deliveryPrefs } = next;
-    await (supabase as any)
-      .from('notification_preferences')
-      .upsert({ user_id: user.id, ...(usesLocalIosPreferences() ? deliveryPrefs : next), ...pushPrefs }, { onConflict: 'user_id' });
-  };
-
-  const toggleMarket = (m: MarketId) => {
-    const set = new Set(prefs.selected_notification_markets);
-    set.has(m) ? set.delete(m) : set.add(m);
-    save({ selected_notification_markets: Array.from(set) as MarketId[] });
-  };
-
-  const enablePush = async () => {
-    if (!user) return;
-    await initPushNotifications(user.id);
-    const perm = await getNotificationPermissionStatus();
-    setPermission(perm);
-    if (perm === 'granted') toast.success('Push notifications enabled');
-    else if (perm === 'denied') toast.error('Permission denied — enable in browser/system settings');
-  };
-
-  const updatePushPref = async (patch: Partial<PushPrefs>) => {
-    if (!user) return;
-    const next = { ...pushPrefs, ...patch };
-    setPushPrefs(next);
-    const { user_timezone, ...deliveryPrefs } = prefs;
-    await (supabase as any)
-      .from('notification_preferences')
-      .upsert({ user_id: user.id, ...(usesLocalIosPreferences() ? deliveryPrefs : prefs), ...next }, { onConflict: 'user_id' });
-  };
-
-  const toggleSlot = (market: MarketId, slot: string, value: boolean) => {
-    const next = {
-      ...prefs.market_schedule_preferences,
-      [market]: { ...(prefs.market_schedule_preferences[market] || {}), [slot]: value },
-    };
-    save({ market_schedule_preferences: next });
-  };
-
-  if (!loaded) {
-    return (
-      <section className="px-4 pt-6">
-        <div className="rounded-2xl p-4 border border-border/20 bg-card/40 text-[11px] text-muted-foreground">
-          {!user && !authLoading ? 'Sign in to manage notification preferences.' : 'Loading notification preferences…'}
-        </div>
-      </section>
-    );
-  }
+  const rows = (list: Row[]) => list.map((row) => (
+    <SwitchRow
+      key={row.label} label={row.label} text={row.text} disabled={!on}
+      checked={!!prefs && row.keys.some((k) => prefs[k])}
+      onChange={(v) => void save(Object.fromEntries(row.keys.map((k) => [k, v])))}
+    />
+  ));
 
   return (
-    <section className="px-4 pt-6 space-y-3">
-      <div className="flex items-center gap-2 mb-1">
-        <BellRing className="w-4 h-4 text-primary" />
-        <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Notifications & Markets</h2>
-      </div>
-
-      {/* Global pause */}
-      <div
-        className="rounded-2xl p-4 bg-card border border-border flex items-center justify-between gap-3"
-      >
-        <div className="min-w-0">
-          <p className="text-[12px] font-bold text-foreground flex items-center gap-1.5">
-            {prefs.notifications_enabled ? <BellRing className="w-3.5 h-3.5 text-primary" /> : <BellOff className="w-3.5 h-3.5 text-muted-foreground" />}
-            All notifications
-          </p>
-          <p className="text-[10px] text-muted-foreground/70 leading-snug mt-0.5">
-            Master switch — turn everything off without losing your settings.
-          </p>
-        </div>
-        <Switch aria-label="All notifications" checked={prefs.notifications_enabled} onCheckedChange={(v) => save({ notifications_enabled: v })} />
-      </div>
-
-      {/* Timezone */}
-      <div
-        className="rounded-2xl p-4 bg-card border border-border space-y-2"
-      >
-        <div className="flex items-center gap-2">
-          <Globe2 className="w-3.5 h-3.5 text-primary" />
-          <p className="text-[11px] font-bold text-foreground">Your timezone</p>
-        </div>
-        <p className="text-[10px] text-muted-foreground/60">Auto-detected. DST is handled automatically.</p>
-        <select aria-label="Your timezone"
-          value={prefs.user_timezone}
-          onChange={(e) => save({ user_timezone: e.target.value })}
-          className="w-full mt-1 text-[12px] bg-background/60 border border-border/30 rounded-lg px-2.5 py-2 text-foreground font-mono"
-        >
-          <optgroup label="Common">
-            {COMMON_TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
-          </optgroup>
-          {tzList.length > COMMON_TIMEZONES.length && (
-            <optgroup label="All timezones">
-              {tzList.filter(tz => !COMMON_TIMEZONES.includes(tz)).map(tz => <option key={tz} value={tz}>{tz}</option>)}
-            </optgroup>
-          )}
-        </select>
-      </div>
-
-      {/* Market selection */}
-      <div
-        className="rounded-2xl p-4 bg-card border border-border space-y-3"
-      >
-        <p className="text-[11px] font-bold text-foreground">Notify me about</p>
-        <p className="text-[10px] text-muted-foreground/60 -mt-2">Choose any combination. This does not change your trading region.</p>
-        <div className="flex flex-wrap gap-2">
-          {(['IN', 'US', 'CRYPTO'] as MarketId[]).map((m) => {
-            const active = prefs.selected_notification_markets.includes(m);
-            const meta = MARKET_LABELS[m];
-            return (
-              <button
-                key={m}
-                onClick={() => toggleMarket(m)}
-                className={`px-3 py-2 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
-                  active ? 'border-primary/60 bg-primary/15 text-foreground' : 'border-border/30 bg-card/40 text-muted-foreground'
-                }`}
-              >
-                <span>{meta.emoji}</span>
-                <span>{meta.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Market hours preview + per-slot toggles */}
-      {prefs.selected_notification_markets.map((m) => (
-        <MarketScheduleCard
-          key={m}
-          market={m}
-          userTz={prefs.user_timezone}
-          slotPrefs={prefs.market_schedule_preferences[m] || {}}
-          onToggleSlot={(slot, v) => toggleSlot(m, slot, v)}
-        />
-      ))}
-
-      {/* Push notification toggles */}
-      <div className="rounded-2xl p-4 bg-card border border-border">
-        <div className="flex items-center gap-2 mb-3">
-          {permission === 'granted' ? <Bell className="w-4 h-4 text-primary" /> : <BellOff className="w-4 h-4 text-muted-foreground" />}
-          <p className="text-xs font-bold text-foreground">Push notifications</p>
-        </div>
-
-        {permission !== 'granted' && (
-          <button
-            onClick={enablePush}
-            className="w-full mb-3 py-2 rounded-lg bg-primary/15 border border-primary/25 text-[11px] font-bold text-primary active:scale-[0.98] transition-transform"
-          >
-            {permission === 'denied' ? 'Permission denied — open settings' : 'Enable push notifications'}
-          </button>
-        )}
-
-        {permission === 'granted' && (
-          <p className="mb-3 text-[10px] text-muted-foreground/70">
-            Push notifications are enabled on this device.
-          </p>
-        )}
-
-        <div className="space-y-2.5">
-          {PUSH_ROWS.map(({ key, label, desc }) => (
-            <div key={key} className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-foreground">{label}</p>
-                <p className="text-[10px] text-muted-foreground/60 leading-snug">{desc}</p>
-              </div>
-              <Switch
-                aria-label={label} checked={pushPrefs[key] as boolean}
-                onCheckedChange={(v) => updatePushPref({ [key]: v } as any)}
-              />
+    <section className="px-4 pt-6" aria-labelledby="notification-settings">
+      <h2 id="notification-settings" className="mb-3 flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-foreground">
+        <Bell className="h-4 w-4 text-primary" /> Notifications
+      </h2>
+      {!user ? (
+        <Card>{loading ? <Skeleton className="my-4 h-10" /> : <p className="py-4 text-sm text-muted-foreground">Sign in to choose your notifications.</p>}</Card>
+      ) : !prefs ? (
+        <Card>
+          {failed ? (
+            <div className="flex items-center justify-between gap-3 py-4 text-sm">
+              <span className="text-muted-foreground">Your notification settings could not be loaded.</span>
+              <Button size="sm" variant="outline" onClick={() => void load()}>Try again</Button>
             </div>
-          ))}
+          ) : <div className="space-y-4 py-4" aria-label="Loading"><Skeleton className="h-9" /><Skeleton className="h-9" /><Skeleton className="h-9" /></div>}
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          <Card>
+            <SwitchRow label="All notifications" text={on ? 'Off keeps your choices below' : 'Everything is paused. Messages still arrive in the inbox'} checked={on} onChange={(v) => void save({ notifications_enabled: v })} />
+            {on && <DevicePermission userId={user.id} />}
+          </Card>
+          <Card title="Your practice trades" dim={!on}>{rows(TRADES)}</Card>
+          <Card title="Prices you follow" dim={!on}>{rows(PRICES)}</Card>
+          {marketNotices && <MarketTimes prefs={prefs} disabled={!on} save={save} />}
+          <Card title="From Algo Insight" dim={!on}>{rows(marketNotices ? [TIPS, NEWS] : [NEWS])}</Card>
+          <p className="px-1 text-xs text-muted-foreground">Messages about your payments and your plan are always sent.</p>
         </div>
-      </div>
+      )}
     </section>
   );
 }
 
-function MarketScheduleCard({
-  market, userTz, slotPrefs,
-  onToggleSlot,
-}: {
-  market: MarketId;
-  userTz: string;
-  slotPrefs: Record<string, boolean>;
-  onToggleSlot: (slot: string, v: boolean) => void;
-}) {
-  const meta = MARKET_LABELS[market];
-
-  if (market === 'CRYPTO') {
-    const slots = getCryptoScheduledSlots(userTz);
-    return (
-      <div className="rounded-2xl p-4 bg-card border border-border space-y-3">
-        <p className="text-[12px] font-bold text-foreground">{meta.emoji} {meta.label}</p>
-        <p className="text-[10px] text-muted-foreground/70 -mt-1">
-          Crypto trades 24/7. Daily summaries fire at your local time below.
-        </p>
-
-        {/* Scheduled daily slots */}
-        <div className="space-y-1.5">
-          <p className="text-[10px] font-bold text-foreground/80 flex items-center gap-1">
-            <Clock className="w-3 h-3" /> Daily summaries
-          </p>
-          {slots.map((s) => (
-            <div key={s.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/10 last:border-0">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-foreground truncate">{s.label}</p>
-                <p className="text-[10px] font-mono text-muted-foreground/80">{s.localTime} · {userTz}</p>
-              </div>
-              <Switch
-                aria-label={s.label} checked={slotPrefs[s.id] === true}
-                onCheckedChange={(v) => onToggleSlot(s.id, v)}
-              />
-            </div>
-          ))}
-        </div>
-
-      </div>
-    );
-  }
-
-  const session = MARKET_SESSIONS[market];
-  const slots = getStockMarketSlots(market, userTz);
-  const { open, close } = getMarketOpenCloseUtc(market);
-  const fmtLocal = (utcMs: number) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: userTz, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(utcMs));
-  const fmtNative = (h: number, m: number) =>
-    `${((h % 12) || 12)}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-
+function Card({ title, dim, children }: { title?: string; dim?: boolean; children: ReactNode }) {
   return (
-    <div
-      className="rounded-2xl p-4 bg-card border border-border space-y-3"
-    >
-      <p className="text-[12px] font-bold text-foreground">{meta.emoji} {meta.label}</p>
-
-      {/* Hours preview */}
-      <div className="rounded-xl bg-background/40 border border-border/20 p-2.5 grid grid-cols-2 gap-2 text-[10.5px]">
-        <div>
-          <p className="text-muted-foreground/60 mb-0.5">Market hours</p>
-          <p className="font-mono text-foreground">{fmtNative(session.openH, session.openM)} – {fmtNative(session.closeH, session.closeM)}</p>
-          <p className="text-[10px] text-muted-foreground/60">{session.zone.split('/')[1].replace('_', ' ')} time</p>
-        </div>
-        <div>
-          <p className="text-muted-foreground/60 mb-0.5">Your local time</p>
-          <p className="font-mono text-primary">{fmtLocal(open)} – {fmtLocal(close)}</p>
-          <p className="text-[10px] text-muted-foreground/60">{userTz}</p>
-        </div>
-      </div>
-
-      {/* Slot toggles */}
-      <div className="space-y-1.5">
-        <p className="text-[10px] font-bold text-foreground/80 flex items-center gap-1"><Clock className="w-3 h-3" /> Session reminders</p>
-        {slots.map((s) => (
-          <div key={s.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/10 last:border-0">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-foreground truncate">{s.label}</p>
-              <p className="text-[10px] font-mono text-muted-foreground/80">{s.localTime}</p>
-            </div>
-            <Switch
-              aria-label={s.label} checked={!!slotPrefs[s.id]}
-              onCheckedChange={(v) => onToggleSlot(s.id, v)}
-            />
-          </div>
-        ))}
-      </div>
+    <div className={cn('rounded-2xl border border-border bg-card px-4 transition-opacity', dim && 'opacity-50')}>
+      {title && <h3 className="pt-3.5 text-xs font-medium text-muted-foreground">{title}</h3>}
+      <div className="divide-y divide-border/60">{children}</div>
     </div>
   );
 }
 
+export function SwitchRow({ label, text, checked, disabled, onChange }: { label: string; text?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 py-2.5">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-foreground">{label}</span>
+        {text && <span className="block text-xs text-muted-foreground">{text}</span>}
+      </span>
+      <Switch aria-label={label} checked={checked} disabled={disabled} onCheckedChange={onChange} className="shrink-0" />
+    </label>
+  );
+}
+
+/** Says only something when this device would stay silent. */
+function DevicePermission({ userId }: { userId: string }) {
+  const [state, setState] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const look = () => { if (!document.hidden) getNotificationPermissionStatus().then(setState, () => {}); };
+    look();
+    document.addEventListener('visibilitychange', look); // coming back from the device settings
+    return () => document.removeEventListener('visibilitychange', look);
+  }, []);
+  if (!state || state === 'granted') return null;
+  if (state === 'unsupported') return <p className="py-3 text-xs text-muted-foreground">This browser cannot show notifications. They still arrive in the inbox.</p>;
+  const denied = state === 'denied';
+  return (
+    <div className="flex items-center justify-between gap-3 py-3">
+      <p className="flex min-w-0 items-start gap-2 text-xs text-warning">
+        <BellOff className="mt-px h-4 w-4 shrink-0" />
+        {!denied ? 'This device does not show notifications yet.'
+          : IS_NATIVE ? 'Blocked on this device. Open the device settings, choose Algo Insight and allow notifications.'
+            : 'Blocked in this browser. Allow notifications for this site in the browser settings.'}
+      </p>
+      {!denied && (
+        <Button size="sm" className="shrink-0" disabled={busy} onClick={async () => {
+          setBusy(true);
+          try { await requestPushPermission(userId); } catch { /* the state below says how it went */ }
+          setState(await getNotificationPermissionStatus());
+          setBusy(false);
+        }}>Turn on</Button>
+      )}
+    </div>
+  );
+}
+
+function MarketTimes({ prefs, disabled, save }: { prefs: NotificationPrefs; disabled: boolean; save: (patch: Partial<NotificationPrefs>) => Promise<void> }) {
+  const zone = detectUserTimezone();
+  const chosen = prefs.selected_notification_markets ?? [];
+  const isOn = (market: MarketId, slot: string) => !!prefs.market_schedule_preferences?.[market]?.[slot] && prefs[columnOf(slot)];
+  const setSlot = (market: MarketId, slot: string, value: boolean) => {
+    const all = prefs.market_schedule_preferences ?? {};
+    const column = columnOf(slot);
+    const next: Record<string, Record<string, boolean>> = { ...all, [market]: { ...all[market], [slot]: value } };
+    // The column holds back every time of its kind. Switching it on must not wake the others.
+    if (value && !prefs[column]) {
+      for (const m of Object.keys(next)) {
+        next[m] = Object.fromEntries(Object.entries(next[m]).map(([s, v]) => [s, columnOf(s) === column ? m === market && s === slot : v]));
+      }
+    }
+    void save({ market_schedule_preferences: next, ...(value ? { [column]: true } : {}) });
+  };
+  return (
+    <Card title="Market times" dim={disabled}>
+      {(['IN', 'US', 'CRYPTO'] as MarketId[]).map((market) => {
+        const slots = market === 'CRYPTO' ? getCryptoScheduledSlots(zone) : getStockMarketSlots(market, zone);
+        const on = chosen.includes(market);
+        const active = slots.filter((s) => isOn(market, s.id));
+        return (
+          <Collapsible key={market}>
+            <div className="flex min-h-14 items-center gap-2">
+              <CollapsibleTrigger disabled={!on} className="group flex min-h-14 min-w-0 flex-1 items-center gap-2 text-left">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-foreground">{MARKET_LABELS[market].label}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{!on ? 'Off' : active.length ? active.map((s) => s.localTime).join(', ') : 'No times chosen'}</span>
+                </span>
+                {on && <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />}
+              </CollapsibleTrigger>
+              <Switch
+                aria-label={MARKET_LABELS[market].label} checked={on} disabled={disabled}
+                onCheckedChange={(v) => void save({ selected_notification_markets: v ? [...chosen, market] : chosen.filter((m) => m !== market) })}
+              />
+            </div>
+            {on && (
+              <CollapsibleContent className="mb-3 ml-1 border-l border-border pl-3">
+                {slots.map((s) => <SwitchRow key={s.id} label={s.label} text={s.localTime} disabled={disabled} checked={isOn(market, s.id)} onChange={(v) => setSlot(market, s.id, v)} />)}
+              </CollapsibleContent>
+            )}
+          </Collapsible>
+        );
+      })}
+    </Card>
+  );
+}

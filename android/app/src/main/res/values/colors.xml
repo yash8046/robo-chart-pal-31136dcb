@@ -8,6 +8,8 @@
     <color name="algo_splash_light">#F4F7FB</color>
     <color name="algo_splash_dark">#000000</color>
     <color name="splash_background">#F4F7FB</color>
+    <!-- Tints the small icon of a notification. -->
+    <color name="notification_accent">#0E9F8E</color>
     <!-- Native ad text: container is transparent so text follows the theme. -->
     <color name="native_ad_text">#DE000000</color>
     <color name="native_ad_text_dim">#99000000</color>

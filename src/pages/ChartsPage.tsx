@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import DesktopLayout from '@/components/DesktopLayout';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import FnoReplayPage from '@/pages/FnoReplayPage';
 import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -20,6 +19,11 @@ import { lookupYahooSymbol } from '@/lib/symbolDirectory';
 import { chartStockLabel, displayStockSymbol } from '@/lib/displaySymbols';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
+import AppSkeleton from '@/components/AppSkeleton';
+
+// The replay workspace is as large as this whole page; most visits never open it.
+const FnoReplayPage = lazyWithRetry(() => import('@/pages/FnoReplayPage'));
 
 interface MasterStock { symbol: string; name: string; yahoo_symbol: string | null; }
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
@@ -64,7 +68,7 @@ const CRYPTO_INTERVALS = [
 
 export default function ChartsPage() {
   const [params] = useSearchParams();
-  if (params.get('market') === 'fno') return <FnoReplayPage chartMode />;
+  if (params.get('market') === 'fno') return <Suspense fallback={<AppSkeleton />}><FnoReplayPage chartMode /></Suspense>;
   return <SpotChartsPage />;
 }
 

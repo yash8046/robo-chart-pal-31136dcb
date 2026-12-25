@@ -1,15 +1,16 @@
-import { useEffect, useRef, lazy, Suspense } from "react";
+import { useEffect, useRef, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ConnectivityProvider } from "@/contexts/ConnectivityContext";
 import NoInternetOverlay from "@/components/NoInternetOverlay";
 import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import AfterStart from "@/components/AfterStart";
 import AppSkeleton from "@/components/AppSkeleton";
 import SplashOverlay from "@/components/SplashOverlay";
 import OnboardingGate from "@/components/onboarding/OnboardingGate";
@@ -18,19 +19,17 @@ import UpdateGate from "@/components/UpdateGate";
 import NativeThemeSync from "@/components/NativeThemeSync";
 import PageTransition from "@/components/PageTransition";
 import { textSizeStore } from "@/lib/appPreferences";
+import { initTapFeedback } from "@/lib/tapFeedback";
+import { trackKeyboard } from "@/lib/keyboardState";
 import { Capacitor } from "@capacitor/core";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import BackButtonExitGuard from "@/components/BackButtonExitGuard";
 import GuidedTour from "@/components/GuidedTour";
 import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
-import FnoOrderWatcher from "@/components/fno/FnoOrderWatcher";
 import UpgradeSyncWatcher from "@/components/UpgradeSyncWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
-import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
-import RateUsPopup from "./components/RateUsPopup";
 import GuestRegionPicker from "./components/GuestRegionPicker";
-import PromoPopup from "./components/PromoPopup";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
 import { startLiveMarket } from "@/lib/liveMarketBootstrap";
 import AuthGatePrompt from "@/components/AuthGatePrompt";
@@ -54,39 +53,11 @@ hydrateChartUiPrefs().catch(() => {});
 // before the first render rather than behind cold-start idle work.
 if (Capacitor.isNativePlatform()) setupDeepLinkListener();
 
-/**
- * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
- * If the import fails (chunk no longer exists on the server), force a one-time
- * hard reload to fetch the fresh index.html with the new asset hashes.
- */
-const lazyWithRetry = <T extends React.ComponentType<any>>(
-  factory: () => Promise<{ default: T }>
-) =>
-  lazy(async () => {
-    try {
-      return await factory();
-    } catch (err: any) {
-      const msg = String(err?.message || err);
-      const isChunkError =
-        msg.includes("Failed to fetch dynamically imported module") ||
-        msg.includes("Importing a module script failed") ||
-        msg.includes("error loading dynamically imported module");
-      if (isChunkError && typeof window !== "undefined") {
-        const KEY = "__chunk_reload_at__";
-        const NATIVE_KEY = "__native_chunk_reload_done__";
-        const lastReloadAt = Number(sessionStorage.getItem(KEY) || 0);
-        const nativeAlreadyReloaded = Capacitor.isNativePlatform() && sessionStorage.getItem(NATIVE_KEY) === "1";
-        if (!nativeAlreadyReloaded && Date.now() - lastReloadAt > 10 * 60_000) {
-          sessionStorage.setItem(KEY, String(Date.now()));
-          if (Capacitor.isNativePlatform()) sessionStorage.setItem(NATIVE_KEY, "1");
-          window.location.reload();
-          // Return a never-resolving promise while reload happens
-          return new Promise(() => {}) as any;
-        }
-      }
-      throw err;
-    }
-  });
+// Not part of the first screen: loaded once it stands (see AfterStart).
+const FnoOrderWatcher = lazyWithRetry(() => import("@/components/fno/FnoOrderWatcher"));
+const AlgoBotBubble = lazyWithRetry(() => import("./components/AlgoBot/AlgoBotBubble"));
+const RateUsPopup = lazyWithRetry(() => import("./components/RateUsPopup"));
+const PromoPopup = lazyWithRetry(() => import("./components/PromoPopup"));
 
 // Lazy-load route components to reduce initial JS bundle
 const Index = lazyWithRetry(() => import("./pages/Index.tsx"));
@@ -209,6 +180,7 @@ const routeImports: Record<string, () => Promise<unknown>> = {
   "/portfolio/stocks/performance": () => import("./pages/StockPerformancePage.tsx"),
   "/portfolio/crypto/performance": () => import("./pages/CryptoPerformancePage.tsx"),
   "/crypto": () => import("./pages/CryptoPage.tsx"),
+  "/fno": () => import("./pages/FnoMarketPage.tsx"),
   "/charts": () => import("./pages/ChartsPage.tsx"),
   "/tools": () => import("./pages/tools/ToolsPage.tsx"),
   "/sip": () => import("./pages/SipPage.tsx"),
@@ -431,6 +403,12 @@ function StatusBarGuard() {
 
 // Page transitions are handled by <PageTransition /> from PageTransition.tsx.
 
+/** Watches resting F&O orders. Only an account can have any. */
+function FnoOrders() {
+  const { user } = useAuth();
+  return user ? <FnoOrderWatcher /> : null;
+}
+
 /** /fno/market?… (old deep links, push notifications) → the single F&O screen. */
 function FnoMarketRedirect() {
   const { search } = useLocation();
@@ -455,6 +433,7 @@ const App = () => {
     // paint uses the correct rem baseline (prevents a flash of default-size
     // UI on cold start).
     try { textSizeStore.apply(); } catch {}
+    initTapFeedback();
     document.title = "Algo Insight";
 
     // COLD-START SAFETY (Android): the very first app open (or after the user
@@ -472,6 +451,7 @@ const App = () => {
 
     const runBootstrap = () => {
       try { initNativeGoogleAuth(); } catch (e) { console.warn('initNativeGoogleAuth failed (ignored):', e); }
+      void trackKeyboard();
       try { initLocalAiNotifications(); } catch (e) { console.warn('initLocalAiNotifications failed (ignored):', e); }
       // Start the ONE and ONLY live market data pipeline (Binance WS + Yahoo poll).
       try { startLiveMarket(); } catch (e) { console.warn('startLiveMarket failed (ignored):', e); }
@@ -528,11 +508,11 @@ const App = () => {
 
   return (
   <QueryClientProvider client={queryClient}>
+    <MotionConfig reducedMotion="user">
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem={true} storageKey="algoinsight-theme">
-      <TooltipProvider>
-        <Toaster />
+      <>
         <Sonner />
-        <RateUsPopup />
+        <AfterStart><RateUsPopup /></AfterStart>
         <GuestRegionPicker />
         <AuthProvider>
           <ConnectivityProvider>
@@ -543,7 +523,7 @@ const App = () => {
         
         <LimitOrderWatcher />
         <CryptoLimitOrderWatcher />
-        <FnoOrderWatcher />
+        <AfterStart><FnoOrders /></AfterStart>
         <UpgradeSyncWatcher />
         {!standaloneRoute && <GlobalPullToRefresh />}
         
@@ -641,9 +621,8 @@ const App = () => {
             </PageTransition>
           </Suspense>
           <MobileBottomNav />
-          <AlgoBotBubble />
           <OnboardingGate />
-          <PromoPopup />
+          <AfterStart><AlgoBotBubble /><PromoPopup /></AfterStart>
           <AuthGatePrompt />
           <GuidedTour />
           <UpdateGate />
@@ -654,8 +633,9 @@ const App = () => {
           <NoInternetOverlay />
           </ConnectivityProvider>
         </AuthProvider>
-      </TooltipProvider>
+      </>
     </ThemeProvider>
+    </MotionConfig>
   </QueryClientProvider>
   );
 };

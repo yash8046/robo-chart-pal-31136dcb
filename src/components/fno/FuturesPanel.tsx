@@ -28,7 +28,7 @@ export default function FuturesPanel({ quote, board, source, sourceMessage, onTr
         </div>
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
           <span>Spot · IV <span className="font-semibold text-foreground">{(quote.iv * 100).toFixed(1)}%</span></span>
-          <span className={cn('rounded-full px-2 py-0.5 text-[10px]', live ? 'bg-gain/15 text-gain' : 'bg-muted text-muted-foreground')}>{live ? 'Live' : 'Model'}</span>
+          <span className={cn('rounded-full px-2 py-0.5 text-[10px]', live ? 'bg-gain/15 text-gain' : 'bg-muted text-muted-foreground')}>{live ? 'Live' : 'No prices'}</span>
         </div>
       </div>
       {!board.length && <div className="glass-card rounded-2xl p-4 text-center text-sm text-muted-foreground">{sourceMessage ?? 'No futures contracts available for this instrument.'}</div>}
@@ -47,7 +47,7 @@ export default function FuturesPanel({ quote, board, source, sourceMessage, onTr
               </p>
             </div>
             <div className="text-right font-mono">
-              <p className="text-[10px] text-muted-foreground">{live ? 'Live LTP' : 'Model fair value'}</p>
+              <p className="text-[10px] text-muted-foreground">{live ? 'Live LTP' : 'LTP'}</p>
               <p className="font-semibold tabular-nums">{f.ltp > 0 ? inr(f.ltp) : '—'}</p>
               {f.ltp > 0 && f.changePct !== null && <p className={`text-xs ${f.changePct >= 0 ? 'text-gain' : 'text-loss'}`}>{f.changePct >= 0 ? '+' : ''}{f.changePct.toFixed(2)}%</p>}
             </div>
@@ -61,10 +61,8 @@ export default function FuturesPanel({ quote, board, source, sourceMessage, onTr
       })}
       <p className="px-1 text-[11px] text-muted-foreground">
         {live
-          ? 'Live futures LTP from the provider. Fills execute at the server’s model fair value.'
-          : source === 'unavailable'
-            ? (sourceMessage ?? 'Live futures feed unavailable — showing cost-of-carry fair values.')
-            : 'Fair value by cost of carry on the underlying. Open interest is unavailable.'}
+          ? 'Last traded prices from the exchange. Practice orders fill at these prices.'
+          : sourceMessage ?? 'Exchange prices are not available right now. We keep trying.'}
       </p>
     </div>
   );

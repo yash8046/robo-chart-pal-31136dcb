@@ -1,6 +1,11 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
-import { BarChart3, Crosshair, Minus, TrendingUp, Undo2, Redo2 } from 'lucide-react';
+import { CandlestickSeries, createChart, createSeriesMarkers, HistogramSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time } from 'lightweight-charts';
+import { BarChart3, Crosshair, Minus, TrendingUp, Undo2, Redo2, Settings2 } from 'lucide-react';
+import ChartReadout from '@/components/chart/ChartReadout';
+import ChartSettingsSheet from '@/components/chart/ChartSettingsSheet';
+import { chartLookOptions, useChartAnnotations, useChartLook } from '@/hooks/useChartLook';
+import { chartScope, chartSettings, readoutPrice, volumeColor } from '@/lib/chartSettings';
+import { priceSeriesOptions } from '@/lib/chartTypes';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import ChartOverlay from '@/components/ChartOverlay';
@@ -15,8 +20,6 @@ import type { ReplayBar, ReplayContract, ReplayDataset } from '../../../supabase
 import { getActiveCurrency, getCachedUsdToInrRate, subscribeToCurrency, subscribeToRate } from '@/lib/exchangeRate';
 
 const BAR_SPACING = 7;
-/** Session times are NSE (IST); the axis must not show the viewer's or UTC clock. */
-const istClock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
 const RIGHT_OFFSET = 6;
 const cssColor = (token: string, alpha = 1) => `hsl(${getComputedStyle(document.documentElement).getPropertyValue(token).trim()} / ${alpha})`;
 const inr = (n: number) => `${n < 0 ? '-' : '+'}₹${Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -52,6 +55,8 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   const [api, setApi] = useState<IChartApi | null>(null);
   const [series, setSeries] = useState<ISeriesApi<'Candlestick'> | null>(null);
   const volume = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const { settings, colors } = useChartLook({ chart: api, series, volume: api && volume.current, element: container });
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const priceLines = useRef<Map<string, IPriceLine>>(new Map());
   const disposed = useRef(false);
   const indicatorSeries = useRef<Map<string, ISeriesApi<never>[]>>(new Map());
@@ -59,12 +64,11 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
   const indicators = useChartIndicators();
   const [indicatorsOpen, setIndicatorsOpen] = useState(false);
   const bars = useMemo(() => validReplayChartBars(replayChartTimestamps([...contextBars.filter(b => b.time < (dataset.underlyingReference[0]?.time ?? 0)), ...visibleReplayBars(contract, timestamp, timeframe, dataset.intervalSeconds)], timeframe, dataset.intervalSeconds)), [contract, timestamp, timeframe, dataset.intervalSeconds, dataset.underlyingReference, contextBars]);
-  const last = useRef<{ dataset: string; contract: string; timeframe: number; length: number; first?: number }>({ dataset: '', contract: '', timeframe: 0, length: 0 });
+  const last = useRef<{ dataset: string; contract: string; timeframe: number; length: number; first?: number; colors?: string }>({ dataset: '', contract: '', timeframe: 0, length: 0 });
   useEffect(() => {
     const element = container.current;
     if (!element) return;
     let chart: IChartApi | null = null;
-    let themeObserver: MutationObserver | null = null;
     let frame = 0;
     const resizeObserver = new ResizeObserver(() => {
       if (frame) cancelAnimationFrame(frame);
@@ -78,22 +82,19 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     const initialize = (width: number, height: number) => {
     disposed.current = false;
     last.current = { dataset: '', contract: '', timeframe: 0, length: 0 };
-    const color = cssColor;
+    const look = chartLookOptions(element, chartSettings());
     const created = createChart(element, {
       width, height,
       autoSize: false,
-      // The lightweight-charts attribution logo sat over the newest candles; credit is kept in the app's notices.
-      layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground'), fontFamily: 'Poppins, sans-serif', fontSize: 11, attributionLogo: false },
-      grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } },
+      ...look,
+      layout: { ...look.layout, fontFamily: 'Poppins, sans-serif' },
       // Fixed spacing: a lone opening bar is never stretched across the chart.
-      timeScale: { timeVisible: true, secondsVisible: false, borderColor: color('--border'), barSpacing: BAR_SPACING, minBarSpacing: 2, rightOffset: RIGHT_OFFSET, shiftVisibleRangeOnNewBar: true, tickMarkFormatter: (time: number) => istClock(Number(time)) },
-      rightPriceScale: { borderColor: color('--border'), scaleMargins: { top: 0.08, bottom: 0.18 } },
-      localization: { priceFormatter: makeReplayPriceFormatter(), timeFormatter: (time: number) => istClock(Number(time)) },
-      crosshair: { mode: 0 },
-    });
+      timeScale: { ...look.timeScale, timeVisible: true, secondsVisible: false, barSpacing: BAR_SPACING, minBarSpacing: 2, rightOffset: RIGHT_OFFSET, shiftVisibleRangeOnNewBar: true },
+      rightPriceScale: { ...look.rightPriceScale, scaleMargins: { top: 0.08, bottom: 0.18 } },
+      localization: { ...look.localization, priceFormatter: makeReplayPriceFormatter() },
+    } as never);
     chart = created;
-    const candleColors = () => ({ upColor: color('--gain'), downColor: color('--loss'), wickUpColor: color('--gain'), wickDownColor: color('--loss') });
-    const candles = created.addSeries(CandlestickSeries, { ...candleColors(), borderVisible: false });
+    const candles = created.addSeries(CandlestickSeries, priceSeriesOptions('candles'));
     // Volume lives on its own overlay scale in the bottom ~14% band and never prints a value
     // or price line on the price axis (that label read as a stray "₹1000" level).
     // Match LIVE chart exactly: 25% volume strip at the bottom of the SAME
@@ -102,7 +103,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     volume.current = created.addSeries(HistogramSeries, {
       priceFormat: { type: 'custom', minMove: 1, formatter: compactVolume },
       priceScaleId: '',
-      color: color('--muted-foreground'),
+      visible: chartSettings().volume,
       // See FnoTerminalChart: overlay scale + lastValueVisible paints the
       // volume count on the right PRICE axis as a stray ₹-prefixed label.
       lastValueVisible: false,
@@ -110,20 +111,13 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     });
     volume.current.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
     setApi(created); setSeries(candles);
-    const observer = new MutationObserver(() => {
-      created.applyOptions({ layout: { background: { type: ColorType.Solid, color: color('--chart-bg') }, textColor: color('--muted-foreground') }, grid: { vertLines: { color: color('--border') }, horzLines: { color: color('--border') } } });
-      candles.applyOptions(candleColors());
-      volume.current?.applyOptions({ color: color('--muted-foreground') });
-    });
-    themeObserver = observer;
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     };
     const rect = element.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) initialize(rect.width, rect.height);
     resizeObserver.observe(element);
     return () => {
       disposed.current = true;
-      resizeObserver.disconnect(); themeObserver?.disconnect(); cancelAnimationFrame(frame);
+      resizeObserver.disconnect(); cancelAnimationFrame(frame);
       indicatorSeries.current.clear(); volume.current = null; priceLines.current.clear(); fillMarkers.current = null;
       const old = chart;
       requestAnimationFrame(() => old?.remove());
@@ -135,9 +129,9 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     // Match LIVE chart: volume bars inherit each candle's direction colour
     // (green for close ≥ open, red for close < open) at 40% alpha so the
     // histogram reinforces the OHLC story instead of a flat gray band.
-    const up = cssColor('--gain', 0.4);
-    const down = cssColor('--loss', 0.4);
-    if (changed || bars.length < last.current.length || bars[0]?.time !== last.current.first) {
+    const up = volumeColor(true);
+    const down = volumeColor(false);
+    if (changed || last.current.colors !== colors || bars.length < last.current.length || bars[0]?.time !== last.current.first) {
       const priceBars = bars.map(bar => ({ ...bar, time: bar.time as Time }));
       const volumeBars = bars.filter(bar => bar.volume !== undefined).map(bar => ({ time: bar.time as Time, value: bar.volume ?? 0, color: bar.close >= bar.open ? up : down }));
       series.setData(priceBars);
@@ -153,9 +147,9 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
         if (tail.volume !== undefined) volume.current?.update({ time: tail.time, value: tail.volume, color: tail.close >= tail.open ? up : down });
       }
     }
-    last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length, first: bars[0]?.time };
+    last.current = { dataset: dataset.id, contract: contract.id, timeframe, length: bars.length, first: bars[0]?.time, colors };
     if (indicators.indicators.length || indicatorSeries.current.size) syncIndicators(api, indicators.indicators, bars.map(bar => ({ ...bar, volume: bar.volume ?? 0 })), indicatorSeries.current);
-  }, [api, series, bars, timeframe, contract.id, dataset.id, indicators.indicators]);
+  }, [api, series, bars, timeframe, contract.id, dataset.id, indicators.indicators, colors]);
 
   // Dashed entry line + axis label for each open position on the charted contract (reconciled by id).
   useEffect(() => {
@@ -208,11 +202,14 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
     const u2 = subscribeToRate(() => refresh());
     return () => { try { u1(); } catch {} try { u2(); } catch {} };
   }, [api]);
+  // No countdown: replay time runs at the speed of the cursor, not of the clock.
+  useChartAnnotations({ series, element: container, bars, barSeconds: timeframe, live: false, format: readoutPrice, settings });
   const compact = !!timeframeControls;
   return <div className="flex h-full min-h-0 flex-col">
     <div className={cn('replay-glass flex shrink-0 items-center border-b border-border', compact ? 'px-1' : 'gap-1 overflow-x-auto px-2 py-1')}>
       {timeframeControls}
       <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={cn('min-h-11', compact && 'min-w-11 shrink-0')} aria-label="Indicators" onClick={() => setIndicatorsOpen(true)}><BarChart3 />{!compact && 'Indicators'}</Button>
+      <Button variant="ghost" size={compact ? 'icon' : 'sm'} className={cn('min-h-11', compact && 'min-w-11 shrink-0')} aria-label="Chart settings" onClick={() => setSettingsOpen(true)}><Settings2 />{!compact && 'Settings'}</Button>
       {advanced ? <ChartDrawingTools activeMode={drawings.drawingMode} onModeChange={drawings.setDrawingMode} drawings={drawings.drawings} onClearAll={drawings.clearAllDrawings} onUndo={drawings.undo} onRedo={drawings.redo} canUndo={drawings.canUndo} canRedo={drawings.canRedo} /> : <>
         {(!compact || drawings.drawingMode !== 'none') && <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Crosshair" aria-label="Crosshair" onClick={() => drawings.setDrawingMode('none')}><Crosshair /></Button>}
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Horizontal level" aria-label="Horizontal level" onClick={() => drawings.setDrawingMode('hline')}><Minus /></Button>
@@ -221,8 +218,9 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
         {(!compact || drawings.canRedo) && <Button variant="ghost" size="icon" className="min-h-11 min-w-11" title="Redo drawing" aria-label="Redo drawing" disabled={!drawings.canRedo} onClick={drawings.redo}><Redo2 /></Button>}
       </>}
     </div>
-    <div className="relative min-h-0 flex-1 overscroll-contain touch-none" data-replay-chart>
+    <div className="relative min-h-0 flex-1 overscroll-contain touch-none" data-replay-chart style={chartScope(settings)}>
       <div ref={container} className="absolute inset-0" />
+      <ChartReadout chart={api} bars={bars} onlyTouched={netLots !== 0} className={netLots !== 0 ? 'top-10' : undefined} />
       {netLots !== 0 && <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-semibold shadow-sm">
         <span className={netLots > 0 ? 'text-gain' : 'text-loss'}>{netLots > 0 ? '+' : ''}{netLots} lot{Math.abs(netLots) > 1 ? 's' : ''}</span>
         {pnl !== null && <span className={pnl >= 0 ? 'text-gain' : 'text-loss'}>{inr(pnl)}</span>}
@@ -231,6 +229,7 @@ function ReplayChart({ dataset, contract, timestamp, timeframe, userId, advanced
         <ChartOverlay chart={api} series={series} drawingMode={drawings.drawingMode} drawingModeRef={drawings.drawingModeRef} drawings={drawings.drawings} onAddDrawing={drawings.addDrawing} onFinishDrawing={drawings.finishDrawing} onRemoveDrawing={drawings.removeDrawing} onUpdateDrawing={drawings.updateDrawing} onCommitDragUndo={drawings.commitDragUndo} candleData={bars} />
       </div>
     </div>
+    <ChartSettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     <IndicatorManagerModal open={indicatorsOpen} onClose={() => setIndicatorsOpen(false)} indicators={indicators.indicators} favorites={indicators.favorites} recent={indicators.recent} onAdd={indicators.addIndicator} onToggle={indicators.toggleIndicator} onRemove={indicators.removeIndicator} onUpdateParams={indicators.updateIndicatorParams} onToggleFavorite={indicators.toggleFavorite} />
   </div>;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { formatMoneyINR } from '@/lib/exchangeRate';
@@ -46,6 +47,12 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { plan, subscription } = useSubscription();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
+  // It is mounted by the tap that opens it: paint it closed once, so it can slide in.
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    void ref.current?.offsetWidth;
+    setShown(open);
+  }, [open]);
   const [signOutConfirm, setSignOutConfirm] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -93,13 +100,14 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
 
   const go = (to: string) => { onClose(); navigate(to); };
 
-  return (
+  // In the body: inside the glass header `fixed` would mean the header, and the tab bar would cover the drawer.
+  return createPortal(
     <>
       {/* Overlay */}
       <div
         {...(open ? { 'data-native-ad-blocker': '' } : {})}
         className={`fixed inset-0 z-[200] transition-opacity duration-300 ${
-          open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          shown ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         style={{ background: 'rgba(0,0,0,0.55)' }}
         onClick={onClose}
@@ -109,7 +117,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
       <div
         ref={ref}
         className={`fixed z-[201] w-[80%] max-w-[310px] right-3 transition-all duration-300 ease-out origin-top-right ${
-          open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
+          shown ? 'opacity-100 scale-100' : 'invisible opacity-0 scale-95 pointer-events-none'
         }`}
         style={{
           top: 'calc(env(safe-area-inset-top, 0px) + 52px)',
@@ -296,7 +304,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
         icon={<LogOut className="h-7 w-7" strokeWidth={2.25} />}
       />
 
-    </>
+    </>,
+    document.body,
   );
 }
 

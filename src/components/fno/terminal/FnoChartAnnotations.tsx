@@ -1,14 +1,14 @@
-// Everything drawn on top of the F&O terminal candles: candle countdown,
-// high/low markers, day dividers, the open position and the limit-order lines.
+// What can be touched on the F&O chart: the open position and the limit-order lines.
+// Marks that belong to the candles (high, low, days, countdown) are drawn by useChartAnnotations.
 // Positions are recomputed whenever the chart itself redraws, via a no-op
 // series primitive, so labels stay glued to their price while panning/zooming.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GripVertical, X } from 'lucide-react';
-import { LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type Time } from 'lightweight-charts';
+import { LineStyle, type IChartApi, type IPriceLine, type ISeriesApi } from 'lightweight-charts';
 import { cn } from '@/lib/utils';
 import { roundToTick } from '../../../../supabase/functions/_shared/options/orders';
-import { CHART_DOWN, CHART_UP, secondsToBarClose } from '@/lib/fno/terminalFormat';
+import { CHART_DOWN, CHART_UP } from '@/lib/fno/terminalFormat';
 
 export interface LimitOrderLine {
   id: string;
@@ -27,14 +27,9 @@ export interface ChartPositionLine {
   exiting?: boolean;
 }
 
-interface Bar { time: number; open: number; high: number; low: number; close: number }
-
 interface Props {
   chart: IChartApi;
   series: ISeriesApi<'Candlestick'>;
-  bars: Bar[];
-  intervalMinutes: number;
-  marketOpen: boolean;
   tickSize: number;
   orders?: LimitOrderLine[];
   onModifyLimit?: (id: string, price: number) => void;
@@ -43,15 +38,14 @@ interface Props {
   draftLimit?: number | null;
   onDraftLimitChange?: (price: number) => void;
   position?: ChartPositionLine | null;
+  marketOpen: boolean;
 }
 
 const DRAFT = '__draft';
-const IST_OFFSET = 19_800;
-const istDay = (t: number) => Math.floor((t + IST_OFFSET) / 86_400);
 
 export default function FnoChartAnnotations({
-  chart, series, bars, intervalMinutes, marketOpen, tickSize, orders, onModifyLimit, onCancelLimit,
-  draftLimit, onDraftLimitChange, position,
+  chart, series, tickSize, orders, onModifyLimit, onCancelLimit,
+  draftLimit, onDraftLimitChange, position, marketOpen,
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [, redraw] = useState(0);
@@ -72,15 +66,6 @@ export default function FnoChartAnnotations({
       try { series.detachPrimitive(primitive); } catch { /* chart already removed */ }
     };
   }, [series]);
-
-  // Candle countdown.
-  const intervalSec = intervalMinutes * 60;
-  const showCountdown = marketOpen && intervalMinutes < 1440 && bars.length > 0;
-  useEffect(() => {
-    if (!showCountdown) return;
-    const id = window.setInterval(() => { if (!document.hidden) redraw(x => x + 1); }, 1000);
-    return () => window.clearInterval(id);
-  }, [showCountdown]);
 
   // Drop a pending edit once the order moved, filled or was cancelled.
   useEffect(() => {
@@ -149,7 +134,6 @@ export default function FnoChartAnnotations({
 
   const width = chart.timeScale().width();
   const height = chart.panes()[0]?.getHeight() ?? 0;
-  const axisWidth = chart.priceScale('right').width();
   if (!width || !height) return <div ref={root} className="pointer-events-none absolute inset-0" />;
 
   /** Keeps a pill reachable when its price is outside the visible range. */
@@ -161,42 +145,6 @@ export default function FnoChartAnnotations({
     return { top, off: y < 0 ? '↑ ' : y > height ? '↓ ' : '' };
   };
 
-  // High / low of the candles on screen.
-  const range = chart.timeScale().getVisibleLogicalRange();
-  const from = Math.max(0, Math.ceil(range?.from ?? 0));
-  const to = Math.min(bars.length - 1, Math.floor(range?.to ?? -1));
-  let hi = -1, lo = -1;
-  const dividers: number[] = [];
-  for (let i = from; i <= to; i++) {
-    if (hi < 0 || bars[i].high > bars[hi].high) hi = i;
-    if (lo < 0 || bars[i].low < bars[lo].low) lo = i;
-    if (intervalMinutes < 1440 && i > 0 && istDay(bars[i].time) !== istDay(bars[i - 1].time)) dividers.push(bars[i].time);
-  }
-  const marker = (i: number, price: number, key: string) => {
-    const x = chart.timeScale().timeToCoordinate(bars[i].time as Time);
-    const y = series.priceToCoordinate(price);
-    if (x == null || y == null) return null;
-    const left = x > width - 84;
-    return (
-      <div
-        key={key}
-        className={cn('absolute flex -translate-y-1/2 items-center text-[11px] font-medium tabular-nums text-foreground', left && 'flex-row-reverse')}
-        style={left ? { right: width - x, top: y } : { left: x, top: y }}
-      >
-        <span className="h-px w-4 bg-foreground/60" />
-        <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
-        <span className="px-1.5">{price.toFixed(2)}</span>
-      </div>
-    );
-  };
-
-  const last = bars[bars.length - 1];
-  const lastY = last ? series.priceToCoordinate(last.close) : null;
-  const left = showCountdown && last ? secondsToBarClose(last.time, intervalSec, Date.now() / 1000) : 0;
-  const clock = left >= 3600
-    ? `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`
-    : `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
-
   const pill = 'pointer-events-auto flex h-[26px] items-center text-[11px] font-semibold tabular-nums text-white';
   const pos = position ? place(position.avgPrice) : null;
   const draft = draftLimit != null && draftLimit > 0 ? place(priceOf(DRAFT, draftLimit)) : null;
@@ -204,13 +152,6 @@ export default function FnoChartAnnotations({
   return (
     <div ref={root} className="pointer-events-none absolute inset-0 z-20 select-none overflow-hidden">
       <div className="absolute left-0 top-0 overflow-hidden" style={{ width, height }}>
-        {dividers.length <= 6 && dividers.map(t => {
-          const x = chart.timeScale().timeToCoordinate(t as Time);
-          return x == null ? null : <div key={t} className="absolute inset-y-0 border-l border-dashed border-[#3B9EFF]/45" style={{ left: x }} />;
-        })}
-        {lo >= 0 && marker(lo, bars[lo].low, 'low')}
-        {hi >= 0 && hi !== lo && marker(hi, bars[hi].high, 'high')}
-
         {position && pos && (
           <div className="absolute left-[16%] flex items-center gap-1.5" style={{ top: pos.top }}>
             <button
@@ -306,15 +247,6 @@ export default function FnoChartAnnotations({
         )}
       </div>
 
-      {showCountdown && lastY != null && lastY > 0 && lastY < height - 20 && (
-        <div
-          className="absolute px-1 text-[10px] font-medium leading-[14px] tabular-nums text-white"
-          style={{ left: width, width: axisWidth, top: lastY + 8, paddingLeft: 9, background: last.close >= last.open ? CHART_UP : CHART_DOWN }}
-          aria-hidden
-        >
-          {clock}
-        </div>
-      )}
     </div>
   );
 }

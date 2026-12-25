@@ -1,6 +1,6 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { getNativeBridgeCallbackUrl } from '@/lib/appleAuthFlow';
+import { assertAppleReachable, getNativeBridgeCallbackUrl } from '@/lib/appleAuthFlow';
 
 /**
  * Android Apple sign-in uses a PKCE authorization-code handoff:
@@ -54,6 +54,7 @@ export async function startAndroidApplePkce(): Promise<string> {
   });
   if (error) throw error;
   if (!data.url) throw new Error('Apple sign-in could not be started.');
+  await assertAppleReachable(data.url);
   try { window.localStorage.setItem(PENDING_KEY, String(Date.now())); } catch { /* ignore */ }
   return data.url;
 }

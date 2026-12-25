@@ -26,6 +26,7 @@ import { isPlausiblePhone, minPhoneDigits } from '@/lib/phoneValidation';
 import BrandWordmark from '@/components/BrandWordmark';
 import { Capacitor } from '@capacitor/core';
 import { PLAN_LIMITS } from '@/hooks/useSubscription';
+import { planAdds, planFeatures } from '@/lib/planFeatures';
 
 // Apple 5.1.1(v): phone must be optional on iOS. Required on Android/web.
 const PHONE_OPTIONAL = Capacitor.getPlatform() === 'ios';
@@ -224,12 +225,15 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     }, { onConflict: 'user_id' });
   };
 
-  const persistRegion = async () => {
-    if (!region) return;
-    await userRegion.completeRegionSelection(
-      region,
-      toRegionMarkets(prefs.selected_notification_markets),
-    );
+  const persistRegion = async (): Promise<boolean> => {
+    if (!region) return true;
+    try {
+      await userRegion.completeRegionSelection(region, toRegionMarkets(prefs.selected_notification_markets));
+      return true;
+    } catch {
+      toast.error('Your region could not be saved. Check your connection and try again.');
+      return false;
+    }
   };
 
   // `redirectTo`: when given, the app navigates there right after onboarding
@@ -485,7 +489,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
             disabled={!canAdvance || saving}
             onClick={async () => {
               haptics.medium();
-              if (step === 1) await persistRegion();
+              if (step === 1 && !(await persistRegion())) return;
               // CRITICAL: if profile save fails, do NOT advance. Previously
               // the silent failure here is how users landed on step 7 with
               // a blank profile and onboarding_completed=true.
@@ -1257,11 +1261,7 @@ function StepComplete({ name }: { name: string }) {
   );
 }
 
-const ONBOARDING_PLANS = [
-  { key: 'starter_plus' as const, perks: ['5 daily + 20 monthly credits', 'Full trade history', 'Up to 10 SIPs'] },
-  { key: 'trader' as const, perks: ['5 daily + 100 monthly credits', 'Ad-free, unlimited AI Insights', 'Unlimited SIPs'] },
-  { key: 'pro' as const, perks: ['5 daily + 250 monthly credits', 'Advanced AI, exports & smart alerts', 'Unlimited backtests & SIPs'] },
-];
+const ONBOARDING_PLANS = ['starter_plus', 'trader', 'pro'] as const;
 
 function OnboardingPlans() {
   return (
@@ -1269,7 +1269,7 @@ function OnboardingPlans() {
       <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground text-center">
         Paid plans · upgrade anytime from Credits
       </p>
-      {ONBOARDING_PLANS.map(({ key, perks }) => {
+      {ONBOARDING_PLANS.map(key => {
         const l = PLAN_LIMITS[key];
         return (
           <div key={key} className="rounded-2xl border border-border/50 bg-card/70 p-3.5">
@@ -1278,9 +1278,9 @@ function OnboardingPlans() {
               <span className="text-[13px] font-mono font-bold text-primary">{l.price}</span>
             </div>
             <ul className="mt-1.5 space-y-1">
-              {perks.map((p) => (
-                <li key={p} className="flex items-start gap-1.5 text-[12px] text-muted-foreground">
-                  <Check className="h-3.5 w-3.5 mt-0.5 text-primary shrink-0" />{p}
+              {(key === 'starter_plus' ? planFeatures(key).slice(0, 5) : planAdds(key).slice(0, 4)).map(p => (
+                <li key={p.key} className="flex items-start gap-1.5 text-[12px] text-muted-foreground">
+                  <Check className="h-3.5 w-3.5 mt-0.5 text-primary shrink-0" />{p.label}
                 </li>
               ))}
             </ul>

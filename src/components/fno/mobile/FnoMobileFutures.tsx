@@ -45,7 +45,7 @@ export default function FnoMobileFutures({ quote, board, source, sourceMessage, 
             IV <span className="font-mono text-xs font-bold text-foreground">{(quote.iv * 100).toFixed(1)}%</span>
           </span>
           <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold normal-case', live ? 'bg-gain/15 text-gain' : 'bg-muted/40 text-muted-foreground')}>
-            {live ? 'Live' : 'Model'}
+            {live ? 'Live' : 'No prices'}
           </span>
         </div>
       </div>
@@ -81,7 +81,7 @@ export default function FnoMobileFutures({ quote, board, source, sourceMessage, 
                 </p>
               </div>
               <div className="text-right font-mono">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{live ? 'LTP' : 'Fair value'}</p>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">LTP</p>
                 <p className="text-sm font-bold tabular-nums">{f.ltp > 0 ? inr(f.ltp) : '—'}</p>
                 {f.ltp > 0 && f.changePct !== null && (
                   <p className={cn('flex items-center justify-end gap-0.5 text-[11px] font-semibold', positive ? 'text-gain' : 'text-loss')}>
@@ -113,10 +113,8 @@ export default function FnoMobileFutures({ quote, board, source, sourceMessage, 
 
       <p className="px-1 pb-4 pt-1 text-[10px] leading-snug text-muted-foreground">
         {live
-          ? 'Live futures LTP from the provider. Fills execute at the server model fair value.'
-          : source === 'unavailable'
-          ? sourceMessage ?? 'Live futures feed unavailable — showing cost-of-carry fair values.'
-          : 'Fair value by cost of carry on the underlying. Open interest is unavailable without a licensed feed.'}
+          ? 'Last traded prices from the exchange. Practice orders fill at these prices.'
+          : sourceMessage ?? 'Exchange prices are not available right now. We keep trying.'}
       </p>
     </div>
   );

@@ -5,13 +5,18 @@ import { Capacitor } from '@capacitor/core';
 import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { useQueryClient } from '@tanstack/react-query';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { isGuestMode } from '@/lib/guestMode';
 
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
-// Hold the branded React splash long enough that the user actually sees it
-// after the cold-start phase, instead of it flashing by in ~900 ms.
-const MIN_VISIBLE_MS = 1800;
+// Just long enough that the logo does not flash by. The Android and iOS launch
+// screens already show the brand before this one.
+const MIN_VISIBLE_MS = 700;
+// The dashboard paints the prices of the last visit at once and updates them, so a slow
+// network must not hold the app back.
+const PRICE_WAIT_MS = 900;
 // Generous safety cap — we'd rather hold the branded splash a bit longer than
 // flash a half-loaded dashboard at the user.
 const MAX_VISIBLE_MS = 7000;
@@ -138,9 +143,10 @@ export default function SplashOverlay() {
       // chunks are in the HTTP cache"). Eagerly warm ONLY what the very first
       // screen the user sees needs — everything else is warmed lazily after
       // first paint via the idle warmup below.
+      // F&O follows the start page: it is the largest screen, and people open it right away.
       tasks.push(
         import('@/components/AppSkeleton').catch(() => {}),
-        import('@/pages/Index').catch(() => {}),
+        import('@/pages/Index').catch(() => {}).then(() => import('@/pages/FnoMarketPage')).catch(() => {}),
       );
 
       // Cap the preload pipeline so a single hung asset can't pin the splash
@@ -152,55 +158,42 @@ export default function SplashOverlay() {
 
     preload();
 
-    // After-dismiss idle warmup: trickle the remaining route chunks into the
-    // chunk cache one at a time, only when the main thread is idle. This keeps
-    // the cold-start memory peak low (fixes the first-few-opens crash) while
-    // still making subsequent navigation feel instant.
-    const idleWarmup = () => {
-      const chunks: Array<() => Promise<unknown>> = [
-        () => import('@/pages/Portfolio'),
-        () => import('@/pages/CryptoPage'),
-        () => import('@/pages/ChartsPage'),
-        () => import('@/pages/StockDetailPage'),
-        () => import('@/pages/StockListPage'),
-        () => import('@/pages/CryptoDetailPage'),
-        () => import('@/pages/CryptoListPage'),
-        () => import('@/pages/BacktestPage'),
-        () => import('@/pages/SipPage'),
-        () => import('@/pages/ProfilePage'),
-        () => import('@/pages/CreditsPage'),
-        () => import('@/pages/PortfolioPerformancePage'),
-        () => import('@/pages/StockPerformancePage'),
-        () => import('@/pages/CryptoPerformancePage'),
-        () => import('@/pages/DisclaimerPage'),
-        () => import('@/pages/PrivacyPolicy'),
-        () => import('@/pages/TermsOfService'),
-        () => import('@/pages/NotFound'),
-      ];
-      const ric: (cb: () => void, opts?: { timeout: number }) => number =
-        (window as any).requestIdleCallback ||
-        ((cb: () => void) => window.setTimeout(cb, 600));
-      let i = 0;
-      const step = () => {
-        if (cancelled || i >= chunks.length) return;
-        chunks[i++]().catch(() => {}).finally(() => ric(step, { timeout: 1500 }));
-      };
-      // Wait 1.5s after splash dismiss before starting — lets the dashboard
-      // settle and the GC reclaim splash-overlay memory first.
-      window.setTimeout(() => ric(step, { timeout: 2000 }), 1500);
-    };
-    idleWarmup();
-
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Pre-warm the user's watchlist + live prices BEFORE the home page renders.
-  // Splash dismiss is GATED on this so the dashboard never paints stale cached
-  // values then flicker to fresh ones. If no user is signed in, mark ready
-  // immediately so the auth screen isn't held behind a data preload it
-  // doesn't need.
+  // Once the splash is gone, load the other screens one at a time while the app is idle:
+  // the first screen gets the processor for itself, and later taps open at once. The
+  // order is how often people open them; the rest loads when it is needed.
+  useEffect(() => {
+    if (!isNative || show) return;
+    let cancelled = false;
+    const chunks: Array<() => Promise<unknown>> = [
+      () => import('@/pages/CryptoPage'),
+      () => import('@/pages/Portfolio'),
+      () => import('@/pages/tools/ToolsPage'),
+      () => import('@/pages/StockDetailPage'),
+      () => import('@/pages/CryptoDetailPage'),
+      () => import('@/pages/ChartsPage'),
+      () => import('@/pages/StockListPage'),
+      () => import('@/pages/SettingsPage'),
+      () => import('@/pages/CreditsPage'),
+    ];
+    const idle: (cb: () => void, opts?: { timeout: number }) => number =
+      window.requestIdleCallback?.bind(window) ?? ((cb: () => void) => window.setTimeout(cb, 600));
+    let i = 0;
+    const step = () => {
+      if (cancelled || i >= chunks.length) return;
+      chunks[i++]().catch(() => {}).finally(() => idle(step, { timeout: 3000 }));
+    };
+    const timer = window.setTimeout(() => idle(step, { timeout: 2000 }), 1500);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [isNative, show]);
+
+  // Fetch the watchlist prices while the splash is up. It waits for them only for a
+  // moment; without a user it waits for the sign-in screen instead.
+  const queryClient = useQueryClient();
   const pricesPrefetched = useRef(false);
   const [pricesReady, setPricesReady] = useState(false);
   useEffect(() => {
@@ -208,14 +201,17 @@ export default function SplashOverlay() {
     if (loading) return;
     if (pricesPrefetched.current) return;
     pricesPrefetched.current = true;
-    if (!user) { setPricesReady(true); return; }
+    // F&O prices load behind the splash as well, and go on loading when it is gone.
+    const fno = user || isGuestMode() ? import('@/lib/fno/warmup').then(m => m.warmFno(queryClient)).catch(() => {}) : Promise.resolve();
+    if (!user) {
+      void import('@/pages/AuthPage').catch(() => {}).finally(() => setPricesReady(true));
+      return;
+    }
     let cancelled = false;
 
-    // Hard ceiling — never hold the splash for prices longer than 3.5s even
-    // on a slow network. The dashboard's own refresh loop will fill the gap.
     const ceiling = window.setTimeout(() => {
       if (!cancelled) setPricesReady(true);
-    }, 3500);
+    }, PRICE_WAIT_MS);
 
     (async () => {
       try {
@@ -224,7 +220,7 @@ export default function SplashOverlay() {
           await store.loadUserWatchlist();
         }
         const watchlist = useTradingStore.getState().watchlist;
-        if (!watchlist.length) { if (!cancelled) setPricesReady(true); return; }
+        if (!watchlist.length) return;
 
         // Fetch in parallel batches of 5 — same shape as the live Watchlist
         // refresh loop, so we hit the same Yahoo edge function cache.
@@ -251,12 +247,13 @@ export default function SplashOverlay() {
       } catch (e) {
         console.warn('Watchlist price prefetch failed:', e);
       } finally {
+        await fno;
         if (!cancelled) setPricesReady(true);
       }
     })();
 
     return () => { cancelled = true; window.clearTimeout(ceiling); };
-  }, [loading, user, isNative]);
+  }, [loading, user, isNative, queryClient]);
 
   // Release the native solid-colour shield only after the React splash has
   // painted. Waiting for two frames prevents native auto-hide from briefly
@@ -292,7 +289,7 @@ export default function SplashOverlay() {
       setProgress((p) => (p < ceiling ? p + (ceiling - p) * 0.08 : p));
     }, 90);
     return () => clearInterval(id);
-  }, [show, assetsReady, loading]);
+  }, [show, assetsReady, loading, pricesReady]);
 
   // Dismiss only once auth + asset preload BOTH resolve (plus min visible).
   // Hard max-timeout safety net guarantees we never trap the user on splash.

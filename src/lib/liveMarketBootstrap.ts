@@ -12,7 +12,7 @@
  * Only symbols currently subscribed (ref-counted in the store) are fetched.
  * The whole loop pauses when the document is hidden.
  */
-import { connectAllMiniTickerWebSocket, type MiniTick } from '@/lib/binanceApi';
+import { connectAllMiniTickerWebSocket, fetchAllTickers, type MiniTick } from '@/lib/binanceApi';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getStockQuote } from '@/lib/stocks/stocksApi';
 import {
@@ -199,7 +199,36 @@ const CRYPTO_LINGER_MS = 15_000;
 let cryptoLinger: number | null = null;
 let cryptoSubsWatch: (() => void) | null = null;
 
+/** Lets a list of coins subscribe before they are asked for in one request. */
+const FIRST_PRICE_DELAY_MS = 200;
+const FIRST_PRICE_RETRY_MS = 15_000;
+let firstPriceTimer: number | null = null;
+const firstPriceAskedAt = new Map<string, number>();
+
+/** The feed names a coin only when it trades again, which can take 20 seconds for a quiet one.
+ *  Coins on screen without a price are therefore asked for once. */
+function askFirstPrices() {
+  if (firstPriceTimer != null) return;
+  firstPriceTimer = window.setTimeout(async () => {
+    firstPriceTimer = null;
+    const now = Date.now();
+    const { cryptoSubs, cryptoPrices } = useLiveMarketStore.getState();
+    const missing = Object.keys(cryptoSubs).filter(pair => !cryptoPrices[pair] && now - (firstPriceAskedAt.get(pair) ?? -Infinity) > FIRST_PRICE_RETRY_MS);
+    if (!missing.length || document.hidden) return;
+    missing.forEach(pair => firstPriceAskedAt.set(pair, now));
+    const tickers = await fetchAllTickers(missing).catch(() => null);
+    if (!tickers) return;
+    // The feed is newer than this answer, so a price that arrived meanwhile stays.
+    const { cryptoPrices: arrived } = useLiveMarketStore.getState();
+    applyCryptoBatch([...tickers.values()].filter(t => !arrived[t.symbol]).map(t => ({
+      symbol: t.symbol, lastPrice: Number(t.lastPrice), open: Number(t.openPrice), high: Number(t.highPrice),
+      low: Number(t.lowPrice), volume: Number(t.volume), quoteVolume: Number(t.quoteVolume),
+    })));
+  }, FIRST_PRICE_DELAY_MS);
+}
+
 function closeCryptoFeed() {
+  if (firstPriceTimer != null) { window.clearTimeout(firstPriceTimer); firstPriceTimer = null; }
   if (cryptoLinger != null) { window.clearTimeout(cryptoLinger); cryptoLinger = null; }
   cryptoWsCleanup?.();
   cryptoWsCleanup = null;
@@ -216,6 +245,7 @@ function syncCryptoFeed() {
   }
   if (cryptoLinger != null) { window.clearTimeout(cryptoLinger); cryptoLinger = null; }
   if (!cryptoWsCleanup) cryptoWsCleanup = connectAllMiniTickerWebSocket(applyCryptoBatch, undefined, symbol => !!useLiveMarketStore.getState().cryptoSubs[symbol]);
+  askFirstPrices();
 }
 
 function applyCryptoBatch(batch: MiniTick[]) {

@@ -60,3 +60,37 @@ describe('historical F&O replay', () => {
     const data=sampleReplayDataset('2026-10-28');expect(data.synthetic).toBe(true);const call=data.contracts.find(c=>c.kind==='options'&&c.optionType==='CE');expect(call?.bars[0].close).not.toBe(data.underlyingReference[0].close);expect(call?.strike).toBeDefined();
   });
 });
+describe('replay orders match like live practice orders', () => {
+  const act = (id: string, index: number, contractId: string, side: 'buy' | 'sell', lots: number) => ({ id, type: 'open' as const, index, contractId, side, lots, match: true });
+  const run = (actions: ReturnType<typeof act>[], data: ReplayDataset) => actions.reduce((ledger, action) => applyReplayAction(ledger, action, data), createReplayLedger(100_000));
+
+  it('a full, a partial and an oversized opposite order', () => {
+    const data = fixture(), id = data.contracts[0].id;
+    const closed = run([act('a', 0, id, 'buy', 2), act('b', 1, id, 'sell', 2)], data);
+    expect(closed.positions).toHaveLength(0);
+    // Same result as closing the position by hand.
+    expect(closed.trades[0]).toMatchObject({ grossPnl: 500, netPnl: 460 });
+    expect(closed.cash).toBe(100_460);
+    const part = run([act('a', 0, id, 'buy', 3), act('b', 1, id, 'sell', 1)], data);
+    expect(part.positions).toMatchObject([{ id: 'a', lots: 2, quantity: 50, entry: 100 }]);
+    const flipped = run([act('a', 0, id, 'buy', 2), act('b', 1, id, 'sell', 3)], data);
+    expect(flipped.positions).toMatchObject([{ side: 'sell', lots: 1, quantity: 25, entry: 110 }]);
+    expect(flipped.trades[0].exitFee + flipped.positions[0].entryFee).toBeCloseTo(data.execution.feePerOrder, 2);
+  });
+
+  it('adding averages the price, and the cash adds up once everything is closed', () => {
+    const data = fixture(), id = data.contracts[0].id;
+    const added = run([act('a', 0, id, 'buy', 1), act('b', 1, id, 'buy', 1)], data);
+    expect(added.positions).toMatchObject([{ lots: 2, entry: 105 }]);
+    const done = run([act('a', 0, id, 'buy', 1), act('b', 1, id, 'buy', 1), act('c', 2, id, 'sell', 1), act('d', 2, id, 'sell', 1)], data);
+    expect(done.positions).toHaveLength(0);
+    expect(done.cash - 100_000).toBeCloseTo(replayStatistics(done).realized, 2);
+    expect(new Set(done.trades.map(t => t.id)).size).toBe(done.trades.length);
+  });
+
+  it('sessions saved before matching replay as they were traded', () => {
+    const data = fixture(), id = data.contracts[0].id;
+    const old = [act('a', 0, id, 'buy', 1), act('b', 1, id, 'sell', 1)].map(({ match: _match, ...action }) => action);
+    expect(rebuildReplayLedger(100_000, old, data, 2).positions).toHaveLength(2);
+  });
+});

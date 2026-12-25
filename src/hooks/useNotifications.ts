@@ -48,6 +48,7 @@ export function useNotifications() {
   const [broadcastItems, setBroadcastItems] = useState<NotificationRow[]>([]);
   const [broadcastReadIds, setBroadcastReadIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const fetchAll = useCallback(async () => {
     if (!user) return;
@@ -74,6 +75,13 @@ export function useNotifications() {
         .eq('user_id', user.id),
     ]);
 
+    // A failed refresh keeps what is on the screen.
+    if (personalRes.error || broadcastRes.error || readsRes.error) {
+      setFailed(true);
+      setLoading(false);
+      return;
+    }
+    setFailed(false);
     setPersonalItems((personalRes.data || []) as NotificationRow[]);
 
     const readSet = new Set<string>((readsRes.data || []).map((r: any) => r.broadcast_id));
@@ -260,5 +268,5 @@ export function useNotifications() {
     }
   }, [items, user]);
 
-  return { items, unread, loading, markRead, markAllRead, remove, refetch: fetchAll };
+  return { items, unread, loading, failed, markRead, markAllRead, remove, refetch: fetchAll };
 }
