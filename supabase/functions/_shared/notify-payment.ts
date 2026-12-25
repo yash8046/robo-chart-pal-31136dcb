@@ -8,6 +8,7 @@
 // Per-event granularity comes from data.event / data.dedupe_key.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { planName } from "./notificationCopy.ts";
 
 export type PaymentEvent =
   | "subscription_activated"
@@ -29,49 +30,28 @@ interface NotifyArgs {
   provider?: "razorpay" | "google_play";
 }
 
-function copyFor(event: PaymentEvent, plan?: string | null, credits?: number | null) {
-  const planTag = plan ? ` (${plan})` : "";
+export function paymentCopy(event: PaymentEvent, plan?: string | null, credits?: number | null) {
+  // Callers pass product ids such as "algo_299". The customer knows the plan as "Pro".
+  const name = planName(plan);
+  const your = name ? `Your ${name} plan` : "Your plan";
+  const added = credits ? ` ${credits} credits were added.` : "";
   switch (event) {
     case "subscription_activated":
-      return {
-        title: "🎉 Premium activated",
-        body: `Your Algo Insight subscription${planTag} is live${credits ? ` — ${credits} credits added.` : "."}`,
-      };
+      return { title: name ? `${name} plan is active` : "Your plan is active", body: `All its features are ready to use.${added}` };
     case "subscription_renewed":
-      return {
-        title: "✅ Subscription renewed",
-        body: `Your plan${planTag} was renewed successfully${credits ? ` — ${credits} credits added.` : "."}`,
-      };
+      return { title: "Plan renewed", body: `${your} was renewed.${added}` };
     case "subscription_cancelled":
-      return {
-        title: "Subscription cancelled",
-        body: `Your plan${planTag} will remain active until the end of the current billing cycle.`,
-      };
+      return { title: "Renewal is off", body: `${your} stays active until the end of the period you paid for.` };
     case "subscription_on_hold":
-      return {
-        title: "Payment issue on your subscription",
-        body: `We couldn't process the latest payment for your plan${planTag}. Update your payment method to keep premium features.`,
-      };
+      return { title: "Payment did not go through", body: `${your} is on hold. Check your payment method to keep it.` };
     case "subscription_expired":
-      return {
-        title: "Subscription expired",
-        body: `Your plan${planTag} has ended. Reactivate anytime to restore premium features.`,
-      };
+      return { title: `${your} has ended`, body: "You are on the free plan now. Your trades and history are still there." };
     case "payment_failed":
-      return {
-        title: "Payment failed",
-        body: `Your last payment${planTag} could not be processed. Please try again.`,
-      };
+      return { title: "Payment failed", body: `The last payment${name ? ` for ${name}` : ""} did not go through. Please try again.` };
     case "premium_restored":
-      return {
-        title: "Premium restored",
-        body: `We recovered your subscription${planTag}. Welcome back!`,
-      };
+      return { title: "Plan restored", body: `${your} is active again.` };
     case "topup_credited":
-      return {
-        title: "💳 Credits added",
-        body: `${credits ?? 0} credits were added to your account.`,
-      };
+      return { title: "Credits added", body: `${credits ?? 0} credits are in your account.` };
   }
 }
 
@@ -94,7 +74,7 @@ export async function notifyPaymentEvent(args: NotifyArgs): Promise<void> {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(supabaseUrl, serviceRoleKey);
 
-    const { title, body } = copyFor(event, args.planLabel, args.creditsAdded);
+    const { title, body } = paymentCopy(event, args.planLabel, args.creditsAdded);
     // Dedupe scope: one row per (user, event, token). Retries and multi-path
     // callers (webhook + client verify + finalize) collapse to a single row
     // via the (user_id, category, data->>'dedupe_key') unique partial index.
@@ -118,8 +98,8 @@ export async function notifyPaymentEvent(args: NotifyArgs): Promise<void> {
           plan: args.planLabel ?? undefined,
           credits_added: args.creditsAdded ?? undefined,
           order_id: args.orderId ?? undefined,
-          url: "/profile",
-          deep_link: "/profile",
+          url: "/credits",
+          deep_link: "/credits",
           dedupe_key: dedupeKey,
         },
       },

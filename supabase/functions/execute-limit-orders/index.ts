@@ -5,7 +5,8 @@ import { providerSymbol } from "../_shared/market/symbols.ts";
 import { orderEndsAt } from "../_shared/market/orderLifetime.ts";
 import { holidayRowsToMap } from "../_shared/options/settings.ts";
 import { isTradingDay, setIndianHolidays } from "../_shared/tradingCalendar.ts";
-import { orderFillCopy } from "../_shared/notificationCopy.ts";
+import { orderEndedCopy, orderFillCopy } from "../_shared/notificationCopy.ts";
+import { createPushBatcher, type JobCounters } from "../_shared/notifications/jobRun.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -434,6 +435,29 @@ Deno.serve(async (req) => {
       return band;
     };
 
+    // Sent together at the end: single calls are limited to about 30 per run.
+    // server_track is needed because the database has already written the inbox row of a fill,
+    // and send-push took that row as proof that the push had been sent. No fill was ever pushed.
+    const pushCounters = { notifications_queued: 0, sent: 0, failed: 0, devices_found: 0 } as JobCounters;
+    const pushes = createPushBatcher(supabase, pushCounters, "execute-limit-orders");
+    const linkOf = (symbol: string) => /(USDT|USDC|BUSD|FDUSD|TUSD)$/i.test(symbol)
+      ? `/crypto/${encodeURIComponent(symbol)}` : `/stock/${encodeURIComponent(symbol)}`;
+    /** Amounts in the currency the order was placed in, at the rate of that moment. */
+    const formatterFor = async (order: { user_id: string; price_currency?: string | null; fx_rate_at_placement?: number | string | null }) => {
+      let currency = String(order.price_currency || "").toUpperCase();
+      const placedAt = Number(order.fx_rate_at_placement) || 0;
+      if (currency !== "USD" && currency !== "INR") { // placed before the currency was stored
+        const { data: prof } = await supabase.from("profiles").select("display_currency").eq("id", order.user_id).maybeSingle();
+        currency = prof?.display_currency === "USD" ? "USD" : "INR";
+      }
+      const fx = placedAt > 50 && placedAt < 200 ? placedAt : usdToInr;
+      return (inr: number) => {
+        const usd = currency === "USD";
+        const amount = Math.abs(usd ? inr / fx : inr).toLocaleString(usd ? "en-US" : "en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return `${inr < 0 ? "-" : ""}${usd ? "$" : "₹"}${amount}`;
+      };
+    };
+
     for (const order of orders) {
       try {
         const fetchSymbol = providerSymbol(order.yahoo_symbol || order.symbol);
@@ -455,6 +479,16 @@ Deno.serve(async (req) => {
           if (failure) counters.errors++;
           else counters.skipped++;
           await trace({ ...base, stage, current_price: price, trigger_result: failure ? null : "expired", error: failure });
+          // A stop-loss or target that ends is part of its position, not an order of its own.
+          if (failure || order.order_category === "stop_loss" || order.order_category === "target") return;
+          const { title, body } = orderEndedCopy({
+            symbol: order.stock_name || order.symbol, side: order.side, quantity: Number(order.quantity),
+            priceText: (await formatterFor(order))(Number(order.limit_price)), reason,
+          });
+          await pushes.add({
+            user_ids: [order.user_id], category: "limit_filled", server_track: true, title, body,
+            data: { type: "limit_order_ended", symbol: order.symbol, orderId: order.id, dedupe_key: `limit_ended:${order.id}`, url: linkOf(order.symbol) },
+          });
         };
 
         // The end of an order needs neither a price nor an open market. Checking it
@@ -600,76 +634,31 @@ Deno.serve(async (req) => {
 
         try {
           const isBracket = order.order_category === "stop_loss" || order.order_category === "target";
-          // BUG-12/13 fix: prefer the FX rate snapshotted ON THIS ORDER at
-          // placement time, so the user sees the same $ amount in the
-          // notification as they entered. Only fall back to the user's current
-          // display_currency preference if the order has no snapshot (legacy
-          // rows placed before the snapshot column existed).
-          const orderCcy = (order.price_currency || "").toUpperCase();
-          const fxAtPlacement = Number(order.fx_rate_at_placement) || 0;
-          let isUsd: boolean;
-          let fxForFmt: number;
-          if (orderCcy === "USD" || orderCcy === "INR") {
-            isUsd = orderCcy === "USD";
-            fxForFmt = fxAtPlacement > 50 && fxAtPlacement < 200 ? fxAtPlacement : usdToInr;
-          } else {
-            const { data: prof } = await supabase
-              .from("profiles")
-              .select("display_currency")
-              .eq("id", order.user_id)
-              .maybeSingle();
-            isUsd = (prof?.display_currency || "INR") === "USD";
-            fxForFmt = usdToInr;
-          }
-          const fmt = (inr: number) =>
-            isUsd
-              ? `$${(inr / fxForFmt).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-              : `₹${inr.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          const fmt = await formatterFor(order);
           const pnlText = result?.pnl != null ? fmt(Number(result.pnl)) : null;
           const { title, body } = orderFillCopy({
             category: order.order_category as any,
             symbol: order.stock_name || order.symbol,
             side: order.side,
-            quantity: order.quantity,
+            quantity: Number(order.quantity),
             fillPriceText: fmt(fillPrice),
             pnlText,
           });
 
 
-          // NOTE: Do NOT insert into `notifications` here — `send-push` writes
-          // the in-app center row itself. Inserting twice produced DUPLICATE
-          // notifications. `ignore_quiet_hours` ensures order fills (a direct
-          // user action) are always delivered, even at night.
-          // Map order_category → the user-facing preference column so the
-          // user's Settings toggle ("Limit order filled" / "Stop loss
-          // triggered" / "Take profit triggered") actually gates delivery.
+          // The category decides which switch in Settings applies.
           const pushCategory =
             order.order_category === "stop_loss" ? "stop_loss_hit"
               : order.order_category === "target" ? "take_profit_hit"
               : "limit_filled";
-          const { data: pushResult, error: pushError } = await supabase.functions.invoke("send-push", {
-            body: {
-              user_ids: [order.user_id],
-              title,
-              body,
-              category: pushCategory,
-              ignore_daily_cap: true,
-              ignore_quiet_hours: true,
-              dedupe_window_minutes: 60,
-              data: {
-                type: isBracket ? "bracket_order_filled" : "limit_order_filled",
-                symbol: order.symbol,
-                category: order.order_category,
-                price: String(fillPrice),
-                orderId: order.id,
-                dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`,
-                url: /(USDT|USDC|BUSD|FDUSD|TUSD)$/i.test(order.symbol)
-                  ? `/crypto/${encodeURIComponent(order.symbol)}`
-                  : `/stock/${encodeURIComponent(order.symbol)}`,
-              },
+          await pushes.add({
+            user_ids: [order.user_id], category: pushCategory, server_track: true, title, body,
+            data: {
+              type: isBracket ? "bracket_order_filled" : "limit_order_filled",
+              symbol: order.symbol, category: order.order_category, price: String(fillPrice), orderId: order.id,
+              dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`, url: linkOf(order.symbol),
             },
           });
-          await trace({ ...base, stage: "notification_sent", current_price: fillPrice, rpc_result: pushResult, error: pushError?.message });
         } catch (e) {
           counters.errors++;
           results.push(`${order.symbol}: notification failed: ${e}`);
@@ -681,6 +670,10 @@ Deno.serve(async (req) => {
       }
     }
 
+    await pushes.flush();
+    if (pushCounters.notifications_queued || pushCounters.failed) {
+      await trace({ stage: "notification_sent", rpc_result: { queued: pushCounters.notifications_queued, sent: pushCounters.sent, failed: pushCounters.failed } });
+    }
     await trace({ stage: "cron_end", ...counters });
     await supabase.from("order_execution_runs").update({
       finished_at: new Date().toISOString(),

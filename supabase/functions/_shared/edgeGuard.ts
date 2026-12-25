@@ -12,6 +12,7 @@
 // the Supabase JS client (already available in every edge function).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { Breather } from "./withinTime.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -94,6 +95,21 @@ export async function authenticateRequest(
   }
 }
 
+// ---------------- Public prices ----------------
+
+const PRICE_PATIENCE_MS = 2_000;
+const priceLookups = new Breather(20_000);
+const knownCallers = new Map<string, { userId: string; until: number }>();
+
+async function lookUpCaller(token: string): Promise<{ userId: string | null; banned: boolean }> {
+  const c = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data } = await c.auth.getUser();
+  const userId = data?.user?.id ?? null;
+  return { userId, banned: userId ? await isUserBanned(userId) : false };
+}
+
 /**
  * Like authenticateRequest but tolerant of anonymous callers and JWTs issued
  * by a different Supabase project. Used by data-relay functions (fno-live,
@@ -102,8 +118,12 @@ export async function authenticateRequest(
  * so we fall back to anonymous and let the caller rate-limit by IP.
  * Returns { userId: null, error: null } for anonymous; never a 401 unless the
  * JWT came from THIS project and was explicitly invalid or the user is banned.
+ *
+ * Prices are public, so the caller is only looked up to count requests fairly. The answer is kept for a
+ * minute, and a slow database makes the caller a guest instead of holding up the price. A function that
+ * stores something for the caller passes `needsCaller` and waits for the answer.
  */
-export async function authenticateOptional(req: Request, corsHeaders: Record<string, string>): Promise<AuthResult> {
+export async function authenticateOptional(req: Request, corsHeaders: Record<string, string>, needsCaller = false): Promise<AuthResult> {
   // Prefer Authorization header; fall back to ?access_token= query param so
   // browser WebSocket clients (which cannot set custom headers on the
   // handshake) can still authenticate the signed-in user. Matches what
@@ -120,18 +140,17 @@ export async function authenticateOptional(req: Request, corsHeaders: Record<str
     } catch { /* malformed URL — stay anonymous */ }
   }
   if (!token) return { userId: null, error: null };
+  const known = needsCaller ? undefined : knownCallers.get(token);
+  if (known && known.until > Date.now()) return { userId: known.userId, error: null };
   // Try to verify against our project; on failure treat as anonymous, don't 401.
-  try {
-    const c = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
-    const { data } = await c.auth.getUser();
-    if (!data?.user?.id) return { userId: null, error: null };
-    if (await isUserBanned(data.user.id)) return { userId: null, error: bannedResponse(corsHeaders) };
-    return { userId: data.user.id, error: null };
-  } catch {
-    return { userId: null, error: null };
-  }
+  const caller = needsCaller
+    ? await lookUpCaller(token).catch(() => null)
+    : await priceLookups.ask(() => lookUpCaller(token!), PRICE_PATIENCE_MS, null);
+  if (caller?.banned) return { userId: null, error: bannedResponse(corsHeaders) };
+  if (!caller?.userId) return { userId: null, error: null };
+  if (knownCallers.size >= 500) knownCallers.delete(knownCallers.keys().next().value ?? "");
+  knownCallers.set(token, { userId: caller.userId, until: Date.now() + 60_000 });
+  return { userId: caller.userId, error: null };
 }
 
 /** Best-effort stable key for rate limiting anonymous callers: IP, else UA, else "anon". */
@@ -237,6 +256,11 @@ export async function rateLimitCheck(opts: RateLimitOpts): Promise<RateLimitResu
     console.error("[rateLimit] threw, using bounded in-memory fallback:", e);
     return fallbackRateLimit(opts);
   }
+}
+
+/** For public prices: the same limit, but counted in memory when the database does not answer quickly. */
+export async function priceRateLimit(opts: RateLimitOpts): Promise<RateLimitResult> {
+  return await priceLookups.ask(() => rateLimitCheck(opts), PRICE_PATIENCE_MS, null) ?? fallbackRateLimit(opts);
 }
 
 /**

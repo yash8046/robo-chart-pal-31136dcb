@@ -11,7 +11,7 @@
 //   { action: 'search',  query, limit? }
 
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
+import { anonRateKey, authenticateOptional, priceRateLimit } from '../_shared/edgeGuard.ts';
 import {
   fetchCompanyDetails,
   fetchIndicesList,
@@ -32,6 +32,8 @@ import { diagnoseAuthenticatedChart, fetchAuthenticatedChart, probeChartAuth, re
 const respond = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
+/** Several sources are tried one after the other, so none may take all the time the app waits. */
+const CHART_PATIENCE_MS = 5_000;
 const ALLOWED_INTERVALS: readonly ChartInterval[] = [1, 5, 15, 30, 60, 1440];
 const isExchange = (v: unknown): v is NseExchange => v === 'NSE' || v === 'BSE';
 const isInterval = (v: unknown): v is ChartInterval => typeof v === 'number' && (ALLOWED_INTERVALS as readonly number[]).includes(v);
@@ -59,7 +61,7 @@ Deno.serve(async req => {
   const auth = await authenticateOptional(req, corsHeaders);
   if (auth.error) return auth.error;
   const rateKey = auth.userId ?? anonRateKey(req);
-  const limit = await rateLimitCheck({ scope: 'market-data', key: rateKey, max: 300, windowSeconds: 60 });
+  const limit = await priceRateLimit({ scope: 'market-data', key: rateKey, max: 300, windowSeconds: 60 });
   if (!limit.allowed) return respond({ error: 'Too many stock requests. Wait a moment.' }, 429);
 
   let body: Record<string, unknown>;
@@ -177,7 +179,7 @@ Deno.serve(async req => {
           intervalInMinutes: intervalInMinutes as 1 | 5 | 15 | 30 | 60 | 1440,
           startTimeInMillis,
           endTimeInMillis,
-          timeoutMs: 15_000,
+          timeoutMs: CHART_PATIENCE_MS,
         });
         // Futures hint — resolver only kicks in on an empty response (the
         // {YY}{MMM}FUT grammar is stable for NSE/BSE monthly futures).
@@ -197,7 +199,7 @@ Deno.serve(async req => {
               intervalInMinutes: intervalInMinutes as 1 | 5 | 15 | 30 | 60 | 1440,
               startTimeInMillis,
               endTimeInMillis,
-              timeoutMs: 15_000,
+              timeoutMs: CHART_PATIENCE_MS,
             });
           }
         }
@@ -219,7 +221,7 @@ Deno.serve(async req => {
           intervalInMinutes: intervalInMinutes as 1 | 5 | 15 | 30 | 60,
           startTimeInMillis,
           endTimeInMillis,
-          timeoutMs: 15_000,
+          timeoutMs: CHART_PATIENCE_MS,
         });
         return respond({ status: 'available', source: 'upstream-anon', symbol, exchange: 'MCX', intervalInMinutes, ...chart });
       }
@@ -252,7 +254,7 @@ Deno.serve(async req => {
             intervalInMinutes: intervalInMinutes as 1 | 5 | 15 | 30 | 60,
             startTimeInMillis,
             endTimeInMillis,
-            timeoutMs: 15_000,
+            timeoutMs: CHART_PATIENCE_MS,
           });
           if (fno.candles?.length) {
             return respond({ status: 'available', source: 'upstream-anon', symbol: effSymbol, resolvedFrom: effSymbol !== symbol ? symbol : undefined, exchange: rawExch, intervalInMinutes, ...fno });

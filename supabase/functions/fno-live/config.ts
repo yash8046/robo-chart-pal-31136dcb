@@ -1,5 +1,10 @@
 import { DEFAULT_POLICY, type Policy } from '../_shared/fno/model.ts';
 import type { Store } from '../_shared/fno/pipeline.ts';
+import type { LastTradeStore } from '../_shared/fno/lastTrades.ts';
+import { source as approved } from '../_shared/fno/source.ts';
+import { SOURCE_ID, withLastTradedPrices } from '../_shared/fno/stocksAdapter.ts';
+import { adminClient } from '../_shared/edgeGuard.ts';
+import { withinTime } from '../_shared/withinTime.ts';
 import { snapshotStore } from './store.ts';
 import { storelessStore } from './storelessStore.ts';
 
@@ -31,4 +36,14 @@ export const policy: Policy = {
   staleSeconds: setting('FNO_STALE_SECONDS', 900, 30, 86400), maxAgeSeconds: setting('FNO_MAX_AGE_SECONDS', 259200, 60, 604800),
   delaySeconds: setting('FNO_DELAY_SECONDS', 0, 0, 86400), retentionSeconds: setting('FNO_RETENTION_SECONDS', 0, 0, 604800),
 };
-export { source } from '../_shared/fno/source.ts';
+/** Kept in the shared quote cache, because every server instance would otherwise ask for the same candles. */
+const lastTrades: LastTradeStore = {
+  async read(key) {
+    const { data } = await withinTime(adminClient().from('stock_quotes_cache').select('payload').eq('cache_key', key).gt('expires_at', new Date().toISOString()).maybeSingle(), 1_500, { data: null });
+    return (data?.payload as Record<string, number> | undefined) ?? null;
+  },
+  async write(key, prices) {
+    await adminClient().from('stock_quotes_cache').upsert({ cache_key: key, payload: prices, expires_at: new Date(Date.now() + 6 * 86400_000).toISOString() }, { onConflict: 'cache_key' });
+  },
+};
+export const source = approved.id === SOURCE_ID ? withLastTradedPrices(approved, lastTrades) : approved;

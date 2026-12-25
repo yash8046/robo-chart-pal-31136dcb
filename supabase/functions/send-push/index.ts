@@ -1,5 +1,5 @@
 // Send Firebase Cloud Messaging push notifications + write to in-app notification center.
-// Enforces per-user quiet hours, daily caps, and smart per-topic deduplication.
+// What each message may do (switch, channel, daily limit) is decided in _shared/notifications/policy.ts.
 // Broadcast categories (market_insight, education) write to broadcast_notifications (single row).
 // Personal categories (price_alert, sip, announcement) write per-user to notifications.
 
@@ -13,6 +13,7 @@ const corsHeaders = {
 
 import { classifyFcm } from './fcmClassify.ts';
 import { shouldSendTrackedDevice, isCompletedPersonalClaim } from './personalTracking.ts';
+import { countsForDailyCap, notificationChannel, preferenceColumn, type NotificationChannel } from '../_shared/notifications/policy.ts';
 const BROADCAST_CATEGORIES = new Set(['market_insight', 'education', 'top_gainers', 'top_losers', 'crypto_movers']);
 
 // Runs an .in() query over an explicit caller-supplied id list in slices and
@@ -30,27 +31,6 @@ async function chunkedIn(ids: string[], run: (slice: string[]) => PromiseLike<{ 
 
 // Inbox rows have no per-user name; drop the {name} token instead of storing it raw.
 const stripNameToken = (s: string) => (s || '').replace(/,\s*\{name\}/g, '').replace(/\{name\},?\s*/g, '').trim();
-
-const PREF_COLUMN: Record<string, string> = {
-  price_alert: 'price_alerts', sip: 'sip_updates', announcement: 'announcements',
-  market_insight: 'market_insights', education: 'education', portfolio_update: 'portfolio_updates',
-  market_session: 'market_open', market_open: 'market_open', market_close: 'market_close',
-  watchlist: 'watchlist_alerts', top_gainers: 'market_insights', top_losers: 'market_insights',
-  crypto_movers: 'market_insights', ai_insight: 'ai_insights', breaking_news: 'breaking_news',
-  major_price_move: 'major_price_moves', daily_summary: 'daily_summary', limit_filled: 'limit_filled',
-  stop_loss_hit: 'stop_loss_hit', take_profit_hit: 'take_profit_hit', sip_update: 'sip_updates',
-  sip_sell_filled: 'sip_updates',
-};
-
-function preferenceColumn(category: string | undefined, data: any): string | null {
-  if (!category) return null;
-  let col = PREF_COLUMN[category] ?? null;
-  if (category === 'market_session') {
-    const s = typeof data?.preference_category === 'string' ? data.preference_category : undefined;
-    if (s && ['market_open', 'market_close', 'daily_summary'].includes(s)) col = s;
-  }
-  return col;
-}
 
 const ALL_USERS_PAGE = 500; // users per page; device join stays in the database
 const MAX_DEVICE_ATTEMPTS = 3; // per alert+device
@@ -249,18 +229,8 @@ async function deliverTokens(admin: any, c: {
   send?: (row: any) => Promise<{ ok: boolean; status: number; body: string }>;
   retryInline?: boolean;
 } = {}) {
-  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const personalizeTitle = (raw: string, uid: string) => {
-    const name = nameByUser.get(uid) || '';
-    const t = (raw || '').split('{name}').join(name || 'there').trim();
-    if (!name || !t) return t;
-    if (new RegExp(`\\b${escapeRe(name)}\\b`, 'i').test(t)) return t;
-    const head = t.charAt(0);
-    const firstWord = t.split(/\s+/)[0] || '';
-    const lead = firstWord === firstWord.toUpperCase() && firstWord.length > 1 ? head : head.toLowerCase();
-    return `${name}, ${lead}${t.slice(1)}`;
-  };
-  const personalizeBody = (raw: string, uid: string) => (raw || '').split('{name}').join(nameByUser.get(uid) || 'there');
+  // Only a text that asks for the name gets it. A name in front of every title hid what happened.
+  const personalize = (raw: string, uid: string) => (raw || '').split('{name}').join(nameByUser.get(uid) || 'there').trim();
 
   const accessToken = opts.send ? '' : await getAccessToken(c.serviceAccount);
   const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id))) as string[];
@@ -279,8 +249,8 @@ async function deliverTokens(admin: any, c: {
 
   const doSend = (row: any) => opts.send ? opts.send(row) : sendFcm(
     c.projectId, accessToken, row.token,
-    personalizeTitle(c.title, row.user_id), personalizeBody(c.body, row.user_id),
-    stringData, badgeFor(row.user_id),
+    personalize(c.title, row.user_id), personalize(c.body, row.user_id),
+    stringData, badgeFor(row.user_id), notificationChannel(c.category, c.notifData),
   );
   // Untracked sends (personal alerts, untracked all-user sends) get ONE bounded
   // inline retry for transient errors. Tracked broadcasts retry via resume.
@@ -371,25 +341,36 @@ async function getAccessToken(serviceAccount: any): Promise<string> {
 async function sendFcm(
   projectId: string, accessToken: string, token: string,
   title: string, body: string, data: Record<string, string>,
-  badge = 1,
+  badge = 1, channel: NotificationChannel = 'market',
 ) {
+  // News arrives without a sound and does not light up the screen. Everything the user set up does.
+  const quiet = channel === 'market';
+  const tag = data.dedupe_key?.slice(0, 64);
   const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
   const message = {
     message: {
       token,
       notification: { title, body },
       data,
-      android: { priority: 'HIGH', notification: { sound: 'default' } },
+      // A channel the installed app does not know falls back to its default channel.
+      // The tag makes a repeated message replace the first one instead of stacking.
+      android: {
+        priority: quiet ? 'NORMAL' : 'HIGH',
+        notification: { channel_id: channel, ...(quiet ? {} : { sound: 'default' }), ...(tag ? { tag } : {}) },
+      },
       // iOS needs an explicit APNs block: without apns-priority + a sound/badge
       // aps payload, APNs silently throttles or drops the alert.
       // `badge` MUST be the user's CURRENT unread count (server is the source of
       // truth) — APNs overwrites the icon badge with this exact number, so a
       // hardcoded 1 pinned every iPhone badge at 1 no matter how many arrived.
       apns: {
-        headers: { 'apns-priority': '10' },
-        payload: { aps: { sound: 'default', badge, 'mutable-content': 1 } },
+        headers: { 'apns-priority': quiet ? '5' : '10', ...(tag ? { 'apns-collapse-id': tag } : {}) },
+        payload: { aps: {
+          ...(quiet ? {} : { sound: 'default' }), badge, 'mutable-content': 1,
+          'thread-id': channel, 'interruption-level': quiet ? 'passive' : 'active',
+        } },
       },
-      webpush: { headers: { Urgency: 'high' } },
+      webpush: { headers: { Urgency: quiet ? 'low' : 'high' } },
     },
   };
   try {
@@ -404,32 +385,6 @@ async function sendFcm(
     return { ok: false, status: 0, body: String((e as any)?.message || e) };
   }
 }
-
-// H2 fix: evaluate quiet hours in the USER's notification_timezone (from
-// profiles), not hardcoded IST. A Global user in NY had a 10.5h offset bug.
-function isQuietHourInZone(startHour: number, endHour: number, timeZone: string): boolean {
-  if (startHour === endHour) return false;
-  let localHour: number;
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: timeZone || 'Asia/Kolkata',
-      hour: 'numeric',
-      hour12: false,
-    }).formatToParts(new Date());
-    const h = parts.find((p) => p.type === 'hour')?.value ?? '0';
-    localHour = parseInt(h, 10);
-    if (!Number.isFinite(localHour)) localHour = 0;
-    // Intl returns "24" for midnight in some locales — normalize.
-    if (localHour === 24) localHour = 0;
-  } catch {
-    // Fallback to IST if the timezone string is invalid.
-    const istMinutes = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + IST_OFFSET_MIN) % 1440;
-    localHour = Math.floor(istMinutes / 60);
-  }
-  if (startHour < endHour) return localHour >= startHour && localHour < endHour;
-  return localHour >= startHour || localHour < endHour;
-}
-
 
 // ─── Deduplication: check broadcast_notifications or notifications ───
 async function isDuplicateBroadcast(
@@ -574,20 +529,9 @@ async function personalSend(ctx: any): Promise<Response> {
     // limit, returns no rows, and silently filtered every user as opted-out.
     const prefs = await chunkedIn(targetUserIds, (slice) => admin
       .from('notification_preferences')
-      .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, portfolio_updates, market_open, market_close, daily_summary, watchlist_alerts, limit_filled, stop_loss_hit, take_profit_hit, breaking_news, major_price_moves, quiet_hours_start, quiet_hours_end, daily_cap, notifications_enabled, selected_notification_markets')
+      .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, portfolio_updates, market_open, market_close, daily_summary, watchlist_alerts, limit_filled, stop_loss_hit, take_profit_hit, breaking_news, major_price_moves, daily_cap, notifications_enabled, selected_notification_markets')
       .in('user_id', slice));
     const prefMap = new Map<string, any>((prefs || []).map((p: any) => [p.user_id, p]));
-
-    // H2 fix: also load per-user notification_timezone from profiles so quiet
-    // hours can be evaluated in the user's local zone (was hardcoded IST).
-    const profileTzRows = await chunkedIn(targetUserIds, (slice) => admin
-      .from('profiles')
-      .select('id, notification_timezone')
-      .in('id', slice));
-    const tzMap = new Map<string, string>(
-      (profileTzRows || []).map((r: any) => [r.id, r.notification_timezone || 'Asia/Kolkata']),
-    );
-
 
     // ─── Filter by category opt-in ───
     if (category) {
@@ -620,7 +564,7 @@ async function personalSend(ctx: any): Promise<Response> {
     }
 
     // ─── Daily cap (for personal notifications only) ───
-    if (!ignore_daily_cap && !isBroadcast && targetUserIds.length) {
+    if (!ignore_daily_cap && !isBroadcast && targetUserIds.length && countsForDailyCap(category, data)) {
       // NEW-04 fix: anchor day boundary to IST (Asia/Kolkata), not UTC, so the
       // cap doesn't reset between 00:00–05:30 UTC mid-IST-day.
       const istParts = new Intl.DateTimeFormat('en-CA', {
@@ -722,17 +666,15 @@ async function personalSend(ctx: any): Promise<Response> {
       }
     }
 
-    // ─── Quiet hours: feature removed from the app, no longer enforced. ───
-    const pushTargets = targetUserIds;
-
-
+    // "All notifications" off stops every push. The message stays in the inbox.
+    const pushTargets = targetUserIds.filter((id) => prefMap.get(id)?.notifications_enabled !== false);
 
     if (skip_push || !pushTargets.length) {
-      console.log(`[send-push] ${category}/${phase || '-'}: center=${skip_center ? 0 : (isBroadcast ? '1 broadcast' : targetUserIds.length)}, push=0 (quiet/skip)`);
+      console.log(`[send-push] ${category}/${phase || '-'}: center=${skip_center ? 0 : (isBroadcast ? '1 broadcast' : targetUserIds.length)}, push=0 (switched off or skipped)`);
       return new Response(JSON.stringify({
         sent: 0, center_written: skip_center ? 0 : (isBroadcast ? 1 : targetUserIds.length),
         broadcast: isBroadcast,
-        skipped_quiet: targetUserIds.length - pushTargets.length,
+        skipped_push_off: targetUserIds.length - pushTargets.length,
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
@@ -791,7 +733,7 @@ async function personalSend(ctx: any): Promise<Response> {
       sent: r.sent, failed: r.failed, stale: r.stale, permanent: r.permanent, inline_retried: r.inline_retried, devices: tokenRows.length,
       center_written: skip_center ? 0 : (isBroadcast ? 1 : targetUserIds.length),
       broadcast: isBroadcast,
-      skipped_quiet: targetUserIds.length - pushTargets.length,
+      skipped_push_off: targetUserIds.length - pushTargets.length,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 }
 
@@ -864,7 +806,7 @@ Deno.serve(async (req) => {
     const {
       user_ids, all_users, title, body, data = {}, category, phase,
       skip_push = false, skip_center = false,
-      ignore_quiet_hours = false, ignore_daily_cap = false,
+      ignore_daily_cap = false,
       dedupe_window_minutes = 360,
       market_region,
     } = payload || {};

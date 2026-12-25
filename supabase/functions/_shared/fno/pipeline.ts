@@ -29,11 +29,13 @@ export class IngestionService {
   constructor(private adapter: SourceAdapter, private store: Store, private policy: Policy, private clock: () => number = Date.now,
     private marketOpen: (now: number) => boolean = () => false, private test = false,
     private log: (data: Record<string, unknown>) => void = () => {}, private sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))) {}
-  async read(instrument: Instrument, kind: ContractKind, replayAt?: number): Promise<DataResult> {
+  /** `expiry` picks the option month; without it the source sends the nearest one. */
+  async read(instrument: Instrument, kind: ContractKind, replayAt?: number, expiry?: string): Promise<DataResult> {
     try { requireRights(this.adapter, this.policy, this.test); } catch (error) { return { status: 'unavailable', code: 'not_configured', message: error instanceof Error ? error.message : 'Source not configured.', retryAfterSeconds: this.policy.refreshSeconds }; }
     if (!instrument.enabled) return { status: 'unavailable', code: 'unsupported_instrument', message: 'This instrument is not available from the approved source.', retryAfterSeconds: this.policy.refreshSeconds };
     if ((replayAt !== undefined && (!this.adapter.rights.historical || replayAt > this.clock())) || (this.policy.mode === 'replay' && replayAt === undefined)) return { status: 'unavailable', code: 'replay_unavailable', message: 'Recorded snapshots are unavailable for that time.', retryAfterSeconds: this.policy.refreshSeconds };
-    const key = `${this.adapter.id}:${instrument.symbol}:${kind}`;
+    const month = kind === 'options' ? expiry : undefined;
+    const key = `${this.adapter.id}:${instrument.symbol}:${kind}${month ? `:${month}` : ''}`;
     const viewKey = `${key}:${replayAt ?? 'latest'}`;
     const cached = this.memory.get(viewKey);
     if (cached && cached.until > this.clock()) {
@@ -42,13 +44,13 @@ export class IngestionService {
       return cached.result;
     }
     const pending = this.pending.get(viewKey); if (pending) return pending;
-    const work = this.load(key, instrument, kind, replayAt).then(result => {
+    const work = this.load(key, instrument, kind, replayAt, month).then(result => {
       if (this.memory.size >= 100) this.memory.delete(this.memory.keys().next().value ?? '');
       this.memory.set(viewKey, { until: this.clock() + this.policy.memorySeconds * 1000, result }); return result;
     }).finally(() => this.pending.delete(viewKey));
     this.pending.set(viewKey, work); return work;
   }
-  private async load(key: string, instrument: Instrument, kind: ContractKind, replayAt?: number): Promise<DataResult> {
+  private async load(key: string, instrument: Instrument, kind: ContractKind, replayAt?: number, expiry?: string): Promise<DataResult> {
     const started = this.clock(); const closed = !this.marketOpen(started);
     this.metrics.databaseReads += 2;
     const [latest, state] = await Promise.all([this.store.latest(key), this.store.state(key)]);
@@ -68,7 +70,7 @@ export class IngestionService {
     if (!await this.store.claim(key, owner)) { this.metrics.overlaps++; return viewSnapshot(await selected(latest), this.policy, started, closed, 'Another update is in progress.'); }
     let requests = 0; let value: Stored | null = null; let error: string | null = null; let restricted = false;
     try {
-      const snapshot = await boundedFetch(() => this.adapter.fetch(instrument, kind, new Date(this.clock()).toISOString()), this.sleep, () => { requests++; this.metrics.upstreamRequests++; });
+      const snapshot = await boundedFetch(() => this.adapter.fetch(instrument, kind, new Date(this.clock()).toISOString(), expiry), this.sleep, () => { requests++; this.metrics.upstreamRequests++; });
       // Provider identity and timestamp checks apply even to replacement adapters.
       if (!validSnapshot(snapshot, this.adapter.id, instrument.symbol, kind)) throw new SourceError('schema_changed', 'Invalid normalized source snapshot.');
       if (releaseTime(snapshot, { ...this.policy, mode: 'snapshot' }) > this.clock() + 60000) throw new SourceError('schema_changed', 'Future exchange timestamp.');

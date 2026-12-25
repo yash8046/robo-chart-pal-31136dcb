@@ -8,12 +8,11 @@ import { adminClient, authenticateRequest, rateLimitCheck } from '../_shared/edg
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isMarketOpenFor, isInstrumentActive, type FnoInstrument } from '../_shared/options/instruments.ts';
 import { commitFnoAccount, loadFnoAccount, resetFnoAccount } from '../_shared/options/accountStore.ts';
 import { hasContractPrice, type MarketInputs } from '../_shared/options/chain.ts';
-import { closeFnoPosition, createFnoAccount, openFnoPosition, priceLeg, validateLegs, type FnoAccount, type FnoLeg } from '../_shared/options/ledger.ts';
-import { liveLtpLookupFor } from '../_shared/options/liveLtp.ts';
+import { closeFnoLots, closeFnoPosition, createFnoAccount, executeFnoOrder, matchOpenPairs, openingLegs, priceLeg, validateLegs, type FnoAccount, type FnoExecution, type FnoLeg } from '../_shared/options/ledger.ts';
 import { totalSpanMargin } from '../_shared/options/spanMargin.ts';
 import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, modifyLimitOrder, placeBracketOrder, placeLimitOrder, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
-import { loadQuote, marketOf, settlementCloses, type FnoServerQuote } from '../_shared/options/quote.ts';
+import { loadQuote, marketLoader, marketOf, settlementCloses } from '../_shared/options/quote.ts';
 import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
@@ -27,7 +26,8 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('quote'), symbol: Symbol }),
   z.object({ action: z.literal('account') }),
   z.object({ action: z.literal('open'), version: Version, symbol: Symbol, expiry: Expiry, strategyName: z.string().max(40).optional(), legs: z.array(Leg).min(1).max(4) }),
-  z.object({ action: z.literal('close'), version: Version, positionId: z.string().uuid() }),
+  z.object({ action: z.literal('close'), version: Version, positionId: z.string().uuid(), lots: z.number().int().min(1).max(5000).optional() }),
+  z.object({ action: z.literal('match_pairs'), version: Version }),
   z.object({ action: z.literal('reset'), version: Version }),
   z.object({ action: z.literal('place_limit'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, limitPrice: Price, timeInForce: z.enum(['DAY', 'IOC']), amo: z.boolean().optional() }),
   z.object({ action: z.literal('place_bracket'), version: Version, symbol: Symbol, expiry: Expiry, leg: Leg, stopLoss: Price, target: Price }),
@@ -116,18 +116,30 @@ Deno.serve(async req => {
       return reply();
     }
 
+    if (body.action === 'match_pairs') {
+      // Accounts from before orders were matched can hold a contract on both sides.
+      const matched = matchOpenPairs(account, Date.now());
+      if (!matched.closed.length) return reply();
+      const after = afterPositionsClosed(matched.account, orders, matched.closed, Date.now());
+      const v = await commit(after.account, version, after.changed, after.trades, after.events);
+      if (v === null) return conflict();
+      account = after.account; version = v;
+      return reply({ matched: matched.closed.length });
+    }
+
     if (!settings.enabled) return respond({ error: 'F&O practice is turned off right now.', code: 'fno_disabled' }, 403);
     const entryAction = body.action === 'open' || body.action === 'place_limit' || body.action === 'place_bracket';
     if (entryAction && settings.tradingKill) return respond({ error: 'New F&O practice orders are paused right now. Existing positions and orders are unaffected.', code: 'trading_paused' }, 423);
 
-    const quotes = new Map<string, FnoServerQuote | null>();
-    const quoteFor = async (inst: FnoInstrument) => {
-      if (!quotes.has(inst.symbol)) { try { quotes.set(inst.symbol, await loadQuote(inst)); } catch { quotes.set(inst.symbol, null); } }
-      return quotes.get(inst.symbol) ?? null;
+    const quotes = marketLoader();
+    /** Quote with the exchange prices of the contracts an action trades. */
+    const quoteFor = async (inst: FnoInstrument, expiry: string, legs: { kind: 'option' | 'future' }[]) => {
+      await quotes.need(legs.map(l => ({ instrument: inst.symbol, expiry, kind: l.kind })));
+      return quotes.quote(inst.symbol);
     };
     const marginPct = await effectiveFnoMargin(admin, userId, settings.marginPct);
     const ctxBase = { nowMs: Date.now(), marginPct, entriesBlocked: settings.tradingKill || !settings.enabled };
-    const marketMap = (): ((s: string) => MarketInputs | null) => s => { const q = quotes.get(s); return q && quoteIsFresh(q.asOf, ctxBase.nowMs) ? marketOf(q, ctxBase.nowMs) : null; };
+    const marketMap = (): ((s: string) => MarketInputs | null) => s => { const q = quotes.quote(s); return q && quoteIsFresh(q.asOf, ctxBase.nowMs) ? marketOf(q, ctxBase.nowMs) : null; };
     const finish = async (result: BookResult, extra: Record<string, unknown> = {}) => {
       const v = await commit(result.account, version, result.changed, result.trades, result.events);
       if (v === null) return conflict();
@@ -136,8 +148,7 @@ Deno.serve(async req => {
     };
 
     if (body.action === 'fill_orders') {
-      const symbols = [...new Set(orders.filter(isActive).map(o => o.instrument))];
-      await Promise.all(symbols.map(s => { const i = findInstrument(s); return i ? quoteFor(i) : null; }));
+      await quotes.need(orders.filter(isActive));
       const filled = await fnoFillOrder({ state: account, version }, orders, { ...settings, marginPct }, ctxBase.nowMs, marketMap(), {
         commit: (expected, result) => commit(result.account, expected, result.changed, result.trades, result.events),
       });
@@ -155,7 +166,7 @@ Deno.serve(async req => {
       const sample = orders.find(o => o.bracket_group_id === body.groupId);
       const inst = sample ? findInstrument(sample.instrument) : undefined;
       if (!inst) return respond({ error: 'Bracket not found.' }, 404);
-      await quoteFor(inst);
+      await quoteFor(inst, sample!.expiry, [sample!]);
       try { return await finish(modifyBracket(account, orders, body.groupId, body.stopLoss, body.target, { ...ctxBase, market: marketMap() })); }
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }
@@ -166,7 +177,7 @@ Deno.serve(async req => {
       if (!order || !isActive(order) || order.order_category !== 'limit') return respond({ error: 'This order is no longer open.', code: 'order_not_open' }, 409);
       const inst0 = findInstrument(order.instrument);
       if (!inst0) return respond({ error: 'Instrument not found.' }, 404);
-      const quote = await quoteFor(inst0);
+      const quote = await quoteFor(inst0, order.expiry, [order]);
       if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; order not changed.', retryAfterSeconds: 15 });
       const inst = { ...instrumentForExpiry(inst0, order.expiry), tickSize: (order.kind === 'future' ? quote.futureTick : quote.optionTick) ?? inst0.tickSize };
       try { return await finish(modifyLimitOrder(account, orders, order.id, body.limitPrice, inst, marketOf(quote, ctxBase.nowMs), { ...ctxBase, market: marketMap() })); }
@@ -178,15 +189,18 @@ Deno.serve(async req => {
       const position = account.positions.find(p => p.id === body.positionId);
       if (!position) return respond({ error: 'Position not found.' }, 404);
       const inst = findInstrument(position.instrument)!;
-      if (!isMarketOpenFor(inst, ctxBase.nowMs)) return respond({ error: inst.exchange === 'MCX' ? 'MCX market is closed. Square-off is available 9:00 AM – 11:30 PM IST on trading days.' : 'F&O market is closed. Square-off is available 9:15 AM – 3:30 PM IST on trading days.', code: 'market_closed' }, 409);
-      const quote = await quoteFor(inst);
+      if (!isMarketOpenFor(inst, ctxBase.nowMs)) return respond({ error: inst.exchange === 'MCX' ? 'MCX market is closed. Square-off is available from 9:00 AM until late evening on trading days.' : 'F&O market is closed. Square-off is available 9:15 AM – 3:45 PM IST on trading days.', code: 'market_closed' }, 409);
+      const quote = await quoteFor(inst, position.expiry, position.legs);
       if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; position not squared off.', retryAfterSeconds: 15 });
       const market = marketOf(quote);
       if (!position.legs.every(l => hasContractPrice(l, position.expiry, market))) return respond({ status: 'unavailable', message: 'The exchange has no price for this contract right now; position not squared off.', retryAfterSeconds: 15 });
-      // Square-off fills at live contract LTP when a fresh snapshot covers the
-      // legs; otherwise falls back to the shared Black-Scholes model.
-      const liveLtp = await liveLtpLookupFor(inst.symbol);
-      const next = closeFnoPosition(account, position.id, position.legs.map(l => priceLeg(l, inst, position.expiry, market, liveLtp(l, position.expiry))), 'square_off', market.nowMs);
+      const exits = position.legs.map(l => priceLeg(l, inst, position.expiry, market));
+      let next: FnoAccount;
+      try {
+        next = body.lots !== undefined && position.legs.length === 1 && body.lots < position.legs[0].lots
+          ? closeFnoLots(account, position.id, body.lots, exits[0], market.nowMs)
+          : closeFnoPosition(account, position.id, exits, 'square_off', market.nowMs);
+      } catch (e) { return respond({ error: (e as Error).message }, 400); }
       return finish(afterPositionsClosed(next, orders, [next.history[0]], ctxBase.nowMs), { closed: next.history[0] });
     }
 
@@ -196,32 +210,33 @@ Deno.serve(async req => {
     catch { return respond({ error: 'Stock contract metadata needs review for this expiry.' }, 400); }
     if (!inst || !isInstrumentActive(inst.symbol)) return respond({ error: 'This instrument is not open for practice trading.' }, 400);
     const legs = body.action === 'open' ? body.legs : [body.leg];
-    const quote = await quoteFor(inst);
+    const quote = await quoteFor(inst, body.expiry, legs);
     if (!quote) return respond({ status: 'unavailable', message: 'Underlying price is unavailable; order not placed.', retryAfterSeconds: 15 });
     // MCX lots and strike steps are the exchange's own for this contract month.
-    if (quote.listed) inst = { ...inst, lotSize: quote.lotSizesByExpiry?.[body.expiry] ?? inst.lotSize, strikeStep: quote.strikeStep };
+    if (inst.exchange === 'MCX') inst = { ...inst, lotSize: quote.lotSizesByExpiry?.[body.expiry] ?? inst.lotSize, strikeStep: quote.strikeStep };
     try { validateLegs(legs, inst); } catch (e) { return respond({ error: (e as Error).message }, 400); }
     const hasFuture = legs.some(l => l.kind === 'future');
-    if (quote.listed && !(hasFuture ? quote.futuresExpiries : quote.expiries).length) return respond({ status: 'unavailable', message: 'Exchange contracts are unavailable right now; order not placed.', retryAfterSeconds: 15 });
+    if (inst.exchange === 'MCX' && !(hasFuture ? quote.futuresExpiries : quote.expiries).length) return respond({ status: 'unavailable', message: 'Exchange contracts are unavailable right now; order not placed.', retryAfterSeconds: 15 });
     if (!quote.expiries.includes(body.expiry) && !quote.futuresExpiries.includes(body.expiry)) return respond({ error: 'Expiry is not open for trading.' }, 400);
     if (hasFuture && !quote.futuresExpiries.includes(body.expiry)) return respond({ error: 'Futures trade on monthly expiries only.' }, 400);
     if (legs.some(l => l.kind === 'option') && !quote.expiries.includes(body.expiry)) return respond({ error: 'Options are not listed for this expiry.' }, 400);
     const market = marketOf(quote, ctxBase.nowMs);
-    if (!legs.every(l => hasContractPrice(l, body.expiry, market))) return respond({ status: 'unavailable', message: 'The exchange has no price for this contract right now; order not placed.', retryAfterSeconds: 15 });
+    // A waiting NSE or BSE order names its own price, so it can be placed while the exchange feed is down.
+    if ((body.action !== 'place_limit' || inst.exchange === 'MCX') && !legs.every(l => hasContractPrice(l, body.expiry, market))) return respond({ status: 'unavailable', message: 'The exchange has no price for this contract right now; order not placed.', retryAfterSeconds: 15 });
     inst = { ...inst, tickSize: (hasFuture ? quote.futureTick : quote.optionTick) ?? inst.tickSize };
     const ctx = { ...ctxBase, market: marketMap() };
 
     if (body.action === 'place_limit') {
       if (body.amo) {
         // After-market order: accepted only while closed, parked until the next session open.
-        if (isFnoMarketOpen(ctxBase.nowMs)) return respond({ error: 'The market is open — place a normal order instead.', code: 'amo_not_in_window' }, 409);
+        if (isMarketOpenFor(inst, ctxBase.nowMs)) return respond({ error: 'The market is open — place a normal order instead.', code: 'amo_not_in_window' }, 409);
         const amoFlags = await admin.from('feature_flags').select('key,enabled').in('key', ['amo_enabled', 'amo_trading_kill']);
         const amoOn = (k: string, fb: boolean) => amoFlags.data?.find((r: { key: string }) => r.key === k)?.enabled ?? fb;
         if (!amoOn('amo_enabled', true)) return respond({ error: 'After-market orders are turned off right now.', code: 'amo_disabled' }, 403);
         if (amoOn('amo_trading_kill', false)) return respond({ error: 'After-market orders are paused right now.', code: 'trading_paused' }, 423);
         try {
           const result = placeLimitOrder(account, orders, { id: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, limitPrice: body.limitPrice, timeInForce: 'DAY', market }, ctx);
-          const day = sessionDayFor(ctxBase.nowMs + 60_000);
+          const day = sessionDayFor(ctxBase.nowMs + 60_000, inst);
           const releaseAt = new Date(`${day}T09:12:00+05:30`).toISOString();
           const parked = result.changed.map(o => ({ ...o, is_amo: true, amo_status: 'parked', parked_session: day, release_at: releaseAt }));
           const v = await commit(result.account, version, parked, result.trades, result.events);
@@ -234,32 +249,33 @@ Deno.serve(async req => {
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }
 
-    if (!isMarketOpenFor(inst, ctxBase.nowMs)) return respond({ error: inst.exchange === 'MCX' ? 'MCX market is closed. Market and bracket orders are accepted 9:00 AM – 11:30 PM IST on trading days; use a DAY limit to queue.' : 'F&O market is closed. Market and bracket orders are accepted 9:15 AM – 3:30 PM IST on trading days; use a DAY limit to queue.', code: 'market_closed' }, 409);
+    if (!isMarketOpenFor(inst, ctxBase.nowMs)) return respond({ error: inst.exchange === 'MCX' ? 'MCX market is closed. Market and bracket orders are accepted from 9:00 AM until late evening on trading days; use a DAY limit to queue.' : 'F&O market is closed. Market and bracket orders are accepted 9:15 AM – 3:45 PM IST on trading days; use a DAY limit to queue.', code: 'market_closed' }, 409);
 
     if (body.action === 'place_bracket') {
       try { return await finish(placeBracketOrder(account, orders, { entryOrderId: crypto.randomUUID(), positionId: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, stopLoss: body.stopLoss, target: body.target, market }, ctx)); }
       catch (e) { return respond({ error: (e as Error).message }, 400); }
     }
 
-    // Market entry fills at live contract LTP when the fno-live store has a
-    // fresh snapshot for this symbol; legs the snapshot can't cover fall back
-    // to the Black-Scholes model via priceLeg's override.
-    const liveLtp = await liveLtpLookupFor(inst.symbol);
-    const priced: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market, liveLtp(l, body.expiry)) }));
+    const priced: FnoLeg[] = body.legs.map(l => ({ ...l, id: crypto.randomUUID(), entryPrice: priceLeg(l, inst, body.expiry, market) }));
+    // Lots that close a holding need no margin: only the rest is priced for it.
+    const opening = openingLegs(account, { instrument: inst.symbol, expiry: body.expiry, lotSize: inst.lotSize }, priced);
     // Compute SPAN+exposure from Zerodha for sell/futures legs so the amount
     // we block matches the ticket's displayed "Margin (SPAN+Exp)". Falls back
     // to the ledger's flat-% heuristic when the proxy was unreachable AND the
     // cache was empty — never silently under-blocks.
     let marginOverride: number | null = null;
     try {
-      marginOverride = await totalSpanMargin(priced, inst, body.expiry);
+      if (opening.length) marginOverride = await totalSpanMargin(opening, inst, body.expiry);
     } catch (e) {
       console.error('fno-paper: SPAN proxy failed, falling back to heuristic', e);
     }
-    let next: FnoAccount;
-    try { next = openFnoPosition(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct, marginOverride: marginOverride ?? undefined }); }
+    let done: FnoExecution;
+    try { done = executeFnoOrder(account, { id: crypto.randomUUID(), inst, expiry: body.expiry, legs: priced, strategyName: body.strategyName, market, marginPct, marginOverride: marginOverride ?? undefined }); }
     catch (e) { return respond({ error: (e as Error).message }, 400); }
-    return finish({ account: next, orders, changed: [], trades: [], events: [] });
+    // Also ends waiting stop-loss, target and exit orders of what this order closed.
+    return finish(afterPositionsClosed(done.account, orders, done.closed, ctxBase.nowMs), {
+      execution: { closedLots: done.closedLots, openedLots: done.openedLots, realized: done.realized, price: priced.length === 1 ? priced[0].entryPrice : null },
+    });
   } catch (e) {
     console.error('fno-paper error', e);
     return respond({ error: e instanceof Error ? e.message : 'Unexpected error.' }, 500);

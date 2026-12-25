@@ -12,6 +12,8 @@ export interface Contract {
   change: number | null; changePercent: number | null; bid: number | null; ask: number | null;
   volume: number | null; oi: number | null; oiChange: number | null; iv: number | null;
   lotSize: number | null; exchangeAt: string; ingestedAt: string; source: string; quality: Quality;
+  /** When this contract last traded, where the source says so. */
+  lastTradeAt?: string | null;
 }
 export interface Snapshot {
   source: string; kind: ContractKind; exchangeAt: string; ingestedAt: string;
@@ -79,11 +81,11 @@ export function validSnapshot(snapshot: Snapshot, source: string, symbol: string
     return fields.every(field => row[field] === null || typeof row[field] === 'number' && Number.isFinite(row[field]) && (['change','changePercent','oiChange'].includes(field) || row[field] >= 0));
   });
 }
-export function parseRequest(input: unknown): { operation: 'underlyings' | 'expiries' | 'option-chain' | 'futures' | 'status' | 'replay' | 'quote'; underlying?: string; kind: ContractKind; expiry?: string; offset: number; limit: number; at?: string } {
+export function parseRequest(input: unknown): { operation: 'underlyings' | 'expiries' | 'option-chain' | 'futures' | 'status' | 'replay' | 'quote' | 'prices'; underlying?: string; kind: ContractKind; expiry?: string; offset: number; limit: number; at?: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid contract request.');
   const row = input as Record<string, unknown>;
   const operation = row.operation ?? (row.kind === 'futures' ? 'futures' : 'option-chain');
-  if (!['underlyings','expiries','option-chain','futures','status','replay','quote'].includes(String(operation))) throw new Error('Invalid operation.');
+  if (!['underlyings','expiries','option-chain','futures','status','replay','quote','prices'].includes(String(operation))) throw new Error('Invalid operation.');
   if (row.kind !== undefined && row.kind !== 'options' && row.kind !== 'futures') throw new Error('Invalid contract kind.');
   const kind = operation === 'futures' ? 'futures' : row.kind ?? 'options';
   const underlying = row.underlying;

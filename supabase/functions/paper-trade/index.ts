@@ -11,6 +11,9 @@ import { corsHeaders } from "../_shared/http/cors.ts";
 import { calculateCharges, setExitChargeUsdInr, type ChargeMarket } from "../_shared/tradingCharges.ts";
 import { fetchChart } from "../_shared/market/yahoo.ts";
 import { freshCryptoUsd } from "../_shared/market/cryptoPrice.ts";
+import { settleCryptoOrder } from "../_shared/market/cryptoOrders.ts";
+import { cryptoOrderPush } from "../_shared/notifications/cryptoOrderPush.ts";
+import { invokeSendPush } from "../_shared/notifications/jobRun.ts";
 import { featureOn } from "../_shared/featureFlags.ts";
 import { decodeSymbol, isQualifiedSymbol, providerRegion, providerSymbol, resolveStockSymbols } from "../_shared/market/symbols.ts";
 import { getMarketStatus } from "../_shared/tradingCalendar.ts";
@@ -196,7 +199,7 @@ async function stockMarket(userId: string, b: z.infer<typeof Body> & { action: "
   // no position_id is supplied — intraday short is just qty > held + symbol).
   const res = b.side === "buy"
     ? await rpc("pt_market_buy_v2", { _user_id: userId, _market: "stock", _symbol: symbol, _price: px.inr, _quantity: b.quantity,
-        _charges: fee.total, _breakdown: fee.breakdown, _currency: "INR", _trade_id: tradeId, _position_id: crypto.randomUUID(),
+        _charges: fee.total, _breakdown: { ...fee.breakdown, yahoo_symbol: yahoo }, _currency: "INR", _trade_id: tradeId, _position_id: crypto.randomUUID(),
         _release_order_amount: 0, _product: product })
     : await rpc("pt_market_sell_v2", { _user_id: userId, _market: "stock", _symbol: symbol, _position_id: b.position_id ?? null,
         _price: px.inr, _quantity: b.quantity, _charges: fee.total, _breakdown: fee.breakdown, _trade_id: tradeId, _product: product });
@@ -319,21 +322,15 @@ async function cryptoPlaceOrder(userId: string, b: z.infer<typeof Body> & { acti
 async function cryptoFillOrder(userId: string, orderId: string) {
   const { data: o } = await admin.from("crypto_limit_orders").select("*").eq("id", orderId).eq("user_id", userId).maybeSingle();
   if (!o || o.status !== "pending") return { result: "already_final_or_not_found" };
-  if (new Date(o.expires_at).getTime() <= Date.now()) {
-    return rpc("pt_crypto_cancel_order", { _user_id: userId, _order_id: o.id, _reason: "expired", _status: "expired" });
+  const ended = new Date(o.expires_at).getTime() <= Date.now();
+  const [last, fx] = ended ? [null, 0] : await Promise.all([liveCryptoUsd(o.pair), usdToInr()]);
+  const r = await settleCryptoOrder(o, last, { rpc, charges: (notional) => charges("crypto", notional, fx) });
+  // Written here and not by the app, so the inbox and the user's other devices know it too.
+  if (r.result === "success" && r.order_id) {
+    const push = cryptoOrderPush(o, { usd: Number(r.fill_price_usd), accountInr: Number(r.account_price_inr) });
+    await invokeSendPush(admin, { batch: [push] }).catch((e) => console.warn("[paper-trade] push", String(e)));
   }
-  const last = await liveCryptoUsd(o.pair);
-  const limit = Number(o.limit_price_usd);
-  const hit = o.order_category === "stop_loss" ? last <= limit : o.side === "sell" ? last >= limit : last <= limit;
-  if (!hit) return { result: "not_triggered", price_usd: last };
-  // Fill at market when it is better than the limit; stop-loss fills at market capped at the trigger.
-  const fillUsd = o.order_category === "stop_loss" ? Math.min(limit, last)
-    : o.side === "sell" ? Math.max(limit, last) : Math.min(limit, last);
-  const accountPrice = Number(o.account_price_inr) * (fillUsd / limit);
-  const fx = await usdToInr();
-  const fee = charges("crypto", accountPrice * Number(o.quantity), fx);
-  return rpc("pt_crypto_fill_order", { _user_id: userId, _order_id: o.id, _fill_price_usd: fillUsd,
-    _fill_account_price_inr: accountPrice, _charges: fee.total, _breakdown: fee.breakdown });
+  return r;
 }
 
 async function sipSell(userId: string, holdingId: string, quantity: number) {

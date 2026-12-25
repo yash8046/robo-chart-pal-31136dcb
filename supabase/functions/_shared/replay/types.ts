@@ -31,6 +31,8 @@ export interface ReplayDataset {
 export interface ReplayAction {
   id: string; index: number; type: 'open' | 'close'; contractId: string;
   side?: 'buy' | 'sell'; lots?: number; positionId?: string;
+  /** Matches lots held on the other side first. Older saved sessions have no flag and replay as they were traded. */
+  match?: boolean;
 }
 export interface ReplayPosition {
   id: string; contractId: string; symbol: string; side: 'buy' | 'sell'; lots: number;

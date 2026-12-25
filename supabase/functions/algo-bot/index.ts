@@ -72,8 +72,8 @@ AI tools:
 - Algo Bot (this chat): general questions, portfolio analysis, red flags, market mood, trading psychology.
 
 Credits & Plans:
-- Credits power AI features. Free daily credits via Profile → Daily Reward. Higher-cost actions (Reports) cost more credits; tier shown before sending.
-- Watch a rewarded ad for bonus credits, or upgrade plan via Profile → Credits.
+- Credits power AI features. An answer costs 1 to 3 credits, shown before sending.
+- Ways to get credits: watch a rewarded ad in the app (1 credit each, up to 10 a day), buy a credit pack, or choose a plan with monthly credits (Basic 20, Pro 100, Elite 250). All under Profile → Credits.
 
 Personalization & Region:
 - Profile → toggle India/US market. Watchlist, movers, and signals filter by active region. Crypto is global.

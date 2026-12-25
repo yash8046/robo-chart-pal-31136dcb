@@ -56,9 +56,9 @@ Deno.serve(async req => {
         const day = result.settled[0].expiry;
         const dedupe = `fno_settle:${user_id}:${istDate(Date.now())}`;
         await batcher.add({
-          user_ids: [user_id], category: 'price_alert', topic: 'fno_settlement', topic_key: dedupe, ignore_daily_cap: true,
-          title: `F&O practice: ${result.settled.length} position${result.settled.length > 1 ? 's' : ''} settled at expiry`,
-          body: `${names} (${day}) settled at the official close · realized ${inr(total)} virtual. Margin released.`,
+          user_ids: [user_id], category: 'limit_filled', server_track: true,
+          title: `${result.settled.length} F&O position${result.settled.length > 1 ? 's' : ''} settled at expiry`,
+          body: `${names} (${day}) at the official closing price. Result ${inr(total)}. Practice trade.`,
           data: { deep_link: '/fno?tab=positions', url: '/fno?tab=positions', dedupe_key: dedupe, type: 'fno_settlement' },
         });
       }
