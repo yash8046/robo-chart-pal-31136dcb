@@ -1,5 +1,5 @@
 // Starts an empty Postgres for database tests and deletes it afterwards. The two packages it
-// needs are not part of the project (see DATABASE.md, "Database tests"): install them in any
+// needs are not part of the project (see docs/DATABASE.md, "Database tests"): install them in any
 // other folder and name that folder in THROWAWAY_PG_DIR.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 export const THROWAWAY_PG_DIR = process.env.THROWAWAY_PG_DIR;
 
 export interface Client {
-  query: (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, any>[] }>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  query: (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, any>[]; rowCount?: number | null }>; // eslint-disable-line @typescript-eslint/no-explicit-any
   end: () => Promise<void>;
 }
 export interface ThrowawayPostgres { connect: (database?: string) => Promise<Client>; stop: () => Promise<void> }
