@@ -14,6 +14,7 @@ import { useUpdateStore } from '@/stores/updateStore';
 import { trackUpdateEvent } from '@/lib/updateAnalytics';
 import { APP_PROXY_BASE } from '@/lib/appProxyBase';
 import { isCriticalRequest } from '@/lib/criticalRequests';
+import { fetchWithin, requestLimit } from '@/lib/requestLimits';
 import { beginCriticalAction, endCriticalAction } from '@/services/adDecisionEngine';
 
 const PROXY_BASE = APP_PROXY_BASE;
@@ -91,11 +92,15 @@ export function installFetchInterceptor() {
       nextInit = { ...nextInit, headers };
     }
 
+    const method = init.method ?? (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET');
+    const limit = requestLimit(url, method, init.body);
     const critical = isCriticalRequest(url, init.body);
     if (critical) beginCriticalAction();
     let response: Response;
     try {
-      response = await originalFetch(nextInput as any, nextInit);
+      response = limit === null
+        ? await originalFetch(nextInput as any, nextInit)
+        : await fetchWithin(originalFetch, nextInput, nextInit, limit);
     } finally {
       if (critical) endCriticalAction();
     }

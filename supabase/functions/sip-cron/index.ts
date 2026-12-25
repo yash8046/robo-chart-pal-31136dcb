@@ -314,16 +314,7 @@ async function processSip(
         await supabase.functions.invoke("send-sip-failure", {
           body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable or market closed", planId, cycleDate: currentTargetYmd, reasonCode: "market_data_unavailable" },
         });
-        await supabase.functions.invoke("send-push", {
-          body: {
-            user_ids: [userId],
-            title: `⚠️ SIP Failed: ${symbol}`,
-            body: `Could not execute ${fmtMoney(monthlyBudget)} SIP — market data unavailable. Will retry.`,
-            category: "sip",
-            ignore_daily_cap: true,
-            data: { type: "sip_failed", url: "/sip", deep_link: "/sip", symbol, dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
-          },
-        });
+        // No push: the plan tries again within the hour and the user cannot do anything about it.
       } catch (e) { console.error("failure notification error", e); }
       return { result: "failed", reason: "Market data unavailable or market closed" };
     }
@@ -382,8 +373,8 @@ async function processSip(
           await supabase.functions.invoke("send-push", {
             body: {
               user_ids: [userId],
-              title: `⚠️ SIP Failed: ${symbol}`,
-              body: `Insufficient balance for ${fmtMoney(monthlyBudget)} SIP. Please add funds.`,
+              title: `SIP not bought: ${symbol}`,
+              body: `Not enough free cash for ${fmtMoney(monthlyBudget)}. Close a position or lower the amount.`,
               category: "sip",
               ignore_daily_cap: true,
               data: { type: "sip_failed", url: "/sip", deep_link: "/sip", symbol, reason: "insufficient_balance", dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
@@ -495,8 +486,8 @@ async function processSip(
       await supabase.functions.invoke("send-push", {
         body: {
           user_ids: [userId],
-          title: `✅ SIP Executed: ${symbol}`,
-          body: `${fmtMoney(monthlyBudget)} invested in ${symbol} @ ${fmtPrice} (${quantity.toFixed(4)} units)`,
+          title: `SIP bought: ${symbol}`,
+          body: `${fmtMoney(monthlyBudget)} at ${fmtPrice}, ${quantity.toFixed(4)} units. Practice trade.`,
           category: "sip",
           ignore_daily_cap: true,
           data: {
@@ -614,8 +605,8 @@ async function processQueuedSipSells(supabase: ReturnType<typeof createClient>) 
         await supabase.functions.invoke("send-push", {
           body: {
             user_ids: [order.user_id],
-            title: `✅ SIP Sell Filled: ${order.symbol}`,
-            body: `${Number(order.quantity).toFixed(4)} units of ${order.symbol} sold @ ${fmt(livePrice)} (proceeds ${fmt(proceeds)})`,
+            title: `SIP units sold: ${order.symbol}`,
+            body: `${Number(order.quantity).toFixed(4)} units at ${fmt(livePrice)}, ${fmt(proceeds)} in total. Practice trade.`,
             category: "sip",
             ignore_daily_cap: true,
             data: {

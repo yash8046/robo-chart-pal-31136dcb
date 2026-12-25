@@ -8,13 +8,13 @@ import { adminClient } from '../_shared/edgeGuard.ts';
 import { rejectUntrustedJobCaller } from '../_shared/auth/cronGuard.ts';
 import { createPushBatcher, must, startJobRun } from '../_shared/notifications/jobRun.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
-import { findInstrument, instrumentForExpiry, isFnoMarketOpen, istDate } from '../_shared/options/instruments.ts';
-import { loadQuote, marketOf } from '../_shared/options/quote.ts';
+import { findInstrument, instrumentForExpiry, isAnyFnoMarketOpen, isMarketOpenFor, istDate } from '../_shared/options/instruments.ts';
+import { marketLoader, marketOf } from '../_shared/options/quote.ts';
 import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
-import { priceLeg, openFnoPosition, closeFnoPosition } from '../_shared/options/ledger.ts';
+import { priceLeg, closableLots, executeFnoOrder } from '../_shared/options/ledger.ts';
 import { placeLimitOrder, afterPositionsClosed, orderLeg, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
 import { canCheckFnoOrders, quoteIsFresh } from '../_shared/options/orderWorker.ts';
-import { orderNotification } from '../_shared/options/orderNotifications.ts';
+import { gttWaitingNotification, orderNotification } from '../_shared/options/orderNotifications.ts';
 import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
 import { hasContractPrice, type MarketInputs } from '../_shared/options/chain.ts';
 
@@ -42,7 +42,7 @@ Deno.serve(async req => {
     const holidays = must('trading_holidays', await admin.from('trading_holidays')
       .select('exchange').eq('holiday_date', istDate(started)).eq('is_full_day', true).in('exchange', ['NSE', 'BSE'])) as { exchange: string }[];
     if (holidays.length) return json({ ok: true, skipped: 'trading_holiday' });
-    if (!isFnoMarketOpen(started)) return json({ ok: true, skipped: 'market_closed' });
+    if (!isAnyFnoMarketOpen(started)) return json({ ok: true, skipped: 'market_closed' });
     run = await startJobRun(admin, 'gtt-eval');
     const c = run.counters;
 
@@ -60,17 +60,11 @@ Deno.serve(async req => {
       .eq('status', 'active').gt('expires_at', new Date(started).toISOString()).limit(500)) as GttRow[];
     if (!gtts.length) { await run.complete({ reaped: reaped.length }); return json({ ok: true, evaluated: 0 }); }
 
-    const quotes = new Map<string, MarketInputs | null>();
-    const quoteFor = async (symbol: string) => {
-      if (quotes.has(symbol)) return quotes.get(symbol) ?? null;
-      const inst = findInstrument(symbol);
-      if (!inst) { quotes.set(symbol, null); return null; }
-      try {
-        const q = await loadQuote(inst);
-        const m = quoteIsFresh(q.asOf, Date.now()) ? marketOf(q) : null;
-        quotes.set(symbol, m);
-        return m;
-      } catch { quotes.set(symbol, null); return null; }
+    const prices = marketLoader();
+    await prices.need(gtts.filter(g => { const inst = findInstrument(g.instrument); return inst && isMarketOpenFor(inst, started); }));
+    const marketFor = (symbol: string): MarketInputs | null => {
+      const quote = prices.quote(symbol);
+      return quote && quoteIsFresh(quote.asOf, Date.now()) ? marketOf(quote) : null;
     };
 
     const batcher = createPushBatcher(admin, c, 'gtt-eval');
@@ -80,9 +74,9 @@ Deno.serve(async req => {
       if (Date.now() - started > 40_000) { deferred++; continue; }
       try {
         const inst0 = findInstrument(gtt.instrument);
-        if (!inst0) continue;
+        if (!inst0 || !isMarketOpenFor(inst0, started)) continue;
         const inst = { ...instrumentForExpiry(inst0, gtt.expiry), lotSize: gtt.lot_size };
-        const market = await quoteFor(gtt.instrument);
+        const market = marketFor(gtt.instrument);
         if (!market) { deferred++; continue; }
         const leg = orderLeg(gtt as unknown as FnoOrder);
         if (!hasContractPrice(leg, gtt.expiry, market)) { deferred++; continue; }
@@ -102,19 +96,11 @@ Deno.serve(async req => {
 
         // An OCO pair always protects a position, so it cancels when that position is gone.
         const exitIntent = gtt.gtt_type === 'oco';
-        const matching = accountRow.state.positions.filter(p => p.instrument === gtt.instrument && p.expiry === gtt.expiry
-          && p.legs.some(l => l.kind === gtt.kind && l.optionType === (gtt.option_type ?? undefined) && l.strike === (gtt.strike ?? undefined) && l.side !== gtt.side));
-        if (exitIntent && !matching.length) {
+        const held = closableLots(accountRow.state, { instrument: gtt.instrument, expiry: gtt.expiry, lotSize: gtt.lot_size }, leg);
+        if (exitIntent && !held) {
           await admin.from('gtt_orders').update({ status: 'cancelled', last_reason: 'no_position' }).eq('id', gtt.id);
           if (gtt.gtt_type === 'oco') await admin.from('gtt_orders').update({ status: 'cancelled', last_reason: 'oco_sibling_cancelled' })
             .eq('group_id', gtt.group_id).eq('status', 'active');
-          continue;
-        }
-
-        // Another leg of the position has no exchange price: keep the GTT and try again next minute.
-        if (matching.length && !matching[0].legs.every(l => hasContractPrice(l, gtt.expiry, market))) {
-          await admin.from('gtt_orders').update({ status: 'active', triggered_at: null }).eq('id', gtt.id).eq('status', 'triggered');
-          deferred++;
           continue;
         }
 
@@ -122,24 +108,17 @@ Deno.serve(async req => {
         const ctx = { nowMs: Date.now(), marginPct, entriesBlocked: false, market: (s: string) => (s === gtt.instrument ? market : null) };
         let result;
         try {
-          if (matching.length) {
-            // Exit GTT: square off the matched position at the server price.
-            const position = matching[0];
-            const exitPrices = position.legs.map(l => priceLeg(l, inst, position.expiry, market));
-            const next = closeFnoPosition(accountRow.state, position.id, exitPrices, 'square_off', Date.now());
-            const closed = next.history[0];
-            result = afterPositionsClosed(next, activeOrders, [closed], Date.now());
-            result.events.push({ orderId: gtt.id, type: 'filled', category: 'limit', label, price, realized: closed.realized });
-          } else if (gtt.order_type === 'market') {
-            const priced = { ...leg, id: crypto.randomUUID(), entryPrice: price };
-            const next = openFnoPosition(accountRow.state, { id: crypto.randomUUID(), inst, expiry: gtt.expiry, legs: [priced], strategyName: 'GTT', market, marginPct });
-            result = { account: next, orders: activeOrders, changed: [] as FnoOrder[], trades: [], events: [{ orderId: gtt.id, type: 'filled' as const, category: 'limit' as const, label, price }] };
+          if (held || gtt.order_type === 'market') {
+            // Closes only the lots this GTT was set for; a protecting pair never opens the other side.
+            const lots = exitIntent ? Math.min(gtt.lots, held) : gtt.lots;
+            const done = executeFnoOrder(accountRow.state, { id: crypto.randomUUID(), inst, expiry: gtt.expiry, legs: [{ ...leg, lots, id: crypto.randomUUID(), entryPrice: price }], market, marginPct });
+            result = afterPositionsClosed(done.account, activeOrders, done.closed, Date.now());
+            result.events.push({ orderId: gtt.id, type: 'filled', category: 'limit', label, price, closedLots: done.closedLots, openedLots: done.openedLots, ...(done.realized === null ? {} : { realized: done.realized }) });
           } else {
             result = placeLimitOrder(accountRow.state, activeOrders, {
               id: crypto.randomUUID(), inst, expiry: gtt.expiry, leg,
               limitPrice: gtt.limit_price ?? price, timeInForce: 'DAY', market,
             }, ctx);
-            result.events.push({ orderId: gtt.id, type: 'filled', category: 'limit', label, price });
           }
         } catch (e) {
           await admin.from('gtt_orders').update({ status: 'rejected', last_reason: (e as Error).message }).eq('id', gtt.id);
@@ -158,7 +137,9 @@ Deno.serve(async req => {
         c.records_processed++;
         if (gtt.gtt_type === 'oco') await admin.from('gtt_orders').update({ status: 'cancelled', last_reason: 'oco_sibling_filled' })
           .eq('group_id', gtt.group_id).eq('status', 'active');
-        await batcher.add(orderNotification(gtt.user_id, { orderId: gtt.id, type: 'filled', category: 'limit', label, price }));
+        // A limit order can still be waiting: only a fill is called a fill. The outbox uses the same key, so nobody hears it twice.
+        const fill = result.events.find(e => e.type === 'filled');
+        await batcher.add(fill ? orderNotification(gtt.user_id, fill) : gttWaitingNotification(gtt.user_id, gtt.id, label, gtt.limit_price ?? price));
       } catch (e) {
         console.warn('gtt-eval row deferred', gtt.id, e instanceof Error ? e.message : String(e));
         deferred++;

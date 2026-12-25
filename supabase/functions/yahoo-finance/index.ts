@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getYahooBase } from "../_shared/apiSettings.ts";
 import { renamedSymbol } from "../_shared/market/symbols.ts";
+import { Breather, withinTime } from "../_shared/withinTime.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -71,6 +72,11 @@ function cachePrune() {
 const dbMissUntil = new Map<string, number>();
 const dbWroteUntil = new Map<string, number>();
 const MISS_WINDOW_MS = 30_000;
+// The shared cache saves a request to the source. When the database is slow, asking the source is faster.
+const DB_PATIENCE_MS = 1_500;
+const cacheReads = new Breather(20_000);
+/** The app gives up after 15 seconds, so all tries together stay below that. */
+const SOURCE_BUDGET_MS = 12_000;
 
 function pruneMaps() {
   const now = Date.now();
@@ -221,7 +227,7 @@ serve(async (req) => {
     //    and the fresh path is what generates the bulk of stock_quotes_cache
     //    read/write volume. L1 + inflight coalescing still protect Yahoo.
     if (!isFreshRequest) {
-      const dbHit = await readDbCache(cacheKey);
+      const dbHit = await cacheReads.ask(() => readDbCache(cacheKey), DB_PATIENCE_MS, null);
       if (dbHit) {
         // Promote to L1 for the FULL remaining TTL (capped at 5 min) so we
         // don't hit the DB again while the L2 row is still valid.
@@ -235,7 +241,7 @@ serve(async (req) => {
 
 
     const promise = (async () => {
-      const yahooBase = await getYahooBase();
+      const yahooBase = await withinTime(getYahooBase(), DB_PATIENCE_MS, "https://query1.finance.yahoo.com");
       // Removed the `&_=Date.now()` cache-buster — we own the cache now, and
       // sending unique URLs defeats Yahoo's edge caching too.
       const path = `/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=${intv}&range=${rng}&includePrePost=false`;
@@ -251,10 +257,11 @@ serve(async (req) => {
       ]));
       let response: Response | null = null;
       let lastErr: unknown = null;
-      for (let attempt = 0; attempt < bases.length * 2; attempt++) {
+      const giveUpAt = Date.now() + SOURCE_BUDGET_MS;
+      for (let attempt = 0; attempt < bases.length * 2 && Date.now() < giveUpAt - 500; attempt++) {
         const base = bases[attempt % bases.length];
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 8000);
+        const timer = setTimeout(() => controller.abort(), Math.min(5000, giveUpAt - Date.now()));
         try {
           response = await fetch(`${base}${path}`, {
             signal: controller.signal,
@@ -275,7 +282,7 @@ serve(async (req) => {
         console.error("Yahoo Finance network error:", lastErr instanceof Error ? lastErr.message : String(lastErr), url);
         // Serve stale data if we have any, otherwise a soft error the client
         // can retry — never a hard 500 that blanks the screen.
-        const stale = await readStaleDbCache(cacheKey);
+        const stale = await withinTime(readStaleDbCache(cacheKey), DB_PATIENCE_MS, null);
         if (stale) return stale;
         const payload = JSON.stringify({ error: "Market data temporarily unavailable. Please retry." });
         responseCache.set(cacheKey, { payload, expires: Date.now() + 15_000 });

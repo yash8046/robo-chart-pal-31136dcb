@@ -279,12 +279,18 @@ export default function ReplayPanel({ symbol, onSymbolChange, initialKind = 'fut
       // with what the UI shows.
       const next = appendLocalReplayAction(current.initialCash, actionsRef.current, tunedDataset, current.cursor, action);
       actionsRef.current = next; current.actions = next; setActions(next); saveDevice();
-      toast.success(action.type === 'close' ? 'Position closed' : `${action.side === 'buy' ? 'Buy' : 'Sell'} order filled`);
+      const heldLots = (l: typeof ledger) => (l?.positions ?? []).filter(p => p.contractId === action.contractId).reduce((sum, p) => sum + (p.side === 'buy' ? p.lots : -p.lots), 0);
+      const before = heldLots(ledger), sent = (action.side === 'buy' ? 1 : -1) * (action.lots ?? 0), after = before + sent;
+      const matched = action.type === 'open' && before * sent < 0;
+      toast.success(action.type === 'close' || (matched && after === 0) ? 'Position closed'
+        : !matched ? `${action.side === 'buy' ? 'Buy' : 'Sell'} order filled`
+        : after * before > 0 ? `${Math.abs(sent)} lot${Math.abs(sent) === 1 ? '' : 's'} closed, ${Math.abs(after)} still open`
+        : `Position closed, ${Math.abs(after)} lot${Math.abs(after) === 1 ? '' : 's'} ${after > 0 ? 'bought' : 'sold'}`);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Replay order failed.'); }
   };
   const order = (side: 'buy' | 'sell') => {
     const current = local.current;
-    if (current) appendAction({ id: crypto.randomUUID(), type: 'open', index: current.cursor, contractId: current.contractId, side, lots });
+    if (current) appendAction({ id: crypto.randomUUID(), type: 'open', index: current.cursor, contractId: current.contractId, side, lots, match: true });
   };
   const exit = (position: ReplayPosition) => { if (local.current) appendAction({ id: crypto.randomUUID(), type: 'close', index: local.current.cursor, contractId: position.contractId, positionId: position.id }); };
   const seek = (index: number, save = true) => { pause(); const next = clampReplayCursor(index, timeline.length); clock.current?.seek(next); setCursor(next); if (local.current) local.current.cursor = next; if (save) saveDevice(); };

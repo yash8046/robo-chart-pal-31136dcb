@@ -48,8 +48,8 @@ function formatCompactINR(val: number) {
   return formatCompactINR_central(val);
 }
 
-function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart, candles, loading, error }: {
-  pair: string; interval: string; onIntervalChange: (i: string) => void; onOpenFullChart: () => void;
+function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart, candles, loading, error, onRetry }: {
+  pair: string; interval: string; onIntervalChange: (i: string) => void; onOpenFullChart: () => void; onRetry: () => void;
   candles: BinanceCandle[]; loading: boolean; error: string | null;
 }) {
   const { usdToInr } = useCryptoStore(useShallow((s) => ({ usdToInr: s.usdToInr })));
@@ -108,7 +108,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart, c
       </div>
       <DetailPriceChart candles={candles} context={`${pair}:${interval}`} mode={chartMode}
         multiplier={activeCcy === 'USD' ? 1 : usdToInr} currencySymbol={activeCcy === 'USD' ? '$' : '₹'}
-        intraday={intradaySeconds(interval) !== null} loading={loading} error={error} />
+        intraday={intradaySeconds(interval) !== null} loading={loading} error={error} onRetry={onRetry} />
     </div>
   );
 }
@@ -342,6 +342,7 @@ export default function CryptoDetailPage() {
           candles={history.candles}
           loading={history.loading}
           error={history.error}
+          onRetry={history.reload}
           onIntervalChange={setInterval}
           onOpenFullChart={() => navigate('/charts', { state: { mode: 'crypto', symbol: pair } })}
         />

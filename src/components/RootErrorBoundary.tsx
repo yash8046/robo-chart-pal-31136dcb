@@ -75,11 +75,11 @@ export default class RootErrorBoundary extends React.Component<
     if (!this.state.hasError) return this.props.children;
 
     // Resolve the user's theme so we never flash a dark screen in light mode
-    // (or vice-versa). next-themes persists to localStorage under 'theme';
+    // (or vice-versa). The theme is stored under the key given in App.tsx;
     // fallback to the OS preference, then light.
     let isDark = false;
     try {
-      const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('theme') : null;
+      const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('algoinsight-theme') : null;
       if (stored === 'dark') isDark = true;
       else if (stored === 'light') isDark = false;
       else if (typeof window !== 'undefined' && window.matchMedia) {

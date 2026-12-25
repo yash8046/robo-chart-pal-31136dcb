@@ -246,7 +246,4 @@ export function _resetLocalDbForTests() {
   _db = null;
 }
 
-// Local user-id placeholder for guests. The real auth uid replaces this
-// when a free user signs in; upgrade sync (PR 6) rewrites rows keyed on
-// "guest" to the real uid in one transaction.
-export const GUEST_USER_ID = 'guest';
+export { GUEST_USER_ID } from './guestId';

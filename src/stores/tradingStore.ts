@@ -6,7 +6,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { coalesce } from '@/lib/coalesce';
 import { currentUser } from '@/lib/currentUser';
 import { lookupYahooSymbols } from '@/lib/symbolDirectory';
-import { loadCanonicalName, resolveDisplayName, firstNameOf } from '@/lib/displayName';
 import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr, formatInCurrency, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
@@ -17,8 +16,11 @@ import { heldPosition, keepNewerPrice } from '@/lib/positionValue';
 import { isGuestMode, requireAuth } from '@/lib/guestMode';
 import { tradingLedger } from '@/lib/localDb/storeAdapter';
 import { moveToCloudLedger } from '@/lib/localDb/upgradeSync';
-import { ensureLocalBalance, listLocalPositions, listLocalTrades, placeLocalMarketBuy, placeLocalMarketSell } from '@/lib/localDb/tradingRepo';
-import { GUEST_USER_ID } from '@/lib/localDb/schema';
+import { ensureLocalBalance, listLocalPositions, listLocalTrades, placeLocalMarketBuy, placeLocalMarketSell } from '@/lib/localDb/deviceRepo';
+import { GUEST_USER_ID } from '@/lib/localDb/guestId';
+import { firstTime } from '@/lib/notificationEcho';
+import { signed } from '@/lib/change';
+import { orderEndedCopy, orderFillCopy } from '../../supabase/functions/_shared/notificationCopy';
 
 // Notifications/toasts: format amounts in the user's account currency
 // (₹ for India accounts, $ for global accounts) instead of always ₹.
@@ -37,146 +39,30 @@ const formatOrderPrice = (inrVal: number, priceCurrency?: 'INR' | 'USD', fxAtPla
 };
 
 
-async function getFirstName(): Promise<string> {
-  try {
-    const user = await currentUser();
-    if (!user) return 'there';
-    await loadCanonicalName(user);
-    return firstNameOf(resolveDisplayName(user), 'there');
-  } catch {
-    return 'there';
-  }
-}
-
-async function sendPush(args: {
-  title: string;
-  body: string;
-  category: string;
-  data: Record<string, string>;
-}) {
-  try {
-    const user = await currentUser();
-    if (!user?.id) return;
-    await supabase.functions.invoke('send-push', {
-      body: {
-        user_ids: [user.id],
-        title: args.title,
-        body: args.body,
-        category: args.category,
-        ignore_daily_cap: true,
-        data: args.data,
-      },
-    });
-  } catch (e) {
-    console.warn('[push] notify failed', e);
-  }
-}
-
-async function notifyLimitPlaced(args: {
-  symbol: string; stockName?: string; side: 'buy' | 'sell';
-  quantity: number; limitPrice: number; orderId: string;
-}) {
-  const { symbol, stockName, side, quantity, limitPrice, orderId } = args;
-  const name = await getFirstName();
-  const ticker = displayStockSymbol(symbol);
-  const sideLabel = side === 'sell' ? 'Sell' : 'Buy';
-  const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} placed: ${ticker}`;
-  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(limitPrice)} — waiting for trigger`;
-  await sendPush({
-    title, body, category: 'price_alert',
-    data: {
-      type: 'limit_order_placed', symbol, side,
-      quantity: String(quantity), limit_price: String(limitPrice),
-      dedupe_key: `limit_placed:${orderId}`,
-      url: `/#/stocks/${encodeURIComponent(symbol)}`,
-    },
+/**
+ * Messages on the screen. The server writes the inbox entry and the push of the same event with
+ * the same key. Placing and cancelling are confirmed by the screen where the user did it.
+ */
+function showFill(order: LimitOrder, fillPriceInr: number, pnlInr?: number) {
+  const leg = order.orderCategory === 'stop_loss' || order.orderCategory === 'target';
+  if (!firstTime(`${leg ? 'bracket' : 'limit'}_fill:${order.id}`)) return;
+  const fmt = (v: number) => formatOrderPrice(v, order.priceCurrency, order.fxRateAtPlacement);
+  const { title, body } = orderFillCopy({
+    category: leg ? order.orderCategory as 'stop_loss' | 'target' : 'limit', symbol: order.stockName || order.symbol,
+    side: order.side, quantity: order.quantity, fillPriceText: fmt(fillPriceInr),
+    pnlText: pnlInr === undefined ? null : signed(pnlInr, fmt),
   });
+  toast.success(title, { description: body });
 }
 
-async function notifyLimitCancelled(args: {
-  symbol: string; side: 'buy' | 'sell'; quantity: number;
-  limitPrice: number; orderId: string; reason: string; toastMsg?: string;
-}) {
-  const { symbol, side, quantity, limitPrice, orderId, reason, toastMsg } = args;
-  const name = await getFirstName();
-  const ticker = displayStockSymbol(symbol);
-  const sideLabel = side === 'sell' ? 'Sell' : 'Buy';
-  const title = `Hi ${name}, limit order cancelled: ${ticker}`;
-  const body = `${toastMsg || 'Your limit order was cancelled'} · ${quantity} ${sideLabel} @ ${formatINR(limitPrice)}`;
-  await sendPush({
-    title, body, category: 'price_alert',
-    data: {
-      type: 'limit_order_cancelled', symbol, side,
-      quantity: String(quantity), limit_price: String(limitPrice),
-      reason, dedupe_key: `limit_cancel:${orderId}`,
-      url: `/#/stocks/${encodeURIComponent(symbol)}`,
-    },
+function showEnded(order: LimitOrder, reason: string) {
+  if (!firstTime(`limit_ended:${order.id}`)) return;
+  const { title, body } = orderEndedCopy({
+    symbol: order.stockName || order.symbol, side: order.side, quantity: order.quantity,
+    priceText: formatOrderPrice(order.limitPrice, order.priceCurrency, order.fxRateAtPlacement), reason,
   });
+  toast.message(title, { description: body });
 }
-
-async function notifyLimitFill(args: {
-  symbol: string;
-  stockName?: string;
-  side: 'buy' | 'sell';
-  quantity: number;
-  limitPrice: number;
-  fillPrice: number;
-  orderId: string;
-  priceCurrency?: 'INR' | 'USD';
-  fxRateAtPlacement?: number | null;
-}) {
-  const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId, priceCurrency, fxRateAtPlacement } = args;
-  const name = await getFirstName();
-  const ticker = displayStockSymbol(symbol);
-  const sideLabel = side === 'sell' ? 'Sell' : 'Buy';
-  const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} filled: ${ticker}`;
-  const fmt = (v: number) => formatOrderPrice(v, priceCurrency, fxRateAtPlacement);
-  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${fmt(fillPrice)} (target ${fmt(limitPrice)})`;
-  try { toast.success(title, { description: body }); } catch {}
-  await sendPush({
-    title, body, category: 'price_alert',
-    data: {
-      type: 'limit_order_filled', symbol, side,
-      quantity: String(quantity),
-      limit_price: String(limitPrice),
-      fill_price: String(fillPrice),
-      price_currency: priceCurrency || 'INR',
-      dedupe_key: `limit_fill:${orderId}`,
-      url: `/#/stocks/${encodeURIComponent(symbol)}`,
-    },
-  });
-}
-
-async function notifyBracketFill(args: {
-  symbol: string; leg: 'stop_loss' | 'target'; quantity: number;
-  triggerPrice: number; fillPrice: number; pnl: number; orderId: string;
-  priceCurrency?: 'INR' | 'USD';
-  fxRateAtPlacement?: number | null;
-}) {
-  const { symbol, leg, quantity, triggerPrice, fillPrice, pnl, orderId, priceCurrency, fxRateAtPlacement } = args;
-  const name = await getFirstName();
-  const ticker = displayStockSymbol(symbol);
-  const label = leg === 'stop_loss' ? 'Stop Loss' : 'Target Profit';
-  const title = `Hi ${name}, ${label} triggered: ${ticker}`;
-  const fmt = (v: number) => formatOrderPrice(v, priceCurrency, fxRateAtPlacement);
-  const body = `${quantity} share${quantity === 1 ? '' : 's'} exited @ ${fmt(fillPrice)} (trigger ${fmt(triggerPrice)}) · P&L: ${fmt(pnl)}`;
-  await sendPush({
-    title, body, category: 'price_alert',
-    data: {
-      type: leg === 'stop_loss' ? 'stop_loss_triggered' : 'target_triggered',
-      symbol, quantity: String(quantity),
-      trigger_price: String(triggerPrice), fill_price: String(fillPrice),
-      pnl: String(pnl),
-      price_currency: priceCurrency || 'INR',
-      dedupe_key: `bracket_fill:${orderId}`,
-      url: `/#/stocks/${encodeURIComponent(symbol)}`,
-    },
-  });
-}
-
-
-
-
 
 export interface Position {
   id: string;
@@ -951,10 +837,6 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
-    notifyLimitPlaced({
-      symbol, stockName, side: 'buy', quantity, limitPrice,
-      orderId: String(data?.order_id || data?.id || `${symbol}-${Date.now()}`),
-    });
     await get().checkLimitOrders();
     return true;
   },
@@ -1016,10 +898,6 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
 
     await get().loadFromDB();
-    notifyLimitPlaced({
-      symbol, stockName, side: 'sell', quantity, limitPrice,
-      orderId: String(data?.order_id || data?.id || `${symbol}-${Date.now()}`),
-    });
     await get().checkLimitOrders();
     return true;
   },
@@ -1040,13 +918,6 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
-    if (order && order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target') {
-      notifyLimitCancelled({
-        symbol: order.symbol, side: order.side, quantity: order.quantity,
-        limitPrice: order.limitPrice, orderId: order.id, reason: 'user_cancelled',
-        toastMsg: 'You cancelled this limit order',
-      });
-    }
     return true;
   },
 
@@ -1058,21 +929,13 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (pending.length === 0) return;
 
     const now = Date.now();
-    const expireOrder = async (order: LimitOrder, reason: string, toastMsg?: string) => {
+    const expireOrder = async (order: LimitOrder, reason: string) => {
       const { error } = await (supabase as any).rpc('expire_limit_order', {
         _user_id: userId, _order_id: order.id, _reason: reason,
       });
       if (error) throw error;
-      if (toastMsg) {
-        try { toast.info(toastMsg, { description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'Sell' : 'Buy'} ${order.quantity}` }); } catch {}
-      }
-      // Skip notification for bracket legs (parent fill auto-cancels the other leg).
-      if (order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target') {
-        notifyLimitCancelled({
-          symbol: order.symbol, side: order.side, quantity: order.quantity,
-          limitPrice: order.limitPrice, orderId: order.id, reason, toastMsg,
-        });
-      }
+      // A stop-loss or target that ends belongs to its position and is not an order of its own.
+      if (order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target') showEnded(order, reason);
       return true;
     };
 
@@ -1112,7 +975,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       // IOC: only valid during live market; otherwise cancel immediately.
       // (IOC has no holiday grace — it's a same-instant-or-cancel order.)
       if (order.timeInForce === 'IOC' && !marketOpen) {
-        return expireOrder(order, 'ioc_market_closed', 'IOC order cancelled — market not open');
+        return expireOrder(order, 'ioc_market_closed');
       }
 
       // Hard expiry handling. Critical edge case: an order placed Wed evening
@@ -1132,7 +995,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         if (marketOpen) {
           // Inside theoretical market hours but past expiry: this is the normal
           // EOD case → cancel with the standard reason.
-          return expireOrder(order, 'expired_eod', 'Order cancelled — expired at market close');
+          return expireOrder(order, 'expired_eod');
         }
         // Market currently closed (weekend / after-hours / holiday). Probe the
         // live quote to distinguish "expired during a real trading session that
@@ -1150,7 +1013,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           console.warn('[checkLimitOrders] expiry probe failed; deferring', { orderId: order.id, err });
           return false;
         }
-        return expireOrder(order, 'expired_eod', 'Order cancelled — expired at market close');
+        return expireOrder(order, 'expired_eod');
       }
 
       // Market is closed and not yet expired → wait for next open.
@@ -1201,23 +1064,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         if (result?.fill_price) currentPriceInr = Number(result.fill_price);
         const filled = result?.result === 'success';
         if (filled) {
-          const label = order.orderCategory === 'stop_loss' ? 'Stop Loss' : 'Target Profit';
-          try {
-            toast.info(`${label} triggered`, {
-              description: `${displayStockSymbol(order.symbol)} exited at ${formatINR(currentPriceInr)} · P&L: ${formatINR(result.pnl)}`,
-            });
-          } catch {}
-          notifyBracketFill({
-            symbol: order.symbol,
-            leg: order.orderCategory === 'stop_loss' ? 'stop_loss' : 'target',
-            quantity: order.quantity,
-            triggerPrice: order.limitPrice,
-            fillPrice: currentPriceInr,
-            pnl: Number(result?.pnl ?? 0),
-            orderId: order.id,
-            priceCurrency: order.priceCurrency,
-            fxRateAtPlacement: order.fxRateAtPlacement,
-          });
+          showFill(order, currentPriceInr, Number(result?.pnl ?? 0));
         }
         return filled;
 
@@ -1242,7 +1089,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       if (!shouldExecute) {
         // IOC never waits — cancel right away if not triggered.
         if (isIOC) {
-          return expireOrder(order, 'ioc_not_triggered', 'IOC order cancelled — limit not reached');
+          return expireOrder(order, 'ioc_not_triggered');
         }
         // DAY orders without fallback keep waiting until expires_at (market close).
         // The expiry branch above handles EOD cancellation with the proper reason.
@@ -1256,16 +1103,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       logTradePrice({ market: 'stock', symbol: order.symbol, side: order.side, price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source, reason } as any);
       const filled = result?.result === 'success';
       if (filled) {
-        if (useFallback) {
-          try { toast.success(`Order modified to market price`, { description: `${displayStockSymbol(order.symbol)} filled at ${formatINR(currentPriceInr)}` }); } catch {}
-        }
-        notifyLimitFill({
-          symbol: order.symbol, stockName: order.stockName, side: order.side,
-          quantity: order.quantity, limitPrice: order.limitPrice,
-          fillPrice: currentPriceInr, orderId: order.id,
-          priceCurrency: order.priceCurrency,
-          fxRateAtPlacement: order.fxRateAtPlacement,
-        });
+        showFill(order, currentPriceInr);
       }
       return filled;
     }));

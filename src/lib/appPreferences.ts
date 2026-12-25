@@ -10,6 +10,14 @@ const TICKER_KEY = 'app_ticker_tape:v3';
 // v2 only knew the Indian indices; US indices and metals start switched on.
 const TICKER_KEY_V2 = 'app_ticker_tape:v2';
 
+const HAPTICS_KEY = 'app_haptics:v1';
+
+/** Vibration on touch, on unless the person turned it off on this device. */
+export const hapticsStore = {
+  get(): boolean { try { return localStorage.getItem(HAPTICS_KEY) !== '0'; } catch { return true; } },
+  set(on: boolean) { try { localStorage.setItem(HAPTICS_KEY, on ? '1' : '0'); } catch { /* stays on for this visit */ } },
+};
+
 export const DEFAULT_TEXT_SIZE = 100;
 export const MIN_TEXT_SIZE = 70;
 export const MAX_TEXT_SIZE = 140;

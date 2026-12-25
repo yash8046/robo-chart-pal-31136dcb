@@ -2,9 +2,9 @@
 // inputs; every fill price comes from priceLeg (the same Black-Scholes model as the chain).
 // Locked funds live in account.blocked so cash, margin and order locks commit atomically.
 import { isTradingDay } from '../tradingCalendar.ts';
-import { expiryMs, findInstrument, isFnoMarketOpen, istDate, type FnoInstrument } from './instruments.ts';
+import { findInstrument, isFnoMarketOpen, isMarketOpenFor, istDate, sessionCloseMs, type FnoInstrument } from './instruments.ts';
 import { hasContractPrice, type MarketInputs } from './chain.ts';
-import { availableCash, closeFnoPosition, legCharges, openFnoPosition, priceLeg, requiredMargin, type ClosedFnoPosition, type FnoAccount, type FnoPosition } from './ledger.ts';
+import { availableCash, closableLots, closeFnoPosition, executeFnoOrder, legCharges, openFnoPosition, priceLeg, requiredMargin, sameContract, type ClosedFnoPosition, type FnoAccount, type FnoPosition } from './ledger.ts';
 import type { LegSpec, Side } from './strategy.ts';
 
 export type OrderCategory = 'limit' | 'bracket_entry' | 'stop_loss' | 'target';
@@ -59,7 +59,11 @@ export interface OrderEvent {
   label: string;
   price?: number;
   reason?: string;
+  /** Profit booked when the fill closed lots that were held. */
   realized?: number;
+  /** How many of the filled lots closed a holding, and how many opened or added. */
+  closedLots?: number;
+  openedLots?: number;
 }
 
 export interface TradeRow {
@@ -111,10 +115,23 @@ export function limitLock(leg: LegSpec, limit: number, inst: FnoInstrument, expi
   return r2(requiredMargin([{ ...leg, entryPrice: limit }], inst.lotSize, expiry, { ...market, spot: leg.kind === 'future' ? limit : market.spot }, marginPct) + charges);
 }
 
-/** Session an order placed now belongs to: today until 15:30 IST on a trading day, else the next trading day. */
-export function sessionDayFor(nowMs: number): string {
+/** Funds an order locks in this account. Lots that close a holding need no margin of their own, only
+ *  charges; lots already promised to another waiting order are not counted twice. */
+export function orderLock(account: FnoAccount, orders: FnoOrder[], leg: LegSpec, limit: number, inst: FnoInstrument, expiry: string, market: MarketInputs, marginPct?: number, ownId?: string): { lock: number; closingLots: number } {
+  const promised = orders.reduce((sum, o) => o.id !== ownId && isActive(o) && o.order_category === 'limit' && o.instrument === inst.symbol && o.expiry === expiry && o.side === leg.side && sameContract(orderLeg(o), leg)
+    ? sum + (Number(o.metadata?.closingLots) || 0) : sum, 0);
+  const closingLots = Math.min(leg.lots, Math.max(0, closableLots(account, { instrument: inst.symbol, expiry, lotSize: inst.lotSize }, leg) - promised));
+  const openLots = leg.lots - closingLots;
+  const lock = (openLots > 0 ? limitLock({ ...leg, lots: openLots }, limit, inst, expiry, market, marginPct) : 0)
+    + (closingLots > 0 ? legCharges(leg.kind, leg.side, limit, closingLots * inst.lotSize) : 0);
+  return { lock: r2(lock), closingLots };
+}
+
+/** Session an order placed now belongs to: today until the exchange closes on a trading day (15:45 IST,
+ *  commodities late in the evening), else the next trading day. */
+export function sessionDayFor(nowMs: number, inst?: Pick<FnoInstrument, 'exchange' | 'kind'>): string {
   let d = istDate(nowMs);
-  if (isSessionDay(d) && nowMs < expiryMs(d)) return d;
+  if (isSessionDay(d) && nowMs < sessionCloseMs(inst, d)) return d;
   for (let i = 0; i < 15; i++) { d = addDays(d, 1); if (isSessionDay(d)) return d; }
   return d;
 }
@@ -165,11 +182,26 @@ class Book {
   result(): BookResult { return { account: this.account, orders: this.orders, changed: [...this.changed.values()], trades: this.trades, events: this.events }; }
 }
 
-/** Cancels resting bracket exits for positions that are no longer open. */
+/** Lots this waiting exit order can still close. */
+const exitLots = (book: Book, o: FnoOrder) => Math.min(o.lots, closableLots(book.account, { instrument: o.instrument, expiry: o.expiry, lotSize: o.lot_size }, orderLeg(o)));
+
+/** An order placed only to close a holding. It must never open the other side once that is gone. */
+const isExitOnly = (o: FnoOrder) => o.order_category === 'limit' && o.metadata?.exitOnly === true;
+
+const openFor = (inst: FnoInstrument | undefined, nowMs: number) => (inst ? isMarketOpenFor(inst, nowMs) : isFnoMarketOpen(nowMs));
+/** When the last session of a contract is over. */
+const contractOver = (inst: FnoInstrument | undefined, expiry: string, nowMs: number) => {
+  const day = effectiveExpiryDay(expiry);
+  return sessionCloseMs(inst, day, day) <= nowMs;
+};
+
+/** Cancels waiting exits whose holding is gone: bracket levels and limit orders placed to close. */
 function cancelOrphanExits(book: Book, nowMs: number) {
   const open = new Set(book.account.positions.map(p => p.id));
-  for (const o of book.orders) {
-    if (isActive(o) && (o.order_category === 'stop_loss' || o.order_category === 'target') && (!o.position_id || !open.has(o.position_id))) book.cancel(o, 'position_closed', nowMs, false);
+  for (const o of [...book.orders]) {
+    if (!isActive(o)) continue;
+    if ((o.order_category === 'stop_loss' || o.order_category === 'target') && (!o.position_id || !open.has(o.position_id))) book.cancel(o, 'position_closed', nowMs, false);
+    else if (isExitOnly(o) && exitLots(book, o) === 0) book.cancel(o, 'position_closed', nowMs);
   }
 }
 
@@ -187,7 +219,8 @@ function maintain(book: Book, nowMs: number) {
       book.update(o.id, { trading_day: day, status: 'pending' });
       continue;
     }
-    if (nowMs >= expiryMs(day) || expiryMs(effectiveExpiryDay(o.expiry)) <= nowMs) book.cancel(o, 'day_expired', nowMs);
+    const inst = findInstrument(o.instrument);
+    if (nowMs >= sessionCloseMs(inst, day) || contractOver(inst, o.expiry, nowMs)) book.cancel(o, 'day_expired', nowMs);
   }
 }
 
@@ -209,14 +242,15 @@ function closeWith(book: Book, position: FnoPosition, exitPrices: number[], reas
 
 function evaluate(book: Book, ctx: BookContext) {
   const { nowMs } = ctx;
-  if (!isFnoMarketOpen(nowMs)) return;
   const today = istDate(nowMs);
   for (const snapshot of [...book.orders]) {
     const o = book.orders.find(x => x.id === snapshot.id);
     if (!o || !isActive(o) || ctx.entriesBlocked) continue;
     const inst = findInstrument(o.instrument);
-    const market = inst ? ctx.market(o.instrument) : null;
-    if (!inst || !market) continue;
+    // Each order follows the hours of its own exchange.
+    if (!inst || !openFor(inst, nowMs)) continue;
+    const market = ctx.market(o.instrument);
+    if (!market) continue;
     if (o.order_category === 'limit') {
       if (o.trading_day !== today) continue;
       if (o.status === 'pending') book.update(o.id, { status: 'open' });
@@ -225,14 +259,18 @@ function evaluate(book: Book, ctx: BookContext) {
       if (!hasContractPrice(leg, o.expiry, market)) continue;
       const price = priceLeg(leg, inst, o.expiry, market);
       if (!limitTriggered(o.side, price, (o.limit_price ?? NaN))) continue;
+      const lots = isExitOnly(o) ? exitLots(book, o) : o.lots;
+      if (lots === 0) { book.cancel(o, 'position_closed', nowMs); continue; }
       const before = book.account;
       book.account = releaseFunds(book.account, o.locked_amount);
-      const positionId = crypto.randomUUID();
       try {
         const savedMargin = Number(o.metadata.marginPct);
-        book.account = openFnoPosition(book.account, { id: positionId, inst: { ...inst, lotSize: o.lot_size }, expiry: o.expiry, legs: [{ ...leg, id: crypto.randomUUID(), entryPrice: price }], market, marginPct: Number.isFinite(savedMargin) && savedMargin >= 0.05 && savedMargin <= 1 ? savedMargin : ctx.marginPct });
-        book.update(o.id, { status: 'filled', executed_price: price, executed_at: iso(nowMs), locked_amount: 0, position_id: positionId });
-        book.events.push({ orderId: o.id, type: 'filled', category: 'limit', label: contractLabel(o), price });
+        const done = executeFnoOrder(book.account, { id: crypto.randomUUID(), inst: { ...inst, lotSize: o.lot_size }, expiry: o.expiry, legs: [{ ...leg, lots, id: crypto.randomUUID(), entryPrice: price }], market, marginPct: Number.isFinite(savedMargin) && savedMargin >= 0.05 && savedMargin <= 1 ? savedMargin : ctx.marginPct });
+        book.account = done.account;
+        for (const c of done.closed) book.trades.push(tradeRow(c));
+        book.update(o.id, { status: 'filled', lots, executed_price: price, executed_at: iso(nowMs), locked_amount: 0, position_id: done.positionId ?? done.closed[0]?.id ?? null });
+        book.events.push({ orderId: o.id, type: 'filled', category: 'limit', label: contractLabel(o), price, closedLots: done.closedLots, openedLots: done.openedLots, ...(done.realized === null ? {} : { realized: done.realized }) });
+        cancelOrphanExits(book, nowMs);
       } catch (e) {
         book.account = releaseFunds(before, o.locked_amount);
         book.update(o.id, { status: 'rejected', cancel_reason: (e as Error).message, cancelled_at: iso(nowMs), locked_amount: 0 });
@@ -241,15 +279,17 @@ function evaluate(book: Book, ctx: BookContext) {
     } else if (o.order_category === 'stop_loss' || o.order_category === 'target') {
       const position = book.account.positions.find(p => p.id === o.position_id);
       if (!position) { book.cancel(o, 'position_closed', nowMs, false); continue; }
-      if (expiryMs(effectiveExpiryDay(position.expiry)) <= nowMs) continue;
+      if (contractOver(inst, position.expiry, nowMs)) continue;
       if (!position.legs.every(l => hasContractPrice(l, position.expiry, market))) continue;
       const leg = position.legs[0];
       const price = priceLeg(leg, inst, position.expiry, market);
       if (!exitTriggered(o.order_category, leg.side, price, (o.limit_price ?? NaN))) continue;
       const closed = closeWith(book, position, position.legs.map(l => priceLeg(l, inst, position.expiry, market)), o.order_category, nowMs);
-      book.update(o.id, { status: 'filled', executed_price: price, executed_at: iso(nowMs) });
-      book.events.push({ orderId: o.id, type: 'filled', category: o.order_category, label: contractLabel(o), price, realized: closed.realized });
-      for (const sib of book.orders) if (sib.id !== o.id && sib.bracket_group_id === o.bracket_group_id && isActive(sib)) book.cancel(sib, 'oco', nowMs, false);
+      // The position can be smaller than when the bracket was placed: part of it may have been sold.
+      book.update(o.id, { status: 'filled', lots: leg.lots, executed_price: price, executed_at: iso(nowMs) });
+      book.events.push({ orderId: o.id, type: 'filled', category: o.order_category, label: contractLabel(o), price, realized: closed.realized, closedLots: leg.lots, openedLots: 0 });
+      for (const sib of [...book.orders]) if (sib.id !== o.id && sib.bracket_group_id === o.bracket_group_id && isActive(sib)) book.cancel(sib, 'oco', nowMs, false);
+      cancelOrphanExits(book, nowMs);
     }
   }
 }
@@ -271,17 +311,19 @@ export function placeLimitOrder(account: FnoAccount, orders: FnoOrder[], input: 
   const { inst, expiry, leg, timeInForce } = input;
   const limit = roundToTick(input.limitPrice, inst.tickSize);
   if (!(limit > 0)) throw new Error('Enter a limit premium above zero.');
-  const open = isFnoMarketOpen(nowMs);
+  const open = openFor(inst, nowMs);
   if (timeInForce === 'IOC' && !open) throw new Error('IOC orders need an open market. Use DAY to queue for the next session.');
-  const day = sessionDayFor(nowMs);
-  if (day > expiry || expiryMs(effectiveExpiryDay(expiry)) <= nowMs) throw new Error('This contract expires before the order could trade.');
-  const lock = limitLock(leg, limit, inst, expiry, input.market, ctx.marginPct);
-  const book = new Book(lockFunds(account, lock), orders);
+  const day = sessionDayFor(nowMs, inst);
+  if (day > expiry || contractOver(inst, expiry, nowMs)) throw new Error('This contract expires before the order could trade.');
+  const { lock, closingLots } = orderLock(account, orders, leg, limit, inst, expiry, input.market, ctx.marginPct);
+  // An order that only closes may always be placed, like a square-off, even when cash is used up.
+  const exitOnly = closingLots === leg.lots;
+  const book = new Book(exitOnly && availableCash(account) < lock ? { ...account, blocked: r2(account.blocked + lock) } : lockFunds(account, lock), orders);
   const order: FnoOrder = {
     id: input.id, instrument: inst.symbol, expiry, kind: leg.kind, option_type: leg.optionType ?? null, strike: leg.strike ?? null,
     side: leg.side, lots: leg.lots, lot_size: inst.lotSize, order_category: 'limit', limit_price: limit, stop_loss_price: null, target_price: null,
     time_in_force: timeInForce, status: open ? 'open' : 'pending', locked_amount: lock, trading_day: day, executed_price: null, executed_at: null,
-    cancelled_at: null, cancel_reason: null, parent_order_id: null, bracket_group_id: null, position_id: null, created_at: iso(nowMs), metadata: { marginPct: ctx.marginPct },
+    cancelled_at: null, cancel_reason: null, parent_order_id: null, bracket_group_id: null, position_id: null, created_at: iso(nowMs), metadata: { marginPct: ctx.marginPct, closingLots, exitOnly },
   };
   book.add(order);
   if (open) {
@@ -299,9 +341,11 @@ export function modifyLimitOrder(account: FnoAccount, orders: FnoOrder[], orderI
   if (!o || !isActive(o) || o.order_category !== 'limit') throw new Error('This order is no longer open.');
   const limit = roundToTick(limitPrice, inst.tickSize);
   if (!(limit > 0)) throw new Error('Enter a limit premium above zero.');
-  const lock = limitLock(orderLeg(o), limit, { ...inst, lotSize: o.lot_size }, o.expiry, market, ctx.marginPct);
-  const book = new Book(lockFunds(releaseFunds(account, o.locked_amount), lock), orders);
-  book.update(o.id, { limit_price: limit, locked_amount: lock, metadata: { ...o.metadata, marginPct: ctx.marginPct } });
+  const released = releaseFunds(account, o.locked_amount);
+  const { lock, closingLots } = orderLock(released, orders, orderLeg(o), limit, { ...inst, lotSize: o.lot_size }, o.expiry, market, ctx.marginPct, o.id);
+  const exitOnly = isExitOnly(o) || closingLots === o.lots;
+  const book = new Book(exitOnly && availableCash(released) < lock ? { ...released, blocked: r2(released.blocked + lock) } : lockFunds(released, lock), orders);
+  book.update(o.id, { limit_price: limit, locked_amount: lock, metadata: { ...o.metadata, marginPct: ctx.marginPct, closingLots, exitOnly } });
   evaluate(book, { ...ctx, market: s => (s === o.instrument ? market : ctx.market(s)) });
   return book.result();
 }
@@ -312,7 +356,8 @@ export interface BracketInput { entryOrderId: string; positionId: string; inst: 
 export function placeBracketOrder(account: FnoAccount, orders: FnoOrder[], input: BracketInput, ctx: BookContext): BookResult {
   const { nowMs } = ctx;
   const { inst, expiry, leg, market } = input;
-  if (!isFnoMarketOpen(nowMs)) throw new Error('Bracket orders enter at market and need an open session.');
+  if (!openFor(inst, nowMs)) throw new Error('Bracket orders enter at market and need an open session.');
+  if (closableLots(account, { instrument: inst.symbol, expiry, lotSize: inst.lotSize }, leg) > 0) throw new Error(`You already hold the other side of this contract. Close it with a market or limit order first, then place the bracket.`);
   const price = priceLeg(leg, inst, expiry, market);
   const sl = roundToTick(input.stopLoss, inst.tickSize), target = roundToTick(input.target, inst.tickSize);
   const invalid = validateBracketLevels(leg.side, price, sl, target);
@@ -322,7 +367,7 @@ export function placeBracketOrder(account: FnoAccount, orders: FnoOrder[], input
   const groupId = input.entryOrderId;
   const base = {
     instrument: inst.symbol, expiry, kind: leg.kind, option_type: leg.optionType ?? null, strike: leg.strike ?? null, lots: leg.lots, lot_size: inst.lotSize,
-    stop_loss_price: sl, target_price: target, time_in_force: 'DAY' as const, locked_amount: 0, trading_day: sessionDayFor(nowMs),
+    stop_loss_price: sl, target_price: target, time_in_force: 'DAY' as const, locked_amount: 0, trading_day: sessionDayFor(nowMs, inst),
     cancelled_at: null, cancel_reason: null, bracket_group_id: groupId, position_id: input.positionId, created_at: iso(nowMs), metadata: {},
   };
   const exitSide: Side = leg.side === 'buy' ? 'sell' : 'buy';

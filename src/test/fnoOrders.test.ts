@@ -83,7 +83,7 @@ describe('F&O limit orders', () => {
 
   it('expires DAY orders at the session close and releases the lock', () => {
     const placed = placeLimitOrder(account, [], { id: crypto.randomUUID(), inst: NIFTY, expiry, leg: atmCall, limitPrice: 10, timeInForce: 'DAY', market: mkt(24000) }, ctx(24000));
-    const afterClose = Date.parse('2026-11-03T15:31:00+05:30');
+    const afterClose = Date.parse('2026-11-03T15:41:00+05:30'); // 15:40 until the closing auction of December
     const r = runOrderBook(placed.account, placed.orders, ctx(24000, afterClose));
     expect(r.orders[0].status).toBe('cancelled');
     expect(r.orders[0].cancel_reason).toBe('day_expired');

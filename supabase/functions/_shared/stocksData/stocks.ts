@@ -328,7 +328,7 @@ export async function fetchStockChart(symbol: string, params: { intervalInMinute
     endTimeInMillis: String(params.endTimeInMillis),
   });
   const url = `${upstreamBase()}/v1/api/charting_service/v4/chart/exchange/${exchange}/segment/CASH/${encodeURIComponent(symbol)}?${qs}`;
-  return fetchJson<ChartResponse>(url, 15_000);
+  return fetchJson<ChartResponse>(url, 8_000);
 }
 
 export interface CompanyHeader {

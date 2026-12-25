@@ -1,4 +1,4 @@
-import { formatMoneyINR } from '@/lib/exchangeRate';
+import { formatMoneyINR, formatPrice as formatLivePrice } from '@/lib/exchangeRate';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
@@ -7,6 +7,9 @@ import { type RecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { getSymbolDirectory } from '@/lib/symbolDirectory';
+import { useLiveStockPrices } from '@/hooks/useLivePrice';
+import { US_STOCK_SET } from '@/data/usStockUniverse';
+import type { LiveQuote } from '@/stores/liveMarketStore';
 
 const INDIAN_INDICES = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
 const isIndianYahoo = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.has(y));
@@ -23,9 +26,13 @@ async function loadSymbolRegions(): Promise<Record<string, 'IN' | 'US'>> {
   return map;
 }
 
+const isUsStock = (symbol: string) => US_STOCK_SET.has(symbol.toUpperCase());
 const formatPrice = (price: number) => price > 0 ? formatMoneyINR(price, { decimals: 2 }) : '—';
 
-export function RecentlyViewedItem({ stock, onClick }: { stock: RecentlyViewedStock; onClick: () => void }) {
+// The saved price is the one from the last visit; it only fills the moment until the live one arrives.
+export function RecentlyViewedItem({ stock, live, onClick }: { stock: RecentlyViewedStock; live?: LiveQuote; onClick: () => void }) {
+  const fresh = live && live.price > 0 ? live : null;
+  const changePercent = fresh?.changePct ?? stock.changePercent;
   return (
     <button
       type="button"
@@ -36,10 +43,12 @@ export function RecentlyViewedItem({ stock, onClick }: { stock: RecentlyViewedSt
         <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
       </div>
       <p className="truncate text-[11px] font-semibold text-foreground">{displayStockSymbol(stock.symbol)}</p>
-      <p className="truncate text-[10px] font-semibold text-foreground">{formatPrice(stock.price)}</p>
-      <p className={`truncate text-[10px] font-medium ${stock.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-        {stock.changePercent >= 0 ? '+' : ''}{stock.changePercent.toFixed(2)}%
-      </p>
+      <p className="truncate text-[10px] font-semibold text-foreground">{fresh ? formatLivePrice(fresh.price, isUsStock(stock.symbol) ? 'USD' : 'INR', { decimals: 2 }) : formatPrice(stock.price)}</p>
+      {fresh || stock.price > 0 ? (
+        <p className={`truncate text-[10px] font-medium ${changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+          {changePercent >= 0 ? '+' : ''}{changePercent.toFixed(2)}%
+        </p>
+      ) : <p className="text-[10px] font-medium text-muted-foreground">—</p>}
     </button>
   );
 }
@@ -65,6 +74,10 @@ export default function RecentlyViewedStocks() {
       return inMarketEnabled;
     })
     .slice(0, 6);
+  const live = useLiveStockPrices(visibleItems.map(({ symbol }) => ({
+    key: symbol.toUpperCase(),
+    meta: isUsStock(symbol) ? { yahooSymbol: symbol, region: 'US' as const } : { yahooSymbol: `${symbol}.NS`, region: 'IN' as const },
+  })));
 
   if (visibleItems.length === 0) return null;
 
@@ -76,7 +89,7 @@ export default function RecentlyViewedStocks() {
         <h2 className="text-[13px] font-medium text-foreground">Recently Viewed</h2>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
-        {visibleItems.map((stock) => <RecentlyViewedItem key={stock.symbol} stock={stock} onClick={() => openStock(stock.symbol)} />)}
+        {visibleItems.map((stock) => <RecentlyViewedItem key={stock.symbol} stock={stock} live={live[stock.symbol.toUpperCase()]} onClick={() => openStock(stock.symbol)} />)}
       </div>
     </section>
   );

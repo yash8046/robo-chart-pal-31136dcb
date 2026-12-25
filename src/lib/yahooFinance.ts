@@ -160,8 +160,9 @@ function releaseSlot() {
   waiters.shift()?.();
 }
 
-const isTransient = (msg: string) =>
-  /503|degraded|temporarily unavailable|failed to fetch|network|timeout|429/i.test(msg);
+// "Failed to send a request" is how the client reports that no answer came at all.
+export const isTransient = (msg: string) =>
+  /^(?:429|5\d\d):|degraded|temporarily unavailable|failed to (?:fetch|send)|network|timeout|timed out/i.test(msg);
 
 async function invokeYahoo(
   symbol: string,
@@ -175,6 +176,7 @@ async function invokeYahoo(
   try {
     let lastError: Error | null = null;
 
+    const startedAt = Date.now();
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const { data, error } = await supabase.functions.invoke('yahoo-finance', {
@@ -193,7 +195,8 @@ async function invokeYahoo(
         return data as YahooResponse;
       } catch (e) {
         lastError = e instanceof Error ? e : new Error(String(e));
-        if (!isTransient(lastError.message) || attempt === 2) break;
+        // Two tries that both ran into the time limit are enough; the screen offers the next one.
+        if (!isTransient(lastError.message) || attempt === 2 || Date.now() - startedAt > 20_000) break;
         // 400ms → 1200ms with jitter, letting the edge runtime recover.
         await new Promise(r => setTimeout(r, 400 * (attempt + 1) * (1 + Math.random())));
       }

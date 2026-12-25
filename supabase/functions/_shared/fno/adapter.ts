@@ -2,7 +2,8 @@ import { SourceError, type ContractKind, type Instrument, type Policy, type Righ
 export interface SourceAdapter {
   id: string; rights: Rights; testOnly?: boolean;
   discover(): Promise<Instrument[]>;
-  fetch(instrument: Instrument, kind: ContractKind, ingestedAt: string): Promise<Snapshot>;
+  /** Options come one expiry at a time: the nearest, or the one asked for. */
+  fetch(instrument: Instrument, kind: ContractKind, ingestedAt: string, expiry?: string): Promise<Snapshot>;
 }
 export function requireRights(adapter: SourceAdapter, policy: Policy, test = false) {
   const rights = adapter.rights;

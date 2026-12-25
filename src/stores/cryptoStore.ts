@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { coalesce } from '@/lib/coalesce';
 import { currentUser } from '@/lib/currentUser';
-import { getActiveCurrency, getCachedUsdToInrRate, getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatInCurrency, getActiveCurrency, getCachedUsdToInrRate, getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
 import { keepNewerPrice } from '@/lib/positionValue';
 import { fetchLiveTicker, fetchAllTickers } from '@/lib/binanceApi';
@@ -11,10 +11,14 @@ import { logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { requireAuth } from '@/lib/guestMode';
 import { tradingLedger } from '@/lib/localDb/storeAdapter';
+import { isGuestMode } from '@/lib/guestMode';
 import { moveToCloudLedger } from '@/lib/localDb/upgradeSync';
 import { paperTrade, isTradeSuccess } from '@/lib/paperTradeApi';
-import { placeLocalMarketBuy, placeLocalMarketSell, listLocalPositions, listLocalTrades, getLocalBalance } from '@/lib/localDb/tradingRepo';
-import { GUEST_USER_ID } from '@/lib/localDb/schema';
+import { placeLocalMarketBuy, placeLocalMarketSell, listLocalPositions, listLocalTrades, getLocalBalance } from '@/lib/localDb/deviceRepo';
+import { GUEST_USER_ID } from '@/lib/localDb/guestId';
+import { toast } from 'sonner';
+import { firstTime } from '@/lib/notificationEcho';
+import { orderFillCopy } from '../../supabase/functions/_shared/notificationCopy';
 
 export interface CryptoPosition {
   id: string;
@@ -161,31 +165,17 @@ async function migrateLegacyDeviceOrders(get: () => CryptoState, set: (p: Partia
   try { localStorage.setItem(flag, '1'); } catch { /* ignore */ }
 }
 
-function notifyCryptoFill(order: CryptoLimitOrder, res: Record<string, any>) {
-  getUserId().then((userId) => {
-    if (!userId) return;
-    const cat = order.orderCategory;
-    const eventId = cat === 'stop_loss' ? 'stop_loss_hit' : cat === 'target' ? 'take_profit_hit' : 'limit_executed';
-    const label = cat === 'stop_loss' ? 'Stop loss hit' : cat === 'target' ? 'Take profit hit' : 'Limit order executed';
-    const pushCategory = cat === 'stop_loss' ? 'stop_loss_hit' : cat === 'target' ? 'take_profit_hit' : 'limit_filled';
-    const fillUsd = Number(res.fill_price_usd);
-    const fillInr = Number(res.price);
-    const usdView = (order.displayCurrency || getActiveCurrency()) === 'USD';
-    supabase.functions.invoke('send-push', {
-      body: {
-        user_ids: [userId],
-        title: `${label}: ${order.pair}`,
-        body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ ${usdView ? `$${fillUsd.toFixed(2)}` : `₹${fillInr.toFixed(2)}`}`,
-        category: pushCategory,
-        ignore_quiet_hours: true,
-        ignore_daily_cap: true,
-        data: {
-          type: 'crypto_order_filled', crypto_event: eventId, pair: order.pair, orderId: order.id,
-          dedupe_key: `crypto_fill:${order.id}`, url: `/crypto/${encodeURIComponent(order.pair)}`,
-        },
-      },
-    }).catch(() => {});
-  }).catch(() => {});
+/** Shown at once; the server sends the push and the inbox entry with the same key. */
+function showCryptoFill(order: CryptoLimitOrder, res: Record<string, any>) {
+  if (!firstTime(`crypto_fill:${order.id}`)) return;
+  const usd = (order.displayCurrency || getActiveCurrency()) === 'USD';
+  const price = Number(usd ? res.fill_price_usd : res.account_price_inr ?? res.price);
+  const kind = order.orderCategory === 'stop_loss' || order.orderCategory === 'target' ? order.orderCategory : 'limit';
+  const { title, body } = orderFillCopy({
+    category: kind, symbol: order.pair, side: order.side, quantity: order.quantity,
+    fillPriceText: formatInCurrency(price, usd ? 'USD' : 'INR', { decimals: 2 }),
+  });
+  toast.success(title, { description: body });
 }
 
 export interface CryptoPair {
@@ -406,6 +396,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   loadFromDB: coalesce(async () => {
     try {
       const userId = await getUserId();
+      // Nobody has signed in or chosen guest mode yet: there is no ledger to read.
+      if (!userId && !isGuestMode()) return;
       if (await tradingLedger(userId) === 'device') {
         const localUid = userId ?? GUEST_USER_ID;
         const bal = await getLocalBalance(localUid);
@@ -755,7 +747,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           const res = await paperTrade({ action: 'crypto_fill_order', order_id: order.id });
           if (res?.result === 'success' && res?.order_id) {
             changed = true;
-            notifyCryptoFill(order, res);
+            showCryptoFill(order, res);
           } else if (res?.released !== undefined || res?.result === 'already_final_or_not_found') {
             changed = true;
           }

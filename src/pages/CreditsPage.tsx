@@ -5,6 +5,7 @@ import AnimatedNumber from '@/components/AnimatedNumber';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { AD_CREDITS_USED_UP, adCreditsUsedUp, useCredits } from '@/hooks/useCredits';
+import { planAdds, planFeatures } from '@/lib/planFeatures';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
 import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases, restorePurchases } from '@/lib/billingService';
@@ -28,125 +29,6 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 
-type PlanFeature = { label: string; ok?: boolean };
-
-const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', PlanFeature[]> = {
-  starter_plus: [
-    { label: '20 Monthly Credits' },
-    { label: 'Basic AI Reports' },
-    { label: 'Cloud sync' },
-    { label: '10 SIP Limit' },
-    { label: 'Realtime market data', ok: false },
-    { label: 'Limit / AMO orders', ok: false },
-  ],
-  trader: [
-    { label: '100 Monthly Credits' },
-    { label: 'Realtime data · up to 12× faster' },
-    { label: 'Limit, AMO & bracket orders' },
-    { label: 'SIP (scheduled investing)' },
-    { label: 'Cloud sync across devices' },
-    { label: 'Ad-Free' },
-  ],
-  pro: [
-    { label: '250 Monthly Credits' },
-    { label: 'Realtime data · up to 12× faster' },
-    { label: 'Limit, AMO & bracket orders' },
-    { label: 'SIP (scheduled investing)' },
-    { label: 'Cloud sync across devices' },
-    { label: 'Ad-Free' },
-  ],
-};
-
-/**
- * Plan progression model for the pricing cards.
- * Every claim below maps 1:1 to an entitlement that already exists in
- * PLAN_LIMITS / COMPACT_FEATURES — no invented differentiators.
- */
-type PlanDetail = {
-  tagline: string;
-  badge?: string;
-  credits: number;
-  creditDelta?: string;
-  core: { label: string; sub?: string }[];
-  upgradeTitle?: string;
-  upgrade?: string[];
-  missingTitle?: string;
-  missing?: { label: string; sub: string }[];
-  nextHint?: string;
-};
-
-const PLAN_DETAILS: Record<'starter_plus' | 'trader' | 'pro', PlanDetail> = {
-  starter_plus: {
-    tagline: 'For casual users',
-    credits: 20,
-    core: [
-      { label: '20 Monthly Credits', sub: 'Refills on each billing cycle' },
-      { label: 'Basic AI Reports' },
-      { label: 'Cloud sync across devices', sub: 'Free trades stay on-device; Basic uploads to cloud' },
-      { label: '10 SIP Limit', sub: 'Up to 10 active SIPs' },
-    ],
-    missingTitle: "You're missing",
-    missing: [
-      { label: 'Realtime market data', sub: 'Free + Basic get a slower refresh; Pro/Elite stream up to 12× faster' },
-      { label: 'Limit / AMO / bracket orders', sub: 'Need the server scheduler — Pro only' },
-      { label: 'Unlimited SIPs', sub: 'Basic is limited to 10 SIPs' },
-      { label: 'Ad-Free', sub: 'Ads remain enabled on Basic' },
-      { label: '80 more monthly credits vs Pro', sub: 'Pro gives 100 monthly credits' },
-    ],
-    nextHint: 'Upgrade to Pro →',
-  },
-  trader: {
-    tagline: 'For regular users',
-    badge: 'Best value',
-    credits: 100,
-    creditDelta: '+80 vs Basic',
-    core: [
-      { label: '100 Monthly Credits', sub: 'Refills on each billing cycle' },
-      { label: 'Realtime market data · up to 12× faster', sub: 'WebSocket push, up to 12× faster than the Free HTTP poll' },
-      { label: 'Limit, AMO & bracket orders', sub: 'Server-executed order types' },
-      { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
-      { label: 'Cloud sync across devices' },
-      { label: 'Advance AI Analysis', sub: 'Deeper analysis than Basic AI Reports' },
-      { label: 'Ad-Free', sub: 'Use the app without advertisements' },
-    ],
-    upgradeTitle: 'Everything in Basic, plus',
-    upgrade: [
-      '80 additional monthly credits',
-      'Realtime data · up to 12× faster',
-      'Limit, AMO & bracket orders',
-      'SIP + unlimited active plans',
-      'Ad-Free experience',
-    ],
-    missingTitle: 'Compared with Elite',
-    missing: [
-      { label: '150 more monthly credits', sub: 'Elite totals 250 monthly credits' },
-      { label: 'Higher monthly AI usage', sub: 'Elite suits heavier AI usage' },
-    ],
-    nextHint: 'Upgrade to Elite →',
-  },
-  pro: {
-    tagline: 'For power users',
-    badge: 'Premium',
-    credits: 250,
-    creditDelta: '+150 vs Pro',
-    core: [
-      { label: '250 Monthly Credits', sub: 'Refills on each billing cycle' },
-      { label: 'Realtime market data · up to 12× faster', sub: 'WebSocket push, up to 12× faster than the Free HTTP poll' },
-      { label: 'Limit, AMO & bracket orders' },
-      { label: 'SIP (scheduled investing)', sub: 'Unlimited SIPs, executed by our cron' },
-      { label: 'Cloud sync across devices' },
-      { label: 'Advance AI Analysis' },
-      { label: 'Ad-Free' },
-    ],
-    upgradeTitle: 'Everything in Pro, plus',
-    upgrade: [
-      '150 additional monthly credits',
-      '250 monthly credits in total',
-      '2.5× the monthly credits of Pro',
-    ],
-  },
-};
-
 type PlanCard = {
   id: PlanType;
   name: string;
@@ -155,17 +37,16 @@ type PlanCard = {
   period: string;
   icon: typeof Zap;
   tone: 'starter' | 'trader' | 'pro';
-  features: PlanFeature[];
-  detailKey: 'starter_plus' | 'trader' | 'pro';
   ctaLabel: string;
+  tagline: string;
   offerBadge?: string | null;
   offerToken?: string;
 };
 
-const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'starter' | 'trader' | 'pro'; ctaLabel: string; featuresKey: 'starter_plus' | 'trader' | 'pro' }> = {
-  basic: { name: 'Basic', icon: Zap,   tone: 'starter', ctaLabel: 'Get Started', featuresKey: 'starter_plus' },
-  pro:   { name: 'Pro',   icon: Star,  tone: 'trader',  ctaLabel: 'Go Pro',      featuresKey: 'trader' },
-  elite: { name: 'Elite', icon: Crown, tone: 'pro',     ctaLabel: 'Go Elite',    featuresKey: 'pro' },
+const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'starter' | 'trader' | 'pro'; ctaLabel: string; tagline: string }> = {
+  basic: { name: 'Basic', icon: Zap,   tone: 'starter', ctaLabel: 'Get Started', tagline: 'Practise regularly and keep your trades' },
+  pro:   { name: 'Pro',   icon: Star,  tone: 'trader',  ctaLabel: 'Go Pro', tagline: 'Live prices, no ads and more AI' },
+  elite: { name: 'Elite', icon: Crown, tone: 'pro',     ctaLabel: 'Go Elite', tagline: 'For heavy AI use' },
 };
 const PLAN_ORDER: PlanCode[] = ['basic', 'pro', 'elite'];
 
@@ -467,8 +348,7 @@ export default function CreditsPage() {
         period: period === 'yearly' ? '/year' : '/month',
         icon: meta.icon,
         tone: meta.tone,
-        features: COMPACT_FEATURES[meta.featuresKey],
-        detailKey: meta.featuresKey,
+        tagline: meta.tagline,
         ctaLabel: bestOffer?.hasFreeTrial ? 'Start Free Trial' : meta.ctaLabel,
         offerBadge: bestOffer?.badge ?? null,
         offerToken: bestOffer?.offer.offerToken,
@@ -780,35 +660,6 @@ export default function CreditsPage() {
   // Unified plan feature list — every feature shown for every plan,
   // with ✓ if included and ✗ if not, sourced from PLAN_LIMITS so it always
   // matches the actual subscription capabilities.
-  const planFeatureList = useMemo(() => {
-    const l = planLimits;
-    return [
-      {
-        label: l.monthlyCredits > 0 ? `${l.monthlyCredits} Monthly Credits` : 'No Monthly Credits',
-        ok: l.monthlyCredits > 0,
-      },
-      {
-        label: l.noAds ? 'Ad-Free Experience' : 'No Ad-Free Experience',
-        ok: l.noAds,
-      },
-      {
-        label: l.maxSips === Infinity ? 'Unlimited SIPs' : `${l.maxSips} SIPs Max`,
-        ok: true,
-      },
-      {
-        label: l.fullHistory ? 'Full Trade History' : '7-Day Trade History',
-        ok: true,
-      },
-      {
-        label: l.detailedReports ? 'Advance AI Analysis' : 'No Advance AI Analysis',
-        ok: l.detailedReports,
-      },
-      {
-        label: l.priorityProcessing ? 'Priority Processing' : 'No Priority Processing',
-        ok: l.priorityProcessing,
-      },
-    ];
-  }, [planLimits]);
   const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
   const planExpiryInfo = isPaidPlan && billingEnd
     ? (() => {
@@ -1013,19 +864,16 @@ export default function CreditsPage() {
               }}
             >
               <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Your plan</p>
+                <p className="text-xs text-muted-foreground">Your plan</p>
                 <p className="mt-0.5 text-sm font-black text-foreground">
-                  {isPaidPlan ? `${planLimits.label} · cloud-synced` : 'Free · on-device'}
+                  {planLimits.label}
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {isPaidPlan
-                    ? 'Trades sync across devices · realtime market data · monthly credits'
+                    ? `Trades saved to your account · ${plan === 'starter_plus' ? 'standard price updates' : 'live prices, no ads'} · monthly credits`
                     : 'Trades saved on this device · 5 s market data refresh · AI needs credits'}
                 </p>
               </div>
-              {!isPaidPlan && (
-                <Sparkles className="h-5 w-5 shrink-0 text-primary/60" />
-              )}
             </div>
 
             {/* Section 1 — Credit Packs (one-time purchases, shown first) */}
@@ -1059,11 +907,6 @@ export default function CreditsPage() {
                         boxShadow: pack.best ? '0 8px 28px hsl(var(--primary) / 0.18)' : 'none',
                       }}
                     >
-                      {pack.best && (
-                        <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-primary-foreground">
-                          Popular
-                        </span>
-                      )}
                       <span className="flex flex-col items-center">
                         <span className="font-mono text-2xl font-black leading-none text-foreground">{pack.credits}</span>
                         <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">credits</span>
@@ -1091,15 +934,8 @@ export default function CreditsPage() {
               {/* Intro */}
               <div className="mb-6 flex flex-col items-center gap-4 text-center">
                 <div className="space-y-1.5">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
-                    style={{ background: 'hsl(var(--background) / 0.5)', borderColor: 'hsl(var(--border) / 0.6)' }}
-                  >
-                    <Zap className="h-2.5 w-2.5 text-primary" /> Pricing
-                  </span>
-                  <h2 className="text-[22px] font-black leading-tight tracking-tight text-foreground">
-                    Choose the plan that matches<br />your investing journey
-                  </h2>
+                  <h2 className="text-[22px] font-black leading-tight tracking-tight text-foreground">Plans</h2>
+                  <p className="text-sm text-muted-foreground">Change or cancel at any time.</p>
                 </div>
 
                 {/* Segmented toggle */}
@@ -1155,32 +991,20 @@ export default function CreditsPage() {
               <div className="grid grid-cols-1 gap-4 pb-20 sm:grid-cols-3 sm:gap-5 sm:pb-0">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
-                  const isPopular = p.id === 'trader';
-                  const isElite = p.id === 'pro';
-                  const d = PLAN_DETAILS[p.detailKey];
                   const Icon = p.icon;
                   const productId = billingCycle === 'yearly'
                     ? getYearlyProductId(p.id as keyof typeof PLAY_PRODUCT_IDS.yearly, isNative)
                     : PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
                   const loadingThis = billingLoading === productId;
-                  const tierBadge = isPopular ? 'Best Value' : isElite ? 'Premium' : null;
 
                   return (
                     <article
                       key={p.id}
                       id={`plan-card-${p.id}`}
                       className={cn(
-                        'relative flex min-w-0 scroll-mt-24 flex-col rounded-2xl border p-4 backdrop-blur-xl transition-all duration-300 ease-material sm:p-5',
-                        // Mobile: surface the Best Value (₹299) plan first.
-                        isPopular && 'order-first sm:order-none'
+                        'relative flex min-w-0 scroll-mt-24 flex-col rounded-2xl border bg-card p-5',
+                        isCurrent ? 'border-primary/50' : 'border-border/60',
                       )}
-                      style={{
-                        background: 'hsl(var(--card) / 0.72)',
-                        borderColor: isCurrent || isPopular ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--border) / 0.55)',
-                        boxShadow: isPopular
-                          ? '0 8px 28px -14px hsl(var(--primary) / 0.55)'
-                          : '0 4px 18px -12px hsl(var(--foreground) / 0.30)',
-                      }}
                     >
                       {/* Header row: icon + name + badge */}
                       <div className="flex items-start gap-3">
@@ -1193,22 +1017,6 @@ export default function CreditsPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-[16px] font-bold leading-none tracking-tight text-foreground">{p.name}</h3>
-                            {tierBadge && (
-                              <span
-                                className={cn(
-                                  'rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.1em]',
-                                  isPopular ? 'text-primary' : 'text-muted-foreground'
-                                )}
-                                style={{
-                                  background: isPopular
-                                    ? 'hsl(var(--primary) / 0.14)'
-                                    : 'hsl(var(--muted) / 0.5)',
-                                  border: isPopular ? '1px solid hsl(var(--primary) / 0.35)' : undefined,
-                                }}
-                              >
-                                {tierBadge}
-                              </span>
-                            )}
                             {p.offerBadge && (
                               <span
                                 className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.1em] text-muted-foreground"
@@ -1218,9 +1026,7 @@ export default function CreditsPage() {
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
-                            {d.tagline}
-                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">{p.tagline}</p>
                         </div>
                         <div className="shrink-0 text-right">
                           <div className="text-[20px] font-black leading-none tracking-tight text-foreground">{p.price}</div>
@@ -1228,93 +1034,14 @@ export default function CreditsPage() {
                         </div>
                       </div>
 
-                      {/* Credits box — identical style across plans */}
-                      <div
-                        className="mt-4 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5"
-                        style={{
-                          background: 'hsl(var(--muted) / 0.35)',
-                          border: '1px solid hsl(var(--border) / 0.5)',
-                        }}
-                      >
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-[22px] font-black leading-none tracking-tight text-foreground">{d.credits}</span>
-                          <span className="text-[11px] font-semibold text-foreground/70">Monthly Credits</span>
-                        </div>
-                        {d.creditDelta && (
-                          <span className="text-[10.5px] font-bold text-muted-foreground">{d.creditDelta}</span>
-                        )}
-                      </div>
-
-                      {/* Concise feature list */}
-                      <ul className="mt-3.5 flex flex-col gap-1.5">
-                        {d.core.map((f) => (
-                          <li key={f.label} className="flex items-center gap-2">
-                            <Check className="h-3 w-3 shrink-0 text-foreground/55" strokeWidth={3.5} />
-                            <span className="min-w-0 text-[12.5px] font-medium leading-[1.3] text-foreground/85">{f.label}</span>
+                      {p.id !== 'starter_plus' && <p className="mt-4 text-xs text-muted-foreground">Everything in {p.id === 'pro' ? 'Pro' : 'Basic'}, plus</p>}
+                      <ul className={cn('flex flex-col gap-2', p.id === 'starter_plus' ? 'mt-4' : 'mt-2')}>
+                        {(p.id === 'starter_plus' ? planFeatures(p.id) : planAdds(p.id)).map(f => (
+                          <li key={f.key} className="flex items-start gap-2 text-[13px] leading-snug text-foreground/90">
+                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={3} />{f.label}
                           </li>
                         ))}
                       </ul>
-
-                      {/* Upgrade highlights (Pro / Elite) */}
-                      {d.upgrade && d.upgrade.length > 0 && (
-                        <div
-                          className="mt-3.5 rounded-xl px-3 py-2.5"
-                          style={{ background: 'hsl(var(--muted) / 0.28)', border: '1px solid hsl(var(--border) / 0.45)' }}
-                        >
-                          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">
-                            {d.upgradeTitle}
-                          </p>
-                          <ul className="mt-2 flex flex-col gap-1.5">
-                            {d.upgrade.map((u) => (
-                              <li key={u} className="flex items-center gap-2">
-                                {isElite ? (
-                                  <Crown className="h-3 w-3 shrink-0 text-foreground/60" />
-                                ) : (
-                                  <Star className="h-3 w-3 shrink-0 text-foreground/60" />
-                                )}
-                                <span className="min-w-0 text-[12px] font-medium leading-[1.3] text-foreground/85">{u}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {/* Missing / compared-with card */}
-                      {d.missing && d.missing.length > 0 && (
-                        <div
-                          className="mt-3 rounded-xl px-3 py-2.5"
-                          style={{ background: 'hsl(var(--muted) / 0.18)', border: '1px dashed hsl(var(--border) / 0.55)' }}
-                        >
-                          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">
-                            {d.missingTitle}
-                          </p>
-                          <ul className="mt-2 flex flex-col gap-2">
-                            {d.missing.map((m) => (
-                              <li key={m.label} className="flex items-start gap-2">
-                                <X className="mt-[2px] h-3 w-3 shrink-0 text-muted-foreground" strokeWidth={3} />
-                                <span className="min-w-0">
-                                  <span className="block text-[12px] font-semibold leading-[1.3] text-foreground/80">{m.label}</span>
-                                  <span className="block text-[10.5px] font-medium leading-[1.3] text-muted-foreground">{m.sub}</span>
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                          {d.nextHint && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const targetId = p.id === 'trader' ? 'pro' : 'trader';
-                                document
-                                  .getElementById(`plan-card-${targetId}`)
-                                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                              }}
-                              className="mt-1.5 min-h-8 text-[11px] font-bold text-primary underline-offset-2 transition-opacity hover:underline active:opacity-70"
-                            >
-                              {d.nextHint}
-                            </button>
-                          )}
-                        </div>
-                      )}
 
                       <div className="flex-1" />
 
@@ -1391,51 +1118,23 @@ export default function CreditsPage() {
                           );
                         })()}
                         <div className="min-w-0">
-                          <h3 className="text-[20px] font-bold leading-tight tracking-tight text-foreground">
-                            {planLimits.label} Plan
-                          </h3>
+                          <p className="text-xs text-muted-foreground">Your plan</p>
+                          <h3 className="text-[20px] font-bold leading-tight tracking-tight text-foreground">{planLimits.label}</h3>
                         </div>
                       </div>
-                      <span
-                        className="shrink-0 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider"
-                        style={{
-                          background: 'hsl(var(--primary) / 0.12)',
-                          color: 'hsl(var(--primary))',
-                        }}
-                      >
-                        Current Plan
-                      </span>
                     </div>
                   </div>
 
                   {/* Plan Features — unified list with ✓ / ✗ for every plan */}
                   <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
                   <div className="relative px-5 py-4">
-                    <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
-                      Plan Features
-                    </p>
-                    <div className="flex flex-col">
-                      {planFeatureList.map((feature) => (
-                        <div
-                          key={feature.label}
-                          className="flex h-11 items-center gap-3 border-b last:border-b-0"
-                          style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
-                        >
-                          {feature.ok ? (
-                            <Check className="h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />
-                          ) : (
-                            <X className="h-4 w-4 shrink-0 text-loss/70" strokeWidth={2.5} />
-                          )}
-                          <span
-                            className={`text-[14px] font-medium ${
-                              feature.ok ? 'text-foreground/90' : 'text-foreground/55'
-                            }`}
-                          >
-                            {feature.label}
-                          </span>
-                        </div>
+                    <ul className="flex flex-col gap-2.5">
+                      {planFeatures(plan).map(f => (
+                        <li key={f.key} className="flex items-start gap-3 text-sm text-foreground/90">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />{f.label}
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   </div>
                 </section>
               </div>
@@ -1463,7 +1162,7 @@ export default function CreditsPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold text-foreground">Watch Ads & Earn Credits</span>
-                    <span className="mt-0.5 block text-[11px] text-muted-foreground">+1 credit per ad · No daily limit</span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">1 credit per ad, up to 10 a day</span>
                   </span>
                   <span
                     className="grid h-8 w-8 shrink-0 place-items-center rounded-full border"

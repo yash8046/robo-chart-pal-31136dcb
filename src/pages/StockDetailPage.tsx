@@ -10,7 +10,9 @@ import { toast } from 'sonner';
 import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
-import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
+import { fetchYahooFinanceData, isTransient, YahooCandle } from '@/lib/yahooFinance';
+import { useAutoRetry } from '@/hooks/useAutoRetry';
+import { withinTime } from '../../supabase/functions/_shared/withinTime';
 import { useLiveStockPrice } from '@/hooks/useLivePrice';
 import { useLiveCadence } from '@/hooks/useLiveCadence';
 import { supabase } from '@/integrations/supabase/client';
@@ -199,7 +201,7 @@ function formatLargeNumber(n: number) {
 }
 
 /* ─── Candlestick Chart Component ─── */
-function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, yahooSymbol, marketRegion, loading, error, livePrice }: {
+function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, yahooSymbol, marketRegion, loading, error, livePrice, onRetry }: {
   candles: YahooCandle[];
   timeframe: string;
   onTimeframeChange: (tf: string) => void;
@@ -208,6 +210,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
   marketRegion: 'IN' | 'US';
   loading: boolean; error: string | null;
   livePrice: number;
+  onRetry: () => void;
 }) {
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('line');
   const [chartMenuOpen, setChartMenuOpen] = useState(false);
@@ -285,7 +288,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
         livePrice={timeframe === '1D' || intradaySeconds(timeframe) ? livePrice : undefined}
         sessionSeconds={timeframe === '1D' ? (marketRegion === 'IN' ? 22500 : 23400) : undefined}
         bucketSeconds={timeframe === '1D' ? 300 : intradaySeconds(timeframe) ?? undefined}
-        stockRegion={isIndianSymbol(yahooSymbol) ? 'IN' : 'US'} />
+        stockRegion={isIndianSymbol(yahooSymbol) ? 'IN' : 'US'} onRetry={onRetry} />
     </div>
   );
 }
@@ -565,14 +568,16 @@ export default function StockDetailPage() {
         ? fetchYahooFinanceData(inferredYahoo, TF_MAP[tf] || 'SD_1D', false, prefetchRegion, false, true) : null;
       // Attach rejection immediately while metadata is still being read.
       earlyHistory?.catch(() => {});
+      // Name and key figures are extras: a slow database must not hold up price and chart.
+      const rowRequest = reuse ? null : Promise.resolve(supabase
+        .from('watchlist_stocks')
+        .select('symbol, name, yahoo_symbol, stock_type, pe_ratio, market_cap, eps, revenue, dividend_yield, fundamentals_status, fundamentals_checked_at, fundamentals_source_symbol')
+        .in('symbol', candidateSymbols).maybeSingle());
       const [stockRowRes, rate, niftyRowsRes] = await Promise.all([
-        reuse ? Promise.resolve({ data: { ...existing, yahoo_symbol: existing.yahooSymbol } }) : supabase
-          .from('watchlist_stocks')
-          .select('symbol, name, yahoo_symbol, stock_type, pe_ratio, market_cap, eps, revenue, dividend_yield, fundamentals_status, fundamentals_checked_at, fundamentals_source_symbol')
-          .in('symbol', candidateSymbols).maybeSingle(),
+        rowRequest ? withinTime(rowRequest, 2500, { data: null }) : Promise.resolve({ data: { ...existing!, yahoo_symbol: existing!.yahooSymbol } }),
         reuse ? Promise.resolve(getCachedUsdToInrRate()) : getUsdToInrRate(),
-        isNifty50Page && !reuse ? supabase.from('watchlist_stocks').select('symbol, name, yahoo_symbol')
-          .in('symbol', [...NIFTY_50_SYMBOLS]).eq('is_active', true) : Promise.resolve({ data: null }),
+        isNifty50Page && !reuse ? withinTime(supabase.from('watchlist_stocks').select('symbol, name, yahoo_symbol')
+          .in('symbol', [...NIFTY_50_SYMBOLS]).eq('is_active', true), 6000, { data: null }) : Promise.resolve({ data: null }),
       ]);
       if (revision !== fetchRevision.current) return;
 
@@ -723,6 +728,10 @@ export default function StockDetailPage() {
       setLoading(false);
       setChartLoading(false);
       hasLoadedRef.current = true;
+      if (!stockRow) void rowRequest?.then(({ data: late }) => {
+        if (!late?.name || revision !== fetchRevision.current) return;
+        setData(prev => (prev && prev.yahooSymbol === yahooSym && prev.name === name ? { ...prev, name: displayStockSymbol(yahooSym, late.name) } : prev));
+      }, () => {});
 
       // the upstream overlay for Indian cash-segment stocks: the APK uses the upstream for the
       // live LTP + company header, so swap them in whenever the upstream can serve it.
@@ -918,6 +927,10 @@ export default function StockDetailPage() {
     fetchData(tf);
   }, [fetchData, chartTf, trackFeatureUse]);
 
+  const connectionProblem = !!fetchError && isTransient(fetchError);
+  const errorText = connectionProblem ? 'No answer from the server. Check your connection and try again.' : fetchError;
+  useAutoRetry(loading ? 'loading' : !data && connectionProblem ? 'failed' : 'done', () => { void fetchData(chartTf); });
+
   if (loading) {
     return (
       <div className="flex flex-col h-[100dvh] bg-background">
@@ -956,7 +969,7 @@ export default function StockDetailPage() {
         </div>
         <p className="text-sm font-semibold text-foreground">Stock data unavailable</p>
         <p className="text-[11px] text-muted-foreground/60 mt-1 text-center max-w-[260px]">
-          {fetchError || `We couldn't load details for ${symbol}. Please check the symbol or try again.`}
+          {errorText || `We couldn't load details for ${symbol}. Please check the symbol or try again.`}
         </p>
         <div className="flex gap-2 mt-5">
           <button onClick={() => navigate(-1)} className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-muted/20 transition-colors">
@@ -1082,7 +1095,8 @@ export default function StockDetailPage() {
         <StockChart
           livePrice={data.price}
           loading={chartLoading}
-          error={fetchError}
+          error={errorText}
+          onRetry={() => { void fetchData(chartTf); }}
           candles={chartCandles}
           timeframe={chartTf}
           onTimeframeChange={handleTimeframeChange}

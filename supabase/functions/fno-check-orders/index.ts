@@ -4,13 +4,12 @@ import { adminClient } from '../_shared/edgeGuard.ts';
 import { rejectUntrustedJobCaller } from '../_shared/auth/cronGuard.ts';
 import { createPushBatcher, must, startJobRun } from '../_shared/notifications/jobRun.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
-import { findInstrument, isFnoMarketOpen, istDate } from '../_shared/options/instruments.ts';
-import { loadQuote, marketOf } from '../_shared/options/quote.ts';
+import { findInstrument, isAnyFnoMarketOpen, isMarketOpenFor, istDate } from '../_shared/options/instruments.ts';
+import { marketLoader, marketOf } from '../_shared/options/quote.ts';
 import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
 import { canCheckFnoOrders, fnoFillOrder, quoteIsFresh, isOrderMaintenanceMinute } from '../_shared/options/orderWorker.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
 import type { FnoOrder, OrderEvent } from '../_shared/options/orders.ts';
-import type { MarketInputs } from '../_shared/options/chain.ts';
 import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -32,24 +31,15 @@ Deno.serve(async req => {
     const holidays = must('trading_holidays', await admin.from('trading_holidays')
       .select('exchange').eq('holiday_date', istDate(started)).eq('is_full_day', true).in('exchange', ['NSE', 'BSE'])) as { exchange: string }[];
     if (holidays.length) return json({ ok: true, skipped: 'trading_holiday' });
-    // At exactly the closing minute run maintenance only; no fresh trades at 15:30.
+    // At exactly a closing minute run maintenance only; nothing trades any more.
     const closeMinute = isOrderMaintenanceMinute(started);
-    if (!isFnoMarketOpen(started) && !closeMinute) return json({ ok: true, skipped: 'market_closed' });
+    if (!isAnyFnoMarketOpen(started) && !closeMinute) return json({ ok: true, skipped: 'market_closed' });
     claimed = must('fno_claim_order_tick', await admin.rpc('fno_claim_order_tick', { _token: token })) === true;
     if (!claimed) return json({ ok: true, skipped: 'overlap' });
     run = await startJobRun(admin, 'fno-check-orders');
     const counters = run.counters;
-    const quotes = new Map<string, MarketInputs | null>();
+    const prices = marketLoader();
     let conflicts = 0, fills = 0, failedAccounts = 0;
-    const quoteFor = async (symbol: string) => {
-      if (quotes.has(symbol)) return;
-      const inst = findInstrument(symbol);
-      if (!inst) { quotes.set(symbol, null); return; }
-      try {
-        const q = await loadQuote(inst);
-        quotes.set(symbol, quoteIsFresh(q.asOf, Date.now()) ? marketOf(q) : null);
-      } catch { quotes.set(symbol, null); }
-    };
     const config = must('worker cursor', await admin.from('fno_order_worker_config').select('cursor_user_id').eq('id', true).single()) as { cursor_user_id: string | null };
     let after = config.cursor_user_id;
     let more = true;
@@ -63,12 +53,15 @@ Deno.serve(async req => {
           const row = await loadFnoAccount(admin, user_id);
           if (!row) throw new Error('F&O account missing');
           const orders = must('orders', await admin.from('fno_orders').select('*').eq('user_id', user_id).in('status', ['pending', 'open'])) as FnoOrder[];
-          if (canCheckFnoOrders(Date.now(), settings)) await Promise.all([...new Set(orders.map(o => o.instrument))].map(quoteFor));
+          if (canCheckFnoOrders(Date.now(), settings)) await prices.need(orders.filter(o => {
+            const inst = findInstrument(o.instrument);
+            return inst && isMarketOpenFor(inst, Date.now());
+          }));
           const nowMs = Date.now();
           const marginPct = await effectiveFnoMargin(admin, user_id, settings.marginPct);
           const filled = await fnoFillOrder(row, orders, { ...settings, marginPct }, nowMs, s => {
-            const market = quotes.get(s);
-            return market && quoteIsFresh(market.nowMs, nowMs) ? { ...market, nowMs } : null;
+            const quote = prices.quote(s);
+            return quote && quoteIsFresh(quote.asOf, nowMs) ? marketOf(quote, nowMs) : null;
           }, {
             commit: async (_expected, result) => (await commitFnoAccount(admin, user_id, row, result))?.version ?? null,
           });
@@ -102,8 +95,8 @@ Deno.serve(async req => {
       });
     }
     await batcher.flush();
-    const details = { fills, conflicts, failed_accounts: failedAccounts, quote_symbols: quotes.size,
-      unavailable_symbols: [...quotes.values()].filter(q => q === null).length, elapsed_ms: Date.now() - started };
+    const details = { fills, conflicts, failed_accounts: failedAccounts, quote_symbols: prices.counts().symbols,
+      unavailable_symbols: prices.counts().unavailable, elapsed_ms: Date.now() - started };
     if (failedAccounts) await run.fail(new Error('Some accounts were deferred'), details);
     else await run.complete(details);
     return json({ ok: failedAccounts === 0, ...details });

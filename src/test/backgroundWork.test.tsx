@@ -1,8 +1,8 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mock = vi.hoisted(() => ({ close: vi.fn(), connect: vi.fn(), yahoo: vi.fn() }));
-vi.mock('@/lib/binanceApi', async original => ({ ...await original<object>(), connectAllMiniTickerWebSocket: mock.connect }));
+const mock = vi.hoisted(() => ({ close: vi.fn(), connect: vi.fn(), tickers: vi.fn(), yahoo: vi.fn() }));
+vi.mock('@/lib/binanceApi', async original => ({ ...await original<object>(), connectAllMiniTickerWebSocket: mock.connect, fetchAllTickers: mock.tickers }));
 vi.mock('@/lib/yahooFinance', async original => ({ ...await original<object>(), fetchYahooFinanceData: mock.yahoo }));
 vi.mock('@/hooks/useSupabaseAccessToken', () => ({ useSupabaseAccessToken: () => null }));
 vi.mock('@/lib/fno/liveClient', () => ({ fnoStreamUrl: () => 'wss://example.test/stream' }));
@@ -19,8 +19,9 @@ beforeEach(() => {
   hidden = false;
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
   mock.connect.mockImplementation(() => mock.close);
+  mock.tickers.mockResolvedValue(new Map());
 });
-afterEach(() => { cleanup(); stopLiveMarket(); useLiveMarketStore.setState({ cryptoSubs: {} }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); stopLiveMarket(); useLiveMarketStore.setState({ cryptoSubs: {}, cryptoPrices: {} }); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe('work the app does when nobody is looking', () => {
   it('keeps the all-coins feed closed unless a coin is on screen and the app is open', () => {
@@ -45,6 +46,31 @@ describe('work the app does when nobody is looking', () => {
     useLiveMarketStore.setState({ cryptoSubs: {} });
     vi.advanceTimersByTime(16_000);
     expect(mock.close).toHaveBeenCalledTimes(2);
+  });
+
+  // The feed names a coin only when it trades again; DOT stayed without a price for 18 seconds.
+  it('asks once for the price of coins the feed has not named yet and never replaces a newer one', async () => {
+    vi.useFakeTimers();
+    const ticker = (symbol: string, lastPrice: string) => ({ symbol, lastPrice, openPrice: '0.50', highPrice: '0.60', lowPrice: '0.40', volume: '10', quoteVolume: '5' });
+    let answer: (map: Map<string, unknown>) => void = () => {};
+    mock.tickers.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    startLiveMarket();
+    const { subscribeCrypto, setCryptoPrice } = useLiveMarketStore.getState();
+    const stops = ['DOTUSDT', 'LINKUSDT'].map(pair => subscribeCrypto(pair));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(mock.tickers.mock.calls).toEqual([[['DOTUSDT', 'LINKUSDT']]]);
+    setCryptoPrice('LINKUSDT', { price: 8, changePct: 1, ts: Date.now() });
+    answer(new Map([['DOTUSDT', ticker('DOTUSDT', '0.55')], ['LINKUSDT', ticker('LINKUSDT', '7')]]));
+    await vi.advanceTimersByTimeAsync(0);
+    const { cryptoPrices } = useLiveMarketStore.getState();
+    expect(cryptoPrices.DOTUSDT.price).toBe(0.55);
+    expect(cryptoPrices.DOTUSDT.changePct).toBeCloseTo(10);
+    expect(cryptoPrices.LINKUSDT.price).toBe(8);
+    // Everything on screen has a price now.
+    stops.push(subscribeCrypto('DOTUSDT'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(mock.tickers).toHaveBeenCalledTimes(1);
+    stops.forEach(stop => stop());
   });
 
   it('retries a stock that has no price yet every ten seconds, not every second', async () => {

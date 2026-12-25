@@ -21,6 +21,7 @@ import {
   Loader2,
   Magnet as MagnetIcon,
   Search as SearchIcon,
+  Settings2,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -37,13 +38,15 @@ import type { ChartPositionLine, LimitOrderLine } from './FnoTerminalChart';
 import { absChange, contractKey, futureContract as futureContractHelper, isWatched, toggleWatch, type FnoContractItem } from '@/lib/fno/explore';
 import { useFnoLiveChain, useFnoLiveFutures } from '@/lib/fno/liveChain';
 import { useFnoBatchTicks } from '@/lib/fno/batchStream';
+import { changeAtLastTrade } from '@/lib/fno/terminalFormat';
 import { useCadencePolicy } from '@/lib/useCadencePolicy';
 import { useSubscription } from '@/hooks/useSubscription';
 import FnoPositions from '../FnoPositions';
+import FnoTradeSheet, { type FnoTicket } from '../FnoTradeSheet';
 import FnoTerminalChart, { type FnoChartSource, type LatestBarSummary } from './FnoTerminalChart';
 import FnoTerminalOverlay, { FnoTerminalChartToolbar } from './FnoTerminalOverlay';
 import FnoChartAiInsight from './FnoChartAiInsight';
-import FnoTerminalTicket, { type OrderType } from './FnoTerminalTicket';
+import FnoTerminalTicket, { type OrderType, type TicketPayload } from './FnoTerminalTicket';
 import FnoChartLayoutSheet, { isChartLayoutMode, type ChartLayoutMode } from './FnoChartLayoutSheet';
 import FnoTimeframeSheet from './FnoTimeframeSheet';
 import FnoChainSheet from './FnoChainSheet';
@@ -51,11 +54,12 @@ import { useChainPrefs } from '@/lib/fno/chainPrefs';
 import type { LiveOptionQuote } from '@/lib/fno/chainRows';
 import { fnoContractCode } from '@/lib/fno/contractCode';
 import IndicatorManagerModal from '@/components/IndicatorManagerModal';
+import ChartSettingsSheet from '@/components/chart/ChartSettingsSheet';
+import { chartScope, useChartSettings } from '@/lib/chartSettings';
 import ChartDrawingTools from '@/components/ChartDrawingTools';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
-import { type FnoTerminalTicket as FnoTerminalTicketType } from './FnoTerminalOrderTicket';
 
 const CHART_LAYOUT_STORAGE_KEY = 'fno_chart_layout_mode:v1';
 const loadStoredLayout = (): ChartLayoutMode | null => {
@@ -276,6 +280,8 @@ export default function FnoTerminalLayout({
     return () => clearInterval(id);
   }, []);
 
+  const chartPrefs = useChartSettings();
+  const [settingsSheet, setSettingsSheet] = useState(false);
   const [latestBar, setLatestBar] = useState<LatestBarSummary | null>(null);
   const [optionBar, setOptionBar] = useState<LatestBarSummary | null>(null);
   const [chartSource, setChartSource] = useState<FnoChartSource>(null);
@@ -316,7 +322,7 @@ export default function FnoTerminalLayout({
   const futuresExpiry = futuresContract?.expiry;
 
   const [ticketSide, setTicketSide] = useState<'CE' | 'PE'>(initialSide);
-  const ticket: FnoTerminalTicketType | null = useMemo(() => {
+  const ticket: TicketPayload | null = useMemo(() => {
     if (kind === 'futures') {
       const fexp = futuresExpiry ?? expiry;
       if (!fexp) return null;
@@ -391,12 +397,12 @@ export default function FnoTerminalLayout({
   const batchTicks = useFnoBatchTicks({
     contractIds: focusedContractId ? [focusedContractId] : [],
     exchange: inst.exchange,
-    cadenceMs: cadencePolicy.quoteIntervalMs,
+    cadenceMs: quote?.marketOpen === false ? 30_000 : cadencePolicy.quoteIntervalMs,
     enabled: mode === 'live' && !!focusedContractId,
   });
   const liveTick = focusedContractId ? batchTicks?.[focusedContractId] : undefined;
 
-  const contractLtp = useMemo(() => {
+  const feedLtp = useMemo(() => {
     if (liveTick?.ltp != null && liveTick.ltp > 0) return liveTick.ltp;
     if (!quote) return null;
     if (kind === 'futures') {
@@ -407,11 +413,17 @@ export default function FnoTerminalLayout({
     return oltp != null && oltp > 0 ? oltp : null;
   }, [liveTick, kind, futuresContract, optionQuote, quote]);
 
-  const contractChangePct = useMemo(() => {
+  const feedChangePct = useMemo(() => {
     if (liveTick?.dayChangePerc != null && liveTick.dayChangePerc !== 0) return liveTick.dayChangePerc;
     if (kind === 'futures') return futuresContract?.changePct ?? change;
     return optionQuote?.changePct ?? null;
   }, [liveTick, kind, futuresContract, optionQuote, change]);
+
+  // After the close the chart's last candle is the last trade, for every strike. The feed looks that up
+  // only around the money and sends the exchange's closing average for the rest.
+  const lastCandle = quote?.marketOpen === false && inst.exchange !== 'MCX' && Number(timeframe) < 1440 ? (kind === 'futures' ? latestBar : optionBar)?.close ?? null : null;
+  const contractLtp = lastCandle ?? feedLtp;
+  const contractChangePct = lastCandle ? changeAtLastTrade(feedLtp, feedChangePct, lastCandle) : feedChangePct;
 
   const tickSize = (kind === 'futures' ? quote?.futureTick : quote?.optionTick) ?? inst.tickSize ?? 0.05;
   const draftLimit = orderType === 'limit' && Number(limit) > 0 ? Number(limit) : null;
@@ -425,6 +437,7 @@ export default function FnoTerminalLayout({
       && (ticket?.kind === 'future' ? leg.kind === 'future' : leg.kind === 'option' && leg.optionType === ticket?.optionType && Number(leg.strike) === ticket?.strike);
   }), [account.data?.account.positions, symbol, ticket]);
   const [exiting, setExiting] = useState(false);
+  const [moreTicket, setMoreTicket] = useState<FnoTicket | null>(null);
   const positionLine: ChartPositionLine | null = useMemo(() => {
     if (!quote || !heldPositions.length) return null;
     let net = 0, pnl = 0, value = 0;
@@ -446,7 +459,7 @@ export default function FnoTerminalLayout({
       onExit: async () => {
         setExiting(true);
         try {
-          for (const p of heldPositions) await account.close.mutateAsync(p.id);
+          for (const p of heldPositions) await account.close.mutateAsync({ positionId: p.id });
           toast.success('Position closed');
         } catch (e) {
           toast.error(e instanceof Error ? e.message : 'Could not close the position');
@@ -476,13 +489,12 @@ export default function FnoTerminalLayout({
   // The opposite option contract id (CE ↔ PE) for the current expiry/strike.
   // Only used by the 'option-option' chart layout.
   const otherSide: 'CE' | 'PE' = ticketSide === 'CE' ? 'PE' : 'CE';
+  const otherQuote = optionRow ? (otherSide === 'CE' ? optionRow.ce : optionRow.pe) : null;
+  const otherLtp = otherQuote && otherQuote.ltp > 0 ? otherQuote.ltp : null;
   const otherSideContractId = useMemo(() => {
     if (kind !== 'options' || !expiry || strike == null) return null;
-    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry)) return null;
-    const [y, m] = expiry.split('-');
-    return `${symbol}${y.slice(2)}${months[Number(m) - 1]}${strike}${otherSide}`;
-  }, [kind, expiry, strike, symbol, otherSide]);
+    return (otherQuote as LiveOptionQuote | null)?.contractId ?? fnoContractCode({ symbol, type: otherSide, expiry, strike, mcx: inst.exchange === 'MCX', monthly: isMonthlyExpiry(inst, expiry) });
+  }, [kind, expiry, strike, symbol, otherSide, otherQuote, inst]);
 
   // Short labels shown on the chart-layout sheet cards. We expose the
   // option labels whenever a strike is available (it's auto-seeded to
@@ -651,18 +663,24 @@ export default function FnoTerminalLayout({
               canRedo={canRedo}
             />
           </div>
-          <IconBtn
-            label={magnetMode ? 'Magnet on' : 'Magnet off'}
-            onClick={() => setMagnetMode(m => !m)}
-          >
-            <MagnetIcon className={cn('h-3.5 w-3.5', magnetMode ? 'text-primary' : 'text-muted-foreground')} />
+          {/* Only while drawing: the magnet does nothing else, and the settings need the room on a phone. */}
+          {(drawingMode !== 'none' || magnetMode) && (
+            <IconBtn
+              label={magnetMode ? 'Magnet on' : 'Magnet off'}
+              onClick={() => setMagnetMode(m => !m)}
+            >
+              <MagnetIcon className={cn('h-3.5 w-3.5', magnetMode ? 'text-primary' : 'text-muted-foreground')} />
+            </IconBtn>
+          )}
+          <IconBtn label="Chart settings" onClick={() => setSettingsSheet(true)}>
+            <Settings2 className="h-3.5 w-3.5" />
           </IconBtn>
         </div>
       </div>
 
       {/* Chart — hero element. `min-h-0 flex-1` lets it absorb all free
           vertical space in the column. */}
-      <div className="relative min-h-[240px] flex-1 overflow-hidden bg-[hsl(var(--chart-bg))] max-md:mx-1 max-md:rounded-2xl">
+      <div style={chartScope(chartPrefs)} className="relative min-h-[240px] flex-1 overflow-hidden bg-[hsl(var(--chart-bg))] max-md:mx-1 max-md:rounded-2xl">
         <button
           type="button"
           onClick={() => setChromeCollapsed(c => !c)}
@@ -808,7 +826,7 @@ export default function FnoTerminalLayout({
                   symbol={otherSideContractId}
                   exchange={inst.exchange === 'BSE' ? 'BSE' : inst.kind === 'commodity' ? 'MCX' : 'NSE'}
                   intervalMinutes={timeframe as never}
-                  liveLtp={null}
+                  liveLtp={otherLtp}
                   yahooFallback={null}
                   scaleToIndianSpot={null}
                   resolveHint={{ symbol, kind: 'options', expiry, strike, side: otherSide }}
@@ -827,8 +845,8 @@ export default function FnoTerminalLayout({
                 <FnoTerminalOverlay
                   symbolLabel={`${symbol} ${fmtExpiry(expiry)} ${strike} ${otherSide}`}
                   timeframe={TIMEFRAMES.find(t => t.key === timeframe)?.label ?? `${timeframe}m`}
-                  ltp={null}
-                  changePct={null}
+                  ltp={otherLtp}
+                  changePct={otherQuote?.changePct ?? null}
                   changeAbs={null}
                   volume={null}
                   source={null}
@@ -870,6 +888,7 @@ export default function FnoTerminalLayout({
       title={hubTitle}
       onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate(inst.kind === 'commodity' ? '/mcx' : '/fno'); }}
       onOpenPositions={() => setPositionsSheet(true)}
+      onMoreOrders={() => setMoreTicket({ kind: ticket.kind, optionType: ticket.optionType, strike: ticket.strike, expiry: ticket.expiry, side: 'buy', type: 'bracket' })}
       ticket={ticket}
       quote={quote}
       symbolLabel={symbolLabel}
@@ -1090,7 +1109,7 @@ export default function FnoTerminalLayout({
                       sp.set('strike', String(cs));
                       sp.set('side', cside);
                       const base = ci.exchange === 'MCX' ? '/mcx' : '/fno';
-                      window.location.assign(`${base}?${sp.toString()}`);
+                      navigate(`${base}?${sp.toString()}`);
                       setInstSheet(false);
                       setInstSearch('');
                     }}
@@ -1257,16 +1276,15 @@ export default function FnoTerminalLayout({
           takes 65 % of the screen; on desktop it caps at 70 % so the chart
           still shows above. Dismiss on swipe-down / outside tap / X. */}
       <Sheet open={positionsSheet} onOpenChange={setPositionsSheet}>
-        <SheetContent side="bottom" className="z-[200] max-h-[70dvh] rounded-t-2xl border-t border-border/60 px-0">
-          {/* Drag handle — visual affordance; swipe-down dismissal is handled
-              by Radix's overlay click + ESC. */}
-          <div className="mx-auto mb-2 mt-1 h-1 w-10 rounded-full bg-border" aria-hidden />
-          <SheetHeader className="px-5 pb-1"><SheetTitle className="text-sm">Positions</SheetTitle></SheetHeader>
-          <div className="max-h-[62dvh] overflow-y-auto px-4 pb-6">
-            <FnoPositions marketOpen={!!quote?.marketOpen} />
+        <SheetContent side="bottom" className="z-[200] mx-auto flex max-h-[80dvh] w-full max-w-2xl flex-col gap-0 rounded-t-3xl border-x border-border/60 p-0">
+          <SheetHeader className="px-5 pb-3 pt-5 text-left"><SheetTitle>Positions</SheetTitle></SheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">
+            <FnoPositions />
           </div>
         </SheetContent>
       </Sheet>
+
+      <FnoTradeSheet ticket={moreTicket} quote={quote} onClose={() => setMoreTicket(null)} />
 
       {/* Chart layout picker — ZeroStake-equivalent sheet with 4 modes.
           Picking a mode dismisses the sheet; selection is persisted to
@@ -1321,6 +1339,7 @@ export default function FnoTerminalLayout({
         onPick={next => setTimeframe(next as TimeframeMinutes)}
         onToggleFav={toggleTfFav}
       />
+      <ChartSettingsSheet open={settingsSheet} onClose={() => setSettingsSheet(false)} />
       <IndicatorManagerModal
         open={indicatorsSheet}
         onClose={() => setIndicatorsSheet(false)}

@@ -2,6 +2,7 @@ import { formatPrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
+import { useLiveCryptoPrices } from '@/hooks/useLivePrice';
 import { type RecentlyViewedCrypto } from '@/lib/recentlyViewedCrypto';
 
 // Crypto prices are sourced in USD from Binance — convert to the active currency.
@@ -19,16 +20,24 @@ function RecentlyViewedCryptoItem({ crypto, onClick }: { crypto: RecentlyViewedC
       </div>
       <p className="truncate text-[11px] font-semibold text-foreground">{crypto.baseAsset}</p>
       <p className="truncate text-[10px] font-semibold text-foreground">{formatCryptoPrice(crypto.price)}</p>
-      <p className={`truncate text-[10px] font-medium ${crypto.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-        {crypto.changePercent >= 0 ? '+' : ''}{crypto.changePercent.toFixed(2)}%
-      </p>
+      {crypto.price > 0 ? (
+        <p className={`truncate text-[10px] font-medium ${crypto.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+          {crypto.changePercent >= 0 ? '+' : ''}{crypto.changePercent.toFixed(2)}%
+        </p>
+      ) : <p className="text-[10px] font-medium text-muted-foreground">—</p>}
     </button>
   );
 }
 
 export default function RecentlyViewedCrypto({ onSelect }: { onSelect: (symbol: string) => void }) {
   useActiveCurrency(); // re-render when currency toggles
-  const { recentlyViewed } = useCryptoPersonalization();
+  const { recentlyViewed: saved } = useCryptoPersonalization();
+  // The saved price is the one from the last visit; it only fills the moment until the live one arrives.
+  const live = useLiveCryptoPrices(saved.map((crypto) => crypto.symbol));
+  const recentlyViewed = saved.map((crypto) => {
+    const quote = live[crypto.symbol.toUpperCase()];
+    return quote && quote.price > 0 ? { ...crypto, price: quote.price, changePercent: quote.changePct } : crypto;
+  });
 
   if (recentlyViewed.length === 0) return null;
 

@@ -1,26 +1,19 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
+import { anonRateKey, authenticateOptional, priceRateLimit } from '../_shared/edgeGuard.ts';
 import { parseRequest, type DataResult, type Instrument } from '../_shared/fno/model.ts';
 import { filterContracts, IngestionService } from '../_shared/fno/pipeline.ts';
-import { isTradingDay } from '../_shared/tradingCalendar.ts';
+import { isAnyFnoMarketOpen, isFnoMarketOpen, isMcxMarketOpen } from '../_shared/options/instruments.ts';
+import { parseContracts, pickPrices } from '../_shared/fno/prices.ts';
 import { createLogger } from '../_shared/telemetry/logger.ts';
 import { readInstruments } from './store.ts';
 import { policy, source, STORELESS, store } from './config.ts';
 import { refreshLimited } from '../_shared/fno/refresh.ts';
 
-const nseOpen = (now: number) => {
-  const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  return isTradingDay(now, 'IN') && minutes >= 555 && minutes < 930;
-};
-const mcxOpen = (now: number) => {
-  const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  return isTradingDay(now, 'IN') && minutes >= 540 && minutes < 1410;
-};
-const marketOpen = (now: number) => nseOpen(now) || mcxOpen(now);
+const marketOpen = isAnyFnoMarketOpen;
 const logger = createLogger('fno-live');
 // Storeless mode has an empty in-memory cache on cold start; if we respect the
 // "market closed" gate the function returns `no_released_snapshot` forever outside
-// 09:15–15:30 IST because it never runs the first fetch. upstream actually serves the
+// session hours because it never runs the first fetch. upstream actually serves the
 // last-traded snapshot 24/7, so when storeless we force the gate open.
 const marketOpenEffective = STORELESS ? (() => true) : marketOpen;
 const service = new IngestionService(source, store, policy, Date.now, marketOpenEffective, false, data => logger.info('ingestion', data));
@@ -49,7 +42,12 @@ Deno.serve(async req => {
   if (auth.error) return auth.error;
   try {
     let input: ReturnType<typeof parseRequest>;
-    try { input = parseRequest(await req.json().catch(() => null)); } catch (error) { return respond({ error: error instanceof Error ? error.message : 'Invalid contract request.' }, 400); }
+    let priced: ReturnType<typeof parseContracts> = [];
+    try {
+      const body = await req.json().catch(() => null);
+      input = parseRequest(body);
+      if (input.operation === 'prices') priced = parseContracts((body as Record<string, unknown>).contracts);
+    } catch (error) { return respond({ error: error instanceof Error ? error.message : 'Invalid contract request.' }, 400); }
     const rateKey = auth.userId ?? anonRateKey(req);
     // 120 requests / 60 s = 2 req/s per user. Pro cadence (1 s poll on chain,
     // futures, quote) peaks at ~1 req/s per subscribed board → one subscribed
@@ -57,7 +55,7 @@ Deno.serve(async req => {
     // The server's single-flight memory cache (memorySeconds=2) deduplicates
     // concurrent requests for the same instrument so raising this ceiling does
     // NOT raise upstream upstream load — upstream is capped by UPSTREAM_MIN_INTERVAL.
-    const limit = await rateLimitCheck({ scope: 'fno-live', key: rateKey, max: 120, windowSeconds: 60 });
+    const limit = await priceRateLimit({ scope: 'fno-live', key: rateKey, max: 120, windowSeconds: 60 });
     // Expected feed throttling is an unavailable data state, not a runtime error.
     // Keep the same protective limit and tell every client when it can retry.
     if (!limit.allowed) return respond(refreshLimited(limit.retryAfterSeconds));
@@ -72,6 +70,19 @@ Deno.serve(async req => {
     // between releases used to fire a 400 here and surface as has_blank_screen
     // in the client's runtime-error telemetry.
     if (!instrument) return respond({ status: 'unavailable', code: 'not_configured', message: `Instrument ${input.underlying} is not available on the approved source.`, retryAfterSeconds: policy.refreshSeconds } satisfies DataResult);
+
+    // Exact contracts, across expiries and futures, for positions and order sheets.
+    if (input.operation === 'prices') {
+      const months = [...new Set(priced.filter(c => c.kind === 'option').map(c => c.expiry))];
+      const results = await Promise.all([
+        ...months.map(month => service.read(instrument, 'options', undefined, month)),
+        ...(priced.some(c => c.kind === 'future') ? [service.read(instrument, 'futures')] : []),
+      ]);
+      const answered = results.filter(r => r.status !== 'unavailable');
+      if (!answered.length) return respond(results[0]);
+      const snapshots = answered.map(r => r.snapshot);
+      return respond({ status: answered.length < results.length ? 'degraded' : 'available', prices: pickPrices(snapshots, priced), spot: snapshots[0].underlying.lastPrice, exchangeAt: snapshots[0].exchangeAt });
+    }
 
     // Quote operation: minimal underlying+expiries payload shaped like FnoQuote so
     // the UI's useFnoQuote can treat this project as a quote source for MCX/indices
@@ -117,7 +128,7 @@ Deno.serve(async req => {
           ivSource: 'fallback',
           asOf: Number.isFinite(exchangeAtMs) ? exchangeAtMs : Date.now(),
           pricedAt: Date.now(),
-          marketOpen: (instrument.exchange === 'MCX' ? mcxOpen : nseOpen)(Date.now()),
+          marketOpen: (instrument.category === 'commodity' ? isMcxMarketOpen : isFnoMarketOpen)(Date.now()),
           expiries,
           futuresExpiries,
           lotSize: defaultLot ?? 0,
@@ -129,7 +140,7 @@ Deno.serve(async req => {
       });
     }
 
-    const result = await service.read(instrument, input.kind, input.operation === 'replay' && input.at ? Date.parse(input.at) : undefined);
+    const result = await service.read(instrument, input.kind, input.operation === 'replay' && input.at ? Date.parse(input.at) : undefined, input.operation === 'replay' ? undefined : input.expiry);
     if (result.status === 'unavailable') return respond(result);
     const filtered = filterContracts(result.snapshot, input.expiry, Date.now(), input.operation === 'replay');
     if (input.expiry && filtered.code) return respond({ status: 'unavailable', code: filtered.code, message: 'The requested expiry has no available contracts.', retryAfterSeconds: policy.refreshSeconds });

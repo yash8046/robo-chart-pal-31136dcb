@@ -4,7 +4,7 @@
 
 | Part | How it goes live | Automatic? |
 |---|---|---|
-| Edge Functions (`supabase/functions/*`) | Own project: Supabase CLI. Lovable Cloud: Lovable agent. See [Two backends](../ARCHITECTURE.md#two-backends) | No: a push to GitHub alone does not deploy them |
+| Edge Functions (`supabase/functions/*`) | Own project: Supabase CLI. Lovable Cloud: Lovable agent. See [Two backends](ARCHITECTURE.md#two-backends) | No: a push to GitHub alone does not deploy them |
 | Database changes | Same split — see doc 05 | No |
 | Website (algoinsight.in, www) | Lovable **Publish** | **No** — needs Publish click |
 | Android app | `npm run android:sync` (builds first) → Android Studio release AAB → Play Console | No |
@@ -23,7 +23,7 @@ Publishing the website does **not** update installed apps; native apps bundle th
 - `ios:sync` runs Google sign-in config + Apple sign-in SPM + Google audience patches; `postinstall` repeats the patches.
 
 ## 4. Pending releases
-See [PROJECT_AUDIT_REPORT.md](../PROJECT_AUDIT_REPORT.md#release-order).
+See [PROJECT_AUDIT_REPORT.md](PROJECT_AUDIT_REPORT.md#release-order).
 
 ## 5. Daily operations
 Run the health checks in doc 04 §health: negative cash, stuck `email_dispatches` (pending/unknown > 1 h), failed `notification_job_runs`, `billing_provider_events` with attempts ≥ 12, pending Google Play purchases (KI-11).

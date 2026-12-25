@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import MarketViewTabs from '@/components/home/MarketViewTabs';
 import { Button } from '@/components/ui/button';
-import { Compass, Gem, Search, Star, TrendingDown, TrendingUp, Wallet, X, ChevronRight } from 'lucide-react';
+import { Compass, Search, Star, Wallet, X, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MarketIndicesBar } from '@/components/MarketIndices';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,9 +11,10 @@ import FnoPositions from '@/components/fno/FnoPositions';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
 import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
+import { useContractPrices, type InstrumentContract } from '@/lib/fno/contractPrices';
 import { requestLiveFno } from '@/lib/fno/liveRequest';
 import {
-  absChange, contractKey, contractName, daysToExpiry, futureContract, isWatched, liveContract, popularContracts,
+  contractKey, contractName, daysToExpiry, futureContract, isWatched, liveContract, popularContracts,
   readRecent, readWatch, recordRecent, toggleWatch, topMovers, withLive, type FnoContractItem, type SavedContract,
 } from '@/lib/fno/explore';
 import { isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
@@ -76,6 +77,10 @@ function useSaved(read: () => SavedContract[]) {
   return v;
 }
 
+const savedRef = (c: SavedContract): InstrumentContract | null => !c.expiry || c.type === 'IDX' ? null
+  : c.type === 'FUT' ? { instrument: c.symbol, kind: 'future', expiry: c.expiry }
+  : c.strike ? { instrument: c.symbol, kind: 'option', strike: c.strike, optionType: c.type, expiry: c.expiry } : null;
+
 const pctText = (p: number | null) => p == null ? '—' : `${p > 0 ? '+' : ''}${p.toFixed(2)}%`;
 const tone = (p: number | null) => p == null || p === 0 ? 'text-muted-foreground' : p > 0 ? 'text-gain' : 'text-loss';
 
@@ -126,21 +131,20 @@ function Heading({ title, action }: { title: string; action?: ReactNode }) {
 }
 
 function ContractCard({ c, onOpen }: { c: FnoContractItem; onOpen: (c: FnoContractItem) => void }) {
-  const abs = absChange(c.ltp, c.changePct);
   const [watched, setWatched] = useState(() => isWatched(c.key));
   return (
     <div className="relative">
       <button type="button" onClick={() => onOpen(c)} aria-label={`Open ${contractName(c)} quick actions`} className="flex min-h-[92px] w-full flex-col justify-between rounded-xl border border-border/30 bg-card/80 p-3 text-left shadow-sm transition-transform duration-100 active:scale-[0.98]">
-        <div className="flex items-center gap-2 pr-7">
+        <div className="flex items-center gap-2 pr-6">
           <ContractLogo symbol={c.symbol} type={c.type} />
           <div className="min-w-0">
             <p className="truncate text-[12px] font-semibold text-foreground">{c.type === 'CE' || c.type === 'PE' ? `${c.strike} ${c.type}` : contractName(c)}</p>
-            <p className="truncate text-[10px] text-muted-foreground">{c.type === 'IDX' ? 'Index' : `${c.type === 'FUT' ? 'Futures' : c.symbol}${c.expiry ? ` · ${fmtExpiry(c.expiry)}` : ''}`}</p>
+            <p className="truncate text-[10px] text-muted-foreground">{c.type === 'IDX' ? 'Index' : [c.type === 'FUT' ? '' : c.symbol, c.expiry ? fmtExpiry(c.expiry) : ''].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
         <div className="mt-2 flex items-baseline justify-between gap-2">
           <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">{inr(c.ltp)}</span>
-          <span className={cn('truncate font-mono text-[10px] tabular-nums', tone(c.changePct))}>{abs != null ? `${abs > 0 ? '+' : ''}${abs.toFixed(2)} ` : ''}{pctText(c.changePct)}</span>
+          <span className={cn('shrink-0 font-mono text-[11px] tabular-nums', tone(c.changePct))}>{pctText(c.changePct)}</span>
         </div>
       </button>
       {c.type !== 'IDX' && <button type="button" aria-label={watched ? `Remove ${contractName(c)} from watchlist` : `Add ${contractName(c)} to watchlist`} aria-pressed={watched}
@@ -152,18 +156,13 @@ function ContractCard({ c, onOpen }: { c: FnoContractItem; onOpen: (c: FnoContra
 }
 
 function MoversCard({ title, items, loading, onOpen, desktop }: { title: string; items: FnoContractItem[]; loading: boolean; onOpen: (c: FnoContractItem) => void; desktop: boolean }) {
-  const gaining = title === 'Top Gainers';
+  if (!loading && items.length === 0) return null;
   return (
-    <section className="rounded-2xl border border-border/40 bg-card/45 p-2.5 shadow-sm">
-      <div className="mb-2 flex items-center gap-2 px-0.5 pt-0.5">
-        <span className={cn('grid h-7 w-7 place-items-center rounded-lg', gaining ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss')}>{gaining ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}</span>
-        <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
-      </div>
+    <section className="space-y-2">
+      <Heading title={title} />
       {loading && items.length === 0
         ? <ContractGridSkeleton count={4} desktop={desktop} />
-        : items.length > 0
-          ? <div className={cn('grid gap-2', desktop ? 'grid-cols-2' : 'grid-cols-2')}>{items.map(c => <ContractCard key={c.key} c={c} onOpen={onOpen} />)}</div>
-          : null}
+        : <div className="grid grid-cols-2 gap-2">{items.map(c => <ContractCard key={c.key} c={c} onOpen={onOpen} />)}</div>}
     </section>
   );
 }
@@ -185,7 +184,7 @@ function ContractGridSkeleton({ count, desktop }: { count: number; desktop: bool
 
 function SmallItem({ c, onClick }: { c: SavedContract & { live?: boolean }; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="h-[88px] w-[96px] flex-shrink-0 rounded-xl bg-card p-2 text-center transition-transform duration-100 active:scale-95">
+    <button type="button" onClick={onClick} className="w-[96px] flex-shrink-0 rounded-xl border border-border/40 bg-card px-2 py-2.5 text-center transition-transform duration-100 active:scale-95">
       <div className="mx-auto mb-1 flex justify-center"><ContractLogo symbol={c.symbol} type={c.type} /></div>
       <p className="truncate text-[11px] font-semibold text-foreground">{c.type === 'IDX' || c.type === 'FUT' ? contractName(c) : `${c.strike} ${c.type}`}</p>
       <p className="truncate text-[10px] font-semibold text-foreground">{c.ltp > 0 ? inr(c.ltp) : '—'}</p>
@@ -238,8 +237,16 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
     if (quote) m.set(contractKey(symbol, 'IDX'), { key: contractKey(symbol, 'IDX'), symbol, type: 'IDX', ltp: quote.spot, changePct: change });
     return m;
   }, [symbol, expiry, rows, board, popular, quote, change]);
-  const recent = withLive(useSaved(readRecent), liveMap);
-  const watch = withLive(useSaved(readWatch), liveMap);
+  // Saved contracts of other instruments or expiries are not in this chain: their prices are asked for one
+  // by one, because the saved number is the one from the last visit.
+  const savedRecent = useSaved(readRecent), savedWatch = useSaved(readWatch);
+  const priceOf = useContractPrices((pane === 'watchlist' ? savedWatch : pane === 'explore' ? savedRecent : []).flatMap(c => liveMap.has(c.key) ? [] : savedRef(c) ?? []));
+  const priced = (saved: SavedContract[]) => withLive(saved, liveMap).map(c => {
+    const ref = c.live ? null : savedRef(c), now = ref && priceOf(ref);
+    return now ? { ...c, ltp: now.ltp, changePct: now.changePercent, live: true } : c;
+  });
+  const recent = priced(savedRecent);
+  const watch = priced(savedWatch);
 
   const pickSymbol = (s: string) => {
     if (!instruments.some(i => i.symbol === s)) return;
@@ -455,7 +462,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
         <input
           type="text"
           aria-label="Search F&O"
-          placeholder="Search NIFTY, GOLD, NIFTY 25500 CE, GOLD 76000 PE..."
+          placeholder="Search NIFTY, GOLD or NIFTY 25500 CE"
           value={query}
           onChange={e => setQuery(e.target.value)}
           onFocus={() => setFocused(true)}
@@ -534,7 +541,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
         </section>}
 
         <section className="space-y-2">
-          <Heading title={`Popular Contracts · ${symbol}`} action={quote && <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{inr(quote.spot)} <span className={tone(change)}>{pctText(change)}</span></span>} />
+          <Heading title={`Popular Contracts · ${symbol}`} action={quote && <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{inr(quote.spot)}{change != null && <span className={tone(change)}> {pctText(change)}</span>}</span>} />
           {isLoading && popular.length === 0 ? <ContractGridSkeleton count={desktop ? 6 : 4} desktop={desktop} />
             : unavailableMessage ? <p className="px-1 text-xs text-warning">{unavailableMessage}</p>
             : popular.length === 0 ? null
@@ -551,7 +558,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
       <div className="min-w-0 space-y-6">
         <section className="overflow-hidden rounded-2xl border border-border/40 bg-card/60 shadow-sm">
           <div className="flex items-center justify-between border-b border-border/30 px-3 py-3">
-            <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-warning/10 text-warning"><Gem className="h-4 w-4" /></span><h2 className="text-[13px] font-semibold text-foreground">MCX Commodities</h2></div>
+            <h2 className="text-[13px] font-semibold text-foreground">MCX Commodities</h2>
             <Link to="/mcx" className="flex min-h-9 items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-primary">Open MCX<ChevronRight className="h-3.5 w-3.5" /></Link>
           </div>
           <div className="grid grid-cols-2 gap-1.5 p-2">
@@ -593,7 +600,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
             })}
           </div>
         </section>}
-        <p className="px-1 text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Prices without a live feed are model values. Not SEBI/SEC registered; nothing here is investment advice.</p>
+        <p className="px-1 text-[11px] leading-snug text-muted-foreground">Practice with virtual money only. Not SEBI/SEC registered; nothing here is investment advice.</p>
       </div>
     </div>
   );
@@ -616,7 +623,7 @@ export default function FnoExplore({ layout, inst, instruments, onSymbolChange, 
     </section>
   );
 
-  const body = pane === 'explore' ? explore : pane === 'watchlist' ? watchPane : <div className="mx-auto w-full max-w-4xl"><FnoPositions marketOpen={!!quote?.marketOpen} /></div>;
+  const body = pane === 'explore' ? explore : pane === 'watchlist' ? watchPane : <div className="mx-auto w-full max-w-4xl"><FnoPositions /></div>;
 
   if (desktop) return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-5 py-4">

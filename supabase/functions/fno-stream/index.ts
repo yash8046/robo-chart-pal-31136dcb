@@ -15,27 +15,18 @@
 // Free-tier polling continues to go through fno-live REST.
 
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { anonRateKey, authenticateOptional, rateLimitCheck } from '../_shared/edgeGuard.ts';
+import { anonRateKey, authenticateOptional, priceRateLimit } from '../_shared/edgeGuard.ts';
 import { resolveUserPolicy } from '../_shared/cadencePolicy.ts';
 import { filterContracts, IngestionService } from '../_shared/fno/pipeline.ts';
 import type { ContractKind, Instrument } from '../_shared/fno/model.ts';
-import { isTradingDay } from '../_shared/tradingCalendar.ts';
+import { isAnyFnoMarketOpen } from '../_shared/options/instruments.ts';
 import { createLogger } from '../_shared/telemetry/logger.ts';
 import { readInstruments } from '../fno-live/store.ts';
 import { policy, source, STORELESS, store } from '../fno-live/config.ts';
 import { fetchBatchPrices, findUpstreamInstrument } from '../_shared/fno/stocksAdapter.ts';
 import { fetchIndicesList } from '../_shared/stocksData/stocks.ts';
 
-const nseOpen = (now: number) => {
-  const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  return isTradingDay(now, 'IN') && minutes >= 555 && minutes < 930;
-};
-const mcxOpen = (now: number) => {
-  const local = new Date(now + 19800000); const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  return isTradingDay(now, 'IN') && minutes >= 540 && minutes < 1410;
-};
-const marketOpen = (now: number) => nseOpen(now) || mcxOpen(now);
-const marketOpenEffective = STORELESS ? (() => true) : marketOpen;
+const marketOpenEffective = STORELESS ? (() => true) : isAnyFnoMarketOpen;
 const logger = createLogger('fno-stream');
 const service = new IngestionService(source, store, policy, Date.now, marketOpenEffective, false, data => logger.info('ingestion', data));
 
@@ -125,7 +116,7 @@ function snapshotSignature(contracts: Array<{ id?: string; ltp?: number | null; 
 
 async function tick(ws: WebSocket, sub: Subscription, instrument: Instrument) {
   try {
-    const result = await service.read(instrument, sub.kind);
+    const result = await service.read(instrument, sub.kind, undefined, sub.expiry);
     if (result.status === 'unavailable') {
       send(ws, { type: 'unavailable', code: result.code, message: result.message, retryAfterSeconds: result.retryAfterSeconds, seq: nextSeq(ws) });
       return;
@@ -230,7 +221,7 @@ Deno.serve(async req => {
   // a page reload or HMR cycle used to bump against the old 10/min cap and
   // the client's native "WebSocket connection failed" console warning would
   // fire. 30/min keeps the noisy-case guard without blocking normal use.
-  const limit = await rateLimitCheck({ scope: 'fno-stream-open', key: rateKey, max: 30, windowSeconds: 60 });
+  const limit = await priceRateLimit({ scope: 'fno-stream-open', key: rateKey, max: 30, windowSeconds: 60 });
   if (!limit.allowed) {
     return new Response(JSON.stringify({ error: 'Too many stream openings.' }), {
       status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },

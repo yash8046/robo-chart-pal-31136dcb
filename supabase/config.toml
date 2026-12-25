@@ -110,6 +110,10 @@ verify_jwt = false
 [functions.amo-release]
   verify_jwt = false
 
+# Called by the scheduler with x-cron-secret, checked in _shared/auth/cronGuard.ts.
+[functions.watch-prices]
+  verify_jwt = false
+
 [functions.process-billing-events]
   verify_jwt = false
 

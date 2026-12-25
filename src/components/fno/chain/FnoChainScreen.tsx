@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import OptionChainTable from '@/components/fno/OptionChainTable';
 import QuickBasketSheet from '@/components/fno/QuickBasketSheet';
 import FnoChainSettingsSheet from '@/components/fno/terminal/FnoChainSettingsSheet';
-import FnoMobilePositions from '@/components/fno/mobile/FnoMobilePositions';
+import FnoPositions from '@/components/fno/FnoPositions';
 import { FnoExplainButton } from '@/components/fno/FnoAiInsight';
 import { ChainExpirySheet, ChainHelpSheet, ChainSymbolSheet } from './ChainSheets';
 import { addQuickLeg, useFnoBasket } from '@/lib/fno/basket';
@@ -132,7 +132,7 @@ export default function FnoChainScreen({ symbol, inst, instruments, onSymbolChan
       <Sheet {...bind('positions')}>
         <SheetContent side="bottom" className="z-[200] flex max-h-[82dvh] flex-col gap-0 rounded-t-[28px] border-t border-border/50 bg-background p-0">
           <SheetHeader className="px-5 pb-2 pt-5 text-left"><SheetTitle className="text-lg">Positions</SheetTitle></SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">{sheet === 'positions' && <FnoMobilePositions marketOpen={!!quote?.marketOpen} />}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(var(--app-safe-area-inset-bottom)+16px)]">{sheet === 'positions' && <FnoPositions />}</div>
         </SheetContent>
       </Sheet>
     </main>

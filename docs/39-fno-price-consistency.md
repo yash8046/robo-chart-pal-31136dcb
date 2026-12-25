@@ -1,5 +1,7 @@
 # F&O price discrepancy investigation — 4 November 2026
 
+> Replaced in December 2026: live screens and fills now use exchange prices only, see [F&O and replay](ARCHITECTURE.md#fo-and-replay). The text below is history.
+
 ## Findings and fixes
 - Chain used the provider observation instant, while futures, tickets, strategies and position marks used the device's current render time. Quotes now carry a server `pricedAt` instant and all frontend values reuse it. `asOf` remains the original provider timestamp and is displayed separately. Older quotes fall back to their observation timestamp; an unknown instant is not replaced by a guessed time.
 - Replay metadata omitted effective tick defaults when the underlying payload did not specify ticks. Those defaults are now resolved once into dataset metadata, preventing later catalogue changes from rounding the chain differently from contract bars.

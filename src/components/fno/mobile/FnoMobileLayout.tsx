@@ -11,7 +11,7 @@
 // reused from existing components. This file is pure UI composition.
 
 import { useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Loader2, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -22,15 +22,11 @@ import { fmtExpiry, inr, type FnoQuote } from '@/lib/fno/api';
 import { isMonthlyExpiry, type FnoInstrument } from '../../../../supabase/functions/_shared/options/instruments';
 import type { FnoTicket } from '@/components/fno/FnoTradeSheet';
 import FnoMobileFutures from './FnoMobileFutures';
-import FnoMobilePositions from './FnoMobilePositions';
-import FnoMobileOrders from './FnoMobileOrders';
+import FnoPositions from '../FnoPositions';
+import FnoOrders from '../FnoOrders';
 import FnoMobileStrategy from './FnoMobileStrategy';
 import type { LiveChainResult, LiveFuturesResult } from '@/lib/fno/liveChain';
 import type { FnoContractItem } from '@/lib/fno/explore';
-
-const IV_LABEL: Record<string, string> = {
-  india_vix: 'India VIX', historical_realized: 'Realized σ', fallback: 'Estimate',
-};
 
 export interface FnoMobileLayoutProps {
   // Shell state (owned by FnoMarketPage).
@@ -125,27 +121,19 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
             </Button>
           </div>
 
-          {/* Row 2: status + MCX link + review pill */}
-          <div className="mt-1.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-            {quote && (
-              <StatusPill
-                tone={quote.marketOpen ? 'gain' : 'warning'}
-                label={quote.marketOpen ? 'Open' : 'Closed'}
-              />
-            )}
-            {quote && <StatusPill
-              tone={liveChain.source === 'live' ? 'gain' : liveChain.source === 'unavailable' ? 'warning' : 'muted'}
-              label={liveChain.source === 'live' ? 'Live' : liveChain.source === 'unavailable' ? 'Offline' : 'Model'}
+          {/* Row 2: what the numbers below belong to. A pill appears only when something needs attention. */}
+          <div className="mt-1 flex min-h-8 items-center gap-2 px-1 text-[11px] text-muted-foreground">
+            {quote && <p className="flex min-w-0 items-center gap-1.5 truncate">
+              <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-full', quote.marketOpen ? 'bg-gain' : 'bg-muted-foreground/50')} />
+              <span className="truncate">{quote.marketOpen ? 'Market open' : 'Market closed'} · Lot {quote.lotSize ?? inst.lotSize}{expiry ? ` · ${fmtExpiry(expiry)}` : ''}</span>
+            </p>}
+            {quote && liveChain.source !== 'live' && <StatusPill
+              tone={liveChain.loading ? 'muted' : 'warning'}
+              label={liveChain.loading ? 'Loading prices' : 'No live prices'}
             />}
-            {quote && <MetaPill label="Lot" value={String(quote.lotSize ?? inst.lotSize)} />}
-            {quote && <MetaPill label="IV" value={IV_LABEL[quote.ivSource] ?? 'IV'} />}
-            {expiry && <MetaPill label="Exp" value={fmtExpiry(expiry)} />}
             {tradingKill && <StatusPill tone="warning" label="Orders paused" />}
-            {inst.reviewDue && <StatusPill tone="warning" label="Review due" />}
             {showMcxLink && (
-              <Button asChild variant="ghost" size="sm" className="ml-auto min-h-8 shrink-0 rounded-full px-3 text-[10px] font-semibold text-primary">
-                <Link to="/mcx" aria-label="Open MCX commodities">MCX →</Link>
-              </Button>
+              <Link to="/mcx" aria-label="Open MCX commodities" className="ml-auto flex min-h-9 shrink-0 items-center gap-0.5 rounded-full px-2 font-semibold text-primary">MCX<ChevronRight className="h-3.5 w-3.5" /></Link>
             )}
           </div>
 
@@ -221,11 +209,11 @@ export default function FnoMobileLayout(props: FnoMobileLayoutProps) {
           )}
 
           <TabsContent value="positions" className="mt-0">
-            <FnoMobilePositions marketOpen={!!quote?.marketOpen} />
+            <div className="px-4 pb-6 pt-4"><FnoPositions /></div>
           </TabsContent>
 
           <TabsContent value="orders" className="mt-0">
-            <FnoMobileOrders marketOpen={!!quote?.marketOpen} />
+            <div className="px-4 pb-6 pt-4"><FnoOrders /></div>
           </TabsContent>
 
           <TabsContent value="replay" className="mt-0">
@@ -318,15 +306,6 @@ function StatusPill({ tone, label }: { tone: 'gain' | 'loss' | 'warning' | 'mute
   return (
     <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold', toneCls)}>
       {label}
-    </span>
-  );
-}
-
-function MetaPill({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="shrink-0 rounded-full bg-card/60 px-2 py-0.5 text-[10px] text-muted-foreground">
-      <span className="opacity-60">{label} </span>
-      <span className="font-mono font-semibold text-foreground">{value}</span>
     </span>
   );
 }

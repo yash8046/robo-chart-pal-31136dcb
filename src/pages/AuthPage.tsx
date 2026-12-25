@@ -12,7 +12,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
 import BrandLogo from '@/components/BrandLogo';
 import BrandWordmark from '@/components/BrandWordmark';
-import { appleAuthErrorMessage, debugAppleAuth, getAppleAuthRuntime, getNativeBridgeCallbackUrl, getWebAppleCallbackUrl } from '@/lib/appleAuthFlow';
+import { appleAuthErrorMessage, assertAppleReachable, debugAppleAuth, getAppleAuthRuntime, getNativeBridgeCallbackUrl, getWebAppleCallbackUrl } from '@/lib/appleAuthFlow';
 import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
 // ReDoS-safe input validation with bounded length caps.
@@ -186,14 +186,16 @@ export default function AuthPage() {
           provider: 'apple',
           options: {
             redirectTo: callbackUrl,
-            skipBrowserRedirect: false,
+            skipBrowserRedirect: true,
           },
         });
         if (error) throw error;
+        await assertAppleReachable(data.url);
         debugAppleAuth('browser redirect requested', {
           callbackOrigin: new URL(callbackUrl).origin,
           providerUrlAvailable: Boolean(data.url),
         });
+        window.location.assign(data.url);
       }
     } catch (error: any) {
       toast.error(appleAuthErrorMessage(error));

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, CandlestickChart, BarChart3, BarChart2, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2, Workflow, Anchor } from 'lucide-react';
+import { Pencil, CandlestickChart, BarChart3, BarChart2, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2, Workflow, Anchor, Settings2 } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { useReorderDrag } from '@/hooks/useReorderDrag';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
 import DrawingToolsSheet from '@/components/DrawingToolsSheet';
 import ChartTypeMenu from '@/components/ChartTypeMenu';
+import ChartSettingsSheet from '@/components/chart/ChartSettingsSheet';
 import type { ChartType } from '@/lib/chartTypes';
 import { categories, type DrawingMode, type DrawingLine } from '@/components/ChartDrawingTools';
 
@@ -80,6 +81,7 @@ const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
   magnet:     { icon: Magnet,           label: 'Magnet' },
   patterns:   { icon: Activity,        label: 'Patterns' },
   clear:      { icon: Trash2,           label: 'Clear' },
+  settings:   { icon: Settings2,        label: 'Settings' },
 };
 
 export default function BottomToolDock({
@@ -100,6 +102,7 @@ export default function BottomToolDock({
   const { pinnedTools, togglePin, isPinned, reorderPinned } = usePinnedTools();
   const [editMode, setEditMode] = useState(false);
   const [drawSheetOpen, setDrawSheetOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
   const [recentTools, setRecentTools] = useState<DrawingMode[]>([]);
   const pressTimerRef = useRef<number | null>(null);
@@ -304,6 +307,7 @@ export default function BottomToolDock({
       case 'magnet':     onToggleMagnet();       break;
       case 'patterns':   onTogglePatterns?.();   break;
       case 'clear':      if (drawings.length > 0) onClearAll(); break;
+      case 'settings':   setSettingsOpen(true); break;
     }
   };
 
@@ -532,6 +536,7 @@ export default function BottomToolDock({
 
   return (
     <>
+      <ChartSettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       {compact ? renderCompactFab() : (
       <>
       {!bottomPinnedLayout && renderShortcutRail()}

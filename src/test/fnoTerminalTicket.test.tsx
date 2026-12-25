@@ -18,11 +18,11 @@ vi.mock('@/lib/guestMode', () => ({ isGuestMode: () => false, promptAuth: vi.fn(
 
 import FnoTerminalTicket from '@/components/fno/terminal/FnoTerminalTicket';
 
-const show = (marketOpen: boolean) => render(
+const show = (marketOpen: boolean, liveLtp: number | null = 25500) => render(
   <FnoTerminalTicket
     ticket={{ kind: 'future', expiry: '2026-12-29' }}
     quote={{ symbol: 'NIFTY', spot: 25450, prevClose: 25400, iv: 0.14, asOf: Date.now(), marketOpen, futureTick: 0.1, expiries: [], futuresExpiries: ['2026-12-29'] } as never}
-    symbolLabel="NIFTY 29 Dec FUT" liveLtp={25500}
+    symbolLabel="NIFTY 29 Dec FUT" liveLtp={liveLtp}
     orderType="market" onOrderTypeChange={() => {}} limit="" onLimitChange={() => {}}
   />,
 );
@@ -36,6 +36,17 @@ describe('terminal ticket: market orders', () => {
     expect(m.open).not.toHaveBeenCalled();
     expect(m.placeLimit.mock.calls[0][0]).toMatchObject({ symbol: 'NIFTY', amo: true, timeInForce: 'DAY', limitPrice: 28050 });
   });
+  it('shows a dash and takes no order until the exchange price is there', () => {
+    show(false, null);
+    for (const side of ['Buy', 'Sell']) {
+      const button = screen.getByRole('button', { name: new RegExp(`^${side} NIFTY`) });
+      expect(button).toBeDisabled();
+      expect(button).toHaveTextContent('—');
+      expect(button).not.toHaveTextContent('₹');
+      fireEvent.click(button);
+    }
+    expect(m.placeLimit).not.toHaveBeenCalled();
+  });
   it('exits a holding as an AMO after hours instead of calling square-off', () => {
     m.positions = [{ id: 'p', instrument: 'NIFTY', expiry: '2026-12-29', openedAt: 1, lotSize: 65, margin: 1, entryCharges: 0, legs: [{ id: 'l', kind: 'future', side: 'buy', lots: 1, entryPrice: 25000 }] }];
     show(false);
@@ -48,5 +59,15 @@ describe('terminal ticket: market orders', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Buy NIFTY/ }));
     expect(m.open).toHaveBeenCalledTimes(1);
     expect(m.placeLimit).not.toHaveBeenCalled();
+  });
+  it('leaves matching to the server: one order, and the button shows only the charges', () => {
+    m.positions = [{ id: 'p', instrument: 'NIFTY', expiry: '2026-12-29', openedAt: 1, lotSize: 65, margin: 1, entryCharges: 0, legs: [{ id: 'l', kind: 'future', side: 'buy', lots: 1, entryPrice: 25000 }] }];
+    show(true);
+    const sell = screen.getByRole('button', { name: /^Sell NIFTY.*Charges ₹[\d,.]+$/ });
+    expect(sell).not.toHaveTextContent(/close/i);
+    fireEvent.click(sell);
+    expect(m.close).not.toHaveBeenCalled();
+    expect(m.open).toHaveBeenCalledTimes(1);
+    expect(m.open.mock.calls[0][0]).toMatchObject({ symbol: 'NIFTY', legs: [{ side: 'sell', lots: 1 }] });
   });
 });

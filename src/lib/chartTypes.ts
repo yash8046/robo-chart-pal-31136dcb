@@ -6,6 +6,7 @@ import {
   type IChartApi, type ISeriesApi,
 } from 'lightweight-charts';
 import { KagiPrimitive, type KagiSegment } from './chartPrimitives/kagiPrimitive';
+import { chartColors, chartSettings, withAlpha } from './chartSettings';
 
 export type ChartType =
   | 'candles' | 'hollow' | 'heikin' | 'bars'
@@ -60,8 +61,8 @@ export function saveKagiSettings(settings: KagiSettings) {
 }
 
 function priceColors() {
-  const css = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement);
-  return { gain: `hsl(${css?.getPropertyValue('--gain').trim() || 'var(--gain)'})`, loss: `hsl(${css?.getPropertyValue('--loss').trim() || 'var(--loss)'})` };
+  const { up, down } = chartColors();
+  return { gain: up, loss: down };
 }
 export function toColumns(candles: Bar[], colors = priceColors()) {
   return candles.map(c => ({ time: c.time, value: c.close, color: c.close >= c.open ? colors.gain : colors.loss }));
@@ -235,15 +236,57 @@ export function toScalarSeries(candles: Bar[]): { time: any; value: number }[] {
 }
 
 // ---------- Series factory ----------
-export function addPriceSeries(chart: IChartApi, type: ChartType): ISeriesApi<any> {
+/** Look of the price series, from the chart settings. */
+export function priceSeriesOptions(type: ChartType): Record<string, unknown> {
+  const s = chartSettings();
+  const { up, down } = chartColors(s);
+  const common = { priceLineVisible: s.priceLine, lastValueVisible: s.priceLabel };
   switch (type) {
     case 'columns':
-      return chart.addSeries(HistogramSeries, { color: priceColors().gain, priceFormat: { type: 'price' }, priceScaleId: 'right' });
+    case 'kagi':
+      return { ...common, color: up };
+    case 'bars':
+      return { ...common, upColor: up, downColor: down, thinBars: false };
+    case 'line':
+      return { ...common, color: up, lineWidth: 2 };
+    case 'area':
+      return { ...common, lineColor: up, topColor: withAlpha(up, 0.35), bottomColor: withAlpha(up, 0.02), lineWidth: 2 };
+    case 'baseline':
+      return {
+        ...common,
+        topLineColor: up, topFillColor1: withAlpha(up, 0.28), topFillColor2: withAlpha(up, 0.04),
+        bottomLineColor: down, bottomFillColor1: withAlpha(down, 0.04), bottomFillColor2: withAlpha(down, 0.28),
+      };
+    default: {
+      const hollow = type === 'hollow';
+      return {
+        ...common,
+        upColor: hollow ? 'rgba(0,0,0,0)' : up, downColor: down,
+        // A hollow candle is only its outline.
+        borderVisible: hollow || s.borders, borderUpColor: up, borderDownColor: down,
+        wickVisible: s.wicks, wickUpColor: up, wickDownColor: down,
+      };
+    }
+  }
+}
+
+/** Gives an existing series the look of the current settings. Its data stays. */
+export function restylePriceSeries(series: ISeriesApi<any>, type: ChartType) {
+  const { color: _color, ...rest } = priceSeriesOptions(type);
+  // Kagi draws itself; its colours come with the data.
+  series.applyOptions(type === 'kagi' ? rest : { ...rest, ...(_color ? { color: _color } : {}) });
+}
+
+export function addPriceSeries(chart: IChartApi, type: ChartType): ISeriesApi<any> {
+  const options = priceSeriesOptions(type) as any;
+  switch (type) {
+    case 'columns':
+      return chart.addSeries(HistogramSeries, { ...options, priceFormat: { type: 'price' }, priceScaleId: 'right' });
     case 'kagi': {
       const colors = priceColors();
       // Two shared-scale line series provide source-time lookup and autoscale.
       // A primitive draws exact verticals/shoulders without invented timestamps.
-      const thick = chart.addSeries(LineSeries, { color: colors.gain, lineWidth: 3, lineVisible: false, crosshairMarkerVisible: false });
+      const thick = chart.addSeries(LineSeries, { ...options, lineWidth: 3, lineVisible: false, crosshairMarkerVisible: false });
       const thin = chart.addSeries(LineSeries, { color: colors.loss, lineWidth: 1, lineVisible: false, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
       const primitive = new KagiPrimitive();
       thick.attachPrimitive(primitive);
@@ -261,47 +304,15 @@ export function addPriceSeries(chart: IChartApi, type: ChartType): ISeriesApi<an
       return thick;
     }
     case 'bars':
-      return chart.addSeries(BarSeries, {
-        upColor: '#00E6A8', downColor: '#FF6B7A', thinBars: false,
-      } as any);
+      return chart.addSeries(BarSeries, options);
     case 'line':
-      return chart.addSeries(LineSeries, { color: '#00E6A8', lineWidth: 2 } as any);
+      return chart.addSeries(LineSeries, options);
     case 'area':
-      return chart.addSeries(AreaSeries, {
-        lineColor: '#00E6A8',
-        topColor: 'rgba(0, 230, 168, 0.35)',
-        bottomColor: 'rgba(0, 230, 168, 0.02)',
-        lineWidth: 2,
-      } as any);
+      return chart.addSeries(AreaSeries, options);
     case 'baseline':
-      return chart.addSeries(BaselineSeries, {
-        baseValue: { type: 'price', price: 0 },
-        topLineColor: '#00E6A8',
-        topFillColor1: 'rgba(0,230,168,0.28)',
-        topFillColor2: 'rgba(0,230,168,0.04)',
-        bottomLineColor: '#FF6B7A',
-        bottomFillColor1: 'rgba(255,107,122,0.04)',
-        bottomFillColor2: 'rgba(255,107,122,0.28)',
-      } as any);
-    case 'hollow':
-      return chart.addSeries(CandlestickSeries, {
-        upColor: 'rgba(0,0,0,0)',          // hollow up body
-        downColor: '#FF6B7A',
-        borderUpColor: '#00E6A8',
-        borderDownColor: '#FF6B7A',
-        wickUpColor: '#00E6A8',
-        wickDownColor: '#FF6B7A',
-      } as any);
-    case 'heikin':
-    case 'renko':
-    case 'range':
-    case 'candles':
+      return chart.addSeries(BaselineSeries, { ...options, baseValue: { type: 'price', price: 0 } });
     default:
-      return chart.addSeries(CandlestickSeries, {
-        upColor: '#00E6A8', downColor: '#FF6B7A',
-        borderUpColor: '#00E6A8', borderDownColor: '#FF6B7A',
-        wickUpColor: 'rgba(0, 230, 168, 0.85)', wickDownColor: 'rgba(255, 107, 122, 0.85)',
-      } as any);
+      return chart.addSeries(CandlestickSeries, options);
   }
 }
 

@@ -1,11 +1,11 @@
 // Server-side underlying quote for F&O practice pricing: live index + India VIX model IV.
-// MCX contracts come from the exchange feed instead (exchangeQuote.ts).
+// Contract prices come from the exchange feed (exchangeQuote.ts); orders use `marketLoader`.
 // Shared by fno-paper (fills) and fno-ai-insight (chain summaries); per-instance cache.
 import { fetchChart, fetchLivePrice } from '../market/yahoo.ts';
 import { adminClient } from '../edgeGuard.ts';
-import { instrumentForExpiry, isMarketOpenFor, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
+import { findInstrument, instrumentForExpiry, isMarketOpenFor, istDate, listExpiries, type FnoInstrument } from './instruments.ts';
 import type { ListedContracts, MarketInputs } from './chain.ts';
-import { exchangeSettlementClose, loadExchangeQuote } from './exchangeQuote.ts';
+import { exchangeSettlementClose, loadExchangeQuote, withExchangePrices } from './exchangeQuote.ts';
 import type { CloseLookup } from './settlement.ts';
 import { realizedVolatility, stockTicks } from './volatility.ts';
 import { fetchIndexQuote } from '../stocksData/stocks.ts';
@@ -102,6 +102,30 @@ export async function loadQuote(inst: FnoInstrument): Promise<FnoServerQuote> {
 }
 
 export const marketOf = (q: FnoServerQuote, nowMs = Date.now()): MarketInputs => ({ spot: q.spot, prevClose: q.prevClose, iv: q.iv, nowMs, optionTick: q.optionTick, futureTick: q.futureTick, listed: q.listed });
+
+type ContractMonth = { instrument: string; expiry: string; kind: 'option' | 'future' };
+/** Quotes with exchange prices for one request or one job run. Every contract month is fetched once. */
+export function marketLoader(load: (inst: FnoInstrument) => Promise<FnoServerQuote> = loadQuote, price = withExchangePrices) {
+  const quotes = new Map<string, FnoServerQuote | null>();
+  const loaded = new Set<string>();
+  return {
+    /** Fetches what these contracts need and is not there yet. */
+    async need(contracts: ContractMonth[]): Promise<void> {
+      await Promise.all([...new Set(contracts.map(c => c.instrument))].map(async symbol => {
+        const inst = findInstrument(symbol);
+        if (!inst) return;
+        if (!quotes.has(symbol)) quotes.set(symbol, await load(inst).catch(() => null));
+        const missing = contracts.filter(c => c.instrument === symbol && !loaded.has(`${symbol}:${c.kind === 'future' ? 'FUT' : c.expiry}`));
+        const quote = quotes.get(symbol);
+        if (!quote || !missing.length) return;
+        for (const c of missing) loaded.add(`${symbol}:${c.kind === 'future' ? 'FUT' : c.expiry}`);
+        quotes.set(symbol, await price(quote, inst, missing));
+      }));
+    },
+    quote: (symbol: string) => quotes.get(symbol) ?? null,
+    counts: () => ({ symbols: quotes.size, unavailable: [...quotes.values()].filter(q => q === null).length }),
+  };
+}
 
 /** Official daily closes by IST date for the underlying (last ~3 months). */
 export async function dailyCloses(inst: FnoInstrument): Promise<Map<string, number>> {

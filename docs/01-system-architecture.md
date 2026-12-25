@@ -1,6 +1,6 @@
 # 01 — System Architecture
 
-> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](../ARCHITECTURE.md).
+> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Components
 ```text
@@ -44,4 +44,4 @@ All items [REPO]; cron → function wiring [LIVE].
 | Auth | Supabase Auth; Apple on Android via PKCE + `https://algoinsight.in/auth/callback?native=1` bridge |
 
 ## Environments
-Two live backends since December 2026: the own Supabase project (current app builds) and Lovable Cloud (published website, older apps), see [ARCHITECTURE.md](../ARCHITECTURE.md#two-backends). No staging database. Native builds are produced locally (`npm run android:sync`, `npm run ios:build`); Xcode Cloud hook in `ci_scripts/`. No GitHub Actions workflows in repo [REPO].
+Two live backends since December 2026: the own Supabase project (current app builds) and Lovable Cloud (published website, older apps), see [ARCHITECTURE.md](ARCHITECTURE.md#two-backends). No staging database. Native builds are produced locally (`npm run android:sync`, `npm run ios:build`); Xcode Cloud hook in `ci_scripts/`. No GitHub Actions workflows in repo [REPO].

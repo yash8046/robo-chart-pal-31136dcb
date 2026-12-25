@@ -26,6 +26,7 @@
 //      short-circuit to null until the Retry-After window elapses.
 import { fnoSupabase } from '@/integrations/supabase/fnoClient';
 import { APP_PROXY_BASE } from '@/lib/appProxyBase';
+import { worthAnotherTry } from '@/lib/requestLimits';
 
 const PROXY_BASE = APP_PROXY_BASE;
 
@@ -88,12 +89,16 @@ function cacheKey(body: Record<string, unknown>): string {
   return JSON.stringify(sorted);
 }
 
+/** Loaded once for a screen. Quotes are asked for every few seconds anyway, so they need no second try. */
+const ASKED_ONCE = new Set(['chart', 'company', 'search']);
+
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 async function fetchProxy<T>(action: string, body: Record<string, unknown>): Promise<T | null> {
   const path = PROXY_PATHS[action];
   if (!path) return null;
   let attempt = 0;
+  let secondTry = !ASKED_ONCE.has(action);
   const maxAttempts = 4;
   while (true) {
     try {
@@ -113,6 +118,7 @@ async function fetchProxy<T>(action: string, body: Record<string, unknown>): Pro
         await sleep(waitMs);
         continue;
       }
+      if (worthAnotherTry(res.status) && !secondTry) { secondTry = true; await sleep(300); continue; }
       if (!res.ok) {
         if (res.status === 429) {
           // Final 429 after retries — set a longer cooldown so follow-up
@@ -126,6 +132,7 @@ async function fetchProxy<T>(action: string, body: Record<string, unknown>): Pro
       if (data?.status && data.status !== 'available') return null;
       return data as T;
     } catch (e) {
+      if (!secondTry) { secondTry = true; await sleep(300); continue; }
       console.warn('[market] proxy failed', e);
       return null;
     }

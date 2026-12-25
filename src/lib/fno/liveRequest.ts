@@ -1,5 +1,6 @@
 import { RefreshCooldown, refreshLimited, type RefreshUnavailable } from '../../../supabase/functions/_shared/fno/refresh';
 import { invokeFnoLive, isLiveInvokeError } from './liveClient';
+import { worthAnotherTry } from '@/lib/requestLimits';
 import { supabase } from '@/integrations/supabase/client';
 import { FNO_ON_SEPARATE_PROJECT } from '@/integrations/supabase/fnoClient';
 
@@ -18,7 +19,13 @@ export async function requestLiveFno<T>(body: Record<string, unknown>): Promise<
   const waiting = cooldown.remaining(scope);
   if (waiting) return waiting;
 
-  const result = await invokeFnoLive<T | { status?: string; code?: string; retryAfterSeconds?: number }>(body);
+  const ask = () => invokeFnoLive<T | { status?: string; code?: string; retryAfterSeconds?: number }>(body);
+  let result = await ask();
+  // One dropped request must not leave a screen empty until the next round.
+  if (isLiveInvokeError(result) && worthAnotherTry(result.__error.status)) {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    result = await ask();
+  }
   if (isLiveInvokeError(result)) {
     const { status, retryAfterSeconds } = result.__error;
     if (status === 429) {
@@ -30,7 +37,7 @@ export async function requestLiveFno<T>(body: Record<string, unknown>): Promise<
       return { status: 'unavailable', code: 'not_configured', message: 'Live feed is not available for this instrument.', retryAfterSeconds: 300 };
     }
     // 5xx / network — treat as transient unavailable so callers can degrade.
-    return { status: 'unavailable', code: 'provider_error', message: 'Live feed is temporarily unavailable.', retryAfterSeconds: 30 };
+    return { status: 'unavailable', code: 'provider_error', message: 'Live feed is temporarily unavailable.', retryAfterSeconds: 10 };
   }
   // Server-signalled rate limit (payload-level, not HTTP-level).
   const payload = result as { status?: string; code?: string; retryAfterSeconds?: number } | null;

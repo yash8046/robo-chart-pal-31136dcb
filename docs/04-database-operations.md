@@ -5,7 +5,7 @@
 - Self-hosted / exported: standard `psql` (see doc 16).
 
 ## Scheduled maintenance (pg_cron) [LIVE]
-43 jobs in December 2026, all listed in [DATABASE.md](../DATABASE.md#scheduled-jobs). Maintenance-type jobs:
+43 jobs in December 2026, all listed in [DATABASE.md](DATABASE.md#scheduled-jobs). Maintenance-type jobs:
 | Job | Schedule (UTC) | Action |
 |---|---|---|
 | allocate-daily-subscription-credits | 35 18 * * * | `allocate_daily_credits_for_all()` |

@@ -2,6 +2,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { fetchKlines, connectKlineWebSocket, type BinanceCandle } from '@/lib/binanceApi';
 import { aggregateCandles, cryptoSourceInterval, intradaySeconds } from '@/lib/detailTimeframes';
 
+/** One empty list, so effects that depend on the candles do not run on every render while loading. */
+const NONE: BinanceCandle[] = [];
+
 export function useCryptoData(symbol: string, interval: string) {
   const [snapshot, setSnapshot] = useState<{ key: string; candles: BinanceCandle[] }>({ key: '', candles: [] });
   const [loading, setLoading] = useState(true);
@@ -48,6 +51,6 @@ export function useCryptoData(symbol: string, interval: string) {
     return () => { disposed = true; disconnect(); };
   }, [symbol, interval, activeKey, reloadCount]);
 
-  const candles = snapshot.key === activeKey ? snapshot.candles : [];
+  const candles = snapshot.key === activeKey ? snapshot.candles : NONE;
   return { candles, livePrice: candles[candles.length - 1]?.close ?? 0, loading, error, reload };
 }

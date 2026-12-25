@@ -360,14 +360,31 @@ export function instrumentForExpiry(inst: FnoInstrument, expiry: string): FnoIns
 /** MCX commodity session: trading day, 09:00–23:30 IST. */
 export function isMcxMarketOpen(nowMs: number): boolean {
   if (!isTradingDay(nowMs, 'IN')) return false;
-  const ist = new Date(nowMs + IST_OFFSET_MS);
-  const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-  return minutes >= 9 * 60 && minutes < 23 * 60 + 30;
+  const day = istDate(nowMs);
+  return nowMs >= Date.parse(`${day}T09:00:00+05:30`) && nowMs < sessionCloseMs({ exchange: 'MCX', kind: 'commodity' }, day);
 }
 
 /** Market-open check for the instrument's exchange (MCX has longer hours than NSE/BSE). */
 export function isMarketOpenFor(inst: FnoInstrument, nowMs: number): boolean {
   return inst.exchange === 'MCX' ? isMcxMarketOpen(nowMs) : isFnoMarketOpen(nowMs);
+}
+
+/** Some F&O exchange is trading, so waiting orders have to be checked. */
+export const isAnyFnoMarketOpen = (nowMs: number) => isFnoMarketOpen(nowMs) || isMcxMarketOpen(nowMs);
+
+/** When NSE and BSE derivatives stop trading on a day. The exchange has moved this twice in 2026. */
+const FNO_CLOSE: readonly [from: string, close: string][] = [['2026-12-07', '15:45'], ['2026-08-03', '15:40'], ['', '15:30']];
+const fnoClose = (day: string) => FNO_CLOSE.find(([from]) => day >= from)![1];
+
+const newYorkHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23' });
+/** Commodities follow the US market: until 23:30 IST in its summer time, until 23:55 in winter. */
+const mcxClose = (day: string) => (newYorkHour.format(Date.parse(`${day}T12:00:00Z`)) === '08' ? '23:30' : '23:55');
+
+/** End of the instrument's session on a day: 15:45 IST for NSE and BSE, late evening for commodities.
+ *  With `expiry`, the end for that contract: an index contract stops at 15:30 on its last day. */
+export function sessionCloseMs(inst: Pick<FnoInstrument, 'exchange' | 'kind'> | undefined, day: string, expiry?: string): number {
+  const close = inst?.exchange === 'MCX' ? mcxClose(day) : expiry === day && inst?.kind === 'index' ? '15:30' : fnoClose(day);
+  return Date.parse(`${day}T${close}:00+05:30`);
 }
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
@@ -443,10 +460,9 @@ export function validateFnoExpiry(inst: FnoInstrument, expiry: string, expiries:
   return null;
 }
 
-/** NSE/BSE derivatives session: trading day, 09:15–15:30 IST. */
+/** NSE/BSE derivatives session: trading day, 09:15–15:45 IST (see FNO_CLOSE). */
 export function isFnoMarketOpen(nowMs: number): boolean {
   if (!isTradingDay(nowMs, 'IN')) return false;
-  const ist = new Date(nowMs + IST_OFFSET_MS);
-  const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-  return minutes >= 9 * 60 + 15 && minutes < 15 * 60 + 30;
+  const day = istDate(nowMs);
+  return nowMs >= Date.parse(`${day}T09:15:00+05:30`) && nowMs < sessionCloseMs(undefined, day);
 }

@@ -1,11 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
-import AuthPage from '@/pages/AuthPage';
-import LandingPage from '@/pages/LandingPage';
 import AppSkeleton from '@/components/AppSkeleton';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
+
+// Someone who is signed in never sees these two, so they are not part of the start.
+const AuthPage = lazyWithRetry(() => import('@/pages/AuthPage'));
+const LandingPage = lazyWithRetry(() => import('@/pages/LandingPage'));
 
 /**
  * Content routes that a visitor can land on directly from the website (SEO
@@ -53,8 +56,11 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     // Show public landing page on web only (for Google verification + SEO).
     // Native app users go straight to splash/login.
     const isNative = Capacitor.isNativePlatform();
-    if (!isNative && location.pathname === '/') return <LandingPage />;
-    return <AuthPage />;
+    return (
+      <Suspense fallback={<AppSkeleton />}>
+        {!isNative && location.pathname === '/' ? <LandingPage /> : <AuthPage />}
+      </Suspense>
+    );
   }
 
   return <>{children}</>;

@@ -37,6 +37,10 @@
 				"apple.com"
 			]
 		},
+		"LocalNotifications": {
+			"smallIcon": "ic_stat_notify",
+			"iconColor": "#0E9F8E"
+		},
 		"Keyboard": {
 			"resize": "none"
 		}

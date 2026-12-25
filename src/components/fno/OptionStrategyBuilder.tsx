@@ -27,6 +27,7 @@ import { atmStrike, genStrikes } from '../../../supabase/functions/_shared/optio
 import { priceLeg, requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
 import { analyzeStrategy, buildTemplate, STRATEGY_META, type LegSpec, type PricedLeg, type StrategyTemplate } from '../../../supabase/functions/_shared/options/strategy';
 import { fmtExpiry, inr, marketInputs, useFnoAccount, type FnoQuote } from '@/lib/fno/api';
+import { usePricedQuote } from '@/lib/fno/contractPrices';
 import { useFnoSettings } from '@/lib/fno/config';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { FnoExplainButton, FnoViewGenerator } from './FnoAiInsight';
@@ -34,7 +35,7 @@ import { FnoExplainButton, FnoViewGenerator } from './FnoAiInsight';
 const fmtMoney = (v: number | null) => v === null ? 'Unlimited' : inr(v, 0);
 
 export default function OptionStrategyBuilder({
-  quote,
+  quote: underlying,
   expiry,
   initialTemplate = 'Iron Condor',
 }: {
@@ -42,12 +43,15 @@ export default function OptionStrategyBuilder({
   expiry: string;
   initialTemplate?: StrategyTemplate;
 }) {
-  const baseInst = findInstrument(quote.symbol);
+  const quoteSymbol = underlying.symbol;
+  const baseInst = findInstrument(quoteSymbol);
   if (!baseInst) throw new Error('Unsupported instrument.');
   const inst = instrumentForExpiry(baseInst, expiry);
-  const atm = atmStrike(quote.spot, inst.strikeStep);
+  const atm = atmStrike(underlying.spot, inst.strikeStep);
   const [template, setTemplate] = useState<StrategyTemplate | 'Custom'>(initialTemplate);
   const [legs, setLegs] = useState<LegSpec[]>(() => buildTemplate(initialTemplate, atm, inst.strikeStep));
+  // Exchange prices for the legs. Until they are here the preview calculates with the model.
+  const quote = usePricedQuote(underlying, legs.map(l => ({ ...l, expiry }))) ?? underlying;
   const [libraryOpen, setLibraryOpen] = useState(false);
   // Crosshair readout: the payoff point the user is hovering/dragging on the chart.
   const [active, setActive] = useState<{ price: number; expiry: number; now: number } | null>(null);
@@ -368,7 +372,7 @@ export default function OptionStrategyBuilder({
               : futureBlocked
               ? 'Futures legs need a monthly expiry.'
               : quote.marketOpen
-              ? 'Every leg fills together at the server model price.'
+              ? 'Every leg fills together at its exchange price.'
               : 'Market closed — orders open at 9:15 AM IST.'}
           </p>
           <Button

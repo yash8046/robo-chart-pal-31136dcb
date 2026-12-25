@@ -41,8 +41,10 @@
 
 import { type SourceAdapter } from './adapter.ts';
 import { chartAuthHeaders } from './chartAuth.ts';
+import { tradedAt, withLastTrades, type LastTradeStore } from './lastTrades.ts';
 import { istDate, SourceError, type Contract, type ContractKind, type Instrument, type Rights, type Snapshot, type Underlying } from './model.ts';
 import { upstreamBase, upstreamHeaders } from '../upstream/config.ts';
+import { isFnoMarketOpen } from '../options/instruments.ts';
 
 export const SOURCE_ID = 'upstream-api';
 
@@ -351,6 +353,11 @@ function asRecord(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
+/** The exchange code of a contract, e.g. NIFTY26DEC25300PE. The source puts its own name in front of
+ *  `ContractId`, so the field is found by its ending. */
+const contractCode = (row: Record<string, unknown>): string | null =>
+  (Object.entries(row).find(([key, value]) => /contractid$/i.test(key) && typeof value === 'string' && value)?.[1] as string | undefined) ?? null;
+
 // the upstream consistently reports option strikes as paise (strike × 100).
 const unpaise = (raw: number): number => raw / 100;
 
@@ -465,67 +472,37 @@ export async function fetchBatchPrices(
       lastTradeTime: num(r.lastTradeTime),
     };
   }
-  // Freshness patch: the upstream latest_prices_batch caches the 15:30:00 tick
-  // and MISSES the closing-auction prints (15:30–15:40). When lastTradeTime
-  // is more than 90 s stale, pull the 1-min chart's last-bar close — that
-  // bar includes the auction fill which is the true final LTP (what ZS and
-  // every broker's quote page shows).
-  const nowSec = Math.floor(Date.now() / 1000);
-  const STALE_SEC = 90;
-  const staleIds = Object.entries(out)
-    .filter(([, tick]) => exchange !== 'MCX' && tick.lastTradeTime != null && nowSec - tick.lastTradeTime > STALE_SEC)
-    .map(([id]) => id);
-  if (staleIds.length) {
-    const refreshed = await Promise.all(staleIds.map((id) => fetchLastBarClose(exchange, id, timeoutMs).catch(() => null)));
-    staleIds.forEach((id, i) => {
-      const close = refreshed[i];
-      if (close != null && close > 0 && out[id]) {
-        out[id] = { ...out[id], ltp: close, close };
-      }
-    });
+  // After the close the source sends the exchange's closing average here too (see lastTrades.ts).
+  if (exchange !== 'MCX' && !isFnoMarketOpen(Date.now())) {
+    await Promise.all(Object.values(out).map(async tick => {
+      if (!tick.lastTradeTime) return;
+      const last = await fetchLastBarClose(exchange, tick.contractId, tick.lastTradeTime * 1000, timeoutMs).catch(() => null);
+      if (last === null) return;
+      const { ltp, change, changePercent } = tradedAt(last, tick.close);
+      Object.assign(tick, { ltp, dayChange: change, dayChangePerc: changePercent });
+    }));
   }
   return out;
 }
 
-/** Fetches the 1-minute chart's LAST candle close for a contract. the upstream
- *  chart endpoint is updated continuously through the closing-auction window
- *  (15:30–15:40 IST), while its latest_prices_batch caches the 15:30:00 tick.
- *  Used by fetchBatchPrices to back-fill a true closing LTP. */
-async function fetchLastBarClose(
-  exchange: 'NSE' | 'BSE' | 'MCX',
-  contractId: string,
-  timeoutMs = 8000,
-): Promise<number | null> {
-  const now = Date.now();
-  const start = now - 2 * 86400_000; // 2 days is enough to catch today + yesterday
-  const segment = exchange === 'MCX' ? 'COMMODITY' : 'FNO';
-  const base = exchange === 'MCX'
-    ? `${upstreamBase()}/v1/api/commodity_fo/charting_service/v2/chart/exchange/MCX/segment/${segment}`
-    : `${upstreamBase()}/v1/api/stocks_fo_data/v4/charting_service/chart/exchange/${exchange}/segment/${segment}`;
-  let chartSymbol = contractId;
-  if (exchange === 'MCX') {
-    try {
-      const prod = await fetchJson<Record<string, unknown>>(
-        `${upstreamBase()}/v1/api/commodity_fo/v1/product/searchId/${encodeURIComponent(contractId.toLowerCase())}`,
-        { headers: chartAuthHeaders() },
-        timeoutMs,
-      );
-      const token = asRecord(prod.contractDetails).token;
-      if (token != null) chartSymbol = String(token);
-    } catch { return null; }
+const barCloses = new Map<string, number>();
+/** Close of the one-minute candle in which an NSE or BSE contract last traded: its last traded price. */
+export async function fetchLastBarClose(exchange: 'NSE' | 'BSE', contractId: string, tradedAtMs: number, timeoutMs = 4000): Promise<number | null> {
+  const key = `${contractId}:${tradedAtMs}`;
+  const known = barCloses.get(key);
+  if (known) return known;
+  // Charts are public. An expired saved login would get the whole request refused, so none is sent.
+  const url = `${upstreamBase()}/v1/api/stocks_fo_data/v4/charting_service/chart/exchange/${exchange}/segment/FNO/${encodeURIComponent(contractId)}`
+    + `?intervalInMinutes=1&startTimeInMillis=${tradedAtMs - 30 * 60_000}&endTimeInMillis=${tradedAtMs + 10 * 60_000}`;
+  const chart = await fetchJson<{ candles?: Array<[number, number, number, number, number, number | null]> }>(url, undefined, timeoutMs);
+  const close = chart.candles?.at(-1)?.[4];
+  if (typeof close !== 'number' || !(close > 0)) return null;
+  // Right after the close the last candle can still change, so an early answer is not kept.
+  if (Date.now() - tradedAtMs > 5 * 60_000) {
+    if (barCloses.size >= 2000) barCloses.delete(barCloses.keys().next().value ?? '');
+    barCloses.set(key, close);
   }
-  const url = `${base}/${encodeURIComponent(chartSymbol)}?intervalInMinutes=1&startTimeInMillis=${start}&endTimeInMillis=${now}`;
-  try {
-    const d = await fetchJson<{ candles?: Array<[number, number, number, number, number, number | null]> }>(
-      url,
-      { headers: chartAuthHeaders() },
-      timeoutMs,
-    );
-    const candles = d.candles ?? [];
-    if (!candles.length) return null;
-    const lastClose = candles[candles.length - 1]?.[4];
-    return Number.isFinite(lastClose as number) && (lastClose as number) > 0 ? (lastClose as number) : null;
-  } catch { return null; }
+  return close;
 }
 
 /** Previous session's close for a futures contract, derived from the upstream
@@ -628,9 +605,7 @@ function readLeg(leg: unknown, info: UpstreamInstrument, expiry: string, strike:
   const oi = num(l.openInterest ?? l.oi);
   if (ltp === null && oi === null) return null;
   const prevOI = num(l.prevOpenInterest ?? l.prevOI);
-  const contractId = typeof l.upstreamContractId === 'string' ? (l.upstreamContractId as string)
-    : typeof l.token === 'string' ? (l.token as string)
-    : `${info.symbol}-${expiry}-${strike}-${side}`;
+  const contractId = contractCode(l) ?? (typeof l.token === 'string' ? l.token : `${info.symbol}-${expiry}-${strike}-${side}`);
   return {
     id: contractId,
     underlying: info.symbol,
@@ -653,6 +628,7 @@ function readLeg(leg: unknown, info: UpstreamInstrument, expiry: string, strike:
     ingestedAt,
     source: SOURCE_ID,
     quality: ltp === null ? 'partial' : 'validated',
+    lastTradeAt: tradeTime(l.lastTradeTime),
   };
 }
 
@@ -678,8 +654,8 @@ export function createStocksAdapter(): SourceAdapter {
 
   // Options and futures arrive in one payload, so simultaneous reads share the download.
   const chainRequests = new Map<string, Promise<Record<string, unknown>>>();
-  function chainPayload(info: UpstreamInstrument): Promise<Record<string, unknown>> {
-    const url = upstreamChainUrl(info, null);
+  function chainPayload(info: UpstreamInstrument, expiry?: string): Promise<Record<string, unknown>> {
+    const url = upstreamChainUrl(info, expiry);
     let request = chainRequests.get(url);
     if (!request) {
       request = fetchJson<Record<string, unknown>>(url, undefined, timeoutMs).finally(() => chainRequests.delete(url));
@@ -688,8 +664,8 @@ export function createStocksAdapter(): SourceAdapter {
     return request;
   }
 
-  async function fetchChain(info: UpstreamInstrument, ingestedAt: string, exchangeAt: string): Promise<Snapshot> {
-    const payload = await chainPayload(info);
+  async function fetchChain(info: UpstreamInstrument, ingestedAt: string, exchangeAt: string, expiry?: string): Promise<Snapshot> {
+    const payload = await chainPayload(info, expiry);
     const chain = asRecord(payload.optionChain);
     const rows = Array.isArray(chain.optionChains) ? (chain.optionChains as unknown[]) : [];
     const expiryMeta = asRecord(chain.expiryDetailsDto);
@@ -851,7 +827,7 @@ export function createStocksAdapter(): SourceAdapter {
     interface Pending { id: string; expiryIso: string; entry: FuturesEntry }
     const pending: Pending[] = [];
     for (const entry of list) {
-      const id = entry.upstreamContractId ?? entry.contract ?? entry.contractId;
+      const id = entry.contract ?? contractCode(entry as unknown as Record<string, unknown>);
       const expiryRaw = entry.expiry ?? entry.expiryDate;
       if (!id || !expiryRaw) continue;
       if (!idRe.test(String(id).toUpperCase())) continue;
@@ -861,24 +837,12 @@ export function createStocksAdapter(): SourceAdapter {
       pending.push({ id: String(id), expiryIso, entry });
     }
 
-    // MCX chain never publishes futures livePrice — batch-fetch the LTPs for
-    // every pending id in one POST so GOLD/SILVER FUT don't fall back to spot.
-    // We ALSO batch-fetch NSE/BSE futures that DO have livePrice: fetchBatchPrices
-    // detects stale lastTradeTime (closing-auction gap) and back-fills from the
-    // chart's last-bar close — the batch result's ltp overrides the chain's ltp
-    // below. Previously this was only for MCX, leaving NIFTY/BANKNIFTY futures
-    // stuck at the 15:30:00 pre-auction tick.
+    // MCX futures come without a price in the chain, so theirs are asked for in one request.
     let batchFill: Record<string, BatchTick> = {};
-    if (pending.length) {
-      try {
-        batchFill = await fetchBatchPrices(
-          info.exchange === 'MCX' ? 'MCX' : info.exchange,
-          pending.map(p => p.id),
-          timeoutMs,
-        );
-      } catch {
-        /* keep whatever the chain endpoint gave us */
-      }
+    const unpriced = pending.filter(p => !(Number(asRecord(p.entry.livePrice).ltp) > 0));
+    if (unpriced.length) {
+      try { batchFill = await fetchBatchPrices(info.exchange, unpriced.map(p => p.id), timeoutMs); }
+      catch { /* keep whatever the chain gave us */ }
     }
 
     // Market-closed enrichment: the upstream batch reports dayChange=0 on
@@ -907,10 +871,7 @@ export function createStocksAdapter(): SourceAdapter {
     for (const { id, expiryIso, entry } of pending) {
       const live = asRecord(entry.livePrice);
       const bt = batchFill[id];
-      // Prefer batch LTP when available — the batch helper already applied the
-      // staleness check + chart-close fallback, so bt.ltp is the actual latest
-      // tick (incl. the 15:30–15:40 closing auction print the chain misses).
-      const ltp = (bt?.ltp != null && bt.ltp > 0) ? bt.ltp : num(live.ltp) ?? null;
+      const ltp = (num(live.ltp) || null) ?? bt?.ltp ?? null;
       const oi = num(live.openInterest ?? live.oi) ?? bt?.openInterest ?? null;
       const prevOi = num(live.prevOpenInterest ?? live.prevOI) ?? bt?.prevOpenInterest ?? null;
 
@@ -950,6 +911,7 @@ export function createStocksAdapter(): SourceAdapter {
         ingestedAt,
         source: SOURCE_ID,
         quality: ltp === null ? 'partial' : 'validated',
+        lastTradeAt: tradeTime(live.lastTradeTime ?? bt?.lastTradeTime),
       });
     }
 
@@ -987,11 +949,17 @@ export function createStocksAdapter(): SourceAdapter {
       return Promise.resolve(UPSTREAM_INSTRUMENTS.map(i => ({ symbol: i.symbol, name: i.name, category: i.category, enabled: true })));
     },
 
-    async fetch(instrument: Instrument, kind: ContractKind, ingestedAt: string): Promise<Snapshot> {
+    async fetch(instrument: Instrument, kind: ContractKind, ingestedAt: string, expiry?: string): Promise<Snapshot> {
       const info = findUpstreamInstrument(instrument.symbol);
       if (!info) throw new SourceError('schema_changed', `No the upstream mapping for ${instrument.symbol}.`);
       const exchangeAt = new Date().toISOString();
-      return kind === 'options' ? fetchChain(info, ingestedAt, exchangeAt) : fetchFutures(info, ingestedAt, exchangeAt);
+      return kind === 'options' ? fetchChain(info, ingestedAt, exchangeAt, expiry) : fetchFutures(info, ingestedAt, exchangeAt);
     },
   };
 }
+
+/** The same source for screens: after the close it shows the last trade instead of the closing average. */
+export const withLastTradedPrices = (adapter: SourceAdapter, store: LastTradeStore | null): SourceAdapter => withLastTrades(adapter, async (symbol, id, tradedAtMs) => {
+  const exchange = findUpstreamInstrument(symbol)?.exchange;
+  return exchange && exchange !== 'MCX' ? fetchLastBarClose(exchange, id, tradedAtMs) : null;
+}, store);

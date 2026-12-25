@@ -1,134 +1,242 @@
-import { useState } from 'react';
-import { ChevronDown, Download, Loader2, RotateCcw, Layers, History } from 'lucide-react';
+// Open and closed F&O practice positions, for phone and desktop. Every position is marked and closed
+// by the hours of its own exchange, because MCX trades until late evening and NSE until 15:45.
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ChevronDown, Download, Loader2, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import AnimatedNumber from '@/components/AnimatedNumber';
+import FnoLoadFailed from '@/components/fno/FnoLoadFailed';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { findInstrument } from '../../../supabase/functions/_shared/options/instruments';
-import { positionMtm, priceLeg, type ClosedFnoPosition, type FnoPosition } from '../../../supabase/functions/_shared/options/ledger';
-import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
-import { netGreeks } from '../../../supabase/functions/_shared/options/strategy';
-import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuote } from '@/lib/fno/api';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { Segmented } from '@/components/ui/segmented';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useUnifiedFnoCash } from '@/hooks/useUnifiedFnoCash';
+import { haptics } from '@/lib/haptics';
+import { cn } from '@/lib/utils';
+import { fmtExpiry, inr, marketInputs, useFnoAccount, useFnoQuotes, type FnoQuote } from '@/lib/fno/api';
+import { usePricedQuotes } from '@/lib/fno/contractPrices';
+import { contractText, legText, lotsText, positionName, viewPosition, type PositionView } from '@/lib/fno/positions';
+import { sessionOpenFor } from '@/lib/fno/session';
+import { unmatchedPairs, type ClosedFnoPosition, type FnoPosition } from '../../../supabase/functions/_shared/options/ledger';
+import { netGreeks } from '../../../supabase/functions/_shared/options/strategy';
 import { ExitAllSwipe } from './ExitAllSwipe';
+import FnoExitSheet from './FnoExitSheet';
 
-const legLabel = (l: FnoPosition['legs'][number]) => `${l.side === 'buy' ? 'B' : 'S'} ${l.lots}× ${l.kind === 'future' ? 'FUT' : `${l.strike} ${l.optionType}`}`;
-const pnlCls = (v: number) => v > 0 ? 'text-gain' : v < 0 ? 'text-loss' : 'text-muted-foreground';
+const tone = (v: number | null) => (v === null || v === 0 ? 'text-foreground' : v > 0 ? 'text-gain' : 'text-loss');
+const signed = (v: number, digits = 2) => `${v > 0 ? '+' : ''}${inr(v, digits)}`;
+const REASON: Record<ClosedFnoPosition['reason'], string> = { square_off: '', expiry: 'Settled at expiry', stop_loss: 'Stop-loss', target: 'Target' };
+const dayOf = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 
-function PositionCard({ position, onClose, closing, marketOpen }: { position: FnoPosition; onClose: () => void; closing: boolean; marketOpen: boolean }) {
+function exportCsv(history: ClosedFnoPosition[]) {
+  const rows = [['Closed', 'Instrument', 'Expiry', 'Strategy', 'Legs', 'Charges', 'Realized P&L', 'Reason'], ...history.map(h => [new Date(h.closedAt).toISOString(), h.instrument, h.expiry, h.strategyName ?? '', h.legs.map(legText).join(' | '), (h.entryCharges + h.exitCharges).toFixed(2), h.realized.toFixed(2), h.reason])];
+  const blob = new Blob([rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fno-practice-history.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function PositionRow({ position, view, quote, onExit, busy }: { position: FnoPosition; view: PositionView | null; quote: FnoQuote | undefined; onExit: () => void; busy: boolean }) {
   const [expanded, setExpanded] = useState(false);
-  const { data } = useFnoQuote(position.instrument);
-  const inst = findInstrument(position.instrument);
-  const quote = data?.status === 'available' ? data.quote : undefined;
-  const market = quote ? marketInputs(quote) : null;
-  const marks = market && inst ? position.legs.map(l => priceLeg(l, inst, position.expiry, market)) : null;
-  const mtm = marks ? positionMtm(position, marks) : null;
-  const g = market ? netGreeks(position.legs, position.lotSize, position.expiry, market) : null;
-  const pnlTone = mtm === null ? null : mtm > 0 ? 'gain' : mtm < 0 ? 'loss' : null;
+  const still = useReducedMotion();
+  const single = position.legs.length === 1 ? position.legs[0] : null;
+  const greeks = expanded && quote ? netGreeks(position.legs, position.lotSize, position.expiry, marketInputs(quote)) : null;
   return (
-    <article
-      className={cn(
-        'glass-card group relative overflow-hidden rounded-2xl p-4 transition-colors',
-        pnlTone === 'gain' && 'border-gain/25',
-        pnlTone === 'loss' && 'border-loss/25',
-      )}
-    >
-      {pnlTone && (
-        <span
-          aria-hidden
-          className={cn(
-            'pointer-events-none absolute inset-y-0 left-0 w-0.5',
-            pnlTone === 'gain' ? 'bg-gain/70' : 'bg-loss/70',
-          )}
-        />
-      )}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-foreground">{position.strategyName ?? position.instrument}</h3><p className="mt-1 text-[11px] text-muted-foreground">{position.instrument} · {fmtExpiry(position.expiry)}</p></div>
-        <div className="shrink-0 text-right"><p className={cn('font-mono text-sm font-semibold tabular-nums', mtm === null ? 'text-muted-foreground' : pnlCls(mtm))}>{mtm === null ? '—' : inr(mtm)}</p><p className="mt-1 text-[10px] text-muted-foreground">Unrealized P&L</p></div>
+    <article className="rounded-2xl border border-border/60 bg-card">
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="flex w-full items-start justify-between gap-3 rounded-2xl px-4 pb-2 pt-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="min-w-0">
+          <span className="block truncate text-[15px] font-semibold">{positionName(position)}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {single ? <><span className={single.side === 'buy' ? 'text-gain' : 'text-loss'}>{single.side === 'buy' ? 'Bought' : 'Sold'}</span> {lotsText(single.lots)} · {fmtExpiry(position.expiry)}</> : <>{position.legs.length} legs · {position.instrument} · {fmtExpiry(position.expiry)}</>}
+          </span>
+        </span>
+        <span className="shrink-0 text-right tabular-nums">
+          <span className={cn('block text-[15px] font-semibold', tone(view?.pnl ?? null))}>{view ? signed(view.pnl) : '—'}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">{view?.pct != null ? `${view.pct > 0 ? '+' : ''}${view.pct.toFixed(1)}%` : ' '}</span>
+        </span>
+      </button>
+      <div className="flex items-center justify-between gap-3 px-4 pb-3">
+        <button type="button" tabIndex={-1} aria-hidden onClick={() => setExpanded(v => !v)} className="flex min-h-9 min-w-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
+          <span className="truncate">{single ? <>Avg {inr(single.entryPrice)} · {view?.estimated ? 'Estimate' : 'Now'} {view ? inr(view.marks[0]) : '—'}</> : position.legs.map(l => contractText(l)).join(', ')}</span>
+          <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} />
+        </button>
+        <Button variant="outline" className="min-h-9 shrink-0 rounded-full px-5 text-[13px]" disabled={busy} onClick={onExit} aria-label={`Exit ${positionName(position)}`}>{busy && <Loader2 className="animate-spin" />}Exit</Button>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
-        {position.legs.map(l => <span key={l.id} className={cn('rounded-md px-2 py-1', l.side === 'buy' ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss')}>{l.side === 'buy' ? 'Buy' : 'Sell'} · {l.lots} {l.lots === 1 ? 'lot' : 'lots'} · {l.kind === 'future' ? 'Future' : `${l.strike} ${l.optionType === 'CE' ? 'Call' : 'Put'}`}</span>)}
-      </div>
-      {expanded && <div className="mt-3 border-t border-border/50 pt-3">
-        <div className="mb-2 flex justify-between text-[10px] text-muted-foreground"><span>Contract · Lot size {position.lotSize}</span><span>Entry → Current</span></div>
-        <ul className="space-y-2 font-mono text-[11px]">
-          {position.legs.map((l, i) => <li key={l.id} className="flex flex-wrap justify-between gap-2"><span className={l.side === 'buy' ? 'text-gain' : 'text-loss'}>{legLabel(l)}</span><span className="tabular-nums text-foreground">{inr(l.entryPrice)} → {marks ? inr(marks[i]) : '—'}</span></li>)}
-        </ul>
-        {g && <div className="mt-3 grid grid-cols-4 gap-2 border-t border-border/50 pt-3">{[['Delta', g.delta.toFixed(1)], ['Gamma', g.gamma.toFixed(3)], ['Theta/day', g.theta.toFixed(0)], ['Vega', g.vega.toFixed(0)]].map(([label, value]) => <div key={label}><p className="text-[10px] text-muted-foreground">{label}</p><p className="font-mono text-xs tabular-nums text-foreground">{value}</p></div>)}</div>}
-      </div>}
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/50 pt-2">
-        <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="min-h-11 gap-1 px-0 text-[11px] text-muted-foreground hover:bg-transparent"><span>{position.margin > 0 ? `Margin ${inr(position.margin, 0)}` : 'Premium paid'}</span><ChevronDown className={cn('transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} /></Button>
-        <Button variant="outline" className="min-h-11 shrink-0 rounded-lg text-xs text-foreground" disabled={closing || !marketOpen} onClick={onClose}>{closing && <Loader2 className="animate-spin" />}Square off</Button>
-      </div>
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div key="more" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: still ? 0 : 0.2, ease: [0.32, 0.72, 0, 1] }} className="overflow-hidden">
+            <dl className="mx-4 space-y-2 border-t border-border/60 py-3 text-xs tabular-nums">
+              {!single && position.legs.map((l, i) => (
+                <div key={l.id} className="flex justify-between gap-3"><dt className={cn('truncate', l.side === 'buy' ? 'text-gain' : 'text-loss')}>{legText(l)}</dt><dd className="shrink-0">{inr(l.entryPrice)} → {view ? inr(view.marks[i]) : '—'}</dd></div>
+              ))}
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Quantity</dt><dd>{position.legs.reduce((n, l) => n + l.lots, 0) * position.lotSize} ({position.lotSize} a lot)</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Margin blocked</dt><dd>{position.margin > 0 ? inr(position.margin, 0) : 'None, premium is paid'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Entry charges</dt><dd>{inr(position.entryCharges)}</dd></div>
+              {greeks && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Delta · Theta a day · Vega</dt><dd>{greeks.delta.toFixed(1)} · {greeks.theta.toFixed(0)} · {greeks.vega.toFixed(0)}</dd></div>}
+            </dl>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </article>
   );
 }
 
-function exportCsv(history: ClosedFnoPosition[]) {
-  const rows = [['Closed', 'Instrument', 'Expiry', 'Strategy', 'Legs', 'Charges', 'Realized P&L', 'Reason'], ...history.map(h => [new Date(h.closedAt).toISOString(), h.instrument, h.expiry, h.strategyName ?? '', h.legs.map(legLabel).join(' | '), (h.entryCharges + h.exitCharges).toFixed(2), h.realized.toFixed(2), h.reason])];
-  const blob = new Blob([rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fno-practice-history.csv'; a.click(); URL.revokeObjectURL(a.href);
-}
-
-export default function FnoPositions({ marketOpen }: { marketOpen: boolean }) {
+export default function FnoPositions() {
   const account = useFnoAccount();
   const { awardXP, unlockAchievement, trackFeatureUse } = useGamificationContext();
-  const [closingId, setClosingId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'open' | 'closed'>('open');
+  const [exitId, setExitId] = useState<string | null>(null);
   const [exitingAll, setExitingAll] = useState(false);
-  const avail = useUnifiedFnoCash(account.data?.account);
-  if (account.isLoading) return <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="animate-spin" />Loading practice account…</p>;
-  if (account.error) return <div className="p-4 text-sm text-loss">{account.error.message} <Button variant="link" onClick={() => account.refetch()}>Retry</Button></div>;
-  if (!account.data) return null;
-  const a = account.data.account;
-  const realized = a.history.reduce((s, h) => s + h.realized, 0);
-  const close = (id: string) => {
-    setClosingId(id);
-    account.close.mutate(id, {
-      onSuccess: r => {
-        toast.success('Position squared off');
-        if ((r.closed?.realized ?? 0) > 0) { awardXP('FNO_PROFIT_SQUARE_OFF').catch(() => {}); unlockAchievement('fno_profit_squareoff').catch(() => {}); }
-      },
-      onError: e => toast.error(e.message), onSettled: () => setClosingId(null),
-    });
+  const [ask, setAsk] = useState<'exit-all' | 'reset' | null>(null);
+  const a = account.data?.account;
+  const avail = useUnifiedFnoCash(a);
+  const quotes = usePricedQuotes(
+    useFnoQuotes(a?.positions.map(p => p.instrument) ?? []),
+    a?.positions.flatMap(p => p.legs.map(l => ({ kind: l.kind, strike: l.strike, optionType: l.optionType, instrument: p.instrument, expiry: p.expiry }))) ?? [],
+  );
+
+  const days = useMemo(() => {
+    const groups: { day: string; total: number; items: ClosedFnoPosition[] }[] = [];
+    for (const h of (a?.history ?? []).slice(0, 50)) {
+      const day = dayOf(h.closedAt);
+      const last = groups[groups.length - 1];
+      if (last?.day === day) { last.items.push(h); last.total += h.realized; } else groups.push({ day, total: h.realized, items: [h] });
+    }
+    return groups;
+  }, [a?.history]);
+
+  if (!a) {
+    if (account.error) return <FnoLoadFailed what="positions" error={account.error} onRetry={() => account.refetch()} />;
+    return <div className="space-y-3" role="status" aria-label="Loading positions"><Skeleton className="h-28 rounded-2xl" /><Skeleton className="h-11 rounded-full" /><Skeleton className="h-24 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>;
+  }
+
+  const views = new Map(a.positions.map(p => [p.id, viewPosition(p, quotes.get(p.instrument))]));
+  const priced = a.positions.filter(p => views.get(p.id));
+  const openPnl = a.positions.length && priced.length === a.positions.length ? priced.reduce((sum, p) => sum + views.get(p.id)!.pnl, 0) : null;
+  const booked = a.history.reduce((sum, h) => sum + h.realized, 0);
+  const isOpen = (p: FnoPosition) => sessionOpenFor(p.instrument) && quotes.get(p.instrument)?.marketOpen !== false;
+  const exitable = a.positions.filter(isOpen);
+  const pairs = unmatchedPairs(a);
+  const exiting = a.positions.find(p => p.id === exitId) ?? null;
+
+  const rewardProfit = (realized: number) => {
+    if (realized <= 0) return;
+    awardXP('FNO_PROFIT_SQUARE_OFF').catch(() => {});
+    unlockAchievement('fno_profit_squareoff').catch(() => {});
   };
-  // Close every open position sequentially. Parallel would race the
-  // account's version CAS and fail most of the batch.
-  const closeAll = async () => {
-    if (exitingAll || !marketOpen || a.positions.length === 0) return;
+  const exit = (p: FnoPosition, lots: number | undefined) => account.close.mutate({ positionId: p.id, lots }, {
+    onSuccess: r => {
+      const realized = r.closed?.realized;
+      haptics.success();
+      toast.success(`Exited ${lots ? `${lotsText(lots)} of ` : ''}${positionName(p)}`, realized === undefined ? undefined : { description: `Booked ${signed(realized)} after charges.` });
+      rewardProfit(realized ?? 0);
+      setExitId(null);
+    },
+    onError: e => { haptics.error(); toast.error(e.message); },
+  });
+  // One after the other: each close needs the account version the previous one produced.
+  const exitAll = async () => {
+    if (exitingAll || !exitable.length) return;
     setExitingAll(true);
-    const ids = a.positions.map(p => p.id);
-    let closed = 0, failed = 0;
-    for (const id of ids) {
-      try { await account.close.mutateAsync(id); closed += 1; }
-      catch { failed += 1; }
+    let closed = 0, failed = 0, realized = 0;
+    for (const p of exitable) {
+      try { realized += (await account.close.mutateAsync({ positionId: p.id })).closed?.realized ?? 0; closed += 1; } catch { failed += 1; }
     }
     setExitingAll(false);
-    if (failed === 0) toast.success(`Exited ${closed} position${closed === 1 ? '' : 's'}`);
-    else toast.warning(`Exited ${closed}, ${failed} failed`);
+    if (closed) { haptics.success(); rewardProfit(realized); }
+    if (failed) toast.warning(`Exited ${closed}. ${failed} could not be closed, try again.`);
+    else toast.success(`Exited ${closed} position${closed === 1 ? '' : 's'}`, { description: `Booked ${signed(realized)} after charges.` });
   };
-  const csv = () => { exportCsv(a.history); trackFeatureUse('export_uses').catch(() => {}); };
+  const match = () => account.matchPairs.mutate(undefined, {
+    onSuccess: r => { haptics.success(); toast.success(r.matched ? 'Positions matched' : 'Nothing left to match', r.matched ? { description: 'The profit is booked and the margin is free again.' } : undefined); },
+    onError: e => toast.error(e.message),
+  });
+
   return (
-    <div className="space-y-7">
-      <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-foreground">Positions</h2><span className="text-[11px] text-muted-foreground">Virtual money</span></div>
-      <div className="glass-card grid grid-cols-2 gap-x-5 gap-y-4 rounded-2xl p-4 sm:grid-cols-4">
-        {[['Available cash', avail ?? 0], ['Margin & locks', a.blocked], ['Realized P&L', realized], ['Starting cash', a.initialCash]].map(([label, v]) => <div key={label as string} className="min-w-0"><p className="text-[10px] text-muted-foreground">{label}</p><p className={cn('mt-1 break-words font-mono text-sm font-semibold tabular-nums text-foreground', label === 'Realized P&L' && pnlCls(v as number))}>{inr(v as number, 0)}</p></div>)}
-      </div>
-      <section aria-label="Open positions" className="space-y-3">
-        <div className="flex items-center gap-2 pb-1"><Layers className="h-4 w-4 text-muted-foreground" /><h2 className="text-[13px] font-semibold text-foreground">Open positions</h2><span className="text-xs tabular-nums text-muted-foreground">{a.positions.length}</span></div>
-        {a.positions.length === 0 ? <div className="glass-card flex flex-col items-center rounded-2xl py-8 text-center"><Layers className="mb-3 h-7 w-7 text-muted-foreground/60" /><p className="text-sm font-medium text-foreground">No open positions</p></div> : <>
-          <div className="grid gap-3 lg:grid-cols-2">{a.positions.map(p => <PositionCard key={p.id} position={p} closing={closingId === p.id || exitingAll} marketOpen={marketOpen} onClose={() => close(p.id)} />)}</div>
-          {a.positions.length > 1 && <ExitAllSwipe count={a.positions.length} busy={exitingAll} marketOpen={marketOpen} onConfirm={closeAll} />}
-        </>}
-        {!marketOpen && a.positions.length > 0 && <p className="text-xs text-warning">Square-off is available during market hours. Expired positions settle automatically on the server at the expiry-day close, even with the app closed.</p>}
+    <div className="space-y-4">
+      <section aria-label="Summary" className="rounded-2xl border border-border/60 bg-card p-4">
+        <p className="text-xs text-muted-foreground">{a.positions.length ? 'Open profit and loss' : 'Booked profit and loss'}</p>
+        <p className={cn('mt-1 text-[28px] font-semibold leading-none tracking-tight tabular-nums', tone(a.positions.length ? openPnl : booked))}>
+          {a.positions.length ? (openPnl === null ? '—' : <AnimatedNumber value={openPnl} format={v => signed(v)} />) : signed(booked)}
+        </p>
+        <dl className="mt-4 grid grid-cols-3 gap-3 text-[13px] tabular-nums">
+          <div className="min-w-0"><dt className="text-[11px] text-muted-foreground">Available</dt><dd className="mt-0.5 truncate font-medium">{avail === null ? '—' : inr(avail, 0)}</dd></div>
+          <div className="min-w-0"><dt className="text-[11px] text-muted-foreground">Blocked</dt><dd className="mt-0.5 truncate font-medium">{inr(a.blocked, 0)}</dd></div>
+          {a.positions.length > 0
+            ? <div className="min-w-0"><dt className="text-[11px] text-muted-foreground">Booked</dt><dd className={cn('mt-0.5 truncate font-medium', tone(booked))}>{signed(booked, 0)}</dd></div>
+            : <div className="min-w-0"><dt className="text-[11px] text-muted-foreground">Started with</dt><dd className="mt-0.5 truncate font-medium">{inr(a.initialCash, 0)}</dd></div>}
+        </dl>
       </section>
-      <section aria-label="History" className="space-y-2">
-        <div className="flex items-center justify-between"><div className="flex items-center gap-2"><History className="h-4 w-4 text-muted-foreground" /><h2 className="text-[13px] font-semibold text-foreground">Closed positions</h2></div><div className="flex gap-1">{a.history.length > 0 && <Button variant="ghost" size="icon" title="Export history" aria-label="Export history" className="h-11 w-11" onClick={csv}><Download /></Button>}{a.positions.length === 0 && a.history.length > 0 && <Button variant="ghost" size="icon" title="Reset practice account" aria-label="Reset practice account" className="h-11 w-11" disabled={account.reset.isPending} onClick={() => account.reset.mutate(undefined, { onSuccess: () => toast.success('Practice account reset'), onError: e => toast.error(e.message) })}><RotateCcw /></Button>}</div></div>
-        {a.history.length === 0 ? <p className="text-sm text-muted-foreground">No closed positions yet.</p> : a.history.slice(0, 30).map(h => (
-          <div key={h.id} className="glass-card flex items-start justify-between gap-3 rounded-xl p-3 text-xs">
-            <div className="min-w-0"><p className="break-words font-semibold text-foreground">{h.strategyName ?? `${h.instrument} ${fmtExpiry(h.expiry)}`}{h.reason !== 'square_off' && <span className="ml-1 text-muted-foreground">· {h.reason === 'expiry' ? 'settled at expiry' : h.reason === 'stop_loss' ? 'stop-loss hit' : 'target reached'}</span>}</p><p className="mt-1 truncate font-mono text-muted-foreground">{h.legs.map(legLabel).join(' · ')}</p><p className="mt-1 text-[10px] text-muted-foreground">Charges {inr(h.entryCharges + h.exitCharges)} · {new Date(h.closedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
-            <p className={cn('shrink-0 font-mono font-semibold tabular-nums', pnlCls(h.realized))}>{inr(h.realized)}</p>
+
+      {pairs.length > 0 && (
+        <section aria-label="Unmatched positions" className="flex items-center justify-between gap-3 rounded-2xl bg-warning/10 px-4 py-3">
+          <p className="text-[13px] leading-snug">You hold {positionName(pairs[0].long)} both bought and sold{pairs.length > 1 ? `, and ${pairs.length - 1} more` : ''}. Match them to book the result and free the margin.</p>
+          <Button variant="outline" className="min-h-10 shrink-0 rounded-full" disabled={account.matchPairs.isPending} onClick={match}>{account.matchPairs.isPending && <Loader2 className="animate-spin" />}Match</Button>
+        </section>
+      )}
+
+      <Segmented label="Positions" value={tab} onChange={setTab} options={[{ key: 'open', label: 'Open', count: a.positions.length }, { key: 'closed', label: 'Closed', count: a.history.length }]} />
+
+      {tab === 'open' ? (
+        <section aria-label="Open positions" className="space-y-3">
+          {!a.positions.length && <Empty title="No open positions" text="Buy or sell a contract from the option chain and it shows up here." />}
+          <div className="grid gap-3 lg:grid-cols-2">
+            <AnimatePresence initial={false}>
+              {a.positions.map(p => (
+                <motion.div key={p.id} layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.2 }}>
+                  <PositionRow position={p} view={views.get(p.id) ?? null} quote={quotes.get(p.instrument)} busy={exitingAll} onExit={() => setExitId(p.id)} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
-        ))}
-      </section>
+          {exitable.length > 1 && <ExitAllSwipe count={exitable.length} busy={exitingAll} onConfirm={() => { void exitAll(); }} onAsk={() => setAsk('exit-all')} />}
+          {a.positions.length > exitable.length && <p className="text-xs text-muted-foreground">{exitable.length ? 'Positions in a closed market stay open.' : 'The market is closed.'} Contracts that expire are settled automatically.</p>}
+        </section>
+      ) : (
+        <section aria-label="Closed positions" className="space-y-5">
+          {!days.length && <Empty title="No closed positions" text="Trades you exit are listed here with their result after charges." />}
+          {days.map(g => (
+            <div key={g.day}>
+              <div className="flex items-baseline justify-between px-1 pb-1.5 text-xs tabular-nums"><h3 className="text-muted-foreground">{g.day}</h3><span className={tone(g.total)}>{signed(g.total)}</span></div>
+              <ul className="divide-y divide-border/60 rounded-2xl border border-border/60 bg-card">
+                {g.items.map(h => (
+                  <li key={h.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{positionName(h)}</p>
+                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                        {h.legs.length === 1 ? `${lotsText(h.legs[0].lots)} · ${inr(h.legs[0].entryPrice)} → ${inr(h.exitPrices[0])}` : h.legs.map(contractText).join(', ')}{REASON[h.reason] && ` · ${REASON[h.reason]}`}
+                      </p>
+                    </div>
+                    <span className={cn('shrink-0 text-sm font-medium tabular-nums', tone(h.realized))}>{signed(h.realized)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {a.history.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" className="min-h-10 rounded-full text-[13px]" onClick={() => { exportCsv(a.history); trackFeatureUse('export_uses').catch(() => {}); }}><Download />Download list</Button>
+              {!a.positions.length && <Button variant="ghost" className="min-h-10 rounded-full text-[13px] text-muted-foreground" onClick={() => setAsk('reset')}><RotateCcw />Start again</Button>}
+            </div>
+          )}
+        </section>
+      )}
+
+      <FnoExitSheet position={exiting} view={exiting ? views.get(exiting.id) ?? null : null} open={!!exiting && isOpen(exiting)} busy={account.close.isPending} onOpenChange={next => { if (!next) setExitId(null); }} onExit={exit} />
+      <ConfirmDialog
+        open={ask === 'exit-all'} onClose={() => setAsk(null)} tone="danger" title={`Exit ${exitable.length} positions?`} description="Each one closes at its live practice price." confirmLabel="Exit all"
+        onConfirm={() => { setAsk(null); void exitAll(); }}
+      />
+      <ConfirmDialog
+        open={ask === 'reset'} onClose={() => setAsk(null)} tone="danger" title="Start again?" description="Your F&O practice account goes back to its starting cash and this list is cleared." confirmLabel="Start again" loading={account.reset.isPending}
+        onConfirm={() => account.reset.mutate(undefined, { onSuccess: () => { setAsk(null); setTab('open'); toast.success('Practice account reset'); }, onError: e => toast.error(e.message) })}
+      />
     </div>
   );
+}
+
+function Empty({ title, text }: { title: string; text: string }) {
+  return <div className="flex flex-col items-center px-6 py-10 text-center"><p className="text-sm font-medium">{title}</p><p className="mt-1 max-w-xs text-[13px] leading-snug text-muted-foreground">{text}</p></div>;
 }

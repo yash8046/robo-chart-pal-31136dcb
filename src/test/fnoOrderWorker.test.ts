@@ -22,15 +22,23 @@ const resting = () => placeLimitOrder(createFnoAccount(1_000_000), [], {
 }, ctx(24000));
 
 describe('closed-app F&O scheduler rules', () => {
-  it('permits 09:15 and 15:29, not before open or at 15:30 IST', () => {
-    for (const [time, allowed] of [['09:14', false], ['09:15', true], ['15:29', true], ['15:30', false]] as const)
+  it('runs from the commodity open to the commodity close', () => {
+    for (const [time, allowed] of [['08:59', false], ['09:00', true], ['15:30', true], ['23:54', true], ['23:55', false]] as const)
       expect(canCheckFnoOrders(Date.parse(`2026-11-03T${time}:00+05:30`), settings)).toBe(allowed);
-    expect(isOrderMaintenanceMinute(Date.parse('2026-11-03T15:30:00+05:30'))).toBe(true);
+    for (const [time, end] of [['15:40', true], ['15:41', false], ['23:55', true], ['23:56', false]] as const)
+      expect(isOrderMaintenanceMinute(Date.parse(`2026-11-03T${time}:00+05:30`))).toBe(end);
+  });
+  it('never fills an index order outside its session, and ends it at the close (15:40 in November 2026)', async () => {
+    const p = resting();
+    const at = (time: string) => { const ms = Date.parse(`2026-11-03T${time}:00+05:30`); return fnoFillOrder({ state: p.account, version: 1 }, p.orders, settings, ms, () => market(23000, ms), { commit: async () => 2 }); };
+    expect((await at('09:10')).result.orders[0].status).toBe('open');
+    expect((await at('15:39')).result.orders[0].status).toBe('filled');
+    expect((await at('15:40')).result.orders[0]).toMatchObject({ status: 'cancelled', cancel_reason: 'day_expired' });
   });
   it('skips weekends and the trading holiday November 10', () => {
     expect(canCheckFnoOrders(Date.parse('2026-11-01T10:00:00+05:30'), settings)).toBe(false);
     expect(canCheckFnoOrders(Date.parse('2026-11-10T10:00:00+05:30'), settings)).toBe(false);
-    expect(isOrderMaintenanceMinute(Date.parse('2026-11-01T15:30:00+05:30'))).toBe(false);
+    expect(isOrderMaintenanceMinute(Date.parse('2026-11-01T15:40:00+05:30'))).toBe(false);
   });
   it('never fills with an absent/stale quote', async () => {
     expect(quoteIsFresh(now - 120_001, now)).toBe(false);

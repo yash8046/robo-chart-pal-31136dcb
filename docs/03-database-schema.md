@@ -1,6 +1,6 @@
 # 03 — Database Schema
 
-> Written in October 2026 and corrected in December 2026. Current overview: [DATABASE.md](../DATABASE.md), with every table, job and pending migration.
+> Written in October 2026 and corrected in December 2026. Current overview: [DATABASE.md](DATABASE.md), with every table, job and pending migration.
 
 Snapshot taken 2026-10-12 against the live database [LIVE]. Postgres 17.6, database size 319 MB.
 

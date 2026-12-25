@@ -7,6 +7,7 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 type Platform = 'android' | 'ios' | 'web';
 
 import { normalizeDeepLink } from './deepLink';
+import { firstTime } from './notificationEcho';
 
 function navigateToDeepLink(link: string) {
   if (!link) return;
@@ -15,6 +16,28 @@ function navigateToDeepLink(link: string) {
     window.location.hash = '#' + path;
   } catch (e) {
     console.warn('[fcm] deep link nav failed', e);
+  }
+}
+
+/**
+ * Android shows these four under App info > Notifications, so each kind can be silenced there.
+ * The ids are the ones send-push uses (supabase/functions/_shared/notifications/policy.ts).
+ */
+const ANDROID_CHANNELS = [
+  { id: 'orders', name: 'Orders and SIPs', description: 'Orders filled or ended, stop-loss, target and SIP', importance: 4 as const },
+  { id: 'alerts', name: 'Price alerts', description: 'Prices you chose, and finished AI analyses', importance: 4 as const },
+  { id: 'account', name: 'Plan and payments', description: 'Your plan, payments and credits', importance: 3 as const },
+  { id: 'market', name: 'Market and news', description: 'Market times, big moves and tips. Arrives without a sound', importance: 2 as const },
+];
+
+/** Safe to call at every start: Android keeps what the user changed. */
+export async function createNotificationChannels() {
+  if (Capacitor.getPlatform() !== 'android') return;
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    for (const channel of ANDROID_CHANNELS) await PushNotifications.createChannel(channel);
+  } catch (e) {
+    console.warn('[fcm] channels not created', e);
   }
 }
 
@@ -185,6 +208,7 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
     try {
       const { PushNotifications } = await import('@capacitor/push-notifications');
       const platform: Platform = Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
+      await createNotificationChannels();
 
       await PushNotifications.removeAllListeners();
 
@@ -237,6 +261,7 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
           if (now - t > DEDUP_WINDOW_MS) recentPushes.delete(k);
         }
         const data = (notification as any).data || {};
+        if (!firstTime(data.dedupe_key)) return; // the screen has already said it
         const link = data.deep_link || data.deepLink || data.url;
         toast.message(notification.title || 'Notification', {
           description: notification.body,
@@ -271,6 +296,7 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
 
     foregroundUnsubscribe?.();
     foregroundUnsubscribe = await onForegroundMessage((payload) => {
+      if (!firstTime(payload?.data?.dedupe_key)) return;
       const title = payload?.notification?.title || payload?.data?.title || 'Algo Insight';
       const body = payload?.notification?.body || payload?.data?.body || '';
       const link = payload?.data?.deep_link || payload?.data?.deepLink || payload?.data?.url;

@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useSyncExternalStore } from 'react';
+import { useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { setBackendAdFreeCached } from '@/lib/billingService';
@@ -31,80 +31,36 @@ export const PLAN_LIMITS = {
     price: '₹0',
     priceNum: 0,
     monthlyCredits: 0,
-    bonusCredits: 10,
-    maxDailyInsights: 3,
-    maxDailyBacktests: 1,
-    maxDailyUsInsights: 2,
     maxSips: 5,
-    usBacktest: false,
-    detailedReports: false,
-    priorityProcessing: false,
-    exportReports: false,
-    smartAlerts: false,
-    strategyComparison: false,
     noAds: false,
     fullHistory: false,
-    insightDepth: 'basic' as const,
   },
   starter_plus: {
     label: 'Basic',
     price: '₹99/mo',
     priceNum: 99,
     monthlyCredits: 20,
-    bonusCredits: 0,
-    maxDailyInsights: 5,
-    maxDailyBacktests: 3,
-    maxDailyUsInsights: 3,
     maxSips: 10,
-    usBacktest: false,
-    detailedReports: false,
-    priorityProcessing: true,
-    exportReports: false,
-    smartAlerts: false,
-    strategyComparison: false,
     noAds: false,
     fullHistory: true,
-    insightDepth: 'basic' as const,
   },
   trader: {
     label: 'Pro',
     price: '₹299/mo',
     priceNum: 299,
     monthlyCredits: 100,
-    bonusCredits: 0,
-    maxDailyInsights: Infinity,
-    maxDailyBacktests: 10,
-    maxDailyUsInsights: Infinity,
     maxSips: Infinity,
-    usBacktest: true,
-    detailedReports: true,
-    priorityProcessing: true,
-    exportReports: false,
-    smartAlerts: false,
-    strategyComparison: false,
     noAds: true,
     fullHistory: true,
-    insightDepth: 'standard' as const,
   },
   pro: {
     label: 'Elite',
     price: '₹499/mo',
     priceNum: 499,
     monthlyCredits: 250,
-    bonusCredits: 0,
-    maxDailyInsights: Infinity,
-    maxDailyBacktests: Infinity,
-    maxDailyUsInsights: Infinity,
     maxSips: Infinity,
-    usBacktest: true,
-    detailedReports: true,
-    priorityProcessing: true,
-    exportReports: true,
-    smartAlerts: true,
-    strategyComparison: true,
     noAds: true,
     fullHistory: true,
-    insightDepth: 'advanced' as const,
   },
 };
 
@@ -179,7 +135,7 @@ async function fetchBalance(userId: string) {
   };
 }
 
-/** Last plan and credits seen on this device, shown while the server is unreachable. */
+/** Last plan and credits seen on this device. */
 const SAVED_KEY = 'algoinsight.subscription:';
 function readSaved(userId: string): Subscription | null {
   try { return JSON.parse(localStorage.getItem(SAVED_KEY + userId) ?? 'null'); } catch { return null; }
@@ -231,10 +187,6 @@ async function fetchSubscriptionFor(userId: string) {
     } catch (e) {
       await recoverBadSession(e);
     } finally {
-      if (storeState.userId !== userId || !storeState.subscription) {
-        const saved = readSaved(userId);
-        if (saved) setStore({ subscription: withoutLapsedPlan(saved), userId });
-      }
       setStore({ loading: false });
       inflight = null;
       inflightUserId = null;
@@ -282,7 +234,9 @@ export function useSubscription() {
     if (user) await fetchSubscriptionFor(user.id);
   }, [user]);
 
-  const subscription = state.subscription;
+  // Until the server has answered (or while it cannot be reached): the plan and credits last seen here.
+  const saved = useMemo(() => { const last = user ? readSaved(user.id) : null; return last && withoutLapsedPlan(last); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const subscription = (state.userId === (user?.id ?? null) && state.subscription) || saved;
   const loading = state.loading;
 
   const plan = (subscription?.plan || 'starter') as PlanType;

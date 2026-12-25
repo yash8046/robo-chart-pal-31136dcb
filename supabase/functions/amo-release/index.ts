@@ -8,7 +8,7 @@ import { rejectUntrustedJobCaller } from '../_shared/auth/cronGuard.ts';
 import { createPushBatcher, must, startJobRun } from '../_shared/notifications/jobRun.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isInstrumentActive, istDate } from '../_shared/options/instruments.ts';
-import { loadQuote, marketOf } from '../_shared/options/quote.ts';
+import { marketLoader, marketOf } from '../_shared/options/quote.ts';
 import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
 import { sessionDayFor, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
@@ -52,17 +52,10 @@ Deno.serve(async req => {
       return json({ ok: true, rolled: parked.length, next: nextDay });
     }
 
-    const quotes = new Map<string, MarketInputs | null>();
-    const quoteFor = async (symbol: string) => {
-      if (quotes.has(symbol)) return quotes.get(symbol) ?? null;
-      const inst = findInstrument(symbol);
-      if (!inst) { quotes.set(symbol, null); return null; }
-      try {
-        const q = await loadQuote(inst);
-        const m = quoteIsFresh(q.asOf, Date.now()) ? marketOf(q) : null;
-        quotes.set(symbol, m);
-        return m;
-      } catch { quotes.set(symbol, null); return null; }
+    const prices = marketLoader();
+    const marketFor = (symbol: string): MarketInputs | null => {
+      const quote = prices.quote(symbol);
+      return quote && quoteIsFresh(quote.asOf, Date.now()) ? marketOf(quote) : null;
     };
 
     let released = 0, rejected = 0, deferred = 0;
@@ -77,9 +70,9 @@ Deno.serve(async req => {
       c.records_examined += orders.length;
       if (Date.now() - started > 40_000) { deferred += orders.length; continue; }
       try {
-        const accountRow = await loadFnoAccount(admin, userId);
+        let accountRow = await loadFnoAccount(admin, userId);
         if (!accountRow) throw new Error('F&O account missing');
-        const activeOrders = must('orders', await admin.from('fno_orders').select('*').eq('user_id', userId).in('status', ['pending', 'open'])) as FnoOrder[];
+        let activeOrders = must('orders', await admin.from('fno_orders').select('*').eq('user_id', userId).in('status', ['pending', 'open'])) as FnoOrder[];
         const marginPct = await effectiveFnoMargin(admin, userId, settings.marginPct);
 
         for (const order of orders) {
@@ -103,7 +96,8 @@ Deno.serve(async req => {
           try { inst = { ...instrumentForExpiry(inst0, order.expiry), lotSize: order.lot_size }; }
           catch { await reject('Contract metadata needs review.'); continue; }
           if (order.expiry < today) { await reject('Contract expired before release.'); continue; }
-          const market = await quoteFor(order.instrument);
+          await prices.need([...activeOrders, order]);
+          const market = marketFor(order.instrument);
           if (!market) {
             // Price unavailable at the open: roll to the next check rather than rejecting.
             await admin.from('fno_orders').update({ amo_status: 'parked', release_at: new Date(Date.now() + 5 * 60_000).toISOString() }).eq('id', order.id);
@@ -114,9 +108,11 @@ Deno.serve(async req => {
           // Release through the existing order book so funds/margin re-check and marketable fills happen server-side.
           const releasedOrder = { ...order, amo_status: 'released' as const, status: 'pending' as const, trading_day: today };
           const others = activeOrders.filter(o => o.id !== order.id);
-          const filled = await fnoFillOrder({ state: accountRow.state, version: accountRow.version }, [...others, releasedOrder], { ...settings, marginPct }, Date.now(),
-            s => (s === order.instrument ? market : quotes.get(s) ?? null), {
-            commit: async (_expected, result) => (await commitFnoAccount(admin, userId, accountRow, result))?.version ?? null,
+          const account = accountRow;
+          let saved: typeof accountRow | null = null;
+          const filled = await fnoFillOrder({ state: account.state, version: account.version }, [...others, releasedOrder], { ...settings, marginPct }, Date.now(),
+            marketFor, {
+            commit: async (_expected, result) => { saved = await commitFnoAccount(admin, userId, account, result); return saved?.version ?? null; },
           });
           if (filled.conflict || filled.version === null) {
             await admin.from('fno_orders').update({ amo_status: 'parked', status: 'pending' }).eq('id', order.id).eq('amo_status', 'released');
@@ -125,12 +121,15 @@ Deno.serve(async req => {
           }
           released++;
           c.records_processed++;
+          // The next order of this user has to see the cash and the version this one left behind.
+          if (saved) accountRow = saved;
+          activeOrders = filled.result.orders.filter(o => o.status === 'pending' || o.status === 'open');
           const event = filled.result.events.find(e => e.orderId === order.id);
           if (event) await batcher.add(orderNotification(userId, event));
           else await batcher.add({
             user_ids: [userId], category: 'price_alert', ignore_daily_cap: true, server_track: true,
-            title: `AMO released: ${label}`,
-            body: 'Your after-market practice order is now live for this session (virtual).',
+            title: `After-market order placed: ${label}`,
+            body: `The market is open and your order${order.limit_price ? ` at ₹${order.limit_price}` : ''} is now waiting. Practice trade.`,
             data: { type: 'fno_amo_released', order_id: order.id, dedupe_key: `amo_released:${order.id}:${today}`, url: '/fno?tab=orders', deep_link: '/fno?tab=orders' },
           });
         }

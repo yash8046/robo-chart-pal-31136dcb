@@ -1,11 +1,14 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useGamification, type CelebrationEvent, type GamificationState, type XPGainEvent } from '@/hooks/useGamification';
-import { useAchievementMigration } from '@/hooks/useAchievementMigration';
+import AfterStart from '@/components/AfterStart';
 import CelebrationModal from '@/components/CelebrationModal';
 import XPFloatingToast from '@/components/XPFloatingToast';
 import type { XPAction } from '@/lib/gamificationEngine';
 import type { TrackingKey } from '@/lib/userLocalStorage';
 import type { StreakState } from '@/hooks/useStreak';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
+
+const AchievementSync = lazyWithRetry(() => import('@/components/AchievementSync'));
 
 interface GamificationContextType extends GamificationState {
   loading: boolean;
@@ -25,11 +28,11 @@ const GamificationContext = createContext<GamificationContextType | null>(null);
 
 export function GamificationProvider({ children }: { children: ReactNode }) {
   const gamification = useGamification();
-  useAchievementMigration(gamification);
 
   return (
     <GamificationContext.Provider value={gamification}>
       {children}
+      <AfterStart><AchievementSync gamification={gamification} /></AfterStart>
       <CelebrationModal event={gamification.celebration} onDismiss={gamification.dismissCelebration} />
       <XPFloatingToast event={gamification.xpGainEvent} onDismiss={gamification.dismissXPGain} />
     </GamificationContext.Provider>

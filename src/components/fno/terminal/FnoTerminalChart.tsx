@@ -12,11 +12,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CandlestickSeries,
-  ColorType,
   createChart,
   HistogramSeries,
   LineStyle,
-  TickMarkType,
   type IChartApi,
   type ISeriesApi,
   type Time,
@@ -27,7 +25,12 @@ import type { IndicatorConfig } from '@/hooks/useChartIndicators';
 import { syncIndicators } from '@/lib/chartIndicatorRenderer';
 import { getActiveCurrency, getCachedUsdToInrRate, subscribeToCurrency, subscribeToRate } from '@/lib/exchangeRate';
 import FnoChartAnnotations, { type ChartPositionLine, type LimitOrderLine } from './FnoChartAnnotations';
-import { CHART_DOWN, CHART_UP, VOLUME_DOWN, VOLUME_UP, compactVolume, perBarVolume } from '@/lib/fno/terminalFormat';
+import { compactVolume, perBarVolume } from '@/lib/fno/terminalFormat';
+import ChartLoading from '@/components/chart/ChartLoading';
+import ChartReadout from '@/components/chart/ChartReadout';
+import { chartLookOptions, useChartAnnotations, useChartLook } from '@/hooks/useChartLook';
+import { chartSettings, volumeColor } from '@/lib/chartSettings';
+import { priceSeriesOptions } from '@/lib/chartTypes';
 import ReplayChart, {
   type ChartFill,
   type ChartPosition,
@@ -147,9 +150,6 @@ interface LiveProps extends CommonProps {
 }
 
 export type FnoTerminalChartProps = ReplayProps | LiveProps;
-
-// Read from the chart's own element so the terminal's scoped dark palette applies.
-const cssColor = (el: HTMLElement, token: string) => `hsl(${getComputedStyle(el).getPropertyValue(token).trim()})`;
 
 // Prices read as plain numbers (25540.00). Only a USD account gets a prefix,
 // because there the number itself is converted.
@@ -288,6 +288,9 @@ function LiveCandleChart({
   // Shared with every other chart via `syncIndicators`, so the F&O terminal
   // benefits from the same renderer the stock/crypto charts use.
   const indicatorSeriesMap = useRef<Map<string, ISeriesApi<any>[]>>(new Map());
+  const { settings, colors } = useChartLook({ chart: api, series: api && candleSeries.current, volume: api && volumeSeries.current, element: container });
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [candles, setCandles] = useState<Array<{ time: number; open: number; high: number; low: number; close: number; volume?: number | null }>>([]);
 
   // Initial fetch + 30-second refresh for intraday. For MCX commodities we
@@ -313,6 +316,7 @@ function LiveCandleChart({
     const contractChanged = prev.symbol !== symbol || prev.exchange !== exchange;
     if (contractChanged || prev.intervalMinutes !== intervalMinutes) jumpToLatest.current = true;
     previousDepsRef.current = { symbol, exchange, intervalMinutes };
+    setFailed(false);
     if (contractChanged) {
       setCandles([]);
       onLatestBar?.(null);
@@ -342,7 +346,7 @@ function LiveCandleChart({
       if (!cancelled && !hasBars.current && retries < 3) {
         retries += 1;
         retryTimer = window.setTimeout(() => { void load(); }, 2500 * retries);
-      }
+      } else if (!cancelled && !hasBars.current) setFailed(true);
       return false;
     };
 
@@ -418,7 +422,7 @@ function LiveCandleChart({
       clearInterval(t);
       clearTimeout(retryTimer);
     };
-  }, [symbol, exchange, intervalMinutes, yahooFallback, hasScale, resolveHint?.symbol, resolveHint?.kind, resolveHint?.expiry, resolveHint?.strike, resolveHint?.side]);
+  }, [symbol, exchange, intervalMinutes, yahooFallback, hasScale, resolveHint?.symbol, resolveHint?.kind, resolveHint?.expiry, resolveHint?.strike, resolveHint?.side, attempt]);
 
   // Initialise chart.
   useEffect(() => {
@@ -436,64 +440,18 @@ function LiveCandleChart({
       });
     });
     const init = (w: number, h: number) => {
-      const color = (token: string) => cssColor(el, token);
+      const look = chartLookOptions(el, chartSettings());
       chart = createChart(el, {
         width: w,
         height: h,
         autoSize: false,
-        layout: {
-          background: { type: ColorType.Solid, color: color('--chart-bg') },
-          textColor: color('--muted-foreground'),
-          fontFamily: 'Poppins, sans-serif',
-          fontSize: 11,
-          attributionLogo: false,
-        },
-        grid: {
-          vertLines: { color: color('--border') },
-          horzLines: { color: color('--border') },
-        },
-        rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.08, bottom: 0.12 } },
-        timeScale: {
-          timeVisible: true,
-          secondsVisible: false,
-          borderVisible: false,
-          barSpacing: 7,
-          minBarSpacing: 2,
-          rightOffset: 6,
-          // the upstream timestamps are UNIX seconds. Lightweight-charts labels in
-          // UTC by default, so a 09:15 IST NSE open rendered as "03:45".
-          // Shift the label into IST so axes match the upstream tick-for-tick.
-          // A new day shows its date, everything else the time.
-          tickMarkFormatter: (time: number, type: TickMarkType) => {
-            const d = new Date(time * 1000);
-            const ist = new Date(time * 1000 + 19_800_000);
-            if (type === TickMarkType.Year) return String(ist.getUTCFullYear());
-            if (type === TickMarkType.Month) return ist.toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' });
-            if (type === TickMarkType.DayOfMonth) return String(ist.getUTCDate());
-            const hh = (d.getUTCHours() + 5 + Math.floor((d.getUTCMinutes() + 30) / 60)) % 24;
-            const mm = (d.getUTCMinutes() + 30) % 60;
-            return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-          },
-        },
-        localization: {
-          timeFormatter: (time: number) => {
-            const d = new Date(time * 1000);
-            // IST = UTC+5:30 — add directly rather than depending on client TZ.
-            const istMs = d.getTime() + 5.5 * 3600 * 1000;
-            const ist = new Date(istMs);
-            return ist.toISOString().replace('T', ' ').slice(0, 16) + ' IST';
-          },
-        },
-        crosshair: { mode: 0 },
-      });
-      // Solid candles (reverted from hollow-up / solid-down). Matches the
-      // user's preferred ZeroStake visual — both sides filled, no body outline.
+        ...look,
+        layout: { ...look.layout, fontFamily: 'Poppins, sans-serif' },
+        rightPriceScale: { ...look.rightPriceScale, borderVisible: false, scaleMargins: { top: 0.18, bottom: 0.12 } }, // the header lies over the top
+        timeScale: { ...look.timeScale, timeVisible: true, secondsVisible: false, borderVisible: false, barSpacing: 7, minBarSpacing: 2, rightOffset: 6 },
+      } as never);
       candleSeries.current = chart.addSeries(CandlestickSeries, {
-        upColor: CHART_UP,
-        downColor: CHART_DOWN,
-        wickUpColor: CHART_UP,
-        wickDownColor: CHART_DOWN,
-        borderVisible: false,
+        ...priceSeriesOptions('candles'),
         priceFormat: priceFormat(),
         priceLineStyle: LineStyle.Dotted,
       });
@@ -503,6 +461,7 @@ function LiveCandleChart({
         // Tag on the axis at the bar's height, e.g. "22.75 K".
         lastValueVisible: true,
         priceLineVisible: false,
+        visible: chartSettings().volume,
       });
       // ZeroStake-style overlay: volume bars occupy the bottom ~25% of the
        // SAME price pane and sit behind the candles (visually cleaner than a
@@ -531,7 +490,13 @@ function LiveCandleChart({
   // (green for close ≥ open, red for close < open) so the histogram
   // reinforces the OHLC story instead of a flat gray band.
   useEffect(() => {
-    if (!api || !candleSeries.current || !candles.length) return;
+    if (!api || !candleSeries.current) return;
+    if (!candles.length) {
+      // Another contract: its price axis must not start with the candles of the last one.
+      candleSeries.current.setData([]);
+      volumeSeries.current?.setData([]);
+      return;
+    }
     candleSeries.current.setData(
       candles.map(c => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close })),
     );
@@ -543,7 +508,7 @@ function LiveCandleChart({
         .map(({ c, v }) => ({
           time: c.time as Time,
           value: v / vd,
-          color: c.close >= c.open ? VOLUME_UP : VOLUME_DOWN,
+          color: volumeColor(c.close >= c.open),
         })),
     );
     // Only jump to the newest bar for a new contract or timeframe; the 30 s
@@ -567,7 +532,7 @@ function LiveCandleChart({
         volume: tailPerBar > 0 ? Math.round(tailPerBar / vd) : null,
       });
     }
-  }, [api, candles, perBar, onLatestBar, volumeDivisor]);
+  }, [api, candles, perBar, onLatestBar, volumeDivisor, colors]);
 
   // Reconcile indicator series via the shared renderer so the F&O terminal
   // picks up the whole 581-strong library (price overlays + oscillator panes)
@@ -603,19 +568,21 @@ function LiveCandleChart({
     indicatorSeriesMap.current.clear();
   }, [api]);
 
-  // Update the tail candle with the streaming LTP so the user sees the bar grow in real time.
+  // The last candle follows the live price while the market trades. After the close it is finished: the
+  // feed then sends the exchange's closing average, which once turned a green candle red.
+  const livePrice = marketOpen && liveLtp != null && liveLtp > 0 ? liveLtp : null;
   useEffect(() => {
-    if (!candleSeries.current || liveLtp == null || liveLtp <= 0 || !candles.length) return;
+    if (!candleSeries.current || livePrice === null || !candles.length) return;
     const tail = candles[candles.length - 1];
     const bar = {
       time: tail.time as Time,
       open: tail.open,
-      high: Math.max(tail.high, liveLtp),
-      low: Math.min(tail.low, liveLtp),
-      close: liveLtp,
+      high: Math.max(tail.high, livePrice),
+      low: Math.min(tail.low, livePrice),
+      close: livePrice,
     };
     try { candleSeries.current.update(bar); } catch { /* chart being torn down */ }
-  }, [liveLtp, candles]);
+  }, [livePrice, candles]);
 
   // Tap on empty chart: the layout uses it to hide or show the order panel.
   const tapRef = useRef(onChartTap);
@@ -629,17 +596,25 @@ function LiveCandleChart({
 
   // Candles as drawn: the last one follows the live price.
   const liveBars = useMemo(() => {
-    if (!candles.length || liveLtp == null || liveLtp <= 0) return candles;
+    if (!candles.length || livePrice === null) return candles;
     const tail = candles[candles.length - 1];
-    return [...candles.slice(0, -1), { ...tail, high: Math.max(tail.high, liveLtp), low: Math.min(tail.low, liveLtp), close: liveLtp }];
-  }, [candles, liveLtp]);
+    return [...candles.slice(0, -1), { ...tail, high: Math.max(tail.high, livePrice), low: Math.min(tail.low, livePrice), close: livePrice }];
+  }, [candles, livePrice]);
+
+  useChartAnnotations({
+    series: api && candleSeries.current, element: container, bars: liveBars,
+    barSeconds: intervalMinutes < 1440 ? intervalMinutes * 60 : null, live: marketOpen, format: formatPrice, settings,
+  });
 
   return (
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" data-terminal-chart />
-      {!candles.length && (
-        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-[12px] text-muted-foreground" role="status">Loading chart…</p>
-      )}
+      <ChartReadout chart={api} bars={liveBars} onlyTouched className="left-3 top-[4.6rem] z-30" />
+      <ChartLoading
+        state={candles.length ? 'ready' : failed ? 'error' : 'loading'}
+        message="No candles for this contract right now. It may not have traded yet, or the connection dropped."
+        onRetry={() => setAttempt(n => n + 1)}
+      />
       {/* Drawing overlay — only when the parent passes the drawings bag.
        *  ChartOverlay owns its own pointer canvas and sits over the chart;
        *  when no mode is active it becomes purely visual + selection. */}
@@ -661,11 +636,9 @@ function LiveCandleChart({
       )}
       {api && candleSeries.current && (
         <FnoChartAnnotations
+          marketOpen={marketOpen}
           chart={api}
           series={candleSeries.current}
-          bars={liveBars}
-          intervalMinutes={intervalMinutes}
-          marketOpen={marketOpen}
           tickSize={tickSize}
           orders={limitOrderLines}
           onModifyLimit={onModifyLimit}

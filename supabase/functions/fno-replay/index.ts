@@ -122,7 +122,7 @@ Deno.serve(async req => {
   // so this function can run on a Supabase that is DIFFERENT from where the user
   // signs in. Per-user actions (start/resume/delete/checkpoint) still require a
   // valid user id from THIS project and otherwise return 401.
-  const auth = await authenticateOptional(req, corsHeaders);
+  const auth = await authenticateOptional(req, corsHeaders, true);
   if (auth.error) return auth.error;
   const userId = auth.userId;
   const rateKey = userId ?? anonRateKey(req);

@@ -8,6 +8,8 @@ interface ToolBottomSheetProps {
   title: string;
   bottomOffset?: number;
   heightPct?: number;
+  /** Leave what is behind the sheet clear, for settings that show their effect there. */
+  clearBackdrop?: boolean;
   children: ReactNode;
 }
 
@@ -17,6 +19,7 @@ export default function ToolBottomSheet({
   title,
   bottomOffset = 56,
   heightPct = 55,
+  clearBackdrop = false,
   children,
 }: ToolBottomSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -63,14 +66,16 @@ export default function ToolBottomSheet({
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-[9000] bg-foreground/20 backdrop-blur-[6px]"
+        className={`fixed inset-0 z-[9000] ${clearBackdrop ? '' : 'bg-foreground/20 backdrop-blur-[6px]'}`}
         style={{ animation: 'glass-fade-in 150ms ease-out' }}
         onClick={onClose}
       />
 
       <div
         ref={sheetRef}
-        className="fixed left-0 right-0 z-[9001] flex flex-col rounded-t-[24px]"
+        role="dialog"
+        aria-label={title}
+        className="fixed left-0 right-0 z-[9001] flex flex-col rounded-t-[24px] motion-reduce:![animation:none]"
         style={{
           bottom: bottomOffset,
           height: `min(${heightPct}dvh, calc(100dvh - ${bottomOffset + 8}px))`,
@@ -106,14 +111,10 @@ export default function ToolBottomSheet({
           <h3 className="text-[13px] font-semibold text-foreground" style={{ letterSpacing: '-0.01em' }}>{title}</h3>
           <button
             onClick={onClose}
-            className="w-6 h-6 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90"
-            style={{
-              background: 'hsl(var(--foreground) / 0.06)',
-              color: 'hsl(var(--foreground) / 0.4)',
-            }}
+            className="-mr-2 grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-transform duration-150 active:scale-90 active:bg-muted"
             aria-label="Close"
           >
-            <X className="w-3 h-3" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 

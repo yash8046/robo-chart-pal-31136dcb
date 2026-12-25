@@ -1,79 +1,79 @@
-// ZeroStake-style drag-to-confirm bar for closing every open F&O position in
-// one gesture. The thumb glides right under the user's finger; past ~82 %
-// of the track it fires `onConfirm`, otherwise it springs back. Used by
-// both desktop FnoPositions and mobile FnoMobilePositions.
+// Slide to close every open position in one gesture. The thumb follows the finger; past ~82 % of the
+// track it confirms, otherwise it springs back. Keyboard and screen reader users get a question instead.
 
-import { useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { haptics } from '@/lib/haptics';
 
-export interface ExitAllSwipeProps {
+const THUMB = 44;
+
+export function ExitAllSwipe({ count, disabled, busy, onConfirm, onAsk }: {
   count: number;
-  marketOpen: boolean;
+  disabled?: boolean;
   busy: boolean;
   onConfirm: () => void;
-}
-
-export function ExitAllSwipe({ count, marketOpen, busy, onConfirm }: ExitAllSwipeProps) {
-  const trackRef = useRef<HTMLDivElement | null>(null);
+  /** Opens a confirmation, for people who cannot drag. */
+  onAsk: () => void;
+}) {
+  const track = useRef<HTMLDivElement | null>(null);
   const x = useMotionValue(0);
-  const [width, setWidth] = useState(0);
-  const max = Math.max(0, width - 44);
-  const labelOpacity = useTransform(x, [0, max * 0.6], [1, 0]);
-  const trackTint = useTransform(x, [0, max], ['hsl(var(--loss) / 0.08)', 'hsl(var(--loss) / 0.24)']);
-  const disabled = busy || !marketOpen || count === 0;
+  const [max, setMax] = useState(0);
+  const labelOpacity = useTransform(x, [0, Math.max(1, max * 0.6)], [1, 0]);
+  const fill = useTransform(x, v => v + THUMB);
+  const off = busy || disabled || count === 0;
+
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => setMax(Math.max(0, el.clientWidth - THUMB));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
-    <motion.div
-      ref={(el) => {
-        trackRef.current = el;
-        if (el) setWidth(el.getBoundingClientRect().width);
-      }}
-      className={cn(
-        'glass-surface relative h-11 w-full overflow-hidden rounded-full border border-loss/30',
-        disabled && 'pointer-events-none opacity-50',
-      )}
-      style={{ backgroundColor: trackTint as unknown as string }}
+    <div
+      ref={track}
       role="button"
-      tabIndex={0}
-      aria-label={`Swipe to exit all ${count} positions`}
-      aria-disabled={disabled}
-      onKeyDown={(e) => {
-        if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          onConfirm();
-        }
+      tabIndex={off ? -1 : 0}
+      aria-label={`Exit all ${count} positions`}
+      aria-disabled={off}
+      onKeyDown={e => {
+        if (off || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        onAsk();
       }}
+      className={cn('relative h-11 w-full overflow-hidden rounded-full bg-loss/10 outline-none focus-visible:ring-2 focus-visible:ring-ring', off && 'opacity-50')}
     >
-      <motion.span
-        className="pointer-events-none absolute inset-0 flex items-center justify-center text-[12px] font-semibold uppercase tracking-wider text-loss"
-        style={{ opacity: labelOpacity }}
-      >
-        {busy ? `Closing ${count}…` : `Swipe to exit all · ${count}`}
+      <motion.span aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-loss/25" style={{ width: fill }} />
+      <motion.span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-[13px] font-medium text-loss" style={{ opacity: labelOpacity }}>
+        {busy ? 'Closing…' : `Slide to exit all ${count}`}
       </motion.span>
-      <motion.button
-        type="button"
-        className="absolute left-0 top-0 grid h-11 w-11 cursor-grab touch-none place-items-center rounded-full bg-loss text-loss-foreground shadow-lg active:cursor-grabbing"
-        drag={disabled ? false : 'x'}
+      <motion.span
+        aria-hidden
+        className="absolute left-0 top-0 grid h-11 w-11 cursor-grab touch-none place-items-center rounded-full bg-loss text-white active:cursor-grabbing"
+        drag={off ? false : 'x'}
         dragConstraints={{ left: 0, right: max }}
         dragElastic={0}
         dragMomentum={false}
         style={{ x }}
         onDragEnd={() => {
-          const cur = x.get();
-          if (cur >= max * 0.82) {
+          if (max > 0 && x.get() >= max * 0.82) {
             animate(x, max, { duration: 0.12 });
+            haptics.heavy();
             onConfirm();
-            setTimeout(() => animate(x, 0, { type: 'spring', stiffness: 400, damping: 30 }), 350);
+            setTimeout(() => animate(x, 0, { type: 'spring', stiffness: 400, damping: 34 }), 350);
           } else {
-            animate(x, 0, { type: 'spring', stiffness: 400, damping: 30 });
+            animate(x, 0, { type: 'spring', stiffness: 400, damping: 34 });
           }
         }}
-        aria-hidden
       >
-        <ChevronRight className="h-5 w-5" />
-      </motion.button>
-    </motion.div>
+        {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ChevronRight className="h-5 w-5" />}
+      </motion.span>
+    </div>
   );
 }

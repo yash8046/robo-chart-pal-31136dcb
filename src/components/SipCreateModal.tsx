@@ -291,7 +291,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       },
       onError: (error: Error) => {
         if (error.message.toLowerCase().includes('free plan limit')) {
-          toast.error('Free plan limit reached. Upgrade for unlimited SIPs.');
+          toast.error(`Your plan allows ${limits.maxSips} active SIPs. Stop one or choose a higher plan.`);
         }
       },
     });

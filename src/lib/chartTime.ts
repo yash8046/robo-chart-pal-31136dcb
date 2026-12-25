@@ -1,3 +1,5 @@
+import { chartSettings } from '@/lib/chartSettings';
+
 // Lightweight-charts time can be:
 //   - number (UTCTimestamp, seconds since epoch)
 //   - string "YYYY-MM-DD" (BusinessDay as string)
@@ -58,6 +60,7 @@ export function todayMarketSessionUtcSec(region: 'IN' | 'US'): { open: number; c
 
 
 
+const twelve = () => chartSettings().clock === '12';
 const IST_PARTS_FMT = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', hour12: false,
   year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
@@ -82,6 +85,10 @@ export function formatIstTick(time: any, tickMarkType?: number): string {
   const ms = toUtcMs(time);
   if (ms == null) return '';
   const p = istParts(ms);
+  const hour = Number(p.hour) % 24;
+  if (twelve() && (tickMarkType === undefined || tickMarkType >= 3)) {
+    return `${hour % 12 || 12}:${p.minute}${tickMarkType === 4 ? `:${p.second}` : ''} ${hour < 12 ? 'am' : 'pm'}`;
+  }
   switch (tickMarkType) {
     case 0: return p.year;
     case 1: return p.month;
@@ -97,8 +104,22 @@ export function formatIstFull(time: any): string {
   const ms = toUtcMs(time);
   if (ms == null) return '';
   return new Date(ms).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata', hour12: false,
+    timeZone: 'Asia/Kolkata', hour12: twelve(),
     year: 'numeric', month: 'short', day: '2-digit',
     hour: '2-digit', minute: '2-digit',
   }) + ' IST';
+}
+
+/**
+ * What an intraday chart shows first: the last session that has candles, with free room after the
+ * newest one. Going by the clock showed an empty chart before the open and on days without trading.
+ */
+export function openingRange(times: readonly number[], maxBars: number): { from: number; to: number } | null {
+  const last = times.length - 1;
+  if (last < 0) return null;
+  let first = last;
+  // Sessions are apart by hours, whatever the time zone of the exchange.
+  while (first > 0 && times[first] - times[first - 1] < 6 * 3600) first--;
+  const bars = Math.min(Math.max(last - first + 1, 40), Math.max(40, maxBars));
+  return { from: Math.max(0, last - bars + 1) - 0.5, to: last + Math.max(4, Math.round(bars * 0.08)) };
 }

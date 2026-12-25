@@ -12,7 +12,7 @@ import { create } from 'zustand';
 import type { LegSpec, Side } from '../../../supabase/functions/_shared/options/strategy';
 import type { MarketInputs } from '../../../supabase/functions/_shared/options/chain';
 import { findInstrument, instrumentForExpiry } from '../../../supabase/functions/_shared/options/instruments';
-import { requiredMargin } from '../../../supabase/functions/_shared/options/ledger';
+import { closableLots, requiredMargin, type FnoAccount } from '../../../supabase/functions/_shared/options/ledger';
 
 export type BasketOrderType = 'market' | 'limit';
 export type BasketValidity = 'DAY' | 'IOC';
@@ -95,20 +95,31 @@ export const legUnits = (l: BasketLeg): number | null => {
 /** Bought options cost their premium; everything else blocks margin. */
 export const needsMargin = (l: BasketLeg) => l.kind === 'future' || l.side === 'sell';
 
-/** Cash the whole basket needs. Legs open as separate positions, so they are added up one by one
- *  with no spread benefit. Null when a leg cannot be estimated: never shown as zero. */
-export function basketRequired(legs: BasketLeg[], margins: Map<string, number>, marketOf: (symbol: string) => MarketInputs | null): number | null {
+/** Lots of a leg that open or add to a position; the rest closes what is held on the other side. */
+export function openingLots(l: BasketLeg, account: FnoAccount | null | undefined): number {
+  const inst = findInstrument(l.symbol);
+  if (!account || !inst) return l.lots;
+  return l.lots - Math.min(l.lots, closableLots(account, { instrument: l.symbol, expiry: l.expiry, lotSize: instrumentForExpiry(inst, l.expiry).lotSize }, l));
+}
+
+/** Cash the whole basket needs. Legs are placed one by one, so they are added up with no spread
+ *  benefit, and lots that only close a holding need nothing. Null when a leg cannot be estimated:
+ *  never shown as zero. */
+export function basketRequired(legs: BasketLeg[], margins: Map<string, number>, marketOf: (symbol: string) => MarketInputs | null, account?: FnoAccount | null): number | null {
   let sum = 0;
   for (const l of legs) {
     const units = legUnits(l);
     const price = legPrice(l);
     if (units === null || !(price > 0)) return null;
-    if (!needsMargin(l)) { sum += price * units; continue; }
-    const quoted = margins.get(l.id) ?? 0;
+    const opening = openingLots(l, account);
+    if (!opening) continue;
+    const share = opening / l.lots;
+    if (!needsMargin(l)) { sum += price * units * share; continue; }
+    const quoted = (margins.get(l.id) ?? 0) * share;
     if (quoted > 0) { sum += quoted; continue; }
     const market = marketOf(l.symbol);
     if (!market) return null;
-    sum += requiredMargin([{ ...l, entryPrice: price }], units / l.lots, l.expiry, market);
+    sum += requiredMargin([{ ...l, lots: opening, entryPrice: price }], units / l.lots, l.expiry, market);
   }
   return sum;
 }

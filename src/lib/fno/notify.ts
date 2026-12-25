@@ -1,41 +1,21 @@
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
-import { currentUser } from '@/lib/currentUser';
 import type { OrderEvent } from '../../../supabase/functions/_shared/options/orders';
+import { orderEventText } from '../../../supabase/functions/_shared/options/orderNotifications';
+import { firstTime } from '@/lib/notificationEcho';
+import { rupees } from './positions';
 
-const URL = '/#/fno?tab=positions';
-
-/** Same self-push path as equity limit notifications (category price_alert, dedupe keys). */
-async function sendPush(title: string, body: string, data: Record<string, string>) {
-  try {
-    const user = await currentUser();
-    if (!user?.id) return;
-    await supabase.functions.invoke('send-push', { body: { user_ids: [user.id], title, body, category: 'price_alert', ignore_daily_cap: true, data: { url: URL, ...data } } });
-  } catch (e) { console.warn('[fno push] failed', e); }
+/** The user has just placed this order, so a message on the screen is enough. Fills are pushed by the server. */
+export function notifyFnoPlaced(label: string, kind: 'limit' | 'bracket', price: number | undefined) {
+  if (kind === 'bracket') toast.success(`Bracket order placed · ${label}`, { description: `${price ? `Entered at ${rupees(price)}. ` : ''}Stop-loss and target are waiting.` });
+  else toast.success(`Limit order placed · ${label}`, { description: price ? `Waiting for ${rupees(price)}. See Orders to change or cancel it.` : 'See Orders to change or cancel it.' });
 }
 
-const money = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-export function notifyFnoPlaced(label: string, kind: 'limit' | 'bracket', price: number | undefined, orderId: string) {
-  const title = kind === 'bracket' ? `Bracket placed: ${label}` : `F&O limit placed: ${label}`;
-  const body = kind === 'bracket' ? `Entered at ${price ? money(price) : 'market'} with stop-loss and target exits` : `Waiting for premium ${price ? money(price) : ''}`;
-  toast.success(title, { description: body });
-  void sendPush(title, body, { type: 'fno_order_placed', dedupe_key: `fno_placed:${orderId}` });
-}
-
-/** Toast + push for fills, rejections and cancellations reported by the server. */
+/** Messages for fills, rejections and cancellations the server reports, in the words the push uses. */
 export function notifyFnoEvents(events: OrderEvent[] | undefined, silentCancelReasons: string[] = ['user']) {
   for (const e of events ?? []) {
-    if (e.type === 'filled') {
-      const what = e.category === 'stop_loss' ? 'Stop-loss hit' : e.category === 'target' ? 'Target reached' : e.category === 'bracket_entry' ? 'Bracket entry filled' : 'Limit filled';
-      const title = `${what}: ${e.label}`;
-      const body = `Premium ${e.price !== undefined ? money(e.price) : ''}${e.realized !== undefined ? ` · realized ${e.realized >= 0 ? '+' : '-'}${money(Math.abs(e.realized))}` : ''} (virtual)`;
-      toast.success(title, { description: body });
-    } else if (e.type === 'rejected') {
-      toast.error(`Order rejected: ${e.label}`, { description: e.reason });
-    } else if (e.type === 'cancelled' && !silentCancelReasons.includes(e.reason ?? '')) {
-      const why = e.reason === 'day_expired' ? 'DAY order expired at session close' : e.reason === 'ioc_not_triggered' ? 'IOC not filled immediately' : e.reason === 'contract_expired' ? 'Contract expired' : 'Cancelled';
-      toast.message(`${why}: ${e.label}`, { description: 'Locked funds released.' });
-    }
+    if (e.type === 'cancelled' && silentCancelReasons.includes(e.reason ?? '')) continue;
+    if (!firstTime(`fno_${e.type}:${e.orderId}`)) continue; // the push of the same event was already shown
+    const { title, body } = orderEventText(e);
+    (e.type === 'filled' ? toast.success : e.type === 'rejected' ? toast.error : toast.message)(title, { description: body });
   }
 }

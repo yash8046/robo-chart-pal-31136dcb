@@ -6,6 +6,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { setCanonicalName, resolveDisplayName } from '@/lib/displayName';
 import { detectUserTimezone, COMMON_TIMEZONES, allTimezones } from '@/lib/marketHours';
+import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { usesLocalIosPreferences } from '@/lib/iosPrivacy';
 
@@ -55,15 +56,22 @@ export default function ProfileSettingsSection({
   const [saved, setSaved] = useState<ProfileRow>(EMPTY);
   const [row, setRow] = useState<ProfileRow>(EMPTY);
   const [saving, setSaving] = useState(false);
+  // Empty fields are not "no data": saving them would wipe the profile.
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     if (usesLocalIosPreferences()) return;
+    let left = false;
+    setStatus('loading');
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
         .select('full_name,age,gender,contact_number,country,notification_timezone,theme_preference')
         .eq('id', user.id).maybeSingle();
+      if (left) return;
+      setStatus(error ? 'failed' : 'ready');
       if (data) {
         // Name shown across the app comes from the auth profile; if the DB row
         // was never filled (or is stale) fall back to it so Settings never
@@ -94,8 +102,10 @@ export default function ProfileSettingsSection({
         }
       }
     })();
+    return () => { left = true; };
+    // Keyed on the id: a renewed token must not load the form again over what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [user?.id, attempt]);
 
   const dirty = !isEqual(row, saved);
 
@@ -150,6 +160,16 @@ export default function ProfileSettingsSection({
           <UserIcon className="w-4 h-4 text-primary" />
           <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Profile</h2>
         </div>
+        {status === 'loading' ? (
+          <div className="rounded-2xl p-4 space-y-3 bg-card border border-border" aria-busy="true" aria-label="Loading your profile">
+            {[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}
+          </div>
+        ) : status === 'failed' ? (
+          <div className="rounded-2xl p-4 bg-card border border-border flex items-center justify-between gap-3">
+            <p role="alert" className="text-xs text-muted-foreground">Your profile could not be loaded.</p>
+            <button type="button" onClick={() => setAttempt(n => n + 1)} className="min-h-10 rounded-xl border border-border px-4 text-xs font-bold text-foreground active:scale-[0.98]">Try again</button>
+          </div>
+        ) : (
         <div className="rounded-2xl p-4 space-y-3 bg-card border border-border">
 
           <Field label="Full name">
@@ -215,6 +235,7 @@ export default function ProfileSettingsSection({
             </div>
           )}
         </div>
+        )}
       </section>
       )}
 

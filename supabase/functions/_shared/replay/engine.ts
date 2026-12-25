@@ -96,6 +96,7 @@ export function applyReplayAction(ledger: ReplayLedger, action: ReplayAction, da
     const lots = Number(action.lots);
     const quantity = lots * contract.lotSize;
     const entry = executionPrice(bar.close, action.side, dataset, contract.tickSize);
+    if (action.match) return matchReplayOrder(next, action, contract, lots, entry, fee, timestamp, dataset);
     const notional = entry * quantity * contract.multiplier;
     const collateral = roundMoney(
       dataset.execution.collateral === 'margin'
@@ -120,6 +121,37 @@ export function applyReplayAction(ledger: ReplayLedger, action: ReplayAction, da
     next.positions = ledger.positions.filter(item => item.id !== position.id);
     next.trades.push({ ...position, exit, exitTime: timestamp, exitFee: fee, grossPnl, netPnl: roundMoney(grossPnl - position.entryFee - fee) });
   }
+  return next;
+}
+
+/** One net side per contract, as in live practice: opposite lots close first (oldest first), the rest
+ *  opens a position or joins the one held at the average price. The order pays one fee in total. */
+function matchReplayOrder(next: ReplayLedger, action: ReplayAction, contract: ReplayContract, lots: number, price: number, fee: number, timestamp: number, dataset: ReplayDataset): ReplayLedger {
+  const side = action.side!;
+  let left = lots, feeLeft = fee;
+  for (const held of next.positions.filter(p => p.contractId === contract.id && p.side !== side)) {
+    if (!left) break;
+    const take = Math.min(left, held.lots), share = take / held.lots, whole = take === held.lots;
+    const exitFee = take === left ? feeLeft : roundMoney(fee * take / lots);
+    const entryFee = whole ? held.entryFee : roundMoney(held.entryFee * share);
+    const collateral = whole ? held.collateral : roundMoney(held.collateral * share);
+    const quantity = take * contract.lotSize;
+    const grossPnl = roundMoney((price - held.entry) * (held.side === 'buy' ? 1 : -1) * quantity * held.multiplier);
+    next.cash = roundMoney(next.cash + collateral + grossPnl - exitFee);
+    next.positions = next.positions.flatMap(p => p.id !== held.id ? [p] : whole ? [] : [{ ...p, lots: p.lots - take, quantity: p.quantity - quantity, entryFee: roundMoney(p.entryFee - entryFee), collateral: roundMoney(p.collateral - collateral) }]);
+    next.trades.push({ ...held, id: whole ? held.id : `${held.id}:${action.id}`, lots: take, quantity, entryFee, collateral, exit: price, exitTime: timestamp, exitFee, grossPnl, netPnl: roundMoney(grossPnl - entryFee - exitFee) });
+    left -= take; feeLeft = roundMoney(feeLeft - exitFee);
+  }
+  if (next.cash < 0) throw new Error('This close would exceed the available virtual capital.');
+  if (!left) return next;
+  const quantity = left * contract.lotSize;
+  const notional = price * quantity * contract.multiplier;
+  const collateral = roundMoney(dataset.execution.collateral === 'margin' ? notional * (dataset.execution.marginPct ?? 0.12) : notional);
+  if (next.cash < collateral + feeLeft) throw new Error(`Insufficient virtual funds for ${dataset.execution.collateral === 'margin' ? 'margin' : 'full-notional'} collateral and entry fee.`);
+  next.cash = roundMoney(next.cash - collateral - feeLeft);
+  const same = next.positions.find(p => p.contractId === contract.id && p.side === side);
+  if (same) next.positions = next.positions.map(p => p.id !== same.id ? p : { ...p, lots: p.lots + left, quantity: p.quantity + quantity, entry: (p.entry * p.quantity + price * quantity) / (p.quantity + quantity), entryFee: roundMoney(p.entryFee + feeLeft), collateral: roundMoney(p.collateral + collateral) });
+  else next.positions.push({ id: action.id, contractId: contract.id, symbol: contract.symbol, side, lots: left, quantity, multiplier: contract.multiplier, entry: price, entryTime: timestamp, entryFee: feeLeft, collateral });
   return next;
 }
 

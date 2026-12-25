@@ -14,6 +14,7 @@ import { fetchChart } from '../_shared/market/yahoo.ts';
 import { findInstrument, instrumentForExpiry, isMonthlyExpiry, validateFnoExpiry } from '../_shared/options/instruments.ts';
 import { validateLegs } from '../_shared/options/ledger.ts';
 import { indiaVix, loadQuote, marketOf } from '../_shared/options/quote.ts';
+import { withExchangePrices } from '../_shared/options/exchangeQuote.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
 import { chainFacts, sanitizeGeneratedLegs, sanitizeInsight, strategyFacts, vixContext } from '../_shared/options/aiFacts.ts';
 
@@ -75,7 +76,10 @@ Deno.serve(async req => {
     catch { return json({ error: 'Stock contract metadata needs review for this expiry.' }, 400); }
     if (!inst) return json({ error: 'Unsupported instrument.' }, 400);
     let quote;
-    try { quote = await loadQuote(inst); } catch { return json({ status: 'unavailable', message: 'Underlying price is unavailable right now.' }); }
+    try {
+      quote = await loadQuote(inst);
+      if (body.mode === 'strategy') quote = await withExchangePrices(quote, inst, body.legs.map(l => ({ kind: l.kind, expiry: body.expiry })));
+    } catch { return json({ status: 'unavailable', message: 'Underlying price is unavailable right now.' }); }
     const expiryError = validateFnoExpiry(inst, body.expiry, quote.expiries, quote.futuresExpiries);
     if (expiryError) return json({ error: expiryError }, 400);
     const market = marketOf(quote);

@@ -49,7 +49,7 @@ describe('live chain rows', () => {
     expect(ltpCell(rows[0].pe).value).toBe('₹100.00');
   });
   it('loads every page of a long chain', async () => {
-    const page = (n: number, next: number | null) => ({ status: 'available', snapshot: { contracts: [contract(n, 'CE')] }, pagination: { nextOffset: next } });
+    const page = (n: number, next: number | null) => ({ status: 'available', snapshot: { contracts: [contract(n, 'CE')] }, pagination: { nextOffset: next, total: 400 } });
     const request = vi.fn(async (b: Record<string, unknown>) => (b.offset === 0 ? page(100, 200) : page(300, null)) as never);
     const res = await fetchFullChain('FINNIFTY', EXPIRY, request);
     expect(request).toHaveBeenCalledTimes(2);

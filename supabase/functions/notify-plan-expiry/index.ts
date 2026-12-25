@@ -1,125 +1,53 @@
+// Daily job: tells a customer when a plan that will not renew is about to end.
 import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { planExpiringCopy, planExpiredCopy } from "../_shared/notificationCopy.ts";
+import { adminClient } from "../_shared/edgeGuard.ts";
+import { corsHeaders } from "../_shared/http/cors.ts";
+import { createPushBatcher, must, startJobRun } from "../_shared/notifications/jobRun.ts";
+import { planEndedCopy, planEndingCopy } from "../_shared/notificationCopy.ts";
+import { planReminders, type Entitlement } from "./planReminders.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+});
 
 Deno.serve(async (req) => {
-  // Scheduler/backend-only job: reject anonymous and ordinary signed-in callers.
-  if (req.method !== "OPTIONS") {
-    const denied = await rejectUntrustedJobCaller(req, corsHeaders);
-    if (denied) return denied;
-  }
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const denied = await rejectUntrustedJobCaller(req, corsHeaders);
+  if (denied) return denied;
 
-  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-
+  const admin = adminClient();
+  const now = Date.now();
+  const run = await startJobRun(admin, "notify-plan-expiry");
   try {
-    const now = new Date();
-    const in3Days = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString();
-    const in1Day = new Date(now.getTime() + 1 * 24 * 60 * 60 * 1000).toISOString();
+    const rows = must("entitlements", await admin.from("user_entitlements")
+      .select("user_id, plan, source, current_period_end")
+      .eq("status", "active").neq("plan", "starter")
+      .gt("current_period_end", new Date(now - 86_400_000).toISOString())
+      .lte("current_period_end", new Date(now + 3 * 86_400_000).toISOString())
+      .limit(1000)) as Entitlement[];
+    const ids = rows.map((r) => r.user_id);
+    const cancelled = ids.length ? must("cancelled renewals", await admin.from("user_subscriptions")
+      .select("user_id").in("user_id", ids).eq("subscription_cancel_at_cycle_end", true)) as { user_id: string }[] : [];
+    const appleOff = ids.length ? must("apple renewals", await admin.from("apple_subscriptions")
+      .select("user_id").in("user_id", ids).eq("auto_renew", false)) as { user_id: string }[] : [];
 
-    // Find entitlements expiring within 3 days
-    const { data: expiring, error } = await supabase
-      .from("user_entitlements")
-      .select("user_id, plan, current_period_end, status")
-      .eq("status", "active")
-      .neq("plan", "starter")
-      .lte("current_period_end", in3Days)
-      .gt("current_period_end", now.toISOString());
-
-    if (error) throw error;
-    if (!expiring?.length) {
-      return new Response(JSON.stringify({ message: "No expiring plans", count: 0 }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const reminders = planReminders(rows, {
+      cancelAtEnd: new Set(cancelled.map((r) => r.user_id)), appleOff: new Set(appleOff.map((r) => r.user_id)),
+    }, now);
+    const batcher = createPushBatcher(admin, run.counters, "notify-plan-expiry");
+    for (const r of reminders) {
+      const { title, body } = r.kind === "ending" ? planEndingCopy(r.plan, r.daysLeft) : planEndedCopy(r.plan);
+      await batcher.add({
+        user_ids: [r.user_id], category: "announcement", server_track: true, title, body,
+        data: { type: `plan_${r.kind}`, dedupe_key: r.key, url: "/credits", deep_link: "/credits" },
       });
     }
-
-    let sent = 0;
-    for (const ent of expiring) {
-      const expiryDate = new Date(ent.current_period_end);
-      const hoursLeft = Math.round((expiryDate.getTime() - now.getTime()) / (1000 * 60 * 60));
-      const daysLeft = Math.ceil(hoursLeft / 24);
-
-      const { title, body } = planExpiringCopy(ent.plan, hoursLeft, daysLeft);
-
-
-      try {
-        await supabase.functions.invoke("send-push", {
-          body: {
-            user_ids: [ent.user_id],
-            title,
-            body,
-            category: "announcement",
-            ignore_daily_cap: true,
-            data: {
-              type: "plan_expiry",
-              plan: ent.plan,
-              expires_at: ent.current_period_end,
-              dedupe_key: `plan_expiry:${ent.user_id}:${expiryDate.toISOString().slice(0, 10)}`,
-            },
-          },
-        });
-        sent++;
-      } catch (e) {
-        console.error(`Plan expiry push failed for ${ent.user_id}:`, e);
-      }
-    }
-
-    // Also check for already expired plans (expired in last 24h) to notify
-    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-    const { data: justExpired } = await supabase
-      .from("user_entitlements")
-      .select("user_id, plan, current_period_end")
-      .eq("status", "active")
-      .neq("plan", "starter")
-      .lte("current_period_end", now.toISOString())
-      .gt("current_period_end", yesterday);
-
-    for (const ent of justExpired || []) {
-      try {
-        const { title: expTitle, body: expBody } = planExpiredCopy(ent.plan);
-        await supabase.functions.invoke("send-push", {
-          body: {
-            user_ids: [ent.user_id],
-            title: expTitle,
-            body: expBody,
-            category: "announcement",
-            ignore_daily_cap: true,
-            data: {
-              type: "plan_expired",
-              plan: ent.plan,
-              dedupe_key: `plan_expired:${ent.user_id}:${now.toISOString().slice(0, 10)}`,
-            },
-          },
-        });
-        sent++;
-      } catch (e) {
-        console.error(`Expired plan push failed for ${ent.user_id}:`, e);
-      }
-    }
-
-    return new Response(JSON.stringify({
-      message: "Plan expiry notifications sent",
-      expiring: expiring.length,
-      justExpired: justExpired?.length || 0,
-      sent,
-    }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    await batcher.flush();
+    run.counters.records_examined = rows.length;
+    await run.complete({ reminders: reminders.length });
+    return json({ ok: true, examined: rows.length, reminders: reminders.length });
   } catch (err) {
-    console.error("notify-plan-expiry error:", err);
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    await run.fail(err);
+    return json({ error: String((err as Error)?.message ?? err) }, 500);
   }
 });

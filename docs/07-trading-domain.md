@@ -1,6 +1,6 @@
 # 07 — Trading Domain
 
-> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](../ARCHITECTURE.md). Amounts are stored in the currency of the account (rupees), also for US shares and crypto.
+> Written in October 2026 and corrected in December 2026. Current overview: [ARCHITECTURE.md](ARCHITECTURE.md). Amounts are stored in the currency of the account (rupees), also for US shares and crypto.
 
 ## Model
 Virtual (paper) money only. Per user and market: `portfolio_balance` (`balance`, `locked_balance` reserved for pending orders). Holdings: `paper_positions`. History: `paper_trades` (price, quantity, total, pnl, charges, charges_breakdown, net_amount). Crypto prices are USD from Binance, converted to INR with a live rate; Indian stocks need `.NS`.

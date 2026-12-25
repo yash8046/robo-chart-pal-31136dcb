@@ -1,6 +1,6 @@
 # 11 — Security Audit
 
-> Audit of October 2026, kept as history. `BILLING_EVENTS_WORKER_SECRET` was removed in December 2026; the scheduler check is the only one now. Newer points: [PROJECT_AUDIT_REPORT.md](../PROJECT_AUDIT_REPORT.md).
+> Audit of October 2026, kept as history. `BILLING_EVENTS_WORKER_SECRET` was removed in December 2026; the scheduler check is the only one now. Newer points: [PROJECT_AUDIT_REPORT.md](PROJECT_AUDIT_REPORT.md).
 
 Status: Batch 5 review done 2026-10-12. Evidence: [LIVE] = catalog queries / linter on the live database; [REPO] = code read; [UNVERIFIED] = not tested. No fixes were applied in Batch 5.
 
