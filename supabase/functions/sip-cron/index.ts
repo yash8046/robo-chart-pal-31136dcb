@@ -4,16 +4,15 @@ import { getBinanceBase } from "../_shared/apiSettings.ts";
 import { BINANCE_BASES, freshCryptoUsd } from "../_shared/market/cryptoPrice.ts";
 import {
   isStockSessionOpen,
-  setIndianHolidays,
   getNextTradingDay,
   computeNextMonthlyTarget,
   targetDateToRunAt,
   ymdLocal,
   type MarketRegion,
 } from "../_shared/tradingCalendar.ts";
-import { holidayRowsToMap } from "../_shared/options/settings.ts";
+import { loadMarketCalendar } from "../_shared/market/calendar.ts";
 import { calculateCharges, type ChargeMarket } from "../_shared/tradingCharges.ts";
-import { formatMoney } from "../_shared/format-money.ts";
+import { sipMayRunNow } from "../_shared/market/sipRun.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -117,54 +116,6 @@ function toYahooStockSymbol(symbol: string, market: "IN" | "US"): string {
   const s = symbol.trim().toUpperCase();
   if (s.includes(".") || s.startsWith("^")) return s;
   return market === "US" ? s : `${s}.NS`;
-}
-
-function getIstParts(date: Date) {
-  const ist = new Date(date.getTime() + 5.5 * 3600 * 1000);
-  return { year: ist.getUTCFullYear(), month: ist.getUTCMonth(), day: ist.getUTCDate(), weekday: ist.getUTCDay() };
-}
-
-function isSameIstDate(a: Date, b: Date): boolean {
-  const x = getIstParts(a);
-  const y = getIstParts(b);
-  return x.year === y.year && x.month === y.month && x.day === y.day;
-}
-
-function isWeekendIst(date: Date): boolean {
-  const { weekday } = getIstParts(date);
-  return weekday === 0 || weekday === 6;
-}
-
-// ---- Market-hours gate (mirrors src/lib/tradePriceSafety.ts) ----
-function zonedParts(timeZone: string, timestamp: number) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit",
-    hour12: false, weekday: "short",
-  }).formatToParts(new Date(timestamp));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
-  return {
-    hour: Number(get("hour")),
-    minute: Number(get("minute")),
-    weekday: get("weekday"),
-  };
-}
-
-function computeExecutionKey(planId: string, dueAt: string | null | undefined): string {
-  const basis = dueAt || new Date().toISOString();
-  return `${planId}:${basis.slice(0, 10)}`;
-}
-
-/**
- * UTC ms of 00:00 local-time on (year, month, day) for the given timezone.
- * Handles DST and any IANA zone via Intl. (Kept for local use; new helpers
- * live in _shared/tradingCalendar.ts.)
- */
-function startOfDayUtcInZone(year: number, month: number, day: number, timeZone: string): number {
-  const noonUtc = Date.UTC(year, month, day, 12, 0, 0);
-  const p = zonedParts(timeZone, noonUtc);
-  return noonUtc - (p.hour * 60 + p.minute) * 60_000;
 }
 
 /**
@@ -510,131 +461,6 @@ async function processSip(
   }
 }
 
-// =========================================================================
-// Queued SIP sell orders — fill at market price (≥ user's confirmed price).
-// =========================================================================
-function isPastOpenBuffer(timestamp: number, region: "IN" | "US", bufferMin = 15): boolean {
-  const zone = region === "IN" ? "Asia/Kolkata" : "America/New_York";
-  const p = zonedParts(zone, timestamp);
-  if (p.weekday === "Sat" || p.weekday === "Sun") return false;
-  const minutes = p.hour * 60 + p.minute;
-  const openMin = region === "IN" ? (9 * 60 + 15) : (9 * 60 + 30);
-  const closeMin = region === "IN" ? (15 * 60 + 30) : (16 * 60);
-  return minutes >= (openMin + bufferMin) && minutes <= closeMin;
-}
-
-function sipRegionForOrder(asset_type: string, symbol: string): "IN" | "US" | "CRYPTO" {
-  if (asset_type === "crypto") return "CRYPTO";
-  return /\.(NS|BO)$/i.test(symbol) ? "IN" : "US";
-}
-
-async function processQueuedSipSells(supabase: ReturnType<typeof createClient>) {
-  const { data: orders, error } = await supabase
-    .from("sip_sell_orders")
-    .select("*")
-    .eq("status", "queued")
-    .order("created_at", { ascending: true })
-    .limit(200);
-
-  if (error) {
-    console.error("[sip-sell-cron] fetch error", error);
-    return { filled: 0, skipped: 0, failed: 0, error: error.message };
-  }
-  if (!orders?.length) return { filled: 0, skipped: 0, failed: 0 };
-
-  let filled = 0, skipped = 0, failed = 0;
-  const priceCache = new Map<string, number>(); // key = `${region}:${symbol}`
-
-  for (const order of orders) {
-    try {
-      const region = sipRegionForOrder(String(order.asset_type), String(order.symbol));
-
-      // Market-hours gate (15-min buffer for stocks)
-      if (region !== "CRYPTO") {
-        if (!isPastOpenBuffer(Date.now(), region, 15)) {
-          skipped++; continue;
-        }
-      }
-
-      const cacheKey = `${region}:${order.symbol}`;
-      let livePrice = priceCache.get(cacheKey) ?? 0;
-      if (livePrice <= 0) {
-        const stockMarket: "IN" | "US" = region === "US" ? "US" : "IN";
-        const lookup = region === "CRYPTO"
-          ? await fetchLivePrice(String(order.symbol), "crypto", "IN")
-          : await fetchLivePrice(toYahooStockSymbol(String(order.symbol), stockMarket), "stock", stockMarket);
-        livePrice = lookup.price;
-        if (livePrice > 0) priceCache.set(cacheKey, livePrice);
-      }
-
-      if (!livePrice || livePrice <= 0) {
-        await supabase.from("sip_sell_orders")
-          .update({ last_attempt_at: new Date().toISOString(), last_error: "no live price" })
-          .eq("id", order.id);
-        skipped++; continue;
-      }
-
-      // Limit rule: fill only if market price ≥ user's confirmed price.
-      if (livePrice < Number(order.limit_price)) {
-        await supabase.from("sip_sell_orders")
-          .update({ last_attempt_at: new Date().toISOString(), last_error: `live ${livePrice.toFixed(2)} < limit ${Number(order.limit_price).toFixed(2)}` })
-          .eq("id", order.id);
-        skipped++; continue;
-      }
-
-      const { data: fill, error: fillErr } = await supabase.rpc("fill_sip_sell_order", {
-        _order_id: order.id,
-        _fill_price: livePrice,
-      });
-
-      if (fillErr || (fill as { result?: string })?.result !== "success") {
-        failed++;
-        console.error(`[sip-sell-cron] fill failed for ${order.id}`, fillErr || fill);
-        continue;
-      }
-
-      filled++;
-
-      // Push notification to user. Currency comes from the instrument region
-      // (US stock → USD, else INR) — never hardcode ₹, otherwise US-account
-      // users see rupee amounts for AAPL/NVDA fills.
-      try {
-        const proceeds = Number((fill as { proceeds?: number }).proceeds || 0);
-        const sellCurrency: "USD" | "INR" = region === "US" ? "USD" : "INR";
-        const fmt = (n: number) => formatMoney(n, sellCurrency);
-        await supabase.functions.invoke("send-push", {
-          body: {
-            user_ids: [order.user_id],
-            title: `SIP units sold: ${order.symbol}`,
-            body: `${Number(order.quantity).toFixed(4)} units at ${fmt(livePrice)}, ${fmt(proceeds)} in total. Practice trade.`,
-            category: "sip",
-            ignore_daily_cap: true,
-            data: {
-              type: "sip_sell_filled",
-              url: "/sip",
-              deep_link: "/sip",
-              symbol: order.symbol,
-              currency: sellCurrency,
-              price: String(livePrice),
-              dedupe_key: `sip_sell_fill:${order.id}`,
-            },
-          },
-        });
-      } catch (e) { console.error("[sip-sell-cron] push error", e); }
-    } catch (e) {
-      failed++;
-      console.error(`[sip-sell-cron] order ${order.id} error`, e);
-      try {
-        await supabase.from("sip_sell_orders")
-          .update({ last_attempt_at: new Date().toISOString(), last_error: (e as Error).message })
-          .eq("id", order.id);
-      } catch {}
-    }
-  }
-
-  return { filled, skipped, failed, total: orders.length };
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -686,9 +512,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const supabase = createClient(supabaseUrl, serviceKey);
-    const { data: holidays } = await supabase.from("trading_holidays")
-      .select("holiday_date,exchange,name,is_full_day").eq("exchange", "NSE");
-    if (holidays) setIndianHolidays(holidayRowsToMap(holidays));
+    await loadMarketCalendar(supabase);
 
     let planId: string | undefined;
     if (req.method === "POST") {
@@ -728,6 +552,14 @@ Deno.serve(async (req: Request) => {
         }
       }
 
+      // A user starts the first buy of a new plan here; the date of the plan still counts. Older apps ask
+      // for every new plan and could buy the instalments of the coming months one after the other.
+      if (!isServiceRole && (plan.status !== "active" || !sipMayRunNow(plan, Date.now()))) {
+        return new Response(JSON.stringify({ planId, result: "scheduled", next_run_at: plan.next_run_at }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       const result = await processSip(supabase, plan);
       return new Response(JSON.stringify({ planId, ...result }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -763,9 +595,6 @@ Deno.serve(async (req: Request) => {
       // The rest stays due and is picked up by the next run.
       if (!r.idle && ++busy >= PLANS_PER_RUN) break;
     }
-
-    // SIP sell orders now ride the unified `limit_orders` pipeline,
-    // executed by the `execute-limit-orders` cron. No work here.
 
     return new Response(JSON.stringify({
       success, failed, total: plans.length,

@@ -13,7 +13,8 @@ const corsHeaders = {
 
 import { classifyFcm } from './fcmClassify.ts';
 import { shouldSendTrackedDevice, isCompletedPersonalClaim } from './personalTracking.ts';
-import { countsForDailyCap, notificationChannel, preferenceColumn, type NotificationChannel } from '../_shared/notifications/policy.ts';
+import { countsForDailyCap, inboxCategory, needsPaidPlan, notificationChannel, preferenceColumn, type NotificationChannel } from '../_shared/notifications/policy.ts';
+const MARKETS = ['IN', 'FNO', 'MCX', 'US', 'CRYPTO'];
 const BROADCAST_CATEGORIES = new Set(['market_insight', 'education', 'top_gainers', 'top_losers', 'crypto_movers']);
 
 // Runs an .in() query over an explicit caller-supplied id list in slices and
@@ -58,7 +59,7 @@ async function sendToAllEligible(admin: any, o: {
 }): Promise<Response> {
   const started = Date.now();
   const col = preferenceColumn(o.category, o.data);
-  const market = o.market_region && ['IN', 'US', 'CRYPTO'].includes(o.market_region) ? o.market_region : null;
+  const market = o.market_region && MARKETS.includes(o.market_region) ? o.market_region : null;
   const stats = {
     status: 'completed' as string, category: o.category ?? null, phase: o.phase ?? null,
     preference_column: col, market, pages: 0, eligible_users: 0, devices: 0,
@@ -84,13 +85,7 @@ async function sendToAllEligible(admin: any, o: {
 
   const notifData = { ...(o.data || {}), ...(o.phase ? { phase: o.phase } : {}) };
   const notifPayload = Object.keys(notifData).length ? notifData : null;
-  const storedCategory = (() => {
-    if (o.category === 'market_session') {
-      const s = typeof o.data?.preference_category === 'string' ? o.data.preference_category : undefined;
-      if (s && ['market_open', 'market_close', 'daily_summary'].includes(s)) return s;
-    }
-    return o.category || 'announcement';
-  })();
+  const storedCategory = inboxCategory(o.category, o.data);
 
   // Broadcast feed row: one global row, written once before fan-out (unchanged behaviour).
   if (o.isBroadcast && !o.skip_center && !o.dry_run && !o.test) {
@@ -505,6 +500,16 @@ async function personalSend(ctx: any): Promise<Response> {
       });
     }
 
+    // ─── Messages of the paid plans ───
+    // The jobs pick paying users already; this holds for every other caller, older app versions included.
+    if (needsPaidPlan(category)) {
+      const plans = await Promise.all(targetUserIds.map((id) => admin.rpc('effective_paid_plan', { _user_id: id })));
+      const failed = plans.find((p) => p.error);
+      if (failed) throw new Error(`plan lookup: ${failed.error.message}`);
+      targetUserIds = targetUserIds.filter((_, i) => plans[i].data && plans[i].data !== 'starter');
+      if (!targetUserIds.length) return jsonResponse({ sent: 0, skipped: 'paid plan needed' });
+    }
+
     // ─── Personal dedupe: only remove users who already got THIS key. ───
     if (!trackedAlertKey && category && data?.dedupe_key && targetUserIds.length) {
       const since = new Date(Date.now() - dedupe_window_minutes * 60_000).toISOString();
@@ -512,7 +517,8 @@ async function personalSend(ctx: any): Promise<Response> {
         .from('notifications')
         .select('user_id')
         .in('user_id', slice)
-        .eq('category', category)
+        // The category it was stored under. Asked with "market_session", a repeated market message was never found.
+        .eq('category', inboxCategory(category, data))
         .contains('data', { dedupe_key: data.dedupe_key })
         .gte('created_at', since));
       const dupUsers = new Set((dupRows || []).map((r: any) => r.user_id));
@@ -552,7 +558,7 @@ async function personalSend(ctx: any): Promise<Response> {
     // ['IN','US','CRYPTO']). Callers that target a specific market pass
     // `market_region` — users who haven't opted into that market are dropped
     // BEFORE any push or center write. Required row = explicit consent.
-    if (market_region && ['IN', 'US', 'CRYPTO'].includes(market_region)) {
+    if (market_region && MARKETS.includes(market_region)) {
       targetUserIds = targetUserIds.filter((id) => {
         const p = prefMap.get(id);
         if (!p) return false;
@@ -597,13 +603,7 @@ async function personalSend(ctx: any): Promise<Response> {
     // preference sub-type (market_open / market_close / daily_summary) in
     // data.preference_category, persist THAT as the stored category so the
     // in-app notification center can filter by the actual event type.
-    let storedCategory = category || 'announcement';
-    if (category === 'market_session') {
-      const sessionPref = typeof data?.preference_category === 'string' ? data.preference_category : undefined;
-      if (sessionPref && ['market_open', 'market_close', 'daily_summary'].includes(sessionPref)) {
-        storedCategory = sessionPref;
-      }
-    }
+    const storedCategory = inboxCategory(category, data);
 
     // For broadcasts, write the notification-center row unconditionally —
     // the in-app feed (broadcast_notifications) is a global feed shown to all

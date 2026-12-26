@@ -4,8 +4,7 @@ import { runOrderBook, type FnoOrder } from './orders.ts';
 import type { FnoAccount } from './ledger.ts';
 import type { MarketInputs } from './chain.ts';
 import type { FnoSettings } from './settings.ts';
-import { isAnyFnoMarketOpen, istDate, sessionCloseMs } from './instruments.ts';
-import { isTradingDay } from '../tradingCalendar.ts';
+import { isAnyFnoMarketOpen, istDate, sessionCloseMs, tradesOn } from './instruments.ts';
 
 export function canCheckFnoOrders(nowMs: number, settings: FnoSettings): boolean {
   return settings.enabled && !settings.tradingKill && isAnyFnoMarketOpen(nowMs);
@@ -17,8 +16,8 @@ export function quoteIsFresh(asOf: number, nowMs: number): boolean {
 
 /** The minute after an exchange closes: day orders end, nothing trades. */
 export function isOrderMaintenanceMinute(nowMs: number): boolean {
-  if (!isTradingDay(nowMs, 'IN')) return false;
   return (['NSE', 'MCX'] as const).some(exchange => {
+    if (!tradesOn(exchange, istDate(nowMs))) return false;
     const at = sessionCloseMs({ exchange, kind: 'stock' }, istDate(nowMs));
     return nowMs >= at && nowMs < at + 60_000;
   });

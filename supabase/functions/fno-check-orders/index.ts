@@ -4,7 +4,7 @@ import { adminClient } from '../_shared/edgeGuard.ts';
 import { rejectUntrustedJobCaller } from '../_shared/auth/cronGuard.ts';
 import { createPushBatcher, must, startJobRun } from '../_shared/notifications/jobRun.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
-import { findInstrument, isAnyFnoMarketOpen, isMarketOpenFor, istDate } from '../_shared/options/instruments.ts';
+import { findInstrument, isAnyFnoMarketOpen, isMarketOpenFor } from '../_shared/options/instruments.ts';
 import { marketLoader, marketOf } from '../_shared/options/quote.ts';
 import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
 import { canCheckFnoOrders, fnoFillOrder, quoteIsFresh, isOrderMaintenanceMinute } from '../_shared/options/orderWorker.ts';
@@ -27,10 +27,7 @@ Deno.serve(async req => {
   let run: Awaited<ReturnType<typeof startJobRun>> | null = null;
   try {
     const settings = await loadFnoRuntime(admin, true);
-    // Explicit NSE/BSE DB closures, fail closed if calendar cannot be read.
-    const holidays = must('trading_holidays', await admin.from('trading_holidays')
-      .select('exchange').eq('holiday_date', istDate(started)).eq('is_full_day', true).in('exchange', ['NSE', 'BSE'])) as { exchange: string }[];
-    if (holidays.length) return json({ ok: true, skipped: 'trading_holiday' });
+    // Holidays and special sessions are fresh here: the line above fails when the calendar cannot be read.
     // At exactly a closing minute run maintenance only; nothing trades any more.
     const closeMinute = isOrderMaintenanceMinute(started);
     if (!isAnyFnoMarketOpen(started) && !closeMinute) return json({ ok: true, skipped: 'market_closed' });

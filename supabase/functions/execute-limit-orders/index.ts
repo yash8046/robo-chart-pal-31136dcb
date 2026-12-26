@@ -3,8 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { getYahooBase } from "../_shared/apiSettings.ts";
 import { providerSymbol } from "../_shared/market/symbols.ts";
 import { orderEndsAt } from "../_shared/market/orderLifetime.ts";
-import { holidayRowsToMap } from "../_shared/options/settings.ts";
-import { isTradingDay, setIndianHolidays } from "../_shared/tradingCalendar.ts";
+import { loadMarketCalendar } from "../_shared/market/calendar.ts";
+import { isStockSessionOpen, stockSession } from "../_shared/tradingCalendar.ts";
 import { orderEndedCopy, orderFillCopy } from "../_shared/notificationCopy.ts";
 import { createPushBatcher, type JobCounters } from "../_shared/notifications/jobRun.ts";
 
@@ -32,45 +32,12 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
   });
 }
 
-// M2 FIX: Use Intl.DateTimeFormat.formatToParts instead of locale-fragile
-// `new Date(toLocaleString(...))` — the latter mis-parses in non-US locales
-// and around DST boundaries, which can wrongly toggle market-open windows.
-function nowInTz(tz: string): { day: number; mins: number } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date());
-  const wd = parts.find((p) => p.type === "weekday")?.value || "Mon";
-  const hour = Number(parts.find((p) => p.type === "hour")?.value || 0) % 24;
-  const minute = Number(parts.find((p) => p.type === "minute")?.value || 0);
-  const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-  return { day: dayMap[wd] ?? 1, mins: hour * 60 + minute };
+// Limit orders in the US wait for the first 5 minutes after the opening bell, so the market can
+// settle (auction imbalances, opening spikes, thin liquidity).
+const US_OPEN_STABILISATION_MS = 5 * 60_000;
+function isUSMarketOpen(now: number): boolean {
+  return isStockSessionOpen(now, "US") && now >= stockSession(now, "US")!.open + US_OPEN_STABILISATION_MS;
 }
-
-function isIndianMarketOpen(): boolean {
-  const now = Date.now();
-  if (!isTradingDay(now, "IN")) return false;
-  const { day, mins } = nowInTz("Asia/Kolkata");
-  if (day === 0 || day === 6) return false;
-  return mins >= 555 && mins <= 930;
-}
-
-// US regular session is 9:30am – 4:00pm ET (570 – 960 mins).
-// We intentionally delay limit-order execution for the first 5 minutes after
-// the opening bell so the market can stabilise (auction imbalances, opening
-// spikes, thin liquidity). Orders stay queued and execute from 9:35am ET.
-const US_OPEN_STABILISATION_MINS = 5;
-function isUSMarketOpen(): boolean {
-  const now = Date.now();
-  if (!isTradingDay(now, "US")) return false;
-  const { day, mins } = nowInTz("America/New_York");
-  if (day === 0 || day === 6) return false;
-  return mins >= 570 + US_OPEN_STABILISATION_MINS && mins <= 960;
-}
-
 
 function isIndianSymbol(yahooSymbol: string): boolean {
   return yahooSymbol.endsWith(".NS") || yahooSymbol.endsWith(".BO") || yahooSymbol.startsWith("^");
@@ -284,11 +251,9 @@ Deno.serve(async (req) => {
   }
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-  const { data: holidays } = await supabase.from("trading_holidays")
-    .select("holiday_date,exchange,name,is_full_day").eq("exchange", "NSE");
-  if (holidays) setIndianHolidays(holidayRowsToMap(holidays));
-  const indianOpen = isIndianMarketOpen();
-  const usOpen = isUSMarketOpen();
+  await loadMarketCalendar(supabase);
+  const indianOpen = isStockSessionOpen(Date.now(), "IN");
+  const usOpen = isUSMarketOpen(Date.now());
 
   // COST OPTIMIZATION: when both exchanges are closed (nights, weekends, holidays)
   // skip the entire run — no order reads, no Yahoo calls, no FX fetches.

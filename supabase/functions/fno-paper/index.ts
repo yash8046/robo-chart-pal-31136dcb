@@ -10,7 +10,7 @@ import { commitFnoAccount, loadFnoAccount, resetFnoAccount } from '../_shared/op
 import { hasContractPrice, type MarketInputs } from '../_shared/options/chain.ts';
 import { closeFnoLots, closeFnoPosition, createFnoAccount, executeFnoOrder, matchOpenPairs, openingLegs, priceLeg, validateLegs, type FnoAccount, type FnoExecution, type FnoLeg } from '../_shared/options/ledger.ts';
 import { totalSpanMargin } from '../_shared/options/spanMargin.ts';
-import { afterPositionsClosed, cancelOrder, isActive, modifyBracket, modifyLimitOrder, placeBracketOrder, placeLimitOrder, sessionDayFor, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
+import { afterPositionsClosed, amoDayFor, cancelOrder, isActive, modifyBracket, modifyLimitOrder, placeBracketOrder, placeLimitOrder, type BookResult, type FnoOrder, type TradeRow } from '../_shared/options/orders.ts';
 import { settleAccount } from '../_shared/options/settlement.ts';
 import { loadQuote, marketLoader, marketOf, settlementCloses } from '../_shared/options/quote.ts';
 import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
@@ -236,7 +236,7 @@ Deno.serve(async req => {
         if (amoOn('amo_trading_kill', false)) return respond({ error: 'After-market orders are paused right now.', code: 'trading_paused' }, 423);
         try {
           const result = placeLimitOrder(account, orders, { id: crypto.randomUUID(), inst, expiry: body.expiry, leg: body.leg, limitPrice: body.limitPrice, timeInForce: 'DAY', market }, ctx);
-          const day = sessionDayFor(ctxBase.nowMs + 60_000, inst);
+          const day = amoDayFor(ctxBase.nowMs + 60_000, inst);
           const releaseAt = new Date(`${day}T09:12:00+05:30`).toISOString();
           const parked = result.changed.map(o => ({ ...o, is_amo: true, amo_status: 'parked', parked_session: day, release_at: releaseAt }));
           const v = await commit(result.account, version, parked, result.trades, result.events);

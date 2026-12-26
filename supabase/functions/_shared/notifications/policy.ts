@@ -27,6 +27,18 @@ type Data = Record<string, any> | null | undefined;
 
 const isAccount = (data: Data) => ACCOUNT_TYPES.has(String(data?.type ?? ''));
 
+/** Messages of the paid plans. send-push checks the plan, because a switch in the app is no protection. */
+const PAID_CATEGORIES = new Set(['portfolio_update']);
+/** The switches in Settings that a free account cannot turn on. */
+export const PAID_SWITCHES = ['portfolio_updates'] as const;
+export const needsPaidPlan = (category: string | undefined) => PAID_CATEGORIES.has(category ?? '');
+
+/** Category under which the inbox keeps a message. A repeat is looked up under the same one. */
+export function inboxCategory(category: string | undefined, data: Data): string {
+  if (category === 'market_session' && ['market_open', 'market_close', 'daily_summary'].includes(data?.preference_category)) return data!.preference_category;
+  return category || 'announcement';
+}
+
 /** Column of notification_preferences that must be true, or null when no switch applies. */
 export function preferenceColumn(category: string | undefined, data: Data): string | null {
   if (!category || isAccount(data)) return null;

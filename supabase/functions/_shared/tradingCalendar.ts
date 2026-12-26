@@ -43,9 +43,8 @@ const BUILTIN_NSE_HOLIDAYS: Readonly<Record<string, string>> = {
   "2026-11-10": "Diwali Balipratipada",
   "2026-11-24": "Guru Nanak Jayanti",
   "2026-12-25": "Christmas",
-  // 2027 — PROVISIONAL until the official NSE circular (published each Dec).
-  // Weekend-falling festivals omitted: Mar 6, May 1, Aug 15, Sep 4, Oct 2,
-  // Oct 10, Nov 14, Dec 25.
+  // 2027 — NSE circular NSE/FAOP/78112 (Dec 22, 2026). Weekend-falling
+  // festivals omitted: Mar 6, May 1, Aug 15, Sep 4, Oct 2, Oct 9, Oct 30, Nov 14, Dec 25.
   "2027-01-26": "Republic Day",
   "2027-03-10": "Id-ul-Fitr (Ramzan Id)",
   "2027-03-22": "Holi",
@@ -54,8 +53,8 @@ const BUILTIN_NSE_HOLIDAYS: Readonly<Record<string, string>> = {
   "2027-04-15": "Shri Ram Navami",
   "2027-04-19": "Mahavir Jayanti",
   "2027-05-17": "Bakri Id",
-  "2027-06-15": "Muharram",
-  "2027-10-29": "Diwali",
+  "2027-06-16": "Muharram",
+  "2027-10-29": "Diwali Laxmi Pujan",
 };
 
 // ---------- NYSE (America/New_York) ----------
@@ -135,7 +134,11 @@ function weekdayInZone(ts: number, zone: string): string {
   }).format(new Date(ts));
 }
 
-/** True if `ts` falls on a weekday AND not an exchange holiday in the region's local calendar. */
+/**
+ * A regular trading day: a weekday that is no exchange holiday. Expiries, settlement and SIP dates count
+ * these days. A special session such as Muhurat trading does not make a holiday one: ask
+ * isStockSessionOpen() or isMarketOpenFor() whether something trades right now.
+ */
 export function isTradingDay(ts: number, region: MarketRegion): boolean {
   const zone = ZONE[region];
   const wd = weekdayInZone(ts, zone);
@@ -145,17 +148,74 @@ export function isTradingDay(ts: number, region: MarketRegion): boolean {
   return !(ymd in holidays);
 }
 
-/** Regular trading minutes of a day, local time: NSE 09:15-15:30, NYSE 09:30-16:00. */
-const SESSION: Record<MarketRegion, [open: number, close: number]> = { IN: [555, 930], US: [570, 960] };
+// ---------- Days with their own hours ----------
+/** What trades together: shares of NSE and BSE, their futures and options, commodities, US shares. */
+export type Segment = "IN" | "FNO" | "MCX" | "US";
 
-/** True while the exchange trades: a trading day (no weekend, no holiday) inside regular hours. */
+/**
+ * A day on which a segment has other hours than usual, in its local time. It counts on weekends and
+ * holidays too: Muhurat trading is one hour on Diwali, and commodities trade in the evening of most
+ * NSE holidays. A half day only ends earlier.
+ */
+export interface SpecialSession { segment: Segment; session_date: string; opens: string; closes: string; name: string }
+
+const day = (segment: Segment, name: string, opens: string, closes: string, dates: string[]): SpecialSession[] =>
+  dates.map((session_date) => ({ segment, session_date, opens, closes, name }));
+
+/** Built in, so a day is right even before the admin list has loaded. Rows of that list win. */
+const BUILTIN_SPECIAL: readonly SpecialSession[] = [
+  // Official NYSE Group calendar: 1:00 p.m. closes.
+  ...day("US", "Half day", "09:30", "13:00", ["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"]),
+  // MCX 2027: the morning is closed on these NSE holidays, the evening trades. It ends with the US market.
+  ...day("MCX", "Evening session", "17:00", "23:55", ["2027-03-10"]),
+  ...day("MCX", "Evening session", "17:00", "23:30", ["2027-03-22", "2027-04-14", "2027-04-15", "2027-04-19", "2027-05-17", "2027-06-16"]),
+  ...day("MCX", "Morning session", "09:00", "17:00", ["2027-01-01"]),
+];
+
+const specialKey = (segment: Segment, date: string) => `${segment}:${date}`;
+const byKey = (rows: readonly SpecialSession[]) => new Map(rows.map((r) => [specialKey(r.segment, r.session_date), r]));
+let special = byKey(BUILTIN_SPECIAL);
+
+/** Adds the sessions of the admin list (public.special_sessions). A failed load keeps the built-in days. */
+export function setSpecialSessions(rows: readonly SpecialSession[] | null): void {
+  const time = /^([01]\d|2[0-3]):[0-5]\d/;
+  const valid = (rows ?? []).filter((r) => time.test(r.opens) && time.test(r.closes) && r.opens < r.closes)
+    .map((r) => ({ ...r, opens: r.opens.slice(0, 5), closes: r.closes.slice(0, 5) }));
+  special = byKey([...BUILTIN_SPECIAL, ...valid]);
+}
+
+export const specialSession = (segment: Segment, date: string): SpecialSession | null => special.get(specialKey(segment, date)) ?? null;
+
+/** Regular trading hours, local time. */
+const SESSION: Record<MarketRegion, [open: string, close: string]> = { IN: ["09:15", "15:30"], US: ["09:30", "16:00"] };
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+export interface DaySession { open: number; close: number; /** Name of the day when it has its own hours. */ special: string | null }
+
+/** Hours of the shares on the exchange's calendar day at `ts`. Null when they do not trade on it at all. */
+export function stockSession(ts: number, region: MarketRegion): DaySession | null {
+  const date = ymdInZone(ts, ZONE[region]);
+  const own = specialSession(region, date);
+  if (!own && !isTradingDay(ts, region)) return null;
+  const [y, m, d] = date.split("-").map(Number);
+  const midnight = startOfDayUtcInZone(y, m - 1, d, ZONE[region]);
+  const [open, close] = own ? [own.opens, own.closes] : SESSION[region];
+  return { open: midnight + minutes(open) * 60_000, close: midnight + minutes(close) * 60_000, special: own?.name ?? null };
+}
+
+/** True while the exchange trades, special sessions included. The closing minute still counts. */
 export function isStockSessionOpen(ts: number, region: MarketRegion): boolean {
-  if (!isTradingDay(ts, region)) return false;
-  const [hour, minute] = new Intl.DateTimeFormat("en-GB", {
-    timeZone: ZONE[region], hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(new Date(ts)).split(":").map(Number);
-  const now = hour * 60 + minute;
-  return now >= SESSION[region][0] && now <= SESSION[region][1];
+  const session = stockSession(ts, region);
+  return !!session && ts >= session.open && ts < session.close + 60_000;
+}
+
+/** The next time the stock exchange opens after `ts`, past weekends and holidays. Null when the calendar has none within a month. */
+export function nextStockSessionOpen(ts: number, region: MarketRegion): number | null {
+  for (let i = 0; i < 31; i += 1) {
+    const open = stockSession(ts + i * 86_400_000, region)?.open;
+    if (open && open > ts) return open;
+  }
+  return null;
 }
 
 /** Returns the holiday name for the given region+date, or null if not a holiday. */
@@ -170,6 +230,7 @@ export function getMarketStatus(ts: number, region: MarketRegion):
   { open: boolean; reason: "open" | "weekend" | "holiday"; holidayName: string | null }
 {
   const zone = ZONE[region];
+  if (specialSession(region, ymdInZone(ts, zone))) return { open: true, reason: "open", holidayName: null };
   const wd = weekdayInZone(ts, zone);
   if (wd === "Sat" || wd === "Sun") return { open: false, reason: "weekend", holidayName: null };
   const name = getHolidayName(ts, region);

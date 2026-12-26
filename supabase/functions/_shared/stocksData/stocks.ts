@@ -19,10 +19,12 @@
 //
 //   Symbol search (ticker/name → searchId):
 //     GET /v1/api/search/v3/query/global/st_query?query=<q>&web=true
+//     Fallbacks: …/global_v2/st_query_global_v3, then the Upstox search (searchHits.ts)
 //
 // Unauthenticated; no upstream API key. Not a licensed feed.
 
 import { upstreamBase, upstreamHeaders } from '../upstream/config.ts';
+import { firstHits, readGrowwHits, readUpstoxHits, type StockSearchHit } from './searchHits.ts';
 
 
 export type NseExchange = 'NSE' | 'BSE';
@@ -382,38 +384,26 @@ export async function fetchCompanyDetails(searchId: string): Promise<CompanyDeta
   return { header, raw: d };
 }
 
-export interface StockSearchHit {
-  id: string;
-  searchId: string;
-  title: string;
-  entityType: string | null;
-  exchange: string | null;
-  symbol: string | null;
-  nseScriptCode: string | null;
-  bseScriptCode: string | null;
-  upstreamContractId: string | null;
+export type { StockSearchHit };
+
+const growwSearch = async (query: string, timeoutMs: number) =>
+  readGrowwHits(await fetchJson(`${upstreamBase()}/v1/api/search/v3/query/global/st_query?query=${encodeURIComponent(query)}&web=true`, timeoutMs));
+const growwSearchV3 = async (query: string) =>
+  readGrowwHits(await fetchJson(`${upstreamBase()}/v1/api/search/v3/query/global_v2/st_query_global_v3?from=0&is_us_stocks=0&query=${encodeURIComponent(query)}`, 3_000));
+async function upstoxSearch(query: string): Promise<StockSearchHit[]> {
+  const base = Deno.env.get('UPSTOX_SEARCH_BASE')?.trim() || 'https://service.upstox.com';
+  const res = await fetch(`${base}/search/open/v1?query=${encodeURIComponent(query)}&records=25`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(3_000) });
+  if (!res.ok) throw new MarketDataError(`Fallback search returned ${res.status}.`, 'unavailable');
+  return readUpstoxHits(await res.json());
 }
 
 /**
- * Search the upstream global symbol index. Great for turning an NSE ticker like
- * "RELIANCE" into the searchId "reliance-industries-ltd" that the company
- * endpoint expects.
+ * Shares, indices, futures and options by name. Three services in this order, because one that is down or
+ * rate limited left the search empty. Together they stay within the ten seconds the app waits.
  */
 export async function searchStocks(query: string, limit = 10): Promise<StockSearchHit[]> {
-  const url = `${upstreamBase()}/v1/api/search/v3/query/global/st_query?query=${encodeURIComponent(query)}&web=true`;
-  const d = await fetchJson<{ data?: { content?: Array<Record<string, unknown>> } }>(url);
-  const content = d.data?.content ?? [];
-  return content.slice(0, limit).map(row => ({
-    id: String(row.id ?? ''),
-    searchId: String(row.search_id ?? row.id ?? ''),
-    title: String(row.title ?? ''),
-    entityType: typeof row.entity_type === 'string' ? row.entity_type : null,
-    exchange: typeof row.exchange === 'string' ? row.exchange : null,
-    symbol: typeof row.symbol === 'string' ? row.symbol : null,
-    nseScriptCode: typeof row.nse_scrip_code === 'string' ? row.nse_scrip_code : null,
-    bseScriptCode: typeof row.bse_scrip_code === 'string' ? row.bse_scrip_code : null,
-    upstreamContractId: typeof row.groww_contract_id === 'string' ? row.groww_contract_id : null,
-  }));
+  const hits = await firstHits([() => growwSearch(query, 4_000), () => growwSearchV3(query), () => upstoxSearch(query)]);
+  return hits.slice(0, limit);
 }
 
 /**
@@ -422,7 +412,8 @@ export async function searchStocks(query: string, limit = 10): Promise<StockSear
  * if nothing plausible matches.
  */
 export async function resolveStockSearchId(ticker: string): Promise<string | null> {
-  const hits = await searchStocks(ticker, 10);
+  // Only this service knows the company page ids.
+  const hits = (await growwSearch(ticker, 10_000)).slice(0, 10);
   const match = hits.find(h => h.entityType === 'Stocks' && (h.nseScriptCode === ticker || h.bseScriptCode === ticker || h.symbol === ticker))
     ?? hits.find(h => h.entityType === 'Stocks');
   return match?.searchId ?? null;

@@ -7,10 +7,11 @@ import { adminClient } from '../_shared/edgeGuard.ts';
 import { rejectUntrustedJobCaller } from '../_shared/auth/cronGuard.ts';
 import { createPushBatcher, must, startJobRun } from '../_shared/notifications/jobRun.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
-import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isInstrumentActive, istDate } from '../_shared/options/instruments.ts';
+import { findInstrument, instrumentForExpiry, isFnoMarketOpen, isInstrumentActive } from '../_shared/options/instruments.ts';
+import { isTradingDay } from '../_shared/tradingCalendar.ts';
 import { marketLoader, marketOf } from '../_shared/options/quote.ts';
 import { fnoFillOrder, quoteIsFresh } from '../_shared/options/orderWorker.ts';
-import { sessionDayFor, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
+import { amoDayFor, contractLabel, type FnoOrder } from '../_shared/options/orders.ts';
 import { orderNotification } from '../_shared/options/orderNotifications.ts';
 import { effectiveFnoMargin } from '../_shared/tools/margin.ts';
 import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
@@ -29,10 +30,8 @@ Deno.serve(async req => {
   let run: Awaited<ReturnType<typeof startJobRun>> | null = null;
   try {
     const settings = await loadFnoRuntime(admin, true);
-    const today = istDate(started);
-    const holidays = must('trading_holidays', await admin.from('trading_holidays')
-      .select('exchange').eq('holiday_date', today).eq('is_full_day', true).in('exchange', ['NSE', 'BSE'])) as { exchange: string }[];
-    const isSession = !holidays.length && new Date(`${today}T12:00:00+05:30`).getUTCDay() % 6 !== 0;
+    // Released at 9:12 for a full day. A special session in the evening is not one.
+    const isSession = isTradingDay(started, 'IN');
 
     const parked = must('parked amos', await admin.from('fno_orders').select('*')
       .eq('amo_status', 'parked').eq('status', 'pending').lte('release_at', new Date(started).toISOString()).limit(200)) as FnoOrder[];
@@ -44,7 +43,7 @@ Deno.serve(async req => {
 
     // Weekend/holiday: roll the release to the next real session and keep parked.
     if (!isSession) {
-      const nextDay = sessionDayFor(started + 86_400_000);
+      const nextDay = amoDayFor(started + 86_400_000);
       const releaseAt = new Date(`${nextDay}T09:12:00+05:30`).toISOString();
       await admin.from('fno_orders').update({ release_at: releaseAt, parked_session: nextDay })
         .eq('amo_status', 'parked').eq('status', 'pending').lte('release_at', new Date(started).toISOString());

@@ -7,7 +7,8 @@ import { rejectUntrustedJobCaller } from "../_shared/auth/cronGuard.ts";
 // closed.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { isTradingDay, type MarketRegion } from "../_shared/tradingCalendar.ts";
+import { loadMarketCalendar } from "../_shared/market/calendar.ts";
+import { isStockSessionOpen } from "../_shared/tradingCalendar.ts";
 import { portfolioCopy } from "../_shared/notificationCopy.ts";
 import { startJobRun, must, createPushBatcher } from "../_shared/notifications/jobRun.ts";
 import { resolveStockSymbols, providerRegion, displaySymbol } from "../_shared/market/symbols.ts";
@@ -24,22 +25,6 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const MOVE_THRESHOLD = 3.0;
 const PER_USER_MAX = 4;
 
-function hourIn(zone: string): number {
-  return Number(new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "2-digit", hour12: false }).format(new Date())) % 24;
-}
-function minuteIn(zone: string): number {
-  return Number(new Intl.DateTimeFormat("en-US", { timeZone: zone, minute: "2-digit" }).format(new Date()));
-}
-function isMarketOpenNow(region: MarketRegion): boolean {
-  const now = Date.now();
-  if (!isTradingDay(now, region)) return false;
-  if (region === "IN") {
-    const mins = hourIn("Asia/Kolkata") * 60 + minuteIn("Asia/Kolkata");
-    return mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30;
-  }
-  const mins = hourIn("America/New_York") * 60 + minuteIn("America/New_York");
-  return mins >= 9 * 60 + 30 && mins <= 16 * 60;
-}
 
 // Price-lookup failures for this run; surfaced in the run record, never hidden.
 const quoteErrors: string[] = [];
@@ -130,8 +115,9 @@ Deno.serve(async (req) => {
   const dryRun = reqBody?.dry_run === true;
 
   const forceOpen = dryRun && reqBody?.force_open === true;
-  const inOpen = forceOpen || isMarketOpenNow("IN");
-  const usOpen = forceOpen || isMarketOpenNow("US");
+  await loadMarketCalendar(admin);
+  const inOpen = forceOpen || isStockSessionOpen(Date.now(), "IN");
+  const usOpen = forceOpen || isStockSessionOpen(Date.now(), "US");
   const threshold = dryRun && Number.isFinite(Number(reqBody?.threshold)) ? Number(reqBody.threshold) : MOVE_THRESHOLD;
   // Crypto trades 24/7 — always considered open.
 

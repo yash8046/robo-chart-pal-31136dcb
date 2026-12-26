@@ -14,9 +14,9 @@ import { fetchChart } from "../_shared/market/yahoo.ts";
 import { priceAlertCopy } from "../_shared/notificationCopy.ts";
 import { cryptoOrderPush } from "../_shared/notifications/cryptoOrderPush.ts";
 import { createPushBatcher, must, startJobRun } from "../_shared/notifications/jobRun.ts";
-import { holidayRowsToMap } from "../_shared/options/settings.ts";
+import { loadMarketCalendar } from "../_shared/market/calendar.ts";
 import { calculateCharges, setExitChargeUsdInr } from "../_shared/tradingCharges.ts";
-import { isStockSessionOpen, setIndianHolidays } from "../_shared/tradingCalendar.ts";
+import { isStockSessionOpen } from "../_shared/tradingCalendar.ts";
 
 const LIMIT = 1000;
 const MAX_AGE_MS = 25 * 60_000; // Indian quotes can arrive 15 minutes late, plus one 5-minute bar
@@ -65,9 +65,7 @@ Deno.serve(async (req) => {
   let run: Awaited<ReturnType<typeof startJobRun>> | null = null;
   try {
     const now = Date.now();
-    const holidays = must("trading_holidays", await admin.from("trading_holidays")
-      .select("holiday_date,exchange,name,is_full_day").eq("exchange", "NSE"));
-    setIndianHolidays(holidayRowsToMap(holidays as never));
+    await loadMarketCalendar(admin);
     const open = { IN: isStockSessionOpen(now, "IN"), US: isStockSessionOpen(now, "US") };
 
     const [alertRows, orderRows] = await Promise.all([

@@ -2,7 +2,7 @@
 // inputs; every fill price comes from priceLeg (the same Black-Scholes model as the chain).
 // Locked funds live in account.blocked so cash, margin and order locks commit atomically.
 import { isTradingDay } from '../tradingCalendar.ts';
-import { findInstrument, isFnoMarketOpen, isMarketOpenFor, istDate, sessionCloseMs, type FnoInstrument } from './instruments.ts';
+import { findInstrument, isFnoMarketOpen, isMarketOpenFor, istDate, sessionCloseMs, tradesOn, type FnoInstrument } from './instruments.ts';
 import { hasContractPrice, type MarketInputs } from './chain.ts';
 import { availableCash, closableLots, closeFnoPosition, executeFnoOrder, legCharges, openFnoPosition, priceLeg, requiredMargin, sameContract, type ClosedFnoPosition, type FnoAccount, type FnoPosition } from './ledger.ts';
 import type { LegSpec, Side } from './strategy.ts';
@@ -131,8 +131,15 @@ export function orderLock(account: FnoAccount, orders: FnoOrder[], leg: LegSpec,
  *  commodities late in the evening), else the next trading day. */
 export function sessionDayFor(nowMs: number, inst?: Pick<FnoInstrument, 'exchange' | 'kind'>): string {
   let d = istDate(nowMs);
-  if (isSessionDay(d) && nowMs < sessionCloseMs(inst, d)) return d;
-  for (let i = 0; i < 15; i++) { d = addDays(d, 1); if (isSessionDay(d)) return d; }
+  if (tradesOn(inst?.exchange, d) && nowMs < sessionCloseMs(inst, d)) return d;
+  for (let i = 0; i < 15; i++) { d = addDays(d, 1); if (tradesOn(inst?.exchange, d)) return d; }
+  return d;
+}
+
+/** Regular trading day an after-market order waits for. It is released at 9:12, so an evening session is skipped. */
+export function amoDayFor(nowMs: number, inst?: Pick<FnoInstrument, 'exchange' | 'kind'>): string {
+  let d = sessionDayFor(nowMs, inst);
+  for (let i = 0; i < 15 && !isSessionDay(d); i++) d = addDays(d, 1);
   return d;
 }
 

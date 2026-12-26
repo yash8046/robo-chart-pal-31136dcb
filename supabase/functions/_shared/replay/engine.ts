@@ -1,4 +1,4 @@
-import type { ReplayAction, ReplayBar, ReplayCapabilities, ReplayContract, ReplayDataset, ReplayLedger, ReplayPosition } from './types.ts';
+import type { ReplayAction, ReplayBar, ReplayCapabilities, ReplayContract, ReplayDataset, ReplayLedger, ReplayOrder, ReplayPosition } from './types.ts';
 
 export const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 export const REPLAY_SPEEDS = [0.5, 1, 2, 4, 8, 12];
@@ -51,9 +51,12 @@ export function replayTimeline(dataset: ReplayDataset): number[] {
   return dataset.underlyingReference.map(bar => bar.time);
 }
 
+const barsByTime = new WeakMap<ReplayBar[], Map<number, ReplayBar>>();
 /** Source bars are timestamped at completion. Missing/stale contract bars never fill. */
 export function exactReplayBar(contract: ReplayContract, timestamp: number): ReplayBar | undefined {
-  return contract.bars.find(bar => bar.time === timestamp);
+  let map = barsByTime.get(contract.bars);
+  if (!map) { map = new Map(contract.bars.map(bar => [bar.time, bar])); barsByTime.set(contract.bars, map); }
+  return map.get(timestamp);
 }
 
 export function visibleReplayBars(contract: ReplayContract, timestamp: number, timeframe: number, intervalSeconds: number): ReplayBar[] {
@@ -89,7 +92,10 @@ export function applyReplayAction(ledger: ReplayLedger, action: ReplayAction, da
   if (!timestamp || !contract) throw new Error('Invalid replay timestamp or contract.');
   const bar = exactReplayBar(contract, timestamp);
   if (!bar) throw new Error('No contract candle exists at this timestamp.');
-  const next: ReplayLedger = { cash: ledger.cash, positions: [...ledger.positions], trades: [...ledger.trades], actions: [...ledger.actions, action] };
+  const next: ReplayLedger = { ...ledger, positions: [...ledger.positions], trades: [...ledger.trades], actions: [...ledger.actions, action] };
+  if (action.type === 'limit') return placeReplayLimit(next, action, contract, bar, dataset);
+  if (action.type === 'cancel') return { ...next, orders: (ledger.orders ?? []).filter(o => o.id !== action.positionId) };
+  if (action.type === 'protect') return protectReplayPosition(next, action, contract, bar);
   const fee = roundMoney(dataset.execution.feePerOrder);
   if (action.type === 'open') {
     if (!action.side || !Number.isInteger(action.lots) || (action.lots ?? 0) < 1 || (action.lots ?? 0) > 100) throw new Error('Quantity must be 1–100 whole lots.');
@@ -150,13 +156,92 @@ function matchReplayOrder(next: ReplayLedger, action: ReplayAction, contract: Re
   if (next.cash < collateral + feeLeft) throw new Error(`Insufficient virtual funds for ${dataset.execution.collateral === 'margin' ? 'margin' : 'full-notional'} collateral and entry fee.`);
   next.cash = roundMoney(next.cash - collateral - feeLeft);
   const same = next.positions.find(p => p.contractId === contract.id && p.side === side);
+  // Levels belong to the whole holding, so lots that join it are protected too.
   if (same) next.positions = next.positions.map(p => p.id !== same.id ? p : { ...p, lots: p.lots + left, quantity: p.quantity + quantity, entry: (p.entry * p.quantity + price * quantity) / (p.quantity + quantity), entryFee: roundMoney(p.entryFee + feeLeft), collateral: roundMoney(p.collateral + collateral) });
   else next.positions.push({ id: action.id, contractId: contract.id, symbol: contract.symbol, side, lots: left, quantity, multiplier: contract.multiplier, entry: price, entryTime: timestamp, entryFee: feeLeft, collateral });
   return next;
 }
 
+const validLots = (lots: number | undefined) => Number.isInteger(lots) && (lots ?? 0) >= 1 && (lots ?? 0) <= 100;
+const onTick = (price: number, tick: number) => roundMoney(Math.round(price / tick) * tick);
+
+/** A limit that the current price already meets fills at once, at that price. Otherwise it waits. */
+function placeReplayLimit(next: ReplayLedger, action: ReplayAction, contract: ReplayContract, bar: ReplayBar, dataset: ReplayDataset): ReplayLedger {
+  if (!action.side || !validLots(action.lots)) throw new Error('Quantity must be 1–100 whole lots.');
+  if (!Number.isFinite(action.price) || !(Number(action.price) > 0)) throw new Error('Enter a limit price.');
+  const price = onTick(Number(action.price), contract.tickSize);
+  const order: ReplayOrder = { id: action.id, contractId: contract.id, symbol: contract.symbol, side: action.side, lots: Number(action.lots), price, index: action.index, time: bar.time };
+  if (action.side === 'buy' ? bar.close <= price : bar.close >= price) return fillReplayOrder(next, order, contract, onTick(bar.close, contract.tickSize), bar.time, dataset);
+  return { ...next, orders: [...(next.orders ?? []), order] };
+}
+
+function fillReplayOrder(ledger: ReplayLedger, order: ReplayOrder, contract: ReplayContract, price: number, time: number, dataset: ReplayDataset): ReplayLedger {
+  const copy = { ...ledger, positions: [...ledger.positions], trades: [...ledger.trades] };
+  return matchReplayOrder(copy, { id: order.id, index: order.index, type: 'open', contractId: order.contractId, side: order.side, lots: order.lots }, contract, order.lots, price, roundMoney(dataset.execution.feePerOrder), time, dataset);
+}
+
+function protectReplayPosition(next: ReplayLedger, action: ReplayAction, contract: ReplayContract, bar: ReplayBar): ReplayLedger {
+  const held = next.positions.filter(p => p.contractId === contract.id);
+  if (!held.length) throw new Error('Open position not found.');
+  const buy = held[0].side === 'buy';
+  const level = (value: number | undefined) => (value === undefined ? undefined : onTick(value, contract.tickSize));
+  const stop = level(action.stop), target = level(action.target);
+  if ([stop, target].some(v => v !== undefined && !(v > 0))) throw new Error('Enter a price above zero.');
+  if (stop !== undefined && (buy ? stop >= bar.close : stop <= bar.close)) throw new Error(`The stop-loss must be ${buy ? 'below' : 'above'} the current price.`);
+  if (target !== undefined && (buy ? target <= bar.close : target >= bar.close)) throw new Error(`The target must be ${buy ? 'above' : 'below'} the current price.`);
+  return { ...next, positions: next.positions.map(p => (p.contractId === contract.id ? { ...p, stop, target } : p)) };
+}
+
+/** What one candle does to waiting orders and levels. A candle that opens past a price fills at its open.
+ *  When a candle reaches both levels of a position, the stop-loss counts: which came first is not known. */
+export function settleReplayBar(ledger: ReplayLedger, index: number, timestamp: number, dataset: ReplayDataset): ReplayLedger {
+  let next = ledger;
+  const fee = roundMoney(dataset.execution.feePerOrder);
+  for (const p of ledger.positions) {
+    if (p.stop === undefined && p.target === undefined) continue;
+    const contract = dataset.contracts.find(c => c.id === p.contractId);
+    const bar = contract && exactReplayBar(contract, timestamp);
+    if (!contract || !bar || p.entryTime >= timestamp) continue;
+    const buy = p.side === 'buy';
+    const stopped = p.stop !== undefined && (buy ? bar.low <= p.stop : bar.high >= p.stop);
+    const reached = p.target !== undefined && (buy ? bar.high >= p.target : bar.low <= p.target);
+    if (!stopped && !reached) continue;
+    const exit = stopped ? (buy ? Math.min(p.stop!, bar.open) : Math.max(p.stop!, bar.open)) : (buy ? Math.max(p.target!, bar.open) : Math.min(p.target!, bar.open));
+    const grossPnl = roundMoney((exit - p.entry) * (buy ? 1 : -1) * p.quantity * p.multiplier);
+    const { stop: _stop, target: _target, ...position } = p;
+    next = {
+      ...next, cash: Math.max(0, roundMoney(next.cash + p.collateral + grossPnl - fee)), positions: next.positions.filter(x => x.id !== p.id),
+      trades: [...next.trades, { ...position, exit, exitTime: timestamp, exitFee: fee, grossPnl, netPnl: roundMoney(grossPnl - p.entryFee - fee), reason: stopped ? 'stop' : 'target' }],
+    };
+  }
+  for (const order of ledger.orders ?? []) {
+    if (order.index >= index) continue;
+    const contract = dataset.contracts.find(c => c.id === order.contractId);
+    const bar = contract && exactReplayBar(contract, timestamp);
+    if (!contract || !bar || (order.side === 'buy' ? bar.low > order.price : bar.high < order.price)) continue;
+    next = { ...next, orders: (next.orders ?? []).filter(o => o.id !== order.id) };
+    const price = order.side === 'buy' ? Math.min(order.price, bar.open) : Math.max(order.price, bar.open);
+    // Without enough cash the order ends unfilled, as it would at a broker.
+    try { next = fillReplayOrder(next, order, contract, price, timestamp, dataset); } catch { /* order removed above */ }
+  }
+  return next;
+}
+
+/** The account at a candle: only from the actions and the candles up to it, so going back and forward
+ *  always gives the same result. */
 export function rebuildReplayLedger(initialCash: number, actions: ReplayAction[], dataset: ReplayDataset, cursor: number): ReplayLedger {
-  return actions.filter(action => action.index <= cursor).reduce((ledger, action) => applyReplayAction(ledger, action, dataset), createReplayLedger(initialCash));
+  const due = actions.filter(action => action.index <= cursor);
+  let ledger = createReplayLedger(initialCash);
+  // Plain sessions have nothing waiting, so their candles need no visit.
+  if (!due.some(a => a.type === 'limit' || a.type === 'protect')) return due.reduce((state, action) => applyReplayAction(state, action, dataset), ledger);
+  const timeline = replayTimeline(dataset);
+  let reached = due[0].index;
+  const settleTo = (index: number) => {
+    for (; reached < index; reached += 1) if (ledger.orders?.length || ledger.positions.some(p => p.stop !== undefined || p.target !== undefined)) ledger = settleReplayBar(ledger, reached + 1, timeline[reached + 1], dataset);
+  };
+  for (const action of due) { settleTo(action.index); ledger = applyReplayAction(ledger, action, dataset); }
+  settleTo(Math.min(cursor, timeline.length - 1));
+  return ledger;
 }
 
 export function replayUnrealized(position: ReplayPosition, dataset: ReplayDataset, timestamp: number): number | null {

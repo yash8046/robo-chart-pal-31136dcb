@@ -12,34 +12,10 @@ export interface Mover { sym: string; name?: string; ch: number; price?: number 
 const pct = (n: number) => `${n > 0 ? "+" : n < 0 ? "-" : ""}${Math.abs(n).toFixed(2)}%`;
 export const cleanSym = (s: string) => s.replace(/\.NS$|\.BO$/i, "").replace(/USDT$|USDC$|BUSD$/i, "");
 
-// ------------------------------------------------------------ market times ----
-
-export interface MarketLabel { emoji: string; label: string }
+// ---------------------------------------------- crypto times (markets: notifications/marketNotices.ts) ----
 
 const biggestMove = (top?: Mover | null) =>
   top && Math.abs(top.ch) >= 0.01 ? `Biggest move: ${cleanSym(top.sym)} ${pct(top.ch)}.` : "";
-
-const SLOT_TITLES: Record<string, (market: string) => string> = {
-  pre_open_15: (m) => `${m} opens in 15 minutes`,
-  open: (m) => `${m} is open`,
-  post_open_30: (m) => `${m}: first 30 minutes`,
-  midday: (m) => `${m}: midday`,
-  pre_close_60: (m) => `${m} closes in 1 hour`,
-  close: (m) => `${m} is closed`,
-  eod_summary: (m) => `${m}: the day in short`,
-};
-
-export function marketSlotCopy(slotId: string, m: MarketLabel, top?: Mover | null): { title: string; body: string } {
-  return {
-    title: (SLOT_TITLES[slotId] ?? SLOT_TITLES.eod_summary)(m.label),
-    body: biggestMove(top) || "Open the app to see today's prices.",
-  };
-}
-
-export function hourlyMoversCopy(m: MarketLabel, top?: Mover | null) {
-  if (!top) return { title: `${m.label}: this hour`, body: "Open the app to see today's prices." };
-  return { title: `${cleanSym(top.sym)} ${pct(top.ch)}`, body: `Biggest move in ${m.label} this hour.` };
-}
 
 function istHourNow(): number {
   const h = parseInt(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }).format(new Date()), 10);

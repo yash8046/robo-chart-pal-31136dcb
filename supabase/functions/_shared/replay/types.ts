@@ -28,20 +28,31 @@ export interface ReplayDataset {
   /** Present on datasets derived from underlying candles (real history and dev samples). */
   market?: ReplayMarketMeta;
 }
+/** `limit` leaves an order waiting, `cancel` ends it (positionId is the order's id), `protect` sets or clears
+ *  the stop-loss and target of what is held in a contract. These three exist on the device only. */
 export interface ReplayAction {
-  id: string; index: number; type: 'open' | 'close'; contractId: string;
+  id: string; index: number; type: 'open' | 'close' | 'limit' | 'cancel' | 'protect'; contractId: string;
   side?: 'buy' | 'sell'; lots?: number; positionId?: string;
+  /** Limit price of a `limit` action. */
+  price?: number;
+  /** Levels of a `protect` action; left out means none. */
+  stop?: number; target?: number;
   /** Matches lots held on the other side first. Older saved sessions have no flag and replay as they were traded. */
   match?: boolean;
 }
 export interface ReplayPosition {
   id: string; contractId: string; symbol: string; side: 'buy' | 'sell'; lots: number;
   quantity: number; multiplier: number; entry: number; entryTime: number; entryFee: number; collateral: number;
+  stop?: number; target?: number;
 }
 export interface ReplayTrade extends ReplayPosition {
   exit: number; exitTime: number; exitFee: number; grossPnl: number; netPnl: number;
+  /** Set when a level closed the position instead of the user. */
+  reason?: 'stop' | 'target';
 }
-export interface ReplayLedger { cash: number; positions: ReplayPosition[]; trades: ReplayTrade[]; actions: ReplayAction[] }
+/** A limit order that waits for its price. */
+export interface ReplayOrder { id: string; contractId: string; symbol: string; side: 'buy' | 'sell'; lots: number; price: number; index: number; time: number }
+export interface ReplayLedger { cash: number; positions: ReplayPosition[]; trades: ReplayTrade[]; actions: ReplayAction[]; orders?: ReplayOrder[] }
 export interface ReplaySession {
   id: string; dataset_id: string; contract_id: string; cursor: number; speed: number;
   timeframe: number; version: number; initial_cash: number; state: ReplayLedger;

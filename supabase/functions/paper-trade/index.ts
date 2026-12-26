@@ -16,7 +16,8 @@ import { cryptoOrderPush } from "../_shared/notifications/cryptoOrderPush.ts";
 import { invokeSendPush } from "../_shared/notifications/jobRun.ts";
 import { featureOn } from "../_shared/featureFlags.ts";
 import { decodeSymbol, isQualifiedSymbol, providerRegion, providerSymbol, resolveStockSymbols } from "../_shared/market/symbols.ts";
-import { getMarketStatus } from "../_shared/tradingCalendar.ts";
+import { loadMarketCalendar } from "../_shared/market/calendar.ts";
+import { isStockSessionOpen } from "../_shared/tradingCalendar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -62,12 +63,7 @@ function zoned(zone: string, ts = Date.now()) {
   return { weekday: g("weekday"), dateKey: `${g("year")}-${g("month")}-${g("day")}`, minutes: (Number(g("hour")) % 24) * 60 + Number(g("minute")) };
 }
 
-function stockSessionOpen(yahoo: string): boolean {
-  const region = providerRegion(yahoo);
-  if (!getMarketStatus(Date.now(), region).open) return false;
-  const p = zoned(region === "IN" ? "Asia/Kolkata" : "America/New_York");
-  return region === "IN" ? p.minutes >= 555 && p.minutes <= 930 : p.minutes >= 570 && p.minutes <= 960;
-}
+const stockSessionOpen = (yahoo: string) => isStockSessionOpen(Date.now(), providerRegion(yahoo) === "IN" ? "IN" : "US");
 
 /** Bind a stored stock symbol to its exchange code; never trust a mismatched client code. */
 async function canonicalYahoo(symbol: string, clientYahoo?: string | null): Promise<string> {
@@ -92,6 +88,7 @@ async function canonicalYahoo(symbol: string, clientYahoo?: string | null): Prom
 
 interface StockPrice { yahoo: string; usd: boolean; native: number; inr: number; fx: number }
 async function liveStockPrice(yahoo: string): Promise<StockPrice> {
+  await loadMarketCalendar(admin);
   if (!stockSessionOpen(yahoo)) throw new TradeError("market_closed", "Market is closed.", 409);
   const c = await fetchChart({ symbol: yahoo, interval: "1m", range: "1d", timeoutMs: 6000 })
     .catch(() => { throw new TradeError("price_unavailable", "Live market price unavailable. Please try again.", 503); });

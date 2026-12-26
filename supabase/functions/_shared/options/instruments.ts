@@ -1,7 +1,7 @@
 // F&O instrument specification and expiry calendar.
 // Lot sizes / steps follow the exchange revision effective Jan 2026 — verify against
 // the latest NSE/BSE circular before each release (exchanges revise them periodically).
-import { isTradingDay } from '../tradingCalendar.ts';
+import { isTradingDay, specialSession, type Segment } from '../tradingCalendar.ts';
 
 export type InstrumentKind = 'index' | 'stock' | 'commodity';
 export type ExpiryRule = { weekday: 1 | 2 | 3 | 4 | 5; weekly: boolean };
@@ -357,11 +357,17 @@ export function instrumentForExpiry(inst: FnoInstrument, expiry: string): FnoIns
   return month ? { ...inst, lotSize: month.lot_size, strikeStep: month.strike_step } : inst;
 }
 
+export const segmentOf = (exchange: FnoInstrument['exchange'] | undefined): Segment => (exchange === 'MCX' ? 'MCX' : 'FNO');
+
+/** The exchange trades at some time of this day: a regular trading day, or one with a special session. */
+export const tradesOn = (exchange: FnoInstrument['exchange'] | undefined, day: string): boolean =>
+  !!specialSession(segmentOf(exchange), day) || isTradingDay(Date.parse(`${day}T12:00:00+05:30`), 'IN');
+
 /** MCX commodity session: trading day, 09:00–23:30 IST. */
 export function isMcxMarketOpen(nowMs: number): boolean {
-  if (!isTradingDay(nowMs, 'IN')) return false;
   const day = istDate(nowMs);
-  return nowMs >= Date.parse(`${day}T09:00:00+05:30`) && nowMs < sessionCloseMs({ exchange: 'MCX', kind: 'commodity' }, day);
+  if (!tradesOn('MCX', day)) return false;
+  return nowMs >= sessionOpenMs('MCX', day) && nowMs < sessionCloseMs({ exchange: 'MCX', kind: 'commodity' }, day);
 }
 
 /** Market-open check for the instrument's exchange (MCX has longer hours than NSE/BSE). */
@@ -380,9 +386,28 @@ const newYorkHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_Yo
 /** Commodities follow the US market: until 23:30 IST in its summer time, until 23:55 in winter. */
 const mcxClose = (day: string) => (newYorkHour.format(Date.parse(`${day}T12:00:00Z`)) === '08' ? '23:30' : '23:55');
 
+/** Opening time of a trading day: MCX 09:00, NSE and BSE derivatives 09:15 IST, or that of a special session. */
+export function sessionOpenMs(exchange: FnoInstrument['exchange'], day: string): number {
+  const opens = specialSession(segmentOf(exchange), day)?.opens ?? (exchange === 'MCX' ? '09:00' : '09:15');
+  return Date.parse(`${day}T${opens}:00+05:30`);
+}
+
+/** The next opening after `nowMs`, past weekends and holidays. Null when the calendar has none within a month. */
+export function nextSessionOpenMs(exchange: FnoInstrument['exchange'], nowMs: number): number | null {
+  for (let i = 0; i < 31; i += 1) {
+    const day = istDate(nowMs + i * 86_400_000);
+    const open = sessionOpenMs(exchange, day);
+    if (open > nowMs && tradesOn(exchange, day)) return open;
+  }
+  return null;
+}
+
 /** End of the instrument's session on a day: 15:45 IST for NSE and BSE, late evening for commodities.
- *  With `expiry`, the end for that contract: an index contract stops at 15:30 on its last day. */
+ *  With `expiry`, the end for that contract: an index contract stops at 15:30 on its last day.
+ *  A special session has its own end. */
 export function sessionCloseMs(inst: Pick<FnoInstrument, 'exchange' | 'kind'> | undefined, day: string, expiry?: string): number {
+  const own = specialSession(segmentOf(inst?.exchange), day);
+  if (own) return Date.parse(`${day}T${own.closes}:00+05:30`);
   const close = inst?.exchange === 'MCX' ? mcxClose(day) : expiry === day && inst?.kind === 'index' ? '15:30' : fnoClose(day);
   return Date.parse(`${day}T${close}:00+05:30`);
 }
@@ -462,7 +487,7 @@ export function validateFnoExpiry(inst: FnoInstrument, expiry: string, expiries:
 
 /** NSE/BSE derivatives session: trading day, 09:15–15:45 IST (see FNO_CLOSE). */
 export function isFnoMarketOpen(nowMs: number): boolean {
-  if (!isTradingDay(nowMs, 'IN')) return false;
   const day = istDate(nowMs);
-  return nowMs >= Date.parse(`${day}T09:15:00+05:30`) && nowMs < sessionCloseMs(undefined, day);
+  if (!tradesOn('NSE', day)) return false;
+  return nowMs >= sessionOpenMs('NSE', day) && nowMs < sessionCloseMs(undefined, day);
 }

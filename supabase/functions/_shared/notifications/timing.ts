@@ -15,17 +15,24 @@ export const JOB_CRON = {
   milestones: '30 11 * * *',
 };
 
-export type ScheduleMarket = 'IN' | 'US' | 'CRYPTO';
+export type ScheduleMarket = 'IN' | 'FNO' | 'MCX' | 'US' | 'CRYPTO';
 
-/** Default per-slot schedule: India 3/day, US 2/day, crypto 1/day. */
+/**
+ * What a new account gets: opening and closing of the markets it chose. The closing message carries the
+ * level of the index, so the summary half an hour later starts switched off. Commodities close near
+ * midnight and start switched off as well. A special session uses the switches "open" and "close".
+ * The column default of notification_preferences.market_schedule_preferences is the same.
+ */
 export const DEFAULT_MARKET_SCHEDULE: Record<ScheduleMarket, Record<string, boolean>> = {
-  IN: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: true, pre_close_60: false, close: false, eod_summary: true },
-  US: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: false, close: false, eod_summary: true },
+  IN: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: false, close: true, eod_summary: false },
+  FNO: { open: true, close: true },
+  MCX: { open: false, close: false },
+  US: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: false, close: true, eod_summary: false },
   CRYPTO: { morning_brief: false, midday: false, eod_summary: true },
 };
 
 /** Markets notified by default follow the account region. */
 export function defaultNotificationMarkets(region: string | null | undefined): ScheduleMarket[] {
-  return region === 'GLOBAL' ? ['US', 'CRYPTO'] : ['IN', 'CRYPTO'];
+  return region === 'GLOBAL' ? ['US', 'CRYPTO'] : ['IN', 'FNO', 'CRYPTO'];
 }
 

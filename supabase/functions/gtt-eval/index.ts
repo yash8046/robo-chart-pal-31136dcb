@@ -8,7 +8,7 @@ import { adminClient } from '../_shared/edgeGuard.ts';
 import { rejectUntrustedJobCaller } from '../_shared/auth/cronGuard.ts';
 import { createPushBatcher, must, startJobRun } from '../_shared/notifications/jobRun.ts';
 import { loadFnoRuntime } from '../_shared/options/runtime.ts';
-import { findInstrument, instrumentForExpiry, isAnyFnoMarketOpen, isMarketOpenFor, istDate } from '../_shared/options/instruments.ts';
+import { findInstrument, instrumentForExpiry, isAnyFnoMarketOpen, isMarketOpenFor } from '../_shared/options/instruments.ts';
 import { marketLoader, marketOf } from '../_shared/options/quote.ts';
 import { commitFnoAccount, loadFnoAccount } from '../_shared/options/accountStore.ts';
 import { priceLeg, closableLots, executeFnoOrder } from '../_shared/options/ledger.ts';
@@ -39,9 +39,6 @@ Deno.serve(async req => {
   let run: Awaited<ReturnType<typeof startJobRun>> | null = null;
   try {
     const settings = await loadFnoRuntime(admin, true);
-    const holidays = must('trading_holidays', await admin.from('trading_holidays')
-      .select('exchange').eq('holiday_date', istDate(started)).eq('is_full_day', true).in('exchange', ['NSE', 'BSE'])) as { exchange: string }[];
-    if (holidays.length) return json({ ok: true, skipped: 'trading_holiday' });
     if (!isAnyFnoMarketOpen(started)) return json({ ok: true, skipped: 'market_closed' });
     run = await startJobRun(admin, 'gtt-eval');
     const c = run.counters;
