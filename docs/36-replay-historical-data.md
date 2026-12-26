@@ -24,14 +24,10 @@ Date: 1 November 2026.
 
 ## UX
 - `/fno` is the single F&O screen with tabs Option Chain | Futures | Positions | Strategy | Replay.
-- Replay is laid out top to bottom:
-  - instrument + date picker;
-  - source line;
-  - Futures/Options and expiry chips;
-  - chart;
-  - scrubber with reset, step back, play/pause, step forward and speed;
-  - Buy | lots | Sell, filling at the cursor bar's completed close (server-priced);
-  - in Options, the shared `OptionChainTable` computed at the replayed bar. Its LTPs equal the dataset bars, which a test covers.
+- On phones replay is the whole screen: timeframes and chart tools, the chart, a row of pills (Play, date, positions with the running result, speed, Go to candle, Sessions, Settings), then the order ticket. Contract, expiry, strike and option chain are in one sheet behind the contract name. Desktop shows the same controls under the chart, with the option chain below.
+- Orders: Market fills at the close of the current candle. Limit waits for its price and fills at it, or at the open when a candle starts past it. Stop-loss and target are set in Positions or dragged on the chart. Lines on the chart can be moved and removed.
+- Positions has three tabs: open and closed trades, insights, and notes. Notes, waiting orders and levels are stored with the day on the device.
+- At the end of a day, Play becomes Next day.
 - `/fno/futures` and `/fno/options` redirect into the Replay tab. `/fno/market` redirects to `/fno`. Charts F&O mode mounts the same `ReplayPanel`.
 - Chart:
   - fixed bar spacing 7 and right offset 6, framed once per contract/timeframe;

@@ -261,7 +261,8 @@ Indian stock quotes, indices, candles, depth, company details, search and contra
 - **Request:** `action`: `quote`, `quotes` (up to 50 symbols), `indices`, `chart`, `depth`, `depth-fno`, `company`, `search`, `resolve-contract`, `chart-auth-probe`, `chart-auth-diagnose`
 - **Response:** `{ status: "available", … }`
 - **Errors:** `400` invalid · `404 not_found` · `429` · `502 unavailable`
-- **Used by:** `lib/stocks/marketClient.ts`, `lib/stocks/stocksApi.ts`, `pages/Index.tsx`
+- **Used by:** `lib/stocks/marketClient.ts`, `lib/stocks/stocksApi.ts`, `pages/Index.tsx`, `hooks/useFnoSearch.ts`
+- **`search`:** listed futures and options carry their contract code in `upstreamContractId`, or `expiry`, `strike` and `optionType` when a fallback answered. Asked in order until one finds something: Groww `global/st_query`, Groww `global_v2/st_query_global_v3`, Upstox `search/open/v1`
 
 ### `yahoo-finance`
 
@@ -338,7 +339,7 @@ Finds F&O instruments: own contract table first, public search second.
 - **Request:** `query`
 - **Response:** `{ status, hits, localCount, usedUpstream }`
 - **Errors:** `400` · `401` · `405` · `429`
-- **Used by:** `components/fno/explore/FnoExplore.tsx`, `pages/tools/FnoSearchPage.tsx`
+- **Used by:** older app versions only. The app now asks `market-data` with `search`, which names single contracts
 
 ### `tools-symbol-logo`
 
@@ -349,7 +350,7 @@ Logo proxy with an allow-list of paths.
 - **Request:** `?path=`
 - **Response:** Image bytes, cached.
 - **Errors:** `400` · `405` · `502`
-- **Used by:** `lib/tools/symbolLogo.ts`
+- **Used by:** `lib/symbolLogo.ts`, for indices, commodities and F&O shares without a file in our own store (`InstrumentLogo`, `ContractLogo`, `StockLogo`). The names are a fixed, checked list; `npx tsx scripts/symbol-logos.ts` renews the part for shares. Never guess a name
 
 ### `seed-logo`
 
@@ -864,7 +865,7 @@ The active release for a platform, for the update prompt.
 
 ### `send-push`
 
-Sends a push and writes the in-app notification, with quiet hours, daily limits and duplicate checks. The rules per message are in `_shared/notifications/policy.ts`. `server_track: true` means the inbox row exists already.
+Sends a push and writes the in-app notification, with daily limits and duplicate checks. The rules per message are in `_shared/notifications/policy.ts`; a message of the paid plans (`needsPaidPlan()`) goes only to paying users, whoever calls. `server_track: true` means the inbox row exists already.
 
 - **Method:** POST
 - **Access:** Service role for others; an admin for a broadcast; a user only to themself
@@ -897,12 +898,12 @@ Daily learning tip.
 
 ### `notify-market-sessions`
 
-Reminders for market open and close in the user's time zone.
+Messages when a market opens and closes: Indian shares, F&O, commodities, US shares and special sessions such as Muhurat trading, plus the summaries a user chose. What is due, who gets it and the words are decided in `_shared/notifications/marketNotices.ts`, with the times of the shared calendar and in the clock of the user.
 
 - **Method:** POST
-- **Access:** Scheduler, every 5 minutes on weekdays
-- **Request:** None
-- **Response:** Counts; run records in `notification_job_runs`.
+- **Access:** Scheduler, every 5 minutes on every day
+- **Request:** None. Dry run, sends nothing: `{ "dry_run": true, "at": "2027-10-29T17:15:00+05:30" }`
+- **Response:** `{ ok, users, messages: [{ slot, users, title, body }] }`, or `{ skipped: "no_slot_due" }`; run records in `notification_job_runs`.
 - **Errors:** `401` untrusted caller · `500` the run failed
 - **Used by:** —
 

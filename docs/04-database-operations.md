@@ -21,7 +21,7 @@
 | cleanup-old-notifications / delete-expired-notifications | 0 0 / 15 0 | notification retention |
 | cleanup-ai-rate-limits-6h | 23 * * * * (hourly despite name) | `cleanup_ai_rate_limits()` |
 
-HTTP jobs (orders, notifications, reconcilers, billing inbox, purge) are listed in doc 06/10.
+HTTP jobs (orders, notifications, reconcilers, billing inbox, purge) are listed in [DATABASE.md](DATABASE.md#scheduled-jobs).
 
 Inspect jobs:
 ```sql
@@ -55,4 +55,4 @@ Column names in these queries come from the generated types; confirm before runn
 - Never edit `credit_ledger` rows (immutable by trigger); add compensating entries.
 
 ## Retention summary
-cron run details 3d · order events/runs 30d · logo fetch logs 7d · idempotency keys, notifications, diagnostics, quotes cache via their cleanup functions (windows defined in function bodies — see doc 12).
+cron run details 3d · order events/runs 30d · logo fetch logs 7d · idempotency keys, notifications, diagnostics, quotes cache via their cleanup functions (windows defined in function bodies).

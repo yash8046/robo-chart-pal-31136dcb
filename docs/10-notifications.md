@@ -11,22 +11,44 @@
 | SIP bought, skipped or stopped | `sip-cron` | SIP updates | Orders | no |
 | Price alert | `watch-prices` | price alerts | Alerts | no |
 | Payment, plan ending or ended | payment functions, `notify-plan-expiry` | none, always sent | Account | no |
-| Big moves in watchlist and portfolio | `notify-*-movers` | one each | Market | yes |
-| Market times, learning tips, daily summary | `notify-market-sessions`, `notify-education` | shown only with the flag `market_notices_enabled` | Market | yes |
+| Big moves in the watchlist | `notify-watchlist-movers` | Watchlist | Market | yes |
+| Big moves in the own holdings, **paid plans only** | `notify-portfolio-movers` | Holdings, locked on the free plan | Market | yes |
+| Markets open and close, special sessions, summaries | `notify-market-sessions` | one per market and time, shown only with the flag `market_notices_enabled` | Market | no |
+| Learning tips | `notify-education` | shown only with the flag `market_notices_enabled` | Market | yes |
 | New sign-in, changed password | Supabase Auth emails, a setting in its dashboard | none | – | – |
+
+**Paid messages.** Only the message about moves in the own holdings belongs to the paid plans (`PAID_CATEGORIES` and `PAID_SWITCHES` in `policy.ts`). The column `portfolio_updates` is on by default for everybody, and the switch in Settings did not look at the plan, so free accounts had it switched on without ever getting a message. Now a free account sees "See plans" instead of the switch, the welcome steps do not offer it, and `send-push` checks the plan again for every caller. The stored value stays, so the message starts with the upgrade.
+
+## Market messages
+
+`_shared/notifications/marketNotices.ts` decides everything; `src/test/marketNotices.test.ts` and `src/test/specialSessions.test.ts` check it.
+
+- **Markets:** `IN` shares of NSE and BSE, `FNO` their futures and options, `MCX` commodities, `US`, `CRYPTO` (summaries only).
+- **Times** come from the shared calendar only (`stockSession()`, `sessionOpenMs()`, `sessionCloseMs()`): F&O closes at 15:45, commodities at 23:30 or 23:55, New York at 1 p.m. on half days, nothing on a holiday.
+- **One message at 9:15:** shares and F&O that open or close together are named in one message. At 15:30 shares close, at 15:45 F&O.
+- **Words** show the clock of the user ("until 2:30 AM"). An index level or a biggest move that could not be read is left out.
+- **Special sessions** use the same switches, "open" and "close". They are announced an hour before, at the start and at the end.
+- **No duplicates:** one `dedupe_key` per market, moment and day. `send-push` looks a repeat up under the category it was stored with; before, it asked for `market_session` while the row said `market_open`, so a repeated run was sent again.
+- **New accounts** get opening and closing of the markets they chose, commodities off.
+
+### Muhurat trading and other special days
+
+ZeroStake has no code for Muhurat trading: its server sends a list with date, opening and closing time per market, and a special day is one more line in it. We do the same. Enter the day in **Admin → F&O → Special sessions** as soon as the exchange announces the time (for 2027 the date is 29 October, the time was not announced yet in December 2026). From then on the app, the orders, SIPs, price alerts, the order jobs and the messages treat the market as open in that hour. Expiry dates, settlement and after-market orders keep counting full trading days.
+
+New York half days until 2028 and the commodity evenings of 2027 are built into `_shared/tradingCalendar.ts`; a line in the table replaces them.
 
 Removed: the push an app sent to itself after its own trade (the same fill came two or three times), "renew now" messages for plans that renew by themselves, and the second notification section in Settings.
 
 - An app that is open shows an event once, whether it comes from the screen or as a push (`src/lib/notificationEcho.ts`).
 - The app asks for permission when the user switches something on, not at the start.
-- **State on 24 December 2026:** live on the own project, not on Lovable Cloud. The own project has no `FIREBASE_SERVICE_ACCOUNT_JSON`, so it writes inbox messages but sends no push. Both backends hold the same device tokens: before that key is set, switch the same jobs off on Lovable Cloud.
+- **State on 26 December 2026:** live on the own project, not on Lovable Cloud. For the market messages the table `special_sessions` and the functions are live on the own project since that day; the messages themselves are still off, because `20261226110000_market_messages_on` is not applied and `notify-market-sessions` still has the gateway's login check on. The own project has no `FIREBASE_SERVICE_ACCOUNT_JSON` (checked again on 26 December), so it writes inbox messages but sends no push. Both backends hold the same device tokens: before that key is set, switch the same jobs off on Lovable Cloud.
 
 ## Push [REPO][LIVE cron on Lovable Cloud]
 Pipeline: pg_cron → notify-* function (cronGuard) → keyset-paged targeting RPC (`notif_eligible_devices`, mover/portfolio/milestone RPCs, `market_session_due_users`) → `createPushBatcher` → `send-push` batch (≤50 items, service role) → FCM.
 
 | Job | Schedule (UTC) |
 |---|---|
-| notify-market-sessions-weekday-window | */5 3-22 * * 1-5 |
+| notify-market-sessions-weekday-window | */5 3-22 * * 1-5 (own project, once switched on: `notify-market-sessions`, */5 2-21 * * *) |
 | hourly-market-notifications | 30 6,15 * * 1-5 |
 | notify-portfolio-movers-hourly | 15 4-9,14-20 * * 1-5 |
 | notify-watchlist-movers-hourly | 45 4-9,14-20 * * 1-5 |
@@ -56,4 +78,4 @@ Expired leases are re-claimable on the next run; no manual unlock needed unless 
 - Logs: `email_send_log`; suppression: `suppressed_emails`; unsubscribe: `email_unsubscribe_tokens`, `/#/unsubscribe?token=…`.
 - DLQs: `auth_emails_dlq`, `transactional_emails_dlq`.
 
-Open: KI-5 (SIP confirmation/execution keys), KI-6 (delivery webhook), welcome email not live-tested.
+Open: the Resend delivery webhook is not connected, so "delivered" is never recorded (needs a webhook and its signing secret); welcome email not live-tested.

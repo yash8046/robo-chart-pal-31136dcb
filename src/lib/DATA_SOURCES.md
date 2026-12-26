@@ -20,7 +20,7 @@ Trace of every surface that displays a price, and the feed it reads. ZS parity: 
 |---|---|---|---|
 | Live chain (strikes, OI, IV) | **Groww** `fno-live` + `fno-stream` | model premiums (Black-Scholes) when feed is unavailable | [`useFnoLiveChain`](./fno/liveChain.ts), [`useFnoBatchTicks`](./fno/batchStream.ts). Admin kill switch surfaces a typed-unavailable state. |
 | Live futures board | **Groww** `fno-live` operation `futures` | — | Same client; batched per underlying. |
-| F&O contract search | Local `fno_instrument_specs` | **Groww** `tools-fno-search` | Appends upstream-discovered underlyings with logo URLs. |
+| F&O contract search | **Groww** `search/v3/query/global/st_query` via `market-data action: 'search'` | **Groww** `st_query_global_v3`, then **Upstox** `search/open/v1` (server); live chain and futures list (app) | [`useFnoSearch`](../hooks/useFnoSearch.ts). Options around the price come from the live chain. Contracts are never calculated. |
 | F&O chart (candles) | **Groww** `charting_service` v4 | Yahoo (`GC=F`, `SI=F`, `CL=F`, `NG=F`, `HG=F` for MCX gaps) | [`FnoTerminalChart`](../components/fno/terminal/FnoTerminalChart.tsx). |
 | F&O market depth | **Groww** `stocks_fo_data/tr_live_book` (NSE/BSE) or `commodity_fo/tr_live_book` (MCX) | **localStorage snapshot** | [`FnoDepthInline`](../components/fno/FnoDepthInline.tsx). |
 | Replay dataset ingest | Upstream `charting_service` | Yahoo per-underlying | Server-side only. |
@@ -29,7 +29,7 @@ Trace of every surface that displays a price, and the feed it reads. ZS parity: 
 
 | Surface | Primary feed | Fallback | Notes |
 |---|---|---|---|
-| NIFTY / SENSEX / BANKNIFTY / FINNIFTY / MIDCPNIFTY / BANKEX | **Groww** `market-data action: 'indices'` (batched) | — | [`MarketIndicesBar`](../components/MarketIndices.tsx). |
+| NIFTY / SENSEX / BANKNIFTY / FINNIFTY / MIDCPNIFTY / BANKEX | **Groww** `market-data action: 'indices'` (batched) | — | [`useIndexQuotes`](../hooks/useIndexQuotes.ts). |
 | US indices (DJI, SPX, NDX) | **Yahoo** `^DJI`, `^GSPC`, `^IXIC` | — | Groww does not cover US indices. |
 | Metals / commodities (spot gold, silver, oil) | **Yahoo** `GC=F`, `SI=F`, `CL=F`, `NG=F` | — | Groww's `commodity_fo` covers MCX futures only, not spot. |
 

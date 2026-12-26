@@ -119,6 +119,7 @@ Amounts are **account rupees**. `currency` only says how the account shows them.
 | `replay_datasets` | Stored days of real candles for replay. | `id` | — | server only | `(trading_date)`, `(underlying, trading_date↓)` |
 | `replay_sessions` | Server replay sessions of older app versions. | `id` | user_id → profiles cascade | own: read | `(user_id, updated_at↓)`, `(user_id, dataset_id, updated_at↓)` |
 | `trading_holidays` | Exchange holidays, the shared calendar. | `holiday_date,exchange` | — | staff: write · everyone: read | — |
+| `special_sessions` | Days with their own hours: Muhurat trading, half days, commodity evenings. Edited in Admin → F&O. From migration `20261226100000`. | `segment,session_date` | — | staff: write · everyone: read | — |
 
 ### Plans and credits
 
@@ -224,7 +225,7 @@ Daily missions and daily XP caps belong to the retired daily rewards; installed 
 | Table | What it holds | Key | Links to | Client access | Other indexes |
 |---|---|---|---|---|---|
 | `watchlist_stocks` | The stock list: symbol, Yahoo symbol, exchange, logo and fundamentals status. | `id` | — | everyone: read | unique `(symbol)`; `(logo_status, logo_checked_at)`, `(fundamentals_status, fundamentals_checked_at)`, `(yahoo_symbol)` |
-| `user_watchlist` | Watchlist per user. | `id` | — | own: read, write | unique `(user_id, symbol)`; `(user_id, sort_order)`, `(upper(btrim(symbol)), user_id)` |
+| `user_watchlist` | First watchlist per user, also read by the alert jobs. The extra lists of Pro and Elite and the saved baskets are in `profiles.chart_ui_prefs` (`watchlists`, `baskets`). | `id` | — | own: read, write | unique `(user_id, symbol)`; `(user_id, sort_order)`, `(upper(btrim(symbol)), user_id)` |
 | `stock_quotes_cache` | Cached quotes. | `cache_key` | — | server only | `(expires_at)` |
 | `invalid_stock_fundamentals` | Fundamentals that failed a check. | `id` | — | staff: read | unique `(symbol)`; `(status, last_checked_at↓)`, `(detected_at↓)` |
 | `stock_logo_domains` | Company website for logo search. | `id` | — | staff: read | unique `(symbol)`; `(domain)` |
@@ -315,6 +316,7 @@ Columns per table, without `id`, `created_at` and `updated_at`. The exact types 
 - **replay_datasets:** available_after, bar_count?, interval_seconds?, min_plan, payload, permission_evidence, source, trading_date, underlying?, validated_at, version
 - **replay_sessions:** contract_id, cursor, dataset_id, initial_cash, speed, state, timeframe, user_id, version
 - **trading_holidays:** exchange, holiday_date, is_full_day, name, updated_by?
+- **special_sessions:** closes, created_at, name, opens, segment (`IN`, `FNO`, `MCX`, `US`), session_date, updated_by?
 
 </details>
 
@@ -604,6 +606,8 @@ There are two folders:
 | `20261224180000_price_alerts_and_notices` | Table `price_alerts`, inbox text of filled orders, switch `market_notices_enabled`, jobs `watch-prices` and `notify-plan-expiry`. **Applying it switches the jobs on.** After the functions `send-push`, `watch-prices`, `notify-plan-expiry` | yes, own project |
 | `20261224190000_watchlist_and_portfolio_notices` | Optional: jobs for big moves in the watchlist and the practice portfolio, three times on a weekday. After `send-push` and the two functions | **no** |
 | `20261225100000_fno_closing_times` | The two minute jobs for F&O orders and GTTs run until the new closing times: 15:45 IST for NSE and BSE, 23:55 for MCX in winter. Own project. After the functions `fno-check-orders` and `gtt-eval` | yes, own project (25 December 2026) |
+| `20261226100000_special_sessions` | Table `special_sessions`; NSE holidays 2027 as announced (Muharram on 16 June); the F&O order and GTT jobs also run during a special session. Sends nothing. Functions work with and without it | yes, own project (26 December 2026) |
+| `20261226110000_market_messages_on` | New default times for market messages, F&O added to the markets of a user, job `notify-market-sessions`, switch `market_notices_enabled` on. **Applying it switches the messages on.** After the Firebase secret, after switching the same job off on Lovable Cloud, after `20261226100000`, `send-push` and `notify-market-sessions` (both deployed). `notify-market-sessions` also needs `verify_jwt = false` in `supabase/config.toml` and one more deploy: the job sends only `x-cron-secret`, and the gateway answers 401 otherwise | **no** |
 
 Some versions have another number in the own project, because they were applied by hand. Three migrations of 4 December 2026 exist **only there** and have no file: `pt_short_sell_and_cover`, `pt_market_buy_covers_short_first` and `unify_fno_cash_with_portfolio_balance` (it also changed balances once, so never run it again). Read them with `select statements from supabase_migrations.schema_migrations where version like '202612042%'`.
 
@@ -616,7 +620,7 @@ npm install --prefix /path/to/folder embedded-postgres@17 pg@8
 THROWAWAY_PG_DIR=/path/to/folder npx vitest run src/test/db
 ```
 
-`fnoSharedCash.test.ts` covers the shared F&O cash. `marginAndJobs.test.ts` covers margin per market and the commodity hours, `notices.test.ts` price alerts, inbox texts and their jobs. `practiceMoney.test.ts` covers shorts, reserved cash, leaderboards and job timeouts, and compares a few hundred random orders on the server with the same orders on the device. `fnoLiveDefinitions.sql` and `practiceMoneyLiveDefinitions.sql` are copies of the live tables and functions that touch the cash, without data. Take new copies before you test a later change.
+`fnoSharedCash.test.ts` covers the shared F&O cash. `marginAndJobs.test.ts` covers margin per market and the commodity hours, `notices.test.ts` price alerts, inbox texts and their jobs. `marketMessages.test.ts` special sessions and the switch-on of the market messages. `practiceMoney.test.ts` covers shorts, reserved cash, leaderboards and job timeouts, and compares a few hundred random orders on the server with the same orders on the device. `fnoLiveDefinitions.sql` and `practiceMoneyLiveDefinitions.sql` are copies of the live tables and functions that touch the cash, without data. Take new copies before you test a later change.
 
 **Writing a migration:** new file in `supabase/migrations`, safe to run twice, policies and rights included, no data change without approval, then update this file. More steps: [docs/05-migration-runbook.md](05-migration-runbook.md).
 

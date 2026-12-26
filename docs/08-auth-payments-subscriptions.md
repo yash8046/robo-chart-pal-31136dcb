@@ -18,7 +18,7 @@ Redirect allow-list behaviour [LIVE]: non-listed `redirectTo` (incl. custom sche
 Products, flows, states, refunds, console setup and troubleshooting are in [PAYMENT_DOCUMENTATION.md](PAYMENT_DOCUMENTATION.md); what was tested is in [PAYMENT_AUDIT.md](PAYMENT_AUDIT.md).
 
 ## Open items
-KI-3 (Android Apple sign-in on a real device).
+Not tested yet (Android Apple sign-in on a real device).
 
 Before the app opens Apple's page (Android and web) it asks the backend whether the provider is ready (`assertAppleReachable` in `src/lib/appleAuthFlow.ts`). With a missing or refused setup the user gets a sentence instead of a page with raw error text.
 

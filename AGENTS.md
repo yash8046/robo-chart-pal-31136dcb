@@ -43,7 +43,7 @@ Only this file, `CLAUDE.md` and [README.md](README.md) (setup and overview) stay
 |---|---|
 | Anything in `src/` | [src/AGENTS.md](src/AGENTS.md) |
 | Anything in `supabase/functions/` | [supabase/functions/AGENTS.md](supabase/functions/AGENTS.md), then the function in [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) |
-| A table, database function, job or migration | [docs/DATABASE.md](docs/DATABASE.md) |
+| A table, database function, job or migration | [docs/DATABASE.md](docs/DATABASE.md), [docs/05-migration-runbook.md](docs/05-migration-runbook.md); health checks: [docs/04-database-operations.md](docs/04-database-operations.md) |
 | Folders, modules, start, routes, how the parts talk to each other | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Which backend something runs on, moving away from Lovable | [Two backends](docs/ARCHITECTURE.md#two-backends), [docs/16-lovable-independence.md](docs/16-lovable-independence.md) |
 | Stock and crypto trading: buy, sell, short, SIP, limit orders, cash | [Practice trading](docs/ARCHITECTURE.md#practice-trading), [docs/07-trading-domain.md](docs/07-trading-domain.md) |
@@ -57,7 +57,7 @@ Only this file, `CLAUDE.md` and [README.md](README.md) (setup and overview) stay
 | Push, inbox, email, price alerts | [docs/10-notifications.md](docs/10-notifications.md) |
 | AI answers, models, credits per answer | [AI](docs/ARCHITECTURE.md#ai), [docs/09-market-data-ai.md](docs/09-market-data-ai.md), [docs/24-writing-quality.md](docs/24-writing-quality.md) |
 | Admin pages | [docs/ADMIN_AUDIT.md](docs/ADMIN_AUDIT.md) |
-| Ads | [Ads](#ads), [docs/28-ad-requests-notification-spacing.md](docs/28-ad-requests-notification-spacing.md) |
+| Ads | [Ads](#ads), [docs/42-ad-bidding.md](docs/42-ad-bidding.md), [docs/28-ad-requests-notification-spacing.md](docs/28-ad-requests-notification-spacing.md) |
 | Android: build size, R8, splash, plugins | [Build and native projects](#build-and-native-projects), [android/OPTIMIZATION.md](android/OPTIMIZATION.md), [docs/19-android-dex-optimization.md](docs/19-android-dex-optimization.md) |
 | iOS: release, privacy, links | [docs/ios-pre-submission-checklist.md](docs/ios-pre-submission-checklist.md), [docs/40-ios-privacy.md](docs/40-ios-privacy.md), [docs/ios-universal-links.md](docs/ios-universal-links.md) |
 | Public website and its texts | [docs/25-website-refinement.md](docs/25-website-refinement.md), [docs/27-adsense-content-audit.md](docs/27-adsense-content-audit.md) |
@@ -174,7 +174,7 @@ Names and purposes only. Values live in `.env` (public client values), in the se
 | `FIRECRAWL_API_KEY`, `FIRECRAWL_API_KEY_1` | Logo search |
 | `GSC_ACCESS_TOKEN`, `GSC_SITE_URL` | Search Console |
 | `UPSTREAM_BASE`, `UPSTREAM_ORIGIN`, `UPSTREAM_APP_ID`, `UPSTREAM_DISABLED`, `UPSTREAM_FALLBACK_HOST`, `UPSTREAM_FALLBACK_APP_ID`, `UPSTREAM_SESSION_COOKIE`, `UPSTREAM_AUTH_BEARER`, `UPSTREAM_X_API_KEY`, `UPSTREAM_CHECKSUM_ID` | Indian market data provider (older names start with `GROWW_`) |
-| `MONEYCONTROL_BASE`, `KOTAK_NEO_BASE`, `GROWW_SEARCH_BASE`, `GROWW_APP_ID`, `SYMBOL_LOGO_BASE`, `YAHOO_FINANCE_BASE`, `BINANCE_BASE` | Provider addresses |
+| `MONEYCONTROL_BASE`, `KOTAK_NEO_BASE`, `UPSTOX_SEARCH_BASE`, `GROWW_SEARCH_BASE`, `GROWW_APP_ID`, `SYMBOL_LOGO_BASE`, `YAHOO_FINANCE_BASE`, `BINANCE_BASE` | Provider addresses |
 | `FNO_MODE`, `FNO_STORELESS`, `FNO_PROXY_URL`, `FNO_PROXY_SECRET`, `FNO_PROXY_RIGHTS_EVIDENCE` | F&O data source |
 
 ## Conventions
@@ -230,6 +230,9 @@ What each plan includes is written once, in `src/lib/planFeatures.ts`, with the 
 | Trades in the cloud | after the first server order | yes | yes | yes | `tradingLedger()`, `can_cloud_sync` |
 | Fast live prices, replay above normal speed | – | – | yes | yes | `user-cadence-policy`, `replayCapabilities()` |
 | Custom margin, AI journal review, no ads | – | – | yes | yes | server functions, `adService` |
+| Symbols in a watchlist (stocks, crypto, F&O each) | 5 | 50 | 50 | 50 | the app, `watchlistPolicy.ts` |
+| Several watchlists, saved baskets | – | – | yes | yes | the app, `watchlistPolicy.ts`, `fno/basketPolicy.ts` |
+| Own symbols in the ticker tape | – | – | 12 | 12 | the app, `tickerTape.ts` |
 | After-market and bracket orders | described as Pro, not enforced | | yes | yes | nothing, see Known limits |
 
 **Practice money**
@@ -295,8 +298,11 @@ Each line is a rule with its reason. Keep them true, or change the line together
 ### Screens and presentation
 
 - Admin chrome and presentation are centralized in AdminLayout and its scoped stylesheet; shared Card exposes a data-slot for consistent surfaces without changing page queries, permissions or app-wide card styling.
-- Stocks, Crypto and F&O view selectors share MarketViewTabs; asset stars reuse the existing stock membership flow and the existing device crypto-favorites key/event, so presentation stays consistent without a parallel watchlist.
+- Stocks, Crypto and F&O view selectors share MarketViewTabs, and every star button goes through useWatchlist (hooks/useWatchlist.ts), so all three markets have the same limits and lists.
 - Stocks owns watchlist membership/cache/quote hydration outside tabs; Watchlist is presentation-only so Explore movers load independently.
+- The first watchlist of a market stays where it was (stocks in user_watchlist, crypto and F&O on the device, guests on the device); the extra lists of Pro and Elite live in lib/watchlists.ts and are copied to the account by chartUiPrefsSync. A limit only stops adding: longer lists, and lists of an ended plan, are kept.
+- The ticker tape keeps its settings on the device (lib/tickerTape.ts) and runs at a fixed number of pixels a second, because a fixed time for one pass made a longer strip run faster. Own symbols (Pro and Elite, 12) are neither shown nor asked for without the plan, and stay saved for the next one. useIndexQuotes brings indices and metals, the shared live store everything else.
+- While a market is closed, Explore of Stocks and F&O shows MarketClosedCard (lib/closedMarket.ts): countdown, whether MCX is open, and Replay. All times come from the shared calendar.
 - F&O root (/fno) is Explore only (discovery, device-local recents/watchlist, real chain/futures data); F&O tools live in the Tools tab and open the unchanged /fno?tab= screens, so Explore stays uncluttered and old deep links and trading logic keep working.
 - Native splash auto-hide stays disabled; React releases the native shield only after its matching splash surface paints, preventing cold-start flashes.
 - Android launch themes use the explicit brand splash drawable (never implicit launcher-icon fallback) and resolve the saved app theme before creation, so launch artwork and background follow the same theme as React.
@@ -304,7 +310,7 @@ Each line is a rule with its reason. Keep them true, or change the line together
 - Admin pages use AdminPageHeader, AdminError, useAdminList, useConfirm and adminRequests.ts; adminRequests treats "0 rows changed" as a failure, because row level security hides a refused save.
 
 - Settings show the copy on the device at once and take the server's when it arrives (lib/deviceCache.ts); prices, rights and cash never come from such a copy. Defaults on screen before the server had answered looked like lost settings.
-- How a chart looks is one store for all charts (lib/chartSettings.ts), synced by chartUiPrefsSync. It changes only the display, never candles, replay or fills.
+- How a chart looks is one store for all charts (lib/chartSettings.ts), synced by chartUiPrefsSync. It changes only the display, never candles, replay or fills. The sync saves each entry on its own on top of the account's copy, because it also carries watchlists and baskets that an older app does not know.
 - One listener gives haptic feedback for every control that changes a selection (lib/tapFeedback.ts) and one function decides how a screen comes in (lib/pageMotion.ts), so screens need no code of their own. Between tabs there is no animation, and nothing waits for one.
 - A dialog, sheet or menu lies above the bottom navigation (z 150): dialogs and sheets at 200, confirmations at 240, menus and tooltips at 10060, set in components/ui, because the bar used to stay on top of every dialog.
 - The first screen loads only itself. What it does not need goes through lazyWithRetry and AfterStart, and the device database loads with the first read (lib/localDb/deviceRepo.ts). The splash waits at most 0.9 seconds for prices. Check the size of the entry chunk after adding an import to App.tsx, main.tsx, a context or a store.
@@ -325,7 +331,9 @@ Each line is a rule with its reason. Keep them true, or change the line together
 - Live F&O uses a read-only workspace and authenticated fno-live API over permission-gated provider adapters, normalized snapshots, bounded memory cache and service-only PostgreSQL storage with owner/lease commits; unapproved sources remain disabled, and snapshots never enter replay bars or trading accounting to prevent data mixing and request storms.
 - Live F&O shows and fills at exchange prices only: chain, futures, chart, positions, order sheets and fills read the same contract source (`withExchangePrices`, `lib/fno/contractPrices.ts`). A contract without a price shows a dash and takes no order; only the order sheet and held positions fall back to a calculated value after 6 seconds, marked as an estimate. Black-Scholes is for Greeks, margin, AI facts and replay, because calculated premiums were off by several rupees and looked like quotes.
 - After the close the source sends the exchange's closing average instead of the last trade; `_shared/fno/lastTrades.ts` puts the last trade back (close of the last one-minute candle), because NSE's own pages and every chart show the last trade. Other apps switch to the average some hours later, so their price then differs from ours.
-- Closing times are in one place, `sessionCloseMs()` in `_shared/options/instruments.ts`: NSE and BSE derivatives 15:45 IST since 7 December 2026 (index contracts 15:30 on their expiry day), MCX 23:30 in US summer time and 23:55 in winter. Never write a closing time anywhere else.
+- Opening and closing times are in one place, `sessionOpenMs()` and `sessionCloseMs()` in `_shared/options/instruments.ts`: NSE and BSE derivatives 15:45 IST since 7 December 2026 (index contracts 15:30 on their expiry day), MCX 23:30 in US summer time and 23:55 in winter. Never write a closing time anywhere else.
+- F&O search lists only contracts that the exchange lists: the search service (`market-data`, action `search`) and the live chain name them with their contract code (lib/fno/contractSearch.ts). There is one search for Explore, chart, option chain and baskets (FnoSearch, FnoSearchSheet). It asks four sources in order: two Groww searches and Upstox on the server (_shared/stocksData/searchHits.ts), then in the app the exchange lists behind the option chain and futures. Never build contracts from a strike step or an expiry rule: that offered contracts nobody can trade, and the step in the live quote is wrong for indices.
+- A basket is only a list of orders; BasketSheet sends them one by one through the normal order functions. The quick basket gives up each leg as it is placed; a saved basket (lib/fno/savedBaskets.ts) keeps its legs and remembers what was placed until it is closed, so a second swipe never places an order twice.
 - A price that a screen already shows is used by the next screen until its own answer is there (`knownPrices` in `lib/fno/contractPrices.ts`, `askFirstPrices` in `lib/liveMarketBootstrap.ts`), because an order sheet waited three seconds for a price on screen, and a quiet coin had none until its next trade.
 - F&O starts loading behind the splash (`lib/fno/warmup.ts`), under the query keys of the screen itself; the nearest expiry is remembered on the device so that chain and quote are asked for together.
 - F&O provider outages return a typed unavailable state rather than HTTP server errors or empty successful quotes; auth, validation and internal failures retain error statuses so unavailable market data cannot trigger preview runtime errors or masquerade as live delivery.
@@ -334,6 +342,7 @@ Each line is a rule with its reason. Keep them true, or change the line together
 - Intraday F&O fills share orderWorker between foreground and scheduler, use account-version CAS and atomic event outbox commits; the scheduler wakes on orders and stops after drain, while service-only tracked personal pushes retain per-device receipts to prevent retry duplicates. GTTs (gtt_orders, OCO by group_id) trigger in gtt-eval via an atomic active→triggered claim through the existing order path; AMOs park on fno_orders (is_amo/amo_status) and release via the amo-release cron; fills stream over supabase_realtime.
 - Charts F&O mode mounts the same replay workspace and chart as the F&O routes, while stock/crypto mode remains separately mounted; this prevents live-market effects and divergent replay accounting. Replay glass styling is scoped and native blur-free to avoid candle-driven WebView repaints.
 - Historical replay uses the shared pure engine and owner/day device storage only; online history/plan checks and read-only owned cloud imports initialize it, but trades/progress never upload. Live practice stays server-priced. Device actions win over delayed imports; missing candles/volume stay absent.
+- Replay limit orders, stop-loss and target are actions in the same list as fills, and `rebuildReplayLedger` works out from the candles what they did. Nothing is stored about a fill, so going back and forward always gives the same account. A candle that reaches both levels counts as the stop-loss, because its order is not known.
 - Replay days store only real completed underlying candles (Yahoo path, prior-session IV); futures/option bars are derived at load by shared historical.ts with the live Black-Scholes module and current fno_instrument_specs, validated on both server and app, so replay lots/prices equal live practice. Synthetic samples appear only as labelled fallback; start resumes the user's session for that day; Replay is a tab of /fno sharing OptionChainTable, never a separate silo.
 - An F&O order first closes what you hold on the other side of the same contract, oldest first, and only the rest opens a position (executeFnoOrder in _shared/options/ledger.ts, used by market, limit, GTT and after-market fills). It is one version-checked commit, and orders that protected the closed lots end with it, because buying and selling the same contract used to leave two open positions.
 - Commodity contracts follow MCX hours and NSE/BSE contracts their own (isMarketOpenFor(inst, now)), because one shared clock left stop-losses on gold unchecked in the evening.
@@ -366,9 +375,12 @@ Each line is a rule with its reason. Keep them true, or change the line together
 
 ### Ads
 
+- Google, Meta and Unity bid for every ad inside AdMob and the highest bid wins; the app never picks a network. Adapter versions must fit the pinned Google SDK on each platform (docs/42-ad-bidding.md), because a newer one raises that SDK on Android and breaks package resolution on iOS.
 - On Android the ad SDK stays off for ad-free accounts (persisted native flag plus initAdMob) and starts only for a rewarded ad they choose or when the plan ends; iOS always starts it natively because of the tracking prompt.
 - App Open loads require a foreground, signed-in, enabled placement; failed loads back off until another eligible lifecycle request rather than retrying in the background, reducing unused native requests without changing consent or entitlement gates.
 - App Open ads are gated natively by a persisted signed-in flag (default false) that JS sets only with a session and completed onboarding, because the native manager shows ads before JS boots.
+- The start-up chance of App Open is used up only when an ad has arrived, and an ad may load (never show) with the last known settings while the WebView starts, because 401 ads were loaded and 11 shown in a week.
+- A loaded banner or native ad that nobody saw goes to the next slot (BannerAdManager, NativeAdManager on Android) instead of being destroyed. Compare the show rate per ad unit in AdMob before making ads more frequent.
 - Banner eligibility subscribes to onboarding changes directly; native attachment must confirm shown=true, and failed attachments release their loaded token, so silent failures cannot masquerade as displayed ads or leak views.
 - Banner lifecycle has no timed off-windows; full-screen ads and backgrounding hide or pause, never destroy banners. Eligible banners load once their anchor has width and is within about one screen of the visible area (native cards stay viewport-lazy), open their SDK-adaptive slot after loading, and show only after a non-zero layout commits, preventing gaps and flicker. Section banners use unique market/section placement IDs and mount only with available section data, preventing duplicate requests and ads above absent lists.
 - Requests in src/lib/criticalRequests.ts (orders, payments, AI) block full-screen ads while they run; add new money functions there.

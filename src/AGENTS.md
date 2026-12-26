@@ -13,6 +13,7 @@ Read [../AGENTS.md](../AGENTS.md) first. The backend has [its own rules](../supa
 - F&O position names, live results and exit estimates come from lib/fno/positions.ts, order lists from lib/fno/orders.ts. Positions, orders and exits have one component each (FnoPositions, FnoOrders, FnoExitSheet) for phone and desktop.
 - Exchange holidays come from src/lib/fno/config.ts (loadTradingHolidays, useTradingHolidays) and the shared tradingCalendar.ts; do not write a second list.
 - countTradeMarkets() decides whether a trade is Indian or US from the stock list, never from the length or suffix of the symbol, because TCS and ITC were counted as US shares.
+- Watchlists: read and change them only with useWatchlist(market). It knows the open list, the plan's limit and where guests are kept; a direct write to user_watchlist or localStorage skips all three.
 
 ## AI, credits and payments
 
@@ -62,7 +63,7 @@ Read [../AGENTS.md](../AGENTS.md) first. The backend has [its own rules](../supa
 - Detail history ignores stale symbol/interval responses; non-native intervals aggregate real finer OHLCV, and selected-interval change uses that candle's open (stock daily uses previous close; stock period presets use period-start open), because substituted resolutions and 24-hour ticker changes mislabel the chart.
 - Losing connectivity is silent; NoInternetOverlay appears only when the user acts while offline or the app starts offline, and its probe must target the backend because the native origin is served from the install bundle.
 - Logos request only files listed in src/data/storedLogos.ts (regenerate with scripts/stored-logos.mjs) and retry failures or server lookups weekly, because storage records can outlive their files and guessing names caused thousands of failed requests a day.
-- Below 1024px ReplayPanel is one screen: its own scroller holds the chart, option chain and sessions while the playback/trade dock stays pinned. It fills its host's height, so hosts must give it a definite height; desktop keeps the stacked page.
+- Below 1024px ReplayPanel is one screen: the chart takes what the pinned pills and order ticket leave, and contract, option chain, sessions and positions open as sheets (ReplaySheets, ReplayPositions). With onBack it hides the tab bar like the live terminal. It fills its host's height, so hosts must give it a definite height; desktop keeps the stacked page. What can be touched on the chart is FnoChartAnnotations for live and replay.
 - Decorative motion plays a few cycles then rests, and feeds, tickers and polling stop while the app is hidden (usePageVisible) or their element is off screen, because one endless animation keeps the whole WebView redrawing at the screen's full refresh rate.
 - Use currentUser() (src/lib/currentUser.ts) for the signed-in user's id; auth.getUser() is only for sign-in flows that must confirm the account with the server, because it holds the auth lock during a network call and stalls every other request at start-up.
 - Store loaders (loadFromDB) are wrapped in coalesce() (src/lib/coalesce.ts): overlapping calls share one follow-up run that starts after they asked, because start-up asked for the same portfolio 4-6 times and older reads could land over newer ones.

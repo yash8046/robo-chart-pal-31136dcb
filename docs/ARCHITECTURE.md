@@ -117,7 +117,7 @@ flowchart LR
 | Portfolio | `/portfolio`, `/portfolio/performance`, `/portfolio/stocks/performance`, `/portfolio/crypto/performance`, `/sip` |
 | Charts and tests | `/charts`, `/backtest`, `/tools/custom-backtest`, `/tools/preset-backtest`, `/strategy-builder` |
 | F&O | `/fno`, `/fno/market`, `/fno/:kind` |
-| Tools | `/tools` and `/tools/` `journal`, `margin`, `breadth`, `fno-search`, `dii-fii`, `heatmap`, `market-timings`, `text-size`, `ticker-tape`, `global-indices` |
+| Tools | `/tools` and `/tools/` `journal`, `baskets`, `margin`, `breadth`, `dii-fii`, `heatmap`, `market-timings`, `text-size`, `ticker-tape`, `global-indices`. `fno-search` leads to `/fno`, where the search is |
 | Account | `/profile`, `/settings`, `/credits`, `/support`, `/privacy`, `/terms`, `/disclaimer` |
 | Sign-in | `/login`, `/auth`, `/auth/callback`, `/native-auth`, `/verify-email`, `/reset-password`, `/banned` |
 | Admin | `/admin/*`, see [ADMIN_AUDIT.md](ADMIN_AUDIT.md) |
@@ -336,7 +336,7 @@ flowchart LR
 | Lovable AI gateway | AI | Error without a charge |
 | Firebase | Push, analytics on Android and web | Run is marked as failed |
 | Resend | Email | Attempt is logged, sent once |
-| AdMob | Ads for free accounts | No ad |
+| AdMob, with Meta and Unity as bidders | Ads for free accounts | No ad |
 | Firecrawl, Wikipedia | Logos | Letter instead of a logo |
 | Cloudflare | Proxy | The address is fixed at build time, so an outage affects installed apps |
 

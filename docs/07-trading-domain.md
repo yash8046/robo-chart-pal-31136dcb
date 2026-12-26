@@ -42,4 +42,9 @@ from portfolio_balance where market='stock' and locked_balance <> pt_expected_lo
 `reserved_amount` / `status` column names: confirm in `types.ts` before running [UNVERIFIED].
 
 ## SIP
-`sip-cron` executes `execute_sip_allocation` and `fill_sip_sell_order`; emails via `send-sip-*`. Failure emails use a per-cycle idempotency key; confirmation/execution still day-based (KI-5).
+`sip-cron` buys through `execute_sip_allocation`; emails via `send-sip-*`. Failure emails use a per-cycle idempotency key; confirmation/execution still day-based (KI-5).
+
+- **When a plan buys:** `sipMayRunNow()` (`supabase/functions/_shared/market/sipRun.ts`), used by the app and by `sip-cron`. A plan with a later date buys on that date and not when it is created. If the app asks too early, the answer is `result: "scheduled"`.
+- **Dates and hours** come from the shared calendar, also in `src/lib/sipSchedule.ts`. There is no holiday list of its own.
+- **Creating:** one popup, `src/components/SipCreateModal.tsx`, on the stock page, the crypto page and the SIP page. **Selling:** `src/components/sip/SipSellDialog.tsx`, on the stock page and in the portfolio; it sells through `paper-trade`, or places a limit order while the market is closed.
+- Tests: `src/test/sipLogic.test.ts`, `src/test/sipPopup.test.tsx`.
