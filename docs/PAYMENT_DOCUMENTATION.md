@@ -236,7 +236,7 @@ The refund itself is made in Play Console, by Apple or in the Razorpay dashboard
 2. `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
 3. Webhook to `razorpay-webhook` with secret `RAZORPAY_WEBHOOK_SECRET` and the events `subscription.*`, `order.paid` and `refund.processed`.
 
-Secrets belong into the secrets of the backend that the app uses or into Admin → API Keys, never into the repository. The two backends do not share them. **On the own project none of the payment secrets is set yet (24 December 2026),** so a purchase made in a current app build cannot be confirmed there and stays pending. See [Two backends](ARCHITECTURE.md#two-backends).
+Secrets belong into the secrets of the backend that the app uses or into Admin → API Keys, never into the repository. The two backends do not share them. **On the own project only `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is set (since 26 December 2026: a test purchase was confirmed, acknowledged and got its plan). The secrets of Apple and Razorpay and those for Google's renewal messages are missing.** An App Store purchase made in a current app build therefore stays pending, and a renewal at Google is noticed only when a check runs (`20261226120000_google_play_checks`) or the app asks again. See [Two backends](ARCHITECTURE.md#two-backends).
 
 ## Testing
 
