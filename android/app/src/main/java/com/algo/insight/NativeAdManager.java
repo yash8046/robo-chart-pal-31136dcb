@@ -58,6 +58,8 @@ public class NativeAdManager {
     private long pausedUntil = 0L;
 
     private final Context appContext;
+    /** The activity: Meta and Unity refuse native ads that are requested with the app context. */
+    private final Context loadContext;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Held> cache = new HashMap<>();
     private final Map<String, Boolean> loading = new HashMap<>();
@@ -79,6 +81,7 @@ public class NativeAdManager {
 
     public NativeAdManager(@NonNull Context context) {
         this.appContext = context.getApplicationContext();
+        this.loadContext = context;
     }
 
     /**
@@ -145,7 +148,7 @@ public class NativeAdManager {
         main.post(() -> runAfterMobileAdsInit(() -> {
             try {
                 Log.d(TAG, "load start placement=" + placement + " attempt=" + attempt + " unit=" + adUnitId);
-                AdLoader loader = new AdLoader.Builder(appContext, adUnitId)
+                AdLoader loader = new AdLoader.Builder(loadContext, adUnitId)
                     .forNativeAd(nativeAd -> {
                         Log.d(TAG, "loaded placement=" + placement + " unit=" + adUnitId);
                         loading.put(placement, false);

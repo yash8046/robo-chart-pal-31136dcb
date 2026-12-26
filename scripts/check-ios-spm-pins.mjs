@@ -7,8 +7,9 @@
 // resolving packages in Xcode (File > Packages > Resolve) and committing.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = path.join(ROOT, 'ios/App');
 const RESOLVED = path.join(APP, 'App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved');
 
@@ -42,6 +43,10 @@ const pbx = fs.readFileSync(path.join(APP, 'App.xcodeproj/project.pbxproj'), 'ut
 for (const [, url, kind, mv] of pbx.matchAll(/repositoryURL = "([^"]+)";\s*requirement = \{\s*kind = (\w+);\s*minimumVersion = ([\d.]+);/g)) {
   const v = V(mv);
   reqs.push({ id: ident(url), url, range: [v, kind === 'upToNextMinorVersion' ? [v[0], v[1] + 1, 0] : [v[0] + 1, 0, 0]], src: 'App.xcodeproj' });
+}
+for (const [, url, ev] of pbx.matchAll(/repositoryURL = "([^"]+)";\s*requirement = \{\s*kind = exactVersion;\s*version = ([\d.]+);/g)) {
+  const v = V(ev);
+  reqs.push({ id: ident(url), url, range: [v, [v[0], v[1], v[2] + 1]], src: 'App.xcodeproj' });
 }
 
 if (!fs.existsSync(RESOLVED)) { console.error(`[spm-check] missing ${RESOLVED}`); process.exit(1); }

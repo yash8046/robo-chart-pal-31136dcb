@@ -59,7 +59,7 @@ public class NativeAdPlugin extends Plugin {
     @Override
     public void load() {
         super.load();
-        manager = new NativeAdManager(getContext());
+        manager = new NativeAdManager(getActivity() != null ? getActivity() : getContext());
         bannerManager = new BannerAdManager(getContext());
     }
 

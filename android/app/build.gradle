@@ -155,6 +155,19 @@ dependencies {
     // Google Mobile Ads SDK (for App Open Ads + mediation)
     implementation 'com.google.android.gms:play-services-ads:25.4.0'
 
+    // AdMob bidding partners: the highest bid wins, decided by Google. The adapters
+    // must be built with the play-services-ads version above (see each adapter's
+    // changelog); a newer adapter would silently raise the Google SDK.
+    // Which partner takes part is set in AdMob > Mediation, not here.
+    // The privacy policy lets them join from 26 January 2027. A release before that day
+    // leaves them out: ALGO_AD_PARTNERS=off in ~/.gradle/gradle.properties, or
+    // -PALGO_AD_PARTNERS=off. Google ads work the same without them.
+    if ((project.findProperty('ALGO_AD_PARTNERS') ?: 'on') != 'off') {
+        implementation 'com.google.ads.mediation:facebook:6.22.0.1'
+        implementation 'com.unity3d.ads:unity-ads:4.20.1'
+        implementation 'com.google.ads.mediation:unity:4.20.1.0'
+    }
+
     // ProcessLifecycleOwner for App Open Ads
     implementation 'androidx.lifecycle:lifecycle-process:2.9.4'
 

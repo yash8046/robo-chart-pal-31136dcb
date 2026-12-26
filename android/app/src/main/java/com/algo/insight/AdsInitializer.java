@@ -123,7 +123,12 @@ public final class AdsInitializer {
         }
         new Handler(thread.getLooper()).post(() -> {
             try {
-                MobileAds.initialize(appContext, status -> complete(thread));
+                MobileAds.initialize(appContext, status -> {
+                    // One line per network (Google, Meta, Unity), to see on a device that it really started.
+                    status.getAdapterStatusMap().forEach((name, s) -> Log.d(TAG,
+                        "adapter " + name + ": " + s.getInitializationState() + " " + s.getDescription()));
+                    complete(thread);
+                });
             } catch (Throwable t) {
                 // Missing Play Services, malformed APPLICATION_ID metadata,
                 // NoClassDefFoundError under R8 — none may kill this thread.

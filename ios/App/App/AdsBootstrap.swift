@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import AppTrackingTransparency
 import GoogleMobileAds
+import FBAudienceNetwork
 
 /**
  * Single, shared Google Mobile Ads initialisation point for iOS.
@@ -75,6 +76,12 @@ import GoogleMobileAds
     private func startSdk() {
         DispatchQueue.main.async {
             NSLog("[Startup] AdMob initialization started")
+            // Meta (AdMob bidding partner) must know the ATT answer before the ads
+            // SDK starts. From iOS 17 it reads the answer from the system itself.
+            if #unavailable(iOS 17.0) {
+                FBAdSettings.setAdvertiserTrackingEnabled(
+                    ATTrackingManager.trackingAuthorizationStatus == .authorized)
+            }
             MobileAds.shared.start { _ in self.markReady(reason: "sdk") }
             // Bounded readiness fallback; ads never block app content.
             DispatchQueue.main.asyncAfter(deadline: .now() + self.readinessFallbackSeconds) {

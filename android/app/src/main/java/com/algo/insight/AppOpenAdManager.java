@@ -86,6 +86,8 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     private static final String KEY_AD_FREE = "ad_free";
     /** Persisted "signed in + sign-up finished". Default false: never an ad before login. */
     private static final String KEY_SIGNED_IN = "ads_signed_in";
+    /** Persisted "App Open is switched on", so an ad can load while the WebView is still starting. */
+    private static final String KEY_POLICY_ON = "app_open_on";
 
     private final Application application;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -120,6 +122,8 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
      */
     private boolean startupAutoShowEnabled = false;
     private boolean resumeAutoShowEnabled = false;
+    /** Last known policy. It only allows LOADING early; showing always waits for setAutoShow(). */
+    private boolean policyOnLastTime = false;
 
     private final long processStartTime = System.currentTimeMillis();
     private boolean coldStartHandled = false;
@@ -137,6 +141,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
             SharedPreferences prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             cachedAdFree = prefs.getBoolean(KEY_AD_FREE, false);
             this.signedIn = prefs.getBoolean(KEY_SIGNED_IN, false);
+            this.policyOnLastTime = prefs.getBoolean(KEY_POLICY_ON, false);
         } catch (Throwable t) {
             // Direct-boot / storage-not-ready. Default to "ads allowed"; the JS
             // entitlement sync corrects this within seconds.
@@ -246,6 +251,14 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         runOnMain(() -> {
             this.startupAutoShowEnabled = startup;
             this.resumeAutoShowEnabled = resume;
+            boolean on = startup || resume;
+            if (on != policyOnLastTime) {
+                policyOnLastTime = on;
+                try {
+                    application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .edit().putBoolean(KEY_POLICY_ON, on).apply();
+                } catch (Throwable ignored) {}
+            }
             if (!startup && !resume) discardCachedAd("placement-disabled");
             if ((startup || resume) && foreground) loadAdOnMain();
             // Admin config arrives from the WebView after the first ON_START. If a
@@ -281,7 +294,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
     private void loadAdOnMain() {
         if (adFree || !signedIn || !foreground || suppressed) return;
-        if (!startupAutoShowEnabled && !resumeAutoShowEnabled) return;
+        if (!startupAutoShowEnabled && !resumeAutoShowEnabled && !policyOnLastTime) return;
         if (System.currentTimeMillis() < nextLoadAllowedAt) return;
         if (!adsSdkReady) {
             Log.d(TAG, "load deferred: SDK not ready");
@@ -489,6 +502,9 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
             Log.d(TAG, "show skipped: cold-start window elapsed");
             return;
         }
+        // setAutoShow() asks before the ad has arrived. Using the chance up here meant that
+        // the ad was never shown at a start: onAdLoaded asks again while the window is open.
+        if (!isAdAvailable()) return;
         coldStartHandled = true;
         main.post(this::showAdIfAvailable);
     }

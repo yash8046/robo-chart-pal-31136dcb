@@ -23,6 +23,8 @@
 		A10000232B0000010000AA05 /* StartupWatchdogPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000132B0000010000AA05 /* StartupWatchdogPlugin.swift */; };
 		A10000252B0000010000AA07 /* ThemePrefsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000152B0000010000AA07 /* ThemePrefsPlugin.swift */; };
 		A10000502B0000010000AA01 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = A10000512B0000010000AA01 /* GoogleMobileAds */; };
+		A10000602B0000010000AA01 /* MetaAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = A10000612B0000010000AA01 /* MetaAdapterTarget */; };
+		A10000702B0000010000AA01 /* UnityAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = A10000712B0000010000AA01 /* UnityAdapterTarget */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
@@ -61,6 +63,8 @@
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
 				A10000502B0000010000AA01 /* GoogleMobileAds in Frameworks */,
+				A10000602B0000010000AA01 /* MetaAdapterTarget in Frameworks */,
+				A10000702B0000010000AA01 /* UnityAdapterTarget in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -130,6 +134,8 @@
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
 				A10000512B0000010000AA01 /* GoogleMobileAds */,
+				A10000612B0000010000AA01 /* MetaAdapterTarget */,
+				A10000712B0000010000AA01 /* UnityAdapterTarget */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -163,6 +169,8 @@
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
 				A10000522B0000010000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+				A10000622B0000010000AA01 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-meta" */,
+				A10000722B0000010000AA01 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-unity" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -357,6 +365,10 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 5.9.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.algo.insight;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -382,6 +394,10 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 5.9.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.algo.insight;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -437,6 +453,22 @@
 				minimumVersion = 12.14.0;
 			};
 		};
+		A10000622B0000010000AA01 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-meta" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-meta.git";
+			requirement = {
+				kind = exactVersion;
+				version = 6.21.0;
+			};
+		};
+		A10000722B0000010000AA01 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-unity" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-unity.git";
+			requirement = {
+				kind = exactVersion;
+				version = 4.16.500;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -444,6 +476,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A10000522B0000010000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
 			productName = GoogleMobileAds;
+		};
+		A10000612B0000010000AA01 /* MetaAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000622B0000010000AA01 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-meta" */;
+			productName = MetaAdapterTarget;
+		};
+		A10000712B0000010000AA01 /* UnityAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000722B0000010000AA01 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-unity" */;
+			productName = UnityAdapterTarget;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
