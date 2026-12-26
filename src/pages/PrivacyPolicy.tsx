@@ -18,7 +18,7 @@ export default function PrivacyPolicy() {
               <Shield className="w-5 h-5 text-primary" />
               <h1 className="text-xl font-bold text-foreground">Privacy Policy</h1>
             </div>
-            <p className="text-xs text-muted-foreground">Last updated: September 8, 2026</p>
+            <p className="text-xs text-muted-foreground">Last updated: December 26, 2026</p>
 
             <div className="bg-card rounded-lg border border-border p-5 sm:p-6 space-y-5 text-sm text-muted-foreground leading-relaxed">
               <Section title="1. Who we are">
@@ -33,7 +33,7 @@ export default function PrivacyPolicy() {
                   <li><strong className="text-foreground">Paper-trading data:</strong> simulated positions, orders (market, limit, bracket), trade history, virtual cash balance, SIP plans and any chart drawings, indicators and watchlist favorites you save.</li>
                   <li><strong className="text-foreground">Gamification data:</strong> XP, level, streaks, achievements.</li>
                   <li><strong className="text-foreground">AI usage:</strong> the symbol/timeframe you ran an AI analysis on, prompt/response token counts, latency and credit deductions. We do <em>not</em> store the raw prompt text or AI response body server-side beyond a short-lived 10-minute cache used to avoid duplicate charges.</li>
-                  <li><strong className="text-foreground">Ad events:</strong> ad impression and reward events from Google AdMob (no advertising identifier is logged on our servers). On iOS we ask for permission through Apple's App Tracking Transparency prompt; if you decline, ads are served non-personalised and your advertising identifier (IDFA) is not used.</li>
+                  <li><strong className="text-foreground">Ad events:</strong> ad impression and reward events from our ad partners (no advertising identifier is logged on our servers). To choose, show and measure ads and to prevent fraud, the partners listed in section 5 collect data directly from your device: advertising identifier, IP address and the approximate location it gives, device and app information, and how you interact with an ad. On Android you can reset or delete your advertising ID in the system settings. On iOS we ask for permission through Apple's App Tracking Transparency prompt; if you decline, ads are served non-personalised and your advertising identifier (IDFA) is not used.</li>
                   <li><strong className="text-foreground">Payment records:</strong> {isAppleStore() ? 'Apple App Store / StoreKit' : 'Razorpay (web), Google Play (Android) or Apple App Store / StoreKit (iOS)'} transaction ID, product ID, amount, currency and status. Purchases on iPhone and iPad are processed entirely by Apple — we never see your card, UPI, Apple Pay or bank credentials.</li>
                   <li><strong className="text-foreground">Diagnostics & analytics:</strong> anonymized page views, crash reports and basic device info (OS version, screen size) via Firebase Analytics & Crashlytics.</li>
                   <li><strong className="text-foreground">Abuse signals:</strong> hashed IP, hashed user-agent and country code stored against rate-limit and fraud-prevention logs.</li>
@@ -67,8 +67,10 @@ export default function PrivacyPolicy() {
                   <li><strong className="text-foreground">Public market-data providers</strong> — anonymous symbol/timeframe lookups for quotes, charts and fundamentals (no personal data is sent).</li>
                   <li><strong className="text-foreground">{isAppleStore() ? 'Apple App Store' : 'Razorpay / Google Play / Apple App Store'}</strong> — payment processing and purchase validation.</li>
                   <li><strong className="text-foreground">Firebase</strong> — push delivery, anonymized analytics and crash reporting.</li>
-                  <li><strong className="text-foreground">Google AdMob</strong> — serving rewarded and interstitial ads.</li>
+                  <li><strong className="text-foreground">Google AdMob</strong> — serving banner, native, app-open, interstitial and rewarded ads (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">privacy policy</a>).</li>
+                  <li><strong className="text-foreground">Meta Audience Network</strong> and <strong className="text-foreground">Unity Ads</strong> — ad partners that bid through AdMob to show an ad (<a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noopener noreferrer" className="text-primary underline">Meta privacy policy</a>, <a href="https://unity.com/legal/game-player-and-app-user-privacy-policy" target="_blank" rel="noopener noreferrer" className="text-primary underline">Unity privacy policy</a>). They join from January 26, 2027 at the earliest.</li>
                 </ul>
+                <p className="mt-2">We do not give ad partners your name, email address, practice trades or watchlists.</p>
                 <p className="mt-2"><strong className="text-foreground">We never sell, rent, or trade your personal data.</strong></p>
               </Section>
 
